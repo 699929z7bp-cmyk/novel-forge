@@ -381,7 +381,7 @@ function ManuscriptInner() {
             <button
               key={c.id}
               onClick={() => setActiveId(c.id!)}
-              className={`mb-0.5 flex w-full items-baseline gap-2 rounded-lg px-2 py-1.5 text-left transition ${
+              className={`mb-0.5 flex w-full items-baseline gap-2 rounded-lg px-2 py-1.5 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
                 c.id === active.id ? 'bg-surface shadow-sm' : 'hover:bg-surface/60'
               }`}
             >

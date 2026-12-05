@@ -40,7 +40,7 @@ function ChoiceRow({
               key={v}
               onClick={() => onChange(on ? '' : v)}
               title={desc}
-              className={`rounded-lg border px-2.5 py-1.5 text-left text-[11px] transition ${
+              className={`rounded-lg border px-2.5 py-1.5 text-left text-[11px] transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
                 on
                   ? 'border-brand bg-brand/8 text-brand ring-1 ring-brand/20'
                   : 'border-line bg-surface text-ink-soft hover:border-ink-soft/40 hover:text-ink'

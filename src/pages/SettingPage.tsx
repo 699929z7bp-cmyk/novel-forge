@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { toast } from '../lib/toast'
 import { db, emptyPowerSystem, now } from '../db/db'
 import type { PowerSystem } from '../db/types'
 import type { FieldDef } from '../components/EntityList'
@@ -223,8 +224,8 @@ function SettingInner() {
           <button
             key={x}
             onClick={() => setTab(x)}
-            className={`shrink-0 rounded-lg px-3 py-1.5 text-[11.5px] transition ${
-              tab === x ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover:bg-paper'
+            className={`shrink-0 rounded-lg px-3 py-1.5 text-[11.5px] transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
+              tab === x ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover-row'
             }`}
           >
             {x}
@@ -368,7 +369,7 @@ function SettingInner() {
                   .filter((s) => s.length > 3 && /不能|不可|无法|禁止|只在|仅|必须|失效|无效|代价|限制/.test(s))
                 const fresh = [...new Set(clauses)].filter((c) => !exists.has(c))
                 if (!fresh.length) {
-                  alert('没有提取到新的限制条款。也可以直接手动加一条。')
+                  toast('没有提取到新的限制条款，也可以直接手动加一条')
                   return
                 }
                 await db.constraints.bulkAdd(
@@ -383,7 +384,7 @@ function SettingInner() {
                     updatedAt: t,
                   })),
                 )
-                alert(`提取了 ${fresh.length} 条限制条款，填上能力词和禁区词才会参与校验。`)
+                toast(`提取了 ${fresh.length} 条限制条款，填上能力词和禁区词才会参与校验`)
               }}
             >
               从金手指六问提取候选

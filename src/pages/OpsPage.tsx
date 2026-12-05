@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { toast } from '../lib/toast'
 import { db, now } from '../db/db'
 import { RequireProject } from '../components/RequireProject'
 import { PageSkeleton, Badge, Btn, EmptyHint, Field, Input, PageHeader, Section, Textarea } from '../components/ui'
@@ -26,7 +27,7 @@ const TABS = [
 type TabKey = (typeof TABS)[number]['key']
 
 const cell =
-  'w-full rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[11px] outline-none transition hover:border-line focus:border-brand focus:bg-surface'
+  'w-full rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[11px] outline-none transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-line focus:border-brand focus:bg-surface'
 const th = 'whitespace-nowrap px-2 py-2 text-left text-[10px] font-medium text-ink-soft'
 
 const fmt = (n: number) => n.toLocaleString('zh-CN')
@@ -149,7 +150,7 @@ function OpsInner() {
     }
     setImportText('')
     setImporting('')
-    if (!ok) alert('没有解析到有效行。格式：章号 追读（一行一章）')
+    if (!ok) toast('没有解析到有效行。格式：章号 追读（一行一章）', 'error')
   }
 
   const addDaily = async () => {
@@ -196,7 +197,7 @@ function OpsInner() {
     }
     setImportText('')
     setImporting('')
-    if (!ok) alert('没有解析到有效行。格式：2026-12-01 6000 1200 80 45')
+    if (!ok) toast('没有解析到有效行。格式：2026-12-01 6000 1200 80 45', 'error')
   }
 
   return (
@@ -212,8 +213,8 @@ function OpsInner() {
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`shrink-0 rounded-lg px-3 py-1.5 text-[11.5px] transition ${
-              tab === t.key ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover:bg-paper'
+            className={`shrink-0 rounded-lg px-3 py-1.5 text-[11.5px] transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
+              tab === t.key ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover-row'
             }`}
           >
             {t.label}
@@ -510,7 +511,7 @@ function OpsInner() {
                             <td className="px-1">
                               <button
                                 onClick={() => db.retention.delete(r.id!)}
-                                className="inline-flex h-6 items-center rounded-md px-1.5 text-[11px] text-ink-soft/65 transition hover:bg-red-50 hover:text-red-600"
+                                className="inline-flex h-6 items-center rounded-md px-1.5 text-[11px] text-ink-soft/65 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
                               >
                                 ×
                               </button>
@@ -659,7 +660,7 @@ function OpsInner() {
                             <td className="px-1">
                               <button
                                 onClick={() => db.opsDaily.delete(r.id!)}
-                                className="inline-flex h-6 items-center rounded-md px-1.5 text-[11px] text-ink-soft/65 transition hover:bg-red-50 hover:text-red-600"
+                                className="inline-flex h-6 items-center rounded-md px-1.5 text-[11px] text-ink-soft/65 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
                               >
                                 ×
                               </button>

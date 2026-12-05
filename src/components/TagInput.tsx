@@ -41,7 +41,7 @@ export function TagInput({
             <button
               type="button"
               onClick={() => remove(tag)}
-              className="text-brand/60 transition hover:text-brand"
+              className="text-brand/60 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:text-brand"
               aria-label={`删除 ${tag}`}
             >
               ×
@@ -72,7 +72,7 @@ export function TagInput({
               key={s}
               type="button"
               onClick={() => commit(s)}
-              className="inline-flex h-6 items-center rounded-md px-1.5 text-[10px] text-ink-soft transition hover:bg-paper-deep hover:text-ink"
+              className="inline-flex h-6 items-center rounded-md px-1.5 text-[10px] text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover-solid hover:text-ink"
             >
               {s}
             </button>

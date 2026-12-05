@@ -6,6 +6,7 @@ import { applyBackup, exportBackup, readBackupFile, statsOf, type BackupPayload,
 import { countWords } from '../lib/rules'
 import { applyTheme, readTheme, saveTheme, type Theme } from '../lib/theme'
 import { useApp } from '../store/app'
+import { toast } from '../lib/toast'
 import { STAGES } from '../lib/stages'
 import { CommandPalette } from './CommandPalette'
 import { Btn } from './ui'
@@ -49,7 +50,7 @@ function SidebarContent({
   onNavigate?: () => void
 }) {
   const link = (isActive: boolean) =>
-    `flex items-center gap-2 rounded-lg px-2.5 py-[7px] text-xs transition ${
+    `flex items-center gap-2 rounded-lg px-2.5 py-[7px] text-xs transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
       isActive ? 'bg-surface font-medium text-ink shadow-sm' : 'text-ink-soft hover:bg-surface/60'
     }`
   const pct = targetWords > 0 ? Math.min(100, (words / targetWords) * 100) : 0
@@ -65,7 +66,7 @@ function SidebarContent({
         <NavLink
           to="/overview"
           onClick={onNavigate}
-          className="mx-2 mb-2 block rounded-xl border border-line/70 bg-surface/60 px-3 py-2.5 transition hover:border-line hover:bg-surface"
+          className="mx-2 mb-2 block rounded-xl border border-line/70 bg-surface/60 px-3 py-2.5 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-line hover:bg-surface"
         >
           <div className="truncate text-[12px] font-medium leading-snug text-ink">{projectTitle}</div>
           {projectMeta && <div className="mt-0.5 truncate text-[10px] text-ink-soft/70">{projectMeta}</div>}
@@ -110,7 +111,7 @@ function SidebarContent({
                     {/* 修订页没有「填没填」这回事，不给圆点，免得永远是灰的 */}
                     {to !== '/revision' && (
                       <span
-                        className={`ml-auto h-1.5 w-1.5 rounded-full transition ${filled ? 'bg-brand/70' : 'bg-line'}`}
+                        className={`ml-auto h-1.5 w-1.5 rounded-full transition-[color,background-color,border-color,box-shadow,transform,opacity] ${filled ? 'bg-brand/70' : 'bg-line'}`}
                         title={filled ? '已有内容' : '还是空的'}
                       />
                     )}
@@ -160,7 +161,6 @@ export function Layout() {
   const aiOn = useApp((s) => s.ai.enabled && !!s.ai.apiKey && !!s.ai.model)
   const navigate = useNavigate()
   const location = useLocation()
-  const [toast, setToast] = useState<string | null>(null)
   const [navOpen, setNavOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [theme, setTheme] = useState<Theme>(() => readTheme())
@@ -252,11 +252,6 @@ export function Layout() {
     onImportClick: () => fileRef.current?.click(),
   }
 
-  useEffect(() => {
-    if (!toast) return
-    const t = window.setTimeout(() => setToast(null), 2600)
-    return () => window.clearTimeout(t)
-  }, [toast])
 
   useEffect(() => {
     if (!navOpen) return
@@ -281,9 +276,9 @@ export function Layout() {
     exportBackup()
       .then(() => {
         setLastExport(Date.now())
-        setToast('备份已导出')
+        toast('备份已导出')
       })
-      .catch(() => setToast('导出失败，刷新后再试'))
+      .catch(() => toast('导出失败，刷新后再试'))
   }
 
   /** 选完文件先不算数：读出内容、算清代价，弹窗让人确认 */
@@ -292,7 +287,7 @@ export function Layout() {
       const payload = await readBackupFile(file)
       setPendingImport({ payload, stats: statsOf(payload), name: file.name })
     } catch (e) {
-      setToast(e instanceof Error ? e.message : '导入失败')
+      toast(e instanceof Error ? e.message : '导入失败')
     }
   }
 
@@ -306,12 +301,12 @@ export function Layout() {
       const res = await applyBackup(pendingImport.payload)
       const first = await db.projects.orderBy('updatedAt').reverse().first()
       setCurrentProject(first?.id ?? null)
-      setToast(`已导入 ${res.projects} 个项目，原库备份为 ${backupName}`)
+      toast(`已导入 ${res.projects} 个项目，原库备份为 ${backupName}`)
       setPendingImport(null)
       navigate('/overview')
       setTimeout(() => window.location.reload(), 600)
     } catch (e) {
-      setToast(e instanceof Error ? e.message : '导入失败')
+      toast(e instanceof Error ? e.message : '导入失败')
     } finally {
       setImporting(false)
     }
@@ -337,7 +332,7 @@ export function Layout() {
           <div className="flex min-w-0 items-center gap-2">
             <button
               onClick={() => setNavOpen(true)}
-              className="inline-flex h-7 items-center justify-center rounded-md px-1.5 text-base leading-none text-ink-soft hover:bg-paper-deep active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 min-[880px]:hidden"
+              className="inline-flex h-7 items-center justify-center rounded-md px-1.5 text-base leading-none text-ink-soft hover-solid active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 min-[880px]:hidden"
               aria-label="打开导航"
             >
               ☰
@@ -352,7 +347,7 @@ export function Layout() {
           <div className="flex shrink-0 items-center gap-2 text-[11px] text-ink-soft/60">
             <button
               onClick={() => setPaletteOpen(true)}
-              className="inline-flex h-7 items-center justify-center gap-1 rounded-md px-1.5 leading-none text-ink-soft/60 transition-[color,background-color] hover:bg-paper-deep hover:text-ink active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
+              className="inline-flex h-7 items-center justify-center gap-1 rounded-md px-1.5 leading-none text-ink-soft/60 transition-[color,background-color] hover-solid hover:text-ink active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
               title="跳转页面 / 章节 / 项目（Ctrl 或 ⌘ + K）"
               aria-label="打开跳转面板"
             >
@@ -391,7 +386,7 @@ export function Layout() {
                 applyTheme(next)
                 saveTheme(next)
               }}
-              className="inline-flex h-7 items-center justify-center rounded-md px-1.5 text-sm leading-none text-ink-soft hover:bg-paper-deep active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
+              className="inline-flex h-7 items-center justify-center rounded-md px-1.5 text-sm leading-none text-ink-soft hover-solid active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
               aria-label={theme === 'dark' ? '切到浅色' : '切到深色'}
               title={theme === 'dark' ? '切到浅色' : '切到深色'}
             >
@@ -414,7 +409,7 @@ export function Layout() {
             key={tab.to}
             to={tab.to}
             className={({ isActive }) =>
-              `flex flex-1 flex-col items-center gap-0.5 py-2 transition ${
+              `flex flex-1 flex-col items-center gap-0.5 py-2 transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
                 isActive ? 'font-medium text-brand' : 'text-ink-soft/80 active:text-ink-soft'
               }`
             }
@@ -429,7 +424,7 @@ export function Layout() {
         ))}
         <button
           onClick={() => setNavOpen(true)}
-          className="flex flex-1 flex-col items-center gap-0.5 py-2 text-ink-soft/80 transition active:text-ink-soft"
+          className="flex flex-1 flex-col items-center gap-0.5 py-2 text-ink-soft/80 transition-[color,background-color,border-color,box-shadow,transform,opacity] active:text-ink-soft"
           aria-label="打开全部功能"
         >
           <span className="text-[13px] leading-none opacity-70">☰</span>
@@ -508,11 +503,6 @@ export function Layout() {
 
       {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
 
-      {toast && (
-        <div className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-ink px-4 py-2 text-xs text-surface shadow-lg min-[880px]:bottom-5">
-          {toast}
-        </div>
-      )}
     </div>
   )
 }

@@ -38,7 +38,7 @@ export function NextStepBar({
 
   return (
     <div
-      className={`rounded-2xl border p-4 transition ${
+      className={`rounded-2xl border p-4 transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
         complete ? 'border-brand/35 bg-brand/[0.05]' : 'border-line bg-surface'
       }`}
     >
@@ -66,7 +66,7 @@ export function NextStepBar({
 
         <Link
           to={to}
-          className={`inline-flex w-full shrink-0 items-center justify-center gap-1 rounded-lg px-3 py-1.5 text-[11px] font-medium transition sm:w-auto ${
+          className={`inline-flex w-full shrink-0 items-center justify-center gap-1 rounded-lg px-3 py-1.5 text-[11px] font-medium transition-[color,background-color,border-color,box-shadow,transform,opacity] sm:w-auto ${
             complete
               ? 'bg-brand text-paper hover:opacity-90'
               : 'border border-line text-ink-soft hover:border-ink-soft/40 hover:text-ink'

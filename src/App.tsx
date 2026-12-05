@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
+import { ToastHost } from './components/ToastHost'
 import { purgeExpiredTrash } from './lib/trash'
 import { ProjectsPage } from './pages/ProjectsPage'
 import { OverviewPage } from './pages/OverviewPage'
@@ -23,6 +24,7 @@ export default function App() {
 
   return (
     <HashRouter>
+      <ToastHost />
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Navigate to="/overview" replace />} />

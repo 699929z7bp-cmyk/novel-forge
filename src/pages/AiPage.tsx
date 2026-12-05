@@ -69,7 +69,7 @@ export function AiPage() {
               <button
                 key={p.label}
                 onClick={() => setAi({ baseUrl: p.baseUrl, model: p.model })}
-                className={`rounded-md border px-2 py-1 text-[10px] transition ${
+                className={`rounded-md border px-2 py-1 text-[10px] transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
                   ai.baseUrl === p.baseUrl ? 'border-brand bg-brand/8 text-brand' : 'border-line bg-surface text-ink-soft hover:text-ink'
                 }`}
               >

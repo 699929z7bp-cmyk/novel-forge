@@ -11,7 +11,7 @@ const cls = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).
 /* ---------- 表单控件 ---------- */
 
 const controlBase =
-  'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none transition placeholder:text-ink-soft/65 focus:border-brand focus:ring-2 focus:ring-brand/25 disabled:bg-paper-deep'
+  'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none transition-[color,background-color,border-color,box-shadow,transform,opacity] placeholder:text-ink-soft/65 focus:border-brand focus:ring-2 focus:ring-brand/25 disabled:bg-paper-deep'
 
 export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...rest} className={cls(controlBase, className)} />
@@ -71,8 +71,8 @@ const sizes: Record<Size, string> = {
 
 const variants: Record<Variant, string> = {
   primary: 'bg-brand text-surface shadow-sm hover:bg-brand-deep active:bg-brand-deep',
-  outline: 'border border-line bg-surface text-ink hover:border-ink-soft/50 hover:bg-paper active:bg-paper-deep',
-  ghost: 'text-ink-soft hover:bg-paper-deep hover:text-ink active:bg-line/60',
+  outline: 'border border-line bg-surface text-ink hover:border-ink-soft/50 hover-row active:bg-paper-deep',
+  ghost: 'text-ink-soft hover-solid hover:text-ink active:bg-line/60',
   // 危险操作要一眼看出是红的，但不能比主操作更抢：浅红底 + 红描边
   danger: 'border border-red-200 bg-red-50 text-red-700 hover:border-red-300 hover:bg-red-100 active:bg-red-200/70',
 }

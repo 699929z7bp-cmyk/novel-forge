@@ -64,7 +64,7 @@ function Checklist({ projectId }: { projectId: number }) {
         return (
           <label
             key={label}
-            className="flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 text-xs leading-relaxed transition hover:bg-paper"
+            className="flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 text-xs leading-relaxed transition-[color,background-color,border-color,box-shadow,transform,opacity] hover-row"
           >
             <input
               type="checkbox"
@@ -119,12 +119,12 @@ function IssueCard({
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
           {onGo && (
-            <button onClick={onGo} className="inline-flex h-6 items-center rounded-md px-1.5 text-[10px] text-ink-soft transition hover:bg-surface hover:text-ink">
+            <button onClick={onGo} className="inline-flex h-6 items-center rounded-md px-1.5 text-[10px] text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-surface hover:text-ink">
               去第 {issue.chapterIndex} 章 →
             </button>
           )}
           {onIgnore && (
-            <button onClick={onIgnore} className="inline-flex h-6 items-center rounded-md px-1.5 text-[10px] text-ink-soft/60 transition hover:bg-surface hover:text-ink">
+            <button onClick={onIgnore} className="inline-flex h-6 items-center rounded-md px-1.5 text-[10px] text-ink-soft/60 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-surface hover:text-ink">
               忽略
             </button>
           )}
@@ -212,7 +212,7 @@ function RevisionInner() {
           <button
             key={k}
             onClick={() => setTab(tab === k ? 'all' : k)}
-            className={`rounded-xl border px-4 py-3 text-left transition ${
+            className={`rounded-xl border px-4 py-3 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
               tab === k ? 'border-brand bg-brand/5' : 'border-line bg-surface hover:border-ink-soft/30'
             }`}
           >

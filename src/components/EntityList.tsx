@@ -91,7 +91,7 @@ function EntityCard<T extends RowLike>({
           onClick={() => {
             if (confirm('删除这一条？不可撤销。')) onDelete()
           }}
-          className="inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-[11px] text-ink-soft/60 transition hover:bg-red-50 hover:text-red-600"
+          className="inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-[11px] text-ink-soft/60 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
         >
           删除
         </button>

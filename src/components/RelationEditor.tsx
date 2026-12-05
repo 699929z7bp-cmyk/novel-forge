@@ -54,7 +54,7 @@ function Row({ row, characters }: { row: RelationRow; characters: CharacterRow[]
       <div className="sm:col-span-2 sm:justify-self-end">
         <ConfirmButton
           onConfirm={() => db.relations.delete(row.id!)}
-          className="text-[11px] text-ink-soft/60 transition hover:text-red-600"
+          className="text-[11px] text-ink-soft/60 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:text-red-600"
         >
           删除
         </ConfirmButton>

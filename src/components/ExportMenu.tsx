@@ -39,7 +39,7 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex h-7 items-center justify-center rounded-md border border-line bg-surface px-2 text-[11px] text-ink-soft transition hover:border-ink-soft/50 hover:text-ink"
+        className="inline-flex h-7 items-center justify-center rounded-md border border-line bg-surface px-2 text-[11px] text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-ink-soft/50 hover:text-ink"
       >
         导出
       </button>
@@ -64,7 +64,7 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
                 type="button"
                 disabled={!ready}
                 onClick={() => run(f.key)}
-                className="block w-full rounded-lg px-2 py-1.5 text-left transition hover:bg-paper-deep disabled:cursor-not-allowed disabled:opacity-40"
+                className="block w-full rounded-lg px-2 py-1.5 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] hover-solid disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <div className="text-[11px] font-medium">{f.label}</div>
                 <div className="mt-0.5 text-[10px] text-ink-soft">{f.desc}</div>

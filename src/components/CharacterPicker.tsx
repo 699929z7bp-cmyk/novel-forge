@@ -22,7 +22,7 @@ export function CharacterPicker({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className={`flex min-h-[30px] w-full items-center gap-1 rounded-md border px-1.5 py-1 text-left text-[11px] transition ${
+        className={`flex min-h-[30px] w-full items-center gap-1 rounded-md border px-1.5 py-1 text-left text-[11px] transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
           selected.length ? 'border-line bg-surface text-ink' : 'border-dashed border-line bg-surface text-ink-soft/60'
         } hover:border-ink-soft/40`}
       >
@@ -48,7 +48,7 @@ export function CharacterPicker({
             {characters.map((c) => (
               <label
                 key={c.id}
-                className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[11px] hover:bg-paper"
+                className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[11px] hover-row"
               >
                 <input
                   type="checkbox"

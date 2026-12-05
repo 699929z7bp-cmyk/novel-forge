@@ -280,7 +280,7 @@ function OverviewInner() {
               <li key={t.text}>
                 <Link
                   to={t.to}
-                  className="flex items-start gap-2 rounded-lg px-2 py-1.5 text-[11.5px] leading-relaxed transition hover:bg-paper"
+                  className="flex items-start gap-2 rounded-lg px-2 py-1.5 text-[11.5px] leading-relaxed transition-[color,background-color,border-color,box-shadow,transform,opacity] hover-row"
                 >
                   <span
                     className={`mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full ${

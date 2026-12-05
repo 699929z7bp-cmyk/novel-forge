@@ -23,7 +23,7 @@ const TABS = [
 type TabKey = (typeof TABS)[number]['key']
 
 const cell =
-  'w-full rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[11px] outline-none transition hover:border-line focus:border-brand focus:bg-surface'
+  'w-full rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[11px] outline-none transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-line focus:border-brand focus:bg-surface'
 const th = 'whitespace-nowrap px-2 py-2 text-left text-[10px] font-medium text-ink-soft'
 
 const parseTags = (s: string) =>
@@ -157,8 +157,8 @@ function VerifyInner() {
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`shrink-0 rounded-lg px-3 py-1.5 text-[11.5px] transition ${
-              tab === t.key ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover:bg-paper'
+            className={`shrink-0 rounded-lg px-3 py-1.5 text-[11.5px] transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
+              tab === t.key ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover-row'
             }`}
           >
             {t.label}
@@ -530,7 +530,7 @@ function VerifyInner() {
                   <button
                     key={v.value}
                     onClick={() => patchProj({ verdict: v.value })}
-                    className={`rounded-xl border p-4 text-left transition ${
+                    className={`rounded-xl border p-4 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
                       on ? 'border-brand bg-brand/5 ring-1 ring-brand/20' : 'border-line bg-surface hover:border-ink-soft/30'
                     }`}
                   >
@@ -678,7 +678,7 @@ function FragmentRow({
 }) {
   return (
     <>
-      <tr className="border-b border-line/50 hover:bg-paper/50">
+      <tr className="border-b border-line/50 hover-row">
         <td className="px-1">
           <input
             className={cell}
@@ -753,11 +753,11 @@ function FragmentRow({
           <ConfirmButton
             title={`删除《${b.title || '未命名'}》`}
             onConfirm={() => db.benchmarks.delete(b.id!)}
-            className="inline-flex h-6 items-center rounded-md px-1.5 text-[11px] text-ink-soft/65 transition hover:bg-red-50 hover:text-red-600"
+            className="inline-flex h-6 items-center rounded-md px-1.5 text-[11px] text-ink-soft/65 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
           />
         </td>
       </tr>
-      <tr className="border-b border-line hover:bg-paper/50">
+      <tr className="border-b border-line hover-row">
         <td colSpan={9} className="px-2 pb-2">
           <div className="grid items-center gap-2 sm:grid-cols-[1.1fr_1.8fr_1fr_64px_auto]">
             <input

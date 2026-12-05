@@ -213,7 +213,7 @@ function SetupInner() {
                         type="button"
                         disabled={disabled}
                         onClick={() => toggleSub(s)}
-                        className={`rounded-lg border px-2.5 py-1.5 text-[11px] transition ${
+                        className={`rounded-lg border px-2.5 py-1.5 text-[11px] transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
                           on
                             ? 'border-brand bg-brand/10 font-medium text-brand'
                             : disabled
@@ -354,7 +354,7 @@ function SetupInner() {
 
         <div className="space-y-4 lg:sticky lg:top-4 lg:self-start">
           <div
-            className={`rounded-xl border p-4 transition ${
+            className={`rounded-xl border p-4 transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
               passed === checks.length ? 'border-brand/40 bg-brand/[0.04]' : 'border-line bg-surface'
             }`}
           >
@@ -366,7 +366,7 @@ function SetupInner() {
             </div>
             <div className="mt-2 h-1 overflow-hidden rounded-full bg-line/70">
               <div
-                className="h-full min-w-[2px] rounded-full bg-brand/70 transition-all duration-500"
+                className="h-full min-w-[2px] rounded-full bg-brand/70 transition-[width] duration-500"
                 style={{ width: `${(passed / checks.length) * 100}%` }}
               />
             </div>

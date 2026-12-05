@@ -286,3 +286,36 @@ input[type='range'] + span,
   font-variant-numeric: tabular-nums;
 }
 
+
+/* ---------- 悬停底色：按语义分层，不靠各处手搓透明度 ----------
+   row   = 行/列表项/标签页这类细条悬停，用极薄 ink 覆盖，深浅两色都自然；
+   solid = 按钮/菜单项这类块，悬停时整块提亮一档，看得出可点。 */
+:root {
+  --hover-row: color-mix(in srgb, var(--color-ink) 4%, transparent);
+  --hover-solid: #f2eee6;
+}
+html.dark {
+  --hover-row: rgba(255, 255, 255, 0.05);
+  --hover-solid: #262219;
+}
+/* 未分层：要压过 Tailwind utilities 里的 bg-*；:not(:active) 保证按下时仍交给 active:bg-* */
+.hover-row:not(:disabled):hover:not(:active) {
+  background-color: var(--hover-row);
+}
+.hover-solid:not(:disabled):hover:not(:active) {
+  background-color: var(--hover-solid);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.toast-in {
+  animation: toast-in 180ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
