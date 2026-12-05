@@ -161,6 +161,11 @@ export function Layout() {
   const aiOn = useApp((s) => s.ai.enabled && !!s.ai.apiKey && !!s.ai.model)
   const navigate = useNavigate()
   const location = useLocation()
+  const mainRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    // 换页回到顶部：否则上一页滚到底，切过去会停在半空
+    mainRef.current?.scrollTo({ top: 0 })
+  }, [location.pathname])
   const [navOpen, setNavOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [theme, setTheme] = useState<Theme>(() => readTheme())
@@ -395,7 +400,7 @@ export function Layout() {
           </div>
         </header>
 
-        <main className="thin-scroll min-h-0 flex-1 overflow-y-auto bg-[radial-gradient(circle_at_18%_-10%,var(--paper-glow)_0%,transparent_55%)] px-3 pb-20 pt-4 sm:px-6 sm:pt-5 min-[880px]:pb-5">
+        <main ref={mainRef} className="thin-scroll min-h-0 flex-1 overflow-y-auto bg-[radial-gradient(circle_at_18%_-10%,var(--paper-glow)_0%,transparent_55%)] px-3 pb-20 pt-4 sm:px-6 sm:pt-5 min-[880px]:pb-5">
           <div key={location.pathname} className="page-enter mx-auto max-w-[1240px]">
             <Outlet />
           </div>
