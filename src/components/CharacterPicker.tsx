@@ -23,7 +23,7 @@ export function CharacterPicker({
         type="button"
         onClick={() => setOpen((o) => !o)}
         className={`flex min-h-[30px] w-full items-center gap-1 rounded-md border px-1.5 py-1 text-left text-[11px] transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
-          selected.length ? 'border-line bg-surface text-ink' : 'border-dashed border-line bg-surface text-ink-soft/60'
+          selected.length ? 'border-line bg-surface text-ink' : 'border-dashed border-line bg-surface text-ink-soft/85'
         } hover:border-ink-soft/40`}
       >
         {selected.length === 0 ? (
@@ -57,7 +57,7 @@ export function CharacterPicker({
                   onChange={() => c.id != null && toggle(c.id)}
                 />
                 <span className="truncate">{c.name || '未命名'}</span>
-                <span className="ml-auto shrink-0 text-[10px] text-ink-soft/60">{c.role}</span>
+                <span className="ml-auto shrink-0 text-[10px] text-ink-soft/85">{c.role}</span>
               </label>
             ))}
           </div>

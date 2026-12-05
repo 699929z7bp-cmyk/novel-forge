@@ -44,7 +44,7 @@ function Stat({ label, value, sub, tone }: { label: string; value: string; sub?:
     <div className="rounded-xl border border-line bg-surface px-3 py-2.5">
       <div className="text-[10px] text-ink-soft">{label}</div>
       <div className={`mt-0.5 text-base font-semibold ${color}`}>{value}</div>
-      {sub && <div className="mt-0.5 text-[10px] text-ink-soft/70">{sub}</div>}
+      {sub && <div className="mt-0.5 text-[10px] text-ink-soft/85">{sub}</div>}
     </div>
   )
 }
@@ -418,7 +418,7 @@ function OpsInner() {
                     </a>
                   </div>
                 ))}
-                <p className="text-[10px] leading-relaxed text-ink-soft/80">
+                <p className="text-[10px] leading-relaxed text-ink-soft/85">
                   断崖通常不是那一章写得差，而是前一章的钩子没接住。先看上一章的章末。
                 </p>
               </div>
@@ -511,7 +511,7 @@ function OpsInner() {
                             <td className="px-1">
                               <button
                                 onClick={() => db.retention.delete(r.id!)}
-                                className="inline-flex h-6 items-center rounded-md px-1.5 text-[11px] text-ink-soft/65 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
+                                className="tap active:bg-red-100 inline-flex h-6 items-center rounded-md px-1.5 text-[11px] text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
                               >
                                 ×
                               </button>
@@ -660,7 +660,7 @@ function OpsInner() {
                             <td className="px-1">
                               <button
                                 onClick={() => db.opsDaily.delete(r.id!)}
-                                className="inline-flex h-6 items-center rounded-md px-1.5 text-[11px] text-ink-soft/65 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
+                                className="tap active:bg-red-100 inline-flex h-6 items-center rounded-md px-1.5 text-[11px] text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
                               >
                                 ×
                               </button>

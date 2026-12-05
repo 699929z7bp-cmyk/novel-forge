@@ -82,7 +82,7 @@ function EntityCard<T extends RowLike>({
       <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <span className="truncate text-sm font-semibold text-ink">
-            {titleValue || <span className="font-normal text-ink-soft/65">未命名</span>}
+            {titleValue || <span className="font-normal text-ink-soft/85">未命名</span>}
           </span>
           {badge?.(draft)}
         </div>
@@ -91,7 +91,7 @@ function EntityCard<T extends RowLike>({
           onClick={() => {
             if (confirm('删除这一条？不可撤销。')) onDelete()
           }}
-          className="inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-[11px] text-ink-soft/60 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
+          className="inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-[11px] text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
         >
           删除
         </button>

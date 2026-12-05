@@ -11,7 +11,7 @@ const cls = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).
 /* ---------- 表单控件 ---------- */
 
 const controlBase =
-  'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none transition-[color,background-color,border-color,box-shadow,transform,opacity] placeholder:text-ink-soft/65 focus:border-brand focus:ring-2 focus:ring-brand/25 disabled:bg-paper-deep'
+  'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none transition-[color,background-color,border-color,box-shadow,transform,opacity] placeholder:text-ink-soft/85 focus:border-brand focus:ring-2 focus:ring-brand/25 disabled:bg-paper-deep'
 
 export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...rest} className={cls(controlBase, className)} />
@@ -49,7 +49,7 @@ export function Field({
         {required && <span className="text-red-500">*</span>}
       </span>
       {children}
-      {hint && <span className="mt-1 block text-[11px] leading-relaxed text-ink-soft/80">{hint}</span>}
+      {hint && <span className="mt-1 block text-[11px] leading-relaxed text-ink-soft/85">{hint}</span>}
     </label>
   )
 }
@@ -243,7 +243,7 @@ export function StatCard({
         <span className="font-serif text-[26px] leading-none tracking-tight text-ink">{value}</span>
         {unit && <span className="text-[11px] text-ink-soft">{unit}</span>}
       </div>
-      {hint && <div className="mt-1.5 text-[10px] leading-relaxed text-ink-soft/80">{hint}</div>}
+      {hint && <div className="mt-1.5 text-[10px] leading-relaxed text-ink-soft/85">{hint}</div>}
     </div>
   )
 }
@@ -298,7 +298,7 @@ export function Badge({
     brand: 'bg-brand/10 text-brand',
     warn: 'bg-amber-100 text-amber-800',
     danger: 'bg-red-100 text-red-700',
-    muted: 'bg-transparent text-ink-soft/60 ring-1 ring-inset ring-line',
+    muted: 'bg-transparent text-ink-soft/85 ring-1 ring-inset ring-line',
   }
   return (
     <span

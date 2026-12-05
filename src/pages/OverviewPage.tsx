@@ -236,7 +236,7 @@ function OverviewInner() {
                   style={{ width: `${Math.min(100, view.cap.progress * 100)}%` }}
                 />
               </div>
-              <div className="mt-1 flex justify-between text-[10px] text-ink-soft/70">
+              <div className="mt-1 flex justify-between text-[10px] text-ink-soft/85">
                 <span>整本 {(view.cap.progress * 100).toFixed(2)}%</span>
                 <span>缺口 {view.cap.gap.toLocaleString()} 字</span>
               </div>
@@ -337,7 +337,7 @@ function OverviewInner() {
                   <li key={f.id} className="flex items-start gap-2 text-[11.5px] leading-relaxed">
                     <span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${late ? 'bg-red-500' : 'bg-brand/60'}`} />
                     <span className="min-w-0 flex-1 text-ink-soft">{f.content || '未填写内容'}</span>
-                    <span className={`shrink-0 text-[10px] ${late ? 'text-red-600' : 'text-ink-soft/60'}`}>
+                    <span className={`shrink-0 text-[10px] ${late ? 'text-red-600' : 'text-ink-soft/85'}`}>
                       {f.planChapter != null ? `第 ${f.planChapter} 章` : '未定'}
                     </span>
                   </li>
@@ -374,14 +374,14 @@ function OverviewInner() {
                     {n ? '!' : '✓'}
                   </span>
                   <span className="flex-1 text-ink-soft">{label}</span>
-                  <span className={`text-[10px] ${n ? 'text-amber-700' : 'text-ink-soft/60'}`}>
+                  <span className={`text-[10px] ${n ? 'text-amber-700' : 'text-ink-soft/85'}`}>
                     {n ? `${n} 条待确认` : '干净'}
                   </span>
                 </li>
               )
             })}
           </ul>
-          <p className="mt-3 border-t border-line pt-2.5 text-[10.5px] leading-relaxed text-ink-soft/80">
+          <p className="mt-3 border-t border-line pt-2.5 text-[10.5px] leading-relaxed text-ink-soft/85">
             已忽略的问题不会重复冒头；忽略记录跟着备份一起走。
           </p>
         </Card>

@@ -72,11 +72,11 @@ function Checklist({ projectId }: { projectId: number }) {
               onChange={() => toggle(label)}
               className="mt-0.5 h-3.5 w-3.5 accent-[#0f6b62]"
             />
-            <span className={on ? 'text-ink-soft/65 line-through' : 'text-ink'}>{label}</span>
+            <span className={on ? 'text-ink-soft/85 line-through' : 'text-ink'}>{label}</span>
           </label>
         )
       })}
-      <div className="px-2 pt-1 text-[10px] text-ink-soft/60">
+      <div className="px-2 pt-1 text-[10px] text-ink-soft/85">
         已勾选 {done.length} / {CHECKLIST.length}
       </div>
     </div>
@@ -119,12 +119,12 @@ function IssueCard({
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
           {onGo && (
-            <button onClick={onGo} className="inline-flex h-6 items-center rounded-md px-1.5 text-[10px] text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-surface hover:text-ink">
+            <button onClick={onGo} className="tap active:bg-paper-deep inline-flex h-6 items-center rounded-md px-1.5 text-[10px] text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-surface hover:text-ink">
               去第 {issue.chapterIndex} 章 →
             </button>
           )}
           {onIgnore && (
-            <button onClick={onIgnore} className="inline-flex h-6 items-center rounded-md px-1.5 text-[10px] text-ink-soft/60 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-surface hover:text-ink">
+            <button onClick={onIgnore} className="tap active:bg-paper-deep inline-flex h-6 items-center rounded-md px-1.5 text-[10px] text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-surface hover:text-ink">
               忽略
             </button>
           )}
@@ -217,7 +217,7 @@ function RevisionInner() {
             }`}
           >
             <div className="text-[10px] text-ink-soft">{TYPE_LABEL[k]}</div>
-            <div className={`mt-0.5 text-lg font-semibold ${counts[k] ? 'text-ink' : 'text-ink-soft/65'}`}>
+            <div className={`mt-0.5 text-lg font-semibold ${counts[k] ? 'text-ink' : 'text-ink-soft/85'}`}>
               {counts[k]}
             </div>
           </button>

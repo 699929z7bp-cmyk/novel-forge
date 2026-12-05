@@ -39,7 +39,7 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex h-7 items-center justify-center rounded-md border border-line bg-surface px-2 text-[11px] text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-ink-soft/50 hover:text-ink"
+        className="tap active:bg-paper-deep inline-flex h-7 items-center justify-center rounded-md border border-line bg-surface px-2 text-[11px] text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-ink-soft/50 hover:text-ink"
       >
         导出
       </button>
@@ -70,7 +70,7 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
                 <div className="mt-0.5 text-[10px] text-ink-soft">{f.desc}</div>
               </button>
             ))}
-            <div className="mt-1 border-t border-line px-2 pb-1 pt-1.5 text-[10px] leading-relaxed text-ink-soft/70">
+            <div className="mt-1 border-t border-line px-2 pb-1 pt-1.5 text-[10px] leading-relaxed text-ink-soft/85">
               空章不导出，章号保持原编号，不会把第 6 章写成第 5 章。
             </div>
           </div>

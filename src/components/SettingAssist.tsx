@@ -105,7 +105,7 @@ export function GoldenCostAi({ projectId }: { projectId: number }) {
           ))}
         </Select>
         {current.cost.trim() && (
-          <span className="text-[10px] text-ink-soft/70">已有代价：{current.cost.slice(0, 30)}…（采纳会覆盖）</span>
+          <span className="text-[10px] text-ink-soft/85">已有代价：{current.cost.slice(0, 30)}…（采纳会覆盖）</span>
         )}
       </div>
       <AiCandidates

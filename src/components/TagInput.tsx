@@ -61,18 +61,18 @@ export function TagInput({
           }}
           onBlur={() => commit(input)}
           placeholder={value.length ? '' : placeholder}
-          className="min-w-[80px] flex-1 border-0 bg-transparent py-0.5 text-xs outline-none placeholder:text-ink-soft/65"
+          className="min-w-[80px] flex-1 border-0 bg-transparent py-0.5 text-xs outline-none placeholder:text-ink-soft/85"
         />
       </div>
       {left.length > 0 && (
         <div className="mt-1.5 flex flex-wrap items-center gap-1 border-t border-line/70 pt-1.5">
-          <span className="text-[10px] text-ink-soft/60">常用</span>
+          <span className="text-[10px] text-ink-soft/85">常用</span>
           {left.map((s) => (
             <button
               key={s}
               type="button"
               onClick={() => commit(s)}
-              className="inline-flex h-6 items-center rounded-md px-1.5 text-[10px] text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover-solid hover:text-ink"
+              className="tap active:bg-paper-deep inline-flex h-6 items-center rounded-md px-1.5 text-[10px] text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover-solid hover:text-ink"
             >
               {s}
             </button>
@@ -80,7 +80,7 @@ export function TagInput({
         </div>
       )}
       {max && (
-        <div className="mt-1 text-right text-[10px] text-ink-soft/60">
+        <div className="mt-1 text-right text-[10px] text-ink-soft/85">
           {value.length} / {max}
         </div>
       )}
@@ -89,7 +89,7 @@ export function TagInput({
 }
 
 export function TagPreview({ value }: { value: string[] }) {
-  if (!value.length) return <span className="text-ink-soft/65">—</span>
+  if (!value.length) return <span className="text-ink-soft/85">—</span>
   return (
     <span className="flex flex-wrap gap-1">
       {value.map((t) => (

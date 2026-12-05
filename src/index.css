@@ -319,3 +319,13 @@ html.dark {
 .toast-in {
   animation: toast-in 180ms cubic-bezier(0.2, 0.8, 0.3, 1);
 }
+/* 图标按钮热区：视觉尺寸不变，实际可点范围向外扩 4px，
+   手机上 24px 的图标也不会点空。 */
+.tap {
+  position: relative;
+}
+.tap::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}

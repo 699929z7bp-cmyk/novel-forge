@@ -28,7 +28,7 @@ function ChoiceRow({
     <div>
       <div className="mb-1.5 flex items-baseline gap-2">
         <span className="text-xs font-medium">{label}</span>
-        {hint && <span className="text-[10px] text-ink-soft/70">{hint}</span>}
+        {hint && <span className="text-[10px] text-ink-soft/85">{hint}</span>}
       </div>
       <div className="flex flex-wrap gap-1.5">
         {options.map((o) => {
@@ -47,7 +47,7 @@ function ChoiceRow({
               }`}
             >
               <span className={on ? 'font-medium' : ''}>{v}</span>
-              {desc && <span className="mt-0.5 block text-[10px] leading-snug text-ink-soft/70">{desc}</span>}
+              {desc && <span className="mt-0.5 block text-[10px] leading-snug text-ink-soft/85">{desc}</span>}
             </button>
           )
         })}
@@ -221,7 +221,7 @@ function DirectionInner() {
         <div className="mt-4 rounded-lg border border-line bg-paper/60 p-4">
           <div className="text-[10px] text-ink-soft">一句话定位{dir.oneLine.trim() ? '（手写）' : '（自动拼接）'}</div>
           <div className="mt-1 font-serif text-sm leading-relaxed">
-            {oneLine || <span className="text-ink-soft/60">还没填够两格。</span>}
+            {oneLine || <span className="text-ink-soft/85">还没填够两格。</span>}
           </div>
         </div>
 
@@ -240,7 +240,7 @@ function DirectionInner() {
         <div className="space-y-2">
           {[0, 1, 2].map((i) => (
             <div key={i} className="flex items-center gap-2">
-              <span className="w-5 shrink-0 text-center text-[11px] text-ink-soft/60">{i + 1}</span>
+              <span className="w-5 shrink-0 text-center text-[11px] text-ink-soft/85">{i + 1}</span>
               <Input
                 value={dir.discipline[i] ?? ''}
                 placeholder={

@@ -73,7 +73,7 @@ function PowerEditor({ projectId }: { projectId: number }) {
           <div className="space-y-2">
             {tiers.map((t, i) => (
               <div key={i} className="grid items-center gap-2 rounded-lg border border-line p-2 sm:grid-cols-[32px_1fr_1.2fr_1.2fr_auto]">
-                <div className="text-center text-[11px] text-ink-soft/60">{i + 1}</div>
+                <div className="text-center text-[11px] text-ink-soft/85">{i + 1}</div>
                 <Input
                   placeholder="等级名，如：值守人"
                   value={t.name}

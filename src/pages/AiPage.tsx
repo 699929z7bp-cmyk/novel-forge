@@ -61,7 +61,7 @@ export function AiPage() {
               className="h-4 w-4 accent-[#0f6b62]"
             />
             <span className="text-xs font-medium">开启 AI 辅助</span>
-            <span className="text-[10px] text-ink-soft/70">关掉后所有「AI 出候选」按钮变灰</span>
+            <span className="text-[10px] text-ink-soft/85">关掉后所有「AI 出候选」按钮变灰</span>
           </label>
 
           <div className="flex flex-wrap gap-1.5">
@@ -115,7 +115,7 @@ export function AiPage() {
             <Btn variant="primary" disabled={!health.ok || testing} onClick={test}>
               {testing ? '测试中…' : '测试连接'}
             </Btn>
-            {!health.ok && <span className="text-[10px] text-ink-soft/70">{health.why}</span>}
+            {!health.ok && <span className="text-[10px] text-ink-soft/85">{health.why}</span>}
             {result && (
               <span className={`text-[11px] ${result.ok ? 'text-brand' : 'text-red-600'}`}>
                 {result.ok ? `通了：${result.text}` : result.text}

@@ -199,7 +199,7 @@ function Editor({
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="shrink-0 text-[11px] text-ink-soft/60">第 {chapter.index} 章</span>
+          <span className="shrink-0 text-[11px] text-ink-soft/85">第 {chapter.index} 章</span>
           <input
             className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1 py-0.5 text-sm font-semibold outline-none hover:border-line focus:border-brand focus:bg-surface"
             defaultValue={chapter.title}
@@ -265,7 +265,7 @@ function Editor({
 
         <div className="shrink-0 text-[11px] text-ink-soft">
           {words.toLocaleString()} / {chapter.wordTarget.toLocaleString()} 字
-          <span className={`ml-2 ${pct > 100 ? 'text-red-600' : 'text-ink-soft/60'}`}>
+          <span className={`ml-2 ${pct > 100 ? 'text-red-600' : 'text-ink-soft/85'}`}>
             {chapter.wordTarget ? `${Math.round(pct)}%` : ''}
           </span>
           {sessionDelta > 0 && (
@@ -273,7 +273,7 @@ function Editor({
           )}
         </div>
 
-        <div className="hidden w-16 shrink-0 text-right text-[10px] text-ink-soft/60 sm:block">
+        <div className="hidden w-16 shrink-0 text-right text-[10px] text-ink-soft/85 sm:block">
           {savedAt ? new Date(savedAt).toLocaleTimeString('zh-CN', { hour12: false }) : '未改动'}
         </div>
       </div>
@@ -370,7 +370,7 @@ function ManuscriptInner() {
         <div className="flex items-start justify-between gap-2 border-b border-line px-4 py-3">
           <div className="min-w-0">
             <div className="text-[11px] font-medium">章节</div>
-            <div className="mt-0.5 text-[10px] text-ink-soft/70">
+            <div className="mt-0.5 text-[10px] text-ink-soft/85">
               {sorted.length} 章 · {total.toLocaleString()} 字
             </div>
           </div>
@@ -385,9 +385,9 @@ function ManuscriptInner() {
                 c.id === active.id ? 'bg-surface shadow-sm' : 'hover:bg-surface/60'
               }`}
             >
-              <span className="w-6 shrink-0 text-[10px] text-ink-soft/65">{c.index}</span>
+              <span className="w-6 shrink-0 text-[10px] text-ink-soft/85">{c.index}</span>
               <span className="min-w-0 flex-1 truncate text-[11px]">{c.title || '未命名'}</span>
-              <span className="shrink-0 text-[10px] text-ink-soft/65">
+              <span className="shrink-0 text-[10px] text-ink-soft/85">
                 {countWords(c.content) || ''}
               </span>
             </button>

@@ -116,7 +116,7 @@ function SetupInner() {
           <div className="min-w-0">
             <div className="truncate text-[17px] font-semibold leading-snug text-ink">
               {draft.topicLine?.trim() || (
-                <span className="text-[13px] font-normal text-ink-soft/65">
+                <span className="text-[13px] font-normal text-ink-soft/85">
                   还没写一句话题材 —— 下面填完，这里就是这本书的门面
                 </span>
               )}
@@ -142,17 +142,17 @@ function SetupInner() {
                 <div className="font-serif text-[16px] leading-none text-ink">
                   {draft.targetWords ? (draft.targetWords / 10000).toFixed(0) : '—'}
                 </div>
-                <div className="mt-1 text-[10px] text-ink-soft/70">万字</div>
+                <div className="mt-1 text-[10px] text-ink-soft/85">万字</div>
               </div>
               <div>
                 <div className="font-serif text-[16px] leading-none text-ink">
                   {draft.chapterWords ? chapters : '—'}
                 </div>
-                <div className="mt-1 text-[10px] text-ink-soft/70">章</div>
+                <div className="mt-1 text-[10px] text-ink-soft/85">章</div>
               </div>
               <div>
                 <div className="whitespace-nowrap font-serif text-[16px] leading-none text-ink">{endMonth || '—'}</div>
-                <div className="mt-1 text-[10px] text-ink-soft/70">写完</div>
+                <div className="mt-1 text-[10px] text-ink-soft/85">写完</div>
               </div>
             </div>
 
@@ -200,7 +200,7 @@ function SetupInner() {
                 <span className="text-xs font-medium text-ink-soft">
                   子类（1–2 个）<span className="ml-1 text-[10px] font-normal">选三个以上说明没想清楚</span>
                 </span>
-                <span className="text-[10px] text-ink-soft/60">{subs.length} / 2</span>
+                <span className="text-[10px] text-ink-soft/85">{subs.length} / 2</span>
               </div>
               {draft.genreGroup ? (
                 <div className="flex flex-wrap gap-1.5">
@@ -227,7 +227,7 @@ function SetupInner() {
                   })}
                 </div>
               ) : (
-                <p className="text-[11px] text-ink-soft/60">先选大类</p>
+                <p className="text-[11px] text-ink-soft/85">先选大类</p>
               )}
             </div>
 
@@ -272,7 +272,7 @@ function SetupInner() {
               ].map((m) => (
                 <div key={m.t} className="rounded-lg border border-line bg-paper/60 p-3">
                   <div className="text-[11px] font-medium">{m.t}</div>
-                  <div className="mt-0.5 text-[10px] text-ink-soft/70">{m.d}</div>
+                  <div className="mt-0.5 text-[10px] text-ink-soft/85">{m.d}</div>
                   <div className="mt-1.5 text-[10px] leading-relaxed text-ink-soft">「{m.e}」</div>
                 </div>
               ))}
@@ -316,19 +316,19 @@ function SetupInner() {
             </div>
             <div className="mt-4 grid grid-cols-3 gap-2">
               <div className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2">
-                <div className="text-[10px] text-ink-soft/70">预计章节</div>
+                <div className="text-[10px] text-ink-soft/85">预计章节</div>
                 <div className="mt-1 font-serif text-[15px] leading-none text-ink">
                   {draft.targetWords && draft.chapterWords ? `${chapters} 章` : '—'}
                 </div>
               </div>
               <div className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2">
-                <div className="text-[10px] text-ink-soft/70">纯写天数</div>
+                <div className="text-[10px] text-ink-soft/85">纯写天数</div>
                 <div className="mt-1 font-serif text-[15px] leading-none text-ink">
                   {draft.targetWords && draft.dailyWords ? `${writeDays} 天` : '—'}
                 </div>
               </div>
               <div className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2">
-                <div className="text-[10px] text-ink-soft/70">存稿能顶</div>
+                <div className="text-[10px] text-ink-soft/85">存稿能顶</div>
                 <div className="mt-1 font-serif text-[15px] leading-none text-ink">
                   {draft.dailyWords ? `${stockDays} 天` : '—'}
                 </div>
@@ -360,7 +360,7 @@ function SetupInner() {
           >
             <div className="flex items-baseline justify-between">
               <span className="text-xs font-semibold">选题体检</span>
-              <span className={`text-[10px] ${passed === checks.length ? 'text-brand' : 'text-ink-soft/60'}`}>
+              <span className={`text-[10px] ${passed === checks.length ? 'text-brand' : 'text-ink-soft/85'}`}>
                 {passed}/{checks.length}
               </span>
             </div>
@@ -377,7 +377,7 @@ function SetupInner() {
                 </Check>
               ))}
             </div>
-            <p className="mt-3 border-t border-line pt-3 text-[10px] leading-relaxed text-ink-soft/70">
+            <p className="mt-3 border-t border-line pt-3 text-[10px] leading-relaxed text-ink-soft/85">
               {passed === checks.length
                 ? '六项都过了。这只是最低门槛，不等于选题好 —— 往②走之前，自己把卖点念一遍。'
                 : '这里只检查「有没有想清楚」，不检查「好不好」。第 2、3 项超限时输入控件会直接拦住。'}

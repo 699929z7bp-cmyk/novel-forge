@@ -173,7 +173,7 @@ function VerifyInner() {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[11px] text-ink-soft">当前信号</span>
                 <Badge tone={signal.tone}>{signal.label}</Badge>
-                <span className="text-[10px] text-ink-soft/60">观测日 {latest.sampleDate || '—'}</span>
+                <span className="text-[10px] text-ink-soft/85">观测日 {latest.sampleDate || '—'}</span>
               </div>
               <ul className="mt-3 space-y-1">
                 {signal.reasons.map((r) => (
@@ -267,7 +267,7 @@ function VerifyInner() {
                       <Badge tone={k.tone}>{k.label}</Badge>
                       <button
                         onClick={() => db.signals.delete(s.id!)}
-                        className="inline-flex h-6 items-center rounded-md px-1.5 text-[11px] text-ink-soft/65 hover:bg-red-50 hover:text-red-600"
+                        className="tap active:bg-red-100 inline-flex h-6 items-center rounded-md px-1.5 text-[11px] text-ink-soft/85 hover:bg-red-50 hover:text-red-600"
                       >
                         ×
                       </button>
@@ -376,7 +376,7 @@ function VerifyInner() {
                 </table>
               </div>
             )}
-            <div className="mt-2 text-[10px] text-ink-soft/70">
+            <div className="mt-2 text-[10px] text-ink-soft/85">
               第二行填标签、一句话简介、开篇桥段——这三项决定「同质化」三项评分的准确性。
             </div>
           </Section>
@@ -559,7 +559,7 @@ function VerifyInner() {
             <div className="space-y-2">
               {[0, 1, 2].map((i) => (
                 <div key={i} className="flex items-center gap-2">
-                  <span className="w-5 shrink-0 text-center text-[11px] text-ink-soft/60">{i + 1}</span>
+                  <span className="w-5 shrink-0 text-center text-[11px] text-ink-soft/85">{i + 1}</span>
                   <Input
                     value={proj.alternatives?.[i] ?? ''}
                     placeholder={
@@ -664,7 +664,7 @@ function ScoreCard({
         {value}
       </div>
       <p className="mt-1.5 text-[11px] leading-relaxed text-ink-soft">{desc}</p>
-      <p className="mt-1.5 border-t border-line pt-1.5 text-[10px] leading-relaxed text-ink-soft/70">{hint}</p>
+      <p className="mt-1.5 border-t border-line pt-1.5 text-[10px] leading-relaxed text-ink-soft/85">{hint}</p>
     </div>
   )
 }
@@ -753,7 +753,7 @@ function FragmentRow({
           <ConfirmButton
             title={`删除《${b.title || '未命名'}》`}
             onConfirm={() => db.benchmarks.delete(b.id!)}
-            className="inline-flex h-6 items-center rounded-md px-1.5 text-[11px] text-ink-soft/65 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
+            className="inline-flex h-6 items-center rounded-md px-1.5 text-[11px] text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
           />
         </td>
       </tr>

@@ -57,14 +57,14 @@ export function AiCandidates({
           {loading ? '生成中…' : items.length ? '再出一批' : label}
         </Btn>
         {!health.ok ? (
-          <span className="text-[10px] text-ink-soft/70">
+          <span className="text-[10px] text-ink-soft/85">
             AI 辅助未开启 ——
             <Link to="/ai" className="ml-1 text-brand underline decoration-brand/30">
               去配置
             </Link>
           </span>
         ) : (
-          <span className="text-[10px] text-ink-soft/70">
+          <span className="text-[10px] text-ink-soft/85">
             {note ?? '只出候选，不会写进任何字段；你点「采纳」它才进这一格。'}
           </span>
         )}
@@ -88,7 +88,7 @@ export function AiCandidates({
                   used ? 'border-brand/30 opacity-50' : 'border-line'
                 }`}
               >
-                <span className="mt-0.5 w-4 shrink-0 text-center text-[10px] text-ink-soft/65">{i + 1}</span>
+                <span className="mt-0.5 w-4 shrink-0 text-center text-[10px] text-ink-soft/85">{i + 1}</span>
                 <span className="min-w-0 flex-1 text-[11px] leading-relaxed">{text}</span>
                 <Btn
                   variant={used ? 'ghost' : 'primary'}
@@ -116,7 +116,7 @@ export function AiCandidates({
       )}
 
       {items.length > 0 && (
-        <div className="mt-2 text-[10px] leading-relaxed text-ink-soft/70">
+        <div className="mt-2 text-[10px] leading-relaxed text-ink-soft/85">
           采纳后请自己改一版。AI 写出来的东西最大的问题是「像所有书」，改的过程就是把这句变成你的。
         </div>
       )}

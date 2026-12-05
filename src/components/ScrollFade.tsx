@@ -47,7 +47,7 @@ export function ScrollFade({
         <>
           <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-surface/95 via-surface/60 to-transparent" />
           {hint && (
-            <div className="pointer-events-none absolute bottom-2 right-2 rounded-md bg-surface/95 px-1.5 py-0.5 text-[10px] leading-none text-ink-soft/70 shadow-sm ring-1 ring-line/60">
+            <div className="pointer-events-none absolute bottom-2 right-2 rounded-md bg-surface/95 px-1.5 py-0.5 text-[10px] leading-none text-ink-soft/85 shadow-sm ring-1 ring-line/60">
               {hint}
             </div>
           )}

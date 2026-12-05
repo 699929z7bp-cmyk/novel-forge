@@ -229,7 +229,7 @@ function ChapterPlanInner() {
                     {action && (
                       <button
                         onClick={() => navigate(action.to)}
-                        className="inline-flex h-6 shrink-0 items-center rounded-md px-2 text-[11px] text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-surface hover:text-ink"
+                        className="tap active:bg-paper-deep inline-flex h-6 shrink-0 items-center rounded-md px-2 text-[11px] text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-surface hover:text-ink"
                       >
                         {action.label} →
                       </button>
@@ -288,7 +288,7 @@ function ChapterPlanInner() {
                   >
                     <div className="min-w-0">
                       <div className="text-xs">
-                        <span className="text-ink-soft/60">原第 {t.index} 章</span>
+                        <span className="text-ink-soft/85">原第 {t.index} 章</span>
                         <span className="ml-2 font-medium">{t.chapter.title || '未命名'}</span>
                       </div>
                       <div className="mt-0.5 text-[10px] text-ink-soft">
@@ -314,7 +314,7 @@ function ChapterPlanInner() {
                         onConfirm={() => purgeTrash(t.id!)}
                         confirmText="彻底删除"
                         title="彻底删除这一章（不可恢复）"
-                        className="rounded-md px-1.5 py-0.5 text-[10px] text-ink-soft/65 hover:text-red-600"
+                        className="rounded-md px-1.5 py-0.5 text-[10px] text-ink-soft/85 hover:text-red-600"
                       />
                     </div>
                   </div>
@@ -364,7 +364,7 @@ function ChapterPlanInner() {
                       <td
                         draggable
                         onDragStart={() => (dragId.current = row.id!)}
-                        className="sticky left-0 z-10 cursor-grab bg-surface px-1 text-center text-[10px] text-ink-soft/65 group-hover-row active:cursor-grabbing"
+                        className="sticky left-0 z-10 cursor-grab bg-surface px-1 text-center text-[10px] text-ink-soft/85 group-hover-row active:cursor-grabbing"
                         title="拖动排序"
                       >
                         {row.index}
@@ -465,7 +465,7 @@ function ChapterPlanInner() {
                           onConfirm={() => trashChapter(row.id!)}
                           confirmText="移至回收站"
                           confirmClassName="inline-flex h-6 items-center whitespace-nowrap rounded-md border border-red-300 bg-red-50 px-2 text-[10px] text-red-700 hover:bg-red-100"
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[11px] text-ink-soft/65 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[11px] text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
                         />
                       </td>
                     </tr>

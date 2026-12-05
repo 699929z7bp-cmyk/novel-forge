@@ -59,7 +59,7 @@ function SidebarContent({
     <div className="flex h-full flex-col">
       <div className="px-4 pb-3 pt-4">
         <div className="text-sm font-semibold">小说工坊</div>
-        <div className="mt-0.5 text-[10px] text-ink-soft/70">创作管理系统 · v0.1</div>
+        <div className="mt-0.5 text-[10px] text-ink-soft/85">创作管理系统 · v0.1</div>
       </div>
 
       {projectTitle && (
@@ -69,11 +69,11 @@ function SidebarContent({
           className="mx-2 mb-2 block rounded-xl border border-line/70 bg-surface/60 px-3 py-2.5 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-line hover:bg-surface"
         >
           <div className="truncate text-[12px] font-medium leading-snug text-ink">{projectTitle}</div>
-          {projectMeta && <div className="mt-0.5 truncate text-[10px] text-ink-soft/70">{projectMeta}</div>}
+          {projectMeta && <div className="mt-0.5 truncate text-[10px] text-ink-soft/85">{projectMeta}</div>}
           <div className="mt-2 h-1 overflow-hidden rounded-full bg-paper-deep">
             <div className="bar-grow h-full min-w-[2px] rounded-full bg-brand/70" style={{ width: `${Math.max(pct, 0.6)}%` }} />
           </div>
-          <div className="mt-1 flex items-center justify-between text-[10px] text-ink-soft/60">
+          <div className="mt-1 flex items-center justify-between text-[10px] text-ink-soft/85">
             <span>{words.toLocaleString()} 字</span>
             <span>{pct < 0.1 && words > 0 ? '刚起头' : `${pct.toFixed(1)}%`}</span>
           </div>
@@ -82,22 +82,22 @@ function SidebarContent({
 
       <div className="space-y-0.5 px-2 pb-2">
         <NavLink to="/overview" onClick={onNavigate} className={({ isActive }) => link(isActive)}>
-          <span className="w-3 text-[11px] text-ink-soft/65">◧</span>
+          <span className="w-3 text-[11px] text-ink-soft/85">◧</span>
           <span>总览</span>
         </NavLink>
         <NavLink to="/projects" onClick={onNavigate} className={({ isActive }) => `${link(isActive)} justify-between`}>
           <span className="flex items-center gap-2">
-            <span className="w-3 text-[11px] text-ink-soft/65">▤</span>
+            <span className="w-3 text-[11px] text-ink-soft/85">▤</span>
             <span>项目库</span>
           </span>
-          <span className="text-[10px] text-ink-soft/60">{projectsCount}</span>
+          <span className="text-[10px] text-ink-soft/85">{projectsCount}</span>
         </NavLink>
       </div>
 
       <nav className="flex-1 overflow-y-auto px-2 py-1 thin-scroll">
         {GROUPS.map((g) => (
           <div key={g.label} className="mb-1.5">
-            <div className="px-2.5 pb-1 pt-1.5 text-[10px] font-medium tracking-[0.12em] text-ink-soft/65">
+            <div className="px-2.5 pb-1 pt-1.5 text-[10px] font-medium tracking-[0.12em] text-ink-soft/85">
               {g.label}
             </div>
             <div className="space-y-0.5">
@@ -106,7 +106,7 @@ function SidebarContent({
                 const filled = done.includes(to)
                 return (
                   <NavLink key={to} to={to} onClick={onNavigate} className={({ isActive }) => link(isActive)}>
-                    <span className="w-3 text-[11px] text-ink-soft/65">{s.n}</span>
+                    <span className="w-3 text-[11px] text-ink-soft/85">{s.n}</span>
                     <span>{s.label}</span>
                     {/* 修订页没有「填没填」这回事，不给圆点，免得永远是灰的 */}
                     {to !== '/revision' && (
@@ -126,18 +126,18 @@ function SidebarContent({
       <div className="border-t border-line px-2 py-2">
         <NavLink to="/ai" onClick={onNavigate} className={({ isActive }) => `${link(isActive)} justify-between`}>
           <span className="flex items-center gap-2">
-            <span className="w-3 text-[11px] text-ink-soft/65">AI</span>
+            <span className="w-3 text-[11px] text-ink-soft/85">AI</span>
             <span>AI 辅助</span>
           </span>
-          <span className={`text-[10px] ${aiOn ? 'text-brand' : 'text-ink-soft/60'}`}>{aiOn ? '开' : '关'}</span>
+          <span className={`text-[10px] ${aiOn ? 'text-brand' : 'text-ink-soft/85'}`}>{aiOn ? '开' : '关'}</span>
         </NavLink>
       </div>
 
       <div className="space-y-2 border-t border-line p-3">
-        <div className="text-[10px] leading-relaxed text-ink-soft/70">
+        <div className="text-[10px] leading-relaxed text-ink-soft/85">
           数据存在本机浏览器（IndexedDB），不上传。换机器先点「备份」导出 JSON。
         </div>
-        <div className="text-[10px] leading-none text-ink-soft/65" title={`构建时间 ${__BUILD_TIME__}`}>
+        <div className="text-[10px] leading-none text-ink-soft/85" title={`构建时间 ${__BUILD_TIME__}`}>
           v0.1 · {__BUILD_ID__}
         </div>
         <div className="flex gap-1.5">
@@ -332,29 +332,29 @@ export function Layout() {
           <div className="flex min-w-0 items-center gap-2">
             <button
               onClick={() => setNavOpen(true)}
-              className="inline-flex h-7 items-center justify-center rounded-md px-1.5 text-base leading-none text-ink-soft hover-solid active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 min-[880px]:hidden"
+              className="tap inline-flex h-7 items-center justify-center rounded-md px-1.5 text-base leading-none text-ink-soft hover-solid active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 min-[880px]:hidden"
               aria-label="打开导航"
             >
               ☰
             </button>
             <span className="truncate text-sm font-medium">{current?.title ?? '未选择项目'}</span>
             {current && (
-              <span className="hidden shrink-0 text-[11px] text-ink-soft/70 sm:inline">
+              <span className="hidden shrink-0 text-[11px] text-ink-soft/85 sm:inline">
                 {current.genreGroup} · {current.subGenres.join(' / ')} · {current.channel}
               </span>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-2 text-[11px] text-ink-soft/60">
+          <div className="flex shrink-0 items-center gap-2 text-[11px] text-ink-soft/85">
             <button
               onClick={() => setPaletteOpen(true)}
-              className="inline-flex h-7 items-center justify-center gap-1 rounded-md px-1.5 leading-none text-ink-soft/60 transition-[color,background-color] hover-solid hover:text-ink active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
+              className="tap inline-flex h-7 items-center justify-center gap-1 rounded-md px-1.5 leading-none text-ink-soft/85 transition-[color,background-color] hover-solid hover:text-ink active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
               title="跳转页面 / 章节 / 项目（Ctrl 或 ⌘ + K）"
               aria-label="打开跳转面板"
             >
               <span aria-hidden className="text-[13px]">
                 ⌕
               </span>
-              <kbd className="hidden rounded-md border border-line px-1 py-0.5 text-[10px] leading-none text-ink-soft/65 min-[880px]:inline">
+              <kbd className="hidden rounded-md border border-line px-1 py-0.5 text-[10px] leading-none text-ink-soft/85 min-[880px]:inline">
                 Ctrl K
               </kbd>
             </button>
@@ -363,7 +363,7 @@ export function Layout() {
               <>
                 <button
                   onClick={() => void onExport()}
-                  className="inline-flex h-7 items-center justify-center rounded-md border border-amber-300 bg-amber-50/70 px-1.5 text-[10px] leading-none text-amber-800 transition-[background-color,border-color] hover:bg-amber-50 active:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 sm:hidden"
+                  className="tap inline-flex h-7 items-center justify-center rounded-md border border-amber-300 bg-amber-50/70 px-1.5 text-[10px] leading-none text-amber-800 transition-[background-color,border-color] hover:bg-amber-50 active:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 sm:hidden"
                   title={backupDays === null ? '还没导出过备份' : `上次导出是 ${backupDays} 天前`}
                   aria-label="备份到期，点击导出"
                 >
@@ -371,7 +371,7 @@ export function Layout() {
                 </button>
                 <button
                   onClick={() => void onExport()}
-                  className="hidden h-7 items-center justify-center gap-1 rounded-md border border-amber-300 bg-amber-50/70 px-2 text-[10px] leading-none text-amber-800 transition-[background-color,border-color] hover:bg-amber-50 active:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 sm:inline-flex"
+                  className="tap hidden h-7 items-center justify-center gap-1 rounded-md border border-amber-300 bg-amber-50/70 px-2 text-[10px] leading-none text-amber-800 transition-[background-color,border-color] hover:bg-amber-50 active:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 sm:inline-flex"
                   title="数据只在这台浏览器里，导出 JSON 才有第二份；点一下直接导"
                 >
                   <span aria-hidden>⚠</span>
@@ -386,7 +386,7 @@ export function Layout() {
                 applyTheme(next)
                 saveTheme(next)
               }}
-              className="inline-flex h-7 items-center justify-center rounded-md px-1.5 text-sm leading-none text-ink-soft hover-solid active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
+              className="tap inline-flex h-7 items-center justify-center rounded-md px-1.5 text-sm leading-none text-ink-soft hover-solid active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
               aria-label={theme === 'dark' ? '切到浅色' : '切到深色'}
               title={theme === 'dark' ? '切到浅色' : '切到深色'}
             >
@@ -410,7 +410,7 @@ export function Layout() {
             to={tab.to}
             className={({ isActive }) =>
               `flex flex-1 flex-col items-center gap-0.5 py-2 transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
-                isActive ? 'font-medium text-brand' : 'text-ink-soft/80 active:text-ink-soft'
+                isActive ? 'font-medium text-brand' : 'text-ink-soft/85 active:text-ink-soft'
               }`
             }
           >
@@ -424,7 +424,7 @@ export function Layout() {
         ))}
         <button
           onClick={() => setNavOpen(true)}
-          className="flex flex-1 flex-col items-center gap-0.5 py-2 text-ink-soft/80 transition-[color,background-color,border-color,box-shadow,transform,opacity] active:text-ink-soft"
+          className="flex flex-1 flex-col items-center gap-0.5 py-2 text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] active:text-ink-soft"
           aria-label="打开全部功能"
         >
           <span className="text-[13px] leading-none opacity-70">☰</span>
@@ -493,7 +493,7 @@ export function Layout() {
           </button>
           <button
             onClick={() => setUpdateReady(false)}
-            className="text-ink-soft/65 hover:text-ink-soft"
+            className="text-ink-soft/85 hover:text-ink-soft"
             aria-label="先不刷新"
           >
             ×
