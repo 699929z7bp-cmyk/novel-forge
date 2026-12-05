@@ -7,6 +7,7 @@ import { TagInput } from '../components/TagInput'
 import { AiCandidates } from '../components/AiCandidates'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { PageSkeleton, Badge, Btn, EmptyHint, Field, Input, PageHeader, Section, Select, Textarea } from '../components/ui'
+import { NextStepBar } from '../components/NextStepBar'
 import { useDraft } from '../hooks/useDraft'
 import { useApp } from '../store/app'
 import { BOOK_STATUS, OPENING_SCENES, PITFALL_POOL, VERDICTS } from '../lib/options'
@@ -616,6 +617,22 @@ function VerifyInner() {
           </Section>
         </div>
       )}
+
+      <NextStepBar
+        step="② 验证"
+        to="/direction"
+        nextLabel="③ 方向"
+        items={[
+          { label: '对标表有数据', ok: (benchmarks?.length ?? 0) > 0 },
+          { label: '开篇桥段已选', ok: !!proj.opening },
+          {
+            label: '读者画像已填',
+            ok: !!((rd.ageRange ?? '').trim() || (rd.scene ?? '').trim() || (rd.payHabit ?? '').trim()),
+          },
+          { label: '结论已签', ok: !!proj.verdict },
+        ]}
+        note="对标、开篇、读者、结论都有了。但「做」不等于「知道怎么不一样」—— 三个差异化备选别忘了。"
+      />
     </div>
   )
 }

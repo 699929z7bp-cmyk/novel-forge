@@ -7,6 +7,7 @@ import { CHANNELS, GENRE_GROUPS, SUB_GENRES, TAG_POOL } from '../lib/options'
 import { useApp } from '../store/app'
 import { RequireProject } from '../components/RequireProject'
 import { TagInput } from '../components/TagInput'
+import { NextStepBar } from '../components/NextStepBar'
 import { PageSkeleton, Badge, Btn, Field, Input, PageHeader, ProgressRing, Section, Select, Textarea } from '../components/ui'
 
 function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
@@ -414,6 +415,14 @@ function SetupInner() {
           </Btn>
         </div>
       </div>
+
+      <NextStepBar
+        step="① 选题"
+        items={checks}
+        to="/verify"
+        nextLabel="② 验证"
+        note="选题能往下走了。②要做的第一件事是对标，不是继续想 —— 去想之前先看榜单前 20 名。"
+      />
     </div>
   )
 }

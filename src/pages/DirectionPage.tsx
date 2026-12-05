@@ -4,6 +4,7 @@ import { db, now } from '../db/db'
 import type { DirectionProfile } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
 import { PageSkeleton, Badge, EmptyHint, Field, Input, PageHeader, Section, Textarea } from '../components/ui'
+import { NextStepBar } from '../components/NextStepBar'
 import { AiCandidates } from '../components/AiCandidates'
 import { useDraft } from '../hooks/useDraft'
 import { useApp } from '../store/app'
@@ -271,6 +272,19 @@ function DirectionInner() {
         <p>· 它是唯一能被「事后验证」的东西：细纲里爽点分布和这里对不上，就是漂了。</p>
         <p>· 它不进正文，也不生成任何文字——这一页只记录你的判断。</p>
       </div>
+
+      <NextStepBar
+        step="③ 方向"
+        done={progress.done}
+        total={progress.total}
+        to="/setting"
+        nextLabel="④ 设定"
+        note={
+          reds.length > 0
+            ? `方向定了，但和已有内容还有 ${reds.length} 处红线 —— 先看上面的检查再去写设定。`
+            : '视角、结构、基调、爽点、钩子、定位都定了。④ 的设定要按这个尺子来，别另起一套。'
+        }
+      />
     </div>
   )
 }

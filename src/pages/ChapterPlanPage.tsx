@@ -7,6 +7,7 @@ import { RequireProject } from '../components/RequireProject'
 import { CharacterPicker } from '../components/CharacterPicker'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { PageSkeleton, Badge, Btn, EmptyHint, Input, PageHeader, Section, Select, Textarea } from '../components/ui'
+import { NextStepBar } from '../components/NextStepBar'
 import { useApp } from '../store/app'
 import { HOOK_TYPES, PLEASURE_TYPES } from '../lib/options'
 import { countWords, computeAlarms } from '../lib/rules'
@@ -468,6 +469,13 @@ function ChapterPlanInner() {
           </div>
         </div>
       )}
+
+      <NextStepBar
+        step="⑥ 细纲"
+        to="/manuscript"
+        nextLabel="⑦ 正文"
+        note="细纲只到章为止：这章解决什么、爽点在哪、钩子是什么。别在细纲里写正文。"
+      />
     </div>
   )
 }

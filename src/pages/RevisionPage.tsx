@@ -7,6 +7,7 @@ import type { Issue, IssueType } from '../lib/checks'
 import { runChecks, TYPE_DESC, TYPE_LABEL } from '../lib/checks'
 import { RequireProject } from '../components/RequireProject'
 import { PageSkeleton, Badge, Btn, EmptyHint, Input, PageHeader, Section } from '../components/ui'
+import { NextStepBar } from '../components/NextStepBar'
 import { useApp } from '../store/app'
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -349,6 +350,13 @@ function RevisionInner() {
       <Section title="全本修订清单" desc="这六条没法自动判，只能一条条勾。勾选状态按项目保存在本机。">
         <Checklist key={projectId} projectId={projectId} />
       </Section>
+
+      <NextStepBar
+        step="⑨ 修订"
+        to="/overview"
+        nextLabel="总览"
+        note="修订没有「做完」，只有「这一版能发」。回总览看整体，别在这一页无限打磨。"
+      />
     </div>
   )
 }

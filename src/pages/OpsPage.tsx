@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import { RequireProject } from '../components/RequireProject'
 import { PageSkeleton, Badge, Btn, EmptyHint, Field, Input, PageHeader, Section, Textarea } from '../components/ui'
+import { NextStepBar } from '../components/NextStepBar'
 import { useDraft } from '../hooks/useDraft'
 import { useApp } from '../store/app'
 import { countWords } from '../lib/rules'
@@ -680,6 +681,13 @@ function OpsInner() {
           </div>
         </div>
       )}
+
+      <NextStepBar
+        step="⑧ 运营"
+        to="/revision"
+        nextLabel="⑨ 修订"
+        note="运营只看趋势，不看单日。追读掉了先读掉点上一章的章末，别第一反应是改文。"
+      />
     </div>
   )
 }

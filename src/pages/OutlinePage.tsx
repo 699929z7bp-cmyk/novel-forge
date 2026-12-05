@@ -4,6 +4,7 @@ import type { FieldDef } from '../components/EntityList'
 import { EntityList } from '../components/EntityList'
 import { RequireProject } from '../components/RequireProject'
 import { Badge, PageHeader, Section } from '../components/ui'
+import { NextStepBar } from '../components/NextStepBar'
 import { useApp } from '../store/app'
 
 const volumeFields: FieldDef[] = [
@@ -91,6 +92,13 @@ function OutlineInner() {
           empty="每 10 万字至少一个「读者以为要这样，结果是那样」的转折，每个转折提前埋 3 处伏笔。"
         />
       </Section>
+
+      <NextStepBar
+        step="⑤ 大纲"
+        to="/chapters"
+        nextLabel="⑥ 细纲"
+        note="卷和伏笔定完就能拆章。大纲不求细，求方向不漂 —— 逐章落点在细纲里做。"
+      />
     </div>
   )
 }

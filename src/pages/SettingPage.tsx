@@ -7,6 +7,7 @@ import { EntityList, RevealBadge } from '../components/EntityList'
 import { RequireProject } from '../components/RequireProject'
 import { GoldenCostAi, WorldContentAi } from '../components/SettingAssist'
 import { PageSkeleton, Badge, Btn, Card, Field, Input, PageHeader, Section, Textarea } from '../components/ui'
+import { NextStepBar } from '../components/NextStepBar'
 import { RelationEditor } from '../components/RelationEditor'
 import { useApp } from '../store/app'
 import { CHARACTER_ROLES, TERM_TYPES, WORLD_DIMENSIONS } from '../lib/options'
@@ -441,6 +442,13 @@ function SettingInner() {
           hint="支持阿拉伯数字与中文数字（七栋 / 十二人 / 一百二十里）。单位留空则只比数字。"
         />
       )}
+
+      <NextStepBar
+        step="④ 设定"
+        to="/outline"
+        nextLabel="⑤ 大纲"
+        note="设定不是越全越好：写下去会用到的那几条才值得写，空着的等用到了再补。"
+      />
     </div>
   )
 }
