@@ -7,7 +7,7 @@ import { CHANNELS, GENRE_GROUPS, SUB_GENRES, TAG_POOL } from '../lib/options'
 import { useApp } from '../store/app'
 import { RequireProject } from '../components/RequireProject'
 import { TagInput } from '../components/TagInput'
-import { PageSkeleton, Badge, Btn, Field, Input, PageHeader, Section, Select, Textarea } from '../components/ui'
+import { PageSkeleton, Badge, Btn, Field, Input, PageHeader, ProgressRing, Section, Select, Textarea } from '../components/ui'
 
 function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
   return (
@@ -23,15 +23,23 @@ function SetupInner() {
   const project = useLiveQuery(() => db.projects.get(id), [id])
 
   const [draft, setDraft] = useState<Project | null>(null)
+  const [saved, setSaved] = useState(false)
   const dirty = useRef(false)
   const pending = useRef<Partial<Project>>({})
   const timer = useRef<number | undefined>(undefined)
+  const savedTimer = useRef<number | undefined>(undefined)
 
   useEffect(() => {
     if (project && !dirty.current) setDraft(project)
   }, [project])
 
-  useEffect(() => () => window.clearTimeout(timer.current), [])
+  useEffect(
+    () => () => {
+      window.clearTimeout(timer.current)
+      window.clearTimeout(savedTimer.current)
+    },
+    [],
+  )
 
   const patch = (p: Partial<Project>) => {
     setDraft((d) => (d ? { ...d, ...p } : d))
@@ -43,6 +51,10 @@ function SetupInner() {
       pending.current = {}
       await db.projects.update(id, changes)
       dirty.current = false
+      // 停手 350ms 才写库，不给个回执，人不知道到底存没存
+      setSaved(true)
+      window.clearTimeout(savedTimer.current)
+      savedTimer.current = window.setTimeout(() => setSaved(false), 2600)
     }, 350)
   }
 
@@ -52,6 +64,33 @@ function SetupInner() {
   const tagsOk = draft.tags.length >= 3 && draft.tags.length <= 5
   const subOk = subs.length >= 1 && subs.length <= 2
   const channelDef = CHANNELS.find((c) => c.value === draft.channel)
+
+  /**
+   * 六项体检结果只在一处算：右侧面板逐条显示，顶部卡只取通过数画环，
+   * 免得两处口径慢慢走偏（改了一条忘了另一条）。
+   */
+  const checks = [
+    { ok: !!draft.genreGroup, label: '大类已选（只选 1 个）' },
+    { ok: subOk, label: `子类 1–2 个（当前 ${subs.length}）` },
+    { ok: tagsOk, label: `标签 3–5 个（当前 ${draft.tags.length}）` },
+    { ok: !!draft.channel, label: '频道已选' },
+    { ok: draft.pitch.trim().length >= 20, label: '卖点写够一句话' },
+    { ok: draft.chapterWords > 0 && draft.dailyWords > 0, label: '单章字数 / 日更已填' },
+  ]
+  const passed = checks.filter((c) => c.ok).length
+
+  /** 篇幅倒推：这几个数在三个地方要用（顶部卡、统计条、校验），一次算清 */
+  const chapters = Math.ceil(draft.targetWords / Math.max(1, draft.chapterWords))
+  const writeDays = Math.ceil(draft.targetWords / Math.max(1, draft.dailyWords))
+  const stockDays = Math.floor(draft.stockWords / Math.max(1, draft.dailyWords))
+  const endMonth = (() => {
+    if (!draft.targetWords || !draft.dailyWords) return ''
+    const d = new Date(Date.now() + writeDays * 86400000)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+  })()
+  // 日更写不满一章，等于永远断在半章上，节奏会散 —— 这是真实约束，不是评分
+  const shortChapter =
+    draft.chapterWords > 0 && draft.dailyWords > 0 && draft.dailyWords < draft.chapterWords
 
   const toggleSub = (s: string) => {
     if (subs.includes(s)) patch({ subGenres: subs.filter((x) => x !== s) })
@@ -65,6 +104,66 @@ function SetupInner() {
         title="选题"
         desc="软件在这里只做三件事：把选择结构化、卡住明显不成立的选择、把你自己的判断记下来。卖点、差异化这些不生成 —— 生成出来的几乎都是套路合集。"
       />
+
+      {/* 选题卡：四段表单填完，得有个地方能一眼看到「这本书现在是什么样」 */}
+      <section className="relative overflow-hidden rounded-2xl border border-line/70 bg-surface">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_0%_-60%,var(--paper-glow)_0%,transparent_65%)]"
+        />
+        <div className="relative flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:p-5">
+          <div className="min-w-0">
+            <div className="truncate text-[17px] font-semibold leading-snug text-ink">
+              {draft.topicLine?.trim() || (
+                <span className="text-[13px] font-normal text-ink-soft/50">
+                  还没写一句话题材 —— 下面填完，这里就是这本书的门面
+                </span>
+              )}
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {draft.genreGroup ? <Badge tone="brand">{draft.genreGroup}</Badge> : <Badge tone="muted">未选大类</Badge>}
+              {subs.map((s) => (
+                <Badge key={s}>{s}</Badge>
+              ))}
+              {draft.channel && <Badge tone="muted">{draft.channel}</Badge>}
+              {draft.tags.map((t) => (
+                <span key={t} className="rounded-md bg-paper-deep px-1.5 py-0.5 text-[11px] text-ink-soft">
+                  #{t}
+                </span>
+              ))}
+              {saved && <span className="text-[10px] text-brand/60">已自动保存</span>}
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-4 sm:gap-6">
+            <div className="flex items-center gap-4 text-center sm:gap-5">
+              <div>
+                <div className="font-serif text-[16px] leading-none text-ink">
+                  {draft.targetWords ? (draft.targetWords / 10000).toFixed(0) : '—'}
+                </div>
+                <div className="mt-1 text-[10px] text-ink-soft/70">万字</div>
+              </div>
+              <div>
+                <div className="font-serif text-[16px] leading-none text-ink">
+                  {draft.chapterWords ? chapters : '—'}
+                </div>
+                <div className="mt-1 text-[10px] text-ink-soft/70">章</div>
+              </div>
+              <div>
+                <div className="whitespace-nowrap font-serif text-[16px] leading-none text-ink">{endMonth || '—'}</div>
+                <div className="mt-1 text-[10px] text-ink-soft/70">写完</div>
+              </div>
+            </div>
+
+            <ProgressRing pct={(passed / checks.length) * 100} size={62} stroke={6}>
+              <span className="font-serif text-[13px] leading-none text-ink">
+                {passed}
+                <span className="text-[10px] text-ink-soft">/{checks.length}</span>
+              </span>
+            </ProgressRing>
+          </div>
+        </div>
+      </section>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="space-y-5">
@@ -214,29 +313,73 @@ function SetupInner() {
                 />
               </Field>
             </div>
-            <div className="mt-3 flex flex-wrap gap-4 text-[11px] text-ink-soft">
-              <span>章节数约 {Math.ceil(draft.targetWords / Math.max(1, draft.chapterWords))} 章</span>
-              <span>
-                纯写需 {Math.ceil(draft.targetWords / Math.max(1, draft.dailyWords))} 天
-              </span>
-              <span>存稿可顶 {Math.floor(draft.stockWords / Math.max(1, draft.dailyWords))} 天</span>
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              <div className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2">
+                <div className="text-[10px] text-ink-soft/70">预计章节</div>
+                <div className="mt-1 font-serif text-[15px] leading-none text-ink">
+                  {draft.targetWords && draft.chapterWords ? `${chapters} 章` : '—'}
+                </div>
+              </div>
+              <div className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2">
+                <div className="text-[10px] text-ink-soft/70">纯写天数</div>
+                <div className="mt-1 font-serif text-[15px] leading-none text-ink">
+                  {draft.targetWords && draft.dailyWords ? `${writeDays} 天` : '—'}
+                </div>
+              </div>
+              <div className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2">
+                <div className="text-[10px] text-ink-soft/70">存稿能顶</div>
+                <div className="mt-1 font-serif text-[15px] leading-none text-ink">
+                  {draft.dailyWords ? `${stockDays} 天` : '—'}
+                </div>
+              </div>
             </div>
+
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-soft">
+              {endMonth && <span>按当前日更，{endMonth} 写完</span>}
+              {draft.targetWords > 0 && draft.stockWords > 0 && (
+                <span>存稿覆盖 {Math.min(100, Math.round((draft.stockWords / draft.targetWords) * 100))}%</span>
+              )}
+            </div>
+
+            {shortChapter && (
+              <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
+                日更 {draft.dailyWords} 字写不满单章 {draft.chapterWords} 字 —— 每天都在半章上断，节奏会散。要么把单章压到{' '}
+                {Math.max(500, Math.floor(draft.dailyWords / 500) * 500)} 字，要么把日更提到{' '}
+                {Math.ceil(draft.chapterWords / 100) * 100} 字。
+              </div>
+            )}
           </Section>
         </div>
 
         <div className="space-y-4 lg:sticky lg:top-4 lg:self-start">
-          <div className="rounded-xl border border-line bg-surface p-4">
-            <div className="text-xs font-semibold">选题体检</div>
+          <div
+            className={`rounded-xl border p-4 transition ${
+              passed === checks.length ? 'border-brand/40 bg-brand/[0.04]' : 'border-line bg-surface'
+            }`}
+          >
+            <div className="flex items-baseline justify-between">
+              <span className="text-xs font-semibold">选题体检</span>
+              <span className={`text-[10px] ${passed === checks.length ? 'text-brand' : 'text-ink-soft/60'}`}>
+                {passed}/{checks.length}
+              </span>
+            </div>
+            <div className="mt-2 h-1 overflow-hidden rounded-full bg-line/70">
+              <div
+                className="h-full rounded-full bg-brand/70 transition-all duration-500"
+                style={{ width: `${(passed / checks.length) * 100}%` }}
+              />
+            </div>
             <div className="mt-3 space-y-2">
-              <Check ok={!!draft.genreGroup}>大类已选（只选 1 个）</Check>
-              <Check ok={subOk}>子类 1–2 个（当前 {subs.length}）</Check>
-              <Check ok={tagsOk}>标签 3–5 个（当前 {draft.tags.length}）</Check>
-              <Check ok={!!draft.channel}>频道已选</Check>
-              <Check ok={draft.pitch.trim().length >= 20}>卖点写够一句话</Check>
-              <Check ok={draft.chapterWords > 0 && draft.dailyWords > 0}>单章字数 / 日更已填</Check>
+              {checks.map((c) => (
+                <Check key={c.label} ok={c.ok}>
+                  {c.label}
+                </Check>
+              ))}
             </div>
             <p className="mt-3 border-t border-line pt-3 text-[10px] leading-relaxed text-ink-soft/70">
-              这里只检查「有没有想清楚」，不检查「好不好」。第 2、3 项超限时输入控件会直接拦住。
+              {passed === checks.length
+                ? '六项都过了。这只是最低门槛，不等于选题好 —— 往②走之前，自己把卖点念一遍。'
+                : '这里只检查「有没有想清楚」，不检查「好不好」。第 2、3 项超限时输入控件会直接拦住。'}
             </p>
           </div>
 
