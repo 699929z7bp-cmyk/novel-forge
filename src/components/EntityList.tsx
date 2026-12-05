@@ -82,7 +82,7 @@ function EntityCard<T extends RowLike>({
       <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <span className="truncate text-sm font-semibold text-ink">
-            {titleValue || <span className="font-normal text-ink-soft/50">未命名</span>}
+            {titleValue || <span className="font-normal text-ink-soft/65">未命名</span>}
           </span>
           {badge?.(draft)}
         </div>

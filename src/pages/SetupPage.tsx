@@ -116,7 +116,7 @@ function SetupInner() {
           <div className="min-w-0">
             <div className="truncate text-[17px] font-semibold leading-snug text-ink">
               {draft.topicLine?.trim() || (
-                <span className="text-[13px] font-normal text-ink-soft/50">
+                <span className="text-[13px] font-normal text-ink-soft/65">
                   还没写一句话题材 —— 下面填完，这里就是这本书的门面
                 </span>
               )}
@@ -217,7 +217,7 @@ function SetupInner() {
                           on
                             ? 'border-brand bg-brand/10 font-medium text-brand'
                             : disabled
-                              ? 'cursor-not-allowed border-line/60 text-ink-soft/35'
+                              ? 'cursor-not-allowed border-line/60 text-ink-soft/55'
                               : 'border-line bg-surface text-ink-soft hover:border-ink-soft/40'
                         }`}
                       >

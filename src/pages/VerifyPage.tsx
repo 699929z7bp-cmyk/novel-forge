@@ -267,7 +267,7 @@ function VerifyInner() {
                       <Badge tone={k.tone}>{k.label}</Badge>
                       <button
                         onClick={() => db.signals.delete(s.id!)}
-                        className="rounded px-1.5 py-1 text-[11px] text-ink-soft/50 hover:bg-red-50 hover:text-red-600"
+                        className="rounded px-1.5 py-1 text-[11px] text-ink-soft/65 hover:bg-red-50 hover:text-red-600"
                       >
                         ×
                       </button>
@@ -753,7 +753,7 @@ function FragmentRow({
           <ConfirmButton
             title={`删除《${b.title || '未命名'}》`}
             onConfirm={() => db.benchmarks.delete(b.id!)}
-            className="rounded px-1 text-[11px] text-ink-soft/40 hover:text-red-600"
+            className="rounded px-1 text-[11px] text-ink-soft/65 hover:text-red-600"
           />
         </td>
       </tr>

@@ -61,7 +61,7 @@ export function TagInput({
           }}
           onBlur={() => commit(input)}
           placeholder={value.length ? '' : placeholder}
-          className="min-w-[80px] flex-1 border-0 bg-transparent py-0.5 text-xs outline-none placeholder:text-ink-soft/50"
+          className="min-w-[80px] flex-1 border-0 bg-transparent py-0.5 text-xs outline-none placeholder:text-ink-soft/65"
         />
       </div>
       {left.length > 0 && (
@@ -89,7 +89,7 @@ export function TagInput({
 }
 
 export function TagPreview({ value }: { value: string[] }) {
-  if (!value.length) return <span className="text-ink-soft/50">—</span>
+  if (!value.length) return <span className="text-ink-soft/65">—</span>
   return (
     <span className="flex flex-wrap gap-1">
       {value.map((t) => (

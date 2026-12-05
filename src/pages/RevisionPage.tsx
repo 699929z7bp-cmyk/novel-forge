@@ -72,7 +72,7 @@ function Checklist({ projectId }: { projectId: number }) {
               onChange={() => toggle(label)}
               className="mt-0.5 h-3.5 w-3.5 accent-[#0f6b62]"
             />
-            <span className={on ? 'text-ink-soft/50 line-through' : 'text-ink'}>{label}</span>
+            <span className={on ? 'text-ink-soft/65 line-through' : 'text-ink'}>{label}</span>
           </label>
         )
       })}
@@ -217,7 +217,7 @@ function RevisionInner() {
             }`}
           >
             <div className="text-[10px] text-ink-soft">{TYPE_LABEL[k]}</div>
-            <div className={`mt-0.5 text-lg font-semibold ${counts[k] ? 'text-ink' : 'text-ink-soft/40'}`}>
+            <div className={`mt-0.5 text-lg font-semibold ${counts[k] ? 'text-ink' : 'text-ink-soft/65'}`}>
               {counts[k]}
             </div>
           </button>

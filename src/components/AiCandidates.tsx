@@ -88,7 +88,7 @@ export function AiCandidates({
                   used ? 'border-brand/30 opacity-50' : 'border-line'
                 }`}
               >
-                <span className="mt-0.5 w-4 shrink-0 text-center text-[10px] text-ink-soft/50">{i + 1}</span>
+                <span className="mt-0.5 w-4 shrink-0 text-center text-[10px] text-ink-soft/65">{i + 1}</span>
                 <span className="min-w-0 flex-1 text-[11px] leading-relaxed">{text}</span>
                 <Btn
                   variant={used ? 'ghost' : 'primary'}

@@ -314,7 +314,7 @@ function ChapterPlanInner() {
                         onConfirm={() => purgeTrash(t.id!)}
                         confirmText="彻底删除"
                         title="彻底删除这一章（不可恢复）"
-                        className="rounded px-1.5 py-0.5 text-[10px] text-ink-soft/50 hover:text-red-600"
+                        className="rounded px-1.5 py-0.5 text-[10px] text-ink-soft/65 hover:text-red-600"
                       />
                     </div>
                   </div>
@@ -364,7 +364,7 @@ function ChapterPlanInner() {
                       <td
                         draggable
                         onDragStart={() => (dragId.current = row.id!)}
-                        className="sticky left-0 z-10 cursor-grab bg-surface px-1 text-center text-[10px] text-ink-soft/50 group-hover:bg-paper active:cursor-grabbing"
+                        className="sticky left-0 z-10 cursor-grab bg-surface px-1 text-center text-[10px] text-ink-soft/65 group-hover:bg-paper active:cursor-grabbing"
                         title="拖动排序"
                       >
                         {row.index}
@@ -465,7 +465,7 @@ function ChapterPlanInner() {
                           onConfirm={() => trashChapter(row.id!)}
                           confirmText="移至回收站"
                           confirmClassName="whitespace-nowrap rounded border border-red-300 bg-red-50 px-1 py-0.5 text-[10px] text-red-700 hover:bg-red-100"
-                          className="rounded px-1 text-[11px] text-ink-soft/40 opacity-0 transition hover:text-red-600 group-hover:opacity-100"
+                          className="rounded px-1 text-[11px] text-ink-soft/65 opacity-0 transition hover:text-red-600 group-hover:opacity-100"
                         />
                       </td>
                     </tr>

@@ -223,7 +223,7 @@ function Editor({
           onChange={(e) => onChange(e.target.value)}
           placeholder="正文。这一页只管写，校验和统计在别处。"
           /* 一行别拉太长：中文正文超过 40 来字眼睛就回行困难，这里限宽并居中 */
-          className="paper-textarea mx-auto block min-h-[420px] w-full max-w-[42rem] resize-none border-0 bg-transparent text-[15px] leading-[1.95] text-ink outline-none placeholder:text-ink-soft/35"
+          className="paper-textarea mx-auto block min-h-[420px] w-full max-w-[42rem] resize-none border-0 bg-transparent text-[15px] leading-[1.95] text-ink outline-none placeholder:text-ink-soft/55"
           spellCheck={false}
         />
       </div>
@@ -381,9 +381,9 @@ function ManuscriptInner() {
                 c.id === active.id ? 'bg-surface shadow-sm' : 'hover:bg-surface/60'
               }`}
             >
-              <span className="w-6 shrink-0 text-[10px] text-ink-soft/50">{c.index}</span>
+              <span className="w-6 shrink-0 text-[10px] text-ink-soft/65">{c.index}</span>
               <span className="min-w-0 flex-1 truncate text-[11px]">{c.title || '未命名'}</span>
-              <span className="shrink-0 text-[10px] text-ink-soft/50">
+              <span className="shrink-0 text-[10px] text-ink-soft/65">
                 {countWords(c.content) || ''}
               </span>
             </button>

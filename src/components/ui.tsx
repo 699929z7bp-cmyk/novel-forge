@@ -11,7 +11,7 @@ const cls = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).
 /* ---------- 表单控件 ---------- */
 
 const controlBase =
-  'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none transition placeholder:text-ink-soft/50 focus:border-brand focus:ring-2 focus:ring-brand/25 disabled:bg-paper-deep'
+  'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none transition placeholder:text-ink-soft/65 focus:border-brand focus:ring-2 focus:ring-brand/25 disabled:bg-paper-deep'
 
 export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...rest} className={cls(controlBase, className)} />

@@ -81,12 +81,12 @@ function SidebarContent({
 
       <div className="space-y-0.5 px-2 pb-2">
         <NavLink to="/overview" onClick={onNavigate} className={({ isActive }) => link(isActive)}>
-          <span className="w-3 text-[11px] text-ink-soft/50">◧</span>
+          <span className="w-3 text-[11px] text-ink-soft/65">◧</span>
           <span>总览</span>
         </NavLink>
         <NavLink to="/projects" onClick={onNavigate} className={({ isActive }) => `${link(isActive)} justify-between`}>
           <span className="flex items-center gap-2">
-            <span className="w-3 text-[11px] text-ink-soft/50">▤</span>
+            <span className="w-3 text-[11px] text-ink-soft/65">▤</span>
             <span>项目库</span>
           </span>
           <span className="text-[10px] text-ink-soft/60">{projectsCount}</span>
@@ -96,7 +96,7 @@ function SidebarContent({
       <nav className="flex-1 overflow-y-auto px-2 py-1 thin-scroll">
         {GROUPS.map((g) => (
           <div key={g.label} className="mb-1.5">
-            <div className="px-2.5 pb-1 pt-1.5 text-[10px] font-medium tracking-[0.12em] text-ink-soft/45">
+            <div className="px-2.5 pb-1 pt-1.5 text-[10px] font-medium tracking-[0.12em] text-ink-soft/65">
               {g.label}
             </div>
             <div className="space-y-0.5">
@@ -105,7 +105,7 @@ function SidebarContent({
                 const filled = done.includes(to)
                 return (
                   <NavLink key={to} to={to} onClick={onNavigate} className={({ isActive }) => link(isActive)}>
-                    <span className="w-3 text-[11px] text-ink-soft/50">{s.n}</span>
+                    <span className="w-3 text-[11px] text-ink-soft/65">{s.n}</span>
                     <span>{s.label}</span>
                     {/* 修订页没有「填没填」这回事，不给圆点，免得永远是灰的 */}
                     {to !== '/revision' && (
@@ -125,7 +125,7 @@ function SidebarContent({
       <div className="border-t border-line px-2 py-2">
         <NavLink to="/ai" onClick={onNavigate} className={({ isActive }) => `${link(isActive)} justify-between`}>
           <span className="flex items-center gap-2">
-            <span className="w-3 text-[11px] text-ink-soft/50">AI</span>
+            <span className="w-3 text-[11px] text-ink-soft/65">AI</span>
             <span>AI 辅助</span>
           </span>
           <span className={`text-[10px] ${aiOn ? 'text-brand' : 'text-ink-soft/60'}`}>{aiOn ? '开' : '关'}</span>
@@ -136,7 +136,7 @@ function SidebarContent({
         <div className="text-[10px] leading-relaxed text-ink-soft/70">
           数据存在本机浏览器（IndexedDB），不上传。换机器先点「备份」导出 JSON。
         </div>
-        <div className="text-[10px] leading-none text-ink-soft/45" title={`构建时间 ${__BUILD_TIME__}`}>
+        <div className="text-[10px] leading-none text-ink-soft/65" title={`构建时间 ${__BUILD_TIME__}`}>
           v0.1 · {__BUILD_ID__}
         </div>
         <div className="flex gap-1.5">
@@ -359,7 +359,7 @@ export function Layout() {
               <span aria-hidden className="text-[13px]">
                 ⌕
               </span>
-              <kbd className="hidden rounded border border-line px-1 py-0.5 text-[10px] leading-none text-ink-soft/45 min-[880px]:inline">
+              <kbd className="hidden rounded border border-line px-1 py-0.5 text-[10px] leading-none text-ink-soft/65 min-[880px]:inline">
                 Ctrl K
               </kbd>
             </button>
@@ -498,7 +498,7 @@ export function Layout() {
           </button>
           <button
             onClick={() => setUpdateReady(false)}
-            className="text-ink-soft/50 hover:text-ink-soft"
+            className="text-ink-soft/65 hover:text-ink-soft"
             aria-label="先不刷新"
           >
             ×

@@ -510,7 +510,7 @@ function OpsInner() {
                             <td className="px-1">
                               <button
                                 onClick={() => db.retention.delete(r.id!)}
-                                className="rounded px-1 text-[11px] text-ink-soft/40 hover:text-red-600"
+                                className="rounded px-1 text-[11px] text-ink-soft/65 hover:text-red-600"
                               >
                                 ×
                               </button>
@@ -659,7 +659,7 @@ function OpsInner() {
                             <td className="px-1">
                               <button
                                 onClick={() => db.opsDaily.delete(r.id!)}
-                                className="rounded px-1 text-[11px] text-ink-soft/40 hover:text-red-600"
+                                className="rounded px-1 text-[11px] text-ink-soft/65 hover:text-red-600"
                               >
                                 ×
                               </button>
