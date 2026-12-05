@@ -383,7 +383,7 @@ function ManuscriptInner() {
             >
               <span className="w-6 shrink-0 text-[10px] text-ink-soft/50">{c.index}</span>
               <span className="min-w-0 flex-1 truncate text-[11px]">{c.title || '未命名'}</span>
-              <span className="shrink-0 text-[9px] text-ink-soft/50">
+              <span className="shrink-0 text-[10px] text-ink-soft/50">
                 {countWords(c.content) || ''}
               </span>
             </button>

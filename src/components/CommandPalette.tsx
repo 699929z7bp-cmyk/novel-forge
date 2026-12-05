@@ -166,7 +166,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             className="min-w-0 flex-1 bg-transparent py-3 text-sm text-ink outline-none placeholder:text-ink-soft/40"
             spellCheck={false}
           />
-          <kbd className="shrink-0 rounded border border-line px-1.5 py-0.5 text-[9px] leading-none text-ink-soft/45">
+          <kbd className="shrink-0 rounded border border-line px-1.5 py-0.5 text-[10px] leading-none text-ink-soft/45">
             Esc
           </kbd>
         </div>
@@ -181,7 +181,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           {items.map((it, i) => (
             <div key={it.key}>
               {(i === 0 || items[i - 1].kind !== it.kind) && (
-                <div className="px-4 pb-1 pt-2 text-[9px] font-medium tracking-[0.1em] text-ink-soft/40">
+                <div className="px-4 pb-1 pt-2 text-[10px] font-medium tracking-[0.1em] text-ink-soft/40">
                   {GROUP[it.kind]}
                 </div>
               )}
@@ -201,7 +201,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           ))}
         </div>
 
-        <div className="flex items-center gap-3 border-t border-line px-4 py-2 text-[9px] text-ink-soft/45">
+        <div className="flex items-center gap-3 border-t border-line px-4 py-2 text-[10px] text-ink-soft/45">
           <span>↑ ↓ 选</span>
           <span>↵ 打开</span>
           <span className="ml-auto">Ctrl K 随时唤起</span>

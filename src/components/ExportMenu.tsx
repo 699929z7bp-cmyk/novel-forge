@@ -70,7 +70,7 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
                 <div className="mt-0.5 text-[10px] text-ink-soft">{f.desc}</div>
               </button>
             ))}
-            <div className="mt-1 border-t border-line px-2 pb-1 pt-1.5 text-[9px] leading-relaxed text-ink-soft/70">
+            <div className="mt-1 border-t border-line px-2 pb-1 pt-1.5 text-[10px] leading-relaxed text-ink-soft/70">
               空章不导出，章号保持原编号，不会把第 6 章写成第 5 章。
             </div>
           </div>

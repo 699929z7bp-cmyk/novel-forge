@@ -219,7 +219,7 @@ function OverviewInner() {
             <ProgressRing pct={ringPct}>
               <div className="text-center">
                 <div className="font-serif text-[17px] leading-none text-ink">{Math.round(ringPct)}%</div>
-                <div className="mt-0.5 text-[9px] text-ink-soft">已写正文</div>
+                <div className="mt-0.5 text-[10px] text-ink-soft">已写正文</div>
               </div>
             </ProgressRing>
             <div className="min-w-0 flex-1">
@@ -369,7 +369,7 @@ function OverviewInner() {
                   <span
                     className={`grid h-4 w-4 shrink-0 place-items-center rounded ${
                       n ? 'bg-amber-100 text-amber-700' : 'bg-brand/10 text-brand'
-                    } text-[9px]`}
+                    } text-[10px]`}
                   >
                     {n ? '!' : '✓'}
                   </span>
