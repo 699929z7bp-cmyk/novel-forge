@@ -206,7 +206,7 @@ export function ProjectsPage() {
 
                 <div className="mt-4 space-y-1.5">
                   <div className="h-1 overflow-hidden rounded-full bg-paper-deep">
-                    <div className="bar-grow h-full rounded-full bg-brand/70" style={{ width: `${pct}%` }} />
+                    <div className="bar-grow h-full min-w-[2px] rounded-full bg-brand/70" style={{ width: `${pct}%` }} />
                   </div>
                   <div className="flex justify-between text-[10px] text-ink-soft/70">
                     <span>

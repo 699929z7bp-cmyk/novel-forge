@@ -8,6 +8,7 @@ import { CharacterPicker } from '../components/CharacterPicker'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { PageSkeleton, Badge, Btn, EmptyHint, Input, PageHeader, Section, Select, Textarea } from '../components/ui'
 import { NextStepBar } from '../components/NextStepBar'
+import { ScrollFade } from '../components/ScrollFade'
 import { useApp } from '../store/app'
 import { HOOK_TYPES, PLEASURE_TYPES } from '../lib/options'
 import { countWords, computeAlarms } from '../lib/rules'
@@ -202,35 +203,41 @@ function ChapterPlanInner() {
           </div>
         ) : (
           <div className="space-y-2">
-            {alarms.map((a) => (
-              <div
-                key={a.id}
-                className={`rounded-lg border px-3 py-2 ${
-                  a.level === 'red' ? 'border-red-200 bg-red-50/70' : 'border-amber-200 bg-amber-50/70'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div
-                      className={`text-xs font-medium ${
-                        a.level === 'red' ? 'text-red-800' : 'text-amber-800'
-                      }`}
-                    >
-                      {a.title}
+            {alarms.map((a) => {
+              const action =
+                a.chapterIndex != null
+                  ? { label: `去第 ${a.chapterIndex} 章`, to: `/manuscript?index=${a.chapterIndex}` }
+                  : (a.goto ?? null)
+              return (
+                <div
+                  key={a.id}
+                  className={`rounded-lg border px-3 py-2 ${
+                    a.level === 'red' ? 'border-red-200 bg-red-50/70' : 'border-amber-200 bg-amber-50/70'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div
+                        className={`text-xs font-medium ${
+                          a.level === 'red' ? 'text-red-800' : 'text-amber-800'
+                        }`}
+                      >
+                        {a.title}
+                      </div>
+                      <div className="mt-0.5 text-[11px] leading-relaxed text-ink-soft">{a.detail}</div>
                     </div>
-                    <div className="mt-0.5 text-[11px] leading-relaxed text-ink-soft">{a.detail}</div>
+                    {action && (
+                      <button
+                        onClick={() => navigate(action.to)}
+                        className="shrink-0 rounded px-1.5 py-1 text-[10px] text-ink-soft hover:bg-surface hover:text-ink"
+                      >
+                        {action.label} →
+                      </button>
+                    )}
                   </div>
-                  {a.chapterIndex != null && (
-                    <button
-                      onClick={() => navigate(`/manuscript?index=${a.chapterIndex}`)}
-                      className="shrink-0 rounded px-1.5 py-1 text-[10px] text-ink-soft hover:bg-surface hover:text-ink"
-                    >
-                      去第 {a.chapterIndex} 章 →
-                    </button>
-                  )}
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </Section>
@@ -323,7 +330,7 @@ function ChapterPlanInner() {
         <div className="overflow-hidden rounded-xl border border-line bg-surface">
           {/* 表头要黏住就得让表格自己滚：外层限高 + overflow-auto，thead 的单元格 sticky top-0。
               页面滚动照常，只是鼠标停在表上时滚的是表——长表时不用一路滚回顶部看列名。 */}
-          <div className="max-h-[calc(100vh-16rem)] overflow-auto thin-scroll">
+          <ScrollFade className="max-h-[calc(100vh-16rem)] overflow-auto thin-scroll" hint="横滑看全 8 列">
             <table className="w-full min-w-[1180px] border-collapse">
               <thead className="border-b border-line">
                 <tr>
@@ -466,7 +473,7 @@ function ChapterPlanInner() {
                 })}
               </tbody>
             </table>
-          </div>
+          </ScrollFade>
         </div>
       )}
 

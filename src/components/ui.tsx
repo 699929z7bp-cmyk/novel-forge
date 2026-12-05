@@ -11,7 +11,7 @@ const cls = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).
 /* ---------- 表单控件 ---------- */
 
 const controlBase =
-  'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none transition placeholder:text-ink-soft/50 focus:border-brand focus:ring-2 focus:ring-brand/10 disabled:bg-paper-deep'
+  'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none transition placeholder:text-ink-soft/50 focus:border-brand focus:ring-2 focus:ring-brand/25 disabled:bg-paper-deep'
 
 export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...rest} className={cls(controlBase, className)} />
@@ -113,9 +113,9 @@ export function Card({
   return (
     <section
       className={cls(
-        'rounded-2xl border border-line/80 bg-surface shadow-[0_1px_2px_rgba(31,29,26,0.04),0_10px_28px_-20px_rgba(31,29,26,0.25)] transition',
+        'rounded-2xl border border-line/80 bg-surface shadow-[var(--shadow-card)] transition',
         interactive &&
-          'cursor-pointer hover:-translate-y-0.5 hover:border-line hover:shadow-[0_2px_4px_rgba(31,29,26,0.05),0_16px_36px_-22px_rgba(31,29,26,0.35)]',
+          'cursor-pointer hover:-translate-y-0.5 hover:border-line hover:shadow-[var(--shadow-card-hover)]',
         className,
       )}
     >
@@ -208,7 +208,7 @@ export function StatCard({
     neutral: 'bg-ink-soft/40',
   }[tone]
   return (
-    <div className="rounded-2xl border border-line/80 bg-surface px-4 py-3.5 shadow-[0_1px_2px_rgba(31,29,26,0.04)]">
+    <div className="rounded-2xl border border-line/80 bg-surface px-4 py-3.5 shadow-[var(--shadow-stat)]">
       <div className="flex items-center gap-1.5 text-[11px] text-ink-soft">
         <span className={cls('h-1.5 w-1.5 rounded-full', dot)} />
         {label}

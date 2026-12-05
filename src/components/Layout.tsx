@@ -70,7 +70,7 @@ function SidebarContent({
           <div className="truncate text-[12px] font-medium leading-snug text-ink">{projectTitle}</div>
           {projectMeta && <div className="mt-0.5 truncate text-[10px] text-ink-soft/70">{projectMeta}</div>}
           <div className="mt-2 h-1 overflow-hidden rounded-full bg-paper-deep">
-            <div className="bar-grow h-full rounded-full bg-brand/70" style={{ width: `${Math.max(pct, 0.6)}%` }} />
+            <div className="bar-grow h-full min-w-[2px] rounded-full bg-brand/70" style={{ width: `${Math.max(pct, 0.6)}%` }} />
           </div>
           <div className="mt-1 flex items-center justify-between text-[9px] text-ink-soft/60">
             <span>{words.toLocaleString()} 字</span>

@@ -28,6 +28,8 @@ export interface Alarm {
   title: string
   detail: string
   chapterIndex?: number
+  /** 没有具体章节可跳时，至少给一个能去改的地方 —— 报警不能只说不做 */
+  goto?: { to: string; label: string }
 }
 
 /** 中文环境按「非空白字符数」计字数 */
@@ -100,6 +102,7 @@ export function computeAlarms(
         code: 'char-gap',
         title: `人物「${ch.name}」尚未在任何章节出场`,
         detail: `功能位：${ch.role || '未填'}。有功能位却没戏份，说明这个人物会被写废。`,
+        goto: { to: '/setting', label: '去核对人物' },
       })
       continue
     }

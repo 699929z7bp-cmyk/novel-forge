@@ -366,7 +366,7 @@ function SetupInner() {
             </div>
             <div className="mt-2 h-1 overflow-hidden rounded-full bg-line/70">
               <div
-                className="h-full rounded-full bg-brand/70 transition-all duration-500"
+                className="h-full min-w-[2px] rounded-full bg-brand/70 transition-all duration-500"
                 style={{ width: `${(passed / checks.length) * 100}%` }}
               />
             </div>

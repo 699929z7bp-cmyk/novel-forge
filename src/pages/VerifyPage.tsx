@@ -466,7 +466,7 @@ function VerifyInner() {
                   className="w-full accent-[#0f6b62]"
                 />
                 <div className="mt-1 flex h-1.5 overflow-hidden rounded-full bg-pink-200">
-                  <div className="h-full bg-brand/70" style={{ width: `${rd.malePct}%` }} />
+                  <div className="h-full min-w-[2px] bg-brand/70" style={{ width: `${rd.malePct}%` }} />
                 </div>
               </Field>
               <Field label="年龄段">

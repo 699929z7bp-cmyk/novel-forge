@@ -32,12 +32,19 @@ html.dark {
   --paper-glow: #f3efe6;
   --scroll-thumb: #d6cfc2;
   --scroll-thumb-hover: #c4bba9;
+  /* 卡片投影：浅色是纸压出来的暖影，深色下那点暖调会变成脏灰，单独一套 */
+  --shadow-card: 0 1px 2px rgba(31, 29, 26, 0.04), 0 10px 28px -20px rgba(31, 29, 26, 0.25);
+  --shadow-card-hover: 0 2px 4px rgba(31, 29, 26, 0.05), 0 16px 36px -22px rgba(31, 29, 26, 0.35);
+  --shadow-stat: 0 1px 2px rgba(31, 29, 26, 0.04);
 }
 
 html.dark {
   --paper-glow: #1a2a26;
   --scroll-thumb: #3a352c;
   --scroll-thumb-hover: #4a4438;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 28px -20px rgba(0, 0, 0, 0.5);
+  --shadow-card-hover: 0 2px 4px rgba(0, 0, 0, 0.36), 0 16px 36px -22px rgba(0, 0, 0, 0.6);
+  --shadow-stat: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
 
@@ -74,6 +81,19 @@ a:focus-visible,
 [role='button']:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--color-brand) 45%, transparent);
   outline-offset: 2px;
+}
+
+/* 输入类控件的焦点：不靠 Tailwind 的 ring —— 那套在 @layer utilities 里，
+   和 border-* / outline-none 撞在一起时经常看不见。这里用未分层的规则，
+   优先级比任何 layer 里的工具类都高。
+   这里用 :focus 而不是 :focus-visible：表单控件连鼠标点进去也该看得出落在哪个框，
+   「鼠标点不闪外框」那条规矩是给按钮和链接的。 */
+input:focus,
+textarea:focus,
+select:focus {
+  outline: 2px solid color-mix(in srgb, var(--color-brand) 50%, transparent);
+  outline-offset: 1px;
+  border-color: var(--color-brand);
 }
 
 /* 细滚动条：全局一份，正文写字区和侧栏、表格共用 */

@@ -232,7 +232,7 @@ function OverviewInner() {
               </p>
               <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-paper-deep">
                 <div
-                  className="bar-grow h-full rounded-full bg-brand/70"
+                  className="bar-grow h-full min-w-[2px] rounded-full bg-brand/70"
                   style={{ width: `${Math.min(100, view.cap.progress * 100)}%` }}
                 />
               </div>

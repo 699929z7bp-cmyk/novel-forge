@@ -292,7 +292,7 @@ function OpsInner() {
                 <span>{fmt(proj.targetWords)} 字</span>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-paper-deep">
-                <div className="h-full rounded-full bg-brand/70" style={{ width: `${cap.progress * 100}%` }} />
+                <div className="h-full min-w-[2px] rounded-full bg-brand/70" style={{ width: `${cap.progress * 100}%` }} />
               </div>
             </div>
           </Section>
