@@ -57,7 +57,7 @@ function SidebarContent({
   return (
     <div className="flex h-full flex-col">
       <div className="px-4 pb-3 pt-4">
-        <div className="text-sm font-semibold tracking-tight">小说工坊</div>
+        <div className="text-sm font-semibold">小说工坊</div>
         <div className="mt-0.5 text-[10px] text-ink-soft/70">创作管理系统 · v0.1</div>
       </div>
 

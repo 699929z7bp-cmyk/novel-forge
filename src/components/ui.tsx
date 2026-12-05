@@ -178,7 +178,7 @@ export function PageHeader({
               {step}
             </span>
           )}
-          <h1 className="text-[19px] font-semibold tracking-tight text-ink">{title}</h1>
+          <h1 className="text-[19px] font-semibold text-ink">{title}</h1>
         </div>
         {desc && <p className="mt-1.5 max-w-3xl text-[11px] leading-relaxed text-ink-soft">{desc}</p>}
       </div>

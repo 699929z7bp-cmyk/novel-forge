@@ -164,7 +164,7 @@ function OverviewInner() {
         <div className="relative flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="text-[11px] tracking-[0.18em] text-white/60">创作工作台</div>
-            <h1 className="mt-1 font-serif text-[30px] leading-tight tracking-tight">
+            <h1 className="mt-1 font-serif text-[30px] leading-tight">
               {project.title || '未命名作品'}
             </h1>
             <p className="mt-1.5 max-w-2xl text-[11.5px] leading-relaxed text-white/75">

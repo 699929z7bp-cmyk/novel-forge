@@ -54,6 +54,8 @@ body {
   -webkit-font-smoothing: antialiased;
   /* 全站数字等宽：字数、金额、日期在表格里不再跳字 */
   font-variant-numeric: tabular-nums;
+  /* 行首的引号、括号只占半格。中文排版的悬挂标点，Chrome 123+ 认，别的浏览器当没看见 */
+  text-spacing-trim: trim-start;
 }
 
 ::selection {
@@ -105,6 +107,13 @@ input[type='number'] {
   font-family: var(--font-serif);
   line-height: 1.9;
   letter-spacing: 0.02em;
+}
+
+/* 深色下正文换黑体：宋体的横画只有一像素，压在暗底上细到看不见，晚上根本没法写。
+   字距也收窄一点 —— 宋体要那点空隙才透气，黑体给了反而散。 */
+html.dark .paper-textarea {
+  font-family: var(--font-sans);
+  letter-spacing: 0.012em;
 }
 
 /* ---------- 动效：只做「看得见但不打扰」的那一层 ---------- */
