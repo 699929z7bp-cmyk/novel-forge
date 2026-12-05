@@ -35,6 +35,30 @@ npm run preview      # 本地起一份生产产物，http://localhost:4173
 
 发布前三分钟自查：① `npm run build` 通过；② 打开构建产物，空库有引导、能新建项目；③ 载入示例数据 → 导出 JSON → 删项目 → 导入回来，数据一致；④ 断网重载仍能打开。
 
+### 已经挂在 GitHub Pages 上了
+
+线上地址：`https://699929z7bp-cmyk.github.io/novel-forge/`
+部署方式：`.github/workflows/deploy-pages.yml`——推 `main` 就 `npm ci` → `npm run build`（内含 `tsc --noEmit`）→ 校验 5 个产物在位 → 发布到 Pages。Pages 的 Source 是 **GitHub Actions**（不是分支目录），所以仓库里不需要提交 `dist/`，`.gitignore` 里也把 `dist` 排掉了。
+
+```bash
+git add -A && git commit -m "改了什么" && git push     # 推完等 Actions 跑完，线上就是新版
+gh run list -R 699929z7bp-cmyk/novel-forge -L 3       # 看有没有红
+gh run watch -R 699929z7bp-cmyk/novel-forge           # 盯着这一次
+```
+
+连续推两次会取消前一次（`concurrency: pages`），属正常，最后一次为准。
+
+### 从本机搬到线上（只做一次）
+
+`localhost:5273` 和 `699929z7bp-cmyk.github.io` 是两个不同的 origin，**页面上互不相通**，本地库不会自动过去。
+
+1. 本机打开 `http://localhost:5273` → 侧栏底部「备份」→ 得到 `novel-forge-<时间>.json`
+2. 打开线上地址 → 侧栏底部「恢复」→ 选这份 JSON
+3. 弹窗会先报账（将导入 X 项目 / Y 章 / Z 字 vs 当前库）→ 核对后确认；它会先自动下载一份 `novel-forge-before-import-*.json` 再覆盖
+4. 刷新确认数据在。**此后只在线上写**——两边同时写会分叉，且没有合并工具
+
+本地那份留着当冷备份，不要删。
+
 已知限制（都是刻意的）：
 
 - 一份数据只在这台浏览器里。没有云同步、没有账号，清缓存/换设备就没了——所以首页有备份提醒，崩溃兜底页第一件事是「先导出备份」。
