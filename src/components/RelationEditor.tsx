@@ -1,0 +1,133 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db, now } from '../db/db'
+import type { CharacterRow, RelationRow } from '../db/types'
+import { RELATION_TYPES } from '../lib/relations'
+import { ConfirmButton } from './ConfirmButton'
+import { Btn, EmptyHint, Input, Select } from './ui'
+
+/**
+ * 关系编辑：一条 = 两个人 + 关系类型 + 建立章 + 备注。
+ * 无向边，所以只存一次；同一对人可以有多条（先盟友后对立）。
+ */
+function Row({ row, characters }: { row: RelationRow; characters: CharacterRow[] }) {
+  const patch = (changes: Partial<RelationRow>) =>
+    db.relations.update(row.id!, { ...changes, updatedAt: now() } as RelationRow)
+
+  const options = characters.map((c) => (
+    <option key={c.id} value={c.id}>
+      {c.name || '未命名'}
+    </option>
+  ))
+
+  return (
+    <div className="grid grid-cols-2 items-center gap-2 rounded-xl border border-line/80 bg-surface px-3 py-2 sm:grid-cols-12">
+      <div className="sm:col-span-3">
+        <Select value={String(row.fromId)} onChange={(e) => patch({ fromId: Number(e.target.value) })}>
+          {options}
+        </Select>
+      </div>
+      <div className="sm:col-span-2">
+        <Select value={row.type} onChange={(e) => patch({ type: e.target.value })}>
+          {RELATION_TYPES.map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
+          {!RELATION_TYPES.includes(row.type as (typeof RELATION_TYPES)[number]) && (
+            <option value={row.type}>{row.type}</option>
+          )}
+        </Select>
+      </div>
+      <div className="sm:col-span-3">
+        <Select value={String(row.toId)} onChange={(e) => patch({ toId: Number(e.target.value) })}>
+          {options}
+        </Select>
+      </div>
+      <div className="sm:col-span-2">
+        <Input
+          type="number"
+          value={row.sinceChapter == null ? '' : String(row.sinceChapter)}
+          placeholder="第几章"
+          onChange={(e) => patch({ sinceChapter: e.target.value === '' ? null : Number(e.target.value) })}
+        />
+      </div>
+      <div className="sm:col-span-2 sm:justify-self-end">
+        <ConfirmButton
+          onConfirm={() => db.relations.delete(row.id!)}
+          className="text-[11px] text-ink-soft/60 transition hover:text-red-600"
+        >
+          删除
+        </ConfirmButton>
+      </div>
+      <div className="col-span-2 sm:col-span-12">
+        <Input
+          value={row.note}
+          placeholder="这条关系的一句话说明（可空）"
+          onChange={(e) => patch({ note: e.target.value })}
+        />
+      </div>
+    </div>
+  )
+}
+
+export function RelationEditor({
+  projectId,
+  characters,
+}: {
+  projectId: number
+  characters: CharacterRow[]
+}) {
+  const relations = useLiveQuery(
+    () => db.relations.where('projectId').equals(projectId).toArray(),
+    [projectId],
+  )
+
+  if (!relations) return <div className="h-20 animate-pulse rounded-xl bg-paper-deep" />
+
+  const add = async () => {
+    const a = characters[0]?.id
+    const b = characters[1]?.id ?? characters[0]?.id
+    if (a == null || b == null) return
+    await db.relations.add({
+      projectId,
+      fromId: a,
+      toId: b,
+      type: '盟友',
+      sinceChapter: null,
+      note: '',
+      createdAt: now(),
+      updatedAt: now(),
+    } as RelationRow)
+  }
+
+  const broken = relations.filter(
+    (r) => !characters.some((c) => c.id === r.fromId) || !characters.some((c) => c.id === r.toId),
+  )
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="max-w-2xl text-[11px] leading-relaxed text-ink-soft">
+          关系是无向的，存一次就行；「第几章」记这条关系在哪一章建立或揭开，画图时会标在连线上。
+        </p>
+        <Btn onClick={add} disabled={characters.length < 2} className="px-2.5 py-1 text-[11px]">
+          + 连一条关系
+        </Btn>
+      </div>
+
+      {characters.length < 2 ? (
+        <EmptyHint>至少要有两个人物才能连关系。先在上面加人。</EmptyHint>
+      ) : relations.length === 0 ? (
+        <EmptyHint>还没有关系。主角和对手之间连一条「对立」，谱系图就有骨架了。</EmptyHint>
+      ) : (
+        relations.map((r) => <Row key={r.id} row={r} characters={characters} />)
+      )}
+
+      {broken.length > 0 && (
+        <p className="text-[11px] text-amber-700">
+          有 {broken.length} 条关系指向已删除的人物，画图时会自动跳过；删掉它们更干净。
+        </p>
+      )}
+    </div>
+  )
+}

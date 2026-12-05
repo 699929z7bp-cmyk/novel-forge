@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>小说工坊 · 创作管理系统</title>
+    <meta
+      name="description"
+      content="小说创作管理系统：九阶段流水线的结构化台账、一致性校验与节奏报警。数据只存在本机浏览器，不上传。"
+    />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#0f6b62" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#14120e" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="小说工坊" />
+    <script>
+      // 在样式加载前定好深浅，避免深色用户先看到一屏白再变黑
+      (function () {
+        try {
+          var v = localStorage.getItem('nf:theme');
+          var dark = v ? v === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (dark) {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f6b62'/%3E%3Cpath d='M9 22V10h4.2l4.3 7.1V10H21v12h-4.2l-4.3-7.1V22z' fill='%23fff'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,748 @@
+import { useMemo, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db, now } from '../db/db'
+import { RequireProject } from '../components/RequireProject'
+import { PageSkeleton, Badge, Btn, EmptyHint, Field, Input, PageHeader, Section, Textarea } from '../components/ui'
+import { useDraft } from '../hooks/useDraft'
+import { useApp } from '../store/app'
+import { countWords } from '../lib/rules'
+import {
+  capacity,
+  dailyPlans,
+  fmtDate,
+  opsStats,
+  requiredDaily,
+  retentionStats,
+  todayStr,
+  type RetentionStats,
+} from '../lib/ops'
+
+const TABS = [
+  { key: 'capacity', label: '产能测算' },
+  { key: 'retention', label: '追读曲线' },
+  { key: 'daily', label: '更新台账' },
+] as const
+type TabKey = (typeof TABS)[number]['key']
+
+const cell =
+  'w-full rounded border border-transparent bg-transparent px-1.5 py-1 text-[11px] outline-none transition hover:border-line focus:border-brand focus:bg-surface'
+const th = 'whitespace-nowrap px-2 py-2 text-left text-[10px] font-medium text-ink-soft'
+
+const fmt = (n: number) => n.toLocaleString('zh-CN')
+
+function pct(n: number | null): string {
+  if (n === null || !Number.isFinite(n)) return '—'
+  return `${n >= 0 ? '+' : ''}${(n * 100).toFixed(1)}%`
+}
+
+function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: 'danger' | 'warn' | 'brand' }) {
+  const color =
+    tone === 'danger' ? 'text-red-600' : tone === 'warn' ? 'text-amber-700' : tone === 'brand' ? 'text-brand' : 'text-ink'
+  return (
+    <div className="rounded-xl border border-line bg-surface px-3 py-2.5">
+      <div className="text-[10px] text-ink-soft">{label}</div>
+      <div className={`mt-0.5 text-base font-semibold ${color}`}>{value}</div>
+      {sub && <div className="mt-0.5 text-[10px] text-ink-soft/70">{sub}</div>}
+    </div>
+  )
+}
+
+function OpsInner() {
+  const projectId = useApp((s) => s.currentProjectId)!
+  const cfg = useApp((s) => s.ops)
+  const setOps = useApp((s) => s.setOps)
+  const [tab, setTab] = useState<TabKey>('capacity')
+  const [importing, setImporting] = useState<'' | 'retention' | 'daily'>('')
+  const [importText, setImportText] = useState('')
+  const [deadline, setDeadline] = useState('')
+
+  const project = useLiveQuery(() => db.projects.get(projectId), [projectId])
+  const chapters = useLiveQuery(() => db.chapters.where('projectId').equals(projectId).toArray(), [projectId])
+  const retentions = useLiveQuery(
+    () => db.retention.where('projectId').equals(projectId).toArray(),
+    [projectId],
+  )
+  const dailyRows = useLiveQuery(
+    () => db.opsDaily.where('projectId').equals(projectId).toArray(),
+    [projectId],
+  )
+  const { draft: proj, patch } = useDraft(project, (p) =>
+    db.projects.update(projectId, { ...p, updatedAt: Date.now() }),
+  )
+
+  const written = useMemo(() => (chapters ?? []).reduce((a, c) => a + countWords(c.content), 0), [chapters])
+  const published = useMemo(
+    () => (chapters ?? []).filter((c) => c.status === 'done').reduce((a, c) => a + countWords(c.content), 0),
+    [chapters],
+  )
+
+  const cap = useMemo(
+    () =>
+      proj
+        ? capacity({
+            targetWords: proj.targetWords,
+            dailyWords: proj.dailyWords,
+            written,
+            stockWords: Math.max(proj.stockWords ?? 0, written - published),
+            restDays: proj.restDays ?? 0,
+            bufferDays: cfg.bufferDays,
+          })
+        : null,
+    [proj, written, published, cfg.bufferDays],
+  )
+  const plans = useMemo(
+    () =>
+      proj
+        ? dailyPlans({
+            targetWords: proj.targetWords,
+            dailyWords: proj.dailyWords,
+            written,
+            stockWords: Math.max(proj.stockWords ?? 0, written - published),
+            restDays: proj.restDays ?? 0,
+            bufferDays: cfg.bufferDays,
+          })
+        : [],
+    [proj, written, published, cfg.bufferDays],
+  )
+  const rt = useMemo(() => retentionStats(retentions ?? [], cfg.cliffPct), [retentions, cfg.cliffPct])
+  const ops = useMemo(() => opsStats(dailyRows ?? [], proj?.dailyWords ?? 0), [dailyRows, proj?.dailyWords])
+
+  if (!project || !proj || !chapters || !retentions || !dailyRows || !cap) {
+    return <PageSkeleton stats={4} main="h-64" rows={2} />
+  }
+
+  const needDaily = deadline && cap ? requiredDaily(cap.gap, deadline, proj.restDays ?? 0) : null
+
+  const addRetention = async () => {
+    const maxNo = retentions.reduce((a, r) => Math.max(a, r.chapterNo), 0)
+    await db.retention.add({
+      projectId,
+      chapterNo: maxNo + 1,
+      reads: 0,
+      note: '',
+      createdAt: now(),
+      updatedAt: now(),
+    })
+  }
+
+  const runRetentionImport = async () => {
+    const lines = importText.split('\n').map((l) => l.trim()).filter(Boolean)
+    let ok = 0
+    for (const line of lines) {
+      const parts = line.split(/[\s|,，\t]+/).filter(Boolean)
+      const chapterNo = Number(parts[0])
+      const reads = Number(parts[1])
+      if (!Number.isFinite(chapterNo) || !Number.isFinite(reads)) continue
+      const exist = retentions.find((r) => r.chapterNo === chapterNo)
+      if (exist) await db.retention.update(exist.id!, { reads, updatedAt: now() })
+      else
+        await db.retention.add({
+          projectId,
+          chapterNo,
+          reads,
+          note: '',
+          createdAt: now(),
+          updatedAt: now(),
+        })
+      ok++
+    }
+    setImportText('')
+    setImporting('')
+    if (!ok) alert('没有解析到有效行。格式：章号 追读（一行一章）')
+  }
+
+  const addDaily = async () => {
+    const last = dailyRows.map((r) => r.date).sort().pop()
+    const date = last ? fmtDate(new Date(new Date(`${last}T00:00:00`).getTime() + 86400000)) : todayStr()
+    await db.opsDaily.add({
+      projectId,
+      date,
+      words: 0,
+      reads: 0,
+      favorites: 0,
+      income: 0,
+      note: '',
+      createdAt: now(),
+      updatedAt: now(),
+    })
+  }
+
+  const runDailyImport = async () => {
+    const lines = importText.split('\n').map((l) => l.trim()).filter(Boolean)
+    let ok = 0
+    for (const line of lines) {
+      const p = line.split(/[\s|,，\t]+/).filter(Boolean)
+      const date = p[0]
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) continue
+      const row = {
+        words: Number(p[1]) || 0,
+        reads: Number(p[2]) || 0,
+        favorites: Number(p[3]) || 0,
+        income: Number(p[4]) || 0,
+      }
+      const exist = dailyRows.find((r) => r.date === date)
+      if (exist) await db.opsDaily.update(exist.id!, { ...row, updatedAt: now() })
+      else
+        await db.opsDaily.add({
+          projectId,
+          date,
+          ...row,
+          note: '',
+          createdAt: now(),
+          updatedAt: now(),
+        })
+      ok++
+    }
+    setImportText('')
+    setImporting('')
+    if (!ok) alert('没有解析到有效行。格式：2026-12-01 6000 1200 80 45')
+  }
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        step="⑧"
+        title="连载运营"
+        desc="这一页只算两件事：按现在的产能什么时候能完本，以及追读在哪一章掉的。两个数都能算，不能猜——所以录入比分析重要。"
+      />
+
+      <div className="flex gap-1 overflow-x-auto rounded-xl border border-line/70 bg-surface p-1 thin-scroll">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            onClick={() => setTab(t.key)}
+            className={`shrink-0 rounded-lg px-3 py-1.5 text-[11.5px] transition ${
+              tab === t.key ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover:bg-paper'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'capacity' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Stat
+              label="已写 / 目标"
+              value={`${fmt(written)} / ${fmt(proj.targetWords)}`}
+              sub={`完成 ${(cap.progress * 100).toFixed(2)}%`}
+            />
+            <Stat label="还差" value={`${fmt(cap.gap)} 字`} sub={`按日更 ${fmt(proj.dailyWords)} 需 ${cap.workDays} 个写作日`} />
+            <Stat label="预计完本" value={cap.finishDate} sub={`含每周休 ${proj.restDays ?? 0} 天，共 ${cap.calendarDays} 天`} tone="brand" />
+            <Stat
+              label="存稿能撑"
+              value={`${cap.stockDays} 天`}
+              sub={`存稿 ${fmt(cap.stockWords)} 字，安全线 ${cfg.bufferDays} 天`}
+              tone={cap.risk === 'danger' ? 'danger' : cap.risk === 'warn' ? 'warn' : undefined}
+            />
+          </div>
+
+          <div className={`rounded-lg border px-3 py-2 text-[11px] leading-relaxed ${
+            cap.risk === 'danger'
+              ? 'border-red-200 bg-red-50 text-red-800'
+              : cap.risk === 'warn'
+                ? 'border-amber-200 bg-amber-50 text-amber-900'
+                : 'border-brand/30 bg-brand/5 text-brand'
+          }`}>
+            {cap.risk === 'danger'
+              ? '没有存稿，写一章更一章。断一天就是断更，第一次断更会直接掉一批追读。'
+              : cap.risk === 'warn'
+                ? `存稿只够 ${cap.stockDays} 天，低于 ${cfg.bufferDays} 天安全线。攒到 ${cfg.bufferDays} 天再考虑加更。`
+                : `存稿 ${cap.stockDays} 天，够缓冲。${cap.stockDays > 30 ? '但别用存稿去掩盖产能不足。' : ''}`}
+          </div>
+
+          <Section title="产能参数" desc="日更和休息天数直接影响完本日期。改一个数，上面三张卡会跟着变。">
+            <div className="grid gap-4 sm:grid-cols-4">
+              <Field label="日更字数">
+                <Input
+                  type="number"
+                  value={proj.dailyWords}
+                  onChange={(e) => patch({ dailyWords: Number(e.target.value) || 0 })}
+                />
+              </Field>
+              <Field label="每周休息天" hint="0–6，产能按写作日折算">
+                <Input
+                  type="number"
+                  min={0}
+                  max={6}
+                  value={proj.restDays ?? 0}
+                  onChange={(e) => patch({ restDays: Math.min(6, Math.max(0, Number(e.target.value) || 0)) })}
+                />
+              </Field>
+              <Field label="存稿安全线（天）">
+                <Input
+                  type="number"
+                  value={cfg.bufferDays}
+                  onChange={(e) => setOps({ bufferDays: Math.max(0, Number(e.target.value) || 0) })}
+                />
+              </Field>
+              <Field label="单章目标字数">
+                <Input
+                  type="number"
+                  value={proj.chapterWords}
+                  onChange={(e) => patch({ chapterWords: Number(e.target.value) || 0 })}
+                />
+              </Field>
+            </div>
+            <div className="mt-3">
+              <div className="mb-1 flex justify-between text-[10px] text-ink-soft">
+                <span>{fmt(written)} 字</span>
+                <span>{fmt(proj.targetWords)} 字</span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-paper-deep">
+                <div className="h-full rounded-full bg-brand/70" style={{ width: `${cap.progress * 100}%` }} />
+              </div>
+            </div>
+          </Section>
+
+          <Section title="反推：想在某个日期完本，需要日更多少" desc="反过来算才是现实的用法——先定完本日期，再确定产能。">
+            <div className="flex flex-wrap items-end gap-3">
+              <Field label="目标完本日期">
+                <Input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
+              </Field>
+              <div className="pb-1 text-xs">
+                {needDaily === null ? (
+                  <span className="text-ink-soft">选一个未来日期。</span>
+                ) : (
+                  <span>
+                    需要日更 <b className="text-brand">{fmt(needDaily)}</b> 字
+                    {needDaily > proj.dailyWords ? (
+                      <span className="ml-2 text-red-600">
+                        比现在的 {fmt(proj.dailyWords)} 字高 {fmt(needDaily - proj.dailyWords)} 字，做不到就别定这个日期。
+                      </span>
+                    ) : (
+                      <span className="ml-2 text-brand">
+                        当前计划够用，还能空出 {fmt(proj.dailyWords - needDaily)} 字/天。
+                      </span>
+                    )}
+                  </span>
+                )}
+              </div>
+            </div>
+          </Section>
+
+          <Section title="不同日更档位的完本日期" desc="用来选一个能长期维持的档位。档位不是越高越好，撑不住就是断更。">
+            <div className="overflow-x-auto thin-scroll">
+              <table className="w-full min-w-[520px] border-collapse">
+                <thead className="border-b border-line bg-paper/70">
+                  <tr>
+                    <th className={th}>日更</th>
+                    <th className={th}>每周产出</th>
+                    <th className={th}>预计完本</th>
+                    <th className={th}>对比当前</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {plans.map((p) => {
+                    const current = p.daily === proj.dailyWords
+                    const diff = Math.round(
+                      (new Date(`${p.finishDate}T00:00:00`).getTime() - new Date(`${cap.finishDate}T00:00:00`).getTime()) /
+                        86400000,
+                    )
+                    return (
+                      <tr key={p.daily} className={`border-b border-line/50 ${current ? 'bg-brand/5' : ''}`}>
+                        <td className="px-2 py-2 text-xs">
+                          {fmt(p.daily)}
+                          {current && (
+                            <span className="ml-2">
+                              <Badge tone="brand">当前</Badge>
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-2 py-2 text-xs text-ink-soft">{fmt(p.perWeek)} 字</td>
+                        <td className="px-2 py-2 text-xs">{p.finishDate}</td>
+                        <td className={`px-2 py-2 text-xs ${diff < 0 ? 'text-brand' : diff > 0 ? 'text-red-600' : 'text-ink-soft'}`}>
+                          {diff === 0 ? '—' : `${diff > 0 ? '晚' : '早'} ${Math.abs(diff)} 天`}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Section>
+        </div>
+      )}
+
+      {tab === 'retention' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Stat label="录入章数" value={`${rt.count}`} sub={`共 ${chapters.length} 章细纲`} />
+            <Stat label="首章追读" value={fmt(rt.first)} sub="基准线" />
+            <Stat
+              label="完读率"
+              value={rt.readThrough === null ? '—' : `${(rt.readThrough * 100).toFixed(1)}%`}
+              sub="末章 / 首章"
+              tone={rt.readThrough !== null && rt.readThrough < 0.5 ? 'danger' : undefined}
+            />
+            <Stat
+              label="断崖"
+              value={`${rt.cliffs.length} 章`}
+              sub={`单章跌幅 ≥ ${cfg.cliffPct}%`}
+              tone={rt.cliffs.length ? 'danger' : undefined}
+            />
+          </div>
+
+          <Section
+            title="追读曲线"
+            desc="横轴章号，纵轴 24 小时追读。红点是被判定为断崖的章。"
+            actions={
+              <div className="flex items-center gap-2">
+                <span className="whitespace-nowrap text-[10px] text-ink-soft">断崖阈值</span>
+                <Input
+                  type="number"
+                  className="w-16 px-1.5 py-1 text-[11px]"
+                  value={cfg.cliffPct}
+                  onChange={(e) => setOps({ cliffPct: Math.max(1, Number(e.target.value) || 1) })}
+                />
+                <span className="text-[10px] text-ink-soft">%</span>
+              </div>
+            }
+          >
+            <RetentionChart stats={rt} />
+
+            {rt.cliffs.length > 0 && (
+              <div className="mt-3 space-y-2">
+                {rt.cliffs.map((c) => (
+                  <div key={c.chapterNo} className="flex flex-wrap items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[11px] text-red-900">
+                    <Badge tone="danger">断崖</Badge>
+                    <span className="font-medium">第 {c.chapterNo} 章掉了 {(Math.abs(c.changePct ?? 0) * 100).toFixed(0)}%</span>
+                    <span className="text-red-800/80">
+                      {fmt(rt.points[rt.points.findIndex((p) => p.chapterNo === c.chapterNo) - 1]?.reads ?? 0)} → {fmt(c.reads)}
+                    </span>
+                    <a href={`#/manuscript?index=${c.chapterNo}`} className="ml-auto text-red-700 underline decoration-red-300 underline-offset-2">
+                      去第 {c.chapterNo} 章 →
+                    </a>
+                  </div>
+                ))}
+                <p className="text-[10px] leading-relaxed text-ink-soft/80">
+                  断崖通常不是那一章写得差，而是前一章的钩子没接住。先看上一章的章末。
+                </p>
+              </div>
+            )}
+          </Section>
+
+          <Section
+            title="录入追读"
+            desc="一章一行。平台后台的「章节追读」直接抄，或整理成「章号 追读」批量粘贴。"
+            actions={
+              <div className="flex gap-2">
+                <Btn onClick={() => setImporting(importing === 'retention' ? '' : 'retention')}>批量粘贴</Btn>
+                <Btn variant="primary" onClick={addRetention}>
+                  + 加一章
+                </Btn>
+              </div>
+            }
+          >
+            {importing === 'retention' && (
+              <div className="mb-3">
+                <Textarea
+                  rows={5}
+                  value={importText}
+                  onChange={(e) => setImportText(e.target.value)}
+                  placeholder={'1 1240\n2 1180\n3 1090'}
+                  className="font-mono text-[11px]"
+                />
+                <div className="mt-2 flex justify-end gap-2">
+                  <Btn variant="ghost" onClick={() => setImporting('')}>
+                    取消
+                  </Btn>
+                  <Btn variant="primary" onClick={runRetentionImport}>
+                    导入
+                  </Btn>
+                </div>
+              </div>
+            )}
+            {retentions.length === 0 ? (
+              <EmptyHint>还没有追读数据。开书前 10 章的追读最能说明问题，别等到 50 章再补。</EmptyHint>
+            ) : (
+              <div className="overflow-x-auto thin-scroll">
+                <table className="w-full min-w-[520px] border-collapse">
+                  <thead className="border-b border-line bg-paper/70">
+                    <tr>
+                      <th className={`${th} w-16`}>章号</th>
+                      <th className={`${th} w-24`}>24h 追读</th>
+                      <th className={`${th} w-20`}>环比</th>
+                      <th className={th}>备注</th>
+                      <th className={`${th} w-6`}></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...retentions]
+                      .sort((a, b) => a.chapterNo - b.chapterNo)
+                      .map((r) => {
+                        const point = rt.points.find((p) => p.chapterNo === r.chapterNo)
+                        return (
+                          <tr key={r.id} className="border-b border-line/50">
+                            <td className="px-1">
+                              <input
+                                type="number"
+                                className={cell}
+                                defaultValue={r.chapterNo}
+                                onBlur={(e) =>
+                                  db.retention.update(r.id!, { chapterNo: Number(e.target.value) || 0, updatedAt: now() })
+                                }
+                              />
+                            </td>
+                            <td className="px-1">
+                              <input
+                                type="number"
+                                className={`${cell} font-medium`}
+                                defaultValue={r.reads || ''}
+                                onBlur={(e) =>
+                                  db.retention.update(r.id!, { reads: Number(e.target.value) || 0, updatedAt: now() })
+                                }
+                              />
+                            </td>
+                            <td className={`px-2 text-[11px] ${point?.cliff ? 'text-red-600' : 'text-ink-soft'}`}>
+                              {pct(point?.changePct ?? null)}
+                            </td>
+                            <td className="px-1">
+                              <input
+                                className={cell}
+                                defaultValue={r.note}
+                                placeholder="这一章改了什么"
+                                onBlur={(e) => db.retention.update(r.id!, { note: e.target.value, updatedAt: now() })}
+                              />
+                            </td>
+                            <td className="px-1">
+                              <button
+                                onClick={() => db.retention.delete(r.id!)}
+                                className="rounded px-1 text-[11px] text-ink-soft/40 hover:text-red-600"
+                              >
+                                ×
+                              </button>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Section>
+        </div>
+      )}
+
+      {tab === 'daily' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Stat label="记录天数" value={`${ops.days} 天`} sub={`连续更新 ${ops.streak} 天`} />
+            <Stat
+              label="日均字数"
+              value={fmt(Math.round(ops.avgWords))}
+              sub={`中位数 ${fmt(Math.round(ops.medianWords))}，计划 ${fmt(proj.dailyWords)}`}
+              tone={ops.planGapPct !== null && ops.planGapPct < -0.2 ? 'danger' : 'brand'}
+            />
+            <Stat label="近 7 日均追读" value={fmt(Math.round(ops.last7AvgReads))} sub={`近 7 日均更 ${fmt(Math.round(ops.last7AvgWords))} 字`} />
+            <Stat label="累计收入" value={`${ops.totalIncome.toFixed(2)} 元`} sub={`共 ${fmt(ops.totalWords)} 字`} />
+          </div>
+
+          {ops.planGapPct !== null && (
+            <div
+              className={`rounded-lg border px-3 py-2 text-[11px] leading-relaxed ${
+                ops.planGapPct < -0.2
+                  ? 'border-red-200 bg-red-50 text-red-800'
+                  : ops.planGapPct > 0.2
+                    ? 'border-amber-200 bg-amber-50 text-amber-900'
+                    : 'border-brand/30 bg-brand/5 text-brand'
+              }`}
+            >
+              实际日均 {fmt(Math.round(ops.avgWords))} 字，计划 {fmt(proj.dailyWords)} 字，偏差 {pct(ops.planGapPct)}。
+              {ops.planGapPct < -0.2 && ' 产能测算里的完本日期要按实际值重算，别信计划值。'}
+              {ops.planGapPct > 0.2 && ' 长期超计划输出容易崩，回头看存稿还能撑几天。'}
+            </div>
+          )}
+
+          <Section
+            title="更新台账"
+            desc="一天一行。这一页是产能测算的现实校验：计划日更和真实日更差多少，这里最清楚。"
+            actions={
+              <div className="flex gap-2">
+                <Btn onClick={() => setImporting(importing === 'daily' ? '' : 'daily')}>批量粘贴</Btn>
+                <Btn variant="primary" onClick={addDaily}>
+                  + 记一天
+                </Btn>
+              </div>
+            }
+          >
+            {importing === 'daily' && (
+              <div className="mb-3">
+                <Textarea
+                  rows={5}
+                  value={importText}
+                  onChange={(e) => setImportText(e.target.value)}
+                  placeholder={'2026-12-01 6000 1240 80 45\n2026-12-02 5800 1190 62 41'}
+                  className="font-mono text-[11px]"
+                />
+                <div className="mt-2 flex justify-end gap-2">
+                  <Btn variant="ghost" onClick={() => setImporting('')}>
+                    取消
+                  </Btn>
+                  <Btn variant="primary" onClick={runDailyImport}>
+                    导入
+                  </Btn>
+                </div>
+              </div>
+            )}
+            {dailyRows.length === 0 ? (
+              <EmptyHint>还没有台账。开书第一周就开始记，否则断更那天你算不出自己掉了多少。</EmptyHint>
+            ) : (
+              <div className="overflow-x-auto thin-scroll">
+                <table className="w-full min-w-[640px] border-collapse">
+                  <thead className="border-b border-line bg-paper/70">
+                    <tr>
+                      <th className={`${th} w-28`}>日期</th>
+                      <th className={`${th} w-20`}>字数</th>
+                      <th className={`${th} w-20`}>追读</th>
+                      <th className={`${th} w-20`}>新增收藏</th>
+                      <th className={`${th} w-20`}>收入（元）</th>
+                      <th className={`${th} w-20`}>vs 计划</th>
+                      <th className={`${th} w-6`}></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...dailyRows]
+                      .sort((a, b) => b.date.localeCompare(a.date))
+                      .map((r) => {
+                        const dev = proj.dailyWords ? r.words / proj.dailyWords - 1 : null
+                        return (
+                          <tr key={r.id} className="border-b border-line/50">
+                            <td className="px-1">
+                              <input
+                                type="date"
+                                className={cell}
+                                value={r.date}
+                                onChange={(e) => db.opsDaily.update(r.id!, { date: e.target.value, updatedAt: now() })}
+                              />
+                            </td>
+                            <td className="px-1">
+                              <input
+                                type="number"
+                                className={`${cell} font-medium`}
+                                defaultValue={r.words || ''}
+                                onBlur={(e) => db.opsDaily.update(r.id!, { words: Number(e.target.value) || 0, updatedAt: now() })}
+                              />
+                            </td>
+                            <td className="px-1">
+                              <input
+                                type="number"
+                                className={cell}
+                                defaultValue={r.reads || ''}
+                                onBlur={(e) => db.opsDaily.update(r.id!, { reads: Number(e.target.value) || 0, updatedAt: now() })}
+                              />
+                            </td>
+                            <td className="px-1">
+                              <input
+                                type="number"
+                                className={cell}
+                                defaultValue={r.favorites || ''}
+                                onBlur={(e) =>
+                                  db.opsDaily.update(r.id!, { favorites: Number(e.target.value) || 0, updatedAt: now() })
+                                }
+                              />
+                            </td>
+                            <td className="px-1">
+                              <input
+                                type="number"
+                                step="0.01"
+                                className={cell}
+                                defaultValue={r.income || ''}
+                                onBlur={(e) => db.opsDaily.update(r.id!, { income: Number(e.target.value) || 0, updatedAt: now() })}
+                              />
+                            </td>
+                            <td className={`px-2 text-[11px] ${dev !== null && dev < -0.2 ? 'text-red-600' : 'text-ink-soft'}`}>
+                              {pct(dev)}
+                            </td>
+                            <td className="px-1">
+                              <button
+                                onClick={() => db.opsDaily.delete(r.id!)}
+                                className="rounded px-1 text-[11px] text-ink-soft/40 hover:text-red-600"
+                              >
+                                ×
+                              </button>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Section>
+
+          <div className="rounded-xl border border-line bg-surface p-4 text-[11px] leading-relaxed text-ink-soft">
+            <div className="mb-1.5 text-xs font-semibold text-ink">这一页能回答的三个问题</div>
+            <p>· 断更风险有多大 —— 看连续更新天数和存稿天数，不看决心。</p>
+            <p>· 追读在哪一章掉 —— 看曲线红点，且先去读上一章的章末。</p>
+            <p>· 这个产能能不能撑到完本 —— 看实际日均与计划日更的偏差，偏差超 20% 就必须改计划。</p>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function RetentionChart({ stats }: { stats: RetentionStats }) {
+  const pts = stats.points
+  if (pts.length < 2) {
+    return <EmptyHint>至少录两章追读才能画曲线。</EmptyHint>
+  }
+  const W = 720
+  const H = 180
+  const P = 26
+  const reads = pts.map((p) => p.reads)
+  const max = Math.max(...reads)
+  const min = Math.min(...reads)
+  const span = max - min || Math.max(1, max)
+  const x = (i: number) => P + (i * (W - P * 2)) / Math.max(1, pts.length - 1)
+  const y = (v: number) => H - P - ((v - min) / span) * (H - P * 2)
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.reads).toFixed(1)}`).join(' ')
+  const area = `${line} L${x(pts.length - 1).toFixed(1)},${H - P} L${x(0).toFixed(1)},${H - P} Z`
+  const step = Math.max(1, Math.ceil(pts.length / 10))
+
+  return (
+    <div className="rounded-lg border border-line bg-paper/40 p-2">
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="追读曲线">
+        {[0, 0.5, 1].map((t) => {
+          const v = min + span * t
+          return (
+            <g key={t}>
+              <line x1={P} x2={W - P} y1={y(v)} y2={y(v)} stroke="var(--color-line)" strokeDasharray="3 3" />
+              <text x={4} y={y(v) + 3} fontSize="9" fill="var(--color-ink-soft)">
+                {Math.round(v)}
+              </text>
+            </g>
+          )
+        })}
+        <path d={area} fill="color-mix(in srgb, var(--color-brand) 10%, transparent)" />
+        <path d={line} fill="none" stroke="var(--color-brand)" strokeWidth="2" strokeLinejoin="round" />
+        {pts.map((p, i) => (
+          <circle
+            key={p.chapterNo}
+            cx={x(i)}
+            cy={y(p.reads)}
+            r={p.cliff ? 4 : 2.4}
+            fill={p.cliff ? '#dc2626' : 'var(--color-brand)'}
+          />
+        ))}
+        {pts.map((p, i) =>
+          i % step === 0 || i === pts.length - 1 ? (
+            <text key={`l${p.chapterNo}`} x={x(i)} y={H - 8} fontSize="9" fill="var(--color-ink-soft)" textAnchor="middle">
+              {p.chapterNo}
+            </text>
+          ) : null,
+        )}
+      </svg>
+    </div>
+  )
+}
+
+export function OpsPage() {
+  return (
+    <RequireProject>
+      <OpsInner />
+    </RequireProject>
+  )
+}

@@ -1,0 +1,125 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Badge, Btn } from './ui'
+import { useApp } from '../store/app'
+import { aiCandidates, aiHealth, type AiError } from '../lib/ai'
+
+/**
+ * 候选区：AI 唯一被允许出现的地方。
+ * 它只负责「出几条候选」和「把被采纳的那条交出去」，自己不写任何库。
+ */
+export function AiCandidates({
+  label = 'AI 出几条候选',
+  task,
+  context,
+  count = 5,
+  onAdopt,
+  note,
+}: {
+  label?: string
+  task: string
+  context: () => string
+  count?: number
+  onAdopt: (text: string) => void
+  note?: string
+}) {
+  const ai = useApp((s) => s.ai)
+  const health = aiHealth(ai)
+  const [loading, setLoading] = useState(false)
+  const [err, setErr] = useState('')
+  const [items, setItems] = useState<string[]>([])
+  const [taken, setTaken] = useState<number[]>([])
+
+  const run = async () => {
+    setLoading(true)
+    setErr('')
+    setTaken([])
+    try {
+      setItems(await aiCandidates(ai, task, context(), count))
+    } catch (e) {
+      setItems([])
+      setErr((e as AiError).message || '请求失败')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="mt-3 rounded-lg border border-dashed border-line bg-paper/50 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Btn
+          variant="ghost"
+          className="border border-line bg-surface px-2.5 py-1 text-[11px]"
+          disabled={!health.ok || loading}
+          title={health.ok ? '' : health.why}
+          onClick={run}
+        >
+          {loading ? '生成中…' : items.length ? '再出一批' : label}
+        </Btn>
+        {!health.ok ? (
+          <span className="text-[10px] text-ink-soft/70">
+            AI 辅助未开启 ——
+            <Link to="/ai" className="ml-1 text-brand underline decoration-brand/30">
+              去配置
+            </Link>
+          </span>
+        ) : (
+          <span className="text-[10px] text-ink-soft/70">
+            {note ?? '只出候选，不会写进任何字段；你点「采纳」它才进这一格。'}
+          </span>
+        )}
+        {items.length > 0 && <Badge tone="muted">{items.length - taken.length} 条待选</Badge>}
+      </div>
+
+      {err && (
+        <div className="mt-2 rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] leading-relaxed text-red-700">
+          {err}
+        </div>
+      )}
+
+      {items.length > 0 && (
+        <ul className="mt-2 space-y-1.5">
+          {items.map((text, i) => {
+            const used = taken.includes(i)
+            return (
+              <li
+                key={`${i}-${text.slice(0, 8)}`}
+                className={`flex items-start gap-2 rounded-md border bg-surface px-2.5 py-1.5 ${
+                  used ? 'border-brand/30 opacity-50' : 'border-line'
+                }`}
+              >
+                <span className="mt-0.5 w-4 shrink-0 text-center text-[10px] text-ink-soft/50">{i + 1}</span>
+                <span className="min-w-0 flex-1 text-[11px] leading-relaxed">{text}</span>
+                <Btn
+                  variant={used ? 'ghost' : 'primary'}
+                  className="shrink-0 px-2 py-0.5 text-[10px]"
+                  disabled={used}
+                  onClick={() => {
+                    onAdopt(text)
+                    setTaken((t) => [...t, i])
+                  }}
+                >
+                  {used ? '已采纳' : '采纳'}
+                </Btn>
+                <Btn
+                  variant="ghost"
+                  className="shrink-0 px-1.5 py-0.5 text-[10px]"
+                  disabled={used}
+                  onClick={() => setItems((list) => list.filter((_, j) => j !== i))}
+                >
+                  丢掉
+                </Btn>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      {items.length > 0 && (
+        <div className="mt-2 text-[10px] leading-relaxed text-ink-soft/70">
+          采纳后请自己改一版。AI 写出来的东西最大的问题是「像所有书」，改的过程就是把这句变成你的。
+        </div>
+      )}
+    </div>
+  )
+}

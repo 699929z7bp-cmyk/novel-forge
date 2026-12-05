@@ -1,0 +1,110 @@
+import { db } from '../db/db'
+import { countWords } from './rules'
+
+const TABLES = [
+  'projects',
+  'worldDims',
+  'goldenFingers',
+  'characters',
+  'powerSystems',
+  'terms',
+  'volumes',
+  'chapters',
+  'foreshadows',
+  'constraints',
+  'numericFacts',
+  'dismissed',
+  'benchmarks',
+  'signals',
+  'readers',
+  'retention',
+  'opsDaily',
+  'direction',
+  'trash',
+  'relations',
+] as const
+
+type TableName = (typeof TABLES)[number]
+
+export const BACKUP_APP = 'novel-forge'
+
+export interface BackupPayload {
+  app: string
+  version: number
+  exportedAt: string
+  data: Record<TableName, unknown[]>
+}
+
+export interface BackupStats {
+  projects: number
+  chapters: number
+  words: number
+}
+
+export async function buildBackup(): Promise<BackupPayload> {
+  const data = {} as Record<TableName, unknown[]>
+  for (const name of TABLES) {
+    data[name] = await (db.table(name) as { toArray: () => Promise<unknown[]> }).toArray()
+  }
+  return {
+    app: BACKUP_APP,
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    data,
+  }
+}
+
+const stampOf = (d = new Date()): string => d.toISOString().slice(0, 16).replace(/[-:T]/g, '')
+
+/**
+ * 全库导出成 JSON。prefix 用来区分「手动备份」和「导入前自动备份」，
+ * 后者文件名带 before-import，出事了能一眼认出该用哪一份。
+ */
+export async function exportBackup(prefix = 'novel-forge-backup'): Promise<string> {
+  const payload = await buildBackup()
+  const name = `${prefix}-${stampOf()}.json`
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  return name
+}
+
+/** 只读文件、不动库：UI 先拿它算「要覆盖多少」，再决定导不导 */
+export async function readBackupFile(file: File): Promise<BackupPayload> {
+  const text = await file.text()
+  let payload: BackupPayload
+  try {
+    payload = JSON.parse(text) as BackupPayload
+  } catch {
+    throw new Error('文件不是合法 JSON')
+  }
+  if (payload.app !== BACKUP_APP || !payload.data) {
+    throw new Error('不是本软件导出的备份文件')
+  }
+  return payload
+}
+
+/** 备份包里有什么：项目数 / 章数 / 正文字数 */
+export function statsOf(payload: BackupPayload): BackupStats {
+  const projects = Array.isArray(payload.data.projects) ? payload.data.projects.length : 0
+  const rows = Array.isArray(payload.data.chapters) ? (payload.data.chapters as Array<{ content?: string }>) : []
+  const words = rows.reduce((s, r) => s + countWords(String(r.content ?? '')), 0)
+  return { projects, chapters: rows.length, words }
+}
+
+/** 覆盖式写入：清空全部表再灌。调用方必须先做好「当前库已备份」这一步。 */
+export async function applyBackup(payload: BackupPayload): Promise<{ projects: number }> {
+  await db.transaction('rw', db.tables, async () => {
+    for (const name of TABLES) {
+      const table = db.table(name)
+      await table.clear()
+      const rows = payload.data[name]
+      if (Array.isArray(rows) && rows.length) await table.bulkAdd(rows)
+    }
+  })
+  return { projects: await db.projects.count() }
+}

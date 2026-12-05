@@ -1,0 +1,68 @@
+import { useState } from 'react'
+import type { CharacterRow, ID } from '../db/types'
+
+export function CharacterPicker({
+  characters,
+  value,
+  onChange,
+}: {
+  characters: CharacterRow[]
+  value: ID[]
+  onChange: (next: ID[]) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const selected = characters.filter((c) => c.id != null && value.includes(c.id))
+
+  const toggle = (id: ID) => {
+    onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id])
+  }
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className={`flex min-h-[30px] w-full items-center gap-1 rounded border px-1.5 py-1 text-left text-[11px] transition ${
+          selected.length ? 'border-line bg-surface text-ink' : 'border-dashed border-line bg-surface text-ink-soft/60'
+        } hover:border-ink-soft/40`}
+      >
+        {selected.length === 0 ? (
+          <span>+ 选人物</span>
+        ) : (
+          <span className="flex flex-wrap gap-1">
+            {selected.map((c) => (
+              <span key={c.id} className="rounded bg-paper-deep px-1 text-[10px] text-ink-soft">
+                {c.name}
+              </span>
+            ))}
+          </span>
+        )}
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+          <div className="absolute left-0 top-full z-20 mt-1 max-h-56 w-52 overflow-auto rounded-lg border border-line bg-surface p-1 shadow-lg thin-scroll">
+            {characters.length === 0 && (
+              <div className="px-2 py-1.5 text-[11px] text-ink-soft">先去「设定 → 人物」建人物</div>
+            )}
+            {characters.map((c) => (
+              <label
+                key={c.id}
+                className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-[11px] hover:bg-paper"
+              >
+                <input
+                  type="checkbox"
+                  className="h-3.5 w-3.5 accent-[#0f6b62]"
+                  checked={c.id != null && value.includes(c.id)}
+                  onChange={() => c.id != null && toggle(c.id)}
+                />
+                <span className="truncate">{c.name || '未命名'}</span>
+                <span className="ml-auto shrink-0 text-[10px] text-ink-soft/60">{c.role}</span>
+              </label>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}

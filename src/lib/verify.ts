@@ -1,0 +1,172 @@
+import type { BenchmarkRow, Project } from '../db/types'
+
+/* ---------------- 2.1 题材信号 ---------------- */
+
+export type SignalKind = 'window' | 'red' | 'blue' | 'normal'
+
+export interface SignalResult {
+  kind: SignalKind
+  label: string
+  tone: 'brand' | 'warn' | 'danger' | 'neutral'
+  reasons: string[]
+  advice: string
+}
+
+export function classifySignal(s: {
+  sameGenreInTop50: number
+  topAvgWords: number
+  newInRank90d: number
+}): SignalResult {
+  const { sameGenreInTop50, topAvgWords, newInRank90d } = s
+  const reasons: string[] = []
+  if (sameGenreInTop50 > 0) reasons.push(`分类榜前 50 名里同题材 ${sameGenreInTop50} 本（${((sameGenreInTop50 / 50) * 100).toFixed(0)}%）`)
+  if (topAvgWords > 0) reasons.push(`头部作品平均 ${topAvgWords} 万字`)
+  if (newInRank90d > 0) reasons.push(`近 90 天新书榜跑出 ${newInRank90d} 本`)
+
+  if (newInRank90d >= 3) {
+    return {
+      kind: 'window',
+      label: '窗口期',
+      tone: 'brand',
+      reasons,
+      advice:
+        newInRank90d > 5
+          ? '窗口已经被很多人发现了，竞争在加速。要进就现在进，别等下一本。'
+          : '真正的机会窗口，通常持续 6–12 个月。这是唯一值得抢的信号。',
+    }
+  }
+  if (sameGenreInTop50 >= 25 && topAvgWords >= 100) {
+    return {
+      kind: 'red',
+      label: '红海',
+      tone: 'warn',
+      reasons,
+      advice: '能进，但必须带变量。没有一句能说清的差异化，进去就是分母。',
+    }
+  }
+  if (sameGenreInTop50 <= 2) {
+    return {
+      kind: 'blue',
+      label: '蓝海（存疑）',
+      tone: 'danger',
+      reasons,
+      advice: '前 50 名几乎没有，九成是没人看，不是机会。先找 3 本同类，确认有读者。',
+    }
+  }
+  return {
+    kind: 'normal',
+    label: '常规',
+    tone: 'neutral',
+    reasons,
+    advice: '没有明显窗口也没有明显红海。回到卖点：能不能一句话说清差异。',
+  }
+}
+
+/* ---------------- 2.2 对标表读数 ---------------- */
+
+export function median(xs: number[]): number {
+  if (!xs.length) return 0
+  const a = [...xs].sort((x, y) => x - y)
+  const m = Math.floor(a.length / 2)
+  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2
+}
+
+export interface BenchmarkStats {
+  count: number
+  medianFirstOrder: number
+  maxFirstOrder: number
+  tenthFirstOrder: number
+  deadRate: number
+  medianWords: number
+  medianDaily: number
+  /** 首订中位数 ≥ 300 才算能全职 */
+  fullTimeSafe: boolean
+}
+
+export function benchmarkStats(rows: BenchmarkRow[]): BenchmarkStats {
+  const orders = rows.map((r) => r.firstOrder).filter((n) => n > 0)
+  const words = rows.map((r) => r.words).filter((n) => n > 0)
+  const daily = rows.map((r) => r.dailyWords).filter((n) => n > 0)
+  const sortedOrders = [...orders].sort((a, b) => b - a)
+  const dead = rows.filter((r) => r.status === '断更').length
+  const m = median(orders)
+  return {
+    count: rows.length,
+    medianFirstOrder: m,
+    maxFirstOrder: sortedOrders[0] ?? 0,
+    tenthFirstOrder: sortedOrders[9] ?? 0,
+    deadRate: rows.length ? dead / rows.length : 0,
+    medianWords: median(words),
+    medianDaily: median(daily),
+    fullTimeSafe: m >= 300,
+  }
+}
+
+/* ---------------- 2.4 同质化 ---------------- */
+
+export type Level = 'na' | 'safe' | 'warn' | 'danger'
+
+export const LEVEL_TEXT: Record<Level, string> = {
+  na: '无数据',
+  safe: '安全',
+  warn: '注意',
+  danger: '危险',
+}
+
+export const LEVEL_TONE: Record<Level, 'muted' | 'brand' | 'warn' | 'danger'> = {
+  na: 'muted',
+  safe: 'brand',
+  warn: 'warn',
+  danger: 'danger',
+}
+
+export interface Homogeneity {
+  tagAvg: number
+  tagLevel: Level
+  tagSample: number
+  pitchClash: number
+  pitchLevel: Level
+  openingCount: number
+  openingLevel: Level
+  worst: Level
+}
+
+export function homogeneity(project: Project, rows: BenchmarkRow[]): Homogeneity {
+  const withTags = rows.filter((r) => r.tags.length > 0)
+  const tagAvg =
+    withTags.length === 0
+      ? 0
+      : withTags.reduce(
+          (sum, r) => sum + r.tags.filter((t) => (project.tags ?? []).includes(t)).length,
+          0,
+        ) / withTags.length
+
+  const tagLevel: Level =
+    withTags.length === 0 ? 'na' : tagAvg >= 4 ? 'danger' : tagAvg >= 3 ? 'warn' : 'safe'
+
+  const pitchClash = rows.filter((r) => r.pitchClash).length
+  const pitchLevel: Level = rows.length === 0 ? 'na' : pitchClash >= 5 ? 'danger' : pitchClash >= 3 ? 'warn' : 'safe'
+
+  const openingCount = project.opening
+    ? rows.filter((r) => r.opening && r.opening === project.opening).length
+    : 0
+  const openingLevel: Level =
+    !project.opening ? 'na' : openingCount >= 10 ? 'danger' : openingCount >= 5 ? 'warn' : 'safe'
+
+  const order: Level[] = ['safe', 'warn', 'danger']
+  const worst = [tagLevel, pitchLevel, openingLevel].reduce<Level>(
+    (acc, cur) => (order.indexOf(cur) > order.indexOf(acc) ? cur : acc),
+    'safe',
+  )
+
+  return {
+    tagAvg: Math.round(tagAvg * 10) / 10,
+    tagLevel,
+    tagSample: withTags.length,
+    pitchClash,
+    pitchLevel,
+    openingCount,
+    openingLevel,
+    worst: [tagLevel, pitchLevel, openingLevel].every((l) => l === 'na') ? 'na' : worst,
+  }
+}

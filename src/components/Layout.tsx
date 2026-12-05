@@ -1,0 +1,420 @@
+import { useEffect, useRef, useState } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '../db/db'
+import { applyBackup, exportBackup, readBackupFile, statsOf, type BackupPayload, type BackupStats } from '../lib/backup'
+import { countWords } from '../lib/rules'
+import { applyTheme, readTheme, saveTheme, type Theme } from '../lib/theme'
+import { useApp } from '../store/app'
+import { Btn } from './ui'
+
+const STAGES = [
+  { to: '/setup', n: '①', label: '选题' },
+  { to: '/verify', n: '②', label: '验证' },
+  { to: '/direction', n: '③', label: '方向' },
+  { to: '/setting', n: '④', label: '设定' },
+  { to: '/outline', n: '⑤', label: '大纲' },
+  { to: '/chapters', n: '⑥', label: '细纲' },
+  { to: '/manuscript', n: '⑦', label: '正文' },
+  { to: '/ops', n: '⑧', label: '运营' },
+  { to: '/revision', n: '⑨', label: '修订' },
+]
+
+/** 侧栏按「这件事在什么阶段」分组，比九个数排成一条更像工作流 */
+const GROUPS: { label: string; items: string[] }[] = [
+  { label: '立项', items: ['/setup', '/verify', '/direction'] },
+  { label: '成书', items: ['/setting', '/outline', '/chapters'] },
+  { label: '成稿', items: ['/manuscript', '/ops', '/revision'] },
+]
+
+/** 窄屏底部 4 个高频入口 + 「更多」开抽屉：手机上拇指够得着的地方只放真正每天用的 */
+const TABS = [
+  { to: '/overview', icon: '◧', label: '总览' },
+  { to: '/chapters', icon: '⑥', label: '细纲' },
+  { to: '/manuscript', icon: '⑦', label: '正文' },
+  { to: '/ops', icon: '⑧', label: '运营' },
+]
+
+function SidebarContent({
+  projectsCount,
+  aiOn,
+  projectTitle,
+  projectMeta,
+  words,
+  targetWords,
+  done,
+  onExport,
+  onImportClick,
+  onNavigate,
+}: {
+  projectsCount: number
+  aiOn: boolean
+  projectTitle?: string
+  projectMeta?: string
+  words: number
+  targetWords: number
+  done: string[]
+  onExport: () => void
+  onImportClick: () => void
+  onNavigate?: () => void
+}) {
+  const link = (isActive: boolean) =>
+    `flex items-center gap-2 rounded-lg px-2.5 py-[7px] text-xs transition ${
+      isActive ? 'bg-surface font-medium text-ink shadow-sm' : 'text-ink-soft hover:bg-surface/60'
+    }`
+  const pct = targetWords > 0 ? Math.min(100, (words / targetWords) * 100) : 0
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="px-4 pb-3 pt-4">
+        <div className="text-sm font-semibold tracking-tight">小说工坊</div>
+        <div className="mt-0.5 text-[10px] text-ink-soft/70">创作管理系统 · v0.1</div>
+      </div>
+
+      {projectTitle && (
+        <NavLink
+          to="/overview"
+          onClick={onNavigate}
+          className="mx-2 mb-2 block rounded-xl border border-line/70 bg-surface/60 px-3 py-2.5 transition hover:border-line hover:bg-surface"
+        >
+          <div className="truncate text-[12px] font-medium leading-snug text-ink">{projectTitle}</div>
+          {projectMeta && <div className="mt-0.5 truncate text-[10px] text-ink-soft/70">{projectMeta}</div>}
+          <div className="mt-2 h-1 overflow-hidden rounded-full bg-paper-deep">
+            <div className="bar-grow h-full rounded-full bg-brand/70" style={{ width: `${Math.max(pct, 0.6)}%` }} />
+          </div>
+          <div className="mt-1 flex items-center justify-between text-[9px] text-ink-soft/60">
+            <span>{words.toLocaleString()} 字</span>
+            <span>{pct < 0.1 && words > 0 ? '刚起头' : `${pct.toFixed(1)}%`}</span>
+          </div>
+        </NavLink>
+      )}
+
+      <div className="space-y-0.5 px-2 pb-2">
+        <NavLink to="/overview" onClick={onNavigate} className={({ isActive }) => link(isActive)}>
+          <span className="w-3 text-[11px] text-ink-soft/50">◧</span>
+          <span>总览</span>
+        </NavLink>
+        <NavLink to="/projects" onClick={onNavigate} className={({ isActive }) => `${link(isActive)} justify-between`}>
+          <span className="flex items-center gap-2">
+            <span className="w-3 text-[11px] text-ink-soft/50">▤</span>
+            <span>项目库</span>
+          </span>
+          <span className="text-[10px] text-ink-soft/60">{projectsCount}</span>
+        </NavLink>
+      </div>
+
+      <nav className="flex-1 overflow-y-auto px-2 py-1 thin-scroll">
+        {GROUPS.map((g) => (
+          <div key={g.label} className="mb-1.5">
+            <div className="px-2.5 pb-1 pt-1.5 text-[9px] font-medium tracking-[0.12em] text-ink-soft/45">
+              {g.label}
+            </div>
+            <div className="space-y-0.5">
+              {g.items.map((to) => {
+                const s = STAGES.find((x) => x.to === to)!
+                const filled = done.includes(to)
+                return (
+                  <NavLink key={to} to={to} onClick={onNavigate} className={({ isActive }) => link(isActive)}>
+                    <span className="w-3 text-[11px] text-ink-soft/50">{s.n}</span>
+                    <span>{s.label}</span>
+                    {/* 修订页没有「填没填」这回事，不给圆点，免得永远是灰的 */}
+                    {to !== '/revision' && (
+                      <span
+                        className={`ml-auto h-1.5 w-1.5 rounded-full transition ${filled ? 'bg-brand/70' : 'bg-line'}`}
+                        title={filled ? '已有内容' : '还是空的'}
+                      />
+                    )}
+                  </NavLink>
+                )
+              })}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      <div className="border-t border-line px-2 py-2">
+        <NavLink to="/ai" onClick={onNavigate} className={({ isActive }) => `${link(isActive)} justify-between`}>
+          <span className="flex items-center gap-2">
+            <span className="w-3 text-[11px] text-ink-soft/50">AI</span>
+            <span>AI 辅助</span>
+          </span>
+          <span className={`text-[9px] ${aiOn ? 'text-brand' : 'text-ink-soft/60'}`}>{aiOn ? '开' : '关'}</span>
+        </NavLink>
+      </div>
+
+      <div className="space-y-2 border-t border-line p-3">
+        <div className="text-[10px] leading-relaxed text-ink-soft/70">
+          数据存在本机浏览器（IndexedDB），不上传。换机器先点「备份」导出 JSON。
+        </div>
+        <div className="flex gap-1.5">
+          <Btn variant="outline" className="flex-1 px-1 py-1.5 text-[10px]" onClick={onExport} title="把全库导出成 JSON 备份文件">
+            备份
+          </Btn>
+          <Btn variant="outline" className="flex-1 px-1 py-1.5 text-[10px]" onClick={onImportClick} title="从 JSON 备份恢复（会覆盖当前库）">
+            恢复
+          </Btn>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function Layout() {
+  const currentProjectId = useApp((s) => s.currentProjectId)
+  const setCurrentProject = useApp((s) => s.setCurrentProject)
+  const setLastExport = useApp((s) => s.setLastExport)
+  const aiOn = useApp((s) => s.ai.enabled && !!s.ai.apiKey && !!s.ai.model)
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [toast, setToast] = useState<string | null>(null)
+  const [navOpen, setNavOpen] = useState(false)
+  const [theme, setTheme] = useState<Theme>(() => readTheme())
+  useEffect(() => {
+    applyTheme(theme)
+  }, [theme])
+  const [pendingImport, setPendingImport] = useState<{
+    payload: BackupPayload
+    stats: BackupStats
+    name: string
+  } | null>(null)
+  const [importing, setImporting] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  const projects = useLiveQuery(() => db.projects.orderBy('updatedAt').reverse().toArray(), [])
+  const chapterCount = useLiveQuery(() => db.chapters.count(), [], 0)
+  const current = projects?.find((p) => p.id === currentProjectId)
+
+  /** 侧栏那排小圆点：这一步到底有没有东西，别让人靠记忆猜 */
+  const stage = useLiveQuery(async () => {
+    if (!currentProjectId) return { words: 0, done: [] as string[] }
+    const [project, chars, vols, dir, chs, ops] = await Promise.all([
+      db.projects.get(currentProjectId),
+      db.characters.where('projectId').equals(currentProjectId).count(),
+      db.volumes.where('projectId').equals(currentProjectId).count(),
+      db.direction.get(currentProjectId),
+      db.chapters.where('projectId').equals(currentProjectId).toArray(),
+      db.opsDaily.where('projectId').equals(currentProjectId).count(),
+    ])
+    const words = chs.reduce((s, c) => s + countWords(c.content), 0)
+    const done: string[] = []
+    if (project?.pitch && project?.topicLine) done.push('/setup')
+    if (project?.verdict) done.push('/verify')
+    if (dir) done.push('/direction')
+    if (chars > 0) done.push('/setting')
+    if (vols > 0) done.push('/outline')
+    if (chs.length > 0) done.push('/chapters')
+    if (words > 0) done.push('/manuscript')
+    if (ops > 0) done.push('/ops')
+    return { words, done }
+  }, [currentProjectId])
+
+  const sidebarProps = {
+    projectsCount: projects?.length ?? 0,
+    aiOn,
+    projectTitle: current?.title,
+    projectMeta: current ? `${current.genreGroup} · ${current.channel}` : undefined,
+    words: stage?.words ?? 0,
+    targetWords: current?.targetWords ?? 0,
+    done: stage?.done ?? [],
+    onExport: () => void onExport(),
+    onImportClick: () => fileRef.current?.click(),
+  }
+
+  useEffect(() => {
+    if (!toast) return
+    const t = window.setTimeout(() => setToast(null), 2600)
+    return () => window.clearTimeout(t)
+  }, [toast])
+
+  useEffect(() => {
+    if (!navOpen) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setNavOpen(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [navOpen])
+
+  const onExport = () => {
+    exportBackup()
+      .then(() => {
+        setLastExport(Date.now())
+        setToast('备份已导出')
+      })
+      .catch(() => setToast('导出失败，刷新后再试'))
+  }
+
+  /** 选完文件先不算数：读出内容、算清代价，弹窗让人确认 */
+  const onPickFile = async (file: File) => {
+    try {
+      const payload = await readBackupFile(file)
+      setPendingImport({ payload, stats: statsOf(payload), name: file.name })
+    } catch (e) {
+      setToast(e instanceof Error ? e.message : '导入失败')
+    }
+  }
+
+  const confirmImport = async () => {
+    if (!pendingImport) return
+    setImporting(true)
+    try {
+      // 先把当前库下成一份 before-import 备份，再清空覆盖
+      const backupName = await exportBackup('novel-forge-before-import')
+      setLastExport(Date.now())
+      const res = await applyBackup(pendingImport.payload)
+      const first = await db.projects.orderBy('updatedAt').reverse().first()
+      setCurrentProject(first?.id ?? null)
+      setToast(`已导入 ${res.projects} 个项目，原库备份为 ${backupName}`)
+      setPendingImport(null)
+      navigate('/overview')
+      setTimeout(() => window.location.reload(), 600)
+    } catch (e) {
+      setToast(e instanceof Error ? e.message : '导入失败')
+    } finally {
+      setImporting(false)
+    }
+  }
+
+  return (
+    <div className="flex h-full">
+      <aside className="hidden w-[212px] shrink-0 flex-col border-r border-line bg-paper-deep/60 min-[880px]:flex">
+        <SidebarContent {...sidebarProps} />
+      </aside>
+
+      {navOpen && (
+        <div className="fixed inset-0 z-40 min-[880px]:hidden">
+          <div className="absolute inset-0 bg-ink/30" onClick={() => setNavOpen(false)} />
+          <aside className="relative h-full w-[248px] border-r border-line bg-paper-deep shadow-xl">
+            <SidebarContent {...sidebarProps} onNavigate={() => setNavOpen(false)} />
+          </aside>
+        </div>
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface/70 px-3 backdrop-blur sm:px-6">
+          <div className="flex min-w-0 items-center gap-2">
+            <button
+              onClick={() => setNavOpen(true)}
+              className="rounded-lg px-1.5 py-1 text-base leading-none text-ink-soft hover:bg-paper-deep min-[880px]:hidden"
+              aria-label="打开导航"
+            >
+              ☰
+            </button>
+            <span className="truncate text-sm font-medium">{current?.title ?? '未选择项目'}</span>
+            {current && (
+              <span className="hidden shrink-0 text-[11px] text-ink-soft/70 sm:inline">
+                {current.genreGroup} · {current.subGenres.join(' / ')} · {current.channel}
+              </span>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-2 text-[11px] text-ink-soft/60">
+            {current && <span className="hidden sm:inline">目标 {current.targetWords.toLocaleString()} 字</span>}
+            <button
+              onClick={() => {
+                const next = theme === 'dark' ? 'light' : 'dark'
+                setTheme(next)
+                applyTheme(next)
+                saveTheme(next)
+              }}
+              className="rounded-lg px-1.5 py-1 text-sm leading-none text-ink-soft hover:bg-paper-deep"
+              aria-label={theme === 'dark' ? '切到浅色' : '切到深色'}
+              title={theme === 'dark' ? '切到浅色' : '切到深色'}
+            >
+              {theme === 'dark' ? '☀' : '☾'}
+            </button>
+          </div>
+        </header>
+
+        <main className="thin-scroll min-h-0 flex-1 overflow-y-auto bg-[radial-gradient(circle_at_18%_-10%,var(--paper-glow)_0%,transparent_55%)] px-3 pb-20 pt-4 sm:px-6 sm:pt-5 min-[880px]:pb-5">
+          <div key={location.pathname} className="page-enter mx-auto max-w-[1240px]">
+            <Outlet />
+          </div>
+        </main>
+      </div>
+
+      {/* 手机底部导航：只在窄屏出现，桌面靠左侧栏 */}
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur min-[880px]:hidden">
+        {TABS.map((tab) => (
+          <NavLink
+            key={tab.to}
+            to={tab.to}
+            className={({ isActive }) =>
+              `flex flex-1 flex-col items-center gap-0.5 py-2 transition ${
+                isActive ? 'font-medium text-brand' : 'text-ink-soft/80 active:text-ink-soft'
+              }`
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <span className={`text-[13px] leading-none ${isActive ? '' : 'opacity-70'}`}>{tab.icon}</span>
+                <span className="text-[10px] leading-none">{tab.label}</span>
+              </>
+            )}
+          </NavLink>
+        ))}
+        <button
+          onClick={() => setNavOpen(true)}
+          className="flex flex-1 flex-col items-center gap-0.5 py-2 text-ink-soft/80 transition active:text-ink-soft"
+          aria-label="打开全部功能"
+        >
+          <span className="text-[13px] leading-none opacity-70">☰</span>
+          <span className="text-[10px] leading-none">更多</span>
+        </button>
+      </nav>
+
+      <input
+        ref={fileRef}
+        type="file"
+        accept="application/json"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          if (f) void onPickFile(f)
+          e.target.value = ''
+        }}
+      />
+
+      {pendingImport && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4">
+          <div className="w-full max-w-[460px] rounded-2xl border border-line bg-surface p-5 shadow-xl">
+            <div className="text-sm font-semibold">导入会覆盖当前库</div>
+            <p className="mt-1 text-[11px] leading-relaxed text-ink-soft">
+              这一步是「清空后再灌」，不是合并。为防手滑，点导入时会先把当前库自动下载成一份
+              <code className="mx-1 rounded bg-paper-deep px-1">novel-forge-before-import-*.json</code>
+              ，出事了能从它恢复。
+            </p>
+
+            <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
+              <div className="rounded-lg border border-line bg-paper/60 px-3 py-2">
+                <div className="text-ink-soft">将导入（{pendingImport.name}）</div>
+                <div className="mt-1 font-medium">
+                  {pendingImport.stats.projects} 个项目 · {pendingImport.stats.chapters} 章 ·{' '}
+                  {pendingImport.stats.words.toLocaleString()} 字
+                </div>
+              </div>
+              <div className="rounded-lg border border-line bg-paper/60 px-3 py-2">
+                <div className="text-ink-soft">当前库（会被覆盖）</div>
+                <div className="mt-1 font-medium">
+                  {projects?.length ?? 0} 个项目 · {chapterCount} 章
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 flex justify-end gap-2">
+              <Btn variant="ghost" onClick={() => setPendingImport(null)} disabled={importing}>
+                取消
+              </Btn>
+              <Btn variant="primary" onClick={confirmImport} disabled={importing}>
+                {importing ? '导入中…' : '先备份再导入'}
+              </Btn>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {toast && (
+        <div className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-ink px-4 py-2 text-xs text-surface shadow-lg min-[880px]:bottom-5">
+          {toast}
+        </div>
+      )}
+    </div>
+  )
+}

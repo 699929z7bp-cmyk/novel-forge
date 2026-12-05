@@ -1,0 +1,24 @@
+{
+  "name": "小说工坊 · 创作管理系统",
+  "short_name": "小说工坊",
+  "description": "小说创作管理系统：九阶段流水线的结构化台账、一致性校验与节奏报警。数据只存在本机浏览器，不上传。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#faf8f4",
+  "theme_color": "#0f6b62",
+  "categories": ["productivity", "writing"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "总览", "url": "./#/overview" },
+    { "name": "写正文", "url": "./#/manuscript" },
+    { "name": "细纲", "url": "./#/chapters" }
+  ]
+}

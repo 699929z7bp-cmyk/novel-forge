@@ -1,0 +1,360 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '../db/db'
+import type { ChapterRow } from '../db/types'
+import { RequireProject } from '../components/RequireProject'
+import { PageSkeleton, Badge, Btn, EmptyHint } from '../components/ui'
+import { ExportMenu } from '../components/ExportMenu'
+import { useApp } from '../store/app'
+import { countWords } from '../lib/rules'
+import { registerFlusher } from '../lib/flush'
+import { useWideLayout } from '../lib/useMediaQuery'
+import { clearRescue, readRescue, writeRescue, type Rescue } from '../lib/rescue'
+
+interface Conflict {
+  /** 库里现在这一版（另一个标签页写的） */
+  theirs: string
+  at: number
+}
+
+/**
+ * 编辑器。
+ * 多标签页同章是真实场景（作者经常开两三个窗口对照着改），
+ * 所以每次落盘前都先看库里那行的 updatedAt 还是不是自己上次写的那一版：
+ * 变了 = 别人动过，停下来让人选，绝不静默覆盖。
+ */
+function Editor({ chapter }: { chapter: ChapterRow }) {
+  const [text, setText] = useState(chapter.content)
+  const [savedAt, setSavedAt] = useState<number | null>(null)
+  const [conflict, setConflict] = useState<Conflict | null>(null)
+  const [rescue, setRescue] = useState<Rescue | null>(() => readRescue(chapter.id!))
+  const timer = useRef<number | undefined>(undefined)
+  const latest = useRef(chapter.content)
+  const savedValue = useRef(chapter.content)
+  /** 自己最后一次写库后拿到的 updatedAt，用来判断「别人动过没有」 */
+  const baseStamp = useRef(chapter.updatedAt)
+
+  /** 强制写一版（冲突里选了「用我的」时用），跳过比对 */
+  const forceSave = async (content: string) => {
+    const at = Date.now()
+    // 先更新本地基准再写库：liveQuery 的回声可能早于 Promise 完成，
+    // 基准落后就会把自己的写当成「别人改的」，自己跟自己冲突。
+    latest.current = content
+    savedValue.current = content
+    baseStamp.current = at
+    clearRescue(chapter.id!)
+    setRescue(null)
+    setText(content)
+    await db.chapters.update(chapter.id!, { content, updatedAt: at })
+    setSavedAt(at)
+  }
+
+  const flush = async () => {
+    if (latest.current === savedValue.current) return
+    const row = await db.chapters.get(chapter.id!)
+    if (!row) return
+    if (row.updatedAt !== baseStamp.current && row.content !== latest.current) {
+      setConflict({ theirs: row.content, at: row.updatedAt })
+      return
+    }
+    const at = Date.now()
+    const mine = latest.current
+    savedValue.current = mine
+    baseStamp.current = at
+    await db.chapters.update(chapter.id!, { content: mine, updatedAt: at })
+    setSavedAt(at)
+  }
+
+  useEffect(() => {
+    // 切页/切标签/关窗口时，把还没落盘的字写回去
+    return registerFlusher(flush)
+  }, [])
+
+  // 另一个标签页改了同一章：自己没未保存内容就跟过去，有就交给冲突条处理
+  useEffect(() => {
+    if (chapter.updatedAt === baseStamp.current) return
+    // 内容和自己手里的一样 = 自己刚才那次写的回声，只把基准追平
+    if (chapter.content === latest.current) {
+      savedValue.current = chapter.content
+      baseStamp.current = chapter.updatedAt
+      return
+    }
+    if (latest.current !== savedValue.current) {
+      setConflict((c) => c ?? { theirs: chapter.content, at: chapter.updatedAt })
+      return
+    }
+    latest.current = chapter.content
+    savedValue.current = chapter.content
+    baseStamp.current = chapter.updatedAt
+    setText(chapter.content)
+  }, [chapter.content, chapter.updatedAt])
+
+  useEffect(() => {
+    return () => {
+      window.clearTimeout(timer.current)
+      if (latest.current === savedValue.current) return
+      const mine = latest.current
+      void (async () => {
+        const row = await db.chapters.get(chapter.id!)
+        if (!row) return
+        if (row.updatedAt === baseStamp.current) {
+          await db.chapters.update(chapter.id!, { content: mine, updatedAt: Date.now() })
+        } else if (row.content !== mine) {
+          // 别人也改过：不覆盖，把自己的版本存进救生圈
+          writeRescue(chapter.id!, mine)
+        }
+      })()
+    }
+  }, [chapter.id])
+
+  const onChange = (v: string) => {
+    setText(v)
+    latest.current = v
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(flush, 700)
+  }
+
+  const words = countWords(text)
+  const pct = chapter.wordTarget ? Math.min(100, (words / chapter.wordTarget) * 100) : 0
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {conflict && (
+        <div className="border-b border-red-200 bg-red-50 px-5 py-2.5 text-[11px] text-red-900">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              这一章在另一个标签页被改过（
+              {new Date(conflict.at).toLocaleTimeString('zh-CN', { hour12: false })}），自动保存已暂停。
+              <span className="ml-1 text-red-700/70">
+                对方 {countWords(conflict.theirs).toLocaleString()} 字 · 我的 {words.toLocaleString()} 字
+              </span>
+            </div>
+            <div className="flex shrink-0 gap-2">
+              <button
+                onClick={() => {
+                  void forceSave(latest.current).then(() => setConflict(null))
+                }}
+                className="rounded-lg border border-red-300 bg-surface px-2 py-1 font-medium text-red-700 hover:bg-red-100"
+              >
+                保留我的，覆盖对方
+              </button>
+              <button
+                onClick={() => {
+                  void forceSave(conflict.theirs).then(() => setConflict(null))
+                }}
+                className="rounded-lg border border-line bg-surface px-2 py-1 text-ink-soft hover:text-ink"
+              >
+                用对方的覆盖我
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {rescue && rescue.content !== text && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-5 py-2 text-[11px] text-amber-900">
+          <span>
+            上次离开这一章时有 {countWords(rescue.content).toLocaleString()} 字没存上（另一处也改过），留了一份本地版本。
+          </span>
+          <span className="flex shrink-0 gap-2">
+            <button
+              onClick={() => {
+                void forceSave(rescue.content).then(() => setConflict(null))
+              }}
+              className="rounded-lg border border-amber-300 bg-surface px-2 py-1 font-medium text-amber-800 hover:bg-amber-100"
+            >
+              用这份
+            </button>
+            <button
+              onClick={() => {
+                clearRescue(chapter.id!)
+                setRescue(null)
+              }}
+              className="rounded-lg px-2 py-1 text-amber-800/70 hover:text-amber-900"
+            >
+              丢弃
+            </button>
+          </span>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="shrink-0 text-[11px] text-ink-soft/60">第 {chapter.index} 章</span>
+          <input
+            className="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-sm font-semibold outline-none hover:border-line focus:border-brand focus:bg-surface"
+            defaultValue={chapter.title}
+            placeholder="章节标题"
+            onBlur={(e) => e.target.value !== chapter.title && db.chapters.update(chapter.id!, { title: e.target.value })}
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <button onClick={() => db.chapters.update(chapter.id!, { status: chapter.status === 'done' ? 'draft' : 'done' })}>
+            {chapter.status === 'done' ? <Badge tone="brand">定稿</Badge> : <Badge>草稿</Badge>}
+          </button>
+          <button
+            onClick={flush}
+            className="rounded-lg border border-line px-2.5 py-1 text-[11px] text-ink-soft transition hover:border-ink-soft/40 hover:text-ink"
+          >
+            立即保存
+          </button>
+        </div>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 thin-scroll">
+        <textarea
+          value={text}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="正文。这一页只管写，校验和统计在别处。"
+          /* 一行别拉太长：中文正文超过 40 来字眼睛就回行困难，这里限宽并居中 */
+          className="paper-textarea mx-auto block min-h-[420px] w-full max-w-[42rem] resize-none border-0 bg-transparent text-[15px] leading-[1.95] text-ink outline-none placeholder:text-ink-soft/35"
+          spellCheck={false}
+        />
+      </div>
+
+      <div className="flex items-center gap-4 border-t border-line bg-surface px-5 py-2.5">
+        <div className="flex-1">
+          <div className="h-1 overflow-hidden rounded-full bg-paper-deep">
+            <div
+              className={`h-full rounded-full ${pct > 100 ? 'bg-red-400' : 'bg-brand/70'}`}
+              style={{ width: `${Math.min(100, pct)}%` }}
+            />
+          </div>
+        </div>
+        <div className="shrink-0 text-[11px] text-ink-soft">
+          {words.toLocaleString()} / {chapter.wordTarget.toLocaleString()} 字
+          <span className={`ml-2 ${pct > 100 ? 'text-red-600' : 'text-ink-soft/60'}`}>
+            {chapter.wordTarget ? `${Math.round(pct)}%` : ''}
+          </span>
+        </div>
+        <div className="w-16 shrink-0 text-right text-[10px] text-ink-soft/60">
+          {savedAt ? new Date(savedAt).toLocaleTimeString('zh-CN', { hour12: false }) : '未改动'}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function ManuscriptInner() {
+  const projectId = useApp((s) => s.currentProjectId)!
+  const [params, setParams] = useSearchParams()
+  const targetIndex = params.get('index')
+  const [activeId, setActiveId] = useState<number | null>(null)
+  const wide = useWideLayout()
+
+  const chapters = useLiveQuery(
+    () => db.chapters.where('projectId').equals(projectId).toArray(),
+    [projectId],
+  )
+  const project = useLiveQuery(() => db.projects.get(projectId), [projectId])
+
+  const sorted = useMemo(
+    () => [...(chapters ?? [])].sort((a, b) => a.index - b.index),
+    [chapters],
+  )
+
+  useEffect(() => {
+    if (!sorted.length) return
+    if (targetIndex) {
+      const hit = sorted.find((c) => c.index === Number(targetIndex))
+      if (hit) {
+        setActiveId(hit.id!)
+        setParams({}, { replace: true })
+        return
+      }
+    }
+    if (!activeId || !sorted.some((c) => c.id === activeId)) setActiveId(sorted[0].id!)
+  }, [sorted, targetIndex, activeId, setParams])
+
+  if (!chapters) return <PageSkeleton main="h-72" rows={3} />
+
+  if (!sorted.length) {
+    return (
+      <EmptyHint>
+        还没有章节。
+        <Link to="/chapters" className="ml-1 font-medium text-brand underline">
+          先去⑥细纲加一章
+        </Link>
+      </EmptyHint>
+    )
+  }
+
+  const active = sorted.find((c) => c.id === activeId) ?? sorted[0]
+  const total = sorted.reduce((s, c) => s + countWords(c.content), 0)
+
+  // 窄屏：不摆双栏（双栏在 390px 上正文只剩 6 字一行），换成「章节选择器 + 满宽正文」
+  if (!wide) {
+    return (
+      <div className="-mx-3 -mb-20 -mt-4 flex h-[calc(100dvh-6.5rem)] flex-col sm:-mx-6 sm:-mt-5">
+        <div className="flex shrink-0 items-center gap-2 border-b border-line bg-paper px-3 py-2">
+          <select
+            value={active.id}
+            onChange={(e) => setActiveId(Number(e.target.value))}
+            className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-2 py-1.5 text-[12px] text-ink outline-none"
+          >
+            {sorted.map((c) => (
+              <option key={c.id} value={c.id}>
+                第 {c.index} 章 · {c.title || '未命名'}（{countWords(c.content)} 字）
+              </option>
+            ))}
+          </select>
+          {project && <ExportMenu project={project} chapters={sorted} />}
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col bg-surface">
+          <Editor key={active.id} chapter={active} />
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="-mx-6 -my-6 flex h-[calc(100vh-3rem)]">
+      <div className="flex w-56 shrink-0 flex-col border-r border-line bg-paper-deep/40">
+        <div className="flex items-start justify-between gap-2 border-b border-line px-4 py-3">
+          <div className="min-w-0">
+            <div className="text-[11px] font-medium">章节</div>
+            <div className="mt-0.5 text-[10px] text-ink-soft/70">
+              {sorted.length} 章 · {total.toLocaleString()} 字
+            </div>
+          </div>
+          {project && <ExportMenu project={project} chapters={sorted} />}
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-2 thin-scroll">
+          {sorted.map((c) => (
+            <button
+              key={c.id}
+              onClick={() => setActiveId(c.id!)}
+              className={`mb-0.5 flex w-full items-baseline gap-2 rounded-lg px-2 py-1.5 text-left transition ${
+                c.id === active.id ? 'bg-surface shadow-sm' : 'hover:bg-surface/60'
+              }`}
+            >
+              <span className="w-6 shrink-0 text-[10px] text-ink-soft/50">{c.index}</span>
+              <span className="min-w-0 flex-1 truncate text-[11px]">{c.title || '未命名'}</span>
+              <span className="shrink-0 text-[9px] text-ink-soft/50">
+                {countWords(c.content) || ''}
+              </span>
+            </button>
+          ))}
+        </div>
+        <div className="border-t border-line p-2">
+          <Btn variant="ghost" className="w-full text-[10px]" onClick={() => setActiveId(sorted[0].id!)}>
+            回到第 1 章
+          </Btn>
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-1 flex-col bg-surface">
+        <Editor key={active.id} chapter={active} />
+      </div>
+    </div>
+  )
+}
+
+export function ManuscriptPage() {
+  return (
+    <RequireProject>
+      <ManuscriptInner />
+    </RequireProject>
+  )
+}

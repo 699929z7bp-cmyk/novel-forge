@@ -1,0 +1,362 @@
+import { useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '../db/db'
+import type { Issue, IssueType } from '../lib/checks'
+import { runChecks, TYPE_DESC, TYPE_LABEL } from '../lib/checks'
+import { RequireProject } from '../components/RequireProject'
+import { PageSkeleton, Badge, Btn, EmptyHint, Input, PageHeader, Section } from '../components/ui'
+import { useApp } from '../store/app'
+
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+function Highlight({ text, hits }: { text: string; hits: string[] }) {
+  const real = hits.filter(Boolean)
+  if (!text || !real.length) return <>{text}</>
+  const re = new RegExp(`(${real.map(esc).join('|')})`, 'g')
+  const parts = text.split(re)
+  return (
+    <>
+      {parts.map((seg, i) =>
+        real.includes(seg) ? (
+          <mark key={i} className="rounded bg-amber-200/70 px-0.5 text-ink">
+            {seg}
+          </mark>
+        ) : (
+          <span key={i}>{seg}</span>
+        ),
+      )}
+    </>
+  )
+}
+
+const CHECKLIST = [
+  '主线是否闭合（所有伏笔回收了吗）',
+  '战力 / 等级是否后期膨胀失控',
+  '配角是否有头无尾（出场了但没交代结局）',
+  '前后设定冲突（用一致性库全量比对）',
+  '冗长段落（读者评论集中跳过的部分）',
+  '结局是否兑现了开篇的承诺',
+]
+
+function Checklist({ projectId }: { projectId: number }) {
+  const storageKey = `novel-forge-checklist-${projectId}`
+  const [done, setDone] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(storageKey) ?? '[]') as string[]
+    } catch {
+      return []
+    }
+  })
+
+  const toggle = (label: string) => {
+    const next = done.includes(label) ? done.filter((x) => x !== label) : [...done, label]
+    setDone(next)
+    localStorage.setItem(storageKey, JSON.stringify(next))
+  }
+
+  return (
+    <div className="space-y-1.5">
+      {CHECKLIST.map((label) => {
+        const on = done.includes(label)
+        return (
+          <label
+            key={label}
+            className="flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 text-xs leading-relaxed transition hover:bg-paper"
+          >
+            <input
+              type="checkbox"
+              checked={on}
+              onChange={() => toggle(label)}
+              className="mt-0.5 h-3.5 w-3.5 accent-[#0f6b62]"
+            />
+            <span className={on ? 'text-ink-soft/50 line-through' : 'text-ink'}>{label}</span>
+          </label>
+        )
+      })}
+      <div className="px-2 pt-1 text-[10px] text-ink-soft/60">
+        已勾选 {done.length} / {CHECKLIST.length}
+      </div>
+    </div>
+  )
+}
+
+function IssueCard({
+  issue,
+  onIgnore,
+  onGo,
+  ignored,
+}: {
+  issue: Issue
+  onIgnore?: () => void
+  onGo?: () => void
+  ignored?: boolean
+}) {
+  return (
+    <div
+      className={`rounded-lg border px-3 py-2.5 ${
+        ignored
+          ? 'border-line bg-paper/60 opacity-70'
+          : issue.level === 'red'
+            ? 'border-red-200 bg-red-50/60'
+            : 'border-amber-200 bg-amber-50/50'
+      }`}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge tone={issue.level === 'red' ? 'danger' : 'warn'}>{TYPE_LABEL[issue.type]}</Badge>
+            <span className="text-xs font-medium text-ink">{issue.title}</span>
+          </div>
+          <p className="mt-1 text-[11px] leading-relaxed text-ink-soft">{issue.detail}</p>
+          {issue.snippet && (
+            <p className="mt-1.5 rounded border border-line/70 bg-surface/70 px-2 py-1.5 text-[11px] leading-relaxed text-ink-soft">
+              …<Highlight text={issue.snippet} hits={issue.hits} />…
+            </p>
+          )}
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          {onGo && (
+            <button onClick={onGo} className="rounded px-1.5 py-0.5 text-[10px] text-ink-soft hover:bg-surface hover:text-ink">
+              去第 {issue.chapterIndex} 章 →
+            </button>
+          )}
+          {onIgnore && (
+            <button onClick={onIgnore} className="rounded px-1.5 py-0.5 text-[10px] text-ink-soft/60 hover:bg-surface hover:text-ink">
+              忽略
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function RevisionInner() {
+  const projectId = useApp((s) => s.currentProjectId)!
+  const checksCfg = useApp((s) => s.checks)
+  const setChecks = useApp((s) => s.setChecks)
+  const [tab, setTab] = useState<'all' | IssueType>('all')
+  const [showIgnored, setShowIgnored] = useState(false)
+  const navigate = useNavigate()
+
+  const chapters = useLiveQuery(() => db.chapters.where('projectId').equals(projectId).toArray(), [projectId])
+  const characters = useLiveQuery(() => db.characters.where('projectId').equals(projectId).toArray(), [projectId])
+  const constraints = useLiveQuery(() => db.constraints.where('projectId').equals(projectId).toArray(), [projectId])
+  const numericFacts = useLiveQuery(() => db.numericFacts.where('projectId').equals(projectId).toArray(), [projectId])
+  const dismissed = useLiveQuery(() => db.dismissed.where('projectId').equals(projectId).toArray(), [projectId])
+
+  const issues = useMemo(
+    () =>
+      runChecks({
+        chapters: chapters ?? [],
+        characters: characters ?? [],
+        constraints: constraints ?? [],
+        numericFacts: numericFacts ?? [],
+        config: checksCfg,
+      }),
+    [chapters, characters, constraints, numericFacts, checksCfg],
+  )
+
+  if (!chapters || !characters || !constraints || !numericFacts || !dismissed) {
+    return <PageSkeleton stats={4} main="h-64" rows={2} />
+  }
+
+  const ignoredKeys = new Set(dismissed.map((d) => d.key))
+  const active = issues.filter((i) => !ignoredKeys.has(i.key))
+  const ignoredIssues = issues.filter((i) => ignoredKeys.has(i.key))
+  const visible = tab === 'all' ? active : active.filter((i) => i.type === tab)
+
+  const counts: Record<IssueType, number> = { setting: 0, alias: 0, timeline: 0, numeric: 0 }
+  for (const i of active) counts[i.type] += 1
+
+  const noDay = chapters.filter((c) => c.storyDay == null).length
+  const activeConstraints = constraints.filter((c) => c.enabled && c.abilityKeyword && c.forbidKeyword)
+  const hasText = chapters.some((c) => c.content.trim())
+
+  const ignore = async (key: string) => {
+    const exists = await db.dismissed.where('[projectId+key]').equals([projectId, key]).count()
+    if (!exists) await db.dismissed.add({ projectId, key, createdAt: Date.now() })
+  }
+  const restore = async (key: string) => {
+    const row = await db.dismissed.where('[projectId+key]').equals([projectId, key]).first()
+    if (row?.id) await db.dismissed.delete(row.id)
+  }
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        step="⑨"
+        title="修订 · 一致性校验"
+        desc="四类规则化校验：设定越界、称谓混用、时间线倒序、数值冲突。机器只负责「找出来并定位到章」，是不是错由你判断 —— 判断完可以标忽略，不会再反复冒出来。"
+        actions={
+          <div className="text-[11px] text-ink-soft">
+            待处理 <span className="font-semibold text-ink">{active.length}</span> · 已忽略 {ignoredIssues.length}
+          </div>
+        }
+      />
+
+      {!hasText && (
+        <EmptyHint>
+          还没有正文，没得校。
+          <Link to="/manuscript" className="ml-1 font-medium text-brand underline">
+            去⑦正文写点东西
+          </Link>
+        </EmptyHint>
+      )}
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {(['setting', 'alias', 'timeline', 'numeric'] as IssueType[]).map((k) => (
+          <button
+            key={k}
+            onClick={() => setTab(tab === k ? 'all' : k)}
+            className={`rounded-xl border px-4 py-3 text-left transition ${
+              tab === k ? 'border-brand bg-brand/5' : 'border-line bg-surface hover:border-ink-soft/30'
+            }`}
+          >
+            <div className="text-[10px] text-ink-soft">{TYPE_LABEL[k]}</div>
+            <div className={`mt-0.5 text-lg font-semibold ${counts[k] ? 'text-ink' : 'text-ink-soft/40'}`}>
+              {counts[k]}
+            </div>
+          </button>
+        ))}
+      </div>
+
+      <Section
+        title={tab === 'all' ? '问题清单' : `${TYPE_LABEL[tab]}问题`}
+        desc={tab === 'all' ? '红色是硬矛盾（时间线倒序），黄色是候选（需人判断）。' : TYPE_DESC[tab]}
+        actions={
+          <div className="flex items-center gap-2">
+            {tab !== 'all' && (
+              <Btn variant="ghost" onClick={() => setTab('all')}>
+                看全部
+              </Btn>
+            )}
+            {ignoredIssues.length > 0 && (
+              <Btn variant="ghost" onClick={() => setShowIgnored((v) => !v)}>
+                {showIgnored ? '收起已忽略' : `已忽略 ${ignoredIssues.length}`}
+              </Btn>
+            )}
+          </div>
+        }
+      >
+        <div className="space-y-2">
+          {visible.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-line px-4 py-8 text-center text-xs leading-relaxed text-ink-soft">
+              {active.length === 0
+                ? '这一类没有问题。'
+                : '这一类已清空，切到「看全部」看看其他类型。'}
+            </div>
+          ) : (
+            visible.map((i) => (
+              <IssueCard
+                key={i.key}
+                issue={i}
+                onIgnore={() => ignore(i.key)}
+                onGo={() => navigate(`/manuscript?index=${i.chapterIndex}`)}
+              />
+            ))
+          )}
+        </div>
+
+        {showIgnored && ignoredIssues.length > 0 && (
+          <div className="mt-4 space-y-2 border-t border-line pt-3">
+            <div className="text-[11px] font-medium text-ink-soft">已忽略（可以恢复）</div>
+            {ignoredIssues.map((i) => (
+              <div key={i.key} className="flex items-center justify-between gap-2">
+                <IssueCard issue={i} ignored />
+                <Btn className="shrink-0" onClick={() => restore(i.key)}>
+                  恢复
+                </Btn>
+              </div>
+            ))}
+          </div>
+        )}
+      </Section>
+
+      <Section title="校验配置" desc="哪一类没生效，这里会直接说。">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5 rounded-lg border border-line bg-paper/50 p-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-medium">设定越界</span>
+              <Badge tone={activeConstraints.length ? 'brand' : 'warn'}>
+                {activeConstraints.length} 条约束生效
+              </Badge>
+            </div>
+            <p className="text-[10px] leading-relaxed text-ink-soft">
+              约束词典里 {constraints.length} 条，其中 {activeConstraints.length} 条填全了关键词才参与校验。
+            </p>
+            <Link to="/setting" className="text-[10px] font-medium text-brand underline">
+              去④设定 → 约束词典
+            </Link>
+          </div>
+
+          <div className="space-y-1.5 rounded-lg border border-line bg-paper/50 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <span className="text-[11px] font-medium">称谓</span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] whitespace-nowrap text-ink-soft">同章超过</span>
+                <Input
+                  type="number"
+                  className="w-12 px-1.5 py-0.5 text-[11px]"
+                  value={checksCfg.aliasForms}
+                  onChange={(e) => setChecks({ aliasForms: Number(e.target.value) || 1 })}
+                />
+                <span className="text-[10px] whitespace-nowrap text-ink-soft">种称呼报警</span>
+              </div>
+            </div>
+            <p className="text-[10px] leading-relaxed text-ink-soft">
+              依赖人物库里的「别名 / 称呼」字段，读的是 {characters.length} 个人物。
+            </p>
+            <Link to="/setting" className="text-[10px] font-medium text-brand underline">
+              去④设定 → 人物
+            </Link>
+          </div>
+
+          <div className="space-y-1.5 rounded-lg border border-line bg-paper/50 p-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-medium">时间线</span>
+              <Badge tone={noDay < chapters.length ? 'brand' : 'warn'}>
+                {chapters.length - noDay} / {chapters.length} 章已标天数
+              </Badge>
+            </div>
+            <p className="text-[10px] leading-relaxed text-ink-soft">
+              {noDay
+                ? `还有 ${noDay} 章没填「故事天」，这些章不参与时间线校验。`
+                : '每章都标了故事天数，倒序会被抓出来。'}
+            </p>
+            <Link to="/chapters" className="text-[10px] font-medium text-brand underline">
+              去⑥细纲 → 故事天列
+            </Link>
+          </div>
+
+          <div className="space-y-1.5 rounded-lg border border-line bg-paper/50 p-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-medium">数值</span>
+              <Badge tone={numericFacts.length ? 'brand' : 'warn'}>{numericFacts.length} 条登记</Badge>
+            </div>
+            <p className="text-[10px] leading-relaxed text-ink-soft">
+              只比对登记过的名词附近的数字，不做全书乱抓，避免噪音。
+            </p>
+            <Link to="/setting" className="text-[10px] font-medium text-brand underline">
+              去④设定 → 数值表
+            </Link>
+          </div>
+        </div>
+      </Section>
+
+      <Section title="全本修订清单" desc="这六条没法自动判，只能一条条勾。勾选状态按项目保存在本机。">
+        <Checklist key={projectId} projectId={projectId} />
+      </Section>
+    </div>
+  )
+}
+
+export function RevisionPage(): ReactNode {
+  return (
+    <RequireProject>
+      <RevisionInner />
+    </RequireProject>
+  )
+}

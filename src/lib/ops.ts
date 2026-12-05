@@ -1,0 +1,219 @@
+import type { OpsDailyRow, RetentionRow } from '../db/types'
+
+/** M5 阈值：都能在页面上改，不硬编码在计算里 */
+export interface OpsConfig {
+  /** 章间追读跌幅超过这个百分比 → 断崖 */
+  cliffPct: number
+  /** 存稿低于这个天数 → 预警 */
+  bufferDays: number
+}
+
+export const DEFAULT_OPS: OpsConfig = { cliffPct: 20, bufferDays: 7 }
+
+const DAY = 86400000
+
+export function fmtDate(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+
+export const todayStr = () => fmtDate(new Date())
+
+function parseDate(s: string): Date {
+  const [y, m, d] = s.split('-').map(Number)
+  return new Date(y || 2026, (m || 1) - 1, d || 1)
+}
+
+function addDays(s: string, n: number): string {
+  return fmtDate(new Date(parseDate(s).getTime() + n * DAY))
+}
+
+function daysBetween(a: string, b: string): number {
+  return Math.round((parseDate(b).getTime() - parseDate(a).getTime()) / DAY)
+}
+
+/* ---------------- 产能测算 ---------------- */
+
+export interface CapacityInput {
+  targetWords: number
+  dailyWords: number
+  /** 全书已写字数（草稿 + 定稿） */
+  written: number
+  /** 存稿字数（写完未发布，含系统外的存稿） */
+  stockWords: number
+  /** 每周休息几天 0–6 */
+  restDays: number
+  bufferDays: number
+  today?: string
+}
+
+export interface Capacity {
+  gap: number
+  /** 纯写作天数 */
+  workDays: number
+  /** 含休息的日历天数 */
+  calendarDays: number
+  finishDate: string
+  /** 存稿字数（写完未发布） */
+  stockWords: number
+  /** 存稿能撑几天 */
+  stockDays: number
+  /** ok = 有缓冲；warn = 缓冲不足；danger = 无存稿，写一章更一章 */
+  risk: 'ok' | 'warn' | 'danger'
+  progress: number
+  /** 一周能出多少字 */
+  perWeek: number
+}
+
+export function capacity(i: CapacityInput): Capacity {
+  const daily = Math.max(1, i.dailyWords)
+  const rest = Math.min(6, Math.max(0, i.restDays))
+  const workPerWeek = 7 - rest
+  const gap = Math.max(0, i.targetWords - i.written)
+  const workDays = Math.ceil(gap / daily)
+  const calendarDays = gap === 0 ? 0 : Math.ceil((workDays * 7) / workPerWeek)
+  const today = i.today ?? todayStr()
+
+  const stockWords = Math.max(0, i.stockWords)
+  const stockDays = Math.floor(stockWords / daily)
+  const risk: Capacity['risk'] =
+    stockDays <= 0 ? 'danger' : stockDays < i.bufferDays ? 'warn' : 'ok'
+
+  return {
+    gap,
+    workDays,
+    calendarDays,
+    finishDate: addDays(today, calendarDays),
+    stockWords,
+    stockDays,
+    risk,
+    progress: i.targetWords ? Math.min(1, i.written / i.targetWords) : 0,
+    perWeek: daily * workPerWeek,
+  }
+}
+
+/** 给定完本日期，反推需要多少日更 */
+export function requiredDaily(gap: number, finishDate: string, restDays: number, today = todayStr()): number | null {
+  const calendarDays = daysBetween(today, finishDate)
+  if (!Number.isFinite(calendarDays) || calendarDays <= 0) return null
+  const workDays = Math.floor((calendarDays * (7 - Math.min(6, Math.max(0, restDays)))) / 7)
+  if (workDays <= 0) return null
+  return Math.ceil(gap / workDays)
+}
+
+/** 不同日更档位下的完本日期，用来选一个现实的产能 */
+export const DAILY_TIERS = [3000, 4000, 5000, 6000, 8000, 10000]
+
+export function dailyPlans(i: CapacityInput): { daily: number; finishDate: string; perWeek: number }[] {
+  return DAILY_TIERS.map((daily) => {
+    const c = capacity({ ...i, dailyWords: daily })
+    return { daily, finishDate: c.finishDate, perWeek: c.perWeek }
+  })
+}
+
+/* ---------------- 追读曲线 ---------------- */
+
+export interface RetentionPoint {
+  chapterNo: number
+  reads: number
+  /** 相对上一章的涨跌（-0.4 = 掉 40%），首章为 null */
+  changePct: number | null
+  cliff: boolean
+}
+
+export interface RetentionStats {
+  points: RetentionPoint[]
+  cliffs: RetentionPoint[]
+  /** 完读率：末章 / 首章 */
+  readThrough: number | null
+  /** 掉得最狠的一章 */
+  worst: RetentionPoint | null
+  first: number
+  last: number
+  count: number
+}
+
+export function retentionStats(rows: RetentionRow[], cliffPct: number): RetentionStats {
+  const sorted = [...rows].sort((a, b) => a.chapterNo - b.chapterNo)
+  const points: RetentionPoint[] = sorted.map((r, idx) => {
+    const prev = idx > 0 ? sorted[idx - 1].reads : 0
+    const changePct = idx > 0 && prev > 0 ? (r.reads - prev) / prev : null
+    return {
+      chapterNo: r.chapterNo,
+      reads: r.reads,
+      changePct,
+      cliff: changePct !== null && changePct <= -cliffPct / 100,
+    }
+  })
+  const cliffs = points.filter((p) => p.cliff)
+  const worst = points.reduce<RetentionPoint | null>(
+    (acc, p) => (p.changePct !== null && (!acc || (p.changePct ?? 0) < (acc.changePct ?? 0)) ? p : acc),
+    null,
+  )
+  const first = sorted.length ? sorted[0].reads : 0
+  const last = sorted.length ? sorted[sorted.length - 1].reads : 0
+  return {
+    points,
+    cliffs,
+    readThrough: sorted.length > 1 && first > 0 ? last / first : null,
+    worst,
+    first,
+    last,
+    count: sorted.length,
+  }
+}
+
+/* ---------------- 更新台账 ---------------- */
+
+export interface OpsStats {
+  days: number
+  totalWords: number
+  totalIncome: number
+  avgWords: number
+  medianWords: number
+  /** 实际日均 vs 计划日更的偏差（-0.2 = 少写 20%），无计划时为 null */
+  planGapPct: number | null
+  /** 从最近一天往前，连续有更新的天数 */
+  streak: number
+  last7AvgWords: number
+  last7AvgReads: number
+  bestDay: OpsDailyRow | null
+}
+
+function median(nums: number[]): number {
+  if (!nums.length) return 0
+  const s = [...nums].sort((a, b) => a - b)
+  const mid = Math.floor(s.length / 2)
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2
+}
+
+export function opsStats(rows: OpsDailyRow[], dailyWords: number): OpsStats {
+  const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date))
+  const words = sorted.map((r) => r.words)
+  const totalWords = words.reduce((a, b) => a + b, 0)
+  const avgWords = sorted.length ? totalWords / sorted.length : 0
+
+  let streak = 0
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const r = sorted[i]
+    if (!r.words) break
+    if (i < sorted.length - 1 && daysBetween(r.date, sorted[i + 1].date) !== 1) break
+    streak++
+  }
+
+  const last7 = sorted.slice(-7)
+  const bestDay = sorted.reduce<OpsDailyRow | null>((acc, r) => (!acc || r.words > acc.words ? r : acc), null)
+
+  return {
+    days: sorted.length,
+    totalWords,
+    totalIncome: sorted.reduce((a, r) => a + r.income, 0),
+    avgWords,
+    medianWords: median(words),
+    planGapPct: dailyWords ? avgWords / dailyWords - 1 : null,
+    streak,
+    last7AvgWords: last7.length ? last7.reduce((a, r) => a + r.words, 0) / last7.length : 0,
+    last7AvgReads: last7.length ? last7.reduce((a, r) => a + r.reads, 0) / last7.length : 0,
+    bestDay,
+  }
+}

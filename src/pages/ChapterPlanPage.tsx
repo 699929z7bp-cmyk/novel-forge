@@ -1,0 +1,481 @@
+import { useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db, now } from '../db/db'
+import type { ChapterRow, ID, TrashRow } from '../db/types'
+import { RequireProject } from '../components/RequireProject'
+import { CharacterPicker } from '../components/CharacterPicker'
+import { ConfirmButton } from '../components/ConfirmButton'
+import { PageSkeleton, Badge, Btn, EmptyHint, Input, PageHeader, Section, Select, Textarea } from '../components/ui'
+import { useApp } from '../store/app'
+import { HOOK_TYPES, PLEASURE_TYPES } from '../lib/options'
+import { countWords, computeAlarms } from '../lib/rules'
+import { TRASH_DAYS, daysLeft, listTrash, purgeTrash, restoreChapter, trashChapter } from '../lib/trash'
+
+const cell = 'w-full rounded border border-transparent bg-transparent px-1.5 py-1 text-[11px] outline-none transition hover:border-line focus:border-brand focus:bg-surface'
+const th = 'whitespace-nowrap px-2 py-2 text-left text-[10px] font-medium text-ink-soft'
+// 表头单元格：黏住顶部且底色不透明，否则行内容会从字底下穿过去
+const ths = `${th} sticky top-0 z-20 bg-paper`
+
+function ChapterPlanInner() {
+  const projectId = useApp((s) => s.currentProjectId)!
+  const alarmsCfg = useApp((s) => s.alarms)
+  const setAlarms = useApp((s) => s.setAlarms)
+  const navigate = useNavigate()
+
+  const chapters = useLiveQuery(
+    () => db.chapters.where('projectId').equals(projectId).toArray(),
+    [projectId],
+  )
+  const characters = useLiveQuery(
+    () => db.characters.where('projectId').equals(projectId).toArray(),
+    [projectId],
+  )
+  const project = useLiveQuery(() => db.projects.get(projectId), [projectId])
+  const trash = useLiveQuery(() => listTrash(projectId), [projectId], [] as TrashRow[])
+
+  const [importing, setImporting] = useState(false)
+  const [importText, setImportText] = useState('')
+  const [showCfg, setShowCfg] = useState(false)
+  const [showTrash, setShowTrash] = useState(false)
+  const dragId = useRef<number | null>(null)
+
+  const sorted = useMemo(
+    () => [...(chapters ?? [])].sort((a, b) => a.index - b.index),
+    [chapters],
+  )
+  const alarms = useMemo(
+    () => computeAlarms(sorted, characters ?? [], alarmsCfg),
+    [sorted, characters, alarmsCfg],
+  )
+  const reds = alarms.filter((a) => a.level === 'red').length
+  const totalWords = sorted.reduce((s, c) => s + countWords(c.content), 0)
+
+  if (!chapters || !characters) return <PageSkeleton stats={4} main="h-64" rows={3} />
+
+  const addChapter = async () => {
+    const next = sorted.length ? sorted[sorted.length - 1].index + 1 : 1
+    await db.chapters.add({
+      projectId,
+      index: next,
+      title: '',
+      goal: '',
+      conflict: '',
+      hookType: '',
+      pleasureType: '',
+      characterIds: [],
+      wordTarget: project?.chapterWords || 2000,
+      content: '',
+      status: 'draft',
+      storyDay: null,
+      createdAt: now(),
+      updatedAt: now(),
+    } as ChapterRow)
+  }
+
+  const save = (id: ID, patch: Partial<ChapterRow>) =>
+    db.chapters.update(id, { ...patch, updatedAt: Date.now() })
+
+  const move = async (fromId: number | null, toId: number) => {
+    if (fromId == null || fromId === toId) return
+    const list = [...sorted]
+    const from = list.findIndex((c) => c.id === fromId)
+    const to = list.findIndex((c) => c.id === toId)
+    if (from < 0 || to < 0) return
+    const [moved] = list.splice(from, 1)
+    list.splice(to, 0, moved)
+    await db.transaction('rw', db.chapters, async () => {
+      for (let i = 0; i < list.length; i++) {
+        await db.chapters.update(list[i].id!, { index: i + 1, updatedAt: Date.now() })
+      }
+    })
+  }
+
+  const runImport = async () => {
+    const lines = importText
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean)
+    if (!lines.length) return
+    let next = sorted.length ? sorted[sorted.length - 1].index + 1 : 1
+    const rows: ChapterRow[] = lines.map((line) => {
+      const p = line.split(/\t|\|/).map((s) => s.trim())
+      const row: ChapterRow = {
+        projectId,
+        index: next++,
+        title: p[0] ?? '',
+        goal: p[1] ?? '',
+        conflict: p[2] ?? '',
+        hookType: (HOOK_TYPES as readonly string[]).includes(p[3] ?? '') ? p[3] : '',
+        pleasureType: (PLEASURE_TYPES as readonly string[]).includes(p[4] ?? '') ? p[4] : '',
+        characterIds: [],
+        wordTarget: Number(p[5]) || project?.chapterWords || 2000,
+        content: '',
+        status: 'draft',
+        storyDay: null,
+        createdAt: now(),
+        updatedAt: now(),
+      }
+      return row
+    })
+    await db.chapters.bulkAdd(rows)
+    setImportText('')
+    setImporting(false)
+  }
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        step="⑥"
+        title="细纲"
+        desc="一章一行。这一页是全系统价值最高的一页：节奏断了、人物丢了，这里先亮灯。"
+        actions={
+          <>
+            <Btn onClick={() => setShowTrash((v) => !v)}>
+              回收站{trash.length ? ` (${trash.length})` : ''}
+            </Btn>
+            <Btn onClick={() => setShowCfg((v) => !v)}>报警阈值</Btn>
+            <Btn onClick={() => setImporting(true)}>批量粘贴</Btn>
+            <Btn variant="primary" onClick={addChapter}>
+              + 新增章节
+            </Btn>
+          </>
+        }
+      />
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          { label: '章节数', value: sorted.length, tone: 'text-ink' },
+          { label: '累计字数', value: totalWords.toLocaleString(), tone: 'text-ink' },
+          { label: '红色报警', value: reds, tone: reds ? 'text-red-600' : 'text-ink' },
+          { label: '黄色提醒', value: alarms.length - reds, tone: 'text-amber-700' },
+        ].map((s) => (
+          <div key={s.label} className="rounded-xl border border-line bg-surface px-4 py-3">
+            <div className="text-[10px] text-ink-soft">{s.label}</div>
+            <div className={`mt-0.5 text-lg font-semibold ${s.tone}`}>{s.value}</div>
+          </div>
+        ))}
+      </div>
+
+      {showCfg && (
+        <Section title="报警阈值" desc="不同频道容忍度不同，按自己的节奏调。改完立即生效。">
+          <div className="grid gap-4 sm:grid-cols-4">
+            {[
+              { key: 'noPleasure' as const, label: '连续 N 章无爽点 → 红' },
+              { key: 'noHook' as const, label: '连续 N 章无钩子 → 红' },
+              { key: 'charGap' as const, label: '人物消失 N 章 → 黄' },
+            ].map((f) => (
+              <label key={f.key} className="block">
+                <span className="mb-1 block text-[11px] text-ink-soft">{f.label}</span>
+                <Input
+                  type="number"
+                  value={alarmsCfg[f.key]}
+                  onChange={(e) => setAlarms({ [f.key]: Number(e.target.value) || 1 })}
+                />
+              </label>
+            ))}
+            <label className="block">
+              <span className="mb-1 block text-[11px] text-ink-soft">字数偏离目标 ±%</span>
+              <Input
+                type="number"
+                value={Math.round(alarmsCfg.wordDeviation * 100)}
+                onChange={(e) => setAlarms({ wordDeviation: (Number(e.target.value) || 1) / 100 })}
+              />
+            </label>
+          </div>
+        </Section>
+      )}
+
+      <Section
+        title="报警"
+        desc="红 = 结构性风险，必须改；黄 = 需要看一眼。"
+        actions={
+          <span className="text-[11px] text-ink-soft">
+            {alarms.length ? `${alarms.length} 条` : '全部通过'}
+          </span>
+        }
+      >
+        {alarms.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-line px-4 py-6 text-center text-xs text-ink-soft">
+            没有报警。节奏干净。
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {alarms.map((a) => (
+              <div
+                key={a.id}
+                className={`rounded-lg border px-3 py-2 ${
+                  a.level === 'red' ? 'border-red-200 bg-red-50/70' : 'border-amber-200 bg-amber-50/70'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div
+                      className={`text-xs font-medium ${
+                        a.level === 'red' ? 'text-red-800' : 'text-amber-800'
+                      }`}
+                    >
+                      {a.title}
+                    </div>
+                    <div className="mt-0.5 text-[11px] leading-relaxed text-ink-soft">{a.detail}</div>
+                  </div>
+                  {a.chapterIndex != null && (
+                    <button
+                      onClick={() => navigate(`/manuscript?index=${a.chapterIndex}`)}
+                      className="shrink-0 rounded px-1.5 py-1 text-[10px] text-ink-soft hover:bg-surface hover:text-ink"
+                    >
+                      去第 {a.chapterIndex} 章 →
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Section>
+
+      {importing && (
+        <Section
+          title="批量粘贴细纲"
+          desc="每行一章，用 | 或 Tab 分隔：标题 | 本章目标 | 核心冲突 | 钩子类型 | 爽点类型 | 目标字数。列可留空。"
+          actions={
+            <div className="flex gap-2">
+              <Btn variant="ghost" onClick={() => setImporting(false)}>
+                取消
+              </Btn>
+              <Btn variant="primary" onClick={runImport}>
+                导入
+              </Btn>
+            </div>
+          }
+        >
+          <Textarea
+            rows={8}
+            value={importText}
+            onChange={(e) => setImportText(e.target.value)}
+            placeholder={'报修单上的名字|确立规则|陈默 vs 第一张报修单|危机|揭秘|2000\n721 户没有人|抛出核心谜团|陈默 vs 物业经理|悬念|揭秘|2000'}
+            className="font-mono text-[11px]"
+          />
+        </Section>
+      )}
+
+      {showTrash && (
+        <Section
+          title="回收站"
+          desc={`删章不会真删，正文整章存在这里，${TRASH_DAYS} 天内随时可恢复。恢复时原章号空着就回原位，否则排到最后。`}
+          actions={<span className="text-[11px] text-ink-soft">{trash.length ? `${trash.length} 章` : '空的'}</span>}
+        >
+          {trash.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-line px-4 py-6 text-center text-xs text-ink-soft">
+              回收站是空的。
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {[...trash]
+                .sort((a, b) => b.deletedAt - a.deletedAt)
+                .map((t) => (
+                  <div
+                    key={t.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs">
+                        <span className="text-ink-soft/60">原第 {t.index} 章</span>
+                        <span className="ml-2 font-medium">{t.chapter.title || '未命名'}</span>
+                      </div>
+                      <div className="mt-0.5 text-[10px] text-ink-soft">
+                        {countWords(t.chapter.content).toLocaleString()} 字 · 删于{' '}
+                        {new Date(t.deletedAt).toLocaleString('zh-CN', { hour12: false })} · 还剩{' '}
+                        {daysLeft(t)} 天
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Btn
+                        variant="ghost"
+                        onClick={async () => {
+                          const at = await restoreChapter(t.id!)
+                          if (at != null) {
+                            setShowTrash(false)
+                            navigate(`/manuscript?index=${at}`)
+                          }
+                        }}
+                      >
+                        恢复到第 {t.index} 章
+                      </Btn>
+                      <ConfirmButton
+                        onConfirm={() => purgeTrash(t.id!)}
+                        confirmText="彻底删除"
+                        title="彻底删除这一章（不可恢复）"
+                        className="rounded px-1.5 py-0.5 text-[10px] text-ink-soft/50 hover:text-red-600"
+                      />
+                    </div>
+                  </div>
+                ))}
+            </div>
+          )}
+        </Section>
+      )}
+
+      {sorted.length === 0 ? (
+        <EmptyHint>还没有细纲。新增一章，或者用「批量粘贴」把 Excel 里的细纲表贴进来。</EmptyHint>
+      ) : (
+        <div className="overflow-hidden rounded-xl border border-line bg-surface">
+          {/* 表头要黏住就得让表格自己滚：外层限高 + overflow-auto，thead 的单元格 sticky top-0。
+              页面滚动照常，只是鼠标停在表上时滚的是表——长表时不用一路滚回顶部看列名。 */}
+          <div className="max-h-[calc(100vh-16rem)] overflow-auto thin-scroll">
+            <table className="w-full min-w-[1180px] border-collapse">
+              <thead className="border-b border-line">
+                <tr>
+                  <th className={`${th} sticky top-0 left-0 z-30 w-10 bg-paper`}>#</th>
+                  <th className={`${th} sticky top-0 left-10 z-30 w-40 border-r border-line bg-paper`}>标题</th>
+                  <th className={`${ths} w-14`}>故事天</th>
+                  <th className={ths}>本章目标</th>
+                  <th className={ths}>核心冲突</th>
+                  <th className={`${ths} w-20`}>钩子</th>
+                  <th className={`${ths} w-20`}>爽点</th>
+                  <th className={`${ths} w-32`}>出场人物</th>
+                  <th className={`${ths} w-20`}>目标字数</th>
+                  <th className={`${ths} w-16`}>实写</th>
+                  <th className={`${ths} w-16`}>状态</th>
+                  <th className={`${ths} w-10`}></th>
+                </tr>
+              </thead>
+              <tbody>
+                {sorted.map((row) => {
+                  const words = countWords(row.content)
+                  return (
+                    <tr
+                      key={row.id}
+                      className="group border-b border-line/70 last:border-0 hover:bg-paper/60"
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={() => {
+                        move(dragId.current, row.id!)
+                        dragId.current = null
+                      }}
+                    >
+                      <td
+                        draggable
+                        onDragStart={() => (dragId.current = row.id!)}
+                        className="sticky left-0 z-10 cursor-grab bg-surface px-1 text-center text-[10px] text-ink-soft/50 group-hover:bg-paper active:cursor-grabbing"
+                        title="拖动排序"
+                      >
+                        {row.index}
+                      </td>
+                      <td className="sticky left-10 z-10 border-r border-line bg-surface px-1 group-hover:bg-paper">
+                        <input
+                          className={cell}
+                          defaultValue={row.title}
+                          onBlur={(e) => e.target.value !== row.title && save(row.id!, { title: e.target.value })}
+                          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+                        />
+                      </td>
+                      <td className="px-1">
+                        <input
+                          type="number"
+                          className={cell}
+                          defaultValue={row.storyDay ?? ''}
+                          placeholder="—"
+                          onBlur={(e) =>
+                            Number(e.target.value || 0) !== (row.storyDay ?? 0) &&
+                            save(row.id!, { storyDay: e.target.value === '' ? null : Number(e.target.value) })
+                          }
+                          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+                        />
+                      </td>
+                      <td className="px-1">
+                        <input
+                          className={cell}
+                          defaultValue={row.goal}
+                          onBlur={(e) => e.target.value !== row.goal && save(row.id!, { goal: e.target.value })}
+                          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+                        />
+                      </td>
+                      <td className="px-1">
+                        <input
+                          className={cell}
+                          defaultValue={row.conflict}
+                          onBlur={(e) => e.target.value !== row.conflict && save(row.id!, { conflict: e.target.value })}
+                          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+                        />
+                      </td>
+                      <td className="px-1">
+                        <Select
+                          className={`${cell} cursor-pointer ${row.hookType ? '' : 'bg-amber-50'}`}
+                          value={row.hookType}
+                          onChange={(e) => save(row.id!, { hookType: e.target.value })}
+                        >
+                          <option value="">无</option>
+                          {HOOK_TYPES.map((h) => (
+                            <option key={h} value={h}>
+                              {h}
+                            </option>
+                          ))}
+                        </Select>
+                      </td>
+                      <td className="px-1">
+                        <Select
+                          className={`${cell} cursor-pointer ${row.pleasureType ? '' : 'bg-amber-50'}`}
+                          value={row.pleasureType}
+                          onChange={(e) => save(row.id!, { pleasureType: e.target.value })}
+                        >
+                          <option value="">无</option>
+                          {PLEASURE_TYPES.map((h) => (
+                            <option key={h} value={h}>
+                              {h}
+                            </option>
+                          ))}
+                        </Select>
+                      </td>
+                      <td className="px-1">
+                        <CharacterPicker
+                          characters={characters}
+                          value={row.characterIds}
+                          onChange={(ids) => save(row.id!, { characterIds: ids })}
+                        />
+                      </td>
+                      <td className="px-1">
+                        <input
+                          type="number"
+                          className={cell}
+                          defaultValue={row.wordTarget}
+                          onBlur={(e) => Number(e.target.value) !== row.wordTarget && save(row.id!, { wordTarget: Number(e.target.value) || 0 })}
+                          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+                        />
+                      </td>
+                      <td className="px-2 text-[11px] text-ink-soft">{words || '—'}</td>
+                      <td className="px-1">
+                        <button
+                          onClick={() => save(row.id!, { status: row.status === 'done' ? 'draft' : 'done' })}
+                          className="w-full"
+                        >
+                          {row.status === 'done' ? <Badge tone="brand">定稿</Badge> : <Badge>草稿</Badge>}
+                        </button>
+                      </td>
+                      <td className="px-1">
+                        <ConfirmButton
+                          title={`删除第 ${row.index} 章（进回收站，7 天内可恢复）`}
+                          onConfirm={() => trashChapter(row.id!)}
+                          confirmText="移至回收站"
+                          confirmClassName="whitespace-nowrap rounded border border-red-300 bg-red-50 px-1 py-0.5 text-[10px] text-red-700 hover:bg-red-100"
+                          className="rounded px-1 text-[11px] text-ink-soft/40 opacity-0 transition hover:text-red-600 group-hover:opacity-100"
+                        />
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function ChapterPlanPage() {
+  return (
+    <RequireProject>
+      <ChapterPlanInner />
+    </RequireProject>
+  )
+}

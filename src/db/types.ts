@@ -1,0 +1,290 @@
+export type ID = number
+
+export interface BaseRow {
+  id?: ID
+  projectId: ID
+  createdAt: number
+  updatedAt: number
+}
+
+/** 项目 = 一本书，同时承载「一、选题」的三层题材与频道 */
+export interface Project {
+  id?: ID
+  title: string
+  /** 大类，只能 1 个 */
+  genreGroup: string
+  /** 子类，1-2 个 */
+  subGenres: string[]
+  /** 标签，3-5 个 */
+  tags: string[]
+  /** 一句话题材描述 */
+  topicLine?: string
+  /** 核心卖点（谁 + 困境 + 手段 + 回报） */
+  pitch: string
+  /** 频道，决定指标与节奏 */
+  channel: string
+  /** 篇幅与更新（3.2 / 3.3） */
+  targetWords: number
+  chapterWords: number
+  dailyWords: number
+  stockWords: number
+  startDate: string
+  /** 本项目开篇桥段（用于同质化比对） */
+  opening?: string
+  /** 验证结论：做 / 不做 / 换角度 */
+  verdict?: '' | 'doing' | 'not' | 'pivot'
+  verdictNote?: string
+  /** 3 个差异化备选方案 */
+  alternatives?: string[]
+  /** 每周休息几天（0–6），产能测算用 */
+  restDays?: number
+  createdAt: number
+  updatedAt: number
+}
+
+export interface WorldDimRow extends BaseRow {
+  dimension: string
+  content: string
+  /** 第几卷揭露，null = 未释放 */
+  revealVolume: number | null
+  order: number
+}
+
+export interface GoldenFingerRow extends BaseRow {
+  name: string
+  ability: string
+  boundary: string
+  cost: string
+  growthPath: string
+  failCondition: string
+  counter: string
+  revealVolume: number | null
+}
+
+export interface CharacterRow extends BaseRow {
+  name: string
+  aliases: string[]
+  /** 功能位 */
+  role: string
+  want: string
+  obstacle: string
+  relationCurve: string
+  firstChapter: number | null
+}
+
+export interface PowerTier {
+  name: string
+  mark: string
+  condition: string
+}
+
+export interface PowerSystem {
+  projectId: ID
+  tiers: PowerTier[]
+  advance: string
+  jumpRule: string
+  ceiling: string
+  relation: string
+  updatedAt: number
+}
+
+export interface TermRow extends BaseRow {
+  name: string
+  type: string
+  definition: string
+  firstChapter: number | null
+}
+
+export interface VolumeRow extends BaseRow {
+  index: number
+  title: string
+  goal: string
+  conflict: string
+  climax: string
+  hook: string
+}
+
+export interface ChapterRow extends BaseRow {
+  index: number
+  title: string
+  goal: string
+  conflict: string
+  /** 章末钩子类型，'' = 无钩子 */
+  hookType: string
+  /** 爽点类型，'' = 无爽点 */
+  pleasureType: string
+  characterIds: ID[]
+  wordTarget: number
+  content: string
+  status: 'draft' | 'done'
+  /** 故事内第几天，用于时间线校验；null / 未填 = 未标时间 */
+  storyDay?: number | null
+}
+
+export interface ForeshadowRow extends BaseRow {
+  plantChapter: number | null
+  content: string
+  planChapter: number | null
+  resolved: boolean
+}
+
+/* ---------------- M3 一致性校验 ---------------- */
+
+/**
+ * 金手指约束词典：一条 = 一个「能力词 + 禁区词」组合。
+ * 正文某段同时出现两者 → 疑似越界，交人确认。
+ */
+export interface ConstraintRow extends BaseRow {
+  label: string
+  abilityKeyword: string
+  forbidKeyword: string
+  note: string
+  enabled: boolean
+}
+
+/** 数值登记表：正文里出现这个名词 + 单位，数字对不上就报 */
+export interface NumericFactRow extends BaseRow {
+  name: string
+  value: number
+  unit: string
+  note: string
+}
+
+/** 已忽略的问题（按稳定 key 记录，换版本也不会重复报） */
+export interface DismissedRow {
+  id?: ID
+  projectId: ID
+  key: string
+  createdAt: number
+}
+
+/* ---------------- M4 选题验证 ---------------- */
+
+/** 题材信号：一次观测 = 一行，看最新那条 */
+export interface SignalRow extends BaseRow {
+  sampleDate: string
+  /** 分类榜前 50 里同题材本数（0–50） */
+  sameGenreInTop50: number
+  /** 前 50 名头部作品平均字数（万字） */
+  topAvgWords: number
+  /** 近 90 天新书榜里跑出来的同题材作品数 */
+  newInRank90d: number
+  note: string
+}
+
+/** 对标书 */
+export interface BenchmarkRow extends BaseRow {
+  title: string
+  author: string
+  /** 总字数（万字） */
+  words: number
+  /** 连载 / 完结 / 断更 */
+  status: string
+  favorites: number
+  /** 首订（估算） */
+  firstOrder: number
+  dailyWords: number
+  chapterWords: number
+  rating: number
+  tags: string[]
+  /** 一句话简介（人工压缩） */
+  blurb: string
+  /** 开篇桥段 */
+  opening: string
+  /** 简介与我的卖点撞车（人工勾选） */
+  pitchClash: boolean
+}
+
+/** 读者画像，一个项目一条 */
+export interface ReaderProfile {
+  projectId: ID
+  malePct: number
+  ageRange: string
+  scene: string
+  payHabit: string
+  pitfalls: string[]
+  note: string
+  updatedAt: number
+}
+
+/* ---------------- M5 产能与运营 ---------------- */
+
+/** 章级追读：一章一条，用来画曲线、找断崖 */
+export interface RetentionRow extends BaseRow {
+  chapterNo: number
+  /** 该章 24 小时追读人数 */
+  reads: number
+  note: string
+}
+
+/** 每日更新台账：一天一条，用来算真实产能 */
+export interface OpsDailyRow extends BaseRow {
+  date: string
+  /** 当日更新字数 */
+  words: number
+  /** 当日 24h 追读（整本书口径） */
+  reads: number
+  /** 当日新增收藏 */
+  favorites: number
+  /** 当日收入（元） */
+  income: number
+  note: string
+}
+
+/* ---------------- 回收站 ---------------- */
+
+/**
+ * 删章不硬删：整章快照搬到这里，原样可恢复。
+ * 主键自增，与章号无关——同一章反复删/恢复不会互相顶掉。
+ */
+export interface TrashRow {
+  id?: ID
+  projectId: ID
+  /** 删除时它在章节表里的章号，只用于展示「原第 n 章」 */
+  index: number
+  chapter: Omit<ChapterRow, 'id'>
+  deletedAt: number
+}
+
+/* ---------------- 人物关系（谱系图用） ---------------- */
+
+/**
+ * 一条关系 = 两个人 + 关系类型。无向边：存一次即可，画图时按无向处理。
+ * sinceChapter 记「第几章建立/揭开」，用于在谱系图上标时间锚点。
+ */
+export interface RelationRow extends BaseRow {
+  fromId: ID
+  toId: ID
+  type: string
+  sinceChapter: number | null
+  note: string
+}
+
+/* ---------------- M6 创作方向 ---------------- */
+
+/** 创作方向，一个项目一条：把「怎么写」定死，后面的设定/大纲/正文都受它约束 */
+export interface DirectionProfile {
+  projectId: ID
+  /** 叙事视角 */
+  pov: string
+  /** 结构 */
+  structure: string
+  /** 情绪基调 */
+  tone: string
+  /** 文风 */
+  style: string
+  /** 主线爽点 */
+  mainPleasure: string
+  /** 章末钩子偏好 */
+  mainHook: string
+  /** 定位：像什么 */
+  likeWhat: string
+  /** 定位：哪里不一样 */
+  different: string
+  /** 一句话定位，留空按公式自动拼 */
+  oneLine: string
+  /** 写作纪律，最多 3 条 */
+  discipline: string[]
+  note: string
+  updatedAt: number
+}

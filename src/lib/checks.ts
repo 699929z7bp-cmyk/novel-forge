@@ -1,0 +1,241 @@
+import type { ChapterRow, CharacterRow, ConstraintRow, NumericFactRow } from '../db/types'
+
+export type IssueType = 'setting' | 'alias' | 'timeline' | 'numeric'
+
+export interface Issue {
+  /** 稳定 key：用于「忽略」，同一问题不会反复冒出来 */
+  key: string
+  type: IssueType
+  level: 'red' | 'yellow'
+  title: string
+  detail: string
+  chapterIndex: number
+  chapterId: number
+  snippet: string
+  /** 命中词，用于高亮 */
+  hits: string[]
+}
+
+export interface CheckConfig {
+  /** 同一章出现几种称呼算混用 */
+  aliasForms: number
+}
+
+export const DEFAULT_CHECKS: CheckConfig = { aliasForms: 3 }
+
+export const TYPE_LABEL: Record<IssueType, string> = {
+  setting: '设定',
+  alias: '称谓',
+  timeline: '时间线',
+  numeric: '数值',
+}
+
+export const TYPE_DESC: Record<IssueType, string> = {
+  setting: '金手指约束：同一段里既出现了能力词，又出现了禁区条件 → 疑似越界，交人确认',
+  alias: '同一章里同一个人用了多种称呼 → 读者容易认错人',
+  timeline: '故事天数倒序 → 昨天刚入门，今天说入门三年',
+  numeric: '正文数字与设定表登记值不一致 → 十万大军下一章变一万',
+}
+
+/* ---------------- 工具 ---------------- */
+
+const splitParagraphs = (text: string) =>
+  text
+    .split(/\n+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+
+const alternatives = (kw: string) =>
+  kw
+    .split(/[|｜、，,\s]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+
+function hitKeyword(text: string, kw: string): string | null {
+  for (const a of alternatives(kw)) {
+    if (a && text.includes(a)) return a
+  }
+  return null
+}
+
+const CN_DIGITS: Record<string, number> = {
+  零: 0,
+  一: 1,
+  二: 2,
+  两: 2,
+  三: 3,
+  四: 4,
+  五: 5,
+  六: 6,
+  七: 7,
+  八: 8,
+  九: 9,
+}
+const CN_UNITS: Record<string, number> = { 十: 10, 百: 100, 千: 1000, 万: 10000 }
+
+/** 中文数字转数值，只覆盖小说里常见写法（七 / 十二 / 一百二十 / 十万） */
+export function cnToNumber(text: string): number | null {
+  let total = 0
+  let section = 0
+  let number = 0
+  for (const ch of text) {
+    if (ch in CN_DIGITS) {
+      number = CN_DIGITS[ch]
+    } else if (ch in CN_UNITS) {
+      const u = CN_UNITS[ch]
+      if (u === 10000) {
+        section = (section + number) * u
+        total += section
+        section = 0
+        number = 0
+      } else {
+        if (number === 0) number = 1
+        section += number * u
+        number = 0
+      }
+    } else {
+      return null
+    }
+  }
+  return total + section + number
+}
+
+/** 从一段文字里抽数字；给了单位就只认「数字 + 单位」 */
+function extractNumbers(text: string, unit: string): { raw: string; value: number }[] {
+  const out: { raw: string; value: number }[] = []
+  const re = /(\d+(?:\.\d+)?)|([零一二两三四五六七八九十百千万]+)/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(text))) {
+    if (unit) {
+      const rest = text.slice(m.index + m[0].length).trimStart()
+      if (!rest.startsWith(unit)) continue
+    }
+    const n = m[1] ? Number(m[1]) : cnToNumber(m[2])
+    if (n != null && !Number.isNaN(n)) out.push({ raw: m[1] ? m[0] : `${m[0]}${unit}`, value: n })
+  }
+  return out
+}
+
+/* ---------------- 主入口 ---------------- */
+
+export function runChecks(input: {
+  chapters: ChapterRow[]
+  characters: CharacterRow[]
+  constraints: ConstraintRow[]
+  numericFacts: NumericFactRow[]
+  config: CheckConfig
+}): Issue[] {
+  const { chapters, characters, constraints, numericFacts, config } = input
+  const sorted = [...chapters].sort((a, b) => a.index - b.index)
+  const issues: Issue[] = []
+
+  /* 1. 设定：金手指约束越界候选 */
+  for (const rule of constraints) {
+    if (!rule.enabled) continue
+    if (!rule.abilityKeyword.trim() || !rule.forbidKeyword.trim()) continue
+    for (const ch of sorted) {
+      splitParagraphs(ch.content).forEach((p, i) => {
+        const a = hitKeyword(p, rule.abilityKeyword)
+        const f = hitKeyword(p, rule.forbidKeyword)
+        if (!a || !f) return
+        issues.push({
+          key: `setting|${rule.id}|${ch.id}|${i}`,
+          type: 'setting',
+          level: 'yellow',
+          title: `第 ${ch.index} 章疑似越界：${rule.label || `${a} × ${f}`}`,
+          detail: rule.note || '同一段里同时出现了能力词与禁区条件。如果是故意写的例外，标已忽略即可。',
+          chapterIndex: ch.index,
+          chapterId: ch.id!,
+          snippet: p,
+          hits: [a, f],
+        })
+      })
+    }
+  }
+
+  /* 2. 称谓：同一章混用多种称呼 */
+  for (const c of characters) {
+    const raw = [c.name, ...c.aliases].map((s) => s.trim()).filter(Boolean)
+    // 「陈默」是「陈默师傅」的一部分时只算长的那一个
+    const forms = [...new Set(raw)].filter(
+      (f) => !raw.some((g) => g !== f && g.length > f.length && g.includes(f)),
+    )
+    if (forms.length < config.aliasForms) continue
+    for (const ch of sorted) {
+      const used = forms.filter((f) => ch.content.includes(f))
+      if (used.length < config.aliasForms) continue
+      issues.push({
+        key: `alias|${c.id}|${ch.id}`,
+        type: 'alias',
+        level: 'yellow',
+        title: `第 ${ch.index} 章「${c.name}」出现 ${used.length} 种称呼`,
+        detail: `本章用了：${used.join(' / ')}。同一章统一一种，避免读者以为是两个人。`,
+        chapterIndex: ch.index,
+        chapterId: ch.id!,
+        snippet: '',
+        hits: used,
+      })
+    }
+  }
+
+  /* 3. 时间线：故事天数倒序 */
+  let prev: ChapterRow | null = null
+  for (const ch of sorted) {
+    const day = ch.storyDay ?? null
+    if (day == null) continue
+    const prevDay = prev?.storyDay ?? null
+    if (prev && prevDay != null && day < prevDay) {
+      issues.push({
+        key: `timeline|${ch.id}`,
+        type: 'timeline',
+        level: 'red',
+        title: `第 ${ch.index} 章时间倒流：标第 ${day} 天，但第 ${prev.index} 章已是第 ${prevDay} 天`,
+        detail: '事件先后写反了。要么改章号，要么改故事天数，要么这是回忆章（回忆章请在细纲里标清楚）。',
+        chapterIndex: ch.index,
+        chapterId: ch.id!,
+        snippet: '',
+        hits: [],
+      })
+    }
+    prev = ch
+  }
+
+  /* 4. 数值：正文数字 vs 登记值 */
+  for (const fact of numericFacts) {
+    if (!fact.name.trim()) continue
+    for (const ch of sorted) {
+      const paras = splitParagraphs(ch.content)
+      const seen = new Set<number>()
+      paras.forEach((p, i) => {
+        let from = 0
+        for (;;) {
+          const at = p.indexOf(fact.name, from)
+          if (at < 0) break
+          from = at + fact.name.length
+          const win = p.slice(Math.max(0, at - 14), Math.min(p.length, at + fact.name.length + 14))
+          const found = extractNumbers(win, fact.unit)
+          if (!found.length || found.some((f) => f.value === fact.value)) continue
+          if (seen.has(i)) continue
+          seen.add(i)
+          issues.push({
+            key: `numeric|${fact.id}|${ch.id}|${i}`,
+            type: 'numeric',
+            level: 'yellow',
+            title: `第 ${ch.index} 章「${fact.name}」数值疑似冲突`,
+            detail: `登记值：${fact.value}${fact.unit}；正文出现：${found.map((f) => f.raw).join(' / ')}。`,
+            chapterIndex: ch.index,
+            chapterId: ch.id!,
+            snippet: win,
+            hits: [found[0].raw, fact.name],
+          })
+        }
+      })
+    }
+  }
+
+  const order: IssueType[] = ['timeline', 'setting', 'alias', 'numeric']
+  return issues.sort(
+    (a, b) =>
+      order.indexOf(a.type) - order.indexOf(b.type) || a.chapterIndex - b.chapterIndex,
+  )
+}

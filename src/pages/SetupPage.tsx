@@ -1,0 +1,284 @@
+import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '../db/db'
+import type { Project } from '../db/types'
+import { CHANNELS, GENRE_GROUPS, SUB_GENRES, TAG_POOL } from '../lib/options'
+import { useApp } from '../store/app'
+import { RequireProject } from '../components/RequireProject'
+import { TagInput } from '../components/TagInput'
+import { PageSkeleton, Badge, Btn, Field, Input, PageHeader, Section, Select, Textarea } from '../components/ui'
+
+function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
+  return (
+    <div className="flex items-start gap-2 text-[11px] leading-relaxed">
+      <span className={ok ? 'text-brand' : 'text-red-500'}>{ok ? '✓' : '✗'}</span>
+      <span className={ok ? 'text-ink-soft' : 'text-red-700'}>{children}</span>
+    </div>
+  )
+}
+
+function SetupInner() {
+  const id = useApp((s) => s.currentProjectId)!
+  const project = useLiveQuery(() => db.projects.get(id), [id])
+
+  const [draft, setDraft] = useState<Project | null>(null)
+  const dirty = useRef(false)
+  const pending = useRef<Partial<Project>>({})
+  const timer = useRef<number | undefined>(undefined)
+
+  useEffect(() => {
+    if (project && !dirty.current) setDraft(project)
+  }, [project])
+
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  const patch = (p: Partial<Project>) => {
+    setDraft((d) => (d ? { ...d, ...p } : d))
+    pending.current = { ...pending.current, ...p }
+    dirty.current = true
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(async () => {
+      const changes = { ...pending.current, updatedAt: Date.now() }
+      pending.current = {}
+      await db.projects.update(id, changes)
+      dirty.current = false
+    }, 350)
+  }
+
+  if (!draft) return <PageSkeleton main="h-64" rows={2} />
+
+  const subs = draft.subGenres
+  const tagsOk = draft.tags.length >= 3 && draft.tags.length <= 5
+  const subOk = subs.length >= 1 && subs.length <= 2
+  const channelDef = CHANNELS.find((c) => c.value === draft.channel)
+
+  const toggleSub = (s: string) => {
+    if (subs.includes(s)) patch({ subGenres: subs.filter((x) => x !== s) })
+    else if (subs.length < 2) patch({ subGenres: [...subs, s] })
+  }
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        step="①"
+        title="选题"
+        desc="软件在这里只做三件事：把选择结构化、卡住明显不成立的选择、把你自己的判断记下来。卖点、差异化这些不生成 —— 生成出来的几乎都是套路合集。"
+      />
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="space-y-5">
+          <Section title="题材（三层组合）" desc="大类定读者池，子类定竞争密度，标签定点击率。">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="大类（只选 1 个）" required>
+                <Select
+                  value={draft.genreGroup}
+                  onChange={(e) => patch({ genreGroup: e.target.value, subGenres: [] })}
+                >
+                  <option value="">请选择</option>
+                  {GENRE_GROUPS.map((g) => (
+                    <option key={g} value={g}>
+                      {g}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="频道（决定指标与节奏）" required>
+                <Select value={draft.channel} onChange={(e) => patch({ channel: e.target.value })}>
+                  <option value="">请选择</option>
+                  {CHANNELS.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.value}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+
+            <div className="mt-4">
+              <div className="mb-1.5 flex items-baseline justify-between">
+                <span className="text-xs font-medium text-ink-soft">
+                  子类（1–2 个）<span className="ml-1 text-[10px] font-normal">选三个以上说明没想清楚</span>
+                </span>
+                <span className="text-[10px] text-ink-soft/60">{subs.length} / 2</span>
+              </div>
+              {draft.genreGroup ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {(SUB_GENRES[draft.genreGroup] ?? []).map((s) => {
+                    const on = subs.includes(s)
+                    const disabled = !on && subs.length >= 2
+                    return (
+                      <button
+                        key={s}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => toggleSub(s)}
+                        className={`rounded-lg border px-2.5 py-1.5 text-[11px] transition ${
+                          on
+                            ? 'border-brand bg-brand/10 font-medium text-brand'
+                            : disabled
+                              ? 'cursor-not-allowed border-line/60 text-ink-soft/35'
+                              : 'border-line bg-surface text-ink-soft hover:border-ink-soft/40'
+                        }`}
+                      >
+                        {s}
+                      </button>
+                    )
+                  })}
+                </div>
+              ) : (
+                <p className="text-[11px] text-ink-soft/60">先选大类</p>
+              )}
+            </div>
+
+            <div className="mt-4">
+              <Field label="标签（3–5 个）" required>
+                <TagInput
+                  value={draft.tags}
+                  onChange={(tags) => patch({ tags })}
+                  suggestions={TAG_POOL}
+                  max={5}
+                  placeholder="回车添加，如：规则怪谈"
+                />
+              </Field>
+            </div>
+
+            <div className="mt-4">
+              <Field label="一句话题材描述" hint="不要求是卖点，只要能让别人一秒知道这是什么书。">
+                <Input
+                  value={draft.topicLine ?? ''}
+                  placeholder="一个只能看见未来 24 小时报修单的夜班物业……"
+                  onChange={(e) => patch({ topicLine: e.target.value })}
+                />
+              </Field>
+            </div>
+          </Section>
+
+          <Section
+            title="核心卖点一句话"
+            desc="公式：谁 + 什么困境 + 什么独特手段 + 什么情绪回报。这一句要能反推出 20 个具体冲突。"
+          >
+            <Textarea
+              rows={4}
+              value={draft.pitch}
+              placeholder="谁：被业主投诉到想辞职的夜班物业；困境：整栋楼变成怪谈；手段：一张只能看见未来 24 小时报修单的值班表；回报：从想跑路到把业主满意度做到 4.9。"
+              onChange={(e) => patch({ pitch: e.target.value })}
+            />
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              {[
+                { t: '设定卖点', d: '金手指本身新奇', e: '能看见他人寿元，在修仙界做寿命买卖' },
+                { t: '关系卖点', d: '人物搭配反常识', e: '退休杀手给仇人的女儿当保姆' },
+                { t: '情绪卖点', d: '情绪承诺明确', e: '被当提款机的长姐重生后先撕户口本' },
+              ].map((m) => (
+                <div key={m.t} className="rounded-lg border border-line bg-paper/60 p-3">
+                  <div className="text-[11px] font-medium">{m.t}</div>
+                  <div className="mt-0.5 text-[10px] text-ink-soft/70">{m.d}</div>
+                  <div className="mt-1.5 text-[10px] leading-relaxed text-ink-soft">「{m.e}」</div>
+                </div>
+              ))}
+            </div>
+            <ul className="mt-3 space-y-1 text-[11px] leading-relaxed text-ink-soft">
+              <li>· 三条验收线：陌生人听完会追问「然后呢」／这一句能反推 20 个以上冲突／能和榜单前 20 名指出一处不同。</li>
+              <li>· 这三条只能人来判。填完自己念一遍，软件不评分。</li>
+            </ul>
+          </Section>
+
+          <Section title="篇幅与更新（倒推产能）" desc="先把字数与节奏定死，再决定日更能不能撑住。">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="目标总字数">
+                <Input
+                  type="number"
+                  value={draft.targetWords || ''}
+                  onChange={(e) => patch({ targetWords: Number(e.target.value) || 0 })}
+                />
+              </Field>
+              <Field label="单章字数" hint={`当前频道建议：${draft.channel === '男频免费' ? '1800–2200' : draft.channel === '男频付费' ? '2500–3500' : '按频道习惯'}`}>
+                <Input
+                  type="number"
+                  value={draft.chapterWords || ''}
+                  onChange={(e) => patch({ chapterWords: Number(e.target.value) || 0 })}
+                />
+              </Field>
+              <Field label="日更字数">
+                <Input
+                  type="number"
+                  value={draft.dailyWords || ''}
+                  onChange={(e) => patch({ dailyWords: Number(e.target.value) || 0 })}
+                />
+              </Field>
+              <Field label="现有存稿字数">
+                <Input
+                  type="number"
+                  value={draft.stockWords || ''}
+                  onChange={(e) => patch({ stockWords: Number(e.target.value) || 0 })}
+                />
+              </Field>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-4 text-[11px] text-ink-soft">
+              <span>章节数约 {Math.ceil(draft.targetWords / Math.max(1, draft.chapterWords))} 章</span>
+              <span>
+                纯写需 {Math.ceil(draft.targetWords / Math.max(1, draft.dailyWords))} 天
+              </span>
+              <span>存稿可顶 {Math.floor(draft.stockWords / Math.max(1, draft.dailyWords))} 天</span>
+            </div>
+          </Section>
+        </div>
+
+        <div className="space-y-4 lg:sticky lg:top-4 lg:self-start">
+          <div className="rounded-xl border border-line bg-surface p-4">
+            <div className="text-xs font-semibold">选题体检</div>
+            <div className="mt-3 space-y-2">
+              <Check ok={!!draft.genreGroup}>大类已选（只选 1 个）</Check>
+              <Check ok={subOk}>子类 1–2 个（当前 {subs.length}）</Check>
+              <Check ok={tagsOk}>标签 3–5 个（当前 {draft.tags.length}）</Check>
+              <Check ok={!!draft.channel}>频道已选</Check>
+              <Check ok={draft.pitch.trim().length >= 20}>卖点写够一句话</Check>
+              <Check ok={draft.chapterWords > 0 && draft.dailyWords > 0}>单章字数 / 日更已填</Check>
+            </div>
+            <p className="mt-3 border-t border-line pt-3 text-[10px] leading-relaxed text-ink-soft/70">
+              这里只检查「有没有想清楚」，不检查「好不好」。第 2、3 项超限时输入控件会直接拦住。
+            </p>
+          </div>
+
+          {channelDef && (
+            <div className="rounded-xl border border-line bg-surface p-4">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold">频道硬约束</span>
+                <Badge tone="brand">{channelDef.value}</Badge>
+              </div>
+              <div className="mt-2 space-y-1.5 text-[11px] leading-relaxed">
+                <div className="text-ink-soft">
+                  核心指标：<span className="text-ink">{channelDef.metrics}</span>
+                </div>
+                <div className="text-ink-soft">
+                  硬约束：<span className="text-ink">{channelDef.constraint}</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-[11px] leading-relaxed text-amber-900">
+            <div className="font-semibold">失败点提醒</div>
+            <p className="mt-1.5">只写大类（「我写玄幻」）等于没有选题。子类最多 2 个，超过 100 万字必然写成四不像。</p>
+          </div>
+
+          <Btn
+            variant="ghost"
+            className="w-full"
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          >
+            回到顶部
+          </Btn>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function SetupPage() {
+  return (
+    <RequireProject>
+      <SetupInner />
+    </RequireProject>
+  )
+}

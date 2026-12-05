@@ -1,0 +1,91 @@
+import { useEffect, useState } from 'react'
+import type { ChapterRow, Project } from '../db/types'
+import { exportManuscript, pickChapters, type ExportFormat } from '../lib/export'
+
+const FORMATS: { key: ExportFormat; label: string; desc: string }[] = [
+  { key: 'txt', label: 'TXT 纯文本', desc: '最通用，任何地方都能打开' },
+  { key: 'md', label: 'Markdown', desc: '带标题层级，适合再加工' },
+  { key: 'docx', label: 'Word（.docx）', desc: '投稿、给编辑看' },
+  { key: 'epub', label: 'EPUB 电子书', desc: '手机阅读器、上架预览' },
+]
+
+/**
+ * 全书导出。只导出有正文的章节，空章跳过但章号不错位。
+ * 菜单用一层透明遮罩关，不监听 document 的 click（避免和行内编辑抢事件）。
+ */
+export function ExportMenu({ project, chapters }: { project: Project; chapters: ChapterRow[] }) {
+  const [open, setOpen] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const ready = pickChapters(chapters).length
+
+  useEffect(() => {
+    if (!msg) return
+    const t = window.setTimeout(() => setMsg(null), 5000)
+    return () => window.clearTimeout(t)
+  }, [msg])
+
+  const run = (fmt: ExportFormat) => {
+    setOpen(false)
+    try {
+      const file = exportManuscript(project, chapters, fmt)
+      setMsg({ ok: true, text: `已导出 ${file.name}` })
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message })
+    }
+  }
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="rounded-lg border border-line bg-surface px-2 py-1 text-[10px] text-ink-soft transition hover:border-ink-soft/40 hover:text-ink"
+      >
+        导出
+      </button>
+
+      {open && (
+        <>
+          <button
+            type="button"
+            aria-label="关闭菜单"
+            onClick={() => setOpen(false)}
+            className="fixed inset-0 z-20 cursor-default"
+            tabIndex={-1}
+          />
+          {/* 往右展开：侧栏只有 224px，right-0 会把菜单挤出屏幕左侧 */}
+          <div className="absolute left-0 top-full z-30 mt-1 w-60 rounded-xl border border-line bg-surface p-1.5 shadow-lg">
+            <div className="px-2 py-1.5 text-[10px] text-ink-soft">
+              {ready ? `导出 ${ready} 章有正文的章节` : '还没有正文，先写一章'}
+            </div>
+            {FORMATS.map((f) => (
+              <button
+                key={f.key}
+                type="button"
+                disabled={!ready}
+                onClick={() => run(f.key)}
+                className="block w-full rounded-lg px-2 py-1.5 text-left transition hover:bg-paper-deep disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <div className="text-[11px] font-medium">{f.label}</div>
+                <div className="mt-0.5 text-[10px] text-ink-soft">{f.desc}</div>
+              </button>
+            ))}
+            <div className="mt-1 border-t border-line px-2 pb-1 pt-1.5 text-[9px] leading-relaxed text-ink-soft/70">
+              空章不导出，章号保持原编号，不会把第 6 章写成第 5 章。
+            </div>
+          </div>
+        </>
+      )}
+
+      {msg && (
+        <div
+          className={`fixed bottom-5 right-6 z-40 w-64 rounded-lg px-3 py-2 text-[10px] leading-relaxed shadow-lg ${
+            msg.ok ? 'bg-ink text-paper' : 'bg-red-600 text-white'
+          }`}
+        >
+          {msg.text}
+        </div>
+      )}
+    </div>
+  )
+}

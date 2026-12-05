@@ -1,0 +1,60 @@
+name: 构建并发布到 GitHub Pages
+
+# 推 main 就把 dist/ 发到 Pages。
+# 为什么要 Pages：这是一个纯静态应用（IndexedDB 存数据、无后端），
+# 需要一个稳定域名 —— IndexedDB 按 origin 隔离，域名定下来就不该再换。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      # 构建脚本本身含 tsc --noEmit，类型不过就不会产出
+      - name: 构建
+        run: npm run build
+
+      - name: 检查产物（缺一个都别发）
+        run: |
+          test -f dist/index.html
+          test -f dist/manifest.json
+          test -f dist/sw.js
+          test -f dist/icon-192.png
+          test -f dist/icon-512.png
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,336 @@
+import type {
+  ButtonHTMLAttributes,
+  InputHTMLAttributes,
+  ReactNode,
+  SelectHTMLAttributes,
+  TextareaHTMLAttributes,
+} from 'react'
+
+const cls = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(' ')
+
+/* ---------- 表单控件 ---------- */
+
+const controlBase =
+  'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none transition placeholder:text-ink-soft/50 focus:border-brand focus:ring-2 focus:ring-brand/10 disabled:bg-paper-deep'
+
+export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+  return <input {...rest} className={cls(controlBase, className)} />
+}
+
+export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea {...rest} className={cls(controlBase, 'resize-y leading-relaxed', className)} />
+}
+
+export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <select {...rest} className={cls(controlBase, 'cursor-pointer', className)}>
+      {children}
+    </select>
+  )
+}
+
+export function Field({
+  label,
+  hint,
+  required,
+  children,
+  className,
+}: {
+  label: string
+  hint?: ReactNode
+  required?: boolean
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <label className={cls('block', className)}>
+      <span className="mb-1.5 flex items-baseline gap-1 text-xs font-medium text-ink-soft">
+        {label}
+        {required && <span className="text-red-500">*</span>}
+      </span>
+      {children}
+      {hint && <span className="mt-1 block text-[11px] leading-relaxed text-ink-soft/80">{hint}</span>}
+    </label>
+  )
+}
+
+/* ---------- 按钮 ---------- */
+
+type Variant = 'primary' | 'outline' | 'ghost' | 'danger'
+
+const variants: Record<Variant, string> = {
+  primary: 'bg-brand text-surface hover:bg-brand-deep shadow-sm',
+  outline: 'border border-line bg-surface text-ink hover:border-ink-soft/40 hover:bg-paper',
+  ghost: 'text-ink-soft hover:bg-paper-deep hover:text-ink',
+  danger: 'text-red-600 hover:bg-red-50',
+}
+
+export function Btn({
+  variant = 'outline',
+  className,
+  children,
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+  return (
+    <button
+      {...rest}
+      className={cls(
+        'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40',
+        variants[variant],
+        className,
+      )}
+    >
+      {children}
+    </button>
+  )
+}
+
+/* ---------- 容器 ---------- */
+
+/** 卡片：全站统一的承载单元（白底、圆角、极轻阴影，纸感） */
+export function Card({
+  title,
+  desc,
+  actions,
+  children,
+  className,
+  bodyClassName,
+  accent,
+  interactive,
+}: {
+  title?: ReactNode
+  desc?: ReactNode
+  actions?: ReactNode
+  children: ReactNode
+  className?: string
+  bodyClassName?: string
+  /** 标题左侧的小色条，用来区分模块类别 */
+  accent?: 'brand' | 'warn' | 'neutral'
+  /** 整卡可点时才传：hover 微微抬起，给「这张卡能进去」的暗示 */
+  interactive?: boolean
+}) {
+  const bar = { brand: 'bg-brand', warn: 'bg-amber-500', neutral: 'bg-ink-soft/30' }[accent ?? 'brand']
+  return (
+    <section
+      className={cls(
+        'rounded-2xl border border-line/80 bg-surface shadow-[0_1px_2px_rgba(31,29,26,0.04),0_10px_28px_-20px_rgba(31,29,26,0.25)] transition',
+        interactive &&
+          'cursor-pointer hover:-translate-y-0.5 hover:border-line hover:shadow-[0_2px_4px_rgba(31,29,26,0.05),0_16px_36px_-22px_rgba(31,29,26,0.35)]',
+        className,
+      )}
+    >
+      {(title || actions) && (
+        <header className="flex items-start justify-between gap-4 px-5 pb-2.5 pt-4">
+          <div className="min-w-0">
+            <h2 className="flex items-center gap-2 text-[13px] font-semibold text-ink">
+              {title && <span className={cls('h-3 w-[3px] shrink-0 rounded-full', bar)} />}
+              {title}
+            </h2>
+            {desc && <p className="mt-1 max-w-3xl text-[11px] leading-relaxed text-ink-soft">{desc}</p>}
+          </div>
+          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+        </header>
+      )}
+      <div className={cls('px-5 pb-5', title ? 'pt-1' : 'pt-5', bodyClassName)}>{children}</div>
+    </section>
+  )
+}
+
+/** 兼容旧调用：原来的 Section 现在就是卡片 */
+export function Section({
+  title,
+  desc,
+  actions,
+  children,
+  className,
+}: {
+  title: ReactNode
+  desc?: ReactNode
+  actions?: ReactNode
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <Card title={title} desc={desc} actions={actions} className={className}>
+      {children}
+    </Card>
+  )
+}
+
+/** 页面标题：阶段号 + 一句话说清这一页干什么，右侧放该页的主操作 */
+export function PageHeader({
+  step,
+  title,
+  desc,
+  actions,
+}: {
+  step?: string
+  title: string
+  desc?: ReactNode
+  actions?: ReactNode
+}) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="min-w-0">
+        <div className="flex items-center gap-2">
+          {step && (
+            <span className="grid h-5 min-w-5 place-items-center rounded-md bg-brand/10 px-1 text-[10px] font-semibold text-brand">
+              {step}
+            </span>
+          )}
+          <h1 className="text-[19px] font-semibold tracking-tight text-ink">{title}</h1>
+        </div>
+        {desc && <p className="mt-1.5 max-w-3xl text-[11px] leading-relaxed text-ink-soft">{desc}</p>}
+      </div>
+      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+    </div>
+  )
+}
+
+/** 统计卡：一个数 + 一句口径说明，数字用衬线，安静一点 */
+export function StatCard({
+  label,
+  value,
+  unit,
+  hint,
+  tone = 'brand',
+}: {
+  label: string
+  value: ReactNode
+  unit?: string
+  hint?: ReactNode
+  tone?: 'brand' | 'warn' | 'danger' | 'neutral'
+}) {
+  const dot = {
+    brand: 'bg-brand',
+    warn: 'bg-amber-500',
+    danger: 'bg-red-500',
+    neutral: 'bg-ink-soft/40',
+  }[tone]
+  return (
+    <div className="rounded-2xl border border-line/80 bg-surface px-4 py-3.5 shadow-[0_1px_2px_rgba(31,29,26,0.04)]">
+      <div className="flex items-center gap-1.5 text-[11px] text-ink-soft">
+        <span className={cls('h-1.5 w-1.5 rounded-full', dot)} />
+        {label}
+      </div>
+      <div className="mt-1.5 flex items-baseline gap-1">
+        <span className="font-serif text-[26px] leading-none tracking-tight text-ink">{value}</span>
+        {unit && <span className="text-[11px] text-ink-soft">{unit}</span>}
+      </div>
+      {hint && <div className="mt-1.5 text-[10px] leading-relaxed text-ink-soft/80">{hint}</div>}
+    </div>
+  )
+}
+
+/** 环形进度：总览页那个 52.9% */
+export function ProgressRing({
+  pct,
+  size = 96,
+  stroke = 9,
+  children,
+}: {
+  pct: number
+  size?: number
+  stroke?: number
+  children?: ReactNode
+}) {
+  const safe = Math.max(0, Math.min(100, Math.round(pct * 10) / 10))
+  const r = (size - stroke) / 2
+  const c = 2 * Math.PI * r
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="ring-grow -rotate-90" style={{ ['--ring-c' as string]: c }}>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--color-line)" strokeWidth={stroke} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke="var(--color-brand)"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - safe / 100)}
+        />
+      </svg>
+      <div className="absolute inset-0 grid place-items-center">
+        {children ?? <span className="font-serif text-base text-ink">{safe}%</span>}
+      </div>
+    </div>
+  )
+}
+
+export function Badge({
+  children,
+  tone = 'neutral',
+}: {
+  children: ReactNode
+  tone?: 'neutral' | 'brand' | 'warn' | 'danger' | 'muted'
+}) {
+  const tones = {
+    neutral: 'bg-paper-deep text-ink-soft',
+    brand: 'bg-brand/10 text-brand',
+    warn: 'bg-amber-100 text-amber-800',
+    danger: 'bg-red-100 text-red-700',
+    muted: 'bg-transparent text-ink-soft/60 ring-1 ring-inset ring-line',
+  }
+  return (
+    <span
+      className={cls(
+        'inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium',
+        tones[tone],
+      )}
+    >
+      {children}
+    </span>
+  )
+}
+
+export function EmptyHint({ children }: { children: ReactNode }) {
+  return (
+    <div className="rounded-lg border border-dashed border-line px-4 py-8 text-center text-xs leading-relaxed text-ink-soft">
+      {children}
+    </div>
+  )
+}
+
+/* ---------- 加载态 ---------- */
+
+export function Skeleton({ className }: { className?: string }) {
+  return <div className={cls('animate-pulse rounded-lg bg-paper-deep', className)} />
+}
+
+/**
+ * 页面骨架：形状照着真页面搭（页头 → 统计卡 → 主卡 → 行），
+ * 数据到位时只是「填进去」，不会先塌成一块灰再弹开。
+ */
+export function PageSkeleton({
+  stats = 0,
+  rows = 0,
+  main = 'h-56',
+}: {
+  stats?: number
+  rows?: number
+  main?: string
+}) {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-live="polite">
+      <div className="space-y-2">
+        <Skeleton className="h-3 w-20" />
+        <Skeleton className="h-5 w-52" />
+        <Skeleton className="h-3 w-full max-w-xl" />
+      </div>
+      {stats > 0 && (
+        <div className={cls('grid gap-3', stats >= 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-2 lg:grid-cols-3')}>
+          {Array.from({ length: stats }).map((_, i) => (
+            <Skeleton key={i} className="h-[86px] rounded-2xl" />
+          ))}
+        </div>
+      )}
+      <Skeleton className={cls('rounded-2xl', main)} />
+      {Array.from({ length: rows }).map((_, i) => (
+        <Skeleton key={i} className="h-12 rounded-xl" />
+      ))}
+    </div>
+  )
+}
