@@ -163,6 +163,7 @@ export function Layout() {
   const currentProjectId = useApp((s) => s.currentProjectId)
   const setCurrentProject = useApp((s) => s.setCurrentProject)
   const setLastExport = useApp((s) => s.setLastExport)
+  const lastExportAt = useApp((s) => s.lastExportAt)
   const aiOn = useApp((s) => s.ai.enabled && !!s.ai.apiKey && !!s.ai.model)
   const navigate = useNavigate()
   const location = useLocation()
@@ -183,6 +184,15 @@ export function Layout() {
   const projects = useLiveQuery(() => db.projects.orderBy('updatedAt').reverse().toArray(), [])
   const chapterCount = useLiveQuery(() => db.chapters.count(), [], 0)
   const current = projects?.find((p) => p.id === currentProjectId)
+
+  /**
+   * 备份到期提醒：数据只在这台浏览器里，超过 7 天没导出就该说话了。
+   * 项目库页自己有一条详细黄条（带「现在导出」），这里只在别的页补一条顶栏提示，
+   * 免得同一页出现两次同样的话。
+   */
+  const backupDays = lastExportAt ? Math.floor((Date.now() - lastExportAt) / 86400000) : null
+  const backupDue = !!projects?.length && (backupDays === null || backupDays >= 7)
+  const showTopBackup = backupDue && location.pathname !== '/projects'
 
   /** 侧栏那排小圆点：这一步到底有没有东西，别让人靠记忆猜 */
   const stage = useLiveQuery(async () => {
@@ -307,6 +317,26 @@ export function Layout() {
           </div>
           <div className="flex shrink-0 items-center gap-2 text-[11px] text-ink-soft/60">
             {current && <span className="hidden sm:inline">目标 {current.targetWords.toLocaleString()} 字</span>}
+            {showTopBackup && (
+              <>
+                <button
+                  onClick={() => void onExport()}
+                  className="rounded-lg border border-amber-300 bg-amber-50/70 px-1.5 py-1 text-[10px] leading-none text-amber-800 transition hover:bg-amber-50 sm:hidden"
+                  title={backupDays === null ? '还没导出过备份' : `上次导出是 ${backupDays} 天前`}
+                  aria-label="备份到期，点击导出"
+                >
+                  ⚠
+                </button>
+                <button
+                  onClick={() => void onExport()}
+                  className="hidden items-center gap-1 rounded-lg border border-amber-300 bg-amber-50/70 px-2 py-1 text-[10px] leading-none text-amber-800 transition hover:bg-amber-50 sm:inline-flex"
+                  title="数据只在这台浏览器里，导出 JSON 才有第二份；点一下直接导"
+                >
+                  <span aria-hidden>⚠</span>
+                  <span>{backupDays === null ? '还没备份' : `${backupDays} 天未备份`}</span>
+                </button>
+              </>
+            )}
             <button
               onClick={() => {
                 const next = theme === 'dark' ? 'light' : 'dark'
