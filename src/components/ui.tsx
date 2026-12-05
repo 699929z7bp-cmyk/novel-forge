@@ -57,25 +57,51 @@ export function Field({
 /* ---------- 按钮 ---------- */
 
 type Variant = 'primary' | 'outline' | 'ghost' | 'danger'
+type Size = 'xs' | 'sm' | 'md'
+
+/**
+ * 尺寸用固定高度而不是 py：高度一致，排在一行才不会一高一低。
+ * xs 专给表格行内、徽标旁的小操作；md 是默认档。
+ */
+const sizes: Record<Size, string> = {
+  xs: 'h-6 gap-1 rounded-md px-1.5 text-[11px]',
+  sm: 'h-7 gap-1 rounded-md px-2 text-[11px]',
+  md: 'h-8 gap-1.5 rounded-lg px-3 text-xs',
+}
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-brand text-surface hover:bg-brand-deep shadow-sm',
-  outline: 'border border-line bg-surface text-ink hover:border-ink-soft/40 hover:bg-paper',
-  ghost: 'text-ink-soft hover:bg-paper-deep hover:text-ink',
-  danger: 'text-red-600 hover:bg-red-50',
+  primary: 'bg-brand text-surface shadow-sm hover:bg-brand-deep active:bg-brand-deep',
+  outline: 'border border-line bg-surface text-ink hover:border-ink-soft/50 hover:bg-paper active:bg-paper-deep',
+  ghost: 'text-ink-soft hover:bg-paper-deep hover:text-ink active:bg-line/60',
+  // 危险操作要一眼看出是红的，但不能比主操作更抢：浅红底 + 红描边
+  danger: 'border border-red-200 bg-red-50 text-red-700 hover:border-red-300 hover:bg-red-100 active:bg-red-200/70',
 }
 
 export function Btn({
   variant = 'outline',
+  size = 'md',
+  icon,
   className,
   children,
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: Variant
+  size?: Size
+  /** 仅图标：左右内边距拉平，变成一个方块 */
+  icon?: boolean
+}) {
   return (
     <button
       {...rest}
       className={cls(
-        'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40',
+        // after 是给自己扩的点击热区：视觉不变，手指按得中
+        'relative inline-flex shrink-0 items-center justify-center whitespace-nowrap font-medium',
+        'after:absolute after:-inset-1 after:content-[""]',
+        'transition-[color,background-color,border-color,box-shadow,transform] duration-150',
+        'active:translate-y-px disabled:pointer-events-none disabled:opacity-40',
+        sizes[size],
+        icon && 'px-0',
+        icon && (size === 'md' ? 'w-8' : size === 'sm' ? 'w-7' : 'w-6'),
         variants[variant],
         className,
       )}
@@ -113,7 +139,7 @@ export function Card({
   return (
     <section
       className={cls(
-        'rounded-2xl border border-line/80 bg-surface shadow-[var(--shadow-card)] transition',
+        'rounded-2xl border border-line/80 bg-surface shadow-[var(--shadow-card)] transition-[transform,box-shadow,border-color] duration-200',
         interactive &&
           'cursor-pointer hover:-translate-y-0.5 hover:border-line hover:shadow-[var(--shadow-card-hover)]',
         className,

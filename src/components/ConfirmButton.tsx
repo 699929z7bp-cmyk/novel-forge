@@ -55,7 +55,7 @@ export function ConfirmButton({
       }}
       className={
         confirmClassName ||
-        'rounded border border-red-300 bg-red-50 px-1.5 py-0.5 text-[10px] font-medium text-red-700 hover:bg-red-100'
+        'rounded-md border border-red-300 bg-red-50 px-1.5 py-0.5 text-[10px] font-medium text-red-700 hover:bg-red-100'
       }
     >
       {confirmText}

@@ -21,7 +21,7 @@ function Highlight({ text, hits }: { text: string; hits: string[] }) {
     <>
       {parts.map((seg, i) =>
         real.includes(seg) ? (
-          <mark key={i} className="rounded bg-amber-200/70 px-0.5 text-ink">
+          <mark key={i} className="rounded-md bg-amber-200/70 px-0.5 text-ink">
             {seg}
           </mark>
         ) : (
@@ -112,19 +112,19 @@ function IssueCard({
           </div>
           <p className="mt-1 text-[11px] leading-relaxed text-ink-soft">{issue.detail}</p>
           {issue.snippet && (
-            <p className="mt-1.5 rounded border border-line/70 bg-surface/70 px-2 py-1.5 text-[11px] leading-relaxed text-ink-soft">
+            <p className="mt-1.5 rounded-md border border-line/70 bg-surface/70 px-2 py-1.5 text-[11px] leading-relaxed text-ink-soft">
               …<Highlight text={issue.snippet} hits={issue.hits} />…
             </p>
           )}
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
           {onGo && (
-            <button onClick={onGo} className="rounded px-1.5 py-0.5 text-[10px] text-ink-soft hover:bg-surface hover:text-ink">
+            <button onClick={onGo} className="inline-flex h-6 items-center rounded-md px-1.5 text-[10px] text-ink-soft transition hover:bg-surface hover:text-ink">
               去第 {issue.chapterIndex} 章 →
             </button>
           )}
           {onIgnore && (
-            <button onClick={onIgnore} className="rounded px-1.5 py-0.5 text-[10px] text-ink-soft/60 hover:bg-surface hover:text-ink">
+            <button onClick={onIgnore} className="inline-flex h-6 items-center rounded-md px-1.5 text-[10px] text-ink-soft/60 transition hover:bg-surface hover:text-ink">
               忽略
             </button>
           )}

@@ -337,7 +337,7 @@ export function Layout() {
           <div className="flex min-w-0 items-center gap-2">
             <button
               onClick={() => setNavOpen(true)}
-              className="rounded-lg px-1.5 py-1 text-base leading-none text-ink-soft hover:bg-paper-deep min-[880px]:hidden"
+              className="inline-flex h-7 items-center justify-center rounded-md px-1.5 text-base leading-none text-ink-soft hover:bg-paper-deep active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 min-[880px]:hidden"
               aria-label="打开导航"
             >
               ☰
@@ -352,14 +352,14 @@ export function Layout() {
           <div className="flex shrink-0 items-center gap-2 text-[11px] text-ink-soft/60">
             <button
               onClick={() => setPaletteOpen(true)}
-              className="flex items-center gap-1 rounded-lg px-1.5 py-1 leading-none text-ink-soft/60 transition hover:bg-paper-deep hover:text-ink"
+              className="inline-flex h-7 items-center justify-center gap-1 rounded-md px-1.5 leading-none text-ink-soft/60 transition-[color,background-color] hover:bg-paper-deep hover:text-ink active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
               title="跳转页面 / 章节 / 项目（Ctrl 或 ⌘ + K）"
               aria-label="打开跳转面板"
             >
               <span aria-hidden className="text-[13px]">
                 ⌕
               </span>
-              <kbd className="hidden rounded border border-line px-1 py-0.5 text-[10px] leading-none text-ink-soft/65 min-[880px]:inline">
+              <kbd className="hidden rounded-md border border-line px-1 py-0.5 text-[10px] leading-none text-ink-soft/65 min-[880px]:inline">
                 Ctrl K
               </kbd>
             </button>
@@ -368,7 +368,7 @@ export function Layout() {
               <>
                 <button
                   onClick={() => void onExport()}
-                  className="rounded-lg border border-amber-300 bg-amber-50/70 px-1.5 py-1 text-[10px] leading-none text-amber-800 transition hover:bg-amber-50 sm:hidden"
+                  className="inline-flex h-7 items-center justify-center rounded-md border border-amber-300 bg-amber-50/70 px-1.5 text-[10px] leading-none text-amber-800 transition-[background-color,border-color] hover:bg-amber-50 active:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 sm:hidden"
                   title={backupDays === null ? '还没导出过备份' : `上次导出是 ${backupDays} 天前`}
                   aria-label="备份到期，点击导出"
                 >
@@ -376,7 +376,7 @@ export function Layout() {
                 </button>
                 <button
                   onClick={() => void onExport()}
-                  className="hidden items-center gap-1 rounded-lg border border-amber-300 bg-amber-50/70 px-2 py-1 text-[10px] leading-none text-amber-800 transition hover:bg-amber-50 sm:inline-flex"
+                  className="hidden h-7 items-center justify-center gap-1 rounded-md border border-amber-300 bg-amber-50/70 px-2 text-[10px] leading-none text-amber-800 transition-[background-color,border-color] hover:bg-amber-50 active:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 sm:inline-flex"
                   title="数据只在这台浏览器里，导出 JSON 才有第二份；点一下直接导"
                 >
                   <span aria-hidden>⚠</span>
@@ -391,7 +391,7 @@ export function Layout() {
                 applyTheme(next)
                 saveTheme(next)
               }}
-              className="rounded-lg px-1.5 py-1 text-sm leading-none text-ink-soft hover:bg-paper-deep"
+              className="inline-flex h-7 items-center justify-center rounded-md px-1.5 text-sm leading-none text-ink-soft hover:bg-paper-deep active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
               aria-label={theme === 'dark' ? '切到浅色' : '切到深色'}
               title={theme === 'dark' ? '切到浅色' : '切到深色'}
             >
@@ -455,7 +455,7 @@ export function Layout() {
             <div className="text-sm font-semibold">导入会覆盖当前库</div>
             <p className="mt-1 text-[11px] leading-relaxed text-ink-soft">
               这一步是「清空后再灌」，不是合并。为防手滑，点导入时会先把当前库自动下载成一份
-              <code className="mx-1 rounded bg-paper-deep px-1">novel-forge-before-import-*.json</code>
+              <code className="mx-1 rounded-md bg-paper-deep px-1">novel-forge-before-import-*.json</code>
               ，出事了能从它恢复。
             </p>
 

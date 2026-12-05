@@ -367,7 +367,7 @@ function OverviewInner() {
               return (
                 <li key={type} className="flex items-center gap-2 text-[11.5px]">
                   <span
-                    className={`grid h-4 w-4 shrink-0 place-items-center rounded ${
+                    className={`grid h-4 w-4 shrink-0 place-items-center rounded-md ${
                       n ? 'bg-amber-100 text-amber-700' : 'bg-brand/10 text-brand'
                     } text-[10px]`}
                   >

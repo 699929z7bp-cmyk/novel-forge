@@ -79,7 +79,7 @@ select {
 button:focus-visible,
 a:focus-visible,
 [role='button']:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--color-brand) 45%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--color-brand) 60%, transparent);
   outline-offset: 2px;
 }
 
@@ -278,3 +278,11 @@ input[type='range']::-moz-range-thumb {
   border: 2px solid var(--color-surface);
   cursor: pointer;
 }
+
+/* 数字等宽：表格里的字数、百分比、章号对齐后不会随内容左右跳 */
+table,
+input[type='range'] + span,
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+

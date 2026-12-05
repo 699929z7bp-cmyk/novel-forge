@@ -14,7 +14,7 @@ import { HOOK_TYPES, PLEASURE_TYPES } from '../lib/options'
 import { countWords, computeAlarms } from '../lib/rules'
 import { TRASH_DAYS, daysLeft, listTrash, purgeTrash, restoreChapter, trashChapter } from '../lib/trash'
 
-const cell = 'w-full rounded border border-transparent bg-transparent px-1.5 py-1 text-[11px] outline-none transition hover:border-line focus:border-brand focus:bg-surface'
+const cell = 'w-full rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[11px] outline-none transition hover:border-line focus:border-brand focus:bg-surface'
 const th = 'whitespace-nowrap px-2 py-2 text-left text-[10px] font-medium text-ink-soft'
 // 表头单元格：黏住顶部且底色不透明，否则行内容会从字底下穿过去
 const ths = `${th} sticky top-0 z-20 bg-paper`
@@ -229,7 +229,7 @@ function ChapterPlanInner() {
                     {action && (
                       <button
                         onClick={() => navigate(action.to)}
-                        className="shrink-0 rounded px-1.5 py-1 text-[10px] text-ink-soft hover:bg-surface hover:text-ink"
+                        className="inline-flex h-6 shrink-0 items-center rounded-md px-2 text-[11px] text-ink-soft transition hover:bg-surface hover:text-ink"
                       >
                         {action.label} →
                       </button>
@@ -314,7 +314,7 @@ function ChapterPlanInner() {
                         onConfirm={() => purgeTrash(t.id!)}
                         confirmText="彻底删除"
                         title="彻底删除这一章（不可恢复）"
-                        className="rounded px-1.5 py-0.5 text-[10px] text-ink-soft/65 hover:text-red-600"
+                        className="rounded-md px-1.5 py-0.5 text-[10px] text-ink-soft/65 hover:text-red-600"
                       />
                     </div>
                   </div>
@@ -464,8 +464,8 @@ function ChapterPlanInner() {
                           title={`删除第 ${row.index} 章（进回收站，7 天内可恢复）`}
                           onConfirm={() => trashChapter(row.id!)}
                           confirmText="移至回收站"
-                          confirmClassName="whitespace-nowrap rounded border border-red-300 bg-red-50 px-1 py-0.5 text-[10px] text-red-700 hover:bg-red-100"
-                          className="rounded px-1 text-[11px] text-ink-soft/65 opacity-0 transition hover:text-red-600 group-hover:opacity-100"
+                          confirmClassName="inline-flex h-6 items-center whitespace-nowrap rounded-md border border-red-300 bg-red-50 px-2 text-[10px] text-red-700 hover:bg-red-100"
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[11px] text-ink-soft/65 transition hover:bg-red-50 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
                         />
                       </td>
                     </tr>

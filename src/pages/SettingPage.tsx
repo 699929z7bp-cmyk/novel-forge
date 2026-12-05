@@ -353,7 +353,7 @@ function SettingInner() {
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3">
             <p className="max-w-2xl text-[11px] leading-relaxed text-ink-soft">
               一条 = 能力词 + 禁区词。正文某一段里同时出现两者，就报「疑似越界」交你确认 ——
-              软件不做语义判断，只做命中。词之间用 <code className="rounded bg-paper-deep px-1">|</code>{' '}
+              软件不做语义判断，只做命中。词之间用 <code className="rounded-md bg-paper-deep px-1">|</code>{' '}
               分隔可以写多个。
             </p>
             <Btn

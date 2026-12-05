@@ -23,7 +23,7 @@ const TABS = [
 type TabKey = (typeof TABS)[number]['key']
 
 const cell =
-  'w-full rounded border border-transparent bg-transparent px-1.5 py-1 text-[11px] outline-none transition hover:border-line focus:border-brand focus:bg-surface'
+  'w-full rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[11px] outline-none transition hover:border-line focus:border-brand focus:bg-surface'
 const th = 'whitespace-nowrap px-2 py-2 text-left text-[10px] font-medium text-ink-soft'
 
 const parseTags = (s: string) =>
@@ -267,7 +267,7 @@ function VerifyInner() {
                       <Badge tone={k.tone}>{k.label}</Badge>
                       <button
                         onClick={() => db.signals.delete(s.id!)}
-                        className="rounded px-1.5 py-1 text-[11px] text-ink-soft/65 hover:bg-red-50 hover:text-red-600"
+                        className="inline-flex h-6 items-center rounded-md px-1.5 text-[11px] text-ink-soft/65 hover:bg-red-50 hover:text-red-600"
                       >
                         ×
                       </button>
@@ -753,7 +753,7 @@ function FragmentRow({
           <ConfirmButton
             title={`删除《${b.title || '未命名'}》`}
             onConfirm={() => db.benchmarks.delete(b.id!)}
-            className="rounded px-1 text-[11px] text-ink-soft/65 hover:text-red-600"
+            className="inline-flex h-6 items-center rounded-md px-1.5 text-[11px] text-ink-soft/65 transition hover:bg-red-50 hover:text-red-600"
           />
         </td>
       </tr>

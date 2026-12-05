@@ -146,22 +146,23 @@ function Editor({
               </span>
             </div>
             <div className="flex shrink-0 gap-2">
-              <button
+              <Btn
+                size="sm"
+                variant="danger"
                 onClick={() => {
                   void forceSave(latest.current).then(() => setConflict(null))
                 }}
-                className="rounded-lg border border-red-300 bg-surface px-2 py-1 font-medium text-red-700 hover:bg-red-100"
               >
                 保留我的，覆盖对方
-              </button>
-              <button
+              </Btn>
+              <Btn
+                size="sm"
                 onClick={() => {
                   void forceSave(conflict.theirs).then(() => setConflict(null))
                 }}
-                className="rounded-lg border border-line bg-surface px-2 py-1 text-ink-soft hover:text-ink"
               >
                 用对方的覆盖我
-              </button>
+              </Btn>
             </div>
           </div>
         </div>
@@ -181,15 +182,17 @@ function Editor({
             >
               用这份
             </button>
-            <button
+            <Btn
+              size="sm"
+              variant="ghost"
+              className="text-amber-800/70 hover:text-amber-900"
               onClick={() => {
                 clearRescue(chapter.id!)
                 setRescue(null)
               }}
-              className="rounded-lg px-2 py-1 text-amber-800/70 hover:text-amber-900"
             >
               丢弃
-            </button>
+            </Btn>
           </span>
         </div>
       )}
@@ -198,7 +201,7 @@ function Editor({
         <div className="flex min-w-0 items-center gap-2">
           <span className="shrink-0 text-[11px] text-ink-soft/60">第 {chapter.index} 章</span>
           <input
-            className="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-sm font-semibold outline-none hover:border-line focus:border-brand focus:bg-surface"
+            className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1 py-0.5 text-sm font-semibold outline-none hover:border-line focus:border-brand focus:bg-surface"
             defaultValue={chapter.title}
             placeholder="章节标题"
             onBlur={(e) => e.target.value !== chapter.title && db.chapters.update(chapter.id!, { title: e.target.value })}
@@ -208,12 +211,9 @@ function Editor({
           <button onClick={() => db.chapters.update(chapter.id!, { status: chapter.status === 'done' ? 'draft' : 'done' })}>
             {chapter.status === 'done' ? <Badge tone="brand">定稿</Badge> : <Badge>草稿</Badge>}
           </button>
-          <button
-            onClick={flush}
-            className="rounded-lg border border-line px-2.5 py-1 text-[11px] text-ink-soft transition hover:border-ink-soft/40 hover:text-ink"
-          >
+          <Btn size="sm" onClick={flush}>
             立即保存
-          </button>
+          </Btn>
         </div>
       </div>
 
@@ -230,24 +230,28 @@ function Editor({
 
       <div className="flex items-center gap-2 border-t border-line bg-surface px-3 py-2.5 sm:gap-4 sm:px-5">
         <div className="flex shrink-0 items-center gap-1">
-          <button
-            onClick={onPrev}
-            disabled={!hasPrev}
-            title="上一章"
+          <Btn
+            size="sm"
+            icon
             aria-label="上一章"
-            className="rounded-lg border border-line px-2 py-1 text-[12px] leading-none text-ink-soft transition hover:border-ink-soft/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-25"
+            title="上一章"
+            disabled={!hasPrev}
+            onClick={onPrev}
+            className="text-[12px] leading-none disabled:opacity-25"
           >
             ‹
-          </button>
-          <button
-            onClick={onNext}
-            disabled={!hasNext}
-            title="下一章"
+          </Btn>
+          <Btn
+            size="sm"
+            icon
             aria-label="下一章"
-            className="rounded-lg border border-line px-2 py-1 text-[12px] leading-none text-ink-soft transition hover:border-ink-soft/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-25"
+            title="下一章"
+            disabled={!hasNext}
+            onClick={onNext}
+            className="text-[12px] leading-none disabled:opacity-25"
           >
             ›
-          </button>
+          </Btn>
         </div>
 
         <div className="min-w-0 flex-1">

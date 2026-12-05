@@ -39,7 +39,7 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="rounded-lg border border-line bg-surface px-2 py-1 text-[10px] text-ink-soft transition hover:border-ink-soft/40 hover:text-ink"
+        className="inline-flex h-7 items-center justify-center rounded-md border border-line bg-surface px-2 text-[11px] text-ink-soft transition hover:border-ink-soft/50 hover:text-ink"
       >
         导出
       </button>
