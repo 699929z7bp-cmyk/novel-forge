@@ -48,6 +48,18 @@ gh run watch -R 699929z7bp-cmyk/novel-forge           # 盯着这一次
 
 连续推两次会取消前一次（`concurrency: pages`），属正常，最后一次为准。
 
+### 上线后验收（2026-12-05 实跑）
+
+部署成功后按下面这几条在线上真机走了一遍，结论都过了：
+
+- **十二个路由逐页打开**：`/overview` `/projects` `/setup` `/verify` `/direction` `/setting` `/outline` `/chapters` `/manuscript` `/ops` `/revision` `/ai`，无白屏、无 ErrorBoundary、`main` 内容均非空；控制台零 error/warning。
+- **子路径没漏**：`manifest.json` 解析到 `/novel-forge/manifest.json`，`navigator.serviceWorker.controller` 非空（SW 已接管），说明 `base` 与 PWA 路径在 `github.io/<repo>/` 下是对的。
+- **导出实测**：线上下载的 DOCX 3 987 B，`[Content_Types].xml`、`_rels/.rels`、`word/document.xml`、`word/styles.xml`、`word/_rels/document.xml.rels` 五个部件齐全，书名/章标题/正文都在；再用同一份真实备份数据在本地跑导出层，产出文件与线上下载的 **SHA256 完全相同**（`88F62E3F…8909BF`）——线上导出的就是源码导出的。
+- **EPUB 合规**：`mimetype` 是第一个条目且 `stored`（20 B，内容 `application/epub+zip`），`META-INF/container.xml`、`OEBPS/content.opf`、`nav.xhtml`、`cover.xhtml`、`ch001.xhtml` 齐全，正文落在 `ch001.xhtml`。
+- **数据一致性**：迁移后线上与本机 20 张表计数逐表相同，项目/章节/人物/世界观的内容摘要逐字节相同。
+
+一次小插曲值得记着：连续点第二个导出时 Chrome 会拦「下载多个文件」，`已导出` 提示照常出现但文件不落盘。这是浏览器的一次性授权，点「允许」即可，与代码无关（见上面的已知限制）。
+
 ### 从本机搬到线上（只做一次）
 
 `localhost:5273` 和 `699929z7bp-cmyk.github.io` 是两个不同的 origin，**页面上互不相通**，本地库不会自动过去。
