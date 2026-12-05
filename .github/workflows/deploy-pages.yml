@@ -35,6 +35,11 @@ jobs:
       - name: 构建
         run: npm run build
 
+      # sw.js 的字节不变，浏览器就不认为有新版本，页面也就不会提示刷新。
+      # 把本次提交写进去，让每次部署都成为一次真正的 SW 更新。
+      - name: 给 sw.js 打构建标记
+        run: echo "// build $GITHUB_SHA" >> dist/sw.js
+
       - name: 检查产物（缺一个都别发）
         run: |
           test -f dist/index.html

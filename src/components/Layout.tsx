@@ -146,6 +146,9 @@ function SidebarContent({
         <div className="text-[10px] leading-relaxed text-ink-soft/70">
           数据存在本机浏览器（IndexedDB），不上传。换机器先点「备份」导出 JSON。
         </div>
+        <div className="text-[9px] leading-none text-ink-soft/45" title={`构建时间 ${__BUILD_TIME__}`}>
+          v0.1 · {__BUILD_ID__}
+        </div>
         <div className="flex gap-1.5">
           <Btn variant="outline" className="flex-1 px-1 py-1.5 text-[10px]" onClick={onExport} title="把全库导出成 JSON 备份文件">
             备份
@@ -173,6 +176,34 @@ export function Layout() {
   useEffect(() => {
     applyTheme(theme)
   }, [theme])
+
+  /**
+   * 新版本就绪提示：部署后 sw.js 一变，新 Service Worker 立刻接管（skipWaiting + claim），
+   * 但页面里跑的还是旧 JS —— 不提醒的话，人可能对着旧逻辑写一整晚。
+   * 只提示、不自动刷新：正在打字时被刷一下比旧版本更讨厌。
+   */
+  const [updateReady, setUpdateReady] = useState(false)
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return
+    // 首次安装也会触发 controllerchange，进来时没有 controller 说明是第一次，跳过它
+    let first = !navigator.serviceWorker.controller
+    const onCtrl = () => {
+      if (first) {
+        first = false
+        return
+      }
+      setUpdateReady(true)
+    }
+    navigator.serviceWorker.addEventListener('controllerchange', onCtrl)
+    // GitHub Pages 上 sw.js 会被浏览器缓存约 10 分钟，光等导航不一定及时发现新版本
+    const timer = window.setInterval(() => {
+      void navigator.serviceWorker.getRegistration().then((r) => r?.update())
+    }, 30 * 60 * 1000)
+    return () => {
+      navigator.serviceWorker.removeEventListener('controllerchange', onCtrl)
+      window.clearInterval(timer)
+    }
+  }, [])
   const [pendingImport, setPendingImport] = useState<{
     payload: BackupPayload
     stats: BackupStats
@@ -437,6 +468,25 @@ export function Layout() {
               </Btn>
             </div>
           </div>
+        </div>
+      )}
+
+      {updateReady && (
+        <div className="fixed right-3 top-14 z-50 flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-[11px] shadow-lg">
+          <span className="text-ink-soft">有新版本了，这页还是旧的</span>
+          <button
+            onClick={() => window.location.reload()}
+            className="rounded-md bg-brand px-2 py-1 text-[10px] font-medium text-white"
+          >
+            刷新
+          </button>
+          <button
+            onClick={() => setUpdateReady(false)}
+            className="text-ink-soft/50 hover:text-ink-soft"
+            aria-label="先不刷新"
+          >
+            ×
+          </button>
         </div>
       )}
 
