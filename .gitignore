@@ -1,0 +1,13 @@
+node_modules
+dist
+.tmp-export
+*.local
+*.log
+.DS_Store
+Thumbs.db
+
+# 验收截图：体积大、和源码无关，不进仓库
+docs/*.png
+
+# 内部对照文档（含墨稿产品细节），不放进公开仓库
+docs/墨稿对照-可搬清单.md
