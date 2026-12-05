@@ -24,7 +24,19 @@ interface Conflict {
  * 所以每次落盘前都先看库里那行的 updatedAt 还是不是自己上次写的那一版：
  * 变了 = 别人动过，停下来让人选，绝不静默覆盖。
  */
-function Editor({ chapter }: { chapter: ChapterRow }) {
+function Editor({
+  chapter,
+  hasPrev,
+  hasNext,
+  onPrev,
+  onNext,
+}: {
+  chapter: ChapterRow
+  hasPrev: boolean
+  hasNext: boolean
+  onPrev: () => void
+  onNext: () => void
+}) {
   const [text, setText] = useState(chapter.content)
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const [conflict, setConflict] = useState<Conflict | null>(null)
@@ -116,6 +128,9 @@ function Editor({ chapter }: { chapter: ChapterRow }) {
   }
 
   const words = countWords(text)
+  /** 「这次坐下来写了多少」：进这一章时的字数为基线，切章由 key 重置。不算到全书，也不落库 */
+  const [baseline] = useState(() => countWords(chapter.content))
+  const sessionDelta = words - baseline
   const pct = chapter.wordTarget ? Math.min(100, (words / chapter.wordTarget) * 100) : 0
 
   return (
@@ -213,8 +228,29 @@ function Editor({ chapter }: { chapter: ChapterRow }) {
         />
       </div>
 
-      <div className="flex items-center gap-4 border-t border-line bg-surface px-5 py-2.5">
-        <div className="flex-1">
+      <div className="flex items-center gap-2 border-t border-line bg-surface px-3 py-2.5 sm:gap-4 sm:px-5">
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            onClick={onPrev}
+            disabled={!hasPrev}
+            title="上一章"
+            aria-label="上一章"
+            className="rounded-lg border border-line px-2 py-1 text-[12px] leading-none text-ink-soft transition hover:border-ink-soft/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-25"
+          >
+            ‹
+          </button>
+          <button
+            onClick={onNext}
+            disabled={!hasNext}
+            title="下一章"
+            aria-label="下一章"
+            className="rounded-lg border border-line px-2 py-1 text-[12px] leading-none text-ink-soft transition hover:border-ink-soft/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-25"
+          >
+            ›
+          </button>
+        </div>
+
+        <div className="min-w-0 flex-1">
           <div className="h-1 overflow-hidden rounded-full bg-paper-deep">
             <div
               className={`h-full rounded-full ${pct > 100 ? 'bg-red-400' : 'bg-brand/70'}`}
@@ -222,13 +258,18 @@ function Editor({ chapter }: { chapter: ChapterRow }) {
             />
           </div>
         </div>
+
         <div className="shrink-0 text-[11px] text-ink-soft">
           {words.toLocaleString()} / {chapter.wordTarget.toLocaleString()} 字
           <span className={`ml-2 ${pct > 100 ? 'text-red-600' : 'text-ink-soft/60'}`}>
             {chapter.wordTarget ? `${Math.round(pct)}%` : ''}
           </span>
+          {sessionDelta > 0 && (
+            <span className="ml-2 hidden text-brand/70 sm:inline">本轮 +{sessionDelta.toLocaleString()}</span>
+          )}
         </div>
-        <div className="w-16 shrink-0 text-right text-[10px] text-ink-soft/60">
+
+        <div className="hidden w-16 shrink-0 text-right text-[10px] text-ink-soft/60 sm:block">
           {savedAt ? new Date(savedAt).toLocaleTimeString('zh-CN', { hour12: false }) : '未改动'}
         </div>
       </div>
@@ -281,6 +322,10 @@ function ManuscriptInner() {
   }
 
   const active = sorted.find((c) => c.id === activeId) ?? sorted[0]
+  const activeIdx = sorted.findIndex((c) => c.id === active.id)
+  const prev = activeIdx > 0 ? sorted[activeIdx - 1] : null
+  const next = activeIdx >= 0 && activeIdx < sorted.length - 1 ? sorted[activeIdx + 1] : null
+  const goto = (c: typeof prev) => c && setActiveId(c.id!)
   const total = sorted.reduce((s, c) => s + countWords(c.content), 0)
 
   // 窄屏：不摆双栏（双栏在 390px 上正文只剩 6 字一行），换成「章节选择器 + 满宽正文」
@@ -302,7 +347,14 @@ function ManuscriptInner() {
           {project && <ExportMenu project={project} chapters={sorted} />}
         </div>
         <div className="flex min-h-0 flex-1 flex-col bg-surface">
-          <Editor key={active.id} chapter={active} />
+          <Editor
+            key={active.id}
+            chapter={active}
+            hasPrev={!!prev}
+            hasNext={!!next}
+            onPrev={() => goto(prev)}
+            onNext={() => goto(next)}
+          />
         </div>
       </div>
     )
@@ -345,7 +397,14 @@ function ManuscriptInner() {
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col bg-surface">
-        <Editor key={active.id} chapter={active} />
+        <Editor
+          key={active.id}
+          chapter={active}
+          hasPrev={!!prev}
+          hasNext={!!next}
+          onPrev={() => goto(prev)}
+          onNext={() => goto(next)}
+        />
       </div>
     </div>
   )

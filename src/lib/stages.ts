@@ -1,0 +1,22 @@
+/**
+ * 九个阶段的单一真源。
+ * 侧栏、命令面板都从这里读 —— 以前只在 Layout 里写一份，加一个入口就得改两处，容易漂。
+ */
+export const STAGES = [
+  { to: '/setup', n: '①', label: '选题' },
+  { to: '/verify', n: '②', label: '验证' },
+  { to: '/direction', n: '③', label: '方向' },
+  { to: '/setting', n: '④', label: '设定' },
+  { to: '/outline', n: '⑤', label: '大纲' },
+  { to: '/chapters', n: '⑥', label: '细纲' },
+  { to: '/manuscript', n: '⑦', label: '正文' },
+  { to: '/ops', n: '⑧', label: '运营' },
+  { to: '/revision', n: '⑨', label: '修订' },
+]
+
+/** 不在九阶段里、但打开频率不低的入口 */
+export const SHORTCUTS = [
+  { to: '/overview', n: '◧', label: '总览' },
+  { to: '/projects', n: '▤', label: '项目库' },
+  { to: '/ai', n: 'AI', label: 'AI 辅助' },
+]

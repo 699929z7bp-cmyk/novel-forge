@@ -6,19 +6,9 @@ import { applyBackup, exportBackup, readBackupFile, statsOf, type BackupPayload,
 import { countWords } from '../lib/rules'
 import { applyTheme, readTheme, saveTheme, type Theme } from '../lib/theme'
 import { useApp } from '../store/app'
+import { STAGES } from '../lib/stages'
+import { CommandPalette } from './CommandPalette'
 import { Btn } from './ui'
-
-const STAGES = [
-  { to: '/setup', n: '①', label: '选题' },
-  { to: '/verify', n: '②', label: '验证' },
-  { to: '/direction', n: '③', label: '方向' },
-  { to: '/setting', n: '④', label: '设定' },
-  { to: '/outline', n: '⑤', label: '大纲' },
-  { to: '/chapters', n: '⑥', label: '细纲' },
-  { to: '/manuscript', n: '⑦', label: '正文' },
-  { to: '/ops', n: '⑧', label: '运营' },
-  { to: '/revision', n: '⑨', label: '修订' },
-]
 
 /** 侧栏按「这件事在什么阶段」分组，比九个数排成一条更像工作流 */
 const GROUPS: { label: string; items: string[] }[] = [
@@ -172,6 +162,7 @@ export function Layout() {
   const location = useLocation()
   const [toast, setToast] = useState<string | null>(null)
   const [navOpen, setNavOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
   const [theme, setTheme] = useState<Theme>(() => readTheme())
   useEffect(() => {
     applyTheme(theme)
@@ -274,6 +265,18 @@ export function Layout() {
     return () => window.removeEventListener('keydown', onKey)
   }, [navOpen])
 
+  /** Ctrl/⌘ + K：拦截浏览器自己的「聚焦地址栏」，换成跳转面板 */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setPaletteOpen((o) => !o)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   const onExport = () => {
     exportBackup()
       .then(() => {
@@ -347,6 +350,19 @@ export function Layout() {
             )}
           </div>
           <div className="flex shrink-0 items-center gap-2 text-[11px] text-ink-soft/60">
+            <button
+              onClick={() => setPaletteOpen(true)}
+              className="flex items-center gap-1 rounded-lg px-1.5 py-1 leading-none text-ink-soft/60 transition hover:bg-paper-deep hover:text-ink"
+              title="跳转页面 / 章节 / 项目（Ctrl 或 ⌘ + K）"
+              aria-label="打开跳转面板"
+            >
+              <span aria-hidden className="text-[13px]">
+                ⌕
+              </span>
+              <kbd className="hidden rounded border border-line px-1 py-0.5 text-[9px] leading-none text-ink-soft/45 min-[880px]:inline">
+                Ctrl K
+              </kbd>
+            </button>
             {current && <span className="hidden sm:inline">目标 {current.targetWords.toLocaleString()} 字</span>}
             {showTopBackup && (
               <>
@@ -489,6 +505,8 @@ export function Layout() {
           </button>
         </div>
       )}
+
+      {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
 
       {toast && (
         <div className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-ink px-4 py-2 text-xs text-surface shadow-lg min-[880px]:bottom-5">
