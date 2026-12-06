@@ -5,36 +5,176 @@ import { db, now } from '../db/db'
 import { seedDemo } from '../db/seed'
 import { exportBackup } from '../lib/backup'
 import { useApp } from '../store/app'
-import { Badge, Btn, Field, Input, PageHeader } from '../components/ui'
+import { Badge, Btn, Field, Input, PageHeader, Select } from '../components/ui'
 import { countWords } from '../lib/rules'
 import { deleteProject } from '../lib/projects'
-import type { Project } from '../db/types'
+import { directionProgress } from '../lib/direction'
+import { projectStage } from '../lib/pipeline'
+import { toast } from '../lib/toast'
+import type { ChapterRow, Project } from '../db/types'
+
+/** 每本书左边那条色带：同一本书在列表里换位置也能一眼认出来 */
+const STRIP = ['#0f6b62', '#b4791f', '#3f6b9c', '#8a5a86', '#a8562f']
+const stripOf = (key: string | number) => {
+  const s = String(key)
+  let h = 0
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 9973
+  return STRIP[h % STRIP.length]
+}
+
+function agoOf(t?: number | null): string {
+  if (!t) return '还没动笔'
+  const m = Math.floor((Date.now() - t) / 60000)
+  if (m < 1) return '刚刚'
+  if (m < 60) return `${m} 分钟前`
+  const h = Math.floor(m / 60)
+  if (h < 24) return `${h} 小时前`
+  const d = Math.floor(h / 24)
+  if (d < 30) return `${d} 天前`
+  return new Date(t).toLocaleDateString('zh-CN')
+}
+
+type SortKey = 'updated' | 'words' | 'progress' | 'created'
+
+interface PStat {
+  words: number
+  done: number
+  total: number
+  lastWrite: number
+  lastEdit: number
+  volumes: number
+  settingFilled: number
+  dirDone: number
+  dirTotal: number
+  opsDays: number
+}
+
+const blank = (): PStat => ({
+  words: 0,
+  done: 0,
+  total: 0,
+  lastWrite: 0,
+  lastEdit: 0,
+  volumes: 0,
+  settingFilled: 0,
+  dirDone: 0,
+  dirTotal: 10,
+  opsDays: 0,
+})
 
 export function ProjectsPage() {
   const navigate = useNavigate()
   const [confirmId, setConfirmId] = useState<number | null>(null)
+  const currentProjectId = useApp((s) => s.currentProjectId)
   const setCurrentProject = useApp((s) => s.setCurrentProject)
   const lastExportAt = useApp((s) => s.lastExportAt)
   const setLastExport = useApp((s) => s.setLastExport)
   const [creating, setCreating] = useState(false)
   const [title, setTitle] = useState('')
+  const [targetWords, setTargetWords] = useState(600000)
+  const [dailyWords, setDailyWords] = useState(6000)
   const [busy, setBusy] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [q, setQ] = useState('')
+  const [sort, setSort] = useState<SortKey>('updated')
+  const [editId, setEditId] = useState<number | null>(null)
+  const [form, setForm] = useState({ title: '', targetWords: 0, dailyWords: 0 })
 
   const projects = useLiveQuery(() => db.projects.orderBy('updatedAt').reverse().toArray(), [])
   const chapters = useLiveQuery(() => db.chapters.toArray(), [])
+  const extras = useLiveQuery(async () => {
+    const [dims, tls, fingers, chars, powers, terms, cons, nums, vols, dirs, ops] = await Promise.all([
+      db.worldDims.toArray(),
+      db.timeline.toArray(),
+      db.goldenFingers.toArray(),
+      db.characters.toArray(),
+      db.powerSystems.toArray(),
+      db.terms.toArray(),
+      db.constraints.toArray(),
+      db.numericFacts.toArray(),
+      db.volumes.toArray(),
+      db.direction.toArray(),
+      db.opsDaily.toArray(),
+    ])
+    return { dims, tls, fingers, chars, powers, terms, cons, nums, vols, dirs, ops }
+  }, [])
 
-  const stats = useMemo(() => {
-    const map = new Map<number, { words: number; done: number; total: number }>()
+  /** 一次算清每本书的进度、各阶段判断要用的计数，卡片里不再各算各的 */
+  const view = useMemo(() => {
+    const map = new Map<number, PStat>()
+    const touch = (pid: number) => {
+      let s = map.get(pid)
+      if (!s) {
+        s = blank()
+        map.set(pid, s)
+      }
+      return s
+    }
+    const byProject = new Map<number, ChapterRow[]>()
+
     for (const c of chapters ?? []) {
-      const s = map.get(c.projectId) ?? { words: 0, done: 0, total: 0 }
+      const s = touch(c.projectId)
       s.words += countWords(c.content)
       s.total += 1
       if (c.status === 'done') s.done += 1
-      map.set(c.projectId, s)
+      if (c.writtenAt && c.writtenAt > s.lastWrite) s.lastWrite = c.writtenAt
+      if (c.updatedAt > s.lastEdit) s.lastEdit = c.updatedAt
+      const arr = byProject.get(c.projectId)
+      if (arr) arr.push(c)
+      else byProject.set(c.projectId, [c])
     }
-    return map
-  }, [chapters])
+    if (extras) {
+      for (const v of extras.vols) touch(v.projectId).volumes += 1
+      for (const d of extras.dims) touch(d.projectId).settingFilled += 1
+      for (const x of extras.tls) touch(x.projectId).settingFilled += 1
+      for (const x of extras.fingers) touch(x.projectId).settingFilled += 1
+      for (const x of extras.chars) touch(x.projectId).settingFilled += 1
+      for (const x of extras.terms) touch(x.projectId).settingFilled += 1
+      for (const x of extras.cons) touch(x.projectId).settingFilled += 1
+      for (const x of extras.nums) touch(x.projectId).settingFilled += 1
+      for (const x of extras.powers) {
+        // 力量体系只算「有层级」，空壳不算填了
+        if ((x.tiers?.length ?? 0) > 0) touch(x.projectId).settingFilled += 1
+      }
+      for (const d of extras.dirs) {
+        const p = directionProgress(d)
+        const s = touch(d.projectId)
+        s.dirDone = p.done
+        s.dirTotal = p.total
+      }
+      for (const o of extras.ops) touch(o.projectId).opsDays += 1
+    }
+    return { map, byProject }
+  }, [chapters, extras])
+
+  const totalWords = useMemo(
+    () => (projects ?? []).reduce((n, p) => n + (view.map.get(p.id!)?.words ?? 0), 0),
+    [projects, view],
+  )
+  const totalDone = useMemo(
+    () => (projects ?? []).reduce((n, p) => n + (view.map.get(p.id!)?.done ?? 0), 0),
+    [projects, view],
+  )
+
+  const list = useMemo(() => {
+    const kw = q.trim().toLowerCase()
+    const rows = (projects ?? []).filter((p) => {
+      if (!kw) return true
+      const hay = [p.title, p.pitch, p.topicLine ?? '', p.genreGroup, ...p.tags, ...p.subGenres].join(' ').toLowerCase()
+      return hay.includes(kw)
+    })
+    const st = (p: Project) => view.map.get(p.id!) ?? blank()
+    return [...rows].sort((a, b) => {
+      if (sort === 'words') return st(b).words - st(a).words
+      if (sort === 'progress') {
+        const ra = a.targetWords ? st(a).words / a.targetWords : 0
+        const rb = b.targetWords ? st(b).words / b.targetWords : 0
+        return rb - ra
+      }
+      if (sort === 'created') return b.createdAt - a.createdAt
+      return b.updatedAt - a.updatedAt
+    })
+  }, [projects, q, sort, view])
 
   const create = async () => {
     const name = title.trim() || '未命名作品'
@@ -46,9 +186,9 @@ export function ProjectsPage() {
       tags: [],
       pitch: '',
       channel: '',
-      targetWords: 1000000,
+      targetWords: Math.max(10000, Math.round(targetWords) || 600000),
       chapterWords: 2000,
-      dailyWords: 6000,
+      dailyWords: Math.max(0, Math.round(dailyWords) || 6000),
       stockWords: 0,
       startDate: new Date().toISOString().slice(0, 10),
       createdAt: t,
@@ -74,8 +214,7 @@ export function ProjectsPage() {
 
   const backupAge = useMemo(() => {
     if (!lastExportAt) return null
-    const days = Math.floor((Date.now() - lastExportAt) / 86400000)
-    return days
+    return Math.floor((Date.now() - lastExportAt) / 86400000)
   }, [lastExportAt])
 
   const doExport = async () => {
@@ -83,10 +222,34 @@ export function ProjectsPage() {
     try {
       await exportBackup()
       setLastExport(Date.now())
+      toast('备份已导出')
     } finally {
       setExporting(false)
     }
   }
+
+  const openEdit = (p: Project) => {
+    setEditId(p.id!)
+    setForm({ title: p.title, targetWords: p.targetWords, dailyWords: p.dailyWords })
+  }
+
+  const saveEdit = async (p: Project) => {
+    await db.projects.update(p.id!, {
+      title: form.title.trim() || p.title,
+      targetWords: Math.max(10000, Math.round(form.targetWords) || p.targetWords),
+      dailyWords: Math.max(0, Math.round(form.dailyWords)),
+      updatedAt: now(),
+    })
+    setEditId(null)
+    toast('已保存')
+  }
+
+  const go = (p: Project, to: string) => {
+    setCurrentProject(p.id!)
+    navigate(to)
+  }
+
+  const hasProjects = !!projects?.length
 
   return (
     <div className="space-y-4">
@@ -95,6 +258,11 @@ export function ProjectsPage() {
         desc="一个项目 = 一本书。所有设定、大纲、细纲、正文都挂在项目下，互不串味。"
         actions={
           <>
+            {!hasProjects && (
+              <Btn variant="ghost" onClick={() => window.dispatchEvent(new Event('nf:import'))}>
+                导入备份
+              </Btn>
+            )}
             <Btn onClick={seed} disabled={busy}>
               {busy ? '载入中…' : '载入示例数据'}
             </Btn>
@@ -105,11 +273,28 @@ export function ProjectsPage() {
         }
       />
 
+      {hasProjects && (
+        <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 rounded-xl border border-line bg-surface px-4 py-3">
+          <div className="text-xs text-ink-soft">
+            <span className="text-base font-semibold text-ink">{projects.length}</span> 本
+          </div>
+          <div className="text-xs text-ink-soft">
+            <span className="text-base font-semibold text-ink tabular-nums">{totalWords.toLocaleString()}</span> 字
+          </div>
+          <div className="text-xs text-ink-soft">
+            <span className="text-base font-semibold text-ink tabular-nums">{totalDone}</span> 章定稿
+          </div>
+          <div className="text-xs text-ink-soft">
+            上次导出 <span className="text-ink">{backupAge === null ? '还没导出过' : backupAge === 0 ? '今天' : `${backupAge} 天前`}</span>
+          </div>
+        </div>
+      )}
+
       {!!projects?.length && (backupAge === null || backupAge >= 7) && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3">
           <div className="text-[11px] leading-relaxed text-amber-900">
             <span className="font-semibold">
-              {backupAge === null ? '还没导出过备份。' : `上次导出是 ${backupAge} 天前。`}
+              {backupAge === null ? '还没导出过备份。' : backupAge === 0 ? '上次导出是今天。' : `上次导出是 ${backupAge} 天前。`}
             </span>{' '}
             清浏览器数据、换电脑、无痕窗口都会让这里的内容消失，导出成 JSON 才搬得走。
           </div>
@@ -121,15 +306,33 @@ export function ProjectsPage() {
 
       {creating && (
         <div className="rounded-xl border border-line bg-surface p-5">
-          <Field label="书名（可先随便写，后面在⑧运营里再定）" required>
-            <Input
-              autoFocus
-              value={title}
-              placeholder="例如：我在规则怪谈里当物业"
-              onChange={(e) => setTitle(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && create()}
-            />
-          </Field>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label="书名（可先随便写，后面在①选题再定）" required>
+              <Input
+                autoFocus
+                value={title}
+                placeholder="例如：我在规则怪谈里当物业"
+                onChange={(e) => setTitle(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && create()}
+              />
+            </Field>
+            <Field label="目标字数" hint="决定进度条和「按字数约几章」">
+              <Input
+                type="number"
+                step={10000}
+                value={targetWords}
+                onChange={(e) => setTargetWords(Number(e.target.value))}
+              />
+            </Field>
+            <Field label="每天写多少字" hint="只用于产能测算，随时能改">
+              <Input
+                type="number"
+                step={500}
+                value={dailyWords}
+                onChange={(e) => setDailyWords(Number(e.target.value))}
+              />
+            </Field>
+          </div>
           <div className="mt-4 flex justify-end gap-2">
             <Btn variant="ghost" onClick={() => setCreating(false)}>
               取消
@@ -141,19 +344,22 @@ export function ProjectsPage() {
         </div>
       )}
 
-      {!projects?.length ? (
+      {!hasProjects ? (
         <div className="rounded-xl border border-line bg-surface p-6">
           <div className="text-sm font-semibold">还没有项目</div>
           <ol className="mt-3 space-y-2 text-xs leading-relaxed text-ink-soft">
             <li>1. 点右上角「+ 新建项目」，书名先随便写，后面在 ① 选题再定。</li>
             <li>2. 不确定每一步该填什么，就点「载入示例数据」看一遍完整的一本书，看完直接删掉。</li>
-            <li>3. 以前导出过 JSON？点左下角「恢复」把旧数据搬回来（会覆盖当前空库，导入前自动备份一份）。</li>
+            <li>3. 以前导出过 JSON？点「导入备份」，读完会先算清有多少本多少字，确认了才写入。</li>
           </ol>
           <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
             <Btn variant="primary" onClick={() => setCreating(true)}>
               + 新建第一本
             </Btn>
-            <Btn variant="outline" onClick={seed} disabled={busy}>
+            <Btn variant="outline" onClick={() => window.dispatchEvent(new Event('nf:import'))}>
+              导入备份
+            </Btn>
+            <Btn variant="ghost" onClick={seed} disabled={busy}>
               载入示例数据
             </Btn>
           </div>
@@ -162,75 +368,196 @@ export function ProjectsPage() {
           </p>
         </div>
       ) : (
-        <div className="grid gap-3 md:grid-cols-2">
-          {projects.map((p) => {
-            const s = stats.get(p.id!)
-            const pct = p.targetWords ? Math.min(100, ((s?.words ?? 0) / p.targetWords) * 100) : 0
-            return (
-              <div key={p.id} className="group rounded-xl border border-line bg-surface p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 className="truncate text-sm font-semibold">{p.title}</h3>
-
-                  </div>
-                  <div className="flex shrink-0 gap-1">
-                    <Btn
-                      variant={confirmId === p.id ? 'danger' : 'ghost'}
-                      className="w-[4.25rem] px-1.5 py-1"
-                      onClick={async () => {
-                        // 不弹原生 confirm：它会冻结整个渲染进程，键盘和自动化都点不到
-                        if (confirmId !== p.id) {
-                          setConfirmId(p.id!)
-                          return
-                        }
-                        setConfirmId(null)
-                        await deleteProject(p.id!)
-                        if (useApp.getState().currentProjectId === p.id) setCurrentProject(null)
-                      }}
-                    >
-                      {confirmId === p.id ? '确认删除' : '删除'}
-                    </Btn>
-                    <Btn
-                      variant="primary"
-                      onClick={() => {
-                        setCurrentProject(p.id!)
-                        navigate('/setup')
-                      }}
-                    >
-                      进入
-                    </Btn>
-                  </div>
-                </div>
-
-                <div className="mt-2 flex flex-wrap items-center gap-1">
-                  {p.genreGroup ? <Badge tone="brand">{p.genreGroup}</Badge> : <Badge tone="danger">未选题</Badge>}
-                  {p.subGenres.map((x) => (
-                    <Badge key={x}>{x}</Badge>
-                  ))}
-                  {p.channel && <Badge>{p.channel}</Badge>}
-                </div>
-
-                <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-ink-soft">
-                  {p.pitch || '卖点还没写。到①选题把它压成一句话。'}
-                </p>
-
-                <div className="mt-4 space-y-1.5">
-                  <div className="h-1 overflow-hidden rounded-full bg-line">
-                    <div className="bar-grow h-full min-w-[2px] rounded-full bg-brand" style={{ width: `${pct}%` }} />
-                  </div>
-                  <div className="flex justify-between text-[10px] text-ink-soft/85">
-                    <span>
-                      {(s?.words ?? 0).toLocaleString()} / {p.targetWords.toLocaleString()} 字
-                    </span>
-                    <span>
-                      细纲 {s?.total ?? 0} 章 · 定稿 {s?.done ?? 0} 章
-                    </span>
-                  </div>
-                </div>
+        <>
+          {projects.length > 1 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="搜书名、标签、卖点"
+                className="w-full max-w-[240px] text-xs"
+              />
+              {/* 原生 select 被 controlBase 的 w-full 拉着走，只能外面套一层定宽 */}
+              <div className="w-[128px] shrink-0">
+                <Select
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value as SortKey)}
+                  className="text-xs"
+                >
+                  <option value="updated">最近改动</option>
+                  <option value="words">字数最多</option>
+                  <option value="progress">进度最靠前</option>
+                  <option value="created">最近开书</option>
+                </Select>
               </div>
-            )
-          })}
-        </div>
+              <span className="text-[10px] text-ink-soft/85">
+                {q.trim() ? `匹配 ${list.length} 本` : `共 ${list.length} 本`}
+              </span>
+              {q.trim() && (
+                <button
+                  onClick={() => setQ('')}
+                  className="text-[10px] text-ink-soft underline decoration-line underline-offset-2 hover:text-ink"
+                >
+                  清掉搜索
+                </button>
+              )}
+            </div>
+          )}
+
+          {list.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-line px-4 py-10 text-center text-xs text-ink-soft">
+              没有匹配「{q.trim()}」的书。
+            </div>
+          ) : (
+            <div className="grid gap-3 md:grid-cols-2">
+              {list.map((p) => {
+                const s = view.map.get(p.id!) ?? blank()
+                const chs = view.byProject.get(p.id!) ?? []
+                const stage = projectStage({
+                  project: p,
+                  chapters: chs,
+                  settingFilled: s.settingFilled,
+                  volumes: s.volumes,
+                  dirDone: s.dirDone,
+                  dirTotal: s.dirTotal,
+                  opsDays: s.opsDays,
+                })
+                const pct = p.targetWords ? Math.min(100, (s.words / p.targetWords) * 100) : 0
+                const isCurrent = currentProjectId === p.id
+                const edit = editId === p.id
+
+                return (
+                  <article
+                    key={p.id}
+                    className={`relative overflow-hidden rounded-xl border bg-surface ${
+                      isCurrent ? 'border-brand/40' : 'border-line'
+                    }`}
+                  >
+                    <span aria-hidden className="absolute inset-y-0 left-0 w-[3px]" style={{ background: stripOf(p.id!) }} />
+
+                    {edit ? (
+                      <div className="space-y-3 p-4 pl-5">
+                        <Field label="书名" required>
+                          <Input
+                            autoFocus
+                            value={form.title}
+                            onChange={(e) => setForm({ ...form, title: e.target.value })}
+                            onKeyDown={(e) => e.key === 'Enter' && saveEdit(p)}
+                          />
+                        </Field>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <Field label="目标字数">
+                            <Input
+                              type="number"
+                              step={10000}
+                              value={form.targetWords}
+                              onChange={(e) => setForm({ ...form, targetWords: Number(e.target.value) })}
+                            />
+                          </Field>
+                          <Field label="每天写多少字">
+                            <Input
+                              type="number"
+                              step={500}
+                              value={form.dailyWords}
+                              onChange={(e) => setForm({ ...form, dailyWords: Number(e.target.value) })}
+                            />
+                          </Field>
+                        </div>
+                        <div className="flex justify-end gap-2">
+                          <Btn variant="ghost" onClick={() => setEditId(null)}>
+                            取消
+                          </Btn>
+                          <Btn variant="primary" onClick={() => saveEdit(p)}>
+                            保存
+                          </Btn>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="p-4 pl-5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <h3 className="truncate text-sm font-semibold">{p.title}</h3>
+                              {isCurrent && <Badge tone="brand">正在写</Badge>}
+                              <Badge>第 {stage.n} 步 · {stage.label}</Badge>
+                            </div>
+                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-ink-soft/85">
+                              <span>{s.lastWrite ? `上次动笔 ${agoOf(s.lastWrite)}` : '还没动笔'}</span>
+                              <span>·</span>
+                              <span>改动 {agoOf(Math.max(s.lastEdit, p.updatedAt))}</span>
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 gap-1">
+                            <Btn variant="ghost" className="px-2 py-1" onClick={() => openEdit(p)}>
+                              编辑
+                            </Btn>
+                            <Btn
+                              variant={confirmId === p.id ? 'danger' : 'ghost'}
+                              className="w-[4.25rem] px-1.5 py-1"
+                              onClick={async () => {
+                                // 不弹原生 confirm：它会冻结整个渲染进程，键盘和自动化都点不到
+                                if (confirmId !== p.id) {
+                                  setConfirmId(p.id!)
+                                  return
+                                }
+                                setConfirmId(null)
+                                await deleteProject(p.id!)
+                                if (useApp.getState().currentProjectId === p.id) setCurrentProject(null)
+                                toast(`已删除《${p.title}》`)
+                              }}
+                            >
+                              {confirmId === p.id ? '确认删除' : '删除'}
+                            </Btn>
+                          </div>
+                        </div>
+
+                        <div className="mt-2 flex flex-wrap items-center gap-1">
+                          {p.genreGroup ? <Badge tone="brand">{p.genreGroup}</Badge> : <Badge tone="danger">未选题</Badge>}
+                          {p.subGenres.map((x) => (
+                            <Badge key={x}>{x}</Badge>
+                          ))}
+                          {p.channel && <Badge>{p.channel}</Badge>}
+                          {s.volumes > 0 && <Badge tone="muted">{s.volumes} 卷</Badge>}
+                        </div>
+
+                        <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-ink-soft">
+                          {p.pitch || '卖点还没写。到①选题把它压成一句话。'}
+                        </p>
+
+                        <div className="mt-3 space-y-1.5">
+                          <div className="h-1 overflow-hidden rounded-full bg-line">
+                            <div
+                              className="bar-grow h-full min-w-[2px] rounded-full"
+                              style={{ width: `${pct}%`, background: stripOf(p.id!) }}
+                            />
+                          </div>
+                          <div className="flex flex-wrap justify-between gap-x-3 text-[10px] text-ink-soft/85">
+                            <span className="tabular-nums">
+                              {s.words.toLocaleString()} / {p.targetWords.toLocaleString()} 字 ·{' '}
+                              {pct > 0 && pct < 1 ? pct.toFixed(2) : pct.toFixed(1)}%
+                            </span>
+                            <span>
+                              细纲 {s.total} 章 · 定稿 {s.done} 章
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="mt-3 flex items-center gap-2 border-t border-line/70 pt-3">
+                          <Btn variant="primary" className="flex-1" onClick={() => go(p, stage.to)}>
+                            {stage.cta}
+                          </Btn>
+                          <Btn variant="ghost" onClick={() => go(p, '/overview')}>
+                            总览
+                          </Btn>
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                )
+              })}
+            </div>
+          )}
+        </>
       )}
     </div>
   )

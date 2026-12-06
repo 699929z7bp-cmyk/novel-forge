@@ -1,0 +1,63 @@
+import type { ChapterRow, Project } from '../db/types'
+import { countWords } from './rules'
+
+/**
+ * 项目库里每本书「现在该做哪一步」。
+ * 口径与总览九阶段一致：看有没有可用的东西，不看有没有点过。
+ * 单独抽出来是因为项目库要拿它做主按钮文案 —— 「继续」没用，「写第 3 章」才有用。
+ */
+export interface StageInput {
+  project: Project
+  chapters: ChapterRow[]
+  /** 设定八栏里填了几栏 */
+  settingFilled: number
+  volumes: number
+  dirDone: number
+  dirTotal: number
+  opsDays: number
+}
+
+export interface Stage {
+  n: string
+  label: string
+  to: string
+  cta: string
+  /** 下一章章号，只在正文阶段有 */
+  nextChapter?: number
+}
+
+export function projectStage(i: StageInput): Stage {
+  const p = i.project
+  const sorted = [...i.chapters].sort((a, b) => a.index - b.index)
+  const empty = sorted.find((c) => countWords(c.content) === 0)
+  const hasText = sorted.some((c) => countWords(c.content) > 0)
+
+  /**
+   * 已经在写正文的书，就不再拿前面的步骤卡它。
+   * 连载到一半的人要的是「写第 12 章」，不是「你的方向表还空着」——
+   * 前九步是给新书铺路的，已经上路了就只看下一章。
+   */
+  if (!hasText) {
+    if (!(p.pitch || p.topicLine)) return { n: '①', label: '选题', to: '/setup', cta: '去①选题' }
+    if (!p.verdict) return { n: '②', label: '验证', to: '/verify', cta: '去②验证' }
+    if (i.dirDone < i.dirTotal) {
+      return { n: '③', label: '方向', to: '/direction', cta: `方向 ${i.dirDone}/${i.dirTotal} · 去填` }
+    }
+    if (i.settingFilled < 5) {
+      return { n: '④', label: '设定', to: '/setting', cta: `设定 ${i.settingFilled}/8 · 去补` }
+    }
+    if (i.volumes === 0) return { n: '⑤', label: '大纲', to: '/outline', cta: '去分卷' }
+    if (!i.chapters.length) return { n: '⑥', label: '细纲', to: '/chapters', cta: '去拆章' }
+  }
+  if (empty) {
+    return {
+      n: '⑦',
+      label: '正文',
+      to: `/manuscript?index=${empty.index}`,
+      cta: `写第 ${empty.index} 章`,
+      nextChapter: empty.index,
+    }
+  }
+  if (i.opsDays === 0) return { n: '⑧', label: '运营', to: '/ops', cta: '去排发布' }
+  return { n: '⑨', label: '修订', to: '/revision', cta: '去修订' }
+}

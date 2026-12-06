@@ -344,9 +344,13 @@ export function Layout() {
     // 侧栏「快捷键 ?」按钮也走这里，省得给每个子组件传一遍 setState
     const onHelp = () => setHelpOpen(true)
     window.addEventListener('nf:help', onHelp)
+    // 项目库空态那个「导入备份」按钮也走这里：那边没有文件选择器，借这里的隐藏 input
+    const onImport = () => fileRef.current?.click()
+    window.addEventListener('nf:import', onImport)
     return () => {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('nf:help', onHelp)
+      window.removeEventListener('nf:import', onImport)
     }
   }, [theme])
   const onExport = () => {
