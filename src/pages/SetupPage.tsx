@@ -364,9 +364,9 @@ function SetupInner() {
                 {passed}/{checks.length}
               </span>
             </div>
-            <div className="mt-2 h-1 overflow-hidden rounded-full bg-line/70">
+            <div className="mt-2 h-1 overflow-hidden rounded-full bg-line">
               <div
-                className="h-full min-w-[2px] rounded-full bg-brand/70 transition-[width] duration-500"
+                className="h-full min-w-[2px] rounded-full bg-brand transition-[width] duration-500"
                 style={{ width: `${(passed / checks.length) * 100}%` }}
               />
             </div>

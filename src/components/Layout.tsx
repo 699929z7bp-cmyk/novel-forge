@@ -71,8 +71,8 @@ function SidebarContent({
         >
           <div className="truncate text-[12px] font-medium leading-snug text-ink">{projectTitle}</div>
           {projectMeta && <div className="mt-0.5 truncate text-[10px] text-ink-soft/85">{projectMeta}</div>}
-          <div className="mt-2 h-1 overflow-hidden rounded-full bg-paper-deep">
-            <div className="bar-grow h-full min-w-[2px] rounded-full bg-brand/70" style={{ width: `${Math.max(pct, 0.6)}%` }} />
+          <div className="mt-2 h-1 overflow-hidden rounded-full bg-line">
+            <div className="bar-grow h-full min-w-[2px] rounded-full bg-brand" style={{ width: `${Math.max(pct, 0.6)}%` }} />
           </div>
           <div className="mt-1 flex items-center justify-between text-[10px] text-ink-soft/85">
             <span>{words.toLocaleString()} 字</span>
@@ -112,7 +112,7 @@ function SidebarContent({
                     {/* 修订页没有「填没填」这回事，不给圆点，免得永远是灰的 */}
                     {to !== '/revision' && (
                       <span
-                        className={`ml-auto h-1.5 w-1.5 rounded-full transition-[color,background-color,border-color,box-shadow,transform,opacity] ${filled ? 'bg-brand/70' : 'bg-line'}`}
+                        className={`ml-auto h-1.5 w-1.5 rounded-full transition-[color,background-color,border-color,box-shadow,transform,opacity] ${filled ? 'bg-brand' : 'bg-line'}`}
                         title={filled ? '已有内容' : '还是空的'}
                       />
                     )}

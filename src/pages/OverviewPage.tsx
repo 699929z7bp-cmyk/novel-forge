@@ -237,9 +237,9 @@ function OverviewInner() {
                 全书 {view.written.toLocaleString()} / {project.targetWords.toLocaleString()} 字 ·
                 按日更 {project.dailyWords.toLocaleString()} 字，预计 {view.cap.finishDate} 完本
               </p>
-              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-paper-deep">
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-line">
                 <div
-                  className="bar-grow h-full min-w-[2px] rounded-full bg-brand/70"
+                  className="bar-grow h-full min-w-[2px] rounded-full bg-brand"
                   style={{ width: `${Math.min(100, view.cap.progress * 100)}%` }}
                 />
               </div>
