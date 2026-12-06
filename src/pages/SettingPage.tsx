@@ -51,8 +51,9 @@ function PowerEditor({ projectId }: { projectId: number }) {
     }, 350)
   }
 
-  if (!draft) return <PageSkeleton main="h-48" rows={2} />
+  const volCount = useLiveQuery(() => db.volumes.where('projectId').equals(projectId).count(), [projectId])
 
+  if (!draft) return <PageSkeleton main="h-48" rows={2} />
   const tiers = draft.tiers
 
   return (
@@ -111,6 +112,12 @@ function PowerEditor({ projectId }: { projectId: number }) {
           </div>
         )}
       </Section>
+
+      {tiers.length > 0 && volCount != null && volCount > 0 && tiers.length < volCount && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
+          计划 {volCount} 卷，等级表只有 {tiers.length} 级 —— 每卷至少要有一次看得见的级差，否则升级感会在中段消失。补到 {volCount} 级以上，或者减一卷。
+        </p>
+      )}
 
       <Section title="体系规则" desc="这四项决定「会不会写到 30 万字就无敌」。">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -188,8 +195,50 @@ const numericFields: FieldDef[] = [
 ]
 
 
-function SettingInner() {
-  const projectId = useApp((s) => s.currentProjectId)!
+const CORE_DIMS = ['地理', '势力', '规则', '经济'] as const
+const ROLE_SLOTS = ['主角', '主要对手', '终极对手', '助力者', '情感线', '对照组'] as const
+
+/** 体检格：只回答「有没有、够不够」，不评价好坏 */
+function HealthTile({
+  label,
+  value,
+  total,
+  note,
+  onJump,
+}: {
+  label: string
+  value: number
+  total: number
+  note: string
+  onJump: () => void
+}) {
+  const ok = total > 0 && value >= total
+  return (
+    <button
+      onClick={onJump}
+      className={`rounded-xl border px-3 py-2.5 text-left transition-[border-color,background-color] ${
+        ok ? 'border-brand/35 bg-brand/[0.04]' : 'border-line bg-surface hover:border-ink-soft/35'
+      }`}
+    >
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-[11px] text-ink-soft">{label}</span>
+        <span className={`font-serif text-[17px] leading-none ${ok ? 'text-brand' : 'text-ink'}`}>
+          {value}
+          <span className="text-[10px] text-ink-soft">/{total}</span>
+        </span>
+      </div>
+      <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-line">
+        <div
+          className={`h-full rounded-full ${ok ? 'bg-brand' : 'bg-amber-500'}`}
+          style={{ width: `${total > 0 ? Math.min(100, (value / total) * 100) : 0}%` }}
+        />
+      </div>
+      <div className="mt-1.5 text-[10px] leading-relaxed text-ink-soft">{note}</div>
+    </button>
+  )
+}
+
+function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
   const [params, setParams] = useSearchParams()
   const [tab, setTab] = useState<Tab>(() => TABS.find((x) => x === params.get('tab')) ?? '世界观')
   const t = now()
@@ -229,8 +278,85 @@ function SettingInner() {
     } as Record<Tab, number>
   }, [projectId])
 
-  const tabRef = useRef<HTMLDivElement>(null)
-  // 从总览「名词表」这类深链进来时，选中项常常滚在屏幕外，看着像没选中
+  /** 设定页的判断要读全量：count 只能报数，说不清「缺哪一维、缺哪个功能位」 */
+  const lists = useLiveQuery(async () => {
+    const [world, gfs, chars] = await Promise.all([
+      db.worldDims.where('projectId').equals(projectId).toArray(),
+      db.goldenFingers.where('projectId').equals(projectId).toArray(),
+      db.characters.where('projectId').equals(projectId).toArray(),
+    ])
+    const ps = await db.powerSystems.get(projectId)
+    const vols = await db.volumes.where('projectId').equals(projectId).count()
+    return { world, gfs, chars, tiers: ps?.tiers ?? [], vols }
+  }, [projectId])
+
+  const dimDone = CORE_DIMS.filter((d) =>
+    (lists?.world ?? []).some((w) => w.dimension === d && (w.content ?? '').trim()),
+  )
+  const dimMissing = CORE_DIMS.filter((d) => !dimDone.includes(d))
+  const roleHit = (r: string) => (lists?.chars ?? []).filter((c) => c.role === r)
+  const roleCovered = ROLE_SLOTS.filter((r) => roleHit(r).some((c) => c.name.trim()))
+  const rolePlaceholder = ROLE_SLOTS.filter(
+    (r) => roleHit(r).length > 0 && !roleHit(r).some((c) => c.name.trim()),
+  ).length
+  const roleMissing = ROLE_SLOTS.filter((r) => !roleCovered.includes(r))
+  const gfCount = lists?.gfs.length ?? 0
+  const gfFull = (lists?.gfs ?? []).filter(
+    (g) =>
+      [g.ability, g.boundary, g.cost, g.growthPath, g.failCondition, g.counter].filter((x) => (x ?? '').trim())
+        .length === 6,
+  ).length
+  const unmarked =
+    (lists?.world ?? []).filter((x) => x.revealVolume == null).length +
+    (lists?.gfs ?? []).filter((x) => x.revealVolume == null).length
+  const byVol = new Map<number, string[]>()
+  for (const w of lists?.world ?? []) {
+    if (w.revealVolume != null) byVol.set(w.revealVolume, [...(byVol.get(w.revealVolume) ?? []), w.dimension])
+  }
+  for (const g of lists?.gfs ?? []) {
+    if (g.revealVolume != null)
+      byVol.set(g.revealVolume, [...(byVol.get(g.revealVolume) ?? []), g.name || '未命名金手指'])
+  }
+  const volKeys = [...byVol.keys()].sort((a, b) => a - b)
+  const gfOk = gfCount > 0 && gfFull === gfCount
+  const tiersOk = (lists?.tiers.length ?? 0) >= 3
+
+  const seedWorld = async () => {
+    const t0 = now()
+    await db.worldDims.bulkAdd(
+      WORLD_DIMENSIONS.map((d, i) => ({
+        projectId,
+        dimension: d,
+        content: '',
+        revealVolume: null,
+        order: i + 1,
+        createdAt: t0,
+        updatedAt: t0,
+      })),
+    )
+    toast('六个维度建好了，挑要写的填 —— 卷一至少放地理、势力、规则、经济')
+  }
+
+  const seedChars = async () => {
+    const t0 = now()
+    await db.characters.bulkAdd(
+      ['主角', '主要对手', '助力者', '情感线'].map((role) => ({
+        projectId,
+        name: '',
+        aliases: [],
+        role,
+        want: '',
+        obstacle: '',
+        relationCurve: '',
+        firstChapter: null,
+        createdAt: t0,
+        updatedAt: t0,
+      })),
+    )
+    toast('四个功能位建好了，先填名字；终极对手和对照组等用得上再加')
+  }
+
+  const tabRef = useRef<HTMLDivElement>(null)  // 从总览「名词表」这类深链进来时，选中项常常滚在屏幕外，看着像没选中
   useEffect(() => {
     tabRef.current
       ?.querySelector<HTMLElement>('[aria-selected="true"]')
@@ -245,8 +371,69 @@ function SettingInner() {
         desc="设定库是全书的地基：人名、境界、名词、时间线写在这里，后面才查得动、校得出来。每条设定都要标「第几卷释放」—— 设定量必须和释放量匹配。"
       />
 
-      <div className="relative">
-        <div
+      <Section
+        title="地基体检"
+        desc="只回答「有没有、够不够」，不评价好坏。点一格直接跳过去。"
+        actions={<span className="text-[10px] text-ink-soft">未标释放卷 {unmarked} 条</span>}
+      >
+        <div className="grid gap-2 sm:grid-cols-3">
+          <HealthTile
+            label="卷一地基（世界观四维）"
+            value={dimDone.length}
+            total={CORE_DIMS.length}
+            note={dimMissing.length ? `缺：${dimMissing.join('、')}` : '地理、势力、规则、经济都写了内容'}
+            onJump={() => pick('世界观')}
+          />
+          <HealthTile
+            label="人物功能位"
+            value={roleCovered.length}
+            total={ROLE_SLOTS.length}
+            note={
+              roleMissing.length === 0
+                ? '六个功能位都有人'
+                : rolePlaceholder > 0
+                  ? `缺：${roleMissing.join('、')}（其中 ${rolePlaceholder} 个只建了位、还没名字）`
+                  : `缺：${roleMissing.join('、')}`
+            }
+            onJump={() => pick('人物')}
+          />
+          <HealthTile
+            label="金手指六问"
+            value={gfFull}
+            total={gfCount}
+            note={
+              gfCount === 0
+                ? '还没有金手指 —— 这本靠什么活下来？'
+                : gfFull === gfCount
+                  ? `${gfCount} 个都齐了`
+                  : `${gfCount} 个里有 ${gfCount - gfFull} 个还缺问题`
+            }
+            onJump={() => pick('金手指')}
+          />
+        </div>
+
+        <details className="mt-2 rounded-lg border border-line bg-paper/50 px-3 py-2">
+          <summary className="cursor-pointer select-none text-[11px] text-ink-soft">
+            卷一释放清单与分卷分布（{volKeys.length ? `${volKeys.length} 个卷次已标` : '还没标'}）
+          </summary>
+          <div className="mt-2 space-y-1 text-[11px] leading-relaxed">
+            {volKeys.length === 0 && (
+              <div className="text-ink-soft">
+                还没有条目标了释放卷 —— 标了才知道卷一卷二各放什么，这一栏才叫「释放量」。
+              </div>
+            )}
+            {volKeys.map((v) => (
+              <div key={v} className="flex gap-2">
+                <span className="w-14 shrink-0 text-ink-soft">第 {v} 卷</span>
+                <span className="text-ink">{byVol.get(v)?.join(' · ')}</span>
+              </div>
+            ))}
+            <div className="pt-1 text-ink-soft">未标释放卷：{unmarked} 条 —— 这些等于还没进书。</div>
+          </div>
+        </details>
+      </Section>
+
+      <div className="relative">        <div
           ref={tabRef}
           role="tablist"
           aria-label="设定分区"
@@ -300,7 +487,20 @@ function SettingInner() {
       {tab === '世界观' && (
         <div className="space-y-3">
           <WorldContentAi projectId={projectId} />
-          <EntityList
+          {lists && lists.world.length === 0 && (
+            <button
+              onClick={seedWorld}
+              className="flex w-full items-center justify-between gap-3 rounded-xl border border-dashed border-line bg-surface px-3.5 py-2.5 text-left transition hover:border-brand/45"
+            >
+              <span className="min-w-0">
+                <span className="block text-[11.5px] font-medium text-ink">按六个维度一次建好</span>
+                <span className="mt-0.5 block text-[10.5px] text-ink-soft">
+                  地理 / 势力 / 历史 / 规则 / 经济 / 日常质感，内容空着，挑要写的填
+                </span>
+              </span>
+              <span className="shrink-0 text-[11px] text-brand">建六条 →</span>
+            </button>
+          )}          <EntityList
             table={db.worldDims}
             projectId={projectId}
             fields={worldFields}
@@ -386,8 +586,51 @@ function SettingInner() {
 
       {tab === '人物' && (
         <div className="space-y-4">
-          <Link
-            to="/characters"
+          <div className="rounded-xl border border-line/80 bg-surface px-3.5 py-2.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-[11px] text-ink-soft">功能位覆盖</span>
+              <span className="text-[10px] text-ink-soft">
+                {roleCovered.length}/{ROLE_SLOTS.length}
+              </span>
+            </div>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {ROLE_SLOTS.map((r) => {
+                const hit = roleHit(r)
+                const named = hit.some((c) => c.name.trim())
+                const state = named ? 'ok' : hit.length ? 'slot' : 'miss'
+                return (
+                  <span
+                    key={r}
+                    className={`rounded-md border px-2 py-1 text-[10.5px] ${
+                      state === 'ok'
+                        ? 'border-brand/30 bg-brand/8 text-brand'
+                        : state === 'slot'
+                          ? 'border-line bg-paper-deep text-ink-soft'
+                          : 'border-dashed border-line text-ink-soft/70'
+                    }`}
+                  >
+                    {r}
+                    {state === 'ok' ? ' ✓' : state === 'slot' ? ' 未命名' : ' 缺'}
+                  </span>
+                )
+              })}
+            </div>
+          </div>
+          {lists && lists.chars.length === 0 && (
+            <button
+              onClick={seedChars}
+              className="flex w-full items-center justify-between gap-3 rounded-xl border border-dashed border-line bg-surface px-3.5 py-2.5 text-left transition hover:border-brand/45"
+            >
+              <span className="min-w-0">
+                <span className="block text-[11.5px] font-medium text-ink">按功能位建四个人</span>
+                <span className="mt-0.5 block text-[10.5px] text-ink-soft">
+                  主角 / 主要对手 / 助力者 / 情感线，先占位，再写小传
+                </span>
+              </span>
+              <span className="shrink-0 text-[11px] text-brand">建四条 →</span>
+            </button>
+          )}
+          <Link            to="/characters"
             className="flex items-center justify-between gap-3 rounded-xl border border-line/80 bg-surface px-3.5 py-3 transition-[border-color,background-color] hover:border-brand/45 hover:bg-paper/60"
           >
             <span className="min-w-0">
@@ -544,6 +787,12 @@ function SettingInner() {
 
       <NextStepBar
         step="④ 设定"
+        items={[
+          { label: '世界观', ok: (lists?.world.length ?? 0) > 0 },
+          { label: '人物功能位', ok: roleCovered.length >= 4 },
+          { label: '金手指六问', ok: gfOk },
+          { label: '力量体系', ok: tiersOk },
+        ]}
         to="/outline"
         nextLabel="⑤ 大纲"
         note="设定不是越全越好：写下去会用到的那几条才值得写，空着的等用到了再补。"
