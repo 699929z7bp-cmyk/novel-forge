@@ -451,6 +451,30 @@ export function Layout() {
           </div>
         </header>
 
+        {/* 新版本提示贴在顶栏下沿、占一行高度。原来是 fixed 在右上角的浮层，
+            正好压在封面右上角的统计上，每次部署完还必出现一次。 */}
+        {updateReady && (
+          <div className="flex shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] leading-none text-amber-900 sm:px-5">
+            <span className="min-w-0 flex-1 truncate">
+              有新版本了 —— 这一页还是旧的，刷新后才用上新的。
+            </span>
+            <button
+              onClick={() => window.location.reload()}
+              className="shrink-0 rounded-md border border-amber-300 bg-surface px-2 py-1 text-[10px] font-medium text-amber-900 transition-[background-color,border-color,color] hover:bg-amber-100"
+            >
+              刷新
+            </button>
+            <button
+              onClick={() => setUpdateReady(false)}
+              className="shrink-0 rounded-md px-1 text-[13px] leading-none text-amber-900/55 transition-colors hover:text-amber-900"
+              aria-label="先不刷新"
+              title="先不刷新"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
         <main ref={mainRef} className="thin-scroll min-h-0 flex-1 overflow-y-auto bg-[radial-gradient(circle_at_18%_-10%,var(--paper-glow)_0%,transparent_55%)] px-3 pb-20 pt-4 sm:px-6 sm:pt-5 min-[880px]:pb-5">
           <div key={location.pathname} className="page-enter mx-auto max-w-[1240px]">
             <Outlet />
@@ -538,24 +562,6 @@ export function Layout() {
         </div>
       )}
 
-      {updateReady && (
-        <div className="fixed right-3 top-14 z-50 flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-[11px] shadow-lg">
-          <span className="text-ink-soft">有新版本了，这页还是旧的</span>
-          <button
-            onClick={() => window.location.reload()}
-            className="rounded-md bg-brand px-2 py-1 text-[10px] font-medium text-white"
-          >
-            刷新
-          </button>
-          <button
-            onClick={() => setUpdateReady(false)}
-            className="text-ink-soft/85 hover:text-ink-soft"
-            aria-label="先不刷新"
-          >
-            ×
-          </button>
-        </div>
-      )}
 
       {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
       {helpOpen && <ShortcutsHelp onClose={() => setHelpOpen(false)} />}
