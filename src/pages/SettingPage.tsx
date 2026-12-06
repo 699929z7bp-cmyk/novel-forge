@@ -193,6 +193,30 @@ function SettingInner() {
   const [tab, setTab] = useState<Tab>('世界观')
   const t = now()
 
+  /** 八个子库各有多少条：光看名字看不出哪个还是空的，写设定时最常卡在「我到底写过没有」 */
+  const counts = useLiveQuery(async () => {
+    const [w, tl, g, c, ps, tm, ct, n] = await Promise.all([
+      db.worldDims.where('projectId').equals(projectId).count(),
+      db.timeline.where('projectId').equals(projectId).count(),
+      db.goldenFingers.where('projectId').equals(projectId).count(),
+      db.characters.where('projectId').equals(projectId).count(),
+      db.powerSystems.get(projectId),
+      db.terms.where('projectId').equals(projectId).count(),
+      db.constraints.where('projectId').equals(projectId).count(),
+      db.numericFacts.where('projectId').equals(projectId).count(),
+    ])
+    return {
+      世界观: w,
+      年表: tl,
+      金手指: g,
+      人物: c,
+      力量体系: ps?.tiers.length ?? 0,
+      名词表: tm,
+      约束词典: ct,
+      数值表: n,
+    } as Record<Tab, number>
+  }, [projectId])
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -201,18 +225,48 @@ function SettingInner() {
         desc="设定库是全书的地基：人名、境界、名词、时间线写在这里，后面才查得动、校得出来。每条设定都要标「第几卷释放」—— 设定量必须和释放量匹配。"
       />
 
-      <div className="flex gap-1 overflow-x-auto rounded-xl border border-line/70 bg-surface p-1 thin-scroll">
-        {TABS.map((x) => (
-          <button
-            key={x}
-            onClick={() => setTab(x)}
-            className={`shrink-0 rounded-lg px-3 py-1.5 text-[11.5px] transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
-              tab === x ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover-row'
-            }`}
-          >
-            {x}
-          </button>
-        ))}
+      <div
+        role="tablist"
+        aria-label="设定分区"
+        /* ←→ 直接换库：八个 tab 用鼠标点，来回比对时太费手 */
+        onKeyDown={(e) => {
+          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+          e.preventDefault()
+          const i = TABS.indexOf(tab)
+          const next = e.key === 'ArrowRight' ? Math.min(TABS.length - 1, i + 1) : Math.max(0, i - 1)
+          setTab(TABS[next])
+          const box = e.currentTarget
+          requestAnimationFrame(() =>
+            box.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus(),
+          )
+        }}
+        className="flex gap-1 overflow-x-auto rounded-xl border border-line/70 bg-surface p-1 thin-scroll"
+      >
+        {TABS.map((x) => {
+          const n = counts?.[x] ?? 0
+          const on = tab === x
+          return (
+            <button
+              key={x}
+              role="tab"
+              aria-selected={on}
+              tabIndex={on ? 0 : -1}
+              onClick={() => setTab(x)}
+              className={`flex shrink-0 items-baseline gap-1 rounded-lg px-3 py-1.5 text-[11.5px] transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
+                on ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover-row'
+              }`}
+            >
+              {x}
+              <span
+                className={`text-[10px] tabular-nums ${
+                  on ? 'text-brand/70' : n > 0 ? 'text-ink-soft/75' : 'text-ink-soft/35'
+                }`}
+              >
+                {n}
+              </span>
+            </button>
+          )
+        })}
       </div>
 
       {tab === '世界观' && (
