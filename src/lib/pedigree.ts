@@ -1,0 +1,156 @@
+import type { CharacterRow, RelationRow } from '../db/types'
+import { CHARACTER_ROLES } from './options'
+
+/**
+ * 人物谱系的体检口径：功能位配额、三件套完成度、关系脏数据。
+ * 三个数都来自库里现成的字段，不新增表、不新增输入项 ——
+ * 这一页只负责把「你已经写下的东西」里不成立的部分指出来。
+ */
+
+export interface RoleNeed {
+  role: string
+  count: number
+  min: number
+  max: number
+  /** 配额的说法，如「2–3 个」「每卷 1 个」 */
+  label: string
+  ok: boolean
+}
+
+const ROLE_NEED: Record<string, { min: number; max: number; label: string }> = {
+  主角: { min: 1, max: 1, label: '1 个' },
+  主要对手: { min: 1, max: 8, label: '每卷 1 个' },
+  终极对手: { min: 1, max: 1, label: '1 个' },
+  助力者: { min: 2, max: 3, label: '2–3 个' },
+  情感线: { min: 1, max: 2, label: '1–2 个' },
+  对照组: { min: 1, max: 2, label: '1–2 个' },
+}
+
+export function roleCoverage(characters: CharacterRow[]): RoleNeed[] {
+  return CHARACTER_ROLES.map((role) => {
+    const need = ROLE_NEED[role] ?? { min: 1, max: 9, label: '1 个' }
+    const count = characters.filter((c) => (c.role ?? '').trim() === role).length
+    return { role, count, min: need.min, max: need.max, label: need.label, ok: count >= need.min }
+  })
+}
+
+export interface ThreePiece {
+  want: boolean
+  obstacle: boolean
+  curve: boolean
+  filled: number
+}
+
+/** 三件套：想要什么 / 阻碍是什么 / 和主角的关系变化曲线 */
+export function charThree(c: CharacterRow): ThreePiece {
+  const has = (v: string | undefined) => !!(v ?? '').trim()
+  const want = has(c.want)
+  const obstacle = has(c.obstacle)
+  const curve = has(c.relationCurve)
+  return { want, obstacle, curve, filled: [want, obstacle, curve].filter(Boolean).length }
+}
+
+export interface RelationIssue {
+  id: number
+  kind: 'self' | 'dangling' | 'dup'
+  text: string
+}
+
+/** 关系里的硬伤：自连、指向已删人物、同两个人同一种关系记了两条 */
+export function relationLint(characters: CharacterRow[], relations: RelationRow[]): RelationIssue[] {
+  const ids = new Set(characters.map((c) => c.id).filter((id): id is number => id != null))
+  const seen = new Set<string>()
+  const out: RelationIssue[] = []
+  relations.forEach((r) => {
+    const id = r.id ?? 0
+    if (r.fromId === r.toId) out.push({ id, kind: 'self', text: '自己连自己' })
+    if (!ids.has(r.fromId) || !ids.has(r.toId)) {
+      out.push({ id, kind: 'dangling', text: '指向已被删掉的人物' })
+    }
+    const key = [Math.min(r.fromId, r.toId), Math.max(r.fromId, r.toId), r.type].join('|')
+    if (seen.has(key)) out.push({ id, kind: 'dup', text: '同两个人同一种关系记了两条' })
+    seen.add(key)
+  })
+  return out
+}
+
+export interface PedigreeStats {
+  total: number
+  linked: number
+  isolated: CharacterRow[]
+  threeDone: number
+  threeMissing: CharacterRow[]
+  roles: RoleNeed[]
+  rolesOk: number
+  issues: RelationIssue[]
+  /** 关系最多的人：主角之外的第二枢纽，通常是对手或情感线 */
+  hub: { name: string; count: number } | null
+  /** 没记建立章的关系条数 */
+  noChapter: number
+}
+
+export function pedigreeStats(characters: CharacterRow[], relations: RelationRow[]): PedigreeStats {
+  const ids = new Set(characters.map((c) => c.id).filter((id): id is number => id != null))
+  const deg = new Map<number, number>()
+  let noChapter = 0
+  relations.forEach((r) => {
+    if (ids.has(r.fromId) && ids.has(r.toId)) {
+      deg.set(r.fromId, (deg.get(r.fromId) ?? 0) + 1)
+      deg.set(r.toId, (deg.get(r.toId) ?? 0) + 1)
+    }
+    if (r.sinceChapter == null) noChapter += 1
+  })
+
+  const isolated = characters.filter((c) => c.id == null || !deg.has(c.id))
+  const missing = characters.filter((c) => charThree(c).filled < 3)
+  const roles = roleCoverage(characters)
+
+  let hub: { name: string; count: number } | null = null
+  deg.forEach((count, id) => {
+    if (!hub || count > hub.count) {
+      const c = characters.find((x) => x.id === id)
+      hub = { name: c?.name || '未命名', count }
+    }
+  })
+
+  return {
+    total: characters.length,
+    linked: characters.length - isolated.length,
+    isolated,
+    threeDone: characters.length - missing.length,
+    threeMissing: missing,
+    roles,
+    rolesOk: roles.filter((r) => r.ok).length,
+    issues: relationLint(characters, relations),
+    hub,
+    noChapter,
+  }
+}
+
+/** 一句话结论：先说最该动的那一处，全绿才说全绿 */
+export function pedigreeVerdict(s: PedigreeStats): string {
+  if (!s.total) {
+    return '还没有人物。先按功能位建 6–8 个：主角 1、终极对手 1、助力者 2–3、情感线 1–2、对照组 1–2。'
+  }
+  const miss = s.roles.filter((r) => !r.ok)
+  if (miss.length) {
+    return `功能位还缺 ${miss.map((r) => `${r.role}（要 ${r.label}）`).join('、')}。缺的那一档，写到中期只能拿别的人硬顶。`
+  }
+  if (s.threeMissing.length) {
+    const names = s.threeMissing.slice(0, 3).map((c) => c.name || '未命名').join('、')
+    return `${s.threeMissing.length} 个人的三件套没写全：${names}${s.threeMissing.length > 3 ? ' 等' : ''}。想要 / 阻碍 / 关系曲线空着的人物，就是最容易写丢的那几个。`
+  }
+  if (s.isolated.length) {
+    return `有 ${s.isolated.length} 个人一条关系都没有：${s.isolated
+      .slice(0, 3)
+      .map((c) => c.name || '未命名')
+      .join('、')}。孤岛人物要么补一条边，要么删掉 —— 留着只会拖慢出场表。`
+  }
+  if (s.issues.length) {
+    return `关系里有 ${s.issues.length} 处硬伤：${s.issues
+      .slice(0, 2)
+      .map((i) => i.text)
+      .join('、')}。图上看不出来，但导出人物关系表时会多出幽灵边。`
+  }
+  return '谱系这一块没有硬伤：功能位齐、三件套全、没有孤岛。可以按这张图排出场顺序了。'
+}

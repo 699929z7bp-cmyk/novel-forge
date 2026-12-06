@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import type { ForeshadowRow, ID } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
-import { Btn, EmptyHint, Input, PageHeader, StatCard, Textarea } from '../components/ui'
+import { Btn, EmptyHint, Input, PageHeader, Section, StatCard, Textarea } from '../components/ui'
 import { NextStepBar } from '../components/NextStepBar'
 import { useApp } from '../store/app'
 
@@ -37,12 +37,15 @@ const DOT = {
 function ForeshadowItem({
   f,
   maxIndex,
+  nextFree,
   expanded,
   onToggle,
   onDeleted,
 }: {
   f: ForeshadowRow
   maxIndex: number
+  /** 下一章的章号：没定回收章时，一键排到这里 */
+  nextFree: number
   expanded: boolean
   onToggle: () => void
   onDeleted: () => void
@@ -68,11 +71,8 @@ function ForeshadowItem({
     timer.current = window.setTimeout(async () => {
       const changes = { ...pending.current, updatedAt: Date.now() }
       pending.current = {}
-      const update = db.foreshadows.update as unknown as (
-        key: number,
-        changes: Record<string, unknown>,
-      ) => Promise<number>
-      await update(f.id!, changes)
+      // 必须挂在 table 实例上调用：把 update 摘出来单跑，Dexie 里的 this.core 会丢，写入直接抛错
+      await db.foreshadows.update(f.id!, changes as Partial<ForeshadowRow>)
       dirty.current = false
     }, 350)
   }
@@ -103,14 +103,14 @@ function ForeshadowItem({
             </span>
           ) : null}
         </span>
-        <span className="shrink-0 pl-2 text-right text-[10px] leading-[1.7] tabular-nums text-ink-soft/85">
-          <span className="block">
-            <span className={state === 'late' ? 'text-red-600' : ''}>
-              {draft.planChapter != null ? `第 ${draft.planChapter} 章收` : '未定回收'}
-            </span>
-            {over > 0 ? <span className="ml-1 text-red-600/75">超 {over}</span> : null}
+        <span className="shrink-0 pl-1.5 text-right text-[10px] leading-[1.6] tabular-nums text-ink-soft/85">
+          <span className={`block ${state === 'late' ? 'text-red-600' : ''}`}>
+            {draft.planChapter != null ? `第${draft.planChapter}章收` : '未定回收'}
+            {over > 0 ? <span className="ml-1 text-red-600/75">超{over}</span> : null}
           </span>
-          <span className="block">{draft.plantChapter != null ? `第 ${draft.plantChapter} 章埋` : '未标埋点'}</span>
+          <span className={`block ${draft.plantChapter != null ? 'text-ink-soft/60' : 'text-ink-soft/45'}`}>
+            {draft.plantChapter != null ? `第${draft.plantChapter}章埋` : '未标埋点'}
+          </span>
         </span>
       </button>
 
@@ -136,7 +136,19 @@ function ForeshadowItem({
             />
           </label>
           <label>
-            <span className="mb-1 block text-[10.5px] font-medium text-ink-soft">计划在第几章回收</span>
+            <span className="mb-1 flex items-baseline justify-between gap-2 text-[10.5px] font-medium text-ink-soft">
+              <span>计划在第几章回收</span>
+              {draft.planChapter == null && (
+                <button
+                  type="button"
+                  onClick={() => patch('planChapter', nextFree)}
+                  className="rounded px-1 py-0.5 text-[10px] font-normal text-brand/85 transition-colors hover:bg-brand/10 hover:text-brand"
+                  title={`排到第 ${nextFree} 章，马上开始算逾期`}
+                >
+                  排到第 {nextFree} 章
+                </button>
+              )}
+            </span>
             <Input
               type="number"
               value={draft.planChapter == null ? '' : String(draft.planChapter)}
@@ -193,10 +205,102 @@ function ForeshadowItem({
   )
 }
 
+/**
+ * 埋收时间轴：横轴是章号，上一排埋点、下一排回收。
+ * 一眼看出来的不是总数，而是「哪一段埋了一堆、哪一章要收四五条」。
+ */
+function ForeshadowTimeline({ rows, maxIndex }: { rows: ForeshadowRow[]; maxIndex: number }) {
+  const lastPlan = rows.reduce((m, f) => Math.max(m, f.planChapter ?? 0), 0)
+  const lastPlant = rows.reduce((m, f) => Math.max(m, f.plantChapter ?? 0), 0)
+  const end = Math.max(maxIndex, lastPlan, lastPlant, 1)
+  const span = Math.min(end, 40)
+  const from = Math.max(1, end - span + 1)
+  const cols = Array.from({ length: span }, (_, i) => from + i)
+
+  const plant = new Map<number, number>()
+  const plan = new Map<number, number>()
+  rows.forEach((f) => {
+    if (f.plantChapter != null) plant.set(f.plantChapter, (plant.get(f.plantChapter) ?? 0) + 1)
+    if (f.planChapter != null && !f.resolved) plan.set(f.planChapter, (plan.get(f.planChapter) ?? 0) + 1)
+  })
+  const maxBar = Math.max(1, ...plant.values(), ...plan.values())
+  const h = (n: number) => (n > 0 ? Math.max(4, Math.round((n / maxBar) * 26)) : 0)
+  // 章数不多时把条数写在柱子上，多了就只留柱形（悬停有 title）
+  const showNum = span <= 24
+
+  return (
+    <div className="space-y-1.5">
+      <div className="overflow-x-auto">
+        <div className="flex min-w-full items-stretch gap-[2px]" style={{ minWidth: `${span * 12 + 18}px` }}>
+          {cols.map((ch) => {
+            const p = plant.get(ch) ?? 0
+            const r = plan.get(ch) ?? 0
+            const overdue = r > 0 && ch <= maxIndex
+            return (
+              <div
+                key={ch}
+                className="relative flex min-w-0 flex-1 flex-col items-center"
+                title={`第 ${ch} 章 · 埋 ${p} 条 · 收 ${r} 条${overdue ? '（已过章）' : ''}`}
+              >
+                <div className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-line/35" aria-hidden />
+                <div className="relative flex h-[40px] w-full flex-col items-center justify-end">
+                  {showNum && p > 0 && (
+                    <span className="mb-0.5 text-[9px] leading-none tabular-nums text-brand/80">{p}</span>
+                  )}
+                  <div className="w-[5px] rounded-t-sm bg-brand/45" style={{ height: `${h(p)}px` }} />
+                </div>
+                <div className="relative h-[2px] w-full bg-line/70" />
+                <div className="relative flex h-[40px] w-full flex-col items-center justify-start">
+                  <div
+                    className={`w-[5px] rounded-b-sm ${overdue ? 'bg-red-400/90' : 'bg-amber-400/80'}`}
+                    style={{ height: `${h(r)}px` }}
+                  />
+                  {showNum && r > 0 && (
+                    <span
+                      className={`mt-0.5 text-[9px] leading-none tabular-nums ${
+                        overdue ? 'text-red-500/85' : 'text-amber-600/85'
+                      }`}
+                    >
+                      {r}
+                    </span>
+                  )}
+                </div>
+                <span
+                  className={`relative mt-0.5 text-[9px] tabular-nums ${
+                    ch % 5 === 0 || ch === end ? 'text-ink-soft/75' : 'text-transparent'
+                  }`}
+                >
+                  {ch}
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-ink-soft/85">
+        <span className="inline-flex items-center gap-1">
+          <i className="h-2 w-2 rounded-sm bg-brand/40" />
+          埋点
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <i className="h-2 w-2 rounded-sm bg-amber-400/75" />
+          还没到章
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <i className="h-2 w-2 rounded-sm bg-red-400/85" />
+          过了章没收
+        </span>
+        {end > span && <span className="text-ink-soft/60">只显示最近 {span} 章</span>}
+      </div>
+    </div>
+  )
+}
+
 function ForeshadowInner() {
   const projectId = useApp((s) => s.currentProjectId)!
   const [filter, setFilter] = useState<Filter>('open')
   const [expanded, setExpanded] = useState<ID | null>(null)
+  const [q, setQ] = useState('')
 
   const data = useLiveQuery(async () => {
     const [rows, chapters] = await Promise.all([
@@ -221,8 +325,10 @@ function ForeshadowInner() {
     const s = stateOf(f, maxIndex)
     return s === 'late' ? 0 : s === 'open' ? 1 : 2
   }
+  const kw = q.trim()
   const shown = rows
     .filter((f) => (filter === 'all' ? true : filter === 'open' ? !f.resolved : stateOf(f, maxIndex) === filter))
+    .filter((f) => !kw || `${f.content} ${f.note ?? ''}`.toLowerCase().includes(kw.toLowerCase()))
     .sort((a, b) => {
       const r = rank(a) - rank(b)
       if (r !== 0) return r
@@ -232,11 +338,25 @@ function ForeshadowInner() {
       return (a.plantChapter ?? 99999) - (b.plantChapter ?? 99999)
     })
 
-  /** 按「回收章」分组：一章收四五条的时候，得在写那一章之前就看见 */
-  const groups: { key: string; label: string; count: number; items: ForeshadowRow[] }[] = []
+  const nextFree = maxIndex + 1
+  const missingPlan = rows.filter((f) => !f.resolved && f.planChapter == null)
+  const planAhead = rows.filter((f) => !f.resolved && f.planChapter != null).map((f) => f.planChapter!)
+  const nearest = planAhead.length ? Math.min(...planAhead) : null
+  const crowded = rows.filter((f) => !f.resolved && f.planChapter != null)
+  const crowdedByChapter = new Set<number>()
+  crowded.forEach((f) => {
+    if (crowded.filter((x) => x.planChapter === f.planChapter).length >= 3) crowdedByChapter.add(f.planChapter!)
+  })
+
+  /**
+   * 分组：逾期合成一组（每条自己标着第几章该收，不必一章一个组头，翻起来更短），
+   * 没定回收章单独一组，其余按章分，已回收沉底。
+   */
+  const groups: { key: string; label: string; hint?: string; count: number; items: ForeshadowRow[] }[] = []
   for (const f of shown) {
     const s = stateOf(f, maxIndex)
-    const key = s === 'resolved' ? 'done' : `${s}|${f.planChapter ?? 'none'}`
+    const key =
+      s === 'resolved' ? 'done' : s === 'late' ? 'late' : f.planChapter == null ? 'none' : `open|${f.planChapter}`
     const last = groups[groups.length - 1]
     if (!last || last.key !== key) {
       groups.push({
@@ -244,11 +364,17 @@ function ForeshadowInner() {
         label:
           s === 'resolved'
             ? '已回收'
-            : f.planChapter == null
-              ? '没定回收章'
-              : s === 'late'
-                ? `第 ${f.planChapter} 章该收了 · 已逾期`
+            : s === 'late'
+              ? '已逾期 · 该收没收'
+              : f.planChapter == null
+                ? '没定回收章'
                 : `第 ${f.planChapter} 章收`,
+        hint:
+          s === 'late'
+            ? `最早的第 ${f.planChapter} 章就该收了`
+            : f.planChapter == null
+              ? '不排章就不会算逾期，也不会被提醒'
+              : undefined,
         count: 0,
         items: [],
       })
@@ -301,22 +427,58 @@ function ForeshadowInner() {
         <StatCard label="当前进度" value={maxIndex} unit="章" hint="判断逾期的基准" tone="neutral" />
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            onClick={() => setFilter(t.key)}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] transition-[color,background-color,border-color] ${
-              filter === t.key
-                ? 'border-brand/35 bg-brand/10 font-medium text-brand'
-                : 'border-line text-ink-soft hover:bg-surface hover:text-ink'
-            }`}
-          >
-            {t.label}
-            <span className="tabular-nums opacity-70">{counts[t.key]}</span>
-          </button>
-        ))}
+      <Section
+        title="埋收节奏"
+        desc="上一排埋点，下一排回收。看着空的那几章，就是读者手里什么都没有的那几章；红柱子挨在一起的，是要在同一章里收一堆。"
+      >
+        {counts.all === 0 ? (
+          <EmptyHint>还没有伏笔。先记一条，给埋点章号填上「第 1 章」，这条时间轴就长出来了。</EmptyHint>
+        ) : (
+          <ForeshadowTimeline rows={rows} maxIndex={maxIndex} />
+        )}
+        <p className="mt-2.5 text-[10.5px] leading-relaxed text-ink-soft">
+          {counts.late > 0
+            ? `逾期 ${counts.late} 条：从第 ${nextFree} 章起每章收 1 条，${counts.late} 章之内能收完。`
+            : counts.open > 0
+              ? `还有 ${counts.open} 条没收${nearest != null ? `，最近一条排在第 ${nearest} 章` : ''}${
+                  missingPlan.length > 0 ? `；其中 ${missingPlan.length} 条还没定回收章` : ''
+                }。`
+              : '没有待收的伏笔，这一版埋的坑都填了。'}
+          {crowdedByChapter.size > 0 && (
+            <span className="text-amber-800/90">
+              {' '}
+              第 {[...crowdedByChapter].sort((a, b) => a - b).join('、')} 章各要收 3 条以上，一章塞不下就往前挪。
+            </span>
+          )}
+        </p>
+      </Section>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {TABS.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setFilter(t.key)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] transition-[color,background-color,border-color] ${
+                filter === t.key
+                  ? 'border-brand/35 bg-brand/10 font-medium text-brand'
+                  : 'border-line text-ink-soft hover:bg-surface hover:text-ink'
+              }`}
+            >
+              {t.label}
+              <span className="tabular-nums opacity-70">{counts[t.key]}</span>
+            </button>
+          ))}
+        </div>
+        {rows.length > 8 && (
+          <Input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={`搜内容 / 回收思路（共 ${rows.length} 条）`}
+            className="w-full max-w-[240px] py-1 text-[11px]"
+          />
+        )}
       </div>
 
       {shown.length === 0 ? (
@@ -333,16 +495,17 @@ function ForeshadowInner() {
         <div className="space-y-3">
           {groups.map((g) => (
             <div key={g.key} className="space-y-2">
-              <div className="flex items-center gap-2 pt-0.5">
-                <span className={`text-[10.5px] font-medium ${g.key.startsWith('late') ? 'text-red-700/85' : 'text-ink-soft/80'}`}>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5">
+                <span className={`text-[10.5px] font-medium ${g.key === 'late' ? 'text-red-700/85' : 'text-ink-soft/80'}`}>
                   {g.label}
                 </span>
                 <span className="text-[10px] tabular-nums text-ink-soft/50">{g.count} 条</span>
-                {g.key !== 'done' && g.count >= 3 && (
+                {g.key.startsWith('open|') && g.count >= 3 && (
                   <span className="rounded bg-amber-100 px-1 py-0.5 text-[9.5px] text-amber-800">
                     这一章收得有点挤
                   </span>
                 )}
+                {g.hint && <span className="text-[9.5px] text-ink-soft/55">{g.hint}</span>}
                 <span className="h-px flex-1 bg-line/60" />
               </div>
               {g.items.map((f) => (
@@ -350,6 +513,7 @@ function ForeshadowInner() {
                   key={f.id}
                   f={f}
                   maxIndex={maxIndex}
+                  nextFree={nextFree}
                   expanded={expanded === f.id}
                   onToggle={() => setExpanded(expanded === f.id ? null : f.id!)}
                   onDeleted={() => setExpanded(null)}
@@ -360,7 +524,16 @@ function ForeshadowInner() {
         </div>
       )}
 
-      <NextStepBar step="✦ 伏笔" to="/manuscript" nextLabel="⑦ 正文" />
+      <NextStepBar
+        step="✦ 伏笔"
+        to="/manuscript"
+        nextLabel="⑦ 正文"
+        items={[
+          { label: '没有逾期的', ok: counts.late === 0 },
+          { label: '每条都定了回收章', ok: counts.all > 0 && missingPlan.length === 0 },
+          { label: '没有一章堆 3 条以上', ok: crowdedByChapter.size === 0 },
+        ]}
+      />
     </div>
   )
 }

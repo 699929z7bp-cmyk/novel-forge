@@ -73,9 +73,12 @@ function Row({ row, characters }: { row: RelationRow; characters: CharacterRow[]
 export function RelationEditor({
   projectId,
   characters,
+  focusId = null,
 }: {
   projectId: number
   characters: CharacterRow[]
+  /** 只显示这个人的关系；null 为全部。由上面的谱系图点选驱动 */
+  focusId?: number | null
 }) {
   const relations = useLiveQuery(
     () => db.relations.where('projectId').equals(projectId).toArray(),
@@ -84,9 +87,12 @@ export function RelationEditor({
 
   if (!relations) return <div className="h-20 animate-pulse rounded-xl bg-paper-deep" />
 
+  const shown = focusId == null ? relations : relations.filter((r) => r.fromId === focusId || r.toId === focusId)
+
   const add = async () => {
-    const a = characters[0]?.id
-    const b = characters[1]?.id ?? characters[0]?.id
+    // 正在只看某个人时，新边默认从他出发，省一次下拉
+    const a = focusId ?? characters[0]?.id
+    const b = characters.find((c) => c.id !== a)?.id
     if (a == null || b == null) return
     await db.relations.add({
       projectId,
@@ -117,10 +123,14 @@ export function RelationEditor({
 
       {characters.length < 2 ? (
         <EmptyHint>至少要有两个人物才能连关系。先在上面加人。</EmptyHint>
-      ) : relations.length === 0 ? (
-        <EmptyHint>还没有关系。主角和对手之间连一条「对立」，谱系图就有骨架了。</EmptyHint>
+      ) : shown.length === 0 ? (
+        <EmptyHint>
+          {focusId == null
+            ? '还没有关系。主角和对手之间连一条「对立」，谱系图就有骨架了。'
+            : '这个人还没有关系。用上面的「+ 连一条关系」把他接进网里。'}
+        </EmptyHint>
       ) : (
-        relations.map((r) => <Row key={r.id} row={r} characters={characters} />)
+        shown.map((r) => <Row key={r.id} row={r} characters={characters} />)
       )}
 
       {broken.length > 0 && (

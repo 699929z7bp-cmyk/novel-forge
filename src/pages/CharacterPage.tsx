@@ -1,16 +1,22 @@
+import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import { EntityList } from '../components/EntityList'
 import { RelationEditor } from '../components/RelationEditor'
 import { RelationGraph } from '../components/RelationGraph'
 import { RequireProject } from '../components/RequireProject'
-import { Badge, PageHeader, Section } from '../components/ui'
+import { NextStepBar } from '../components/NextStepBar'
+import { Badge, Btn, PageHeader, Section } from '../components/ui'
 import { useApp } from '../store/app'
 import { charFields } from '../lib/charFields'
+import { roleColor } from '../lib/relations'
+import { pedigreeStats, pedigreeVerdict } from '../lib/pedigree'
 
 function CharacterInner() {
   const projectId = useApp((s) => s.currentProjectId)!
   const t = now()
+  /** 点一个人只看他那一圈；图上的高亮和下面的关系列表共用这一个状态 */
+  const [focusId, setFocusId] = useState<number | null>(null)
 
   const characters = useLiveQuery(
     () => db.characters.where('projectId').equals(projectId).toArray(),
@@ -22,6 +28,24 @@ function CharacterInner() {
   )
   const ready = characters && relations
 
+  const stats = useMemo(
+    () => pedigreeStats(characters ?? [], relations ?? []),
+    [characters, relations],
+  )
+  const verdict = useMemo(() => pedigreeVerdict(stats), [stats])
+  const linkedIds = useMemo(() => {
+    const set = new Set<number>()
+    ;(relations ?? []).forEach((r) => {
+      set.add(r.fromId)
+      set.add(r.toId)
+    })
+    return set
+  }, [relations])
+
+  const focusName = characters?.find((c) => c.id === focusId)?.name || '这个人'
+  const mainRole = stats.roles.find((r) => r.role === '主角')
+  const foeRoles = stats.roles.filter((r) => r.role === '主要对手' || r.role === '终极对手')
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -30,29 +54,148 @@ function CharacterInner() {
         desc="谁和谁是什么关系，一眼看清；一条线都没有的那个人，就是写到后半程会被你忘掉的人。人物档案也在这页，④ 设定里不再重复一份。"
       />
 
+      {/* 体检条：四个数 + 一句结论 + 功能位配额，一屏之内说完这一页的问题 */}
+      <div className="rounded-2xl border border-line/80 bg-surface px-4 py-3 shadow-[var(--shadow-stat)]">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-soft">
+          <span>
+            人物 <b className="font-semibold tabular-nums text-ink">{stats.total}</b>
+          </span>
+          <span>
+            有连线的{' '}
+            <b className={`font-semibold tabular-nums ${stats.linked < stats.total ? 'text-amber-700' : 'text-ink'}`}>
+              {stats.linked}
+            </b>
+            /{stats.total}
+          </span>
+          <span>
+            三件套齐全{' '}
+            <b className={`font-semibold tabular-nums ${stats.threeDone < stats.total ? 'text-amber-700' : 'text-ink'}`}>
+              {stats.threeDone}
+            </b>
+            /{stats.total}
+          </span>
+          <span>
+            功能位{' '}
+            <b className={`font-semibold tabular-nums ${stats.rolesOk < stats.roles.length ? 'text-amber-700' : 'text-ink'}`}>
+              {stats.rolesOk}
+            </b>
+            /{stats.roles.length}
+          </span>
+          {stats.hub && stats.hub.count > 0 && (
+            <span className="text-ink-soft/85">
+              枢纽 {stats.hub.name} · {stats.hub.count} 条
+            </span>
+          )}
+          {stats.issues.length > 0 && <span className="text-red-600/85">关系硬伤 {stats.issues.length} 处</span>}
+        </div>
+        <p className="mt-1.5 text-[11px] leading-relaxed text-ink-soft">{verdict}</p>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {stats.roles.map((r) => (
+            <span
+              key={r.role}
+              title={`配额 ${r.label}`}
+              className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] tabular-nums ${
+                r.ok ? 'border-line text-ink-soft' : 'border-amber-300 bg-amber-50 text-amber-800'
+              }`}
+            >
+              <i className="h-1.5 w-1.5 rounded-full" style={{ background: roleColor(r.role) }} />
+              {r.role}
+              {r.count}
+              {!r.ok && <span className="opacity-70">要 {r.label}</span>}
+            </span>
+          ))}
+        </div>
+      </div>
+
       <Section
         title="关系图"
-        desc="圆形布局是固定的：每次打开谁都在原位，才记得住。虚线是对立 / 竞争，实线是其余；连线上标着关系类型和建立章。"
+        desc="圆形布局是固定的：每次打开谁都在原位，才记得住。悬停或点下面的人名，只留他那一圈；虚线是对立 / 竞争，实线是其余。"
       >
         {ready ? (
-          <RelationGraph characters={characters} relations={relations} width={760} height={340} />
+          <RelationGraph characters={characters} relations={relations} width={760} height={340} focus={focusId} />
         ) : (
           <div className="h-[340px] animate-pulse rounded-xl bg-paper-deep" />
+        )}
+
+        {ready && characters.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            <span className="mr-0.5 text-[10px] text-ink-soft/70">点一个人</span>
+            {characters.map((c) => {
+              const on = focusId === c.id
+              const solo = c.id != null && !linkedIds.has(c.id)
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setFocusId(on ? null : (c.id ?? null))}
+                  aria-pressed={on}
+                  className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10.5px] transition-[color,background-color,border-color] ${
+                    on
+                      ? 'border-brand/40 bg-brand/10 font-medium text-brand'
+                      : solo
+                        ? 'border-dashed border-amber-300 text-amber-800 hover:bg-amber-50'
+                        : 'border-line text-ink-soft hover:bg-surface hover:text-ink'
+                  }`}
+                >
+                  <i className="h-1.5 w-1.5 rounded-full" style={{ background: roleColor(c.role) }} />
+                  {c.name || '未命名'}
+                  {solo && <span className="opacity-70">· 无线</span>}
+                </button>
+              )
+            })}
+            {focusId != null && (
+              <Btn size="xs" variant="ghost" onClick={() => setFocusId(null)}>
+                看全部
+              </Btn>
+            )}
+          </div>
         )}
       </Section>
 
       <Section
         title="关系"
-        desc="同两个人可以先盟友后对立，各记一条；连出来的边会立刻画进上面的图。"
+        desc={
+          <>
+            同两个人可以先盟友后对立，各记一条；连出来的边会立刻画进上面的图。
+            {stats.noChapter > 0 && (
+              <span className="text-ink-soft/70"> 还有 {stats.noChapter} 条没记建立章，图上只标类型。</span>
+            )}
+          </>
+        }
+        actions={
+          focusId != null ? (
+            <span className="text-[10.5px] text-ink-soft">
+              只看 <b className="font-medium text-ink">{focusName}</b> 的关系
+            </span>
+          ) : undefined
+        }
       >
         {ready ? (
-          <RelationEditor projectId={projectId} characters={characters} />
+          <RelationEditor projectId={projectId} characters={characters} focusId={focusId} />
         ) : (
           <div className="h-24 animate-pulse rounded-xl bg-paper-deep" />
         )}
       </Section>
 
-      <Section title="人物档案" desc="每人真正的三项：想要什么、阻碍是什么、和主角的关系变化曲线。这三项写不出，这个人物就是废的。">
+      <Section
+        title="人物档案"
+        desc={
+          <>
+            每人真正的三项：想要什么、阻碍是什么、和主角的关系变化曲线。这三项写不出，这个人物就是废的。
+            {stats.threeMissing.length > 0 && (
+              <span className="text-amber-700">
+                {' '}
+                还差 {stats.threeMissing.length} 人：
+                {stats.threeMissing
+                  .slice(0, 4)
+                  .map((c) => c.name || '未命名')
+                  .join('、')}
+                {stats.threeMissing.length > 4 ? ' 等' : ''}
+              </span>
+            )}
+          </>
+        }
+      >
         <EntityList
           table={db.characters}
           projectId={projectId}
@@ -71,11 +214,30 @@ function CharacterInner() {
             createdAt: t,
             updatedAt: t,
           })}
-          badge={(d) => <Badge>{d.role || '未定功能位'}</Badge>}
+          badge={(d) => (
+            <span className="inline-flex items-center gap-1.5">
+              <Badge>{d.role || '未定功能位'}</Badge>
+              {!(d.want ?? '').trim() || !(d.obstacle ?? '').trim() || !(d.relationCurve ?? '').trim() ? (
+                <span className="text-[10px] text-amber-700">三件套没齐</span>
+              ) : null}
+            </span>
+          )}
           empty="先建功能位，再写小传：主角 1 / 每卷主要对手 1 / 终极对手 1 / 助力者 2–3 / 情感线 1–2 / 对照组 1–2。"
           hint="人物建好再去上面连关系 —— 空着的关系图不会自己长边。"
         />
       </Section>
+
+      <NextStepBar
+        step="❖ 人物谱系"
+        to="/foreshadows"
+        nextLabel="✦ 伏笔簿"
+        items={[
+          { label: '主角 1 个', ok: (mainRole?.count ?? 0) === 1 },
+          { label: '对手两档都有', ok: foeRoles.every((r) => r.count > 0) },
+          { label: '三件套写全', ok: stats.total > 0 && stats.threeMissing.length === 0 },
+          { label: '没有孤岛人物', ok: stats.total > 0 && stats.isolated.length === 0 },
+        ]}
+      />
     </div>
   )
 }
