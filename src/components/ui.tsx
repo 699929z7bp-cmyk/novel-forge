@@ -190,15 +190,15 @@ export function Card({
       )}
     >
       {(title || actions) && (
-        <header className="flex items-start justify-between gap-4 px-5 pb-2.5 pt-4">
-          <div className="min-w-0">
+        <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 pb-2.5 pt-4">
+          <div className="min-w-[10rem] flex-1">
             <h2 className="flex items-center gap-2 text-[13px] font-semibold text-ink">
               {title && <span className={cls('h-3 w-[3px] shrink-0 rounded-full', bar)} />}
               {title}
             </h2>
             {desc && <p className="mt-1 max-w-3xl text-[11px] leading-relaxed text-ink-soft">{desc}</p>}
           </div>
-          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+          {actions && <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>}
         </header>
       )}
       <div className={cls('px-5 pb-5', title ? 'pt-1' : 'pt-5', bodyClassName)}>{children}</div>
@@ -252,7 +252,7 @@ export function PageHeader({
         </div>
         {desc && <p className="mt-1.5 max-w-3xl text-[11px] leading-relaxed text-ink-soft">{desc}</p>}
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>}
     </div>
   )
 }
