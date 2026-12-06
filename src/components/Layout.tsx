@@ -7,7 +7,7 @@ import { countWords } from '../lib/rules'
 import { applyTheme, readTheme, saveTheme, type Theme } from '../lib/theme'
 import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
-import { STAGES } from '../lib/stages'
+import { SHORTCUTS, STAGES } from '../lib/stages'
 import { CommandPalette } from './CommandPalette'
 import { ShortcutsHelp } from './ShortcutsHelp'
 import { Btn } from './ui'
@@ -224,6 +224,12 @@ export function Layout() {
   const chapterCount = useLiveQuery(() => db.chapters.count(), [], 0)
   const current = projects?.find((p) => p.id === currentProjectId)
 
+  /** 标签页标题跟着页面走：同时开几个窗口时，能一眼分出哪个是细纲、哪个是正文 */
+  useEffect(() => {
+    const label = [...STAGES, ...SHORTCUTS].find((s) => s.to === location.pathname)?.label
+    const book = current?.title
+    document.title = label ? `${label} · ${book || '小说工坊'}` : book || '小说工坊'
+  }, [location.pathname, current?.title])
   /**
    * 备份到期提醒：数据只在这台浏览器里，超过 7 天没导出就该说话了。
    * 项目库页自己有一条详细黄条（带「现在导出」），这里只在别的页补一条顶栏提示，
