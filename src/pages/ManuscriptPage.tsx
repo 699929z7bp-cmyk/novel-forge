@@ -252,7 +252,8 @@ function Editor({
         />
       </div>
 
-      <div className="flex items-center gap-2 border-t border-line bg-surface px-3 py-2.5 sm:gap-4 sm:px-5">
+      {/* 底栏分三组，别把五段数字排成一条：翻章 / 进度（百分比跟着条走）/ 字数（数字比单位重） / 保存状态 */}
+      <div className="flex items-center gap-2 border-t border-line bg-surface px-3 py-2.5 sm:gap-3 sm:px-5">
         <div className="flex shrink-0 items-center gap-1">
           <Btn
             size="sm"
@@ -261,7 +262,7 @@ function Editor({
             title="上一章"
             disabled={!hasPrev}
             onClick={onPrev}
-            className="text-[12px] leading-none disabled:opacity-25"
+            className="text-[13px] leading-none disabled:opacity-25"
           >
             ‹
           </Btn>
@@ -272,33 +273,38 @@ function Editor({
             title="下一章"
             disabled={!hasNext}
             onClick={onNext}
-            className="text-[12px] leading-none disabled:opacity-25"
+            className="text-[13px] leading-none disabled:opacity-25"
           >
             ›
           </Btn>
         </div>
 
-        <div className="min-w-0 flex-1">
-          <div className="h-1 overflow-hidden rounded-full bg-paper-deep">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <div className="h-1.5 min-w-6 flex-1 overflow-hidden rounded-full bg-paper-deep">
             <div
-              className={`h-full min-w-[2px] rounded-full ${pct > 100 ? 'bg-red-400' : 'bg-brand/70'}`}
+              className={`h-full min-w-[2px] rounded-full ${pct > 100 ? 'bg-red-400' : 'bg-brand'}`}
               style={{ width: `${Math.min(100, pct)}%` }}
             />
           </div>
-        </div>
-
-        <div className="shrink-0 text-[11px] text-ink-soft">
-          {words.toLocaleString()} / {chapter.wordTarget.toLocaleString()} 字
-          <span className={`ml-2 ${pct > 100 ? 'text-red-600' : 'text-ink-soft/85'}`}>
+          <span
+            className={`w-8 shrink-0 text-right text-[11px] tabular-nums ${pct > 100 ? 'text-red-600' : 'text-ink-soft/85'}`}
+          >
             {chapter.wordTarget ? `${Math.round(pct)}%` : ''}
           </span>
+        </div>
+
+        <div className="shrink-0 whitespace-nowrap text-[11px] tabular-nums text-ink-soft/85">
+          <span className="text-[13px] font-medium text-ink">{words.toLocaleString()}</span>
+          <span className="mx-0.5 text-ink-soft/60">/</span>
+          {chapter.wordTarget.toLocaleString()}
+          <span className="ml-0.5">字</span>
           {sessionDelta > 0 && (
-            <span className="ml-2 hidden text-brand/70 sm:inline">本轮 +{sessionDelta.toLocaleString()}</span>
+            <span className="ml-2 hidden text-brand sm:inline">本轮 +{sessionDelta.toLocaleString()}</span>
           )}
         </div>
 
-        <div className="hidden w-16 shrink-0 text-right text-[10px] text-ink-soft/85 sm:block">
-          {savedAt ? new Date(savedAt).toLocaleTimeString('zh-CN', { hour12: false }) : '未改动'}
+        <div className="hidden w-[5.5rem] shrink-0 text-right text-[11px] tabular-nums text-ink-soft/85 sm:block">
+          {savedAt ? `已存 ${new Date(savedAt).toLocaleTimeString('zh-CN', { hour12: false })}` : '未改动'}
         </div>
       </div>
     </div>
