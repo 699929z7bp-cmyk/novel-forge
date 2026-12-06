@@ -550,18 +550,24 @@ function OverviewInner() {
           }
         >
           <ul className="space-y-2">
-            {view.todos.map((t) => (
+            {view.todos.map((t, i) => (
               <li key={t.text}>
                 <Link
                   to={t.to}
-                  className="flex items-start gap-2 rounded-lg px-2 py-1.5 text-[11.5px] leading-relaxed transition-[color,background-color,border-color,box-shadow,transform,opacity] hover-row"
+                  /* 第一条就是「现在该干的那一件事」：给它边框和箭头，别让人自己在一堆灰字里挑 */
+                  className={`flex items-start gap-2 rounded-lg px-2 py-1.5 text-[11.5px] leading-relaxed transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
+                    i === 0
+                      ? 'border border-line/70 bg-paper/70 font-medium text-ink hover:border-brand/40'
+                      : 'hover-row'
+                  }`}
                 >
                   <span
                     className={`mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full ${
                       t.tone === 'warn' ? 'bg-amber-500' : t.tone === 'brand' ? 'bg-brand' : 'bg-ink-soft/40'
                     }`}
                   />
-                  <span className="min-w-0 text-ink-soft">{t.text}</span>
+                  <span className={`min-w-0 flex-1 ${i === 0 ? 'text-ink' : 'text-ink-soft'}`}>{t.text}</span>
+                  {i === 0 && <span className="shrink-0 text-[10.5px] text-brand">去 →</span>}
                 </Link>
               </li>
             ))}

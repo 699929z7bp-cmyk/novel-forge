@@ -149,7 +149,15 @@ export function ProjectsPage() {
             <li>2. 不确定每一步该填什么，就点「载入示例数据」看一遍完整的一本书，看完直接删掉。</li>
             <li>3. 以前导出过 JSON？点左下角「恢复」把旧数据搬回来（会覆盖当前空库，导入前自动备份一份）。</li>
           </ol>
-          <p className="mt-4 border-t border-line pt-3 text-[11px] leading-relaxed text-ink-soft/85">
+          <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
+            <Btn variant="primary" onClick={() => setCreating(true)}>
+              + 新建第一本
+            </Btn>
+            <Btn variant="outline" onClick={seed} disabled={busy}>
+              载入示例数据
+            </Btn>
+          </div>
+          <p className="mt-3 text-[11px] leading-relaxed text-ink-soft/85">
             数据只存在这台浏览器里，不会上传到任何服务器，所以也只有在这里能看到。
           </p>
         </div>

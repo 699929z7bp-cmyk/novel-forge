@@ -211,6 +211,13 @@ function RevisionInner() {
     const term = i.hits.find(Boolean)
     navigate(`/manuscript?index=${i.chapterIndex}${term ? `&hit=${encodeURIComponent(term)}` : ''}`)
   }
+  /** 一整章的问题一次清掉：三十条一条条点没人受得了；已忽略区随时能恢复 */
+  const ignoreMany = async (items: Issue[]) => {
+    for (const i of items) {
+      const exists = await db.dismissed.where('[projectId+key]').equals([projectId, i.key]).count()
+      if (!exists) await db.dismissed.add({ projectId, key: i.key, createdAt: Date.now() })
+    }
+  }
   const restore = async (key: string) => {
     const row = await db.dismissed.where('[projectId+key]').equals([projectId, key]).first()
     if (row?.id) await db.dismissed.delete(row.id)
@@ -287,12 +294,23 @@ function RevisionInner() {
                   <div className="text-[11px] font-medium text-ink-soft">
                     第 {chapterIndex} 章 · {items.length} 条
                   </div>
-                  <Link
-                    to={`/manuscript?index=${chapterIndex}`}
-                    className="text-[10px] text-brand underline decoration-brand/30 underline-offset-2"
-                  >
-                    打开这一章
-                  </Link>
+                  <div className="flex shrink-0 items-center gap-2.5">
+                    {items.length > 1 && (
+                      <button
+                        onClick={() => ignoreMany(items)}
+                        title={`这一章 ${items.length} 条一起忽略，之后在「已忽略」里能恢复`}
+                        className="text-[10px] text-ink-soft/70 underline decoration-line underline-offset-2 hover:text-ink"
+                      >
+                        全部忽略
+                      </button>
+                    )}
+                    <Link
+                      to={`/manuscript?index=${chapterIndex}`}
+                      className="text-[10px] text-brand underline decoration-brand/30 underline-offset-2"
+                    >
+                      打开这一章
+                    </Link>
+                  </div>
                 </div>
                 {items.map((i) => (
                   <IssueCard
