@@ -32,6 +32,8 @@ function Editor({
   onPrev,
   onNext,
   locate,
+  zen,
+  onZen,
 }: {
   chapter: ChapterRow
   hasPrev: boolean
@@ -40,6 +42,9 @@ function Editor({
   onNext: () => void
   /** 从校验页跳过来时带着被点名的词，直接选中它 */
   locate?: string
+  /** 专注写作：把随查栏和章节列表都收起来，屏幕上只剩这一章 */
+  zen?: boolean
+  onZen?: (v: boolean) => void
 }) {
   const [text, setText] = useState(chapter.content)
   const [savedAt, setSavedAt] = useState<number | null>(null)
@@ -52,6 +57,18 @@ function Editor({
   const baseStamp = useRef(chapter.updatedAt)
   /** 定位提示：跳过来把命中词选上，省掉自己在正文里翻 */
   const [locateTerm, setLocateTerm] = useState('')
+
+  /** 排版三件套：字号、行距、栏宽。一天写几千字，字小行挤是真的会累 */
+  const [typeOpen, setTypeOpen] = useState(false)
+  const [fs, setFs] = useState(() => Number(localStorage.getItem('nf:fs') || 15))
+  const [lh, setLh] = useState(() => Number(localStorage.getItem('nf:lh') || 1.95))
+  const [cw, setCw] = useState(() => Number(localStorage.getItem('nf:cw') || 42))
+  const pickType = (k: 'fs' | 'lh' | 'cw', v: number) => {
+    localStorage.setItem(`nf:${k}`, String(v))
+    if (k === 'fs') setFs(v)
+    else if (k === 'lh') setLh(v)
+    else setCw(v)
+  }
 
   useEffect(() => {
     if (!locate) return
@@ -127,6 +144,16 @@ function Editor({
       window.removeEventListener('nf:save', onSave)
     }
   }, [flush, hasPrev, hasNext, onPrev, onNext])
+
+  /** 专注下按 Esc 退出：不用再去右上角找按钮 */
+  useEffect(() => {
+    if (!zen) return
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onZen?.(false)
+    }
+    window.addEventListener('keydown', onEsc)
+    return () => window.removeEventListener('keydown', onEsc)
+  }, [zen, onZen])
 
   // 另一个标签页改了同一章：自己没未保存内容就跟过去，有就交给冲突条处理
   useEffect(() => {
@@ -419,17 +446,51 @@ function Editor({
             立即保存
           </Btn>
           <button
-            onClick={() => {
-              setAsideOn(!asideOn)
-              localStorage.setItem('nf:aside', asideOn ? '0' : '1')
-            }}
-            title={asideOn ? '收起右侧随查' : '打开右侧随查'}
-            className="hidden shrink-0 rounded-lg border border-line/70 px-1.5 py-1 text-[10px] text-ink-soft/75 transition-colors hover:border-brand/35 hover:text-brand xl:block"
+            onClick={() => setTypeOpen((v) => !v)}
+            title="排版：字号、行距、栏宽"
+            aria-expanded={typeOpen}
+            className={`shrink-0 rounded-lg border px-1.5 py-1 text-[10px] transition-colors ${
+              typeOpen
+                ? 'border-brand/40 bg-brand/5 text-brand'
+                : 'border-line/70 text-ink-soft/75 hover:border-brand/35 hover:text-brand'
+            }`}
           >
-            {asideOn ? '随查 ›' : '‹ 随查'}
+            Aa
           </button>
+          <button
+            onClick={() => onZen?.(!zen)}
+            title={zen ? '退出专注（Esc）' : '专注：只留正文'}
+            aria-pressed={!!zen}
+            className={`shrink-0 rounded-lg border px-1.5 py-1 text-[10px] transition-colors ${
+              zen
+                ? 'border-brand/40 bg-brand/5 text-brand'
+                : 'border-line/70 text-ink-soft/75 hover:border-brand/35 hover:text-brand'
+            }`}
+          >
+            {zen ? '退出专注' : '专注'}
+          </button>
+          {!zen && (
+            <button
+              onClick={() => {
+                setAsideOn(!asideOn)
+                localStorage.setItem('nf:aside', asideOn ? '0' : '1')
+              }}
+              title={asideOn ? '收起右侧随查' : '打开右侧随查'}
+              className="hidden shrink-0 rounded-lg border border-line/70 px-1.5 py-1 text-[10px] text-ink-soft/75 transition-colors hover:border-brand/35 hover:text-brand xl:block"
+            >
+              {asideOn ? '随查 ›' : '‹ 随查'}
+            </button>
+          )}
         </div>
       </div>
+
+      {typeOpen && (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line bg-paper/60 px-5 py-2 text-[10.5px] text-ink-soft">
+          <TypeGroup label="字号" value={fs} opts={[14, 15, 16, 17, 18]} unit="px" onPick={(v) => pickType('fs', v)} />
+          <TypeGroup label="行距" value={lh} opts={[1.7, 1.95, 2.2]} onPick={(v) => pickType('lh', v)} />
+          <TypeGroup label="栏宽" value={cw} opts={[34, 42, 50]} unit="字" onPick={(v) => pickType('cw', v)} />
+        </div>
+      )}
 
       {locateTerm && (
         <div className="flex items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-5 py-1.5 text-[10.5px] text-amber-900">
@@ -452,7 +513,8 @@ function Editor({
           onChange={(e) => onChange(e.target.value)}
           placeholder="正文。这一页只管写，校验和统计在别处。"
           /* 一行别拉太长：中文正文超过 40 来字眼睛就回行困难，这里限宽并居中 */
-          className="paper-textarea mx-auto block min-h-[420px] w-full max-w-[42rem] resize-none border-0 bg-transparent text-[15px] leading-[1.95] text-ink outline-none placeholder:text-ink-soft/55"
+          className="paper-textarea mx-auto block min-h-[420px] w-full resize-none border-0 bg-transparent text-ink outline-none placeholder:text-ink-soft/55"
+          style={{ fontSize: `${fs}px`, lineHeight: lh, maxWidth: `${zen ? Math.max(cw, 50) : cw}rem` }}
           spellCheck={false}
         />
       </div>
@@ -513,7 +575,46 @@ function Editor({
         </div>
       </div>
       </div>
-      {asideOn && aside}
+      {asideOn && !zen && aside}
+    </div>
+  )
+}
+
+/** 一组互斥的排版按钮：选中的那格高亮，值存 localStorage */
+function TypeGroup({
+  label,
+  value,
+  opts,
+  unit,
+  onPick,
+}: {
+  label: string
+  value: number
+  opts: number[]
+  unit?: string
+  onPick: (v: number) => void
+}) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <span className="text-ink-soft/65">{label}</span>
+      <div className="flex overflow-hidden rounded-md border border-line/70">
+        {opts.map((o) => {
+          const on = Math.abs(o - value) < 0.001
+          return (
+            <button
+              key={o}
+              onClick={() => onPick(o)}
+              aria-pressed={on}
+              className={`px-1.5 py-0.5 tabular-nums transition-colors ${
+                on ? 'bg-brand/10 text-brand' : 'text-ink-soft/80 hover:bg-surface hover:text-ink'
+              }`}
+            >
+              {o}
+              {unit && <span className="ml-[1px] text-[9px] opacity-60">{unit}</span>}
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }
@@ -528,6 +629,8 @@ function ManuscriptInner() {
   const [locate, setLocate] = useState<{ index: number; term: string } | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const wide = useWideLayout()
+  /** 专注：章节列表也让位，屏幕上只剩这一章 */
+  const [zen, setZen] = useState(false)
 
   const chapters = useLiveQuery(
     () => db.chapters.where('projectId').equals(projectId).toArray(),
@@ -632,7 +735,7 @@ function ManuscriptInner() {
 
   return (
     <div className="-mx-6 -my-6 flex h-[calc(100vh-3rem)]">
-      <div className="flex w-56 shrink-0 flex-col border-r border-line bg-paper-deep/40">
+      <div className={`${zen ? 'hidden' : 'flex'} w-56 shrink-0 flex-col border-r border-line bg-paper-deep/40`}>
         <div className="flex items-start justify-between gap-2 border-b border-line px-4 py-3">
           <div className="min-w-0">
             <div className="text-[11px] font-medium">章节</div>
@@ -697,6 +800,8 @@ function ManuscriptInner() {
           onPrev={() => goto(prev)}
           onNext={() => goto(next)}
           locate={locate && locate.index === active.index ? locate.term : undefined}
+          zen={zen}
+          onZen={setZen}
         />
       </div>
     </div>
