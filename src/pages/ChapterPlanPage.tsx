@@ -16,7 +16,9 @@ import { countWords, computeAlarms } from '../lib/rules'
 import { TRASH_DAYS, daysLeft, listTrash, purgeTrash, restoreChapter, trashChapter } from '../lib/trash'
 
 const cell = 'w-full rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[11px] outline-none transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-line focus:border-brand focus:bg-surface placeholder:text-ink-soft/45'
-const th = 'whitespace-nowrap px-2 py-2 text-left text-[10px] font-medium text-ink-soft'
+// 表头下沿的线和投影写在 .head-sticky 里（见 index.css）：thead 自己不 sticky，
+// 用 thead 的 border-b 会跟着内容一起滚走，切断的行就顶到表头字底下了。
+const th = 'head-sticky whitespace-nowrap px-2 py-2 text-left text-[10px] font-medium text-ink-soft'
 // 表头单元格：黏住顶部且底色不透明，否则行内容会从字底下穿过去
 const ths = `${th} sticky top-0 z-20 bg-paper`
 

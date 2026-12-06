@@ -310,6 +310,15 @@ html.dark {
 .hover-solid:not(:disabled):hover:not(:active) {
   background-color: var(--hover-solid);
 }
+/* sticky 表头：底边一道线 + 很淡的投影。线必须画在单元格上——thead 自己不 sticky，
+   它的 border-b 会跟着内容滚走，滚动时切断的行会直接顶到表头字底下。
+   深色下底色本来就近，线换成极淡的白色，投影加重一点才看得出分层。 */
+.head-sticky {
+  box-shadow: inset 0 -1px 0 var(--color-line), 0 6px 8px -6px rgba(0, 0, 0, 0.12);
+}
+html.dark .head-sticky {
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.08), 0 10px 12px -10px rgba(0, 0, 0, 0.6);
+}
 /* 表格里被 sticky 固定的列（#、标题）必须用不透明底色：横滚时右侧单元格会从下面经过，
    透明的 hover 底会让别人的字透上来。这里给出与 --hover-row 同色的实色版本。 */
 .group:hover .group-hover-row {
