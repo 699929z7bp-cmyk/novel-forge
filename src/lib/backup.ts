@@ -22,6 +22,7 @@ const TABLES = [
   'direction',
   'trash',
   'relations',
+  'timeline',
 ] as const
 
 type TableName = (typeof TABLES)[number]

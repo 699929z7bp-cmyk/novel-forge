@@ -14,7 +14,7 @@ import { useApp } from '../store/app'
 import { charFields } from '../lib/charFields'
 import { TERM_TYPES, WORLD_DIMENSIONS } from '../lib/options'
 
-const TABS = ['世界观', '金手指', '人物', '力量体系', '名词表', '约束词典', '数值表'] as const
+const TABS = ['世界观', '年表', '金手指', '人物', '力量体系', '名词表', '约束词典', '数值表'] as const
 type Tab = (typeof TABS)[number]
 
 /* ---------------- 力量体系 ---------------- */
@@ -134,6 +134,14 @@ function PowerEditor({ projectId }: { projectId: number }) {
 
 /* ---------------- 页面 ---------------- */
 
+const timelineFields: FieldDef[] = [
+  { key: 'order', label: '顺序', type: 'number' },
+  { key: 'name', label: '事件', type: 'text', placeholder: '灵气初现' },
+  { key: 'when', label: '时间锚点', type: 'text', placeholder: '二十年前 / 卷零' },
+  { key: 'chapter', label: '首次交代章', type: 'chapter' },
+  { key: 'detail', label: '发生了什么', type: 'textarea', wide: true },
+  { key: 'effect', label: '波及到现在什么', type: 'textarea', wide: true },
+]
 const worldFields: FieldDef[] = [
   { key: 'dimension', label: '维度', type: 'select', options: WORLD_DIMENSIONS },
   { key: 'revealVolume', label: '释放卷次（空 = 未释放）', type: 'chapter', placeholder: '第几卷' },
@@ -232,6 +240,29 @@ function SettingInner() {
         </div>
       )}
 
+      {tab === '年表' && (
+        <EntityList
+          table={db.timeline}
+          projectId={projectId}
+          fields={timelineFields}
+          titleKey="name"
+          addLabel="加一个历史节点"
+          makeDefault={(rows) => ({
+            projectId,
+            order: rows.length ? Math.max(...rows.map((r) => r.order)) + 1 : 1,
+            name: '',
+            when: '',
+            detail: '',
+            effect: '',
+            chapter: null,
+            createdAt: t,
+            updatedAt: t,
+          })}
+          badge={(d) => (d.when ? <Badge tone="muted">{d.when}</Badge> : null)}
+          empty="年表从「二十年前那场变故」开始：主角的动机、反派的仇恨、规则的来历，都得在时间线上有出处。"
+          hint="一条只写一件事。「波及到现在什么」才是重点——写不出这一栏，这个节点对正文就是没用的。"
+        />
+      )}
       {tab === '金手指' && (
         <div className="space-y-3">
           <GoldenCostAi projectId={projectId} />

@@ -19,6 +19,7 @@ const BY_PROJECT = [
   'opsDaily',
   'trash',
   'relations',
+  'timeline',
 ] as const
 
 /**

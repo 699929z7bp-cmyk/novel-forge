@@ -224,7 +224,7 @@ function OpsInner() {
 
       {tab === 'capacity' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Stat
               label="已写 / 目标"
               value={`${fmt(written)} / ${fmt(proj.targetWords)}`}
@@ -369,7 +369,7 @@ function OpsInner() {
 
       {tab === 'retention' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Stat label="录入章数" value={`${rt.count}`} sub={`共 ${chapters.length} 章细纲`} />
             <Stat label="首章追读" value={fmt(rt.first)} sub="基准线" />
             <Stat
@@ -529,7 +529,7 @@ function OpsInner() {
 
       {tab === 'daily' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Stat label="记录天数" value={`${ops.days} 天`} sub={`连续更新 ${ops.streak} 天`} />
             <Stat
               label="日均字数"

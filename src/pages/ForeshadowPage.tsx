@@ -262,7 +262,7 @@ function ForeshadowInner() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard
           label="未回收"
           value={counts.open}

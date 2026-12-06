@@ -195,7 +195,7 @@ function OverviewInner() {
       </section>
 
       {/* 四个数 */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard
           label="有正文的章"
           value={view.withText.length}

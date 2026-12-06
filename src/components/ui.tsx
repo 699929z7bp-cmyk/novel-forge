@@ -391,7 +391,7 @@ export function PageSkeleton({
         <Skeleton className="h-3 w-full max-w-xl" />
       </div>
       {stats > 0 && (
-        <div className={cls('grid gap-3', stats >= 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-2 lg:grid-cols-3')}>
+        <div className={cls('grid gap-3', stats >= 4 ? 'sm:grid-cols-2 md:grid-cols-4' : 'sm:grid-cols-2 md:grid-cols-3')}>
           {Array.from({ length: stats }).map((_, i) => (
             <Skeleton key={i} className="h-[86px] rounded-2xl" />
           ))}

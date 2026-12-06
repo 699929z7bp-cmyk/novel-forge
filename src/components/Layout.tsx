@@ -177,6 +177,25 @@ export function Layout() {
     // 换页回到顶部：否则上一页滚到底，切过去会停在半空
     mainRef.current?.scrollTo({ top: 0 })
   }, [location.pathname])
+
+  // 没有记住的项目（换了浏览器、清了缓存、数据库刚升级完）就落回最近改过的那本，
+  // 否则库里有书、页面却说「还没有选择项目」，看着像数据丢了
+  useEffect(() => {
+    let alive = true
+    const pick = async () => {
+      const id = useApp.getState().currentProjectId
+      if (id != null) {
+        const cur = await db.projects.get(id).catch(() => undefined)
+        if (cur || !alive) return
+      }
+      const first = await db.projects.orderBy('updatedAt').reverse().first().catch(() => undefined)
+      if (alive && first?.id != null) setCurrentProject(first.id)
+    }
+    void pick()
+    return () => {
+      alive = false
+    }
+  }, [setCurrentProject])
   const [navOpen, setNavOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)

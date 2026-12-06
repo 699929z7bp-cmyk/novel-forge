@@ -293,3 +293,22 @@ export interface DirectionProfile {
   note: string
   updatedAt: number
 }
+/** 架空年表：一条 = 一个历史节点。order 决定先后，跟章节号无关。 */
+export interface TimelineRow {
+  id?: number
+  projectId: number
+  /** 排序用，1 最早 */
+  order: number
+  /** 事件短名，列表上显示这一个 */
+  name: string
+  /** 时间锚点：用户自己的写法（「二十年前」「卷零 · 灵气初现」） */
+  when: string
+  /** 发生了什么 */
+  detail: string
+  /** 波及到现在什么（谁还记得、留下什么） */
+  effect: string
+  /** 首次在正文章节交代 */
+  chapter: number | null
+  createdAt: number
+  updatedAt: number
+}
