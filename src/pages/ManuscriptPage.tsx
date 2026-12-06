@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { KeyboardEvent as GridKey } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
@@ -241,6 +242,7 @@ function Editor({
 
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 thin-scroll">
         <textarea
+          id="manuscript-body"
           value={text}
           onChange={(e) => onChange(e.target.value)}
           placeholder="正文。这一页只管写，校验和统计在别处。"
@@ -308,6 +310,7 @@ function ManuscriptInner() {
   const [params, setParams] = useSearchParams()
   const targetIndex = params.get('index')
   const [activeId, setActiveId] = useState<number | null>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const wide = useWideLayout()
 
   const chapters = useLiveQuery(
@@ -354,6 +357,29 @@ function ManuscriptInner() {
   const goto = (c: typeof prev) => c && setActiveId(c.id!)
   const total = sorted.reduce((s, c) => s + countWords(c.content), 0)
 
+  /** 目录用 ↑↓ 走：十章的短篇和六十章的长篇，手都不用去够鼠标 */
+  const onListKey = (e: GridKey) => {
+    const last = sorted.length - 1
+    let next = activeIdx
+    if (e.key === 'ArrowDown') next = Math.min(last, activeIdx + 1)
+    else if (e.key === 'ArrowUp') next = Math.max(0, activeIdx - 1)
+    else if (e.key === 'Home') next = 0
+    else if (e.key === 'End') next = last
+    else if (e.key === 'Enter') {
+      // 回车 = 选定这一章，手直接落到正文里
+      e.preventDefault()
+      document.getElementById('manuscript-body')?.focus()
+      return
+    } else return
+    e.preventDefault()
+    if (next === activeIdx || next < 0 || next > last) return
+    setActiveId(sorted[next].id!)
+    // 等 React 把 aria-selected 换成新的一项，再滚
+    requestAnimationFrame(() =>
+      listRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' }),
+    )
+  }
+
   // 窄屏：不摆双栏（双栏在 390px 上正文只剩 6 字一行），换成「章节选择器 + 满宽正文」
   if (!wide) {
     return (
@@ -398,10 +424,26 @@ function ManuscriptInner() {
           </div>
           {project && <ExportMenu project={project} chapters={sorted} />}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-2 thin-scroll">
+        <div
+          ref={listRef}
+          tabIndex={0}
+          role="listbox"
+          aria-label="章节列表（↑↓ 选择，回车进正文）"
+          onKeyDown={onListKey}
+          onFocus={(e) => {
+            // 从别处 Tab 进来时，先把当前章滚到眼前
+            if (e.target === e.currentTarget)
+              listRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' })
+          }}
+          className="min-h-0 flex-1 overflow-y-auto p-2 thin-scroll outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40"
+        >
           {sorted.map((c) => (
             <button
               key={c.id}
+              tabIndex={-1}
+              role="option"
+              aria-selected={c.id === active.id}
+              data-active={c.id === active.id}
               onClick={() => setActiveId(c.id!)}
               className={`mb-0.5 flex w-full items-baseline gap-2 rounded-lg px-2 py-1.5 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
                 c.id === active.id ? 'bg-surface shadow-sm' : 'hover:bg-surface/60'
