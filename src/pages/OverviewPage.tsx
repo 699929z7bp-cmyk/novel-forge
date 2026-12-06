@@ -161,9 +161,11 @@ function OverviewInner() {
           aria-hidden
           className="pointer-events-none absolute inset-0 opacity-[0.18] [background-image:radial-gradient(circle_at_78%_18%,#fff_0%,transparent_45%),radial-gradient(circle_at_92%_78%,#9fe3d8_0%,transparent_38%)]"
         />
-        <div className="relative flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="text-[11px] tracking-[0.18em] text-white/60">创作工作台</div>
+        <div className="relative flex items-start justify-between gap-3">
+          {/* flex-1 basis-0：右侧那块是位置固定的统计，左边宽度必须由「剩下多少」决定，
+              否则父级 flex-wrap 会拿 h1 的 max-content 去判换行，把统计整块挤到书名下面。 */}
+          <div className="min-w-0 flex-1 basis-0">
+            <div className="text-[11px] tracking-[0.18em] text-white/70">创作工作台</div>
             <h1 className="mt-1 font-serif text-[30px] leading-tight">
               {project.title || '未命名作品'}
             </h1>
@@ -171,10 +173,15 @@ function OverviewInner() {
               {project.pitch || project.topicLine || '还没写卖点。① 选题里那句「谁 + 困境 + 手段 + 回报」值得先写出来。'}
             </p>
           </div>
-          <div className="shrink-0 text-right text-[11px] text-white/70">
-            {new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })}
-            <div className="mt-1">
-              {view.volumes.length} 卷 · {view.sorted.length} 章细纲 · {view.planned} 章规划
+          {/* 主信息在前、日期归到第二行并写清是「截至」：原来日期单占一行顶在最上面，
+              既没有语义，又把统计挤到 h1 的腰线上，看着像文件头。 */}
+          <div className="shrink-0 text-right">
+            <div className="text-[11px] tabular-nums text-white/75">
+              {view.sorted.length} 章细纲 · {view.planned} 章规划
+            </div>
+            <div className="mt-1 text-[10.5px] tabular-nums text-white/50">
+              {view.volumes.length} 卷 · 截至{' '}
+              {new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })}
             </div>
           </div>
         </div>
