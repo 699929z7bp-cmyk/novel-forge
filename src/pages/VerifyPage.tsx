@@ -90,6 +90,20 @@ function VerifyInner() {
   const signal = latest ? classifySignal(latest) : null
   const bench = [...benchmarks].sort((a, b) => b.firstOrder - a.firstOrder)
 
+  const verdictLabel = VERDICTS.find((v) => v.value === proj.verdict)?.label ?? '未签'
+  /** 首订分档：中位数只给一个数，分布才看得出是「一片 300」还是「两本 3000 撑起来」 */
+  const hist = [
+    { label: '1–99', min: 0, max: 100 },
+    { label: '100–299', min: 100, max: 300 },
+    { label: '300–999', min: 300, max: 1000 },
+    { label: '1000–2999', min: 1000, max: 3000 },
+    { label: '3000+', min: 3000, max: Number.POSITIVE_INFINITY },
+  ].map((b) => ({ ...b, n: benchmarks.filter((x) => x.firstOrder >= b.min && x.firstOrder < b.max).length }))
+  const histMax = Math.max(1, ...hist.map((b) => b.n))
+  const fieldDone = benchmarks.filter((b) => b.tags.length > 0 && (b.blurb ?? '').trim() && b.opening).length
+  const pitchClashBooks = benchmarks.filter((b) => b.pitchClash)
+  const openingClashBooks = proj.opening ? benchmarks.filter((b) => b.opening === proj.opening) : []
+
   const saveBench = (id: number, patch: Partial<BenchmarkRow>) => db.benchmarks.update(id, patch)
 
   const addBench = () =>
@@ -151,6 +165,27 @@ function VerifyInner() {
         title="选题验证"
         desc="软件在这里做统计：信号判定、首订分布、同质化三项量化。做不做的决定不在这里——但页面最后会逼你交出一个结论和 3 个差异化备选。"
       />
+
+      {/* 四件事一句话讲完：信号、样本、同质化、结论，切页也不丢 */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-line/70 bg-surface px-3 py-2 text-[11px] text-ink-soft">
+        <span className="flex items-center gap-1.5">
+          题材信号
+          {signal ? <Badge tone={signal.tone}>{signal.label}</Badge> : <b className="text-ink-soft/70">未记录</b>}
+        </span>
+        <span>
+          对标 <b className="text-ink tabular-nums">{stats.count}</b> 本
+        </span>
+        <span>
+          首订中位数{' '}
+          <b className="text-ink tabular-nums">{stats.count ? stats.medianFirstOrder.toFixed(0) : '—'}</b>
+        </span>
+        <span className="flex items-center gap-1.5">
+          同质化 <Badge tone={LEVEL_TONE[homo.worst]}>{LEVEL_TEXT[homo.worst]}</Badge>
+        </span>
+        <span className="ml-auto">
+          结论 <b className={proj.verdict === 'doing' ? 'text-brand' : 'text-ink'}>{verdictLabel}</b>
+        </span>
+      </div>
 
       <div className="flex gap-1 overflow-x-auto rounded-xl border border-line/70 bg-surface p-1 thin-scroll">
         {TABS.map((t) => (
@@ -306,6 +341,29 @@ function VerifyInner() {
           </div>
 
           {stats.count > 0 && (
+            <div className="rounded-xl border border-line bg-surface p-3">
+              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 text-[10px] text-ink-soft">
+                <span>首订分布（{stats.count} 本）</span>
+                <span className="tabular-nums">
+                  中位数 {stats.medianFirstOrder.toFixed(0)} · 全职线 300 · 天花板 {stats.maxFirstOrder}
+                </span>
+              </div>
+              <div className="flex items-end gap-2">
+                {hist.map((b) => (
+                  <div key={b.label} className="flex-1">
+                    <div className="mb-1 text-center text-[10px] text-ink-soft tabular-nums">{b.n || ''}</div>
+                    <div
+                      className={`w-full rounded-t ${b.n ? 'bg-brand/55' : 'bg-line'}`}
+                      style={{ height: `${Math.max(3, (b.n / histMax) * 56)}px` }}
+                    />
+                    <div className="mt-1 text-center text-[9.5px] text-ink-soft/80">{b.label}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {stats.count > 0 && (
             <div
               className={`rounded-lg border px-3 py-2 text-[11px] leading-relaxed ${
                 stats.fullTimeSafe ? 'border-brand/30 bg-brand/5 text-brand' : 'border-red-200 bg-red-50 text-red-800'
@@ -376,8 +434,11 @@ function VerifyInner() {
                 </table>
               </div>
             )}
-            <div className="mt-2 text-[10px] text-ink-soft/85">
-              第二行填标签、一句话简介、开篇桥段——这三项决定「同质化」三项评分的准确性。
+            <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[10px] text-ink-soft/85">
+              <span>第二行填标签、一句话简介、开篇桥段——这三项决定「同质化」三项评分的准确性。</span>
+              <span className="tabular-nums">
+                三项都填 {fieldDone} / {benchmarks.length} 本
+              </span>
             </div>
           </Section>
         </div>
@@ -438,6 +499,46 @@ function VerifyInner() {
                       ? ' —— 有重合但没有撞死，准备好那句「我和榜单不一样的地方」。'
                       : ' —— 没有明显同质化。'}
                 </div>
+              </div>
+            </div>
+          </Section>
+
+          <Section title="撞了哪几本" desc="只给计数没用，知道撞的是谁，才知道该绕开哪条路。">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-lg border border-line bg-paper/50 p-3">
+                <div className="text-[10px] text-ink-soft">简介撞车 {pitchClashBooks.length} 本</div>
+                {pitchClashBooks.length === 0 ? (
+                  <p className="mt-1.5 text-[10.5px] leading-relaxed text-ink-soft/70">
+                    一对一对标时还没勾过「简介撞车」。
+                  </p>
+                ) : (
+                  <ul className="mt-1.5 space-y-1">
+                    {pitchClashBooks.map((b) => (
+                      <li key={b.id} className="text-[11px] leading-relaxed text-ink">
+                        《{b.title || '未命名'}》
+                        {b.tags.length > 0 && <span className="text-ink-soft/80"> · {b.tags.join('、')}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div className="rounded-lg border border-line bg-paper/50 p-3">
+                <div className="text-[10px] text-ink-soft">开篇撞车 {openingClashBooks.length} 本</div>
+                {!proj.opening ? (
+                  <p className="mt-1.5 text-[10.5px] leading-relaxed text-ink-soft/70">还没选你的开篇桥段。</p>
+                ) : openingClashBooks.length === 0 ? (
+                  <p className="mt-1.5 text-[10.5px] leading-relaxed text-ink-soft/70">
+                    对标表里没有一本用「{proj.opening}」开场，这个位置还空着。
+                  </p>
+                ) : (
+                  <ul className="mt-1.5 space-y-1">
+                    {openingClashBooks.map((b) => (
+                      <li key={b.id} className="text-[11px] leading-relaxed text-ink">
+                        《{b.title || '未命名'}》
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </div>
           </Section>
@@ -522,6 +623,20 @@ function VerifyInner() {
 
       {tab === 'verdict' && (
         <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[
+              { label: '题材信号', value: signal?.label ?? '未记录' },
+              { label: '首订中位数', value: stats.count ? stats.medianFirstOrder.toFixed(0) : '—' },
+              { label: '同质化', value: LEVEL_TEXT[homo.worst] },
+              { label: '对标样本', value: `${stats.count} 本` },
+            ].map((s) => (
+              <div key={s.label} className="rounded-xl border border-line bg-surface px-3 py-2.5">
+                <div className="text-[10px] text-ink-soft">{s.label}</div>
+                <div className="mt-0.5 text-base font-semibold">{s.value}</div>
+              </div>
+            ))}
+          </div>
+
           <Section title="验证结论" desc="软件只给数据。做不做，你签字。">
             <div className="grid gap-3 sm:grid-cols-3">
               {VERDICTS.map((v) => {
@@ -630,6 +745,10 @@ function VerifyInner() {
             ok: !!((rd.ageRange ?? '').trim() || (rd.scene ?? '').trim() || (rd.payHabit ?? '').trim()),
           },
           { label: '结论已签', ok: !!proj.verdict },
+          {
+            label: '差异化备选 3 条',
+            ok: (proj.alternatives ?? []).filter((x) => (x ?? '').trim()).length >= 3,
+          },
         ]}
         note="对标、开篇、读者、结论都有了。但「做」不等于「知道怎么不一样」—— 三个差异化备选别忘了。"
       />
