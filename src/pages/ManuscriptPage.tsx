@@ -437,7 +437,9 @@ function ManuscriptInner() {
           }}
           className="min-h-0 flex-1 overflow-y-auto p-2 thin-scroll outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40"
         >
-          {sorted.map((c) => (
+          {sorted.map((c) => {
+            const words = countWords(c.content)
+            return (
             <button
               key={c.id}
               tabIndex={-1}
@@ -451,11 +453,12 @@ function ManuscriptInner() {
             >
               <span className="w-6 shrink-0 text-[10px] text-ink-soft/85">{c.index}</span>
               <span className="min-w-0 flex-1 truncate text-[11px]">{c.title || '未命名'}</span>
-              <span className="shrink-0 text-[10px] text-ink-soft/85">
-                {countWords(c.content) || ''}
+              <span className={`shrink-0 text-[10px] ${words ? 'text-ink-soft/85' : 'text-ink-soft/55'}`}>
+                {words || '空'}
               </span>
             </button>
-          ))}
+            )
+          })}
         </div>
         <div className="border-t border-line p-2">
           <Btn variant="ghost" className="w-full text-[10px]" onClick={() => setActiveId(sorted[0].id!)}>

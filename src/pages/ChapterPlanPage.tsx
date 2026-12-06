@@ -15,7 +15,7 @@ import { HOOK_TYPES, PLEASURE_TYPES } from '../lib/options'
 import { countWords, computeAlarms } from '../lib/rules'
 import { TRASH_DAYS, daysLeft, listTrash, purgeTrash, restoreChapter, trashChapter } from '../lib/trash'
 
-const cell = 'w-full rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[11px] outline-none transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-line focus:border-brand focus:bg-surface'
+const cell = 'w-full rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[11px] outline-none transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-line focus:border-brand focus:bg-surface placeholder:text-ink-soft/45'
 const th = 'whitespace-nowrap px-2 py-2 text-left text-[10px] font-medium text-ink-soft'
 // 表头单元格：黏住顶部且底色不透明，否则行内容会从字底下穿过去
 const ths = `${th} sticky top-0 z-20 bg-paper`
@@ -396,6 +396,7 @@ function ChapterPlanInner() {
                         <input
                           className={cell}
                           defaultValue={row.title}
+                          placeholder="未命名"
                           onBlur={(e) => e.target.value !== row.title && save(row.id!, { title: e.target.value })}
                         />
                       </td>
@@ -415,6 +416,7 @@ function ChapterPlanInner() {
                         <input
                           className={cell}
                           defaultValue={row.goal}
+                          placeholder="这一章要做什么"
                           onBlur={(e) => e.target.value !== row.goal && save(row.id!, { goal: e.target.value })}
                         />
                       </td>
@@ -422,6 +424,7 @@ function ChapterPlanInner() {
                         <input
                           className={cell}
                           defaultValue={row.conflict}
+                          placeholder="谁和谁冲突"
                           onBlur={(e) => e.target.value !== row.conflict && save(row.id!, { conflict: e.target.value })}
                         />
                       </td>
