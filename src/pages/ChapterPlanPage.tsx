@@ -167,7 +167,7 @@ function ChapterPlanInner() {
       <PageHeader
         step="⑥"
         title="细纲"
-        desc="一章一行。这一页是全系统价值最高的一页：节奏断了、人物丢了，这里先亮灯。"
+        desc="一章一行。这一页是全系统价值最高的一页：节奏断了、人物丢了，这里先亮灯。表比屏幕宽，可以横向滑看右边的列。"
         actions={
           <>
             <Btn onClick={() => setShowTrash((v) => !v)}>
@@ -372,7 +372,6 @@ function ChapterPlanInner() {
               用 dvh 而不是 vh —— 手机地址栏收起时 vh 不跟着变。 */}
           <ScrollFade
             className="max-h-[clamp(16rem,calc(100dvh-18rem),48rem)] overflow-auto overscroll-contain thin-scroll"
-            hint="横滑看更多列"
           >
             <table className="w-full min-w-[1180px] border-collapse" onKeyDown={onGridKey}>
               <thead className="border-b border-line">
