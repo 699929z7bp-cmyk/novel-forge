@@ -13,10 +13,12 @@ export function CharacterPicker({
 }) {
   const [open, setOpen] = useState(false)
   useEscClose(open, () => setOpen(false))
-  const selected = characters.filter((c) => c.id != null && value.includes(c.id))
+  // 老行可能没有 characterIds（字段是后加的）：一律当空数组，别让一个格子崩掉整张表
+  const picked = value ?? []
+  const selected = characters.filter((c) => c.id != null && picked.includes(c.id))
 
   const toggle = (id: ID) => {
-    onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id])
+    onChange(picked.includes(id) ? picked.filter((v) => v !== id) : [...picked, id])
   }
 
   return (

@@ -20,6 +20,21 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
     return { error }
   }
 
+  componentDidMount() {
+    window.addEventListener('hashchange', this.resetOnRoute)
+  }
+
+  componentWillUnmount() {
+    window.removeEventListener('hashchange', this.resetOnRoute)
+  }
+
+  /** 换一页就该重新试一次：不能因为细纲页崩了，把整站锁死在错误页上 */
+  private resetOnRoute = () => {
+    if (this.state.error) this.setState({ error: null, info: '', exported: false })
+  }
+
+  private retry = () => this.setState({ error: null, info: '', exported: false })
+
   componentDidCatch(error: Error, info: ErrorInfo) {
     this.setState({ info: `${error.message}\n${(info.componentStack ?? '').slice(0, 800)}` })
     console.error('[novel-forge] 渲染异常', error, info)
@@ -54,6 +69,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
             <Btn variant="primary" onClick={this.doExport} disabled={exporting}>
               {exporting ? '导出中…' : exported ? '已导出，再导一次' : '先导出备份'}
             </Btn>
+            <Btn onClick={this.retry}>再试一次</Btn>
             <Btn onClick={() => window.location.reload()}>刷新页面</Btn>
             <Btn variant="ghost" onClick={() => window.location.assign(window.location.pathname + '#/projects')}>
               回项目库

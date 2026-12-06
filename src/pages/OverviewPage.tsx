@@ -397,7 +397,7 @@ function OverviewInner() {
           {view.stageList.map((s) => {
             const active = view.currentStage?.to === s.to
             return (
-              <li key={s.to} className="min-w-0 flex-1 basis-[104px]">
+              <li key={s.to} className="min-w-0 grow basis-[30%] sm:basis-[104px]">
                 <Link
                   to={s.to}
                   aria-current={active ? 'step' : undefined}

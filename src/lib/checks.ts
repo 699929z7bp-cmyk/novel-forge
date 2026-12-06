@@ -39,8 +39,8 @@ export const TYPE_DESC: Record<IssueType, string> = {
 
 /* ---------------- 工具 ---------------- */
 
-const splitParagraphs = (text: string) =>
-  text
+const splitParagraphs = (text: string | null | undefined) =>
+  (text ?? '')
     .split(/\n+/)
     .map((s) => s.trim())
     .filter(Boolean)
@@ -132,7 +132,7 @@ export function runChecks(input: {
   /* 1. 设定：金手指约束越界候选 */
   for (const rule of constraints) {
     if (!rule.enabled) continue
-    if (!rule.abilityKeyword.trim() || !rule.forbidKeyword.trim()) continue
+    if (!(rule.abilityKeyword ?? '').trim() || !(rule.forbidKeyword ?? '').trim()) continue
     for (const ch of sorted) {
       splitParagraphs(ch.content).forEach((p, i) => {
         const a = hitKeyword(p, rule.abilityKeyword)
@@ -155,14 +155,14 @@ export function runChecks(input: {
 
   /* 2. 称谓：同一章混用多种称呼 */
   for (const c of characters) {
-    const raw = [c.name, ...c.aliases].map((s) => s.trim()).filter(Boolean)
+    const raw = [c.name, ...(c.aliases ?? [])].map((s) => s.trim()).filter(Boolean)
     // 「陈默」是「陈默师傅」的一部分时只算长的那一个
     const forms = [...new Set(raw)].filter(
       (f) => !raw.some((g) => g !== f && g.length > f.length && g.includes(f)),
     )
     if (forms.length < config.aliasForms) continue
     for (const ch of sorted) {
-      const used = forms.filter((f) => ch.content.includes(f))
+      const used = forms.filter((f) => (ch.content ?? '').includes(f))
       if (used.length < config.aliasForms) continue
       issues.push({
         key: `alias|${c.id}|${ch.id}`,
@@ -202,7 +202,7 @@ export function runChecks(input: {
 
   /* 4. 数值：正文数字 vs 登记值 */
   for (const fact of numericFacts) {
-    if (!fact.name.trim()) continue
+    if (!(fact.name ?? '').trim()) continue
     for (const ch of sorted) {
       const paras = splitParagraphs(ch.content)
       const seen = new Set<number>()

@@ -229,6 +229,14 @@ function SettingInner() {
     } as Record<Tab, number>
   }, [projectId])
 
+  const tabRef = useRef<HTMLDivElement>(null)
+  // 从总览「名词表」这类深链进来时，选中项常常滚在屏幕外，看着像没选中
+  useEffect(() => {
+    tabRef.current
+      ?.querySelector<HTMLElement>('[aria-selected="true"]')
+      ?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+  }, [tab])
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -237,9 +245,11 @@ function SettingInner() {
         desc="设定库是全书的地基：人名、境界、名词、时间线写在这里，后面才查得动、校得出来。每条设定都要标「第几卷释放」—— 设定量必须和释放量匹配。"
       />
 
-      <div
-        role="tablist"
-        aria-label="设定分区"
+      <div className="relative">
+        <div
+          ref={tabRef}
+          role="tablist"
+          aria-label="设定分区"
         /* ←→ 直接换库：八个 tab 用鼠标点，来回比对时太费手 */
         onKeyDown={(e) => {
           if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
@@ -279,6 +289,12 @@ function SettingInner() {
             </button>
           )
         })}
+        </div>
+        {/* 窄屏只露得出五六栏：右缘渐隐，提示后面还有 */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-0 w-7 rounded-r-xl bg-gradient-to-l from-surface to-transparent sm:hidden"
+        />
       </div>
 
       {tab === '世界观' && (

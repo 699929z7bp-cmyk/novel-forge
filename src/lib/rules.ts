@@ -33,8 +33,9 @@ export interface Alarm {
 }
 
 /** 中文环境按「非空白字符数」计字数 */
-export function countWords(text: string): number {
-  return text.replace(/\s+/g, '').length
+export function countWords(text: string | null | undefined): number {
+  // 库里的行可能来自更早的版本（字段是后加的），少内容就算 0 字，别把整页带崩
+  return (text ?? '').replace(/\s+/g, '').length
 }
 
 function streakRanges(items: ChapterRow[], isEmpty: (c: ChapterRow) => boolean) {
@@ -94,7 +95,7 @@ export function computeAlarms(
 
   const lastIndex = sorted.length ? sorted[sorted.length - 1].index : 0
   for (const ch of characters) {
-    const hits = sorted.filter((c) => c.characterIds.includes(ch.id!)).map((c) => c.index)
+    const hits = sorted.filter((c) => (c.characterIds ?? []).includes(ch.id!)).map((c) => c.index)
     if (!hits.length) {
       out.push({
         id: `char-${ch.id}-never`,
@@ -126,7 +127,7 @@ export function computeAlarms(
   }
 
   for (const c of sorted) {
-    if (!c.content.trim() || !c.wordTarget) continue
+    if (!(c.content ?? '').trim() || !c.wordTarget) continue
     const n = countWords(c.content)
     const dev = Math.abs(n - c.wordTarget) / c.wordTarget
     if (dev > cfg.wordDeviation) {
