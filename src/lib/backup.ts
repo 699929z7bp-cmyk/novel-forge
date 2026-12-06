@@ -1,5 +1,6 @@
 import { db } from '../db/db'
 import { countWords } from './rules'
+import { useApp } from '../store/app'
 
 const TABLES = [
   'projects',
@@ -71,6 +72,8 @@ export async function exportBackup(prefix = 'novel-forge-backup'): Promise<strin
   a.download = name
   a.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  // 记一笔导出时间：总览和顶栏都读 store 里的这一个值，数据只在本机，这是唯一的后悔药
+  useApp.getState().setLastExport(Date.now())
   return name
 }
 
