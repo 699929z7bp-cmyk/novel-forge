@@ -459,8 +459,11 @@ function ManuscriptInner() {
             >
               <span className="w-6 shrink-0 text-[10px] text-ink-soft/85">{c.index}</span>
               <span className="min-w-0 flex-1 truncate text-[11px]">{c.title || '未命名'}</span>
-              <span className={`shrink-0 text-[10px] ${words ? 'text-ink-soft/85' : 'text-ink-soft/55'}`}>
-                {words || '空'}
+              {/* 固定宽度 + 等宽数字：不然「63」和「3,339」右端对不齐，整列看着毛 */}
+              <span
+                className={`w-11 shrink-0 text-right text-[10px] tabular-nums ${words ? 'text-ink-soft/85' : 'text-ink-soft/45'}`}
+              >
+                {words ? words.toLocaleString() : '—'}
               </span>
             </button>
             )
