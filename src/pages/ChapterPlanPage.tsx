@@ -353,7 +353,13 @@ function ChapterPlanInner() {
         <div className="overflow-hidden rounded-xl border border-line bg-surface">
           {/* 表头要黏住就得让表格自己滚：外层限高 + overflow-auto，thead 的单元格 sticky top-0。
               页面滚动照常，只是鼠标停在表上时滚的是表——长表时不用一路滚回顶部看列名。 */}
-          <ScrollFade className="max-h-[calc(100vh-16rem)] overflow-auto thin-scroll" hint="横滑看更多列">
+          {/* 高度跟着视口走，但不许小于 16rem（约 7 行）也不许高过 48rem：
+              矮窗口下拉大留白会把表体挤成两三行，宽屏上又没必要一路滚下去。
+              用 dvh 而不是 vh —— 手机地址栏收起时 vh 不跟着变。 */}
+          <ScrollFade
+            className="max-h-[clamp(16rem,calc(100dvh-18rem),48rem)] overflow-auto overscroll-contain thin-scroll"
+            hint="横滑看更多列"
+          >
             <table className="w-full min-w-[1180px] border-collapse" onKeyDown={onGridKey}>
               <thead className="border-b border-line">
                 <tr>
