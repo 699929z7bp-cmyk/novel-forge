@@ -117,6 +117,8 @@ export interface ChapterRow extends BaseRow {
   wordTarget: number
   content: string
   status: 'draft' | 'done'
+  /** 最后一次真正写正文的时间。改细纲、改状态都不动它，总览的「上次动笔」只认这个 */
+  writtenAt?: number
   /** 故事内第几天，用于时间线校验；null / 未填 = 未标时间 */
   storyDay?: number | null
 }

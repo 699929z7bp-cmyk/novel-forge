@@ -45,6 +45,7 @@ function OverviewInner() {
   /** 上次导出备份的时间：和顶栏提醒共用 store 里那一个，导出后两边同时变 */
   const lastExportAt = useApp((s) => s.lastExportAt)
   const [backingUp, setBackingUp] = useState(false)
+  const [todoOpen, setTodoOpen] = useState(false)
 
   const data = useLiveQuery(async () => {
     const [
@@ -155,7 +156,13 @@ function OverviewInner() {
       .filter((c) => (c.wordTarget || project.chapterWords) > 0 && countWords(c.content) < (c.wordTarget || project.chapterWords) * 0.6)
       .sort((a, b) => countWords(a.content) - countWords(b.content))
 
-    /** 最近动过的章：总览上「继续写」要落在这一章上 */
+    /** 最近真正写过正文的章：改一句细纲不该让总览说「刚刚动笔」 */
+    const stamped = withText.filter((c) => c.writtenAt)
+    const lastWritten = stamped.length
+      ? stamped.reduce((a, c) => ((c.writtenAt ?? 0) > (a.writtenAt ?? 0) ? c : a))
+      : undefined
+
+    /** 最近改动（含细纲、状态）：writtenAt 出现之前的老数据只能拿它兜底 */
     const lastEdited = sorted.length
       ? sorted.reduce((a, c) => (c.updatedAt > a.updatedAt ? c : a), sorted[0])
       : undefined
@@ -279,14 +286,17 @@ function OverviewInner() {
       overdue,
       nextChapter,
       lastEdited,
+      lastWritten,
       dir,
       cov,
-      todos: todos.slice(0, 4),
+      todos,
+      todoMore: Math.max(0, todos.length - 4),
       volumes,
       timeline: tl,
       retentionCount: data.retention.length,
       days14,
       todayWords: byDate.get(today) ?? 0,
+      today,
       settingGroups,
       settingFilled,
       stageList,
@@ -303,7 +313,7 @@ function OverviewInner() {
   const backupDays = lastExportAt ? Math.floor((Date.now() - lastExportAt) / DAY) : null
   const backupText =
     backupDays === null ? '还没导出过备份' : backupDays === 0 ? '今天备份过' : `上次备份 ${backupDays} 天前`
-  const continueIndex = view.nextChapter?.index ?? view.lastEdited?.index
+  const continueIndex = view.nextChapter?.index ?? view.lastWritten?.index ?? view.lastEdited?.index
 
   const doBackup = async () => {
     if (backingUp) return
@@ -350,7 +360,11 @@ function OverviewInner() {
               </Link>
             )}
             <div className="text-[10.5px] tabular-nums text-white/55">
-              {view.lastEdited ? `上次动笔：第 ${view.lastEdited.index} 章 · ${agoOf(view.lastEdited.updatedAt)}` : '还没写过正文'}
+              {view.lastWritten
+                ? `上次动笔：第 ${view.lastWritten.index} 章 · ${agoOf(view.lastWritten.writtenAt!)}`
+                : view.lastEdited
+                  ? `上次改动：第 ${view.lastEdited.index} 章 · ${agoOf(view.lastEdited.updatedAt)}`
+                  : '还没写过正文'}
             </div>
           </div>
         </div>
@@ -366,10 +380,23 @@ function OverviewInner() {
         </div>
         {/* 数据只在这台机器上：备份是唯一的后悔药，状态必须一直在眼前 */}
         <div className="relative mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/12 pt-2.5 text-[10.5px] text-white/55">
-          <span className="tabular-nums">
-            {view.sorted.length} 章细纲 · {view.planned} 章规划 · {view.volumes.length} 卷 · 截至{' '}
-            {new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })}
-          </span>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span className="flex items-center gap-1.5 tabular-nums">
+              今天
+              <span className="font-medium text-white/85">{view.todayWords.toLocaleString()}</span>
+              / {project.dailyWords.toLocaleString()} 字
+              <span className="inline-block h-1 w-14 overflow-hidden rounded-full bg-white/20">
+                <span
+                  className="block h-full rounded-full bg-white/85"
+                  style={{ width: `${Math.min(100, (view.todayWords / Math.max(1, project.dailyWords)) * 100)}%` }}
+                />
+              </span>
+              {view.todayWords === 0 && <span className="text-white/40">还没记</span>}
+            </span>
+            <span className="tabular-nums">
+              细纲 {view.sorted.length} 章 · 按字数约 {view.planned} 章 · {view.volumes.length} 卷
+            </span>
+          </div>
           {/* 顶栏已经负责「过期就报警」，这里只安静说一句状态，别在同一屏喊两遍 */}
           <button
             onClick={doBackup}
@@ -435,11 +462,15 @@ function OverviewInner() {
           hint={`目标 ${project.targetWords.toLocaleString()} 字 · 已完成 ${(view.cap.progress * 100).toFixed(2)}%`}
         />
         <StatCard
-          label="有正文的章"
-          value={view.withText.length}
-          unit={`/ ${view.sorted.length} 章`}
-          hint={view.done.length ? `${view.done.length} 章已定稿` : '还没标过定稿'}
-          tone="neutral"
+          label="定稿 / 正文"
+          value={`${view.done.length} / ${view.withText.length}`}
+          unit="章"
+          hint={
+            view.withText.length === view.sorted.length
+              ? `${view.sorted.length} 章细纲都有正文了`
+              : `还有 ${view.sorted.length - view.withText.length} 章没正文`
+          }
+          tone={view.done.length ? 'brand' : 'neutral'}
         />
         <StatCard
           label="伏笔待回收"
@@ -503,12 +534,24 @@ function OverviewInner() {
                 <div key={d.date} className="group flex min-w-0 flex-1 flex-col items-center gap-1">
                   <div className="flex h-9 w-full items-end">
                     <div
-                      className={`w-full rounded-sm transition-colors ${d.words ? 'bg-brand/65 group-hover:bg-brand' : 'bg-line/70'}`}
+                      className={`w-full rounded-sm transition-colors ${
+                        d.date === view.today
+                          ? 'bg-brand'
+                          : d.words
+                            ? 'bg-brand/60 group-hover:bg-brand'
+                            : 'bg-line/70'
+                      }`}
                       style={{ height: `${d.h}%` }}
                       title={`${d.date} · ${d.words ? `${d.words.toLocaleString()} 字` : '没记'}`}
                     />
                   </div>
-                  <span className="text-[9px] tabular-nums text-ink-soft/55">{d.label}</span>
+                  <span
+                    className={`text-[9px] tabular-nums ${
+                      d.date === view.today ? 'font-medium text-brand' : 'text-ink-soft/55'
+                    }`}
+                  >
+                    {d.date === view.today ? '今' : d.label}
+                  </span>
                 </div>
               ))}
             </div>
@@ -550,7 +593,7 @@ function OverviewInner() {
           }
         >
           <ul className="space-y-2">
-            {view.todos.map((t, i) => (
+            {(todoOpen ? view.todos : view.todos.slice(0, 4)).map((t, i) => (
               <li key={t.text}>
                 <Link
                   to={t.to}
@@ -572,11 +615,20 @@ function OverviewInner() {
               </li>
             ))}
           </ul>
+          {view.todoMore > 0 && (
+            <button
+              onClick={() => setTodoOpen((v) => !v)}
+              className="mt-1.5 flex w-full items-center justify-between rounded-lg px-2 py-1 text-[10.5px] text-ink-soft transition-colors hover:bg-paper-deep/60 hover:text-ink"
+            >
+              <span>{todoOpen ? '收起' : `还有 ${view.todoMore} 条没排进来`}</span>
+              <span className="text-[11px]">{todoOpen ? '−' : '+'}</span>
+            </button>
+          )}
           <div className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3 text-[10.5px] text-ink-soft">
             <div>方向完成度 {view.dir.done}/{view.dir.total}</div>
             <div>人物连线 {view.cov.linked}/{view.cov.total}</div>
             <div>追读记录 {view.retentionCount} 章</div>
-            <div>一致性待办 {view.issues.length} 条</div>
+            <div>已定稿 {view.done.length} 章</div>
             <div className={view.shortChaps.length ? 'text-amber-700' : ''}>偏短章 {view.shortChaps.length} 章</div>
             <div className={view.missingChars.length ? 'text-amber-700' : ''}>未出场人物 {view.missingChars.length} 人</div>
           </div>
@@ -665,7 +717,14 @@ function OverviewInner() {
         {view.timeline.length === 0 ? (
           <EmptyHint>还没有历史节点。二十年前那场变故、上一任管事怎么死的，都该在这里有日子。</EmptyHint>
         ) : (
-          <ol className="flex gap-2.5 overflow-x-auto pb-1 thin-scroll">
+          <div className="relative">
+            {view.timeline.length > 3 && (
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-surface to-transparent"
+              />
+            )}
+            <ol className="flex gap-2.5 overflow-x-auto pb-1 thin-scroll">
             {view.timeline.slice(0, 8).map((t) => (
               <li
                 key={t.id}
@@ -678,7 +737,8 @@ function OverviewInner() {
                 </p>
               </li>
             ))}
-          </ol>
+            </ol>
+          </div>
         )}
       </Card>
 

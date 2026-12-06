@@ -105,7 +105,7 @@ function Editor({
     clearRescue(chapter.id!)
     setRescue(null)
     setText(content)
-    await db.chapters.update(chapter.id!, { content, updatedAt: at })
+    await db.chapters.update(chapter.id!, { content, updatedAt: at, writtenAt: at })
     setSavedAt(at)
   }
 
@@ -121,7 +121,7 @@ function Editor({
     const mine = latest.current
     savedValue.current = mine
     baseStamp.current = at
-    await db.chapters.update(chapter.id!, { content: mine, updatedAt: at })
+    await db.chapters.update(chapter.id!, { content: mine, updatedAt: at, writtenAt: at })
     setSavedAt(at)
   }
 
