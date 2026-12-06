@@ -280,7 +280,7 @@ function Editor({
         </div>
 
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <div className="h-1.5 min-w-6 flex-1 overflow-hidden rounded-full bg-paper-deep">
+          <div className="h-1.5 min-w-6 flex-1 overflow-hidden rounded-full bg-line">
             <div
               className={`h-full min-w-[2px] rounded-full ${pct > 100 ? 'bg-red-400' : 'bg-brand'}`}
               style={{ width: `${Math.min(100, pct)}%` }}
