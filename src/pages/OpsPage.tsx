@@ -109,11 +109,51 @@ function OpsInner() {
   const rt = useMemo(() => retentionStats(retentions ?? [], cfg.cliffPct), [retentions, cfg.cliffPct])
   const ops = useMemo(() => opsStats(dailyRows ?? [], proj?.dailyWords ?? 0), [dailyRows, proj?.dailyWords])
 
+  /** 台账里的真实日均：产能测算再准，也得拿现实校验一遍 */
+  const actualDaily = ops.days > 0 ? Math.round(ops.avgWords) : 0
+  const capReal = useMemo(
+    () =>
+      proj && actualDaily > 0
+        ? capacity({
+            targetWords: proj.targetWords,
+            dailyWords: actualDaily,
+            written,
+            stockWords: Math.max(proj.stockWords ?? 0, written - published),
+            restDays: proj.restDays ?? 0,
+            bufferDays: cfg.bufferDays,
+          })
+        : null,
+    [proj, actualDaily, written, published, cfg.bufferDays],
+  )
+  /** 按实际产能算出的完本日，比计划晚几天（负数是早） */
+  const realDelay =
+    capReal && cap
+      ? Math.round(
+          (new Date(`${capReal.finishDate}T00:00:00`).getTime() -
+            new Date(`${cap.finishDate}T00:00:00`).getTime()) /
+            86400000,
+        )
+      : 0
+  const totalFav = (dailyRows ?? []).reduce((a, r) => a + r.favorites, 0)
+  /** 近 14 天日更，缺的那天按 0 补，不然柱子会挤成一片 */
+  const last14 = useMemo(() => {
+    const rows = dailyRows ?? []
+    const map = new Map(rows.map((r) => [r.date, r.words]))
+    const end = rows.map((r) => r.date).sort().pop() ?? todayStr()
+    const base = new Date(`${end}T00:00:00`).getTime()
+    return Array.from({ length: 14 }, (_, i) => {
+      const d = fmtDate(new Date(base - (13 - i) * 86400000))
+      return { date: d, words: map.get(d) ?? 0 }
+    })
+  }, [dailyRows])
+
   if (!project || !proj || !chapters || !retentions || !dailyRows || !cap) {
     return <PageSkeleton stats={4} main="h-64" rows={2} />
   }
 
   const needDaily = deadline && cap ? requiredDaily(cap.gap, deadline, proj.restDays ?? 0) : null
+  // 柱子以「计划日更」和「真实最高的一天」里大的那个为满格
+  const barMax = Math.max(proj.dailyWords, ...last14.map((d) => d.words), 1)
 
   const addRetention = async () => {
     const maxNo = retentions.reduce((a, r) => Math.max(a, r.chapterNo), 0)
@@ -208,6 +248,37 @@ function OpsInner() {
         desc="这一页只算两件事：按现在的产能什么时候能完本，以及追读在哪一章掉的。两个数都能算，不能猜——所以录入比分析重要。"
       />
 
+      {/* 连载状态：三个页签都看得见，切页不失忆 */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-line/70 bg-surface px-3 py-2 text-[11px] text-ink-soft">
+        <span>
+          已写 <b className="text-ink tabular-nums">{fmt(written)}</b> / {fmt(proj.targetWords)} 字
+        </span>
+        <span>
+          进度 <b className="text-ink tabular-nums">{(cap.progress * 100).toFixed(2)}%</b>
+        </span>
+        <span>
+          存稿{' '}
+          <b
+            className={`tabular-nums ${
+              cap.risk === 'danger' ? 'text-red-600' : cap.risk === 'warn' ? 'text-amber-700' : 'text-ink'
+            }`}
+          >
+            {cap.stockDays} 天
+          </b>
+        </span>
+        <span>
+          预计完本 <b className="text-brand tabular-nums">{cap.finishDate}</b>
+        </span>
+        {ops.days > 0 && (
+          <span className="ml-auto">
+            实际日均 <b className="text-ink tabular-nums">{fmt(actualDaily)}</b> · 计划 {fmt(proj.dailyWords)} ·{' '}
+            <b className={ops.planGapPct !== null && ops.planGapPct < -0.2 ? 'text-red-600' : 'text-ink'}>
+              {pct(ops.planGapPct)}
+            </b>
+          </span>
+        )}
+      </div>
+
       <div className="flex gap-1 overflow-x-auto rounded-xl border border-line/70 bg-surface p-1 thin-scroll">
         {TABS.map((t) => (
           <button
@@ -253,6 +324,14 @@ function OpsInner() {
                 ? `存稿只够 ${cap.stockDays} 天，低于 ${cfg.bufferDays} 天安全线。攒到 ${cfg.bufferDays} 天再考虑加更。`
                 : `存稿 ${cap.stockDays} 天，够缓冲。${cap.stockDays > 30 ? '但别用存稿去掩盖产能不足。' : ''}`}
           </div>
+
+          {capReal && actualDaily > 0 && Math.abs(realDelay) >= 2 && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
+              台账实际日均 <b>{fmt(actualDaily)}</b> 字，计划 {fmt(proj.dailyWords)} 字，偏差 {pct(ops.planGapPct)}。按实际产能算，
+              完本会推到 <b>{capReal.finishDate}</b>（{realDelay > 0 ? `晚 ${realDelay} 天` : `早 ${-realDelay} 天`}）。
+              {realDelay > 0 && ' 差这么多，要么把日更承诺降到真实水平，要么先把日均提上来。'}
+            </div>
+          )}
 
           <Section title="产能参数" desc="日更和休息天数直接影响完本日期。改一个数，上面三张卡会跟着变。">
             <div className="grid gap-4 sm:grid-cols-4">
@@ -351,6 +430,11 @@ function OpsInner() {
                               <Badge tone="brand">当前</Badge>
                             </span>
                           )}
+                          {!current && actualDaily > 0 && p.daily === actualDaily && (
+                            <span className="ml-2">
+                              <Badge tone="warn">实际</Badge>
+                            </span>
+                          )}
                         </td>
                         <td className="px-2 py-2 text-xs text-ink-soft">{fmt(p.perWeek)} 字</td>
                         <td className="px-2 py-2 text-xs">{p.finishDate}</td>
@@ -370,7 +454,7 @@ function OpsInner() {
       {tab === 'retention' && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Stat label="录入章数" value={`${rt.count}`} sub={`共 ${chapters.length} 章细纲`} />
+            <Stat label="录入章数" value={`${rt.count}`} sub={`全书 ${chapters.length} 章`} />
             <Stat label="首章追读" value={fmt(rt.first)} sub="基准线" />
             <Stat
               label="完读率"
@@ -460,12 +544,13 @@ function OpsInner() {
               <EmptyHint>还没有追读数据。开书前 10 章的追读最能说明问题，别等到 50 章再补。</EmptyHint>
             ) : (
               <div className="overflow-x-auto thin-scroll">
-                <table className="w-full min-w-[520px] border-collapse">
+                <table className="w-full min-w-[600px] border-collapse">
                   <thead className="border-b border-line bg-paper/70">
                     <tr>
                       <th className={`${th} w-16`}>章号</th>
                       <th className={`${th} w-24`}>24h 追读</th>
                       <th className={`${th} w-20`}>环比</th>
+                      <th className={`${th} w-16`}>占首章</th>
                       <th className={th}>备注</th>
                       <th className={`${th} w-6`}></th>
                     </tr>
@@ -475,6 +560,7 @@ function OpsInner() {
                       .sort((a, b) => a.chapterNo - b.chapterNo)
                       .map((r) => {
                         const point = rt.points.find((p) => p.chapterNo === r.chapterNo)
+                        const keep = rt.first > 0 ? r.reads / rt.first : 0
                         return (
                           <tr key={r.id} className="border-b border-line/50">
                             <td className="px-1">
@@ -499,6 +585,21 @@ function OpsInner() {
                             </td>
                             <td className={`px-2 text-[11px] ${point?.cliff ? 'text-red-600' : 'text-ink-soft'}`}>
                               {pct(point?.changePct ?? null)}
+                            </td>
+                            <td className="px-2 text-[11px] tabular-nums">
+                              {rt.points[0]?.chapterNo === r.chapterNo ? (
+                                <span className="text-ink-soft/60">基准</span>
+                              ) : rt.first > 0 ? (
+                                <span
+                                  className={
+                                    keep < 0.5 ? 'text-red-600' : keep < 0.7 ? 'text-amber-700' : 'text-ink-soft'
+                                  }
+                                >
+                                  {(keep * 100).toFixed(0)}%
+                                </span>
+                              ) : (
+                                <span className="text-ink-soft/60">—</span>
+                              )}
                             </td>
                             <td className="px-1">
                               <input
@@ -594,6 +695,36 @@ function OpsInner() {
                 </div>
               </div>
             )}
+            {dailyRows.length > 0 && (
+              <div className="mb-3 rounded-lg border border-line bg-paper/40 p-2.5">
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-3 text-[10px] text-ink-soft">
+                  <span>近 14 天日更</span>
+                  <span>
+                    绿 = 达标 · 黄 = 欠账 · 灰 = 空 · 虚线 = 计划 {fmt(proj.dailyWords)} 字
+                  </span>
+                </div>
+                <div className="relative flex h-16 items-end gap-1">
+                  <div
+                    className="pointer-events-none absolute inset-x-0 border-t border-dashed border-brand/45"
+                    style={{ bottom: `${Math.min(100, (proj.dailyWords / barMax) * 100)}%` }}
+                  />
+                  {last14.map((d) => (
+                    <div key={d.date} className="flex-1" title={`${d.date} · ${fmt(d.words)} 字`}>
+                      <div
+                        className={`w-full rounded-t ${
+                          d.words === 0
+                            ? 'bg-line'
+                            : d.words >= proj.dailyWords
+                              ? 'bg-brand/70'
+                              : 'bg-amber-500/60'
+                        }`}
+                        style={{ height: `${Math.max(2, (d.words / barMax) * 64)}px` }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             {dailyRows.length === 0 ? (
               <EmptyHint>还没有台账。开书第一周就开始记，否则断更那天你算不出自己掉了多少。</EmptyHint>
             ) : (
@@ -675,6 +806,17 @@ function OpsInner() {
                         )
                       })}
                   </tbody>
+                  <tfoot>
+                    <tr className="border-t border-line bg-paper/60 text-[10.5px] text-ink-soft">
+                      <td className="px-2 py-2">合计 {ops.days} 天</td>
+                      <td className="px-2 py-2 font-medium text-ink tabular-nums">{fmt(ops.totalWords)}</td>
+                      <td className="px-2 py-2">—</td>
+                      <td className="px-2 py-2 tabular-nums">{fmt(totalFav)}</td>
+                      <td className="px-2 py-2 tabular-nums">{ops.totalIncome.toFixed(2)}</td>
+                      <td className="px-2 py-2 tabular-nums">{pct(ops.planGapPct)}</td>
+                      <td />
+                    </tr>
+                  </tfoot>
                 </table>
               </div>
             )}
@@ -693,6 +835,12 @@ function OpsInner() {
         step="⑧ 运营"
         to="/revision"
         nextLabel="⑨ 修订"
+        items={[
+          { label: '日更和休息填过', ok: proj.dailyWords > 0 },
+          { label: '存稿够安全线', ok: cap.stockDays >= cfg.bufferDays },
+          { label: '追读录了 3 章以上', ok: rt.count >= 3 },
+          { label: '台账记了 7 天以上', ok: ops.days >= 7 },
+        ]}
         note="运营只看趋势，不看单日。追读掉了先读掉点上一章的章末，别第一反应是改文。"
       />
     </div>
