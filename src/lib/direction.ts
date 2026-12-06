@@ -118,6 +118,50 @@ export function directionIssues(
     })
   }
 
+  // 7. 视角撑不起结构
+  if (dir.pov === '第一人称' && (dir.structure === '群像多线' || dir.structure === '双视角交替')) {
+    out.push({
+      key: 'pov-struct-clash',
+      level: 'red',
+      title: `第一人称配「${dir.structure}」：视角不够用`,
+      detail:
+        '第一人称只能写「我」看见、听见、猜到的事。另一条线的戏要么靠转述，要么硬切出去——一硬切，读者立刻出戏。要么换成第三人称限知，要么把结构压回单线。',
+    })
+  }
+
+  // 8. 爽点密度和文风/基调互相拖
+  if (dir.tone === '爽感优先' && dir.style === '细节铺陈') {
+    out.push({
+      key: 'tone-style-drag',
+      level: 'yellow',
+      title: '「爽感优先」配「细节铺陈」：一个催快，一个要慢',
+      detail: '爽点靠密度，铺陈靠留白，两样一起用通常是两头不落地。要么文风改成白描快节奏，要么承认这本其实是细节流、爽点做辅助。',
+    })
+  }
+  if (dir.tone === '悬疑压迫' && dir.mainPleasure === '打脸') {
+    out.push({
+      key: 'tone-pleasure-leak',
+      level: 'yellow',
+      title: '「悬疑压迫」配「打脸」：爽得太早会泄底',
+      detail: '悬疑靠信息差撑住读者的不安，打脸需要明牌的对手和见证者。不是不能写，但每次打脸都在交底——数一下你有多少底可以交。',
+    })
+  }
+  if (dir.tone === '克制写实' && (dir.mainPleasure === '升级' || dir.mainPleasure === '打脸')) {
+    out.push({
+      key: 'tone-pleasure-weak',
+      level: 'yellow',
+      title: `「克制写实」配「${dir.mainPleasure}」：爽点会被写没`,
+      detail: '克制写实要压夸张、压巧合，而升级和打脸都靠「明显的反差」。两条一起走，最后往往是爽点不够、写实也不够。',
+    })
+  }
+  if (dir.style === '文青叙述' && dir.tone === '爽感优先') {
+    out.push({
+      key: 'style-tone-clash',
+      level: 'yellow',
+      title: '「文青叙述」配「爽感优先」：语言会拖慢爽点',
+      detail: '文青的卖点是语言本身，爽文的卖点是节奏。想两头占，通常是语言变啰嗦、爽点变温吞。选一个当主卖点。',
+    })
+  }
   return out
 }
 
