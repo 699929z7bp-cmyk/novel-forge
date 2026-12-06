@@ -8,6 +8,7 @@ import { runChecks, TYPE_DESC, TYPE_LABEL } from '../lib/checks'
 import { RequireProject } from '../components/RequireProject'
 import { PageSkeleton, Badge, Btn, EmptyHint, Input, PageHeader, Section } from '../components/ui'
 import { NextStepBar } from '../components/NextStepBar'
+import { StyleReport } from '../components/StyleReport'
 import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
 
@@ -341,6 +342,8 @@ function RevisionInner() {
           </div>
         )}
       </Section>
+
+      <StyleReport chapters={chapters} />
 
       <Section title="校验配置" desc="哪一类没生效，这里会直接说。">
         <div className="grid gap-4 sm:grid-cols-2">
