@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
@@ -17,8 +18,51 @@ export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputEleme
   return <input {...rest} className={cls(controlBase, className)} />
 }
 
-export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea {...rest} className={cls(controlBase, 'resize-y leading-relaxed', className)} />
+/**
+ * 多行输入。默认固定高度 + 可拖动；传 grow 就随内容长高（最少一行，最多 24rem 后内部滚动）。
+ *
+ * 为什么要 grow：设定、大纲这些列表里绝大多数条目只有一句话，固定 3 行会让
+ * 一屏只剩两条，其余全是空白。正文编辑器不用这个组件（那边有自己的 min-h）。
+ */
+export function Textarea({
+  className,
+  grow,
+  value,
+  onChange,
+  ...rest
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & { grow?: boolean }) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  const fit = () => {
+    const el = ref.current
+    if (!el) return
+    el.style.height = 'auto'
+    const full = el.scrollHeight
+    el.style.height = `${Math.min(full, 384)}px`
+    // scrollHeight 会向上取整，正好等于上限时也会判成溢出，白多一条滚动条；
+    // 只有真的超过上限才交出滚动权，否则直接裁掉。
+    el.style.overflowY = full > 384 ? 'auto' : 'hidden'
+  }
+  // 无依赖：每次渲染都对一遍，值可能是外部改的（撤销、切条、载入草稿）
+  useLayoutEffect(() => {
+    if (grow) fit()
+  })
+  return (
+    <textarea
+      {...rest}
+      ref={ref}
+      value={value}
+      onChange={(e) => {
+        onChange?.(e)
+        if (grow) fit()
+      }}
+      className={cls(
+        controlBase,
+        'leading-relaxed',
+        grow ? 'resize-none' : 'resize-y',
+        className,
+      )}
+    />
+  )
 }
 
 export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {

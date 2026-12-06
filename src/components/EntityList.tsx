@@ -117,7 +117,8 @@ function renderField(
     case 'textarea':
       return (
         <Textarea
-          rows={3}
+          grow
+          rows={1}
           value={String(value ?? '')}
           placeholder={f.placeholder}
           onChange={(e) => onChange(e.target.value)}
