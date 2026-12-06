@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { toast } from '../lib/toast'
 import { db, emptyPowerSystem, now } from '../db/db'
@@ -190,8 +190,20 @@ const numericFields: FieldDef[] = [
 
 function SettingInner() {
   const projectId = useApp((s) => s.currentProjectId)!
-  const [tab, setTab] = useState<Tab>('世界观')
+  const [params, setParams] = useSearchParams()
+  const [tab, setTab] = useState<Tab>(() => TABS.find((x) => x === params.get('tab')) ?? '世界观')
   const t = now()
+
+  /** 当前是哪一栏写进地址栏：从总览/侧栏跳「?tab=年表」能直接落在那一栏，刷新也不丢 */
+  const pick = (x: Tab) => {
+    setTab(x)
+    setParams({ tab: x }, { replace: true })
+  }
+
+  useEffect(() => {
+    const hit = TABS.find((x) => x === params.get('tab'))
+    if (hit) setTab((prev) => (prev === hit ? prev : hit))
+  }, [params])
 
   /** 八个子库各有多少条：光看名字看不出哪个还是空的，写设定时最常卡在「我到底写过没有」 */
   const counts = useLiveQuery(async () => {
@@ -234,7 +246,7 @@ function SettingInner() {
           e.preventDefault()
           const i = TABS.indexOf(tab)
           const next = e.key === 'ArrowRight' ? Math.min(TABS.length - 1, i + 1) : Math.max(0, i - 1)
-          setTab(TABS[next])
+          pick(TABS[next])
           const box = e.currentTarget
           requestAnimationFrame(() =>
             box.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus(),
@@ -251,7 +263,7 @@ function SettingInner() {
               role="tab"
               aria-selected={on}
               tabIndex={on ? 0 : -1}
-              onClick={() => setTab(x)}
+              onClick={() => pick(x)}
               className={`flex shrink-0 items-baseline gap-1 rounded-lg px-3 py-1.5 text-[11.5px] transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
                 on ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover-row'
               }`}

@@ -37,6 +37,7 @@ function OverviewInner() {
       volumes,
       retention,
       opsDaily,
+      timeline,
     ] = await Promise.all([
       db.projects.get(projectId),
       db.chapters.where('projectId').equals(projectId).toArray(),
@@ -50,6 +51,7 @@ function OverviewInner() {
       db.volumes.where('projectId').equals(projectId).toArray(),
       db.retention.where('projectId').equals(projectId).toArray(),
       db.opsDaily.where('projectId').equals(projectId).toArray(),
+      db.timeline.where('projectId').equals(projectId).toArray(),
     ])
     return {
       project,
@@ -64,6 +66,7 @@ function OverviewInner() {
       volumes,
       retention,
       opsDaily,
+      timeline,
     }
   }, [projectId])
 
@@ -106,6 +109,7 @@ function OverviewInner() {
     const dir = directionProgress(data.direction)
     const dirIssues = directionIssues(data.direction, project, sorted, characters)
     const cov = relationCoverage(characters, relations)
+    const tl = [...data.timeline].sort((a, b) => a.order - b.order || (a.when || '').localeCompare(b.when || ''))
 
     // 下一步：把「现在最该补的那一件事」排在最前，最多三条
     const todos: { text: string; to: string; tone: 'warn' | 'brand' | 'neutral' }[] = []
@@ -145,6 +149,7 @@ function OverviewInner() {
       cov,
       todos: todos.slice(0, 3),
       volumes,
+      timeline: tl,
       retentionCount: data.retention.length,
     }
   }, [data, checksCfg, opsCfg])
@@ -354,6 +359,40 @@ function OverviewInner() {
           )}
         </Card>
       </div>
+
+      {/* 年表：写正文时最常回来查「这件事到底多少年前」，所以给一整行横向铺开 */}
+      <Card
+        title="架空年表"
+        desc="按发生顺序排的历史节点。每条的重点是最后那栏「波及到现在什么」。"
+        actions={
+          <Link to="/setting?tab=年表">
+            <Btn className="px-2.5 py-1 text-[11px]">打开年表</Btn>
+          </Link>
+        }
+      >
+        {view.timeline.length === 0 ? (
+          <EmptyHint>
+            还没有历史节点。二十年前那场变故、上一任管事怎么死的，都该在这里有日子。
+          </EmptyHint>
+        ) : (
+          <ol className="flex gap-2.5 overflow-x-auto pb-1 thin-scroll">
+            {view.timeline.slice(0, 8).map((t) => (
+              <li
+                key={t.id}
+                className="min-w-[176px] max-w-[248px] flex-1 rounded-xl border border-line/80 bg-paper/70 px-3 py-2"
+              >
+                <div className="text-[10px] tabular-nums text-ink-soft/85">
+                  {t.when || `第 ${t.order} 条`}
+                </div>
+                <div className="mt-0.5 truncate text-[12px] font-medium">{t.name || '未命名'}</div>
+                <p className="mt-1 line-clamp-2 text-[10.5px] leading-relaxed text-ink-soft">
+                  {t.effect || t.detail || '还没写波及到现在什么'}
+                </p>
+              </li>
+            ))}
+          </ol>
+        )}
+      </Card>
 
       {/* 校验 + 排期 */}
       <div className="grid gap-3 lg:grid-cols-12">
