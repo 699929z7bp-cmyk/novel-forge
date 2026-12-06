@@ -541,7 +541,7 @@ function OpsInner() {
             <Stat label="累计收入" value={`${ops.totalIncome.toFixed(2)} 元`} sub={`共 ${fmt(ops.totalWords)} 字`} />
           </div>
 
-          {ops.planGapPct !== null && (
+          {ops.planGapPct !== null && ops.days > 0 && (
             <div
               className={`rounded-lg border px-3 py-2 text-[11px] leading-relaxed ${
                 ops.planGapPct < -0.2
@@ -554,6 +554,12 @@ function OpsInner() {
               实际日均 {fmt(Math.round(ops.avgWords))} 字，计划 {fmt(proj.dailyWords)} 字，偏差 {pct(ops.planGapPct)}。
               {ops.planGapPct < -0.2 && ' 产能测算里的完本日期要按实际值重算，别信计划值。'}
               {ops.planGapPct > 0.2 && ' 长期超计划输出容易崩，回头看存稿还能撑几天。'}
+            </div>
+          )}
+
+          {ops.planGapPct !== null && ops.days === 0 && (
+            <div className="rounded-lg border border-line bg-paper px-3 py-2 text-[11px] leading-relaxed text-ink-soft">
+              还没有台账记录 —— 记上几天，这里才会告诉你实际日均和计划日更差多少。
             </div>
           )}
 

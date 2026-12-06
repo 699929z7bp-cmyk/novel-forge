@@ -163,18 +163,12 @@ export function ProjectsPage() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h3 className="truncate text-sm font-semibold">{p.title}</h3>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                      {p.genreGroup ? <Badge tone="brand">{p.genreGroup}</Badge> : <Badge tone="danger">未选题</Badge>}
-                      {p.subGenres.map((x) => (
-                        <Badge key={x}>{x}</Badge>
-                      ))}
-                      {p.channel && <Badge>{p.channel}</Badge>}
-                    </div>
+
                   </div>
                   <div className="flex shrink-0 gap-1">
                     <Btn
                       variant={confirmId === p.id ? 'danger' : 'ghost'}
-                      className="px-1.5 py-1"
+                      className="w-[4.25rem] px-1.5 py-1"
                       onClick={async () => {
                         // 不弹原生 confirm：它会冻结整个渲染进程，键盘和自动化都点不到
                         if (confirmId !== p.id) {
@@ -198,6 +192,14 @@ export function ProjectsPage() {
                       进入
                     </Btn>
                   </div>
+                </div>
+
+                <div className="mt-2 flex flex-wrap items-center gap-1">
+                  {p.genreGroup ? <Badge tone="brand">{p.genreGroup}</Badge> : <Badge tone="danger">未选题</Badge>}
+                  {p.subGenres.map((x) => (
+                    <Badge key={x}>{x}</Badge>
+                  ))}
+                  {p.channel && <Badge>{p.channel}</Badge>}
                 </div>
 
                 <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-ink-soft">
