@@ -367,7 +367,7 @@ function ChapterPlanInner() {
         <>
           {/* 表格最窄 1180px，手机只能横向扒着看。窄屏换成一行一章的卡片，字段照样能改 */}
           <div className="space-y-2 md:hidden">
-            {sorted.map((row) => {
+            {sorted.map((row, i) => {
               const words = countWords(row.content)
               return (
                 <div key={row.id} className="rounded-xl border border-line bg-surface px-3 py-2.5">
@@ -379,6 +379,25 @@ function ChapterPlanInner() {
                       placeholder="未命名"
                       onBlur={(e) => e.target.value !== row.title && save(row.id!, { title: e.target.value })}
                     />
+                    {/* 表格那边靠拖拽排序，触屏拖不动 HTML5 DnD，这里给两个箭头 */}
+                    <div className="flex shrink-0 items-center">
+                      <button
+                        onClick={() => move(row.id!, sorted[i - 1].id!)}
+                        disabled={i === 0}
+                        title="上移一章"
+                        className="h-7 w-6 rounded text-[12px] leading-none text-ink-soft/70 hover:bg-paper-deep disabled:opacity-20"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        onClick={() => move(row.id!, sorted[i + 1].id!)}
+                        disabled={i === sorted.length - 1}
+                        title="下移一章"
+                        className="h-7 w-6 rounded text-[12px] leading-none text-ink-soft/70 hover:bg-paper-deep disabled:opacity-20"
+                      >
+                        ↓
+                      </button>
+                    </div>
                     <button
                       onClick={() => save(row.id!, { status: row.status === 'done' ? 'draft' : 'done' })}
                       className="shrink-0"

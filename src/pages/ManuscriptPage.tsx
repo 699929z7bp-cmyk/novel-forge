@@ -8,6 +8,7 @@ import { RequireProject } from '../components/RequireProject'
 import { PageSkeleton, Badge, Btn, EmptyHint } from '../components/ui'
 import { ExportMenu } from '../components/ExportMenu'
 import { useApp } from '../store/app'
+import { toast } from '../lib/toast'
 import { countWords } from '../lib/rules'
 import { registerFlusher } from '../lib/flush'
 import { useWideLayout } from '../lib/useMediaQuery'
@@ -272,6 +273,15 @@ function Editor({
   const [baseline] = useState(() => countWords(chapter.content))
   const sessionDelta = words - baseline
   const pct = chapter.wordTarget ? Math.min(100, (words / chapter.wordTarget) * 100) : 0
+
+  /** 第一次写到目标字数弹一次：不用一直低头看底栏那个百分比 */
+  const hitRef = useRef(false)
+  useEffect(() => {
+    if (!chapter.wordTarget || hitRef.current) return
+    if (words < chapter.wordTarget || words <= baseline) return
+    hitRef.current = true
+    toast(`本章到目标了：${words.toLocaleString()} / ${chapter.wordTarget.toLocaleString()} 字`, 'ok')
+  }, [words, chapter.wordTarget, baseline])
 
   /** 这一章该埋/该收的伏笔：写到一半才想起来「我第 12 章答应过要收」是最常见的翻车方式 */
   const fores = useLiveQuery(
@@ -961,6 +971,9 @@ function ManuscriptInner() {
             >
               <span className="w-6 shrink-0 text-[10px] text-ink-soft/85">{c.index}</span>
               <span className="min-w-0 flex-1 truncate text-[11px]">{c.title || '未命名'}</span>
+              {c.status === 'done' && (
+                <span className="h-1 w-1 shrink-0 self-center rounded-full bg-brand" title="定稿" />
+              )}
               {/* 固定宽度 + 等宽数字：不然「63」和「3,339」右端对不齐，整列看着毛 */}
               <span
                 className={`w-11 shrink-0 text-right text-[10px] tabular-nums ${words ? 'text-ink-soft/85' : 'text-ink-soft/45'}`}
