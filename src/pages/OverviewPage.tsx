@@ -12,6 +12,7 @@ import { runChecks } from '../lib/checks'
 import { capacity, opsStats, todayStr, fmtDate } from '../lib/ops'
 import { directionProgress, directionIssues } from '../lib/direction'
 import { relationCoverage } from '../lib/relations'
+import { chapterVolume } from '../lib/volumes'
 import { exportBackup } from '../lib/backup'
 
 const DAY = 86400000
@@ -198,7 +199,17 @@ function OverviewInner() {
       },
       { to: '/direction', n: '③', label: '方向', done: dir.total > 0 && dir.done === dir.total, val: `${dir.done}/${dir.total}` },
       { to: '/setting', n: '④', label: '设定', done: settingFilled >= 5, val: `${settingFilled}/8 类` },
-      { to: '/outline', n: '⑤', label: '大纲', done: volumes.length > 0, val: `${volumes.length} 卷` },
+      {
+        to: '/outline',
+        n: '⑤',
+        label: '大纲',
+        done: volumes.length > 0,
+        // 能算出下一章落在哪一卷，就说「第 N 卷」，比光说卷数有用
+        val: (() => {
+          const cur = nextChapter ? chapterVolume(volumes, nextChapter.index) : undefined
+          return cur ? `第 ${cur.index} 卷` : `${volumes.length} 卷`
+        })(),
+      },
       { to: '/chapters', n: '⑥', label: '细纲', done: sorted.length > 0, val: `${sorted.length} 章` },
       {
         to: '/manuscript',

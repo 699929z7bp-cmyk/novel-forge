@@ -102,6 +102,13 @@ export interface VolumeRow extends BaseRow {
   conflict: string
   climax: string
   hook: string
+  /**
+   * 这一卷覆盖的章号区间（含两端）。
+   * 不逐章挂 volumeId，是因为作者按卷规划，一次填两个数就够；
+   * 没填的卷不认领任何章，那些章导出时进「未分卷」。
+   */
+  fromChapter?: number | null
+  toChapter?: number | null
 }
 
 export interface ChapterRow extends BaseRow {

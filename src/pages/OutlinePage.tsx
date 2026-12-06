@@ -11,6 +11,8 @@ import { useApp } from '../store/app'
 const volumeFields: FieldDef[] = [
   { key: 'index', label: '卷号', type: 'number' },
   { key: 'title', label: '卷名', type: 'text' },
+  { key: 'fromChapter', label: '起始章', type: 'number', placeholder: '如 1' },
+  { key: 'toChapter', label: '结束章', type: 'number', placeholder: '如 30' },
   { key: 'goal', label: '卷目标', type: 'textarea', wide: true },
   { key: 'conflict', label: '卷内主要冲突', type: 'textarea', wide: true },
   { key: 'climax', label: '卷末高潮', type: 'textarea', wide: true },
@@ -36,7 +38,7 @@ function OutlineInner() {
         desc="长篇按分卷写，每卷四件事：卷目标 / 卷内冲突 / 卷末高潮 / 卷末钩子。伏笔有自己的簿子 —— 只写在脑子里的伏笔，60 万字时自己都会忘。"
       />
 
-      <Section title="分卷大纲" desc="每卷 15–30 万字，卷末必须有大高潮。">
+      <Section title="分卷大纲" desc="每卷 15–30 万字，卷末必须有大高潮。填了「起始章 / 结束章」之后，导出就能按卷拆文件。">
         <EntityList
           table={db.volumes}
           projectId={projectId}
@@ -51,10 +53,17 @@ function OutlineInner() {
             conflict: '',
             climax: '',
             hook: '',
+            fromChapter: null,
+            toChapter: null,
             createdAt: t,
             updatedAt: t,
           })}
-          badge={(d) => <Badge>第 {d.index} 卷</Badge>}
+          badge={(d) => (
+            <Badge>
+              第 {d.index} 卷
+              {d.fromChapter && d.toChapter ? ` · ${d.fromChapter}–${d.toChapter} 章` : ' · 没标章范围'}
+            </Badge>
+          )}
           empty="先定卷数与每卷目标。三幕式只适合短篇，长篇用分卷。"
         />
       </Section>

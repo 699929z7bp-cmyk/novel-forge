@@ -1,6 +1,6 @@
 import { db } from '../../db/db'
-import type { ChapterRow, Project } from '../../db/types'
-import { buildExport, pickChapters } from './build'
+import type { ChapterRow, Project, VolumeRow } from '../../db/types'
+import { buildExport, buildVolumeZip, pickChapters } from './build'
 import type { BuiltFile, ExportFormat } from './types'
 
 export { buildExport, pickChapters } from './build'
@@ -21,6 +21,13 @@ export function downloadFile(file: BuiltFile): void {
 /** 正文页按钮直接调这个：生成 + 落盘，失败抛人话错误 */
 export function exportManuscript(project: Project, chapters: ChapterRow[], format: ExportFormat): BuiltFile {
   const file = buildExport(project, chapters, format)
+  downloadFile(file)
+  return file
+}
+
+/** 按卷打包：每卷一个 txt，最后一个 zip 收走 */
+export function exportVolumeZip(project: Project, chapters: ChapterRow[], volumes: VolumeRow[]): BuiltFile {
+  const file = buildVolumeZip(project, chapters, volumes)
   downloadFile(file)
   return file
 }

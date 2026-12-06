@@ -1,7 +1,9 @@
-import type { ChapterRow, Project } from '../../db/types'
+import type { ChapterRow, Project, VolumeRow } from '../../db/types'
+import { groupByVolume } from '../volumes'
 import { buildDocx } from './docx'
 import { buildEpub, verifyEpub } from './epub'
 import type { BuiltFile, ExportChapter, ExportFormat } from './types'
+import { zipStore } from './zip'
 
 const enc = new TextEncoder()
 
@@ -139,6 +141,27 @@ function buildHtml(title: string, chapters: ExportChapter[]): string {
     '</body>',
     '</html>',
   ].join('\n')
+}
+
+/**
+ * 按卷打包：一卷一个 TXT，装进一个 ZIP。
+ * 浏览器一次下多个文件会被拦，所以不逐个下载，直接给一个包。
+ */
+export function buildVolumeZip(project: Project, chapters: ChapterRow[], volumes: VolumeRow[]): BuiltFile {
+  const groups = groupByVolume(chapters, volumes)
+  const folder = safe(project.title || '未命名作品')
+  const files: { name: string; data: Uint8Array }[] = []
+  for (const g of groups) {
+    const picked = pickChapters(g.chapters)
+    if (!picked.length) continue
+    const v = g.volume
+    const name = v
+      ? `第${String(v.index).padStart(2, '0')}卷${v.title ? '-' + safe(v.title) : ''}.txt`
+      : '未分卷.txt'
+    files.push({ name: `${folder}/${name}`, data: enc.encode(buildTxt(project.title || '未命名作品', picked)) })
+  }
+  if (!files.length) throw new Error('还没有正文可导出：先去 ⑦ 正文写一章')
+  return { name: `${folder}-分卷-${stamp()}.zip`, bytes: zipStore(files), mime: 'application/zip' }
 }
 
 /**
