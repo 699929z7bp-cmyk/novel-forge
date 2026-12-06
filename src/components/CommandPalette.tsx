@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import type { ChapterRow } from '../db/types'
 import { countWords } from '../lib/rules'
-import { SHORTCUTS, STAGES } from '../lib/stages'
+import { GROUP_EXTRAS, SHORTCUTS, STAGES } from '../lib/stages'
 import { useApp } from '../store/app'
 
 type Kind = 'page' | 'chapter' | 'project'
@@ -87,7 +87,8 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       })
     }
 
-    for (const s of [...SHORTCUTS, ...STAGES]) {
+    const extras = Object.entries(GROUP_EXTRAS).map(([to, v]) => ({ to, ...v }))
+    for (const s of [...SHORTCUTS, ...STAGES, ...extras]) {
       if (!hit(s.label, s.n)) continue
       out.push({
         key: `p:${s.to}`,

@@ -23,5 +23,6 @@ export const SHORTCUTS = [
 
 /** 不占九阶段编号、但挂在侧栏某一组里的入口 */
 export const GROUP_EXTRAS: Record<string, { n: string; label: string }> = {
+  '/characters': { n: '❖', label: '人物谱系' },
   '/foreshadows': { n: '✦', label: '伏笔簿' },
 }

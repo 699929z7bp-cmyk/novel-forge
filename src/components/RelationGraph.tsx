@@ -10,22 +10,24 @@ import { layoutGraph, relationCoverage, roleColor } from '../lib/relations'
 export function RelationGraph({
   characters,
   relations,
+  width = 560,
   height = 320,
 }: {
   characters: CharacterRow[]
   relations: RelationRow[]
+  width?: number
   height?: number
 }) {
-  const { nodes, edges, isolated, width } = useMemo(
-    () => layoutGraph(characters, relations, { width: 560, height }),
-    [characters, relations, height],
+  const { nodes, edges, isolated, width: viewWidth } = useMemo(
+    () => layoutGraph(characters, relations, { width, height }),
+    [characters, relations, width, height],
   )
   const cov = useMemo(() => relationCoverage(characters, relations), [characters, relations])
 
   if (!characters.length) {
     return (
-      <div className="grid h-[220px] place-items-center rounded-xl border border-dashed border-line text-center text-xs leading-relaxed text-ink-soft">
-        还没有人物。先去 ④ 设定 → 人物 建几个人，再回来画关系。
+      <div className="grid h-[150px] place-items-center rounded-xl border border-dashed border-line/80 px-4 text-center text-xs leading-relaxed text-ink-soft">
+        还没有人物。先建几个人，再回来画关系。
       </div>
     )
   }
@@ -33,10 +35,10 @@ export function RelationGraph({
   if (!nodes.length) {
     return (
       <div className="space-y-2">
-        <div className="grid h-[180px] place-items-center rounded-xl border border-dashed border-line text-center text-xs leading-relaxed text-ink-soft">
+        <div className="grid h-[136px] place-items-center rounded-xl border border-dashed border-line/80 px-4 text-center text-xs leading-relaxed text-ink-soft">
           {characters.length} 个人物，还没有一条关系。
           <br />
-          去 ④ 设定 → 人物 → 关系 里连两条，这里就成图了。
+          连两条关系，这里就成图了。
         </div>
       </div>
     )
@@ -45,7 +47,7 @@ export function RelationGraph({
   return (
     <div className="space-y-3">
       <div className="overflow-hidden rounded-xl bg-[radial-gradient(circle_at_30%_20%,var(--graph-bg-1)_0%,var(--graph-bg-2)_60%)] ring-1 ring-line/70">
-        <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full" role="img" aria-label="人物关系图">
+        <svg viewBox={`0 0 ${viewWidth} ${height}`} className="h-auto w-full" role="img" aria-label="人物关系图">
           <defs>
             <marker id="rg-dot" markerWidth="6" markerHeight="6" refX="3" refY="3">
               <circle cx="3" cy="3" r="2" fill="var(--color-line)" />
@@ -54,15 +56,25 @@ export function RelationGraph({
 
           {edges.map((e) => (
             <g key={e.id}>
-              <line
-                x1={e.from.x}
-                y1={e.from.y}
-                x2={e.to.x}
-                y2={e.to.y}
-                stroke="var(--color-line)"
-                strokeWidth={1.4}
-                strokeDasharray={e.type === '对立' || e.type === '竞争' ? '5 4' : undefined}
-              />
+              {e.bend === 0 ? (
+                <line
+                  x1={e.from.x}
+                  y1={e.from.y}
+                  x2={e.to.x}
+                  y2={e.to.y}
+                  stroke="var(--color-line)"
+                  strokeWidth={1.4}
+                  strokeDasharray={e.type === '对立' || e.type === '竞争' ? '5 4' : undefined}
+                />
+              ) : (
+                <path
+                  d={`M ${e.from.x} ${e.from.y} Q ${e.cx} ${e.cy} ${e.to.x} ${e.to.y}`}
+                  fill="none"
+                  stroke="var(--color-line)"
+                  strokeWidth={1.4}
+                  strokeDasharray={e.type === '对立' || e.type === '竞争' ? '5 4' : undefined}
+                />
+              )}
               <text
                 x={e.lx}
                 y={e.ly}
@@ -71,6 +83,10 @@ export function RelationGraph({
                 className="select-none"
                 fontSize={9.5}
                 fill="var(--color-ink-soft)"
+                stroke="var(--color-surface)"
+                strokeWidth={3}
+                strokeLinejoin="round"
+                paintOrder="stroke"
               >
                 {e.type}
                 {e.sinceChapter != null && (

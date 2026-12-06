@@ -15,7 +15,7 @@ import { Btn } from './ui'
 /** 侧栏按「这件事在什么阶段」分组，比九个数排成一条更像工作流 */
 const GROUPS: { label: string; items: string[] }[] = [
   { label: '立项', items: ['/setup', '/verify', '/direction'] },
-  { label: '成书', items: ['/setting', '/outline', '/foreshadows', '/chapters'] },
+  { label: '成书', items: ['/setting', '/characters', '/outline', '/foreshadows', '/chapters'] },
   { label: '成稿', items: ['/manuscript', '/ops', '/revision'] },
 ]
 
@@ -264,6 +264,7 @@ export function Layout() {
     if (words > 0) done.push('/manuscript')
     if (ops > 0) done.push('/ops')
     if (fs > 0) done.push('/foreshadows')
+    if (chars > 0) done.push('/characters')
     return { words, done }
   }, [currentProjectId])
 

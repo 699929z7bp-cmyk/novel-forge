@@ -312,11 +312,11 @@ function OverviewInner() {
       <div className="grid gap-3 lg:grid-cols-12">
         <Card
           title="人物谱系"
-          desc="谁和谁是什么关系，按关系类型连线；关系在 ④ 设定 → 人物 里编辑。"
+          desc="谁和谁是什么关系，按关系类型连线；连不上的那个人就是后期会丢的人。"
           className="lg:col-span-7"
           actions={
-            <Link to="/setting">
-              <Btn className="px-2.5 py-1 text-[11px]">去编辑人物</Btn>
+            <Link to="/characters">
+              <Btn className="px-2.5 py-1 text-[11px]">打开人物谱系</Btn>
             </Link>
           }
         >

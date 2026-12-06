@@ -22,6 +22,11 @@ export interface GraphEdge {
   lx: number
   ly: number
   note: string
+  /** 同一对人有多条关系时，向外弯出去，别让两条线叠成一条 */
+  bend: number
+  /** 二次贝塞尔控制点（bend 为 0 时不使用） */
+  cx: number
+  cy: number
 }
 
 export interface GraphLayout {
@@ -61,18 +66,22 @@ export function layoutGraph(
   const nodeCount = inGraph.length
   const cx = width / 2
   const cy = height / 2
-  const rx = Math.max(60, width / 2 - 74)
-  const ry = Math.max(48, height / 2 - 62)
+  // 人少的时候收一收圆环，否则两个人被顶到画面上下两头，中间一条长线很空
+  const spread = nodeCount <= 2 ? 0.52 : nodeCount <= 4 ? 0.78 : 1
+  const rx = Math.max(56, (width / 2 - 74) * spread)
+  const ry = Math.max(44, (height / 2 - 62) * spread)
   const radius = nodeCount > 8 ? 17 : nodeCount > 4 ? 20 : 24
 
   const nodes: GraphNode[] = inGraph.map((c, i) => {
     const angle = -Math.PI / 2 + (i * 2 * Math.PI) / Math.max(1, nodeCount)
+    // 只有一个人物时直接放正中，别孤零零挂在顶上
+    const single = nodeCount === 1
     return {
       id: c.id!,
       name: c.name || '未命名',
       role: c.role || '未定',
-      x: cx + rx * Math.cos(angle),
-      y: cy + ry * Math.sin(angle),
+      x: single ? cx : cx + rx * Math.cos(angle),
+      y: single ? cy : cy + ry * Math.sin(angle),
       r: radius,
     }
   })
@@ -93,8 +102,12 @@ export function layoutGraph(
     const dx = to.x - from.x
     const dy = to.y - from.y
     const len = Math.hypot(dx, dy) || 1
-    // 法线方向推开一点，多重边依次加宽
-    const push = 10 + idx * 14
+    // 法线（单位）：第一条直线，之后左右交替弯出去
+    const nx = -dy / len
+    const ny = dx / len
+    // 二次贝塞尔的控制点带 2 倍偏移，曲线峰值才约等于 bend
+    const side = idx === 0 ? 0 : idx % 2 === 1 ? 1 : -1
+    const bend = side * Math.ceil(idx / 2) * 44
     return [
       {
         id: r.id ?? r.fromId * 1000 + r.toId,
@@ -102,9 +115,12 @@ export function layoutGraph(
         to,
         type: r.type || '关系',
         sinceChapter: r.sinceChapter ?? null,
-        lx: mx - (dy / len) * push,
-        ly: my + (dx / len) * push,
+        lx: mx + nx * (bend + (bend === 0 ? 0 : Math.sign(bend) * 6)),
+        ly: my + ny * (bend + (bend === 0 ? 0 : Math.sign(bend) * 6)),
         note: r.note,
+        bend,
+        cx: mx + nx * bend * 2,
+        cy: my + ny * bend * 2,
       },
     ]
   })

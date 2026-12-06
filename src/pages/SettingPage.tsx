@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { toast } from '../lib/toast'
 import { db, emptyPowerSystem, now } from '../db/db'
@@ -7,11 +8,11 @@ import type { FieldDef } from '../components/EntityList'
 import { EntityList, RevealBadge } from '../components/EntityList'
 import { RequireProject } from '../components/RequireProject'
 import { GoldenCostAi, WorldContentAi } from '../components/SettingAssist'
-import { PageSkeleton, Badge, Btn, Card, Field, Input, PageHeader, Section, Textarea } from '../components/ui'
+import { PageSkeleton, Badge, Btn, Field, Input, PageHeader, Section, Textarea } from '../components/ui'
 import { NextStepBar } from '../components/NextStepBar'
-import { RelationEditor } from '../components/RelationEditor'
 import { useApp } from '../store/app'
-import { CHARACTER_ROLES, TERM_TYPES, WORLD_DIMENSIONS } from '../lib/options'
+import { charFields } from '../lib/charFields'
+import { TERM_TYPES, WORLD_DIMENSIONS } from '../lib/options'
 
 const TABS = ['世界观', '金手指', '人物', '力量体系', '名词表', '约束词典', '数值表'] as const
 type Tab = (typeof TABS)[number]
@@ -150,15 +151,6 @@ const gfFields: FieldDef[] = [
   { key: 'counter', label: '⑥ 反制：敌人怎么针对它', type: 'textarea', wide: true },
 ]
 
-const charFields: FieldDef[] = [
-  { key: 'name', label: '姓名', type: 'text' },
-  { key: 'role', label: '功能位', type: 'select', options: CHARACTER_ROLES },
-  { key: 'aliases', label: '别名 / 称呼（用于后续一致性校验）', type: 'tags', wide: true },
-  { key: 'want', label: '想要什么', type: 'textarea' },
-  { key: 'obstacle', label: '阻碍是什么', type: 'textarea' },
-  { key: 'relationCurve', label: '与主角的关系变化曲线', type: 'textarea', wide: true },
-  { key: 'firstChapter', label: '首次出场章', type: 'chapter' },
-]
 
 const termFields: FieldDef[] = [
   { key: 'name', label: '名词', type: 'text' },
@@ -187,24 +179,6 @@ const numericFields: FieldDef[] = [
   { key: 'note', label: '备注', type: 'textarea', wide: true },
 ]
 
-function RelationsSection({ projectId }: { projectId: number }) {
-  const characters = useLiveQuery(
-    () => db.characters.where('projectId').equals(projectId).toArray(),
-    [projectId],
-  )
-  return (
-    <Card
-      title="人物关系"
-      desc="这里连的边会画进「总览」的人物谱系。同两个人可以先盟友后对立，各记一条。"
-    >
-      {characters ? (
-        <RelationEditor projectId={projectId} characters={characters} />
-      ) : (
-        <div className="h-20 animate-pulse rounded-xl bg-paper-deep" />
-      )}
-    </Card>
-  )
-}
 
 function SettingInner() {
   const projectId = useApp((s) => s.currentProjectId)!
@@ -299,6 +273,18 @@ function SettingInner() {
 
       {tab === '人物' && (
         <div className="space-y-4">
+          <Link
+            to="/characters"
+            className="flex items-center justify-between gap-3 rounded-xl border border-line/80 bg-surface px-3.5 py-3 transition-[border-color,background-color] hover:border-brand/45 hover:bg-paper/60"
+          >
+            <span className="min-w-0">
+              <span className="block text-[12.5px] font-medium text-ink">人物关系搬到「人物谱系」了</span>
+              <span className="mt-0.5 block text-[10.5px] leading-relaxed text-ink-soft">
+                关系图、连边、每个人没连上的提示都在那边，一页看完谁和谁是什么关系。
+              </span>
+            </span>
+            <span className="shrink-0 text-[11px] font-medium text-brand">去人物谱系 →</span>
+          </Link>
           <EntityList
             table={db.characters}
             projectId={projectId}
@@ -321,7 +307,6 @@ function SettingInner() {
             empty="先建功能位，再写小传：主角 1 / 每卷主要对手 1 / 终极对手 1 / 助力者 2–3 / 情感线 1–2 / 对照组 1–2。"
             hint="每个人物只填三项：想要什么、阻碍是什么、和主角的关系变化曲线。这三项写不出，这个人物就是废的。"
           />
-          <RelationsSection projectId={projectId} />
         </div>
       )}
 
