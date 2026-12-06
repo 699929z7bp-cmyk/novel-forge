@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ChapterRow, Project } from '../db/types'
+import { useEscClose } from '../lib/useEscClose'
 import { exportManuscript, pickChapters, type ExportFormat } from '../lib/export'
 
 const FORMATS: { key: ExportFormat; label: string; desc: string }[] = [
@@ -16,6 +17,7 @@ const FORMATS: { key: ExportFormat; label: string; desc: string }[] = [
 export function ExportMenu({ project, chapters }: { project: Project; chapters: ChapterRow[] }) {
   const [open, setOpen] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  useEscClose(open, () => setOpen(false))
   const ready = pickChapters(chapters).length
 
   useEffect(() => {

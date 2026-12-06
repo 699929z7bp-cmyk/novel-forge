@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
+import { useEscClose } from '../lib/useEscClose'
 
 /** 键位速查。放在这里而不是写进 README：写在文档里的快捷键，没人会翻。 */
 const GROUPS: { label: string; items: { keys: string[]; desc: string }[] }[] = [
@@ -29,16 +30,20 @@ const GROUPS: { label: string; items: { keys: string[]; desc: string }[] }[] = [
 ]
 
 export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
+  useEscClose(true, onClose)
+  const cardRef = useRef<HTMLDivElement>(null)
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+    // 焦点进面板：Esc 关掉后能回到开它的地方，Tab 也不会跑回背后页面
+    cardRef.current?.focus()
+  }, [])
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/30 px-4 pt-[12vh] backdrop-blur-sm" onClick={onClose}>
       <div
-        className="w-full max-w-md overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)]"
+        ref={cardRef}
+        tabIndex={-1}
+        className="w-full max-w-md overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)] outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-line px-4 py-3">

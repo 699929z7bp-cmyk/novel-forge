@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { CharacterRow, ID } from '../db/types'
+import { useEscClose } from '../lib/useEscClose'
 
 export function CharacterPicker({
   characters,
@@ -11,6 +12,7 @@ export function CharacterPicker({
   onChange: (next: ID[]) => void
 }) {
   const [open, setOpen] = useState(false)
+  useEscClose(open, () => setOpen(false))
   const selected = characters.filter((c) => c.id != null && value.includes(c.id))
 
   const toggle = (id: ID) => {
