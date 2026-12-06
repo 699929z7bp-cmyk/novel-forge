@@ -1,17 +1,34 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import { Select } from './ui'
 import { AiCandidates } from './AiCandidates'
 import { WORLD_DIMENSIONS } from '../lib/options'
+import { aiHealth } from '../lib/ai'
+import { useApp } from '../store/app'
+
+/** AI 未开启时，这块只值一行：想用的人自己点进去，不想用的人不用每次滑过它。 */
+function AiOff({ what }: { what: string }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-xl border border-dashed border-line/70 px-3 py-2 text-[11px] leading-relaxed text-ink-soft/85">
+      <span>{what}</span>
+      <Link to="/ai" className="text-brand underline decoration-brand/30">
+        AI 辅助未开启，去配置 →
+      </Link>
+    </div>
+  )
+}
 
 /** ④ 设定 · 世界观：给某个维度出内容候选，采纳后落成一行（或补进同维度的空行）。 */
 export function WorldContentAi({ projectId }: { projectId: number }) {
   const project = useLiveQuery(() => db.projects.get(projectId), [projectId])
   const dims = useLiveQuery(() => db.worldDims.where('projectId').equals(projectId).toArray(), [projectId])
   const [dim, setDim] = useState<string>(WORLD_DIMENSIONS[0])
+  const ai = useApp((s) => s.ai)
 
   if (!project || !dims) return null
+  if (!aiHealth(ai).ok) return <AiOff what="想让 AI 先给某个维度出几条候选？" />
 
   const adopt = async (text: string) => {
     const t = now()
@@ -83,9 +100,11 @@ export function GoldenCostAi({ projectId }: { projectId: number }) {
   const project = useLiveQuery(() => db.projects.get(projectId), [projectId])
   const gfs = useLiveQuery(() => db.goldenFingers.where('projectId').equals(projectId).toArray(), [projectId])
   const [pick, setPick] = useState<number | null>(null)
+  const ai = useApp((s) => s.ai)
 
   if (!project || !gfs) return null
   if (gfs.length === 0) return null
+  if (!aiHealth(ai).ok) return <AiOff what="想让 AI 先给这个金手指出几条「代价」？" />
 
   const current = gfs.find((g) => g.id === pick) ?? gfs[0]
 

@@ -44,30 +44,33 @@ export function AiCandidates({
     }
   }
 
+  // 没开 AI 的时候只留一行：原来是一个虚线大框套一个禁用按钮，白占一块高度，
+  // 而且「出候选」这个动作根本按不动，说明不了任何事。
+  if (!health.ok) {
+    return (
+      <div className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] leading-relaxed text-ink-soft/85">
+        <span>{label} —— AI 辅助未开启，</span>
+        <Link to="/ai" className="text-brand underline decoration-brand/30">
+          去配置 →
+        </Link>
+      </div>
+    )
+  }
+
   return (
     <div className="mt-3 rounded-lg border border-dashed border-line bg-paper/50 p-3">
       <div className="flex flex-wrap items-center gap-2">
         <Btn
           variant="ghost"
           className="border border-line bg-surface px-2.5 py-1 text-[11px]"
-          disabled={!health.ok || loading}
-          title={health.ok ? '' : health.why}
+          disabled={loading}
           onClick={run}
         >
           {loading ? '生成中…' : items.length ? '再出一批' : label}
         </Btn>
-        {!health.ok ? (
-          <span className="text-[10px] text-ink-soft/85">
-            AI 辅助未开启 ——
-            <Link to="/ai" className="ml-1 text-brand underline decoration-brand/30">
-              去配置
-            </Link>
-          </span>
-        ) : (
-          <span className="text-[10px] text-ink-soft/85">
-            {note ?? '只出候选，不会写进任何字段；你点「采纳」它才进这一格。'}
-          </span>
-        )}
+        <span className="text-[10px] text-ink-soft/85">
+          {note ?? '只出候选，不会写进任何字段；你点「采纳」它才进这一格。'}
+        </span>
         {items.length > 0 && <Badge tone="muted">{items.length - taken.length} 条待选</Badge>}
       </div>
 
