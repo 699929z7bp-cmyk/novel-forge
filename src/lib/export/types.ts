@@ -12,7 +12,7 @@ export interface ExportMeta {
   author: string
 }
 
-export type ExportFormat = 'txt' | 'md' | 'docx' | 'epub'
+export type ExportFormat = 'txt' | 'md' | 'docx' | 'epub' | 'html'
 
 export interface BuiltFile {
   name: string

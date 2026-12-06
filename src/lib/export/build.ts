@@ -62,6 +62,85 @@ function buildMd(title: string, chapters: ExportChapter[]): string {
   return out.join('\n')
 }
 
+const escapeHtml = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+/**
+ * 单文件 HTML：一个 .html 里把目录和全书都装下，双击就能读、能打印，
+ * 丢到任何静态空间就是个网页版。不带 JS、不带外链，断网也能开。
+ */
+function buildHtml(title: string, chapters: ExportChapter[]): string {
+  const words = chapters.reduce((n, c) => n + c.text.replace(/\s/g, '').length, 0)
+  const toc = chapters
+    .map((c) => `      <li><a href="#ch-${c.num}">第 ${c.num} 章${c.title ? '　' + escapeHtml(c.title) : ''}</a></li>`)
+    .join('\n')
+  const body = chapters
+    .map((c) => {
+      const paras = c.text
+        .replace(/\r\n/g, '\n')
+        .split(/\n+/)
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .map((l) => `        <p>${escapeHtml(l)}</p>`)
+        .join('\n')
+      return [
+        `    <section id="ch-${c.num}">`,
+        `      <h2>第 ${c.num} 章${c.title ? '　' + escapeHtml(c.title) : ''}</h2>`,
+        paras,
+        '      <p class="back"><a href="#toc">↑ 目录</a></p>',
+        '    </section>',
+      ].join('\n')
+    })
+    .join('\n\n')
+
+  const css = [
+    ':root{color-scheme:light dark}',
+    '*{box-sizing:border-box}',
+    'body{margin:0;background:#faf8f4;color:#1f1d1a;font-family:"Songti SC","Noto Serif SC",Georgia,"Times New Roman",serif;line-height:1.95;-webkit-text-size-adjust:100%}',
+    'main{max-width:38rem;margin:0 auto;padding:3rem 1.25rem 6rem}',
+    'header{border-bottom:1px solid #e3ddd2;padding-bottom:1.5rem;margin-bottom:2rem}',
+    'h1{font-size:clamp(1.5rem,5vw,1.9rem);margin:0 0 .5rem;letter-spacing:.02em}',
+    '.meta{font-size:.8rem;color:#6b655c}',
+    'nav ol{list-style:none;padding:0;margin:0}',
+    'nav li{margin:.35rem 0}',
+    'nav a{color:#0f6b62;text-decoration:none;font-size:.95rem}',
+    'nav a:hover{text-decoration:underline}',
+    'section{margin-top:3.5rem}',
+    'h2{font-size:1.15rem;margin:0 0 1.25rem;padding-bottom:.5rem;border-bottom:1px solid #e3ddd2}',
+    'p{margin:0 0 1rem;text-indent:2em;font-size:1.02rem}',
+    'p.back{text-indent:0;text-align:right;font-size:.75rem;margin-top:2rem}',
+    'p.back a{color:#6b655c;text-decoration:none}',
+    '@media (prefers-color-scheme:dark){body{background:#14120e;color:#e8e2d5}header,h2{border-color:#312d26}.meta,p.back a{color:#a09889}nav a{color:#4cb8a8}}',
+    '@media print{body{background:#fff;color:#000}nav{display:none}p.back{display:none}section{break-before:page}}',
+  ].join('')
+
+  return [
+    '<!doctype html>',
+    '<html lang="zh-CN">',
+    '<head>',
+    '<meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    `<title>${escapeHtml(title)}</title>`,
+    `<style>${css}</style>`,
+    '</head>',
+    '<body>',
+    '<main>',
+    '<header>',
+    `<h1>${escapeHtml(title)}</h1>`,
+    `<div class="meta">${chapters.length} 章 · ${words.toLocaleString('zh-CN')} 字</div>`,
+    '</header>',
+    '<nav id="toc">',
+    '<ol>',
+    toc,
+    '</ol>',
+    '</nav>',
+    body,
+    '</main>',
+    '</body>',
+    '</html>',
+  ].join('\n')
+}
+
 /**
  * 生成导出文件（纯函数，不碰 DOM，可命令行验证）。
  * EPUB 先自检再返回：宁可报错，也不把打不开的电子书交给用户。
@@ -84,6 +163,8 @@ export function buildExport(project: Project, chapters: ChapterRow[], format: Ex
         bytes: buildDocx(meta, picked),
         mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       }
+    case 'html':
+      return { name: base + '.html', bytes: enc.encode(buildHtml(title, picked)), mime: 'text/html;charset=utf-8' }
     case 'epub': {
       const bytes = buildEpub(meta, picked)
       const bad = verifyEpub(bytes)
