@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as GridKey } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -14,6 +14,7 @@ import { registerFlusher } from '../lib/flush'
 import { useWideLayout } from '../lib/useMediaQuery'
 import { clearRescue, readRescue, writeRescue, type Rescue } from '../lib/rescue'
 import { listSnapshots, snapshotChapter } from '../lib/snapshots'
+import { groupByVolume, volumeLabel } from '../lib/volumes'
 
 interface Conflict {
   /** 库里现在这一版（另一个标签页写的） */
@@ -36,6 +37,7 @@ function Editor({
   locate,
   zen,
   onZen,
+  pos,
 }: {
   chapter: ChapterRow
   hasPrev: boolean
@@ -47,9 +49,12 @@ function Editor({
   /** 专注写作：把随查栏和章节列表都收起来，屏幕上只剩这一章 */
   zen?: boolean
   onZen?: (v: boolean) => void
+  /** 这是第几章 / 共几章：底栏给一个位置感 */
+  pos?: { at: number; total: number }
 }) {
   const [text, setText] = useState(chapter.content)
   const [savedAt, setSavedAt] = useState<number | null>(null)
+  const [saving, setSaving] = useState(false)
   const [conflict, setConflict] = useState<Conflict | null>(null)
   const [rescue, setRescue] = useState<Rescue | null>(() => readRescue(chapter.id!))
   const timer = useRef<number | undefined>(undefined)
@@ -131,7 +136,12 @@ function Editor({
     }
     savedValue.current = mine
     baseStamp.current = at
-    await db.chapters.update(chapter.id!, { content: mine, updatedAt: at, writtenAt: at })
+    setSaving(true)
+    try {
+      await db.chapters.update(chapter.id!, { content: mine, updatedAt: at, writtenAt: at })
+    } finally {
+      setSaving(false)
+    }
     setSavedAt(at)
   }
 
@@ -345,6 +355,19 @@ function Editor({
     (f) => f.plantChapter === chapter.index || f.planChapter === chapter.index,
   )
 
+  /** 数值登记：正文里写到「灵石」时，旁边直接给出登记的数是 100 枚 */
+  const facts = useLiveQuery(
+    () => db.numericFacts.where('projectId').equals(chapter.projectId).toArray(),
+    [chapter.projectId],
+  )
+  const hitFacts = (facts ?? []).filter((f) => f.name && text.includes(f.name))
+  /** 能力约束：这条规则是「出现 A 就不许出现 B」，写到 A 的时候最容易踩 B */
+  const rules = useLiveQuery(
+    () => db.constraints.where('projectId').equals(chapter.projectId).toArray(),
+    [chapter.projectId],
+  )
+  const liveRules = (rules ?? []).filter((r) => r.enabled)
+
   /** 随查的内容本体：宽屏挂在右栏，窄屏从底部抽上来，两处共用同一份 */
   const asideCards = (
     <>
@@ -463,6 +486,59 @@ function Editor({
           </ul>
         )}
       </section>
+
+      {(facts ?? []).length > 0 && (
+        <section className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45 px-3 py-2.5">
+          <div className="mb-1.5 flex items-baseline justify-between">
+            <span className="flex items-baseline gap-1.5">
+              <span className="text-[10.5px] text-ink-soft/85">写到的数值</span>
+              <span className="text-[10px] tabular-nums text-ink-soft/45">{hitFacts.length}</span>
+            </span>
+            <Link to="/setting?tab=数值登记" className="text-[10.5px] text-brand/80 hover:underline">
+              登记表
+            </Link>
+          </div>
+          {hitFacts.length === 0 ? (
+            <p className="text-[11px] leading-[1.65] text-ink-soft/55">正文里还没出现登记过的数值名词。</p>
+          ) : (
+            <ul className="space-y-1.5">
+              {hitFacts.slice(0, 6).map((f) => (
+                <li key={f.id} className="flex items-baseline gap-1.5 text-[11px] leading-[1.65]">
+                  <span className="min-w-0 flex-1 truncate text-ink/85">{f.name}</span>
+                  <span className="shrink-0 tabular-nums font-medium text-ink">
+                    {f.value}
+                    {f.unit && <span className="ml-0.5 text-[10px] text-ink-soft/70">{f.unit}</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {liveRules.length > 0 && (
+        <section className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45 px-3 py-2.5">
+          <div className="mb-1.5 flex items-baseline justify-between">
+            <span className="flex items-baseline gap-1.5">
+              <span className="text-[10.5px] text-ink-soft/85">能力约束</span>
+              <span className="text-[10px] tabular-nums text-ink-soft/45">{liveRules.length}</span>
+            </span>
+            <Link to="/setting?tab=能力约束" className="text-[10.5px] text-brand/80 hover:underline">
+              设置
+            </Link>
+          </div>
+          <ul className="space-y-1.5">
+            {liveRules.slice(0, 4).map((r) => (
+              <li key={r.id} className="text-[10.5px] leading-[1.6] text-ink-soft/85">
+                <span className="text-ink/85">{r.label || '未命名规则'}</span>
+                <span className="text-ink-soft/60">
+                  {r.abilityKeyword ? `：写「${r.abilityKeyword}」时不能同时出现「${r.forbidKeyword || '…'}」` : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="mx-2.5 mt-2.5 mb-3 rounded-xl border border-line/50 px-3 py-2.5">
         <div className="mb-1.5 text-[10px] text-ink-soft/60">快捷键</div>
@@ -753,6 +829,15 @@ function Editor({
           </Btn>
         </div>
 
+        {pos && (
+          <span
+            className="hidden shrink-0 text-[10px] tabular-nums text-ink-soft/70 sm:inline"
+            title={`第 ${pos.at} 章 / 共 ${pos.total} 章`}
+          >
+            {pos.at}/{pos.total}
+          </span>
+        )}
+
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <div className="h-1.5 min-w-6 flex-1 overflow-hidden rounded-full bg-line">
             <div
@@ -783,7 +868,7 @@ function Editor({
           className="shrink-0 whitespace-nowrap text-right text-[11px] tabular-nums text-ink-soft/85 transition-colors hover:text-brand"
         >
           <span className="hidden sm:inline">
-            {savedAt ? `已存 ${new Date(savedAt).toLocaleTimeString('zh-CN', { hour12: false })}` : '未改动'}
+            {saving ? '保存中…' : savedAt ? `已存 ${new Date(savedAt).toLocaleTimeString('zh-CN', { hour12: false })}` : '未改动'}
             <span className="ml-1 text-ink-soft/45">· 历史</span>
           </span>
           <span className="sm:hidden">历史</span>
@@ -936,12 +1021,19 @@ function ManuscriptInner() {
   const wide = useWideLayout()
   /** 专注：章节列表也让位，屏幕上只剩这一章 */
   const [zen, setZen] = useState(false)
+  /** 目录筛选：六十章的长篇，找「还没写的」比从头翻快 */
+  const [filter, setFilter] = useState<'all' | 'empty' | 'draft' | 'done'>('all')
+  const [q, setQ] = useState('')
 
   const chapters = useLiveQuery(
     () => db.chapters.where('projectId').equals(projectId).toArray(),
     [projectId],
   )
   const project = useLiveQuery(() => db.projects.get(projectId), [projectId])
+  const volumes = useLiveQuery(
+    () => db.volumes.where('projectId').equals(projectId).toArray(),
+    [projectId],
+  )
 
   const sorted = useMemo(
     () => [...(chapters ?? [])].sort((a, b) => a.index - b.index),
@@ -982,12 +1074,32 @@ function ManuscriptInner() {
   const goto = (c: typeof prev) => c && setActiveId(c.id!)
   const total = sorted.reduce((s, c) => s + countWords(c.content), 0)
 
+  const hasVols = (volumes ?? []).some((v) => v.fromChapter != null && v.toChapter != null)
+  const counts = {
+    all: sorted.length,
+    empty: sorted.filter((c) => countWords(c.content) === 0).length,
+    draft: sorted.filter((c) => c.status !== 'done' && countWords(c.content) > 0).length,
+    done: sorted.filter((c) => c.status === 'done').length,
+  }
+  const kw = q.trim().toLowerCase()
+  const navList = sorted.filter((c) => {
+    const words = countWords(c.content)
+    if (filter === 'empty' && words > 0) return false
+    if (filter === 'draft' && (c.status === 'done' || words === 0)) return false
+    if (filter === 'done' && c.status !== 'done') return false
+    if (kw && !`${c.index} ${c.title ?? ''}`.toLowerCase().includes(kw)) return false
+    return true
+  })
+  const groups = groupByVolume(navList, volumes ?? [])
+
   /** 目录用 ↑↓ 走：十章的短篇和六十章的长篇，手都不用去够鼠标 */
   const onListKey = (e: GridKey) => {
-    const last = sorted.length - 1
-    let next = activeIdx
-    if (e.key === 'ArrowDown') next = Math.min(last, activeIdx + 1)
-    else if (e.key === 'ArrowUp') next = Math.max(0, activeIdx - 1)
+    // 方向键走的是「眼下这个筛选结果」，不是全书：筛了「未写」就该在未写里走
+    const last = navList.length - 1
+    const cur = navList.findIndex((c) => c.id === active.id)
+    let next = cur
+    if (e.key === 'ArrowDown') next = cur < 0 ? 0 : Math.min(last, cur + 1)
+    else if (e.key === 'ArrowUp') next = cur < 0 ? 0 : Math.max(0, cur - 1)
     else if (e.key === 'Home') next = 0
     else if (e.key === 'End') next = last
     else if (e.key === 'Enter') {
@@ -997,8 +1109,8 @@ function ManuscriptInner() {
       return
     } else return
     e.preventDefault()
-    if (next === activeIdx || next < 0 || next > last) return
-    setActiveId(sorted[next].id!)
+    if (next < 0 || next > last || next === cur) return
+    setActiveId(navList[next].id!)
     // 等 React 把 aria-selected 换成新的一项，再滚
     requestAnimationFrame(() =>
       listRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' }),
@@ -1032,6 +1144,7 @@ function ManuscriptInner() {
             onPrev={() => goto(prev)}
             onNext={() => goto(next)}
             locate={locate && locate.index === active.index ? locate.term : undefined}
+            pos={{ at: activeIdx + 1, total: sorted.length }}
           />
         </div>
       </div>
@@ -1050,6 +1163,49 @@ function ManuscriptInner() {
           </div>
           {project && <ExportMenu project={project} chapters={sorted} />}
         </div>
+        <div className="flex flex-wrap items-center gap-1 border-b border-line px-2.5 py-1.5">
+          {(
+            [
+              ['all', '全部', counts.all],
+              ['empty', '未写', counts.empty],
+              ['draft', '在写', counts.draft],
+              ['done', '定稿', counts.done],
+            ] as const
+          ).map(([k, label, n]) => (
+            <button
+              key={k}
+              onClick={() => setFilter(k)}
+              aria-pressed={filter === k}
+              className={`rounded-md px-1.5 py-0.5 text-[10px] tabular-nums transition-colors ${
+                filter === k ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft/75 hover:text-ink'
+              }`}
+            >
+              {label} {n}
+            </button>
+          ))}
+          {hasVols && <span className="ml-auto pr-0.5 text-[9px] text-ink-soft/55">按卷</span>}
+        </div>
+        {sorted.length > 30 && (
+          <div className="border-b border-line px-2.5 py-1.5">
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="搜章号 / 标题"
+              className="w-full rounded-md border border-line/70 bg-surface px-2 py-1 text-[10.5px] text-ink outline-none focus:border-brand"
+            />
+          </div>
+        )}
+        {navList.length > 0 && !navList.some((c) => c.id === active.id) && (
+          <button
+            onClick={() => {
+              setFilter('all')
+              setQ('')
+            }}
+            className="border-b border-line px-2.5 py-1 text-left text-[9.5px] text-amber-700 transition-colors hover:bg-amber-50"
+          >
+            当前第 {active.index} 章被筛掉了 · 显示全部
+          </button>
+        )}
         <div
           ref={listRef}
           tabIndex={0}
@@ -1063,34 +1219,51 @@ function ManuscriptInner() {
           }}
           className="min-h-0 flex-1 overflow-y-auto p-2 thin-scroll outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40"
         >
-          {sorted.map((c) => {
-            const words = countWords(c.content)
-            return (
-            <button
-              key={c.id}
-              tabIndex={-1}
-              role="option"
-              aria-selected={c.id === active.id}
-              data-active={c.id === active.id}
-              onClick={() => setActiveId(c.id!)}
-              className={`mb-0.5 flex w-full items-baseline gap-2 rounded-lg px-2 py-1.5 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
-                c.id === active.id ? 'bg-surface shadow-sm' : 'hover:bg-surface/60'
-              }`}
-            >
-              <span className="w-6 shrink-0 text-[10px] text-ink-soft/85">{c.index}</span>
-              <span className="min-w-0 flex-1 truncate text-[11px]">{c.title || '未命名'}</span>
-              {c.status === 'done' && (
-                <span className="h-1 w-1 shrink-0 self-center rounded-full bg-brand" title="定稿" />
+          {groups.map((g, gi) => (
+            <Fragment key={g.volume?.id ?? `rest-${gi}`}>
+              {hasVols && (
+                <div className="flex items-baseline justify-between gap-2 px-2 pb-0.5 pt-2 text-[9.5px] text-ink-soft/65">
+                  <span className="min-w-0 truncate font-medium">{g.volume ? volumeLabel(g.volume) : '未分卷'}</span>
+                  <span className="shrink-0 tabular-nums">{g.chapters.length} 章</span>
+                </div>
               )}
-              {/* 固定宽度 + 等宽数字：不然「63」和「3,339」右端对不齐，整列看着毛 */}
-              <span
-                className={`w-11 shrink-0 text-right text-[10px] tabular-nums ${words ? 'text-ink-soft/85' : 'text-ink-soft/45'}`}
-              >
-                {words ? words.toLocaleString() : '—'}
-              </span>
-            </button>
-            )
-          })}
+              {g.chapters.map((c) => {
+                const words = countWords(c.content)
+                return (
+                  <button
+                    key={c.id}
+                    tabIndex={-1}
+                    role="option"
+                    aria-selected={c.id === active.id}
+                    data-active={c.id === active.id}
+                    onClick={() => setActiveId(c.id!)}
+                    className={`mb-0.5 flex w-full items-baseline gap-2 rounded-lg px-2 py-1.5 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
+                      c.id === active.id ? 'bg-surface shadow-sm' : 'hover:bg-surface/60'
+                    }`}
+                  >
+                    <span className="w-6 shrink-0 text-[10px] text-ink-soft/85">{c.index}</span>
+                    <span className="min-w-0 flex-1 truncate text-[11px]">{c.title || '未命名'}</span>
+                    {c.status === 'done' && (
+                      <span className="h-1 w-1 shrink-0 self-center rounded-full bg-brand" title="定稿" />
+                    )}
+                    {/* 固定宽度 + 等宽数字：不然「63」和「3,339」右端对不齐，整列看着毛 */}
+                    <span
+                      className={`w-11 shrink-0 text-right text-[10px] tabular-nums ${words ? 'text-ink-soft/85' : 'text-ink-soft/45'}`}
+                    >
+                      {words ? words.toLocaleString() : '—'}
+                    </span>
+                  </button>
+                )
+              })}
+            </Fragment>
+          ))}
+          {navList.length === 0 && (
+            <p className="px-2 py-5 text-center text-[10.5px] leading-relaxed text-ink-soft/65">
+              这个筛选下没有章。
+              <br />
+              换一个筛选，或者清掉搜索词。
+            </p>
+          )}
         </div>
         <div className="space-y-1 border-t border-line p-2">
           {/* 写完最后一章直接往下写：不用回细纲页加一行再翻回来 */}
@@ -1137,6 +1310,7 @@ function ManuscriptInner() {
           locate={locate && locate.index === active.index ? locate.term : undefined}
           zen={zen}
           onZen={setZen}
+          pos={{ at: activeIdx + 1, total: sorted.length }}
         />
       </div>
     </div>
