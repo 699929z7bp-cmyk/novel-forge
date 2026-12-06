@@ -9,6 +9,7 @@ import { RequireProject } from '../components/RequireProject'
 import { PageSkeleton, Badge, Btn, EmptyHint, Input, PageHeader, Section } from '../components/ui'
 import { NextStepBar } from '../components/NextStepBar'
 import { useApp } from '../store/app'
+import { toast } from '../lib/toast'
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -217,6 +218,7 @@ function RevisionInner() {
       const exists = await db.dismissed.where('[projectId+key]').equals([projectId, i.key]).count()
       if (!exists) await db.dismissed.add({ projectId, key: i.key, createdAt: Date.now() })
     }
+    toast(`已忽略 ${items.length} 条，可在「已忽略」里恢复`)
   }
   const restore = async (key: string) => {
     const row = await db.dismissed.where('[projectId+key]').equals([projectId, key]).first()

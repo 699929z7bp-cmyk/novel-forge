@@ -19,7 +19,11 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
   const [open, setOpen] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   useEscClose(open, () => setOpen(false))
-  const ready = pickChapters(chapters).length
+  /** 投稿只发定稿：草稿章常是半截的，一起导出去反而要自己筛 */
+  const [onlyDone, setOnlyDone] = useState(false)
+  const doneCount = chapters.filter((c) => c.status === 'done' && (c.content ?? '').trim()).length
+  const pool = onlyDone ? chapters.filter((c) => c.status === 'done') : chapters
+  const ready = pickChapters(pool).length
 
   useEffect(() => {
     if (!msg) return
@@ -30,7 +34,7 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
   const run = (fmt: ExportFormat) => {
     setOpen(false)
     try {
-      const file = exportManuscript(project, chapters, fmt)
+      const file = exportManuscript(project, pool, fmt)
       setMsg({ ok: true, text: `已导出 ${file.name}` })
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message })
@@ -58,8 +62,19 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
           />
           {/* 往右展开：侧栏只有 224px，right-0 会把菜单挤出屏幕左侧 */}
           <div className="absolute left-0 top-full z-30 mt-1 w-60 rounded-xl border border-line bg-surface p-1.5 shadow-lg">
+            <button
+              type="button"
+              onClick={() => setOnlyDone((v) => !v)}
+              aria-pressed={onlyDone}
+              className={`mb-1 flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-[10.5px] transition-[color,background-color] ${
+                onlyDone ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover:bg-paper'
+              }`}
+            >
+              <span>{onlyDone ? '只导定稿章' : '全部有正文的章'}</span>
+              <span className="tabular-nums">{onlyDone ? `${doneCount} 章` : `共 ${chapters.filter((c) => (c.content ?? '').trim()).length} 章`}</span>
+            </button>
             <div className="px-2 py-1.5 text-[10px] text-ink-soft">
-              {ready ? `导出 ${ready} 章有正文的章节` : '还没有正文，先写一章'}
+              {ready ? `导出 ${ready} 章` : onlyDone ? '还没有定稿章，先写一章再标定稿' : '还没有正文，先写一章'}
             </div>
             {FORMATS.map((f) => (
               <button
