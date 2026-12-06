@@ -398,9 +398,18 @@ export function Layout() {
               title="跳转页面 / 章节 / 项目（Ctrl 或 ⌘ + K）"
               aria-label="打开跳转面板"
             >
-              <span aria-hidden className="text-[13px]">
-                ⌕
-              </span>
+              <svg
+                aria-hidden
+                viewBox="0 0 16 16"
+                className="h-3.5 w-3.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              >
+                <circle cx="7" cy="7" r="4.2" />
+                <path d="M10.2 10.2 13.5 13.5" />
+              </svg>
               <kbd className="hidden rounded-md border border-line px-1 py-0.5 text-[10px] leading-none text-ink-soft/85 min-[880px]:inline">
                 Ctrl K
               </kbd>
