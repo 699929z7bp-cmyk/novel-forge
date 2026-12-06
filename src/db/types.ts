@@ -126,6 +126,11 @@ export interface ForeshadowRow extends BaseRow {
   content: string
   planChapter: number | null
   resolved: boolean
+  /**
+   * 回收思路：想到怎么收的时候随手记一句，不用等真写到那一章。
+   * 后加的字段，老数据没有这一列，读的时候按空串处理。
+   */
+  note?: string
 }
 
 /* ---------------- M3 一致性校验 ---------------- */

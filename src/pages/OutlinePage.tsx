@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import type { FieldDef } from '../components/EntityList'
@@ -16,28 +17,23 @@ const volumeFields: FieldDef[] = [
   { key: 'hook', label: '卷末钩子（引向下一卷）', type: 'textarea', wide: true },
 ]
 
-const foreshadowFields: FieldDef[] = [
-  { key: 'plantChapter', label: '埋设章', type: 'chapter' },
-  { key: 'planChapter', label: '计划回收章', type: 'chapter' },
-  { key: 'content', label: '伏笔内容', type: 'textarea', wide: true },
-  { key: 'resolved', label: '回收状态', type: 'checkbox', placeholder: '已回收' },
-]
-
 function OutlineInner() {
   const projectId = useApp((s) => s.currentProjectId)!
-  const chapters = useLiveQuery(
-    () => db.chapters.where('projectId').equals(projectId).toArray(),
+  const t = now()
+
+  /* 伏笔已经单独成页了，这里只报一个数、给一个入口 */
+  const fs = useLiveQuery(
+    () => db.foreshadows.where('projectId').equals(projectId).toArray(),
     [projectId],
   )
-  const maxChapter = Math.max(0, ...(chapters ?? []).map((c) => c.index))
-  const t = now()
+  const openFs = (fs ?? []).filter((f) => !f.resolved).length
 
   return (
     <div className="space-y-4">
       <PageHeader
         step="⑤"
         title="大纲"
-        desc="长篇按分卷写，每卷四件事：卷目标 / 卷内冲突 / 卷末高潮 / 卷末钩子。伏笔单独成表 —— 只写在脑子里的伏笔，60 万字时自己都会忘。"
+        desc="长篇按分卷写，每卷四件事：卷目标 / 卷内冲突 / 卷末高潮 / 卷末钩子。伏笔有自己的簿子 —— 只写在脑子里的伏笔，60 万字时自己都会忘。"
       />
 
       <Section title="分卷大纲" desc="每卷 15–30 万字，卷末必须有大高潮。">
@@ -64,33 +60,25 @@ function OutlineInner() {
       </Section>
 
       <Section
-        title="伏笔表"
-        desc={`当前进度：写到第 ${maxChapter} 章。计划回收章已过但仍未回收的，会在卡片头上标红。`}
+        title="伏笔"
+        desc="埋点、计划回收章、回收思路都在伏笔簿里记；计划回收章过了还没收的会标红。"
       >
-        <EntityList
-          table={db.foreshadows}
-          projectId={projectId}
-          fields={foreshadowFields}
-          titleKey="content"
-          addLabel="埋一个伏笔"
-          makeDefault={() => ({
-            projectId,
-            plantChapter: null,
-            content: '',
-            planChapter: null,
-            resolved: false,
-            createdAt: t,
-            updatedAt: t,
-          })}
-          badge={(d) => {
-            if (d.resolved) return <Badge tone="brand">已回收</Badge>
-            if (d.planChapter != null && d.planChapter <= maxChapter) {
-              return <Badge tone="danger">逾期未收</Badge>
-            }
-            return <Badge tone="warn">待回收</Badge>
-          }}
-          empty="每 10 万字至少一个「读者以为要这样，结果是那样」的转折，每个转折提前埋 3 处伏笔。"
-        />
+        <Link
+          to="/foreshadows"
+          className="flex items-center justify-between gap-3 rounded-xl border border-line/80 bg-surface px-3.5 py-3 transition-[border-color,background-color] hover:border-brand/45 hover:bg-paper/60"
+        >
+          <span className="min-w-0">
+            <span className="block text-[12.5px] font-medium text-ink">
+              {openFs ? `${openFs} 条还等着回收` : fs?.length ? '全收干净了' : '还没埋过伏笔'}
+            </span>
+            <span className="mt-0.5 block text-[10.5px] leading-relaxed text-ink-soft">
+              {fs?.length
+                ? `共 ${fs.length} 条 · 点开看埋在哪、打算在哪收`
+                : '每 10 万字至少一个转折，每个转折提前埋 3 处'}
+            </span>
+          </span>
+          <span className="shrink-0 text-[11px] font-medium text-brand">去伏笔簿 →</span>
+        </Link>
       </Section>
 
       <NextStepBar

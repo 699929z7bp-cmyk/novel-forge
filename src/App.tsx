@@ -10,6 +10,7 @@ import { VerifyPage } from './pages/VerifyPage'
 import { DirectionPage } from './pages/DirectionPage'
 import { SettingPage } from './pages/SettingPage'
 import { OutlinePage } from './pages/OutlinePage'
+import { ForeshadowPage } from './pages/ForeshadowPage'
 import { ChapterPlanPage } from './pages/ChapterPlanPage'
 import { ManuscriptPage } from './pages/ManuscriptPage'
 import { RevisionPage } from './pages/RevisionPage'
@@ -36,6 +37,7 @@ export default function App() {
           <Route path="setting" element={<SettingPage />} />
           <Route path="outline" element={<OutlinePage />} />
           <Route path="chapters" element={<ChapterPlanPage />} />
+          <Route path="foreshadows" element={<ForeshadowPage />} />
           <Route path="manuscript" element={<ManuscriptPage />} />
           <Route path="ops" element={<OpsPage />} />
           <Route path="revision" element={<RevisionPage />} />

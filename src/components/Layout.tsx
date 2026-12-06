@@ -7,7 +7,7 @@ import { countWords } from '../lib/rules'
 import { applyTheme, readTheme, saveTheme, type Theme } from '../lib/theme'
 import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
-import { SHORTCUTS, STAGES } from '../lib/stages'
+import { GROUP_EXTRAS, SHORTCUTS, STAGES } from '../lib/stages'
 import { CommandPalette } from './CommandPalette'
 import { ShortcutsHelp } from './ShortcutsHelp'
 import { Btn } from './ui'
@@ -15,7 +15,7 @@ import { Btn } from './ui'
 /** 侧栏按「这件事在什么阶段」分组，比九个数排成一条更像工作流 */
 const GROUPS: { label: string; items: string[] }[] = [
   { label: '立项', items: ['/setup', '/verify', '/direction'] },
-  { label: '成书', items: ['/setting', '/outline', '/chapters'] },
+  { label: '成书', items: ['/setting', '/outline', '/foreshadows', '/chapters'] },
   { label: '成稿', items: ['/manuscript', '/ops', '/revision'] },
 ]
 
@@ -103,7 +103,7 @@ function SidebarContent({
             </div>
             <div className="space-y-0.5">
               {g.items.map((to) => {
-                const s = STAGES.find((x) => x.to === to)!
+                const s = STAGES.find((x) => x.to === to) ?? GROUP_EXTRAS[to]
                 const filled = done.includes(to)
                 return (
                   <NavLink key={to} to={to} onClick={onNavigate} className={({ isActive }) => link(isActive)}>
@@ -226,7 +226,9 @@ export function Layout() {
 
   /** 标签页标题跟着页面走：同时开几个窗口时，能一眼分出哪个是细纲、哪个是正文 */
   useEffect(() => {
-    const label = [...STAGES, ...SHORTCUTS].find((s) => s.to === location.pathname)?.label
+    const label =
+      [...STAGES, ...SHORTCUTS].find((s) => s.to === location.pathname)?.label ??
+      GROUP_EXTRAS[location.pathname]?.label
     const book = current?.title
     document.title = label ? `${label} · ${book || '小说工坊'}` : book || '小说工坊'
   }, [location.pathname, current?.title])
@@ -242,13 +244,14 @@ export function Layout() {
   /** 侧栏那排小圆点：这一步到底有没有东西，别让人靠记忆猜 */
   const stage = useLiveQuery(async () => {
     if (!currentProjectId) return { words: 0, done: [] as string[] }
-    const [project, chars, vols, dir, chs, ops] = await Promise.all([
+    const [project, chars, vols, dir, chs, ops, fs] = await Promise.all([
       db.projects.get(currentProjectId),
       db.characters.where('projectId').equals(currentProjectId).count(),
       db.volumes.where('projectId').equals(currentProjectId).count(),
       db.direction.get(currentProjectId),
       db.chapters.where('projectId').equals(currentProjectId).toArray(),
       db.opsDaily.where('projectId').equals(currentProjectId).count(),
+      db.foreshadows.where('projectId').equals(currentProjectId).count(),
     ])
     const words = chs.reduce((s, c) => s + countWords(c.content), 0)
     const done: string[] = []
@@ -260,6 +263,7 @@ export function Layout() {
     if (chs.length > 0) done.push('/chapters')
     if (words > 0) done.push('/manuscript')
     if (ops > 0) done.push('/ops')
+    if (fs > 0) done.push('/foreshadows')
     return { words, done }
   }, [currentProjectId])
 

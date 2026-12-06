@@ -110,7 +110,7 @@ function OverviewInner() {
     // 下一步：把「现在最该补的那一件事」排在最前，最多三条
     const todos: { text: string; to: string; tone: 'warn' | 'brand' | 'neutral' }[] = []
     if (overdue.length) {
-      todos.push({ text: `${overdue.length} 条伏笔已经过了回收章`, to: '/outline', tone: 'warn' })
+      todos.push({ text: `${overdue.length} 条伏笔已经过了回收章`, to: '/foreshadows', tone: 'warn' })
     }
     if (issues.length) {
       todos.push({ text: `${issues.length} 条一致性待确认`, to: '/revision', tone: 'warn' })
@@ -329,13 +329,13 @@ function OverviewInner() {
           className="lg:col-span-5"
           accent={view.overdue.length ? 'warn' : 'brand'}
           actions={
-            <Link to="/outline">
-              <Btn className="px-2.5 py-1 text-[11px]">管理伏笔</Btn>
+            <Link to="/foreshadows">
+              <Btn className="px-2.5 py-1 text-[11px]">打开伏笔簿</Btn>
             </Link>
           }
         >
           {view.openForeshadows.length === 0 ? (
-            <EmptyHint>没有待回收的伏笔。伏笔表在 ⑤ 大纲里，埋了就要标回收章。</EmptyHint>
+            <EmptyHint>没有待回收的伏笔。埋点和回收章都记在伏笔簿里，埋了就要标。</EmptyHint>
           ) : (
             <ol className="space-y-2">
               {view.openForeshadows.slice(0, 6).map((f) => {
