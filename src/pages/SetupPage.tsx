@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import type { Project } from '../db/types'
@@ -19,12 +20,53 @@ function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
   )
 }
 
+/** 字数这类数字没人愿意一个个敲：给几档常见的，点一下就行 */
+function Presets({ list, onPick, suffix }: { list: number[]; onPick: (v: number) => void; suffix?: string }) {
+  return (
+    <div className="mt-1.5 flex flex-wrap gap-1.5">
+      {list.map((v) => (
+        <button
+          key={v}
+          type="button"
+          onClick={() => onPick(v)}
+          className="rounded-md border border-line bg-paper/60 px-2 py-0.5 text-[10px] tabular-nums text-ink-soft transition-[color,background-color,border-color] hover:border-brand/40 hover:text-brand"
+        >
+          {v >= 10000 ? `${v / 10000} 万` : v.toLocaleString()}
+          {suffix}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** 卖点三条验收线：软件判不了好坏，但可以记住你勾过哪几条 */
+const PITCH_LINES = [
+  '陌生人听完会追问「然后呢」',
+  '这一句能反推出 20 个以上具体冲突',
+  '能和榜单前 20 名指出一处不同',
+]
+
 function SetupInner() {
   const id = useApp((s) => s.currentProjectId)!
   const project = useLiveQuery(() => db.projects.get(id), [id])
 
   const [draft, setDraft] = useState<Project | null>(null)
   const [saved, setSaved] = useState(false)
+  const navigate = useNavigate()
+  /** 三条验收线存本机：换设备不跟走，但它本来就是个提醒，不是数据 */
+  const pitchKey = `novel-forge-pitch-check-${id}`
+  const [pitchOk, setPitchOk] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(pitchKey) ?? '[]') as string[]
+    } catch {
+      return []
+    }
+  })
+  const togglePitch = (label: string) => {
+    const next = pitchOk.includes(label) ? pitchOk.filter((x) => x !== label) : [...pitchOk, label]
+    setPitchOk(next)
+    localStorage.setItem(pitchKey, JSON.stringify(next))
+  }
   const dirty = useRef(false)
   const pending = useRef<Partial<Project>>({})
   const timer = useRef<number | undefined>(undefined)
@@ -93,6 +135,19 @@ function SetupInner() {
   const shortChapter =
     draft.chapterWords > 0 && draft.dailyWords > 0 && draft.dailyWords < draft.chapterWords
 
+  /** 卖点字数：只提示长度，不评价写得好不好 */
+  const pitchLen = draft.pitch.trim().length
+  const pitchHint =
+    pitchLen === 0
+      ? ''
+      : pitchLen < 40
+        ? '偏短 —— 可能只写了类型，没写冲突'
+        : pitchLen > 200
+          ? '偏长 —— 一句话念不完，砍掉形容词'
+          : '长度合适'
+  /** 章数过多：单本追到一千章以上的人很少，提醒一下不算评判 */
+  const tooManyChapters = chapters > 1200
+
   const toggleSub = (s: string) => {
     if (subs.includes(s)) patch({ subGenres: subs.filter((x) => x !== s) })
     else if (subs.length < 2) patch({ subGenres: [...subs, s] })
@@ -113,7 +168,11 @@ function SetupInner() {
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_0%_-60%,var(--paper-glow)_0%,transparent_65%)]"
         />
         <div className="relative flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:p-5">
-          <div className="min-w-0">
+          <div
+            className="min-w-0 cursor-pointer"
+            title="点了跳到下面填这一句的地方"
+            onClick={() => document.getElementById('sec-genre')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          >
             <div className="truncate text-[17px] font-semibold leading-snug text-ink">
               {draft.topicLine?.trim() || (
                 <span className="text-[13px] font-normal text-ink-soft/85">
@@ -168,6 +227,7 @@ function SetupInner() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="space-y-5">
+          <div id="sec-genre" className="scroll-mt-24">
           <Section title="题材（三层组合）" desc="大类定读者池，子类定竞争密度，标签定点击率。">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="大类（只选 1 个）" required>
@@ -253,7 +313,9 @@ function SetupInner() {
               </Field>
             </div>
           </Section>
+          </div>
 
+          <div id="sec-pitch" className="scroll-mt-24">
           <Section
             title="核心卖点一句话"
             desc="公式：谁 + 什么困境 + 什么独特手段 + 什么情绪回报。这一句要能反推出 20 个具体冲突。"
@@ -264,6 +326,22 @@ function SetupInner() {
               placeholder="谁：被业主投诉到想辞职的夜班物业；困境：整栋楼变成怪谈；手段：一张只能看见未来 24 小时报修单的值班表；回报：从想跑路到把业主满意度做到 4.9。"
               onChange={(e) => patch({ pitch: e.target.value })}
             />
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[10px] text-ink-soft/85">
+              <span className="tabular-nums">{pitchLen} 字</span>
+              {pitchHint && <span>{pitchHint}</span>}
+              <button
+                type="button"
+                title="把四要素拆成四行照着填；不想用可以删掉"
+                onClick={() =>
+                  patch({
+                    pitch: (draft.pitch.trim() ? draft.pitch.trimEnd() + '\n\n' : '') + '谁：\n困境：\n手段：\n回报：',
+                  })
+                }
+                className="rounded-md border border-line bg-paper/60 px-2 py-0.5 text-[10px] text-ink-soft transition-[color,background-color,border-color] hover:border-brand/40 hover:text-brand"
+              >
+                插入四要素骨架
+              </button>
+            </div>
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
               {[
                 { t: '设定卖点', d: '金手指本身新奇', e: '能看见他人寿元，在修仙界做寿命买卖' },
@@ -277,12 +355,35 @@ function SetupInner() {
                 </div>
               ))}
             </div>
-            <ul className="mt-3 space-y-1 text-[11px] leading-relaxed text-ink-soft">
-              <li>· 三条验收线：陌生人听完会追问「然后呢」／这一句能反推 20 个以上冲突／能和榜单前 20 名指出一处不同。</li>
-              <li>· 这三条只能人来判。填完自己念一遍，软件不评分。</li>
-            </ul>
+            <div className="mt-3 rounded-lg border border-line bg-paper/50 p-3">
+              <div className="flex items-baseline justify-between">
+                <span className="text-[11px] font-medium">三条验收线（自己勾，软件不评分）</span>
+                <span className="text-[10px] tabular-nums text-ink-soft">{pitchOk.length} / 3</span>
+              </div>
+              <div className="mt-1.5 space-y-1">
+                {PITCH_LINES.map((line) => {
+                  const on = pitchOk.includes(line)
+                  return (
+                    <label key={line} className="flex cursor-pointer items-start gap-2 text-[11px] leading-relaxed">
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        onChange={() => togglePitch(line)}
+                        className="mt-0.5 h-3.5 w-3.5 accent-[#0f6b62]"
+                      />
+                      <span className={on ? 'text-ink-soft/85 line-through' : 'text-ink'}>{line}</span>
+                    </label>
+                  )
+                })}
+              </div>
+              <p className="mt-2 text-[10px] leading-relaxed text-ink-soft/85">
+                这三条只能人来判。填完自己念一遍 —— 勾上是给自己留个记号，不参与评分。
+              </p>
+            </div>
           </Section>
+          </div>
 
+          <div id="sec-length" className="scroll-mt-24">
           <Section title="篇幅与更新（倒推产能）" desc="先把字数与节奏定死，再决定日更能不能撑住。">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="目标总字数">
@@ -291,6 +392,7 @@ function SetupInner() {
                   value={draft.targetWords || ''}
                   onChange={(e) => patch({ targetWords: Number(e.target.value) || 0 })}
                 />
+                <Presets list={[300000, 600000, 1000000, 2000000]} onPick={(v) => patch({ targetWords: v })} />
               </Field>
               <Field label="单章字数" hint={`当前频道建议：${draft.channel === '男频免费' ? '1800–2200' : draft.channel === '男频付费' ? '2500–3500' : '按频道习惯'}`}>
                 <Input
@@ -298,6 +400,7 @@ function SetupInner() {
                   value={draft.chapterWords || ''}
                   onChange={(e) => patch({ chapterWords: Number(e.target.value) || 0 })}
                 />
+                <Presets list={[1500, 2000, 3000]} suffix=" 字" onPick={(v) => patch({ chapterWords: v })} />
               </Field>
               <Field label="日更字数">
                 <Input
@@ -305,6 +408,7 @@ function SetupInner() {
                   value={draft.dailyWords || ''}
                   onChange={(e) => patch({ dailyWords: Number(e.target.value) || 0 })}
                 />
+                <Presets list={[3000, 6000, 9000]} suffix=" 字" onPick={(v) => patch({ dailyWords: v })} />
               </Field>
               <Field label="现有存稿字数">
                 <Input
@@ -349,10 +453,38 @@ function SetupInner() {
                 {Math.ceil(draft.chapterWords / 100) * 100} 字。
               </div>
             )}
+
+            {tooManyChapters && (
+              <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
+                按这个字数与单章，要写 {chapters.toLocaleString()} 章 —— 单本很少有人在平台上追到一千章以上。
+                要么压目标字数，要么把单章加长。
+              </div>
+            )}
           </Section>
+          </div>
         </div>
 
         <div className="space-y-4 lg:sticky lg:top-4 lg:self-start">
+          <div className="rounded-xl border border-line bg-surface p-4">
+            <div className="text-xs font-semibold">本页</div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {[
+                { id: 'sec-genre', label: '题材' },
+                { id: 'sec-pitch', label: '卖点' },
+                { id: 'sec-length', label: '篇幅' },
+              ].map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => document.getElementById(s.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                  className="rounded-md border border-line bg-paper/60 px-2 py-1 text-[11px] text-ink-soft transition-[color,background-color,border-color] hover:border-brand/40 hover:text-brand"
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div
             className={`rounded-xl border p-4 transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
               passed === checks.length ? 'border-brand/40 bg-brand/[0.04]' : 'border-line bg-surface'
@@ -377,11 +509,18 @@ function SetupInner() {
                 </Check>
               ))}
             </div>
-            <p className="mt-3 border-t border-line pt-3 text-[10px] leading-relaxed text-ink-soft/85">
-              {passed === checks.length
-                ? '六项都过了。这只是最低门槛，不等于选题好 —— 往②走之前，自己把卖点念一遍。'
-                : '这里只检查「有没有想清楚」，不检查「好不好」。第 2、3 项超限时输入控件会直接拦住。'}
-            </p>
+            <div className="mt-3 border-t border-line pt-3">
+              <p className="text-[10px] leading-relaxed text-ink-soft/85">
+                {passed === checks.length
+                  ? '六项都过了。这只是最低门槛，不等于选题好 —— 往②走之前，自己把卖点念一遍。'
+                  : '这里只检查「有没有想清楚」，不检查「好不好」。第 2、3 项超限时输入控件会直接拦住。'}
+              </p>
+              {passed === checks.length && (
+                <Btn variant="primary" className="mt-2 w-full" onClick={() => navigate('/verify')}>
+                  去②验证 →
+                </Btn>
+              )}
+            </div>
           </div>
 
           {channelDef && (
@@ -409,7 +548,7 @@ function SetupInner() {
           <Btn
             variant="ghost"
             className="w-full"
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            onClick={() => document.querySelector<HTMLElement>('main')?.scrollTo({ top: 0, behavior: 'smooth' })}
           >
             回到顶部
           </Btn>
