@@ -20,6 +20,7 @@ export function ScrollFade({
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [more, setMore] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
 
   useEffect(() => {
     const el = ref.current
@@ -27,6 +28,9 @@ export function ScrollFade({
     const read = () => {
       const max = el.scrollWidth - el.clientWidth
       setMore(max > 2 && el.scrollLeft < max - 2)
+      // 已经横滑过就说明用户知道右边有列了，小提示到此为止——它一直浮在右下角，
+      // 表很长时会压住最后一行的内容。
+      setScrolled(el.scrollLeft > 2)
     }
     read()
     el.addEventListener('scroll', read, { passive: true })
@@ -39,7 +43,7 @@ export function ScrollFade({
   }, [])
 
   return (
-    <div className="relative">
+    <div className="group/fade relative">
       <div ref={ref} className={className}>
         {children}
       </div>
@@ -47,7 +51,9 @@ export function ScrollFade({
         <>
           <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-surface/95 via-surface/60 to-transparent" />
           {hint && (
-            <div className="pointer-events-none absolute bottom-2 right-2 rounded-md bg-surface/95 px-1.5 py-0.5 text-[10px] leading-none text-ink-soft/85 shadow-sm ring-1 ring-line/60">
+            <div
+              className={`pointer-events-none absolute bottom-2 right-2 rounded-md bg-surface/95 px-1.5 py-0.5 text-[10px] leading-none text-ink-soft/85 shadow-sm ring-1 ring-line/60 transition-opacity duration-200 group-hover/fade:opacity-0 ${scrolled ? "opacity-0" : "opacity-100"}`}
+            >
               {hint}
             </div>
           )}

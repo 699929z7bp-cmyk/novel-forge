@@ -295,10 +295,12 @@ input[type='range'] + span,
    solid = 按钮/菜单项这类块，悬停时整块提亮一档，看得出可点。 */
 :root {
   --hover-row: color-mix(in srgb, var(--color-ink) 4%, transparent);
+  --hover-row-solid: color-mix(in srgb, var(--color-ink) 4%, var(--color-surface));
   --hover-solid: #f2eee6;
 }
 html.dark {
   --hover-row: rgba(255, 255, 255, 0.05);
+  --hover-row-solid: color-mix(in srgb, #ffffff 5%, var(--color-surface));
   --hover-solid: #262219;
 }
 /* 未分层：要压过 Tailwind utilities 里的 bg-*；:not(:active) 保证按下时仍交给 active:bg-* */
@@ -307,6 +309,11 @@ html.dark {
 }
 .hover-solid:not(:disabled):hover:not(:active) {
   background-color: var(--hover-solid);
+}
+/* 表格里被 sticky 固定的列（#、标题）必须用不透明底色：横滚时右侧单元格会从下面经过，
+   透明的 hover 底会让别人的字透上来。这里给出与 --hover-row 同色的实色版本。 */
+.group:hover .group-hover-row {
+  background-color: var(--hover-row-solid);
 }
 
 @keyframes toast-in {
