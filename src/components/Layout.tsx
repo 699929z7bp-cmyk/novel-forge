@@ -9,6 +9,7 @@ import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
 import { STAGES } from '../lib/stages'
 import { CommandPalette } from './CommandPalette'
+import { ShortcutsHelp } from './ShortcutsHelp'
 import { Btn } from './ui'
 
 /** 侧栏按「这件事在什么阶段」分组，比九个数排成一条更像工作流 */
@@ -137,8 +138,18 @@ function SidebarContent({
         <div className="text-[10px] leading-relaxed text-ink-soft/85">
           数据存在本机浏览器（IndexedDB），不上传。换机器先点「备份」导出 JSON。
         </div>
-        <div className="text-[10px] leading-none text-ink-soft/85" title={`构建时间 ${__BUILD_TIME__}`}>
-          v0.1 · {__BUILD_ID__}
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-[10px] leading-none text-ink-soft/85" title={`构建时间 ${__BUILD_TIME__}`}>
+            v0.1 · {__BUILD_ID__}
+          </div>
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event('nf:help'))}
+            title="键盘快捷键（按 ? 也能打开）"
+            className="tap shrink-0 rounded px-1 py-0.5 text-[10px] leading-none text-ink-soft/85 transition-[color,background-color] hover-row"
+          >
+            快捷键 ?
+          </button>
         </div>
         <div className="flex gap-1.5">
           <Btn variant="outline" className="flex-1 px-1 py-1.5 text-[10px]" onClick={onExport} title="把全库导出成 JSON 备份文件">
@@ -168,6 +179,7 @@ export function Layout() {
   }, [location.pathname])
   const [navOpen, setNavOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
   const [theme, setTheme] = useState<Theme>(() => readTheme())
   useEffect(() => {
     applyTheme(theme)
@@ -265,18 +277,48 @@ export function Layout() {
     return () => window.removeEventListener('keydown', onKey)
   }, [navOpen])
 
-  /** Ctrl/⌘ + K：拦截浏览器自己的「聚焦地址栏」，换成跳转面板 */
+  /** 全局键位。原则：带修饰键的不怕误触，单键只在非输入状态下生效 */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      const el = e.target as HTMLElement | null
+      const typing = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)
+      const mod = e.metaKey || e.ctrlKey
+      const key = e.key.toLowerCase()
+
+      if (mod && key === 'k') {
         e.preventDefault()
         setPaletteOpen((o) => !o)
+        return
+      }
+      if (mod && !e.shiftKey && key === 's') {
+        // 不拦的话浏览器会弹「网页另存为」，手一抖就存歪了
+        e.preventDefault()
+        window.dispatchEvent(new Event('nf:save'))
+        toast('已保存')
+        return
+      }
+      if (mod && e.shiftKey && key === 'd') {
+        e.preventDefault()
+        const next = theme === 'dark' ? 'light' : 'dark'
+        setTheme(next)
+        applyTheme(next)
+        saveTheme(next)
+        return
+      }
+      if (e.key === '?' && !typing && !mod) {
+        e.preventDefault()
+        setHelpOpen(true)
       }
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
-
+    // 侧栏「快捷键 ?」按钮也走这里，省得给每个子组件传一遍 setState
+    const onHelp = () => setHelpOpen(true)
+    window.addEventListener('nf:help', onHelp)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('nf:help', onHelp)
+    }
+  }, [theme])
   const onExport = () => {
     exportBackup()
       .then(() => {
@@ -507,6 +549,7 @@ export function Layout() {
       )}
 
       {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
+      {helpOpen && <ShortcutsHelp onClose={() => setHelpOpen(false)} />}
 
     </div>
   )

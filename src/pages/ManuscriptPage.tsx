@@ -83,6 +83,28 @@ function Editor({
     return registerFlusher(flush)
   }, [])
 
+  /** Alt + ← / → 翻章；Ctrl/⌘ + S 立即落盘（Layout 派发的 nf:save） */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.altKey || e.metaKey || e.ctrlKey) return
+      if (e.key === 'ArrowLeft' && hasPrev) {
+        e.preventDefault()
+        // 先写回再切，别把最后一句留在内存里
+        void flush().then(onPrev)
+      } else if (e.key === 'ArrowRight' && hasNext) {
+        e.preventDefault()
+        void flush().then(onNext)
+      }
+    }
+    const onSave = () => void flush()
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('nf:save', onSave)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('nf:save', onSave)
+    }
+  }, [flush, hasPrev, hasNext, onPrev, onNext])
+
   // 另一个标签页改了同一章：自己没未保存内容就跟过去，有就交给冲突条处理
   useEffect(() => {
     if (chapter.updatedAt === baseStamp.current) return
