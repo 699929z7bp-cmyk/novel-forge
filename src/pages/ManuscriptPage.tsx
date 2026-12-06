@@ -156,6 +156,15 @@ function Editor({
   const sessionDelta = words - baseline
   const pct = chapter.wordTarget ? Math.min(100, (words / chapter.wordTarget) * 100) : 0
 
+  /** 这一章该埋/该收的伏笔：写到一半才想起来「我第 12 章答应过要收」是最常见的翻车方式 */
+  const fores = useLiveQuery(
+    () => db.foreshadows.where('projectId').equals(chapter.projectId).toArray(),
+    [chapter.projectId, chapter.index],
+  )
+  const plantHere = (fores ?? []).filter((f) => f.plantChapter === chapter.index).length
+  const collectHere = (fores ?? []).filter((f) => f.planChapter === chapter.index && !f.resolved).length
+  const openAll = (fores ?? []).filter((f) => !f.resolved).length
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {conflict && (
@@ -231,6 +240,22 @@ function Editor({
           />
         </div>
         <div className="flex items-center gap-2">
+          <Link
+            to="/foreshadows"
+            title={
+              plantHere || collectHere
+                ? `本章要埋 ${plantHere} 条、要收 ${collectHere} 条`
+                : `全书还有 ${openAll} 条没回收`
+            }
+            className={`hidden shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[10.5px] tabular-nums transition-[color,border-color,background-color] sm:flex ${
+              plantHere || collectHere
+                ? 'border-brand/35 bg-brand/5 text-brand'
+                : 'border-line/70 text-ink-soft/70 hover:border-brand/35 hover:text-brand'
+            }`}
+          >
+            <span aria-hidden>✦</span>
+            {plantHere || collectHere ? `埋 ${plantHere} · 收 ${collectHere}` : `未回收 ${openAll}`}
+          </Link>
           <button onClick={() => db.chapters.update(chapter.id!, { status: chapter.status === 'done' ? 'draft' : 'done' })}>
             {chapter.status === 'done' ? <Badge tone="brand">定稿</Badge> : <Badge>草稿</Badge>}
           </button>
