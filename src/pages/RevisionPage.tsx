@@ -7,6 +7,7 @@ import type { Issue, IssueType } from '../lib/checks'
 import { runChecks, TYPE_DESC, TYPE_LABEL } from '../lib/checks'
 import { RequireProject } from '../components/RequireProject'
 import { PageSkeleton, Badge, Btn, EmptyHint, Input, PageHeader, Section } from '../components/ui'
+import { ConfirmButton } from '../components/ConfirmButton'
 import { NextStepBar } from '../components/NextStepBar'
 import { StyleReport } from '../components/StyleReport'
 import { useApp } from '../store/app'
@@ -43,22 +44,7 @@ const CHECKLIST = [
   '结局是否兑现了开篇的承诺',
 ]
 
-function Checklist({ projectId }: { projectId: number }) {
-  const storageKey = `novel-forge-checklist-${projectId}`
-  const [done, setDone] = useState<string[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(storageKey) ?? '[]') as string[]
-    } catch {
-      return []
-    }
-  })
-
-  const toggle = (label: string) => {
-    const next = done.includes(label) ? done.filter((x) => x !== label) : [...done, label]
-    setDone(next)
-    localStorage.setItem(storageKey, JSON.stringify(next))
-  }
-
+function Checklist({ done, onToggle }: { done: string[]; onToggle: (label: string) => void }) {
   return (
     <div className="space-y-1.5">
       {CHECKLIST.map((label) => {
@@ -71,7 +57,7 @@ function Checklist({ projectId }: { projectId: number }) {
             <input
               type="checkbox"
               checked={on}
-              onChange={() => toggle(label)}
+              onChange={() => onToggle(label)}
               className="mt-0.5 h-3.5 w-3.5 accent-[#0f6b62]"
             />
             <span className={on ? 'text-ink-soft/85 line-through' : 'text-ink'}>{label}</span>
@@ -80,6 +66,7 @@ function Checklist({ projectId }: { projectId: number }) {
       })}
       <div className="px-2 pt-1 text-[10px] text-ink-soft/85">
         已勾选 {done.length} / {CHECKLIST.length}
+        {done.length === CHECKLIST.length && ' · 这一版可以发了'}
       </div>
     </div>
   )
@@ -168,7 +155,25 @@ function RevisionInner() {
     setTabState((prev) => (prev === hit ? prev : hit))
   }, [params])
   const [showIgnored, setShowIgnored] = useState(false)
+  /** 红黄分开看：黄色是候选，条数一多就把红的盖住了 */
+  const [level, setLevel] = useState<'all' | 'red' | 'warn'>('all')
+  const [checklist, setChecklist] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(`novel-forge-checklist-${projectId}`) ?? '[]') as string[]
+    } catch {
+      return []
+    }
+  })
   const navigate = useNavigate()
+
+  // 换项目要重读清单，不能把上一本的勾选带过来
+  useEffect(() => {
+    try {
+      setChecklist(JSON.parse(localStorage.getItem(`novel-forge-checklist-${projectId}`) ?? '[]') as string[])
+    } catch {
+      setChecklist([])
+    }
+  }, [projectId])
 
   const chapters = useLiveQuery(() => db.chapters.where('projectId').equals(projectId).toArray(), [projectId])
   const characters = useLiveQuery(() => db.characters.where('projectId').equals(projectId).toArray(), [projectId])
@@ -199,6 +204,25 @@ function RevisionInner() {
 
   const counts: Record<IssueType, number> = { setting: 0, alias: 0, timeline: 0, numeric: 0 }
   for (const i of active) counts[i.type] += 1
+
+  const redAll = active.filter((i) => i.level === 'red').length
+  const warnAll = active.length - redAll
+  const redVisible = visible.filter((i) => i.level === 'red').length
+  const warnVisible = visible.length - redVisible
+  const shown = level === 'all' ? visible : visible.filter((i) => i.level === level)
+  /** 这里的进度是「噪音清理进度」：机器找出来的，人判断完标掉 */
+  const handledPct = issues.length ? ignoredIssues.length / issues.length : 0
+  const toggleCheck = (label: string) => {
+    setChecklist((prev) => {
+      const next = prev.includes(label) ? prev.filter((x) => x !== label) : [...prev, label]
+      localStorage.setItem(`novel-forge-checklist-${projectId}`, JSON.stringify(next))
+      return next
+    })
+  }
+  const restoreAll = async () => {
+    await db.dismissed.where('projectId').equals(projectId).delete()
+    toast(`已恢复 ${ignoredIssues.length} 条`)
+  }
 
   const noDay = chapters.filter((c) => c.storyDay == null).length
   const activeConstraints = constraints.filter((c) => c.enabled && c.abilityKeyword && c.forbidKeyword)
@@ -233,8 +257,13 @@ function RevisionInner() {
         title="修订 · 一致性校验"
         desc="四类规则化校验：设定越界、称谓混用、时间线倒序、数值冲突。机器只负责「找出来并定位到章」，是不是错由你判断 —— 判断完可以标忽略，不会再反复冒出来。"
         actions={
-          <div className="text-[11px] text-ink-soft">
-            待处理 <span className="font-semibold text-ink">{active.length}</span> · 已忽略 {ignoredIssues.length}
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-[11px] text-ink-soft">
+            <span>
+              待处理 <span className="font-semibold text-ink tabular-nums">{active.length}</span>
+            </span>
+            <span className="text-red-600 tabular-nums">· 红 {redAll}</span>
+            <span className="text-amber-700 tabular-nums">· 黄 {warnAll}</span>
+            <span className="tabular-nums">· 已忽略 {ignoredIssues.length}</span>
           </div>
         }
       />
@@ -265,6 +294,21 @@ function RevisionInner() {
         ))}
       </div>
 
+      {issues.length > 0 && (
+        <div className="rounded-xl border border-line/70 bg-surface px-3 py-2">
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3 text-[10px] text-ink-soft">
+            <span>
+              机器共找出 <b className="text-ink tabular-nums">{issues.length}</b> 条 · 你已标掉{' '}
+              <b className="text-ink tabular-nums">{ignoredIssues.length}</b> 条
+            </span>
+            <span className="tabular-nums">{(handledPct * 100).toFixed(0)}%</span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-line">
+            <div className="h-full rounded-full bg-brand" style={{ width: `${handledPct * 100}%` }} />
+          </div>
+        </div>
+      )}
+
       <Section
         title={tab === 'all' ? '问题清单' : `${TYPE_LABEL[tab]}问题`}
         desc={tab === 'all' ? '按章分组：红色是硬矛盾（时间线倒序），黄色是候选（需人判断）。' : TYPE_DESC[tab]}
@@ -284,18 +328,54 @@ function RevisionInner() {
         }
       >
         <div className="space-y-2">
-          {visible.length === 0 ? (
+          <div className="flex flex-wrap items-center gap-1">
+            {(
+              [
+                ['all', '全部', visible.length],
+                ['red', '只看红', redVisible],
+                ['warn', '只看黄', warnVisible],
+              ] as const
+            ).map(([k, label, n]) => (
+              <button
+                key={k}
+                onClick={() => setLevel(k)}
+                aria-pressed={level === k}
+                className={`rounded-md px-2 py-0.5 text-[10px] tabular-nums transition-colors ${
+                  level === k ? 'bg-paper-deep font-medium text-ink' : 'text-ink-soft/75 hover:text-ink'
+                }`}
+              >
+                {label} {n}
+              </button>
+            ))}
+          </div>
+          {shown.length === 0 ? (
             <div className="rounded-lg border border-dashed border-line px-4 py-8 text-center text-xs leading-relaxed text-ink-soft">
-              {active.length === 0
-                ? '这一类没有问题。'
-                : '这一类已清空，切到「看全部」看看其他类型。'}
+              {visible.length === 0
+                ? active.length === 0
+                  ? '这一类没有问题。'
+                  : '这一类已清空，切到「看全部」看看其他类型。'
+                : level === 'red'
+                  ? '没有硬矛盾了，剩下的都是要你自己判的黄色候选。'
+                  : '这一类没有黄色候选。'}
             </div>
           ) : (
-            groupByChapter(visible).map(([chapterIndex, items]) => (
+            groupByChapter(shown).map(([chapterIndex, items]) => (
               <div key={chapterIndex} className="space-y-2">
                 <div className="flex items-center justify-between gap-2 border-b border-line/70 pb-1">
-                  <div className="text-[11px] font-medium text-ink-soft">
-                    第 {chapterIndex} 章 · {items.length} 条
+                  <div className="flex flex-wrap items-baseline gap-x-1.5 text-[11px] font-medium text-ink-soft">
+                    <span>
+                      第 {chapterIndex} 章 · {items.length} 条
+                    </span>
+                    {items.filter((x) => x.level === 'red').length > 0 && (
+                      <span className="text-[10px] text-red-600 tabular-nums">
+                        红 {items.filter((x) => x.level === 'red').length}
+                      </span>
+                    )}
+                    {items.filter((x) => x.level !== 'red').length > 0 && (
+                      <span className="text-[10px] text-amber-700 tabular-nums">
+                        黄 {items.filter((x) => x.level !== 'red').length}
+                      </span>
+                    )}
                   </div>
                   <div className="flex shrink-0 items-center gap-2.5">
                     {items.length > 1 && (
@@ -330,7 +410,16 @@ function RevisionInner() {
 
         {showIgnored && ignoredIssues.length > 0 && (
           <div className="mt-4 space-y-2 border-t border-line pt-3">
-            <div className="text-[11px] font-medium text-ink-soft">已忽略（可以恢复）</div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[11px] font-medium text-ink-soft">已忽略（可以恢复）</div>
+              <ConfirmButton
+                onConfirm={restoreAll}
+                confirmText="再点一次全部恢复"
+                className="text-[10px] text-ink-soft/70 underline decoration-line underline-offset-2 hover:text-ink"
+              >
+                全部恢复
+              </ConfirmButton>
+            </div>
             {ignoredIssues.map((i) => (
               <div key={i.key} className="flex items-center justify-between gap-2">
                 <IssueCard issue={i} ignored />
@@ -417,13 +506,19 @@ function RevisionInner() {
       </Section>
 
       <Section title="全本修订清单" desc="这六条没法自动判，只能一条条勾。勾选状态按项目保存在本机。">
-        <Checklist key={projectId} projectId={projectId} />
+        <Checklist done={checklist} onToggle={toggleCheck} />
       </Section>
 
       <NextStepBar
         step="⑨ 修订"
         to="/overview"
         nextLabel="总览"
+        items={[
+          { label: '硬矛盾清零（红）', ok: redAll === 0 },
+          { label: '四类校验都有配置', ok: activeConstraints.length > 0 && characters.length > 0 && noDay === 0 && numericFacts.length > 0 },
+          { label: '六条修订清单勾完', ok: checklist.length === CHECKLIST.length },
+          { label: '待处理清空', ok: active.length === 0 },
+        ]}
         note="修订没有「做完」，只有「这一版能发」。回总览看整体，别在这一页无限打磨。"
       />
     </div>
