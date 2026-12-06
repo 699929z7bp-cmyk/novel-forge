@@ -232,6 +232,32 @@ function ForeshadowInner() {
       return (a.plantChapter ?? 99999) - (b.plantChapter ?? 99999)
     })
 
+  /** 按「回收章」分组：一章收四五条的时候，得在写那一章之前就看见 */
+  const groups: { key: string; label: string; count: number; items: ForeshadowRow[] }[] = []
+  for (const f of shown) {
+    const s = stateOf(f, maxIndex)
+    const key = s === 'resolved' ? 'done' : `${s}|${f.planChapter ?? 'none'}`
+    const last = groups[groups.length - 1]
+    if (!last || last.key !== key) {
+      groups.push({
+        key,
+        label:
+          s === 'resolved'
+            ? '已回收'
+            : f.planChapter == null
+              ? '没定回收章'
+              : s === 'late'
+                ? `第 ${f.planChapter} 章该收了 · 已逾期`
+                : `第 ${f.planChapter} 章收`,
+        count: 0,
+        items: [],
+      })
+    }
+    const g = groups[groups.length - 1]
+    g.items.push(f)
+    g.count += 1
+  }
+
   const add = async () => {
     const t = now()
     const id = await db.foreshadows.add({
@@ -304,16 +330,32 @@ function ForeshadowInner() {
                 : '这一栏是空的。'}
         </EmptyHint>
       ) : (
-        <div className="space-y-2">
-          {shown.map((f) => (
-            <ForeshadowItem
-              key={f.id}
-              f={f}
-              maxIndex={maxIndex}
-              expanded={expanded === f.id}
-              onToggle={() => setExpanded(expanded === f.id ? null : f.id!)}
-              onDeleted={() => setExpanded(null)}
-            />
+        <div className="space-y-3">
+          {groups.map((g) => (
+            <div key={g.key} className="space-y-2">
+              <div className="flex items-center gap-2 pt-0.5">
+                <span className={`text-[10.5px] font-medium ${g.key.startsWith('late') ? 'text-red-700/85' : 'text-ink-soft/80'}`}>
+                  {g.label}
+                </span>
+                <span className="text-[10px] tabular-nums text-ink-soft/50">{g.count} 条</span>
+                {g.key !== 'done' && g.count >= 3 && (
+                  <span className="rounded bg-amber-100 px-1 py-0.5 text-[9.5px] text-amber-800">
+                    这一章收得有点挤
+                  </span>
+                )}
+                <span className="h-px flex-1 bg-line/60" />
+              </div>
+              {g.items.map((f) => (
+                <ForeshadowItem
+                  key={f.id}
+                  f={f}
+                  maxIndex={maxIndex}
+                  expanded={expanded === f.id}
+                  onToggle={() => setExpanded(expanded === f.id ? null : f.id!)}
+                  onDeleted={() => setExpanded(null)}
+                />
+              ))}
+            </div>
           ))}
         </div>
       )}

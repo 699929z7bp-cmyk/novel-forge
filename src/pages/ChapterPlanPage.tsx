@@ -364,7 +364,128 @@ function ChapterPlanInner() {
       {sorted.length === 0 ? (
         <EmptyHint>还没有细纲。新增一章，或者用「批量粘贴」把 Excel 里的细纲表贴进来。</EmptyHint>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-line bg-surface">
+        <>
+          {/* 表格最窄 1180px，手机只能横向扒着看。窄屏换成一行一章的卡片，字段照样能改 */}
+          <div className="space-y-2 md:hidden">
+            {sorted.map((row) => {
+              const words = countWords(row.content)
+              return (
+                <div key={row.id} className="rounded-xl border border-line bg-surface px-3 py-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className="w-5 shrink-0 text-[10px] tabular-nums text-ink-soft/70">{row.index}</span>
+                    <input
+                      className="min-w-0 flex-1 border-0 bg-transparent text-[13.5px] font-medium text-ink outline-none placeholder:text-ink-soft/50"
+                      defaultValue={row.title}
+                      placeholder="未命名"
+                      onBlur={(e) => e.target.value !== row.title && save(row.id!, { title: e.target.value })}
+                    />
+                    <button
+                      onClick={() => save(row.id!, { status: row.status === 'done' ? 'draft' : 'done' })}
+                      className="shrink-0"
+                    >
+                      {row.status === 'done' ? <Badge tone="brand">定稿</Badge> : <Badge>草稿</Badge>}
+                    </button>
+                  </div>
+
+                  <div className="mt-2 space-y-1.5 pl-7">
+                    <label className="flex items-baseline gap-2">
+                      <span className="w-9 shrink-0 text-[10px] text-ink-soft/65">目标</span>
+                      <input
+                        className="min-w-0 flex-1 rounded-md border border-line/70 bg-paper/40 px-1.5 py-1 text-[11.5px] text-ink outline-none focus:border-brand"
+                        defaultValue={row.goal}
+                        placeholder="这一章要做什么"
+                        onBlur={(e) => e.target.value !== row.goal && save(row.id!, { goal: e.target.value })}
+                      />
+                    </label>
+                    <label className="flex items-baseline gap-2">
+                      <span className="w-9 shrink-0 text-[10px] text-ink-soft/65">冲突</span>
+                      <input
+                        className="min-w-0 flex-1 rounded-md border border-line/70 bg-paper/40 px-1.5 py-1 text-[11.5px] text-ink outline-none focus:border-brand"
+                        defaultValue={row.conflict}
+                        placeholder="谁和谁冲突"
+                        onBlur={(e) => e.target.value !== row.conflict && save(row.id!, { conflict: e.target.value })}
+                      />
+                    </label>
+                    <div className="flex items-baseline gap-2">
+                      <span className="w-9 shrink-0 text-[10px] text-ink-soft/65">钩爽</span>
+                      <Select
+                        className={`min-w-0 flex-1 rounded-md border border-line/70 bg-paper/40 px-1 py-1 text-[11px] outline-none ${row.hookType ? '' : 'text-ink-soft/60'}`}
+                        value={row.hookType}
+                        onChange={(e) => save(row.id!, { hookType: e.target.value })}
+                      >
+                        <option value="">钩子 · 无</option>
+                        {HOOK_TYPES.map((h) => (
+                          <option key={h} value={h}>
+                            {h}
+                          </option>
+                        ))}
+                      </Select>
+                      <Select
+                        className={`min-w-0 flex-1 rounded-md border border-line/70 bg-paper/40 px-1 py-1 text-[11px] outline-none ${row.pleasureType ? '' : 'text-ink-soft/60'}`}
+                        value={row.pleasureType}
+                        onChange={(e) => save(row.id!, { pleasureType: e.target.value })}
+                      >
+                        <option value="">爽点 · 无</option>
+                        {PLEASURE_TYPES.map((h) => (
+                          <option key={h} value={h}>
+                            {h}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="w-9 shrink-0 text-[10px] text-ink-soft/65">人物</span>
+                      <div className="min-w-0 flex-1">
+                        <CharacterPicker
+                          characters={characters}
+                          value={row.characterIds}
+                          onChange={(ids) => save(row.id!, { characterIds: ids })}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-ink-soft/70">
+                      <span className="flex items-center gap-1">
+                        故事天
+                        <input
+                          type="number"
+                          className="w-11 rounded border border-line/70 bg-paper/40 px-1 py-0.5 text-[10px] tabular-nums outline-none focus:border-brand"
+                          defaultValue={row.storyDay ?? ''}
+                          placeholder="—"
+                          onBlur={(e) =>
+                            Number(e.target.value || 0) !== (row.storyDay ?? 0) &&
+                            save(row.id!, { storyDay: e.target.value === '' ? null : Number(e.target.value) })
+                          }
+                        />
+                      </span>
+                      <span className="flex items-center gap-1">
+                        目标
+                        <input
+                          type="number"
+                          className="w-14 rounded border border-line/70 bg-paper/40 px-1 py-0.5 text-[10px] tabular-nums outline-none focus:border-brand"
+                          defaultValue={row.wordTarget}
+                          onBlur={(e) =>
+                            Number(e.target.value) !== row.wordTarget &&
+                            save(row.id!, { wordTarget: Number(e.target.value) || 0 })
+                          }
+                        />
+                        字
+                      </span>
+                      <span className="tabular-nums">实写 {words || '—'}</span>
+                      <ConfirmButton
+                        title={`删除第 ${row.index} 章（进回收站，7 天内可恢复）`}
+                        onConfirm={() => trashChapter(row.id!)}
+                        confirmText="移至回收站"
+                        confirmClassName="inline-flex h-6 items-center whitespace-nowrap rounded-md border border-red-300 bg-red-50 px-2 text-[10px] text-red-700"
+                        className="ml-auto inline-flex h-6 items-center rounded-md px-1.5 text-[10px] text-ink-soft/60 hover:text-red-600"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+
+          <div className="hidden overflow-hidden rounded-xl border border-line bg-surface md:block">
           {/* 表头要黏住就得让表格自己滚：外层限高 + overflow-auto，thead 的单元格 sticky top-0。
               页面滚动照常，只是鼠标停在表上时滚的是表——长表时不用一路滚回顶部看列名。 */}
           {/* 高度跟着视口走，但不许小于 16rem（约 7 行）也不许高过 48rem：
@@ -514,7 +635,8 @@ function ChapterPlanInner() {
               </tbody>
             </table>
           </ScrollFade>
-        </div>
+          </div>
+        </>
       )}
 
       <NextStepBar
