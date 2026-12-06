@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import type { KeyboardEvent as GridKeyEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
@@ -123,6 +124,28 @@ function ChapterPlanInner() {
     await db.chapters.bulkAdd(rows)
     setImportText('')
     setImporting(false)
+  }
+
+  /** 表格里按 Enter：先把这一格存进库，再跳到下一行的同一列。
+      Tab 不拦 —— 浏览器本来就按 DOM 顺序走，每走一格触发一次 onBlur 保存。 */
+  const onGridKey = (e: GridKeyEvent<HTMLTableElement>) => {
+    if (e.key !== 'Enter') return
+    const el = e.target
+    if (!(el instanceof HTMLInputElement)) return
+    e.preventDefault()
+    const td = el.closest('td')
+    const tr = el.closest('tr')
+    if (!td || !tr) return
+    const col = Array.prototype.indexOf.call(tr.children, td)
+    const rows = tr.parentElement ? Array.from(tr.parentElement.children) : []
+    const nextRow = rows[rows.indexOf(tr) + 1] as HTMLElement | undefined
+    const nextTd = nextRow?.children[col] as HTMLElement | undefined
+    const nextInput = nextTd?.querySelector<HTMLInputElement>('input')
+    el.blur() // 触发 onBlur 里的 save
+    if (nextInput) {
+      nextInput.focus()
+      nextInput.select()
+    }
   }
 
   return (
@@ -331,7 +354,7 @@ function ChapterPlanInner() {
           {/* 表头要黏住就得让表格自己滚：外层限高 + overflow-auto，thead 的单元格 sticky top-0。
               页面滚动照常，只是鼠标停在表上时滚的是表——长表时不用一路滚回顶部看列名。 */}
           <ScrollFade className="max-h-[calc(100vh-16rem)] overflow-auto thin-scroll" hint="横滑看更多列">
-            <table className="w-full min-w-[1180px] border-collapse">
+            <table className="w-full min-w-[1180px] border-collapse" onKeyDown={onGridKey}>
               <thead className="border-b border-line">
                 <tr>
                   <th className={`${th} sticky top-0 left-0 z-30 w-10 bg-paper`}>#</th>
@@ -374,7 +397,6 @@ function ChapterPlanInner() {
                           className={cell}
                           defaultValue={row.title}
                           onBlur={(e) => e.target.value !== row.title && save(row.id!, { title: e.target.value })}
-                          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
                         />
                       </td>
                       <td className="px-1">
@@ -387,7 +409,6 @@ function ChapterPlanInner() {
                             Number(e.target.value || 0) !== (row.storyDay ?? 0) &&
                             save(row.id!, { storyDay: e.target.value === '' ? null : Number(e.target.value) })
                           }
-                          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
                         />
                       </td>
                       <td className="px-1">
@@ -395,7 +416,6 @@ function ChapterPlanInner() {
                           className={cell}
                           defaultValue={row.goal}
                           onBlur={(e) => e.target.value !== row.goal && save(row.id!, { goal: e.target.value })}
-                          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
                         />
                       </td>
                       <td className="px-1">
@@ -403,7 +423,6 @@ function ChapterPlanInner() {
                           className={cell}
                           defaultValue={row.conflict}
                           onBlur={(e) => e.target.value !== row.conflict && save(row.id!, { conflict: e.target.value })}
-                          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
                         />
                       </td>
                       <td className="px-1">
@@ -447,7 +466,6 @@ function ChapterPlanInner() {
                           className={cell}
                           defaultValue={row.wordTarget}
                           onBlur={(e) => Number(e.target.value) !== row.wordTarget && save(row.id!, { wordTarget: Number(e.target.value) || 0 })}
-                          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
                         />
                       </td>
                       <td className="px-2 text-[11px] text-ink-soft">{words || '—'}</td>

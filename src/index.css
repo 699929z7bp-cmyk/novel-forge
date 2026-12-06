@@ -11,6 +11,9 @@
   --color-brand-deep: #0a4f48;
   --font-sans: "PingFang SC", "Microsoft YaHei", -apple-system, "Segoe UI", sans-serif;
   --font-serif: "Songti SC", "SimSun", Georgia, serif;
+  /* Windows 的微软雅黑只有 400 / 700 两档，font-medium(500) 会被直接降级成 Regular，
+     等于没写。抬到 600：Mac 上 PingFang 给真 600，Windows 落到 700，两头都不再是「无效强调」。 */
+  --font-weight-medium: 600;
 }
 
 /* 深色模式走变量覆盖，不走 dark: 类逐个改：
