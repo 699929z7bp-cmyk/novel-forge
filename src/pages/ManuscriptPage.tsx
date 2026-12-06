@@ -3,7 +3,7 @@ import type { KeyboardEvent as GridKey } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
-import type { ChapterRow } from '../db/types'
+import type { ChapterRow, SnapshotRow } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
 import { PageSkeleton, Badge, Btn, EmptyHint } from '../components/ui'
 import { ExportMenu } from '../components/ExportMenu'
@@ -13,6 +13,7 @@ import { countWords } from '../lib/rules'
 import { registerFlusher } from '../lib/flush'
 import { useWideLayout } from '../lib/useMediaQuery'
 import { clearRescue, readRescue, writeRescue, type Rescue } from '../lib/rescue'
+import { listSnapshots, snapshotChapter } from '../lib/snapshots'
 
 interface Conflict {
   /** 库里现在这一版（另一个标签页写的） */
@@ -63,6 +64,10 @@ function Editor({
   const [typeOpen, setTypeOpen] = useState(false)
   /** 窄屏用的底部抽屉：把随查那几块搬下来 */
   const [drawer, setDrawer] = useState(false)
+  /** 历史版本：误删整段之后唯一的退路 */
+  const [histOpen, setHistOpen] = useState(false)
+  const [snaps, setSnaps] = useState<SnapshotRow[]>([])
+  const [confirmId, setConfirmId] = useState<number | null>(null)
   /** Ctrl+F 文内查找：浏览器自带的查找框看不见 textarea 里的字 */
   const [findOpen, setFindOpen] = useState(false)
   const [findTerm, setFindTerm] = useState('')
@@ -109,7 +114,7 @@ function Editor({
     setSavedAt(at)
   }
 
-  const flush = async () => {
+  const flush = async (opts?: { reason?: string }) => {
     if (latest.current === savedValue.current) return
     const row = await db.chapters.get(chapter.id!)
     if (!row) return
@@ -118,11 +123,37 @@ function Editor({
       return
     }
     const at = Date.now()
+    const prev = savedValue.current
     const mine = latest.current
+    // 后悔药：手动保存前留一版；一次削掉 300 字以上也留一版（误删整段就是这种形状）
+    if (opts?.reason || prev.length - mine.length >= 300) {
+      await snapshotChapter(chapter, prev, opts?.reason ?? '删掉一大段前')
+    }
     savedValue.current = mine
     baseStamp.current = at
     await db.chapters.update(chapter.id!, { content: mine, updatedAt: at, writtenAt: at })
     setSavedAt(at)
+  }
+
+  const openHist = async () => {
+    setConfirmId(null)
+    setSnaps(await listSnapshots(chapter.id!))
+    setHistOpen(true)
+  }
+
+  const restoreSnap = async (s: SnapshotRow) => {
+    // 恢复本身也是一次改动：先把眼前这一版留住，点错了还回得来
+    await snapshotChapter(chapter, latest.current, '恢复前')
+    const at = Date.now()
+    latest.current = s.content
+    savedValue.current = s.content
+    baseStamp.current = at
+    await db.chapters.update(chapter.id!, { content: s.content, updatedAt: at, writtenAt: at })
+    setText(s.content)
+    setSavedAt(at)
+    setConfirmId(null)
+    setHistOpen(false)
+    toast(`已回到 ${new Date(s.at).toLocaleString('zh-CN', { hour12: false })} 那一版`)
   }
 
   useEffect(() => {
@@ -143,7 +174,7 @@ function Editor({
         void flush().then(onNext)
       }
     }
-    const onSave = () => void flush()
+    const onSave = () => void flush({ reason: '手动保存前' })
     window.addEventListener('keydown', onKey)
     window.addEventListener('nf:save', onSave)
     return () => {
@@ -218,11 +249,12 @@ function Editor({
           setFindHit(null)
         }
         if (drawer) setDrawer(false)
+        if (histOpen) setHistOpen(false)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [findOpen, drawer])
+  }, [findOpen, drawer, histOpen])
 
   // 另一个标签页改了同一章：自己没未保存内容就跟过去，有就交给冲突条处理
   useEffect(() => {
@@ -559,7 +591,7 @@ function Editor({
           <button onClick={() => db.chapters.update(chapter.id!, { status: chapter.status === 'done' ? 'draft' : 'done' })}>
             {chapter.status === 'done' ? <Badge tone="brand">定稿</Badge> : <Badge>草稿</Badge>}
           </button>
-          <Btn size="sm" onClick={flush}>
+          <Btn size="sm" onClick={() => void flush({ reason: '手动保存前' })}>
             立即保存
           </Btn>
           <button
@@ -745,9 +777,17 @@ function Editor({
           )}
         </div>
 
-        <div className="hidden w-[5.5rem] shrink-0 text-right text-[11px] tabular-nums text-ink-soft/85 sm:block">
-          {savedAt ? `已存 ${new Date(savedAt).toLocaleTimeString('zh-CN', { hour12: false })}` : '未改动'}
-        </div>
+        <button
+          onClick={() => void openHist()}
+          title="看这一章的历史版本"
+          className="shrink-0 whitespace-nowrap text-right text-[11px] tabular-nums text-ink-soft/85 transition-colors hover:text-brand"
+        >
+          <span className="hidden sm:inline">
+            {savedAt ? `已存 ${new Date(savedAt).toLocaleTimeString('zh-CN', { hour12: false })}` : '未改动'}
+            <span className="ml-1 text-ink-soft/45">· 历史</span>
+          </span>
+          <span className="sm:hidden">历史</span>
+        </button>
       </div>
       </div>
       {asideOn && !zen && aside}
@@ -770,6 +810,74 @@ function Editor({
               </button>
             </div>
             {asideCards}
+          </div>
+        </div>
+      )}
+
+      {histOpen && (
+        <div className="fixed inset-0 z-40 flex items-end bg-ink/25" onClick={() => setHistOpen(false)}>
+          <div
+            role="dialog"
+            aria-label="历史版本"
+            className="max-h-[72vh] w-full overflow-y-auto rounded-t-2xl border-t border-line bg-surface pb-3 shadow-2xl thin-scroll sm:mx-auto sm:mb-8 sm:max-w-md sm:rounded-2xl sm:border"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-surface px-4 py-2.5">
+              <span className="text-[12px] font-medium">第 {chapter.index} 章 · 历史版本</span>
+              <button
+                onClick={() => setHistOpen(false)}
+                className="tap rounded-md px-2 py-1 text-[11px] text-ink-soft hover:bg-paper-deep hover:text-ink"
+              >
+                收起
+              </button>
+            </div>
+            {snaps.length === 0 ? (
+              <p className="px-4 py-7 text-center text-[11.5px] leading-relaxed text-ink-soft/70">
+                还没有留过版本。
+                <br />
+                手动保存、或者一次删掉一大段时，这里会多一版。
+              </p>
+            ) : (
+              <ul className="divide-y divide-line/60">
+                {snaps.map((s) => (
+                  <li key={s.id} className="px-4 py-2.5">
+                    <div className="flex items-baseline gap-2 text-[11px]">
+                      <span className="shrink-0 tabular-nums text-ink">
+                        {new Date(s.at).toLocaleString('zh-CN', {
+                          month: '2-digit',
+                          day: '2-digit',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          hour12: false,
+                        })}
+                      </span>
+                      <span className="min-w-0 truncate text-[10px] text-ink-soft/70">{s.reason}</span>
+                      <span className="ml-auto shrink-0 tabular-nums text-[10px] text-ink-soft/70">
+                        {s.words.toLocaleString()} 字
+                      </span>
+                    </div>
+                    <p className="mt-1 line-clamp-2 text-[10.5px] leading-relaxed text-ink-soft/70">
+                      {s.content.trim().slice(0, 90) || '（空）'}
+                    </p>
+                    <div className="mt-1.5 flex items-center justify-end gap-2">
+                      {confirmId === s.id && (
+                        <span className="text-[10px] text-red-700/80">当前这版会先存下</span>
+                      )}
+                      <button
+                        onClick={() => (confirmId === s.id ? void restoreSnap(s) : setConfirmId(s.id!))}
+                        className={`rounded-md px-2 py-0.5 text-[10.5px] transition-colors ${
+                          confirmId === s.id
+                            ? 'bg-red-600 text-white'
+                            : 'border border-line/70 text-ink-soft hover:border-brand/40 hover:text-brand'
+                        }`}
+                      >
+                        {confirmId === s.id ? '确认恢复' : '恢复这一版'}
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
       )}

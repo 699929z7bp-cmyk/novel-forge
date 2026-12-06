@@ -238,6 +238,25 @@ export interface OpsDailyRow extends BaseRow {
   note: string
 }
 
+/* ---------------- 正文快照 ---------------- */
+
+/**
+ * 正文的后悔药：只留文字本身，不带整章字段。
+ * 触发点是「手动保存前」和「删掉一大段前」——真正会丢字的那两个瞬间。
+ */
+export interface SnapshotRow {
+  id?: ID
+  projectId: ID
+  chapterId: ID
+  /** 快照那一刻的章号，只用于展示 */
+  index: number
+  words: number
+  content: string
+  at: number
+  /** 为什么留这一版：手动保存前 / 删掉一大段前 / 恢复前 */
+  reason: string
+}
+
 /* ---------------- 回收站 ---------------- */
 
 /**

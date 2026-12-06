@@ -1,5 +1,6 @@
 import { db } from '../db/db'
 import type { ChapterRow, ID, TrashRow } from '../db/types'
+import { dropSnapshots } from './snapshots'
 
 /** 回收站保留天数：超过就彻底清掉，和墨稿一致 */
 export const TRASH_DAYS = 7
@@ -23,6 +24,8 @@ export async function trashChapter(chapterId: ID): Promise<void> {
     await db.trash.add(entry)
     await db.chapters.delete(chapterId)
   })
+  // 章都没了，留着快照只会在库里发霉
+  await dropSnapshots(chapterId)
 }
 
 export function listTrash(projectId: ID): Promise<TrashRow[]> {

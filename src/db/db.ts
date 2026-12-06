@@ -18,6 +18,7 @@ import type {
   RetentionRow,
   SignalRow,
   TermRow,
+  SnapshotRow,
   TimelineRow,
   TrashRow,
   VolumeRow,
@@ -46,6 +47,7 @@ export class NovelDB extends Dexie {
   trash!: Table<TrashRow, number>
   relations!: Table<RelationRow, number>
   timeline!: Table<TimelineRow, number>
+  snapshots!: Table<SnapshotRow, number>
 
   constructor() {
     super('novel-forge')
@@ -152,6 +154,31 @@ export class NovelDB extends Dexie {
       trash: '++id, projectId, deletedAt',
       relations: '++id, projectId, fromId, toId',
       timeline: '++id, projectId, order',
+    })
+    /* v9：正文快照。加表只追加，前面的一张都不能少。 */
+    this.version(9).stores({
+      projects: '++id, title, updatedAt',
+      worldDims: '++id, projectId, order',
+      goldenFingers: '++id, projectId',
+      characters: '++id, projectId, role',
+      powerSystems: 'projectId',
+      terms: '++id, projectId, name',
+      volumes: '++id, projectId, index',
+      chapters: '++id, projectId, index',
+      foreshadows: '++id, projectId, planChapter',
+      constraints: '++id, projectId',
+      numericFacts: '++id, projectId',
+      dismissed: '++id, &[projectId+key]',
+      benchmarks: '++id, projectId, firstOrder',
+      signals: '++id, projectId, sampleDate',
+      readers: 'projectId',
+      retention: '++id, projectId, chapterNo',
+      opsDaily: '++id, &[projectId+date]',
+      direction: 'projectId',
+      trash: '++id, projectId, deletedAt',
+      relations: '++id, projectId, fromId, toId',
+      timeline: '++id, projectId, order',
+      snapshots: '++id, projectId, chapterId, at',
     })
   }
 }

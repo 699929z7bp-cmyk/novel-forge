@@ -1,0 +1,60 @@
+import { db } from '../db/db'
+import type { ChapterRow, ID, SnapshotRow } from '../db/types'
+import { countWords } from './rules'
+
+/** 每章留多少版；再多就按时间淘汰最老的 */
+export const SNAPSHOT_KEEP = 20
+/** 同一章两次自动快照至少隔两分钟，避免一口气存出十几条 */
+const MIN_GAP = 120000
+
+/**
+ * 存一版正文。
+ * 只在「会丢字」的时刻调用：手动保存前、删掉一大段前、恢复历史前。
+ * 空白内容不留，省得列表里全是空行。
+ */
+export async function snapshotChapter(
+  chapter: Pick<ChapterRow, 'id' | 'projectId' | 'index'>,
+  content: string,
+  reason: string,
+): Promise<boolean> {
+  if (!chapter.id || !content.trim()) return false
+  if (reason !== '恢复前') {
+    const last = await latestAt(chapter.id)
+    if (last && Date.now() - last < MIN_GAP) return false
+  }
+  const row: SnapshotRow = {
+    projectId: chapter.projectId,
+    chapterId: chapter.id,
+    index: chapter.index,
+    words: countWords(content),
+    content,
+    at: Date.now(),
+    reason,
+  }
+  await db.snapshots.add(row)
+  await pruneSnapshots(chapter.id)
+  return true
+}
+
+async function latestAt(chapterId: ID): Promise<number | null> {
+  const rows = await db.snapshots.where('chapterId').equals(chapterId).toArray()
+  if (!rows.length) return null
+  return rows.reduce((m, r) => Math.max(m, r.at), 0)
+}
+
+/** 新的排前面：列表第一眼要看的是「刚才那一版」 */
+export async function listSnapshots(chapterId: ID): Promise<SnapshotRow[]> {
+  const rows = await db.snapshots.where('chapterId').equals(chapterId).toArray()
+  return rows.sort((a, b) => b.at - a.at)
+}
+
+async function pruneSnapshots(chapterId: ID): Promise<void> {
+  const rows = await listSnapshots(chapterId)
+  const extra = rows.slice(SNAPSHOT_KEEP)
+  if (extra.length) await db.snapshots.bulkDelete(extra.map((r) => r.id!))
+}
+
+/** 删章时一起清掉，别让快照在库里孤着 */
+export async function dropSnapshots(chapterId: ID): Promise<void> {
+  await db.snapshots.where('chapterId').equals(chapterId).delete()
+}
