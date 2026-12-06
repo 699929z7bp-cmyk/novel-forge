@@ -411,18 +411,23 @@ function OverviewInner() {
               const label = { setting: '设定越界', alias: '称谓混用', timeline: '时间线倒序', numeric: '数值冲突' }[type]
               const n = view.issues.filter((i) => i.type === type).length
               return (
-                <li key={type} className="flex items-center gap-2 text-[11.5px]">
-                  <span
-                    className={`grid h-4 w-4 shrink-0 place-items-center rounded-md ${
-                      n ? 'bg-amber-100 text-amber-700' : 'bg-brand/10 text-brand'
-                    } text-[10px]`}
+                <li key={type}>
+                  <Link
+                    to={`/revision?type=${type}`}
+                    className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[11.5px] transition-[color,background-color,border-color] hover-row"
                   >
-                    {n ? '!' : '✓'}
-                  </span>
-                  <span className="flex-1 text-ink-soft">{label}</span>
-                  <span className={`text-[10px] ${n ? 'text-amber-700' : 'text-ink-soft/85'}`}>
-                    {n ? `${n} 条待确认` : '干净'}
-                  </span>
+                    <span
+                      className={`grid h-4 w-4 shrink-0 place-items-center rounded-md ${
+                        n ? 'bg-amber-100 text-amber-700' : 'bg-brand/10 text-brand'
+                      } text-[10px]`}
+                    >
+                      {n ? '!' : '✓'}
+                    </span>
+                    <span className="flex-1 text-ink-soft">{label}</span>
+                    <span className={`text-[10px] ${n ? 'text-amber-700' : 'text-ink-soft/85'}`}>
+                      {n ? `${n} 条待确认` : '干净'}
+                    </span>
+                  </Link>
                 </li>
               )
             })}

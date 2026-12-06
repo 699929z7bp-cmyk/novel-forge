@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import type { Issue, IssueType } from '../lib/checks'
@@ -134,11 +134,36 @@ function IssueCard({
   )
 }
 
+/** 修订是按章改的，不是按类型改的：同一章的问题聚在一起，一次翻到那一章就全处理完 */
+function groupByChapter(issues: Issue[]): [number, Issue[]][] {
+  const map = new Map<number, Issue[]>()
+  for (const i of issues) {
+    const list = map.get(i.chapterIndex)
+    if (list) list.push(i)
+    else map.set(i.chapterIndex, [i])
+  }
+  return [...map.entries()].sort((a, b) => a[0] - b[0])
+}
+
 function RevisionInner() {
   const projectId = useApp((s) => s.currentProjectId)!
   const checksCfg = useApp((s) => s.checks)
   const setChecks = useApp((s) => s.setChecks)
-  const [tab, setTab] = useState<'all' | IssueType>('all')
+  const [params, setParams] = useSearchParams()
+  const isType = (v: string | null): v is IssueType =>
+    v === 'setting' || v === 'alias' || v === 'timeline' || v === 'numeric'
+  const [tab, setTabState] = useState<'all' | IssueType>(() =>
+    isType(params.get('type')) ? (params.get('type') as IssueType) : 'all',
+  )
+  /** 当前看哪一类写进地址栏：总览的四行点进来能直接停在那一类 */
+  const setTab = (t: 'all' | IssueType) => {
+    setTabState(t)
+    setParams(t === 'all' ? {} : { type: t }, { replace: true })
+  }
+  useEffect(() => {
+    const hit = isType(params.get('type')) ? (params.get('type') as IssueType) : 'all'
+    setTabState((prev) => (prev === hit ? prev : hit))
+  }, [params])
   const [showIgnored, setShowIgnored] = useState(false)
   const navigate = useNavigate()
 
@@ -179,6 +204,11 @@ function RevisionInner() {
   const ignore = async (key: string) => {
     const exists = await db.dismissed.where('[projectId+key]').equals([projectId, key]).count()
     if (!exists) await db.dismissed.add({ projectId, key, createdAt: Date.now() })
+  }
+  // 跳正文时带上命中词：正文页会把它选中并滚到眼前，不用自己 Ctrl+F
+  const goIssue = (i: Issue) => {
+    const term = i.hits.find(Boolean)
+    navigate(`/manuscript?index=${i.chapterIndex}${term ? `&hit=${encodeURIComponent(term)}` : ''}`)
   }
   const restore = async (key: string) => {
     const row = await db.dismissed.where('[projectId+key]').equals([projectId, key]).first()
@@ -226,7 +256,7 @@ function RevisionInner() {
 
       <Section
         title={tab === 'all' ? '问题清单' : `${TYPE_LABEL[tab]}问题`}
-        desc={tab === 'all' ? '红色是硬矛盾（时间线倒序），黄色是候选（需人判断）。' : TYPE_DESC[tab]}
+        desc={tab === 'all' ? '按章分组：红色是硬矛盾（时间线倒序），黄色是候选（需人判断）。' : TYPE_DESC[tab]}
         actions={
           <div className="flex items-center gap-2">
             {tab !== 'all' && (
@@ -250,19 +280,28 @@ function RevisionInner() {
                 : '这一类已清空，切到「看全部」看看其他类型。'}
             </div>
           ) : (
-            visible.map((i) => (
-              <IssueCard
-                key={i.key}
-                issue={i}
-                onIgnore={() => ignore(i.key)}
-                onGo={() => {
-                  // 带上命中词：正文页会把它选中并滚到眼前，不用自己 Ctrl+F
-                  const term = i.hits.find(Boolean)
-                  navigate(
-                    `/manuscript?index=${i.chapterIndex}${term ? `&hit=${encodeURIComponent(term)}` : ''}`,
-                  )
-                }}
-              />
+            groupByChapter(visible).map(([chapterIndex, items]) => (
+              <div key={chapterIndex} className="space-y-2">
+                <div className="flex items-center justify-between gap-2 border-b border-line/70 pb-1">
+                  <div className="text-[11px] font-medium text-ink-soft">
+                    第 {chapterIndex} 章 · {items.length} 条
+                  </div>
+                  <Link
+                    to={`/manuscript?index=${chapterIndex}`}
+                    className="text-[10px] text-brand underline decoration-brand/30 underline-offset-2"
+                  >
+                    打开这一章
+                  </Link>
+                </div>
+                {items.map((i) => (
+                  <IssueCard
+                    key={i.key}
+                    issue={i}
+                    onIgnore={() => ignore(i.key)}
+                    onGo={() => goIssue(i)}
+                  />
+                ))}
+              </div>
             ))
           )}
         </div>
