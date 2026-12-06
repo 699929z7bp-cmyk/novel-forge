@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as GridKey } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db } from '../db/db'
+import { db, now } from '../db/db'
 import type { ChapterRow } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
 import { PageSkeleton, Badge, Btn, EmptyHint } from '../components/ui'
@@ -60,6 +60,12 @@ function Editor({
 
   /** 排版三件套：字号、行距、栏宽。一天写几千字，字小行挤是真的会累 */
   const [typeOpen, setTypeOpen] = useState(false)
+  /** 窄屏用的底部抽屉：把随查那几块搬下来 */
+  const [drawer, setDrawer] = useState(false)
+  /** Ctrl+F 文内查找：浏览器自带的查找框看不见 textarea 里的字 */
+  const [findOpen, setFindOpen] = useState(false)
+  const [findTerm, setFindTerm] = useState('')
+  const [findHit, setFindHit] = useState<{ total: number; nth: number } | null>(null)
   const [fs, setFs] = useState(() => Number(localStorage.getItem('nf:fs') || 15))
   const [lh, setLh] = useState(() => Number(localStorage.getItem('nf:lh') || 1.95))
   const [cw, setCw] = useState(() => Number(localStorage.getItem('nf:cw') || 42))
@@ -146,6 +152,47 @@ function Editor({
   }, [flush, hasPrev, hasNext, onPrev, onNext])
 
   /** 专注下按 Esc 退出：不用再去右上角找按钮 */
+  /** dir 1 往后、-1 往前、0 从头。命中位置按字符偏移算，和正文滚动的比例一致 */
+  const findStep = (term: string, dir: 1 | -1 | 0) => {
+    const el = document.getElementById('manuscript-body') as HTMLTextAreaElement | null
+    if (!el || !term) {
+      setFindHit(null)
+      return
+    }
+    const hits: number[] = []
+    let at = el.value.indexOf(term)
+    while (at >= 0) {
+      hits.push(at)
+      at = el.value.indexOf(term, at + term.length)
+    }
+    if (!hits.length) {
+      setFindHit({ total: 0, nth: 0 })
+      return
+    }
+    const caret = dir === 0 ? -1 : dir === 1 ? (el.selectionEnd ?? 0) : (el.selectionStart ?? 0) - 1
+    let idx = 0
+    if (dir !== -1) {
+      const i = hits.findIndex((h) => h > caret)
+      idx = i === -1 ? 0 : i
+    } else {
+      let i = -1
+      for (let k = hits.length - 1; k >= 0; k--) {
+        if (hits[k] < caret) {
+          i = k
+          break
+        }
+      }
+      idx = i === -1 ? hits.length - 1 : i
+    }
+    el.focus()
+    el.setSelectionRange(hits[idx], hits[idx] + term.length)
+    el.scrollTop = Math.max(
+      0,
+      (el.scrollHeight * hits[idx]) / Math.max(1, el.value.length) - el.clientHeight / 3,
+    )
+    setFindHit({ total: hits.length, nth: idx + 1 })
+  }
+
   useEffect(() => {
     if (!zen) return
     const onEsc = (e: KeyboardEvent) => {
@@ -154,6 +201,27 @@ function Editor({
     window.addEventListener('keydown', onEsc)
     return () => window.removeEventListener('keydown', onEsc)
   }, [zen, onZen])
+
+  /** Ctrl/⌘+F 开文内查找；Esc 先关抽屉和查找条，再交给专注模式那个监听 */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey
+      if (mod && (e.key === 'f' || e.key === 'F')) {
+        e.preventDefault()
+        setFindOpen(true)
+        requestAnimationFrame(() => document.getElementById('nf-find')?.focus())
+      } else if (e.key === 'Escape') {
+        if (findOpen) {
+          setFindOpen(false)
+          setFindTerm('')
+          setFindHit(null)
+        }
+        if (drawer) setDrawer(false)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [findOpen, drawer])
 
   // 另一个标签页改了同一章：自己没未保存内容就跟过去，有就交给冲突条处理
   useEffect(() => {
@@ -235,14 +303,9 @@ function Editor({
     (f) => f.plantChapter === chapter.index || f.planChapter === chapter.index,
   )
 
-  const aside = (
-    <aside
-      aria-label="随查"
-      className="hidden w-[17rem] shrink-0 flex-col overflow-y-auto border-l border-line bg-paper-deep/25 thin-scroll xl:flex">
-      <div className="flex items-baseline justify-between border-b border-line px-3.5 py-3">
-        <span className="text-[11px] font-medium">随查</span>
-        <span className="text-[10.5px] text-ink-soft/60">跟着正文变</span>
-      </div>
+  /** 随查的内容本体：宽屏挂在右栏，窄屏从底部抽上来，两处共用同一份 */
+  const asideCards = (
+    <>
 
       {/* 写到第三章就忘了这一章要干什么：细纲就摆在正文旁边，不用切页 */}
       {(chapter.goal || chapter.conflict || chapter.hookType || chapter.pleasureType) && (
@@ -376,6 +439,18 @@ function Editor({
           </li>
         </ul>
       </div>
+    </>
+  )
+
+  const aside = (
+    <aside
+      aria-label="随查"
+      className="hidden w-[17rem] shrink-0 flex-col overflow-y-auto border-l border-line bg-paper-deep/25 thin-scroll xl:flex">
+      <div className="flex items-baseline justify-between border-b border-line px-3.5 py-3">
+        <span className="text-[11px] font-medium">随查</span>
+        <span className="text-[10.5px] text-ink-soft/60">跟着正文变</span>
+      </div>
+      {asideCards}
     </aside>
   )
 
@@ -478,6 +553,13 @@ function Editor({
             立即保存
           </Btn>
           <button
+            onClick={() => setDrawer(true)}
+            title="随查：本章细纲、伏笔、人物、名词"
+            className="shrink-0 rounded-lg border border-line/70 px-1.5 py-1 text-[10px] text-ink-soft/75 transition-colors hover:border-brand/35 hover:text-brand xl:hidden"
+          >
+            随查
+          </button>
+          <button
             onClick={() => setTypeOpen((v) => !v)}
             title="排版：字号、行距、栏宽"
             aria-expanded={typeOpen}
@@ -515,6 +597,57 @@ function Editor({
           )}
         </div>
       </div>
+
+      {findOpen && (
+        <div className="flex items-center gap-2 border-b border-line bg-surface px-3 py-1.5 sm:px-5">
+          <input
+            id="nf-find"
+            value={findTerm}
+            placeholder="在正文里找…"
+            onChange={(e) => {
+              setFindTerm(e.target.value)
+              findStep(e.target.value, 0)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                findStep(findTerm, e.shiftKey ? -1 : 1)
+              }
+            }}
+            className="min-w-0 flex-1 rounded-md border border-line bg-paper/60 px-2 py-1 text-[12px] text-ink outline-none focus:border-brand"
+          />
+          <span className="shrink-0 text-[10.5px] tabular-nums text-ink-soft/75">
+            {findTerm ? (findHit?.total ? `${findHit.nth}/${findHit.total}` : '没有') : ''}
+          </span>
+          <div className="flex shrink-0 items-center gap-0.5">
+            <button
+              onClick={() => findStep(findTerm, -1)}
+              title="上一处（Shift+Enter）"
+              className="tap rounded-md px-1.5 py-1 text-[11px] text-ink-soft hover:bg-paper-deep hover:text-ink"
+            >
+              ‹
+            </button>
+            <button
+              onClick={() => findStep(findTerm, 1)}
+              title="下一处（Enter）"
+              className="tap rounded-md px-1.5 py-1 text-[11px] text-ink-soft hover:bg-paper-deep hover:text-ink"
+            >
+              ›
+            </button>
+            <button
+              onClick={() => {
+                setFindOpen(false)
+                setFindTerm('')
+                setFindHit(null)
+              }}
+              title="关闭（Esc）"
+              className="tap rounded-md px-1.5 py-1 text-[11px] text-ink-soft hover:bg-paper-deep hover:text-ink"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
 
       {typeOpen && (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line bg-paper/60 px-5 py-2 text-[10.5px] text-ink-soft">
@@ -608,6 +741,28 @@ function Editor({
       </div>
       </div>
       {asideOn && !zen && aside}
+
+      {drawer && (
+        <div className="fixed inset-0 z-40 flex items-end bg-ink/25 xl:hidden" onClick={() => setDrawer(false)}>
+          <div
+            role="dialog"
+            aria-label="随查"
+            className="max-h-[72vh] w-full overflow-y-auto rounded-t-2xl border-t border-line bg-surface pb-3 shadow-2xl thin-scroll"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-surface px-4 py-2.5">
+              <span className="text-[12px] font-medium">随查</span>
+              <button
+                onClick={() => setDrawer(false)}
+                className="tap rounded-md px-2 py-1 text-[11px] text-ink-soft hover:bg-paper-deep hover:text-ink"
+              >
+                收起
+              </button>
+            </div>
+            {asideCards}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -816,7 +971,34 @@ function ManuscriptInner() {
             )
           })}
         </div>
-        <div className="border-t border-line p-2">
+        <div className="space-y-1 border-t border-line p-2">
+          {/* 写完最后一章直接往下写：不用回细纲页加一行再翻回来 */}
+          <Btn
+            variant="ghost"
+            className="w-full text-[10px]"
+            onClick={async () => {
+              const next = sorted.length ? sorted[sorted.length - 1].index + 1 : 1
+              const id = await db.chapters.add({
+                projectId,
+                index: next,
+                title: '',
+                goal: '',
+                conflict: '',
+                hookType: '',
+                pleasureType: '',
+                characterIds: [],
+                wordTarget: project?.chapterWords || 2000,
+                content: '',
+                status: 'draft',
+                storyDay: null,
+                createdAt: now(),
+                updatedAt: now(),
+              } as ChapterRow)
+              setActiveId(Number(id))
+            }}
+          >
+            + 续写第 {sorted.length ? sorted[sorted.length - 1].index + 1 : 1} 章
+          </Btn>
           <Btn variant="ghost" className="w-full text-[10px]" onClick={() => setActiveId(sorted[0].id!)}>
             回到第 1 章
           </Btn>
