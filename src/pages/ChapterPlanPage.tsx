@@ -74,6 +74,18 @@ function ChapterPlanInner() {
       createdAt: now(),
       updatedAt: now(),
     } as ChapterRow)
+
+    // 新行排在最下面。等 liveQuery 把它渲染出来（两帧），滚过去、光标落到标题上，
+    // 不然每次加章都要自己往下找一行空白。
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const rows = document.querySelectorAll('table tbody tr')
+        const last = rows[rows.length - 1] as HTMLElement | undefined
+        if (!last) return
+        last.scrollIntoView({ block: 'nearest' })
+        last.querySelector<HTMLInputElement>('input')?.focus()
+      }),
+    )
   }
 
   const save = (id: ID, patch: Partial<ChapterRow>) =>
