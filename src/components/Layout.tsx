@@ -139,16 +139,16 @@ function SidebarContent({
           数据存在本机浏览器（IndexedDB），不上传。换机器先点「备份」导出 JSON。
         </div>
         <div className="flex items-center justify-between gap-2">
-          <div className="text-[10px] leading-none text-ink-soft/85" title={`构建时间 ${__BUILD_TIME__}`}>
+          <div className="min-w-0 truncate text-[10px] leading-none text-ink-soft/85" title={`构建时间 ${__BUILD_TIME__}`}>
             v0.1 · {__BUILD_ID__}
           </div>
           <button
             type="button"
             onClick={() => window.dispatchEvent(new Event('nf:help'))}
             title="键盘快捷键（按 ? 也能打开）"
-            className="tap shrink-0 rounded px-1 py-0.5 text-[10px] leading-none text-ink-soft/85 transition-[color,background-color] hover-row"
+            className="tap shrink-0 rounded border border-line px-1.5 py-0.5 text-[10px] leading-none text-ink-soft/85 transition-[color,background-color,border-color] hover-row"
           >
-            快捷键 ?
+            ?
           </button>
         </div>
         <div className="flex gap-1.5">
