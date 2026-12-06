@@ -31,12 +31,15 @@ function Editor({
   hasNext,
   onPrev,
   onNext,
+  locate,
 }: {
   chapter: ChapterRow
   hasPrev: boolean
   hasNext: boolean
   onPrev: () => void
   onNext: () => void
+  /** 从校验页跳过来时带着被点名的词，直接选中它 */
+  locate?: string
 }) {
   const [text, setText] = useState(chapter.content)
   const [savedAt, setSavedAt] = useState<number | null>(null)
@@ -47,6 +50,25 @@ function Editor({
   const savedValue = useRef(chapter.content)
   /** 自己最后一次写库后拿到的 updatedAt，用来判断「别人动过没有」 */
   const baseStamp = useRef(chapter.updatedAt)
+  /** 定位提示：跳过来把命中词选上，省掉自己在正文里翻 */
+  const [locateTerm, setLocateTerm] = useState('')
+
+  useEffect(() => {
+    if (!locate) return
+    const el = document.getElementById('manuscript-body') as HTMLTextAreaElement | null
+    if (!el) return
+    const at = el.value.indexOf(locate)
+    // 正文里已经改掉了那句话：就别再摆一条「已选中」的假提示
+    if (at < 0) return
+    setLocateTerm(locate)
+    el.focus()
+    el.setSelectionRange(at, at + locate.length)
+    // 选完还要把它滚到画面中间：浏览器只会保证 caret 露出来，通常贴在底边
+    el.scrollTop = Math.max(
+      0,
+      (el.scrollHeight * at) / Math.max(1, el.value.length) - el.clientHeight / 3,
+    )
+  }, [locate])
 
   /** 强制写一版（冲突里选了「用我的」时用），跳过比对 */
   const forceSave = async (content: string) => {
@@ -265,6 +287,20 @@ function Editor({
         </div>
       </div>
 
+      {locateTerm && (
+        <div className="flex items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-5 py-1.5 text-[10.5px] text-amber-900">
+          <span className="min-w-0 truncate">
+            从校验那边跳过来的：正文里已经选中「{locateTerm}」，改完记得存（Ctrl+S）。
+          </span>
+          <button
+            onClick={() => setLocateTerm('')}
+            className="shrink-0 rounded-md px-1.5 py-0.5 text-amber-800/80 hover:bg-amber-100 hover:text-amber-900"
+          >
+            知道了
+          </button>
+        </div>
+      )}
+
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 thin-scroll">
         <textarea
           id="manuscript-body"
@@ -340,7 +376,10 @@ function ManuscriptInner() {
   const projectId = useApp((s) => s.currentProjectId)!
   const [params, setParams] = useSearchParams()
   const targetIndex = params.get('index')
+  const hitTerm = params.get('hit')
   const [activeId, setActiveId] = useState<number | null>(null)
+  /** 带上目标章号一起记：换到别的章就不能再拿这个词去定位 */
+  const [locate, setLocate] = useState<{ index: number; term: string } | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const wide = useWideLayout()
 
@@ -358,15 +397,16 @@ function ManuscriptInner() {
   useEffect(() => {
     if (!sorted.length) return
     if (targetIndex) {
-      const hit = sorted.find((c) => c.index === Number(targetIndex))
-      if (hit) {
-        setActiveId(hit.id!)
+      const found = sorted.find((c) => c.index === Number(targetIndex))
+      if (found) {
+        setActiveId(found.id!)
+        if (hitTerm) setLocate({ index: found.index, term: hitTerm })
         setParams({}, { replace: true })
         return
       }
     }
     if (!activeId || !sorted.some((c) => c.id === activeId)) setActiveId(sorted[0].id!)
-  }, [sorted, targetIndex, activeId, setParams])
+  }, [sorted, targetIndex, hitTerm, activeId, setParams])
 
   if (!chapters) return <PageSkeleton main="h-72" rows={3} />
 
@@ -437,6 +477,7 @@ function ManuscriptInner() {
             hasNext={!!next}
             onPrev={() => goto(prev)}
             onNext={() => goto(next)}
+            locate={locate && locate.index === active.index ? locate.term : undefined}
           />
         </div>
       </div>
@@ -509,6 +550,7 @@ function ManuscriptInner() {
           hasNext={!!next}
           onPrev={() => goto(prev)}
           onNext={() => goto(next)}
+          locate={locate && locate.index === active.index ? locate.term : undefined}
         />
       </div>
     </div>

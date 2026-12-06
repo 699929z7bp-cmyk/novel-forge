@@ -255,7 +255,13 @@ function RevisionInner() {
                 key={i.key}
                 issue={i}
                 onIgnore={() => ignore(i.key)}
-                onGo={() => navigate(`/manuscript?index=${i.chapterIndex}`)}
+                onGo={() => {
+                  // 带上命中词：正文页会把它选中并滚到眼前，不用自己 Ctrl+F
+                  const term = i.hits.find(Boolean)
+                  navigate(
+                    `/manuscript?index=${i.chapterIndex}${term ? `&hit=${encodeURIComponent(term)}` : ''}`,
+                  )
+                }}
               />
             ))
           )}
