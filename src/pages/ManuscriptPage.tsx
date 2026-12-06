@@ -244,6 +244,38 @@ function Editor({
         <span className="text-[10.5px] text-ink-soft/60">跟着正文变</span>
       </div>
 
+      {/* 写到第三章就忘了这一章要干什么：细纲就摆在正文旁边，不用切页 */}
+      {(chapter.goal || chapter.conflict || chapter.hookType || chapter.pleasureType) && (
+        <section className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45 px-3 py-2.5">
+          <div className="mb-1.5 flex items-baseline justify-between">
+            <span className="text-[10.5px] text-ink-soft/85">本章细纲</span>
+            <Link to="/chapters" className="text-[10.5px] text-brand/80 hover:underline">
+              细纲
+            </Link>
+          </div>
+          <ul className="space-y-1.5 text-[11px] leading-[1.65]">
+            {chapter.goal && (
+              <li>
+                <span className="text-ink-soft/55">目标 </span>
+                <span className="text-ink/85">{chapter.goal}</span>
+              </li>
+            )}
+            {chapter.conflict && (
+              <li>
+                <span className="text-ink-soft/55">冲突 </span>
+                <span className="text-ink/85">{chapter.conflict}</span>
+              </li>
+            )}
+            {(chapter.hookType || chapter.pleasureType) && (
+              <li className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[10.5px] text-ink-soft/75">
+                {chapter.hookType && <span>钩子 · {chapter.hookType}</span>}
+                {chapter.pleasureType && <span>爽点 · {chapter.pleasureType}</span>}
+              </li>
+            )}
+          </ul>
+        </section>
+      )}
+
       <section className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45 px-3 py-2.5">
         <div className="mb-1.5 flex items-baseline justify-between">
           <span className="flex items-baseline gap-1.5"><span className="text-[10.5px] text-ink-soft/85">本章伏笔</span><span className="text-[10px] tabular-nums text-ink-soft/45">{chapterFores.length}</span></span>
