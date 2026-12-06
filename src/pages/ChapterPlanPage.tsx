@@ -15,6 +15,8 @@ import { HOOK_TYPES, PLEASURE_TYPES } from '../lib/options'
 import { countWords, computeAlarms } from '../lib/rules'
 import { TRASH_DAYS, daysLeft, listTrash, purgeTrash, restoreChapter, trashChapter } from '../lib/trash'
 import { groupByVolume, volumeLabel, volumeRange } from '../lib/volumes'
+import { reorderChapters } from '../lib/renumber'
+import { toast } from '../lib/toast'
 
 const cell = 'w-full rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[11px] outline-none transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-line focus:border-brand focus:bg-surface placeholder:text-ink-soft/45'
 // 表头下沿的线和投影写在 .head-sticky 里（见 index.css）：thead 自己不 sticky，
@@ -187,11 +189,10 @@ function ChapterPlanInner() {
     if (from < 0 || to < 0) return
     const [moved] = list.splice(from, 1)
     list.splice(to, 0, moved)
-    await db.transaction('rw', db.chapters, async () => {
-      for (let i = 0; i < list.length; i++) {
-        await db.chapters.update(list[i].id!, { index: i + 1, updatedAt: Date.now() })
-      }
-    })
+    // 章号是全库的锚（卷区间、伏笔埋/收、追读表、人物与名词首章都按它引用），
+    // 重排不是「改一章的序号」，是把整套引用一起搬 —— 交给 renumber 在同一个事务里做。
+    const res = await reorderChapters(projectId, list.map((c) => c.id!))
+    res.warnings.forEach((w) => toast(w, 'error'))
   }
 
   /** 手机卡片的上/下移：按全量顺序走，搜索过滤时也不会跳错 */

@@ -18,7 +18,9 @@ export async function snapshotChapter(
   reason: string,
 ): Promise<boolean> {
   if (!chapter.id || !content.trim()) return false
-  if (reason !== '恢复前') {
+  // 手动保存和恢复前都是「人主动要留一版」，不能被人性化的去抖吃掉；
+  // 自动触发的那种（一次删掉一大段）才需要压频次。
+  if (reason !== '恢复前' && reason !== '手动保存前') {
     const last = await latestAt(chapter.id)
     if (last && Date.now() - last < MIN_GAP) return false
   }

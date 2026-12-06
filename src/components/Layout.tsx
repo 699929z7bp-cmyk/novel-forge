@@ -6,6 +6,7 @@ import { applyBackup, exportBackup, readBackupFile, statsOf, type BackupPayload,
 import { countWords } from '../lib/rules'
 import { applyTheme, readTheme, saveTheme, type Theme } from '../lib/theme'
 import { useApp } from '../store/app'
+import { requestSave } from '../lib/save'
 import { toast } from '../lib/toast'
 import { GROUP_EXTRAS, SHORTCUTS, STAGES } from '../lib/stages'
 import { CommandPalette } from './CommandPalette'
@@ -307,6 +308,19 @@ export function Layout() {
     return () => window.removeEventListener('keydown', onKey)
   }, [navOpen])
 
+  /** Ctrl+S：先问过页面再说话 —— 存没存上、有没有冲突，由编辑器回话 */
+  const saveViaShortcut = async () => {
+    const r = await requestSave()
+    if (!r) {
+      toast('这一页没有可保存的内容')
+      return
+    }
+    if (r.status === 'saved') toast('已保存', 'ok')
+    else if (r.status === 'clean') toast('没有新的改动')
+    else if (r.status === 'conflict') toast('另一处已经改过这一章，先处理页面里的冲突提示', 'error')
+    else toast(`保存失败：${r.message}`, 'error')
+  }
+
   /** 全局键位。原则：带修饰键的不怕误触，单键只在非输入状态下生效 */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -323,8 +337,7 @@ export function Layout() {
       if (mod && !e.shiftKey && key === 's') {
         // 不拦的话浏览器会弹「网页另存为」，手一抖就存歪了
         e.preventDefault()
-        window.dispatchEvent(new Event('nf:save'))
-        toast('已保存')
+        void saveViaShortcut()
         return
       }
       if (mod && e.shiftKey && key === 'd') {

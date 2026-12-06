@@ -5,7 +5,8 @@
  * 所以用 pagehide + visibilitychange 两个更早的时机去 flush。
  */
 
-type Flusher = () => void | Promise<void>
+/** 兜底落盘的函数：返回值不关心，只要求它自己把字写进去（比如返回保存结果） */
+type Flusher = () => unknown
 
 const flushers = new Set<Flusher>()
 

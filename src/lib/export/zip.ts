@@ -27,6 +27,9 @@ export function crc32(u8: Uint8Array): number {
 
 const utf8 = (s: string): Uint8Array => new TextEncoder().encode(s)
 
+/** 通用标志位 bit 11：文件名按 UTF-8 解释。不置这一位，中文卷名在 Windows 解压时会变乱码 */
+const FLAG_UTF8 = 0x0800
+
 function u16(v: number): Uint8Array {
   const b = new Uint8Array(2)
   b[0] = v & 255
@@ -53,7 +56,7 @@ export function zipStore(files: ZipEntry[]): Uint8Array {
     chunks.push(
       u32(0x04034b50),
       u16(20),
-      u16(0),
+      u16(FLAG_UTF8),
       u16(0),
       u16(0),
       u16(0),
@@ -69,7 +72,7 @@ export function zipStore(files: ZipEntry[]): Uint8Array {
       u32(0x02014b50),
       u16(20),
       u16(20),
-      u16(0),
+      u16(FLAG_UTF8),
       u16(0),
       u16(0),
       u16(0),

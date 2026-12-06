@@ -24,6 +24,7 @@ const TABLES = [
   'trash',
   'relations',
   'timeline',
+  'snapshots',
 ] as const
 
 type TableName = (typeof TABLES)[number]
@@ -88,6 +89,17 @@ export async function readBackupFile(file: File): Promise<BackupPayload> {
   }
   if (payload.app !== BACKUP_APP || !payload.data) {
     throw new Error('不是本软件导出的备份文件')
+  }
+  // 只校验到「这一层是不是数组」就够拦住半截文件：缺表的旧备份照常放行，
+  // 但把对象或字符串当表灌进库，会在库已经清空之后才在页面上炸开。
+  for (const name of TABLES) {
+    const rows = (payload.data as Record<string, unknown>)[name]
+    if (rows !== undefined && rows !== null && !Array.isArray(rows)) {
+      throw new Error(`备份里的 ${name} 不是列表，文件可能损坏`)
+    }
+  }
+  if (payload.version != null && typeof payload.version !== 'number') {
+    throw new Error('备份的版本号不合法')
   }
   return payload
 }

@@ -14,6 +14,7 @@ import { registerFlusher } from '../lib/flush'
 import { useWideLayout } from '../lib/useMediaQuery'
 import { clearRescue, readRescue, writeRescue, type Rescue } from '../lib/rescue'
 import { listSnapshots, snapshotChapter } from '../lib/snapshots'
+import { registerSaveHandler, type SaveOutcome } from '../lib/save'
 import { groupByVolume, volumeLabel } from '../lib/volumes'
 
 interface Conflict {
@@ -110,22 +111,24 @@ function Editor({
     // 先更新本地基准再写库：liveQuery 的回声可能早于 Promise 完成，
     // 基准落后就会把自己的写当成「别人改的」，自己跟自己冲突。
     latest.current = content
+    setText(content)
+    await db.chapters.update(chapter.id!, { content, updatedAt: at, writtenAt: at })
+    // 落盘之后才认这一版是「已存」：写失败时基准留在原处，下一次 flush 还会重试
     savedValue.current = content
     baseStamp.current = at
     clearRescue(chapter.id!)
     setRescue(null)
-    setText(content)
-    await db.chapters.update(chapter.id!, { content, updatedAt: at, writtenAt: at })
     setSavedAt(at)
   }
 
-  const flush = async (opts?: { reason?: string }) => {
-    if (latest.current === savedValue.current) return
+  const flush = async (opts?: { reason?: string }): Promise<SaveOutcome> => {
+    if (latest.current === savedValue.current) return { status: 'clean' }
     const row = await db.chapters.get(chapter.id!)
-    if (!row) return
+    // 章已经被删进回收站（或者被别的标签页删了）：没有可写的目标，也不在这儿重建一行
+    if (!row) return { status: 'clean' }
     if (row.updatedAt !== baseStamp.current && row.content !== latest.current) {
       setConflict({ theirs: row.content, at: row.updatedAt })
-      return
+      return { status: 'conflict', at: row.updatedAt }
     }
     const at = Date.now()
     const prev = savedValue.current
@@ -134,15 +137,33 @@ function Editor({
     if (opts?.reason || prev.length - mine.length >= 300) {
       await snapshotChapter(chapter, prev, opts?.reason ?? '删掉一大段前')
     }
+    // 基准先走一步：liveQuery 的回声可能早于 Promise 完成，基准落后就会把自己的写当成「别人改的」。
+    // 但写库失败必须退回去 —— 否则下一次 flush 以为已经存过，这一章的字就永远留在内存里。
+    const prevSaved = savedValue.current
+    const prevStamp = baseStamp.current
     savedValue.current = mine
     baseStamp.current = at
     setSaving(true)
     try {
       await db.chapters.update(chapter.id!, { content: mine, updatedAt: at, writtenAt: at })
+    } catch (e) {
+      savedValue.current = prevSaved
+      baseStamp.current = prevStamp
+      return { status: 'failed', message: e instanceof Error ? e.message : '写入失败' }
     } finally {
       setSaving(false)
     }
     setSavedAt(at)
+    return { status: 'saved', at }
+  }
+
+  /** 按钮和 Ctrl+S 走同一条路：结果由这里翻译成人话 */
+  const saveNow = async () => {
+    const r = await flush({ reason: '手动保存前' })
+    if (r.status === 'saved') toast('已保存', 'ok')
+    else if (r.status === 'clean') toast('没有新的改动')
+    else if (r.status === 'conflict') toast('另一处已经改过这一章，先处理下面的冲突', 'error')
+    else toast(`保存失败：${r.message}`, 'error')
   }
 
   const openHist = async () => {
@@ -155,10 +176,17 @@ function Editor({
     // 恢复本身也是一次改动：先把眼前这一版留住，点错了还回得来
     await snapshotChapter(chapter, latest.current, '恢复前')
     const at = Date.now()
+    const before = latest.current
     latest.current = s.content
+    try {
+      await db.chapters.update(chapter.id!, { content: s.content, updatedAt: at, writtenAt: at })
+    } catch (e) {
+      latest.current = before
+      toast(e instanceof Error ? `恢复失败：${e.message}` : '恢复失败', 'error')
+      return
+    }
     savedValue.current = s.content
     baseStamp.current = at
-    await db.chapters.update(chapter.id!, { content: s.content, updatedAt: at, writtenAt: at })
     setText(s.content)
     setSavedAt(at)
     setConfirmId(null)
@@ -171,7 +199,7 @@ function Editor({
     return registerFlusher(flush)
   }, [])
 
-  /** Alt + ← / → 翻章；Ctrl/⌘ + S 立即落盘（Layout 派发的 nf:save） */
+  /** Alt + ← / → 翻章（先落盘再走）；Ctrl/⌘ + S 由 Layout 的快捷键转进来 */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.altKey || e.metaKey || e.ctrlKey) return
@@ -184,12 +212,12 @@ function Editor({
         void flush().then(onNext)
       }
     }
-    const onSave = () => void flush({ reason: '手动保存前' })
     window.addEventListener('keydown', onKey)
-    window.addEventListener('nf:save', onSave)
+    // Ctrl+S 由 Layout 统一派发，这里只负责回答「到底存没存上」
+    const unregister = registerSaveHandler(() => flush({ reason: '手动保存前' }))
     return () => {
       window.removeEventListener('keydown', onKey)
-      window.removeEventListener('nf:save', onSave)
+      unregister()
     }
   }, [flush, hasPrev, hasNext, onPrev, onNext])
 
@@ -667,7 +695,7 @@ function Editor({
           <button onClick={() => db.chapters.update(chapter.id!, { status: chapter.status === 'done' ? 'draft' : 'done' })}>
             {chapter.status === 'done' ? <Badge tone="brand">定稿</Badge> : <Badge>草稿</Badge>}
           </button>
-          <Btn size="sm" onClick={() => void flush({ reason: '手动保存前' })}>
+          <Btn size="sm" onClick={() => void saveNow()}>
             立即保存
           </Btn>
           <button

@@ -20,6 +20,7 @@ const BY_PROJECT = [
   'trash',
   'relations',
   'timeline',
+  'snapshots',
 ] as const
 
 /**
