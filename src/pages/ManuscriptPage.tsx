@@ -187,8 +187,142 @@ function Editor({
   const collectHere = (fores ?? []).filter((f) => f.planChapter === chapter.index && !f.resolved).length
   const openAll = (fores ?? []).filter((f) => !f.resolved).length
 
+  /**
+   * 右侧随查栏：写到一半想确认「这人叫什么来着」「这词第一次怎么解释的」，
+   * 不该让人切页面。这里按当前正文实时匹配，只读、不改任何数据。
+   */
+  const people = useLiveQuery(
+    () => db.characters.where('projectId').equals(chapter.projectId).toArray(),
+    [chapter.projectId],
+  )
+  const terms = useLiveQuery(
+    () => db.terms.where('projectId').equals(chapter.projectId).toArray(),
+    [chapter.projectId],
+  )
+  const [asideOn, setAsideOn] = useState(() => localStorage.getItem('nf:aside') !== '0')
+  const hitPeople = (people ?? []).filter(
+    (p) => p.name && (text.includes(p.name) || (p.aliases ?? []).some((x) => x && text.includes(x))),
+  )
+  const hitTerms = (terms ?? []).filter((t) => t.name && text.includes(t.name))
+  const chapterFores = (fores ?? []).filter(
+    (f) => f.plantChapter === chapter.index || f.planChapter === chapter.index,
+  )
+
+  const aside = (
+    <aside
+      aria-label="随查"
+      className="hidden w-[17rem] shrink-0 flex-col overflow-y-auto border-l border-line bg-paper-deep/25 thin-scroll xl:flex">
+      <div className="flex items-baseline justify-between border-b border-line px-3.5 py-3">
+        <span className="text-[11px] font-medium">随查</span>
+        <span className="text-[10.5px] text-ink-soft/60">跟着正文变</span>
+      </div>
+
+      <section className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45 px-3 py-2.5">
+        <div className="mb-1.5 flex items-baseline justify-between">
+          <span className="flex items-baseline gap-1.5"><span className="text-[10.5px] text-ink-soft/85">本章伏笔</span><span className="text-[10px] tabular-nums text-ink-soft/45">{chapterFores.length}</span></span>
+          <Link to="/foreshadows" className="text-[10.5px] text-brand/80 hover:underline">
+            全部
+          </Link>
+        </div>
+        {chapterFores.length === 0 ? (
+          <p className="text-[11px] leading-[1.65] text-ink-soft/55">这一章没安排埋或收。</p>
+        ) : (
+          <ul className="space-y-2">
+            {chapterFores.slice(0, 5).map((f) => {
+              const plant = f.plantChapter === chapter.index
+              return (
+                <li key={f.id} className="flex items-start gap-1.5">
+                  <span
+                    className={`mt-[2px] shrink-0 rounded px-1 text-[9px] leading-4 ${
+                      plant ? 'bg-brand/12 text-brand' : 'bg-amber-100 text-amber-800'
+                    }`}
+                  >
+                    {plant ? '埋' : '收'}
+                  </span>
+                  <span className="min-w-0 flex-1 text-[11px] leading-[1.65] text-ink/85">
+                    {f.content || '未命名伏笔'}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
+
+      <section className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45 px-3 py-2.5">
+        <div className="mb-1.5 flex items-baseline justify-between">
+          <span className="flex items-baseline gap-1.5"><span className="text-[10.5px] text-ink-soft/85">写到的人</span><span className="text-[10px] tabular-nums text-ink-soft/45">{hitPeople.length}</span></span>
+          <Link to="/characters" className="text-[10.5px] text-brand/80 hover:underline">
+            谱系
+          </Link>
+        </div>
+        {hitPeople.length === 0 ? (
+          <p className="text-[11px] leading-[1.65] text-ink-soft/55">还没出现已登记的人名。</p>
+        ) : (
+          <ul className="space-y-2">
+            {hitPeople.slice(0, 6).map((p) => (
+              <li key={p.id} className="text-[11px] leading-[1.65]">
+                <span className="font-medium text-ink">{p.name}</span>
+                {p.role && <span className="ml-1 text-ink-soft/70">{p.role}</span>}
+                {(p.want || p.obstacle) && (
+                  <div className="text-[10.5px] text-ink-soft/75">
+                    {p.want}
+                    {p.want && p.obstacle ? ' · ' : ''}
+                    {p.obstacle}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45 px-3 py-2.5">
+        <div className="mb-1.5 flex items-baseline justify-between">
+          <span className="flex items-baseline gap-1.5"><span className="text-[10.5px] text-ink-soft/85">用到的词</span><span className="text-[10px] tabular-nums text-ink-soft/45">{hitTerms.length}</span></span>
+          <Link to="/setting?tab=名词表" className="text-[10.5px] text-brand/80 hover:underline">
+            名词表
+          </Link>
+        </div>
+        {hitTerms.length === 0 ? (
+          <p className="text-[11px] leading-[1.65] text-ink-soft/55">正文里还没有登记过的名词。</p>
+        ) : (
+          <ul className="space-y-2">
+            {hitTerms.slice(0, 6).map((t) => (
+              <li key={t.id} className="text-[11px] leading-[1.65]">
+                <span className="font-medium text-ink">{t.name}</span>
+                {t.definition && (
+                  <div className="line-clamp-2 text-[10.5px] text-ink-soft/75">{t.definition}</div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <div className="mx-2.5 mt-2.5 mb-3 rounded-xl border border-line/50 px-3 py-2.5">
+        <div className="mb-1.5 text-[10px] text-ink-soft/60">快捷键</div>
+        <ul className="space-y-1 text-[10px] text-ink-soft/75">
+          <li className="flex items-baseline justify-between gap-2">
+            <span>上一章 / 下一章</span>
+            <span className="shrink-0 tabular-nums text-ink-soft/60">Alt ← →</span>
+          </li>
+          <li className="flex items-baseline justify-between gap-2">
+            <span>立即保存</span>
+            <span className="shrink-0 tabular-nums text-ink-soft/60">Ctrl S</span>
+          </li>
+          <li className="flex items-baseline justify-between gap-2">
+            <span>全局搜索</span>
+            <span className="shrink-0 tabular-nums text-ink-soft/60">Ctrl K</span>
+          </li>
+        </ul>
+      </div>
+    </aside>
+  )
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
       {conflict && (
         <div className="border-b border-red-200 bg-red-50 px-5 py-2.5 text-[11px] text-red-900">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -284,6 +418,16 @@ function Editor({
           <Btn size="sm" onClick={flush}>
             立即保存
           </Btn>
+          <button
+            onClick={() => {
+              setAsideOn(!asideOn)
+              localStorage.setItem('nf:aside', asideOn ? '0' : '1')
+            }}
+            title={asideOn ? '收起右侧随查' : '打开右侧随查'}
+            className="hidden shrink-0 rounded-lg border border-line/70 px-1.5 py-1 text-[10px] text-ink-soft/75 transition-colors hover:border-brand/35 hover:text-brand xl:block"
+          >
+            {asideOn ? '随查 ›' : '‹ 随查'}
+          </button>
         </div>
       </div>
 
@@ -368,6 +512,8 @@ function Editor({
           {savedAt ? `已存 ${new Date(savedAt).toLocaleTimeString('zh-CN', { hour12: false })}` : '未改动'}
         </div>
       </div>
+      </div>
+      {asideOn && aside}
     </div>
   )
 }
