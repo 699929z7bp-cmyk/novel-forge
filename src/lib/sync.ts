@@ -9,7 +9,7 @@
 import { db } from '../db/db'
 import { GID_TABLES, newGid, type GidTable } from '../db/gid'
 import { ackOutbox, flushOutbox, pauseOutbox } from './outbox'
-import type { ID, OutboxRow, SyncMetaRow } from '../db/types'
+import type { ID, OutboxRow, Project, SyncMetaRow } from '../db/types'
 
 const URL_KEY = 'nf:sync-url'
 const TOKEN_KEY = 'nf:sync-token'
@@ -199,21 +199,21 @@ export interface PullResult {
   rev: number
 }
 
-export async function pullProject(projectId: ID): Promise<PullResult> {
-  const s = mustSettings()
-  const p = await db.projects.get(projectId)
-  if (!p?.gid) throw new HttpError(0, '项目还没登记到云端')
-  const meta = await metaOf(projectId)
-  const res = await api<{
-    rev: number
-    rows: Array<{ tbl: string; gid: string; payload: Record<string, unknown>; rev: number; deleted_at: string | null }>
-  }>(`/sync/pull?projectGid=${encodeURIComponent(p.gid)}&since=${meta.lastRev}&limit=500`, {}, s)
+export interface RawRow {
+  tbl: string
+  gid: string
+  payload: Record<string, unknown>
+  rev: number
+  deleted_at: string | null
+}
 
+/** 把一批远端行落到本地：id 按 gid 找回，写入期间暂停记账（否则会自己喂自己） */
+async function applyRows(rows: RawRow[]): Promise<{ applied: number; removed: number }> {
   const resume = pauseOutbox()
   let applied = 0
   let removed = 0
   try {
-    for (const r of res.rows) {
+    for (const r of rows) {
       if (!(GID_TABLES as readonly string[]).includes(r.tbl)) continue
       const table = db.table(r.tbl as GidTable)
       const local = (await table.where('gid').equals(r.gid).first()) as { id?: number } | undefined
@@ -234,6 +234,20 @@ export async function pullProject(projectId: ID): Promise<PullResult> {
   } finally {
     resume()
   }
+  return { applied, removed }
+}
+
+export async function pullProject(projectId: ID): Promise<PullResult> {
+  const s = mustSettings()
+  const p = await db.projects.get(projectId)
+  if (!p?.gid) throw new HttpError(0, '项目还没登记到云端')
+  const meta = await metaOf(projectId)
+  const res = await api<{ rev: number; rows: RawRow[] }>(
+    `/sync/pull?projectGid=${encodeURIComponent(p.gid)}&since=${meta.lastRev}&limit=500`,
+    {},
+    s,
+  )
+  const { applied, removed } = await applyRows(res.rows)
   await patchMeta(projectId, { lastRev: res.rev, lastPullAt: Date.now() })
   return { applied, removed, rev: res.rev }
 }
@@ -272,3 +286,86 @@ export async function signIn(baseUrl: string, email: string, code: string): Prom
   writeSettings(s)
   return s
 }
+
+/* ---------------- 协作：邀请 / 加入 ---------------- */
+
+export interface InviteInfo {
+  code: string
+  role: string
+  expiresInDays: number
+}
+
+/** 生成一次性邀请码（只有所有者能生成；不是所有者时服务端回 403） */
+export async function createInvite(projectGid: string, role: 'editor' | 'reader'): Promise<InviteInfo> {
+  const s = mustSettings()
+  return api<InviteInfo>(`/projects/${encodeURIComponent(projectGid)}/invite`, { method: 'POST', body: { role } }, s)
+}
+
+/** 加入者的本地库里还没有这本书：先用云端那份 payload 建一行，再拉全量 */
+const blankProject = {
+  genreGroup: '',
+  subGenres: [] as string[],
+  tags: [] as string[],
+  pitch: '',
+  channel: '',
+  targetWords: 0,
+  chapterWords: 0,
+  dailyWords: 0,
+  stockWords: 0,
+  startDate: '',
+}
+
+export interface JoinResult {
+  projectId: ID
+  title: string
+  role: string
+  applied: number
+  /** 本地库里新建了一本（真·新加入） */
+  created: boolean
+}
+
+export async function acceptInvite(code: string): Promise<JoinResult> {
+  const s = mustSettings()
+  const r = await api<{ projectGid: string; role: string }>(
+    '/projects/join',
+    { method: 'POST', body: { code: code.trim().toUpperCase() } },
+    s,
+  )
+  const res = await api<{ rev: number; rows: RawRow[] }>(
+    `/sync/pull?projectGid=${encodeURIComponent(r.projectGid)}&since=0&limit=500`,
+    {},
+    s,
+  )
+  // 按 gid 认书，不靠「第一行」：pull 的返回里可能有别的项目（服务端已按项目过滤，这里再守一道）
+  const projectRow = res.rows.find((x) => x.tbl === 'projects' && x.gid === r.projectGid && !x.deleted_at)
+  const payload = { ...(projectRow?.payload ?? {}) }
+  delete payload.__updatedAt
+  delete payload.__at
+  const title = String(payload.title ?? '').trim() || '协作项目'
+
+  let local = await db.projects.where('gid').equals(r.projectGid).first()
+  const created = !local
+  if (!local) {
+    /* 占位行的 updatedAt 放到很早，保证随后拉下来的云端版本一定赢它 */
+    const resume = pauseOutbox()
+    try {
+      const id = (await db.projects.add({
+        ...blankProject,
+        ...payload,
+        title,
+        gid: r.projectGid,
+        createdAt: Number(payload.createdAt ?? Date.now()),
+        updatedAt: Number(payload.updatedAt ?? 1) || 1,
+      } as Project)) as number
+      local = await db.projects.get(id)
+    } finally {
+      resume()
+    }
+  }
+  const projectId = local!.id!
+  const { applied } = await applyRows(res.rows)
+  await patchMeta(projectId, { lastRev: res.rev, lastPullAt: Date.now() })
+  return { projectId, title, role: r.role, applied, created }
+}
+
+

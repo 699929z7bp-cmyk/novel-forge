@@ -5,7 +5,9 @@ import { projectsByRecent } from '../db/queries'
 import { toast } from '../lib/toast'
 import { useApp } from '../store/app'
 import {
+  acceptInvite,
   clearSettings,
+  createInvite,
   linkProject,
   pullProject,
   pushProject,
@@ -58,7 +60,7 @@ const cnSection = (k: string) => SECTION_CN[k] ?? k
 
 const EMAIL_KEY = 'nf:sync-email'
 
-type Busy = '' | 'code' | 'login' | 'link' | 'sync'
+type Busy = '' | 'code' | 'login' | 'link' | 'sync' | 'invite' | 'join'
 
 export function SyncPage() {
   const currentProjectId = useApp((s) => s.currentProjectId)
@@ -80,6 +82,8 @@ export function SyncPage() {
   const [msg, setMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null)
   const [result, setResult] = useState<{ push: PushResult; pull: PullResult } | null>(null)
   const [target, setTarget] = useState<number | null>(currentProjectId)
+  const [inviteCode, setInviteCode] = useState('')
+  const [joinCode, setJoinCode] = useState('')
 
   useEffect(() => {
     if (target == null && currentProjectId != null) setTarget(currentProjectId)
@@ -160,6 +164,38 @@ export function SyncPage() {
       const p = await pushProject(target)
       setResult({ push: p, pull: { applied: 0, removed: 0, rev: p.rev } })
       setMsg({ tone: 'ok', text: p.pushed ? `推了 ${p.pushed} 条` : '本机没有待推的改动' })
+    })
+
+  const makeInvite = () =>
+    run('invite', async () => {
+      if (target == null) return
+      const p = (projects ?? []).find((x) => x.id === target)
+      if (!p?.gid) {
+        setMsg({ tone: 'err', text: '这本书还没登记到云端，先点上面的「登记到云端」' })
+        return
+      }
+      const r = await createInvite(p.gid, 'editor')
+      setInviteCode(r.code)
+      try {
+        await navigator.clipboard.writeText(r.code)
+        setMsg({ tone: 'ok', text: `邀请码 ${r.code} 已复制，${r.expiresInDays} 天内有效、只能用一次` })
+      } catch {
+        setMsg({ tone: 'ok', text: `邀请码 ${r.code}，${r.expiresInDays} 天内有效、只能用一次` })
+      }
+    })
+
+  const join = () =>
+    run('join', async () => {
+      const r = await acceptInvite(joinCode)
+      setJoinCode('')
+      setTarget(r.projectId)
+      setCurrentProject(r.projectId)
+      setMsg({
+        tone: 'ok',
+        text: r.created
+          ? `已把《${r.title}》拉到本地，带回 ${r.applied} 条数据，可以开始一起改`
+          : `已经在《${r.title}》里了，这次拉到 ${r.applied} 条`,
+      })
     })
 
   const canLogin = !!baseUrl.trim() && /.+@.+/.test(email) && code.trim().length > 0 && busy === ''
@@ -250,6 +286,47 @@ export function SyncPage() {
         </div>
       </Section>
 
+      <Section
+        title="一起写（可选）"
+        desc="不共享账号：对方用自己的邮箱登录，用邀请码进这本书。进来看得见全部内容，改的每一笔都按字段留时间戳。"
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <div className="mb-2 text-[12px] font-medium text-ink">我是这本书的所有者</div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Btn variant="outline" onClick={makeInvite} disabled={!signed || target == null || busy !== ''}>
+                {busy === 'invite' ? '生成中…' : '生成邀请码'}
+              </Btn>
+              {inviteCode && (
+                <code className="rounded-md border border-line bg-paper/70 px-2 py-1 text-[13px] tracking-wider">
+                  {inviteCode}
+                </code>
+              )}
+            </div>
+            <div className="mt-2 text-[11px] leading-relaxed text-ink-soft">
+              7 天有效、只能用一次。给谁就把码发给谁，对方在右边输入即可。
+            </div>
+          </div>
+          <div>
+            <div className="mb-2 text-[12px] font-medium text-ink">我要加入别人的书</div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                value={joinCode}
+                onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                placeholder="邀请码"
+                className="max-w-[180px]"
+              />
+              <Btn variant="primary" onClick={join} disabled={!signed || joinCode.trim().length < 6 || busy !== ''}>
+                {busy === 'join' ? '加入中…' : '加入'}
+              </Btn>
+            </div>
+            <div className="mt-2 text-[11px] leading-relaxed text-ink-soft">
+              加入后这本书会出现在项目库里，本地是新建的一本，不会覆盖你现有任何一本。
+            </div>
+          </div>
+        </div>
+      </Section>
+
       {result && (
         <Section title="这次同步的结果" desc="数值来自服务端回执，不是本地估算。">
           <div className="grid grid-cols-2 gap-2 text-[12px] sm:grid-cols-4">
@@ -290,4 +367,7 @@ export function SyncPage() {
     </div>
   )
 }
+
+
+
 
