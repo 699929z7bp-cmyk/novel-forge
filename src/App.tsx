@@ -24,6 +24,7 @@ const ManuscriptPage = page('ManuscriptPage', () => import('./pages/ManuscriptPa
 const RevisionPage = page('RevisionPage', () => import('./pages/RevisionPage'))
 const OpsPage = page('OpsPage', () => import('./pages/OpsPage'))
 const AiPage = page('AiPage', () => import('./pages/AiPage'))
+const SyncPage = page('SyncPage', () => import('./pages/SyncPage'))
 
 /** 切页时短暂等待的占位：只在块下载的几十毫秒里出现，不做花活 */
 function PageFallback() {
@@ -66,6 +67,7 @@ export default function App() {
             <Route path="ops" element={<OpsPage />} />
             <Route path="revision" element={<RevisionPage />} />
             <Route path="ai" element={<AiPage />} />
+            <Route path="sync" element={<SyncPage />} />
             <Route path="*" element={<Navigate to="/overview" replace />} />
           </Route>
         </Routes>

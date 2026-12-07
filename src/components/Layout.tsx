@@ -133,7 +133,7 @@ function SidebarContent({
         ))}
       </nav>
 
-      <div className="border-t border-line px-2 py-2">
+      <div className="space-y-px border-t border-line px-2 py-2">
         <NavLink to="/ai" onClick={onNavigate} className={`${link} justify-between`}>
           <span className="flex items-center gap-2">
             <span className="w-3 text-[11px] text-ink-soft/85">AI</span>
@@ -141,11 +141,18 @@ function SidebarContent({
           </span>
           <span className={`text-[10px] ${aiOn ? 'text-brand' : 'text-ink-soft/85'}`}>{aiOn ? '开' : '关'}</span>
         </NavLink>
+        <NavLink to="/sync" onClick={onNavigate} className={`${link} justify-between`}>
+          <span className="flex items-center gap-2">
+            <span className="w-3 text-[11px] text-ink-soft/85">⇅</span>
+            <span>同步</span>
+          </span>
+          <span className="text-[10px] text-ink-soft/85">可选</span>
+        </NavLink>
       </div>
 
       <div className="space-y-2 border-t border-line p-3">
         <div className="text-[10px] leading-relaxed text-ink-soft/85">
-          数据存在本机浏览器（IndexedDB），不上传。换机器先点「备份」导出 JSON。
+          数据默认只存本机（IndexedDB）。开了「同步」才会上传；换机器也可以点「备份」导出 JSON。
         </div>
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0 truncate text-[10px] leading-none text-ink-soft/85" title={`构建时间 ${__BUILD_TIME__}`}>
@@ -650,3 +657,4 @@ export function Layout() {
     </div>
   )
 }
+

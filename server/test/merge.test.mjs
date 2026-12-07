@@ -84,3 +84,14 @@ test('⑬ 墓碑拦截：删得不早于该行时间 → 不许复活', () => {
   assert.equal(tombBlocks(tombs, 'chapters', 'c1', 600), false)
   assert.equal(tombBlocks(tombs, 'chapters', 'c2', 100), false)
 })
+
+test('⑭ 只有簿记字段不同（updatedAt/projectId）不算被顶掉的一块', () => {
+  const r = mergePayload(
+    { a: 1, topicLine: 'A', updatedAt: 100, projectId: 1, __at: { a: 100, topicLine: 100 } },
+    { a: 1, topicLine: 'B', updatedAt: 900, projectId: 1, __at: { a: 100, topicLine: 900 } },
+    100,
+    900,
+  )
+  assert.equal(r.payload.topicLine, 'B')
+  assert.deepEqual(r.sections, ['topicLine'])
+})

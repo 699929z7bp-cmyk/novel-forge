@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { cors } from 'hono/cors'
 import { backend, q } from './db.ts'
 import { mergePayload } from './merge.ts'
 import { hashCode, newCode, signToken, verifyToken } from './auth.ts'
@@ -7,6 +8,22 @@ type Vars = { Variables: { uid: string } }
 
 export const app = new Hono<Vars>()
 
+// 浏览器里跑的界面和 API 不同源（预览 4173 / 正式由 Caddy 同源反代）。
+// 默认只放行本机预览端口，线上用 CORS_ORIGINS 显式列域名；不带 cookie，token 走 Authorization。
+const ORIGINS = (process.env.CORS_ORIGINS ?? 'http://localhost:4173,http://127.0.0.1:4173,http://localhost:5173')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean)
+
+app.use(
+  '*',
+  cors({
+    origin: (o) => (ORIGINS.includes(o) || ORIGINS.includes('*') ? o : null),
+    allowHeaders: ['Authorization', 'Content-Type'],
+    allowMethods: ['GET', 'POST', 'OPTIONS'],
+    maxAge: 600,
+  }),
+)
 const bad = (c: any, msg: string, status = 400) => c.json({ error: msg }, status)
 
 /* ---------------- 健康检查 ---------------- */
@@ -265,6 +282,7 @@ app.get('/sync/body', auth, async (c) => {
   )
   return c.json(row ? { rev: Number(row.rev), content: row.content } : { rev: 0, content: '' })
 })
+
 
 
 
