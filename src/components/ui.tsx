@@ -12,7 +12,7 @@ const cls = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).
 /* ---------- 表单控件 ---------- */
 
 const controlBase =
-  'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none transition-[color,background-color,border-color,box-shadow,transform,opacity] placeholder:text-ink-soft/85 focus:border-brand focus:ring-2 focus:ring-brand/25 disabled:bg-paper-deep'
+  'w-full rounded-lg border border-line bg-surface px-3 py-2 text-body text-ink outline-none transition-[color,background-color,border-color,box-shadow,transform,opacity] placeholder:text-ink-soft/85 focus:border-brand focus:ring-2 focus:ring-brand/25 disabled:bg-paper-deep'
 
 export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...rest} className={cls(controlBase, className)} />
@@ -157,7 +157,13 @@ export function Btn({
 
 /* ---------- 容器 ---------- */
 
-/** 卡片：全站统一的承载单元（白底、圆角、极轻阴影，纸感） */
+/**
+ * 卡片：全站统一的承载单元。三级高度，纸面一层纹理。
+ *
+ * primary   抬起来的主卡（elev-2），一屏里只该有一两张
+ * secondary 贴合的次卡（elev-1 + 半透明纸面），用来衬托主卡
+ * inline    没有卡片壳，只有一条上分隔线，用于「同一组里继续往下看」的段落
+ */
 export function Card({
   title,
   desc,
@@ -167,6 +173,8 @@ export function Card({
   bodyClassName,
   accent,
   interactive,
+  level = 'primary',
+  index,
 }: {
   title?: ReactNode
   desc?: ReactNode
@@ -176,32 +184,59 @@ export function Card({
   bodyClassName?: string
   /** 标题左侧的小色条，用来区分模块类别 */
   accent?: 'brand' | 'warn' | 'neutral'
-  /** 整卡可点时才传：hover 微微抬起，给「这张卡能进去」的暗示 */
+  /** 整卡可点时才传：hover 抬 1px，给「这张卡能进去」的暗示 */
   interactive?: boolean
+  level?: 'primary' | 'secondary' | 'inline'
+  /** 有信息含义的编号（步骤号、卷号）；纯装饰别传 */
+  index?: string
 }) {
   const bar = { brand: 'bg-brand', warn: 'bg-amber-500', neutral: 'bg-ink-soft/30' }[accent ?? 'brand']
+  const shell =
+    level === 'primary'
+      ? 'card-primary tex bg-surface'
+      : level === 'secondary'
+        ? 'card-secondary tex'
+        : 'card-inline'
   return (
     <section
       className={cls(
-        'rounded-2xl border border-line/80 bg-surface shadow-[var(--shadow-card)] transition-[transform,box-shadow,border-color] duration-200',
-        interactive &&
-          'cursor-pointer hover:-translate-y-0.5 hover:border-line hover:shadow-[var(--shadow-card-hover)]',
+        shell,
+        level === 'inline' && 'rounded-none',
+        interactive && level !== 'inline' && 'card-lift cursor-pointer',
         className,
       )}
     >
       {(title || actions) && (
-        <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 pb-2.5 pt-4">
+        <header
+          className={cls(
+            'flex flex-wrap items-start justify-between gap-x-4 gap-y-2',
+            level === 'inline' ? 'pb-2' : 'px-5 pb-2.5 pt-4',
+          )}
+        >
           <div className="min-w-[10rem] flex-1">
-            <h2 className="flex items-center gap-2 text-[13px] font-semibold text-ink">
+            <h2 className="flex items-center gap-2 text-h2 font-semibold text-ink">
+              {index && (
+                <span className="font-serif text-small tabular-nums text-accent" aria-hidden>
+                  {index}
+                </span>
+              )}
               {title && <span className={cls('h-3 w-[3px] shrink-0 rounded-full', bar)} />}
               {title}
             </h2>
-            {desc && <p className="mt-1 max-w-3xl text-[11px] leading-relaxed text-ink-soft">{desc}</p>}
+            {desc && <p className="mt-1 max-w-3xl text-small leading-relaxed text-ink-soft">{desc}</p>}
           </div>
           {actions && <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>}
         </header>
       )}
-      <div className={cls('px-5 pb-5', title ? 'pt-1' : 'pt-5', bodyClassName)}>{children}</div>
+      <div
+        className={cls(
+          level === 'inline' ? 'pb-1' : 'px-5 pb-5',
+          level !== 'inline' && (title ? 'pt-1' : 'pt-5'),
+          bodyClassName,
+        )}
+      >
+        {children}
+      </div>
     </section>
   )
 }
@@ -213,15 +248,17 @@ export function Section({
   actions,
   children,
   className,
+  level,
 }: {
   title: ReactNode
   desc?: ReactNode
   actions?: ReactNode
   children: ReactNode
   className?: string
+  level?: 'primary' | 'secondary' | 'inline'
 }) {
   return (
-    <Card title={title} desc={desc} actions={actions} className={className}>
+    <Card title={title} desc={desc} actions={actions} className={className} level={level}>
       {children}
     </Card>
   )
@@ -242,34 +279,39 @@ export function PageHeader({
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           {step && (
-            <span className="grid h-5 min-w-5 place-items-center rounded-md bg-brand/10 px-1 text-[10px] font-semibold text-brand">
+            <span className="press grid h-[22px] min-w-[22px] place-items-center rounded-[6px] bg-paper-deep px-1 text-micro font-semibold tracking-[0.06em] text-accent">
               {step}
             </span>
           )}
-          <h1 className="text-[19px] font-semibold text-ink">{title}</h1>
+          <h1 className="font-serif text-h1 font-semibold tracking-tight text-ink">{title}</h1>
         </div>
-        {desc && <p className="mt-1.5 max-w-3xl text-[11px] leading-relaxed text-ink-soft">{desc}</p>}
+        {desc && <p className="mt-1.5 max-w-3xl text-small leading-relaxed text-ink-soft">{desc}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>}
     </div>
   )
 }
 
-/** 统计卡：一个数 + 一句口径说明，数字用衬线，安静一点 */
+/**
+ * 统计卡：一个数 + 一句口径说明。
+ * 一屏只给一个 emphasis —— 主数字 40px 衬线，其余 22px，靠大小分主次而不是靠颜色。
+ */
 export function StatCard({
   label,
   value,
   unit,
   hint,
   tone = 'brand',
+  emphasis,
 }: {
   label: string
   value: ReactNode
   unit?: string
   hint?: ReactNode
   tone?: 'brand' | 'warn' | 'danger' | 'neutral'
+  emphasis?: boolean
 }) {
   const dot = {
     brand: 'bg-brand',
@@ -278,16 +320,32 @@ export function StatCard({
     neutral: 'bg-ink-soft/40',
   }[tone]
   return (
-    <div className="rounded-2xl border border-line/80 bg-surface px-4 py-3.5 shadow-[var(--shadow-stat)]">
-      <div className="flex items-center gap-1.5 text-[11px] text-ink-soft">
+    <div
+      className={cls(
+        'tex',
+        emphasis ? 'card-primary bg-surface px-5 py-4' : 'card-secondary px-4 py-3.5',
+      )}
+    >
+      <div className="flex items-center gap-1.5 text-micro tracking-[0.04em] text-ink-soft">
         <span className={cls('h-1.5 w-1.5 rounded-full', dot)} />
         {label}
       </div>
-      <div className="mt-1.5 flex items-baseline gap-1">
-        <span className="font-serif text-[26px] leading-none tracking-tight text-ink">{value}</span>
-        {unit && <span className="text-[11px] text-ink-soft">{unit}</span>}
+      <div className={cls('flex items-baseline gap-1', emphasis ? 'mt-2' : 'mt-1.5')}>
+        <span
+          className={cls(
+            'font-serif leading-none tracking-tight text-ink',
+            emphasis ? 'text-[40px]' : 'text-[22px]',
+          )}
+        >
+          {value}
+        </span>
+        {unit && <span className="text-micro text-ink-soft">{unit}</span>}
       </div>
-      {hint && <div className="mt-1.5 text-[10px] leading-relaxed text-ink-soft/85">{hint}</div>}
+      {hint && (
+        <div className={cls('text-micro leading-relaxed text-ink-soft/85', emphasis ? 'mt-2' : 'mt-1.5')}>
+          {hint}
+        </div>
+      )}
     </div>
   )
 }
@@ -347,7 +405,7 @@ export function Badge({
   return (
     <span
       className={cls(
-        'inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium',
+        'inline-flex items-center rounded-[6px] px-1.5 py-0.5 text-micro font-medium tracking-[0.06em]',
         tones[tone],
       )}
     >
@@ -358,7 +416,7 @@ export function Badge({
 
 export function EmptyHint({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-lg border border-dashed border-line px-4 py-8 text-center text-xs leading-relaxed text-ink-soft">
+    <div className="rounded-lg border border-dashed border-line/90 px-4 py-8 text-center text-small leading-relaxed text-ink-soft">
       {children}
     </div>
   )

@@ -211,7 +211,7 @@ export function RelationGraph({
         )}
       </div>
 
-      <p className="text-[10px] text-ink-soft/60 sm:hidden">图上左右滑，能看到整圈的人</p>
+      <p className="text-[10px] text-ink-soft/85 sm:hidden">图上左右滑，能看到整圈的人</p>
     </div>
   )
 }

@@ -191,7 +191,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                 data-idx={i}
                 onMouseEnter={() => setSel(i)}
                 onClick={() => it.pick()}
-                className={`flex w-full items-center gap-3 px-4 py-2 text-left text-[12px] transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
+                className={`flex w-full items-center gap-3 px-4 py-2 text-left text-[13px] transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
                   i === sel ? 'bg-brand/10 text-ink' : 'text-ink-soft hover-solid'
                 }`}
               >

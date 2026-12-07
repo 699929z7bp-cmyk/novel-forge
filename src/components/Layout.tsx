@@ -54,7 +54,7 @@ function SidebarContent({
 }) {
   /** 选中态不在这里写：NavLink 会带 aria-current="page"，由 .nav-link 在 CSS 里画左侧竖条与底色 */
   const link =
-    'nav-link flex items-center gap-2.5 rounded-lg py-[7px] pl-3 pr-2.5 text-[12.5px] text-ink-soft transition-colors duration-150 hover:bg-surface/70 hover:text-ink'
+    'nav-link flex items-center gap-2.5 rounded-lg py-[7px] pl-3 pr-2.5 text-[13px] text-ink-soft transition-colors duration-150 hover:bg-surface/70 hover:text-ink'
   const pct = targetWords > 0 ? Math.min(100, (words / targetWords) * 100) : 0
 
   return (
@@ -65,7 +65,7 @@ function SidebarContent({
         </span>
         <span className="min-w-0">
           <span className="block truncate text-[13px] font-semibold leading-tight tracking-tight">小说工坊</span>
-          <span className="mt-0.5 block truncate text-[10px] leading-none text-ink-soft/80">创作管理系统</span>
+          <span className="mt-0.5 block truncate text-[10px] leading-none text-ink-soft/85">创作管理系统</span>
         </span>
       </div>
 
@@ -75,7 +75,7 @@ function SidebarContent({
           onClick={onNavigate}
           className="mx-2.5 mb-2.5 block rounded-xl border border-line/70 bg-surface/55 px-3 py-2.5 transition-colors duration-150 hover:border-line hover:bg-surface"
         >
-          <div className="truncate text-[12px] font-medium leading-snug text-ink">{projectTitle}</div>
+          <div className="truncate text-[13px] font-medium leading-snug text-ink">{projectTitle}</div>
           {projectMeta && <div className="mt-0.5 truncate text-[10px] text-ink-soft/85">{projectMeta}</div>}
           <div className="mt-2 h-1 overflow-hidden rounded-full bg-line">
             <div className="bar-grow h-full min-w-[2px] rounded-full bg-brand" style={{ width: `${Math.max(pct, 0.6)}%` }} />
@@ -104,7 +104,7 @@ function SidebarContent({
       <nav className="flex-1 overflow-y-auto px-2 py-1 thin-scroll">
         {GROUPS.map((g) => (
           <div key={g.label} className="mb-1.5">
-            <div className="flex items-center gap-2 px-3 pb-1 pt-2.5 text-[10px] tracking-[0.14em] text-ink-soft/70">
+            <div className="flex items-center gap-2 px-3 pb-1 pt-2.5 text-[10px] tracking-[0.14em] text-ink-soft/85">
               <span>{g.label}</span>
               <span className="h-px flex-1 bg-line/70" />
             </div>
@@ -419,21 +419,21 @@ export function Layout() {
 
   return (
     <div className="flex h-full">
-      <aside className="hidden w-[228px] shrink-0 flex-col border-r border-line/80 bg-paper-deep/50 min-[880px]:flex">
+      <aside className="tex-panel hidden w-[228px] shrink-0 flex-col bg-paper-deep min-[880px]:flex">
         <SidebarContent {...sidebarProps} />
       </aside>
 
       {navOpen && (
         <div className="fixed inset-0 z-40 min-[880px]:hidden">
           <div className="absolute inset-0 bg-ink/30" onClick={() => setNavOpen(false)} />
-          <aside className="relative h-full w-[248px] border-r border-line bg-paper-deep shadow-xl">
+          <aside className="tex-panel relative h-full w-[248px] bg-paper-deep shadow-[var(--elev-3)]">
             <SidebarContent {...sidebarProps} onNavigate={() => setNavOpen(false)} />
           </aside>
         </div>
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-line/80 bg-surface/75 px-3 backdrop-blur-md sm:px-7">
+        <header className="hdr-paper sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 px-3 sm:px-7">
           <div className="flex min-w-0 items-center gap-2">
             <button
               onClick={() => setNavOpen(true)}
@@ -443,10 +443,10 @@ export function Layout() {
               ☰
             </button>
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="hidden max-w-[170px] truncate text-[11px] text-ink-soft/75 sm:inline">
+              <span className="hidden max-w-[170px] truncate text-[11px] text-ink-soft/85 sm:inline">
                 {current?.title ?? '未选择项目'}
               </span>
-              <span className="hidden text-[11px] text-ink-soft/35 sm:inline" aria-hidden>
+              <span className="hidden text-[11px] text-ink-soft/85 sm:inline" aria-hidden>
                 /
               </span>
               <span className="truncate text-[13.5px] font-semibold tracking-tight">{pageLabel}</span>
@@ -550,7 +550,7 @@ export function Layout() {
       </div>
 
       {/* 手机底部导航：只在窄屏出现，桌面靠左侧栏 */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur min-[880px]:hidden">
+      <nav className="foot-paper fixed inset-x-0 bottom-0 z-30 flex pb-[env(safe-area-inset-bottom)] min-[880px]:hidden">
         {TABS.map((tab) => (
           <NavLink
             key={tab.to}

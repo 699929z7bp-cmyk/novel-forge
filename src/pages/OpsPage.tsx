@@ -588,7 +588,7 @@ function OpsInner() {
                             </td>
                             <td className="px-2 text-[11px] tabular-nums">
                               {rt.points[0]?.chapterNo === r.chapterNo ? (
-                                <span className="text-ink-soft/60">基准</span>
+                                <span className="text-ink-soft/85">基准</span>
                               ) : rt.first > 0 ? (
                                 <span
                                   className={
@@ -598,7 +598,7 @@ function OpsInner() {
                                   {(keep * 100).toFixed(0)}%
                                 </span>
                               ) : (
-                                <span className="text-ink-soft/60">—</span>
+                                <span className="text-ink-soft/85">—</span>
                               )}
                             </td>
                             <td className="px-1">

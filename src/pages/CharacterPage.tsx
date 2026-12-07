@@ -119,7 +119,7 @@ function CharacterInner() {
 
         {ready && characters.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            <span className="mr-0.5 text-[10px] text-ink-soft/70">点一个人</span>
+            <span className="mr-0.5 text-[10px] text-ink-soft/85">点一个人</span>
             {characters.map((c) => {
               const on = focusId === c.id
               const solo = c.id != null && !linkedIds.has(c.id)
@@ -158,7 +158,7 @@ function CharacterInner() {
           <>
             同两个人可以先盟友后对立，各记一条；连出来的边会立刻画进上面的图。
             {stats.noChapter > 0 && (
-              <span className="text-ink-soft/70"> 还有 {stats.noChapter} 条没记建立章，图上只标类型。</span>
+              <span className="text-ink-soft/85"> 还有 {stats.noChapter} 条没记建立章，图上只标类型。</span>
             )}
           </>
         }

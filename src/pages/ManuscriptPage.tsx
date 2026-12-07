@@ -412,18 +412,18 @@ function Editor({
           <ul className="space-y-1.5 text-[11px] leading-[1.65]">
             {chapter.goal && (
               <li>
-                <span className="text-ink-soft/55">目标 </span>
+                <span className="text-ink-soft/85">目标 </span>
                 <span className="text-ink/85">{chapter.goal}</span>
               </li>
             )}
             {chapter.conflict && (
               <li>
-                <span className="text-ink-soft/55">冲突 </span>
+                <span className="text-ink-soft/85">冲突 </span>
                 <span className="text-ink/85">{chapter.conflict}</span>
               </li>
             )}
             {(chapter.hookType || chapter.pleasureType) && (
-              <li className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[10.5px] text-ink-soft/75">
+              <li className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[10.5px] text-ink-soft/85">
                 {chapter.hookType && <span>钩子 · {chapter.hookType}</span>}
                 {chapter.pleasureType && <span>爽点 · {chapter.pleasureType}</span>}
               </li>
@@ -434,13 +434,13 @@ function Editor({
 
       <section className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45 px-3 py-2.5">
         <div className="mb-1.5 flex items-baseline justify-between">
-          <span className="flex items-baseline gap-1.5"><span className="text-[10.5px] text-ink-soft/85">本章伏笔</span><span className="text-[10px] tabular-nums text-ink-soft/45">{chapterFores.length}</span></span>
+          <span className="flex items-baseline gap-1.5"><span className="text-[10.5px] text-ink-soft/85">本章伏笔</span><span className="text-[10px] tabular-nums text-ink-soft/85">{chapterFores.length}</span></span>
           <Link to="/foreshadows" className="text-[10.5px] text-brand/80 hover:underline">
             全部
           </Link>
         </div>
         {chapterFores.length === 0 ? (
-          <p className="text-[11px] leading-[1.65] text-ink-soft/55">这一章没安排埋或收。</p>
+          <p className="text-[11px] leading-[1.65] text-ink-soft/85">这一章没安排埋或收。</p>
         ) : (
           <ul className="space-y-2">
             {chapterFores.slice(0, 5).map((f) => {
@@ -448,7 +448,7 @@ function Editor({
               return (
                 <li key={f.id} className="flex items-start gap-1.5">
                   <span
-                    className={`mt-[2px] shrink-0 rounded px-1 text-[9px] leading-4 ${
+                    className={`mt-[2px] shrink-0 rounded px-1 text-[10.5px] leading-4 ${
                       plant ? 'bg-brand/12 text-brand' : 'bg-amber-100 text-amber-800'
                     }`}
                   >
@@ -466,21 +466,21 @@ function Editor({
 
       <section className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45 px-3 py-2.5">
         <div className="mb-1.5 flex items-baseline justify-between">
-          <span className="flex items-baseline gap-1.5"><span className="text-[10.5px] text-ink-soft/85">写到的人</span><span className="text-[10px] tabular-nums text-ink-soft/45">{hitPeople.length}</span></span>
+          <span className="flex items-baseline gap-1.5"><span className="text-[10.5px] text-ink-soft/85">写到的人</span><span className="text-[10px] tabular-nums text-ink-soft/85">{hitPeople.length}</span></span>
           <Link to="/characters" className="text-[10.5px] text-brand/80 hover:underline">
             谱系
           </Link>
         </div>
         {hitPeople.length === 0 ? (
-          <p className="text-[11px] leading-[1.65] text-ink-soft/55">还没出现已登记的人名。</p>
+          <p className="text-[11px] leading-[1.65] text-ink-soft/85">还没出现已登记的人名。</p>
         ) : (
           <ul className="space-y-2">
             {hitPeople.slice(0, 6).map((p) => (
               <li key={p.id} className="text-[11px] leading-[1.65]">
                 <span className="font-medium text-ink">{p.name}</span>
-                {p.role && <span className="ml-1 text-ink-soft/70">{p.role}</span>}
+                {p.role && <span className="ml-1 text-ink-soft/85">{p.role}</span>}
                 {(p.want || p.obstacle) && (
-                  <div className="text-[10.5px] text-ink-soft/75">
+                  <div className="text-[10.5px] text-ink-soft/85">
                     {p.want}
                     {p.want && p.obstacle ? ' · ' : ''}
                     {p.obstacle}
@@ -494,20 +494,20 @@ function Editor({
 
       <section className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45 px-3 py-2.5">
         <div className="mb-1.5 flex items-baseline justify-between">
-          <span className="flex items-baseline gap-1.5"><span className="text-[10.5px] text-ink-soft/85">用到的词</span><span className="text-[10px] tabular-nums text-ink-soft/45">{hitTerms.length}</span></span>
+          <span className="flex items-baseline gap-1.5"><span className="text-[10.5px] text-ink-soft/85">用到的词</span><span className="text-[10px] tabular-nums text-ink-soft/85">{hitTerms.length}</span></span>
           <Link to="/setting?tab=名词表" className="text-[10.5px] text-brand/80 hover:underline">
             名词表
           </Link>
         </div>
         {hitTerms.length === 0 ? (
-          <p className="text-[11px] leading-[1.65] text-ink-soft/55">正文里还没有登记过的名词。</p>
+          <p className="text-[11px] leading-[1.65] text-ink-soft/85">正文里还没有登记过的名词。</p>
         ) : (
           <ul className="space-y-2">
             {hitTerms.slice(0, 6).map((t) => (
               <li key={t.id} className="text-[11px] leading-[1.65]">
                 <span className="font-medium text-ink">{t.name}</span>
                 {t.definition && (
-                  <div className="line-clamp-2 text-[10.5px] text-ink-soft/75">{t.definition}</div>
+                  <div className="line-clamp-2 text-[10.5px] text-ink-soft/85">{t.definition}</div>
                 )}
               </li>
             ))}
@@ -520,14 +520,14 @@ function Editor({
           <div className="mb-1.5 flex items-baseline justify-between">
             <span className="flex items-baseline gap-1.5">
               <span className="text-[10.5px] text-ink-soft/85">写到的数值</span>
-              <span className="text-[10px] tabular-nums text-ink-soft/45">{hitFacts.length}</span>
+              <span className="text-[10px] tabular-nums text-ink-soft/85">{hitFacts.length}</span>
             </span>
             <Link to="/setting?tab=数值登记" className="text-[10.5px] text-brand/80 hover:underline">
               登记表
             </Link>
           </div>
           {hitFacts.length === 0 ? (
-            <p className="text-[11px] leading-[1.65] text-ink-soft/55">正文里还没出现登记过的数值名词。</p>
+            <p className="text-[11px] leading-[1.65] text-ink-soft/85">正文里还没出现登记过的数值名词。</p>
           ) : (
             <ul className="space-y-1.5">
               {hitFacts.slice(0, 6).map((f) => (
@@ -535,7 +535,7 @@ function Editor({
                   <span className="min-w-0 flex-1 truncate text-ink/85">{f.name}</span>
                   <span className="shrink-0 tabular-nums font-medium text-ink">
                     {f.value}
-                    {f.unit && <span className="ml-0.5 text-[10px] text-ink-soft/70">{f.unit}</span>}
+                    {f.unit && <span className="ml-0.5 text-[10px] text-ink-soft/85">{f.unit}</span>}
                   </span>
                 </li>
               ))}
@@ -549,7 +549,7 @@ function Editor({
           <div className="mb-1.5 flex items-baseline justify-between">
             <span className="flex items-baseline gap-1.5">
               <span className="text-[10.5px] text-ink-soft/85">能力约束</span>
-              <span className="text-[10px] tabular-nums text-ink-soft/45">{liveRules.length}</span>
+              <span className="text-[10px] tabular-nums text-ink-soft/85">{liveRules.length}</span>
             </span>
             <Link to="/setting?tab=能力约束" className="text-[10.5px] text-brand/80 hover:underline">
               设置
@@ -559,7 +559,7 @@ function Editor({
             {liveRules.slice(0, 4).map((r) => (
               <li key={r.id} className="text-[10.5px] leading-[1.6] text-ink-soft/85">
                 <span className="text-ink/85">{r.label || '未命名规则'}</span>
-                <span className="text-ink-soft/60">
+                <span className="text-ink-soft/85">
                   {r.abilityKeyword ? `：写「${r.abilityKeyword}」时不能同时出现「${r.forbidKeyword || '…'}」` : ''}
                 </span>
               </li>
@@ -569,19 +569,19 @@ function Editor({
       )}
 
       <div className="mx-2.5 mt-2.5 mb-3 rounded-xl border border-line/50 px-3 py-2.5">
-        <div className="mb-1.5 text-[10px] text-ink-soft/60">快捷键</div>
-        <ul className="space-y-1 text-[10px] text-ink-soft/75">
+        <div className="mb-1.5 text-[10px] text-ink-soft/85">快捷键</div>
+        <ul className="space-y-1 text-[10px] text-ink-soft/85">
           <li className="flex items-baseline justify-between gap-2">
             <span>上一章 / 下一章</span>
-            <span className="shrink-0 tabular-nums text-ink-soft/60">Alt ← →</span>
+            <span className="shrink-0 tabular-nums text-ink-soft/85">Alt ← →</span>
           </li>
           <li className="flex items-baseline justify-between gap-2">
             <span>立即保存</span>
-            <span className="shrink-0 tabular-nums text-ink-soft/60">Ctrl S</span>
+            <span className="shrink-0 tabular-nums text-ink-soft/85">Ctrl S</span>
           </li>
           <li className="flex items-baseline justify-between gap-2">
             <span>全局搜索</span>
-            <span className="shrink-0 tabular-nums text-ink-soft/60">Ctrl K</span>
+            <span className="shrink-0 tabular-nums text-ink-soft/85">Ctrl K</span>
           </li>
         </ul>
       </div>
@@ -594,7 +594,7 @@ function Editor({
       className="hidden w-[17rem] shrink-0 flex-col overflow-y-auto border-l border-line bg-paper-deep/25 thin-scroll xl:flex">
       <div className="flex items-baseline justify-between border-b border-line px-3.5 py-3">
         <span className="text-[11px] font-medium">随查</span>
-        <span className="text-[10.5px] text-ink-soft/60">跟着正文变</span>
+        <span className="text-[10.5px] text-ink-soft/85">跟着正文变</span>
       </div>
       {asideCards}
     </aside>
@@ -686,7 +686,7 @@ function Editor({
             className={`hidden shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[10.5px] tabular-nums transition-[color,border-color,background-color] sm:flex ${
               plantHere || collectHere
                 ? 'border-brand/35 bg-brand/5 text-brand'
-                : 'border-line/70 text-ink-soft/70 hover:border-brand/35 hover:text-brand'
+                : 'border-line/70 text-ink-soft/85 hover:border-brand/35 hover:text-brand'
             }`}
           >
             <span aria-hidden>✦</span>
@@ -701,7 +701,7 @@ function Editor({
           <button
             onClick={() => setDrawer(true)}
             title="随查：本章细纲、伏笔、人物、名词"
-            className="shrink-0 rounded-lg border border-line/70 px-1.5 py-1 text-[10px] text-ink-soft/75 transition-colors hover:border-brand/35 hover:text-brand xl:hidden"
+            className="shrink-0 rounded-lg border border-line/70 px-1.5 py-1 text-[10px] text-ink-soft/85 transition-colors hover:border-brand/35 hover:text-brand xl:hidden"
           >
             随查
           </button>
@@ -712,7 +712,7 @@ function Editor({
             className={`shrink-0 rounded-lg border px-1.5 py-1 text-[10px] transition-colors ${
               typeOpen
                 ? 'border-brand/40 bg-brand/5 text-brand'
-                : 'border-line/70 text-ink-soft/75 hover:border-brand/35 hover:text-brand'
+                : 'border-line/70 text-ink-soft/85 hover:border-brand/35 hover:text-brand'
             }`}
           >
             Aa
@@ -724,7 +724,7 @@ function Editor({
             className={`shrink-0 rounded-lg border px-1.5 py-1 text-[10px] transition-colors ${
               zen
                 ? 'border-brand/40 bg-brand/5 text-brand'
-                : 'border-line/70 text-ink-soft/75 hover:border-brand/35 hover:text-brand'
+                : 'border-line/70 text-ink-soft/85 hover:border-brand/35 hover:text-brand'
             }`}
           >
             {zen ? '退出专注' : '专注'}
@@ -736,7 +736,7 @@ function Editor({
                 localStorage.setItem('nf:aside', asideOn ? '0' : '1')
               }}
               title={asideOn ? '收起右侧随查' : '打开右侧随查'}
-              className="hidden shrink-0 rounded-lg border border-line/70 px-1.5 py-1 text-[10px] text-ink-soft/75 transition-colors hover:border-brand/35 hover:text-brand xl:block"
+              className="hidden shrink-0 rounded-lg border border-line/70 px-1.5 py-1 text-[10px] text-ink-soft/85 transition-colors hover:border-brand/35 hover:text-brand xl:block"
             >
               {asideOn ? '随查 ›' : '‹ 随查'}
             </button>
@@ -760,9 +760,9 @@ function Editor({
                 findStep(findTerm, e.shiftKey ? -1 : 1)
               }
             }}
-            className="min-w-0 flex-1 rounded-md border border-line bg-paper/60 px-2 py-1 text-[12px] text-ink outline-none focus:border-brand"
+            className="min-w-0 flex-1 rounded-md border border-line bg-paper/60 px-2 py-1 text-[13px] text-ink outline-none focus:border-brand"
           />
-          <span className="shrink-0 text-[10.5px] tabular-nums text-ink-soft/75">
+          <span className="shrink-0 text-[10.5px] tabular-nums text-ink-soft/85">
             {findTerm ? (findHit?.total ? `${findHit.nth}/${findHit.total}` : '没有') : ''}
           </span>
           <div className="flex shrink-0 items-center gap-0.5">
@@ -824,7 +824,7 @@ function Editor({
           onChange={(e) => onChange(e.target.value)}
           placeholder="正文。这一页只管写，校验和统计在别处。"
           /* 一行别拉太长：中文正文超过 40 来字眼睛就回行困难，这里限宽并居中 */
-          className="paper-textarea mx-auto block min-h-[420px] w-full resize-none border-0 bg-transparent text-ink outline-none placeholder:text-ink-soft/55"
+          className="paper-textarea mx-auto block min-h-[420px] w-full resize-none border-0 bg-transparent text-ink outline-none placeholder:text-ink-soft/85"
           style={{ fontSize: `${fs}px`, lineHeight: lh, maxWidth: `${zen ? Math.max(cw, 50) : cw}rem` }}
           spellCheck={false}
         />
@@ -859,7 +859,7 @@ function Editor({
 
         {pos && (
           <span
-            className="hidden shrink-0 text-[10px] tabular-nums text-ink-soft/70 sm:inline"
+            className="hidden shrink-0 text-[10px] tabular-nums text-ink-soft/85 sm:inline"
             title={`第 ${pos.at} 章 / 共 ${pos.total} 章`}
           >
             {pos.at}/{pos.total}
@@ -882,7 +882,7 @@ function Editor({
 
         <div className="shrink-0 whitespace-nowrap text-[11px] tabular-nums text-ink-soft/85">
           <span className="text-[13px] font-medium text-ink">{words.toLocaleString()}</span>
-          <span className="mx-0.5 text-ink-soft/60">/</span>
+          <span className="mx-0.5 text-ink-soft/85">/</span>
           {chapter.wordTarget.toLocaleString()}
           <span className="ml-0.5">字</span>
           {sessionDelta > 0 && (
@@ -897,7 +897,7 @@ function Editor({
         >
           <span className="hidden sm:inline">
             {saving ? '保存中…' : savedAt ? `已存 ${new Date(savedAt).toLocaleTimeString('zh-CN', { hour12: false })}` : '未改动'}
-            <span className="ml-1 text-ink-soft/45">· 历史</span>
+            <span className="ml-1 text-ink-soft/85">· 历史</span>
           </span>
           <span className="sm:hidden">历史</span>
         </button>
@@ -914,7 +914,7 @@ function Editor({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-surface px-4 py-2.5">
-              <span className="text-[12px] font-medium">随查</span>
+              <span className="text-[13px] font-medium">随查</span>
               <button
                 onClick={() => setDrawer(false)}
                 className="tap rounded-md px-2 py-1 text-[11px] text-ink-soft hover:bg-paper-deep hover:text-ink"
@@ -936,7 +936,7 @@ function Editor({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-surface px-4 py-2.5">
-              <span className="text-[12px] font-medium">第 {chapter.index} 章 · 历史版本</span>
+              <span className="text-[13px] font-medium">第 {chapter.index} 章 · 历史版本</span>
               <button
                 onClick={() => setHistOpen(false)}
                 className="tap rounded-md px-2 py-1 text-[11px] text-ink-soft hover:bg-paper-deep hover:text-ink"
@@ -945,7 +945,7 @@ function Editor({
               </button>
             </div>
             {snaps.length === 0 ? (
-              <p className="px-4 py-7 text-center text-[11.5px] leading-relaxed text-ink-soft/70">
+              <p className="px-4 py-7 text-center text-[11.5px] leading-relaxed text-ink-soft/85">
                 还没有留过版本。
                 <br />
                 手动保存、或者一次删掉一大段时，这里会多一版。
@@ -964,12 +964,12 @@ function Editor({
                           hour12: false,
                         })}
                       </span>
-                      <span className="min-w-0 truncate text-[10px] text-ink-soft/70">{s.reason}</span>
-                      <span className="ml-auto shrink-0 tabular-nums text-[10px] text-ink-soft/70">
+                      <span className="min-w-0 truncate text-[10px] text-ink-soft/85">{s.reason}</span>
+                      <span className="ml-auto shrink-0 tabular-nums text-[10px] text-ink-soft/85">
                         {s.words.toLocaleString()} 字
                       </span>
                     </div>
-                    <p className="mt-1 line-clamp-2 text-[10.5px] leading-relaxed text-ink-soft/70">
+                    <p className="mt-1 line-clamp-2 text-[10.5px] leading-relaxed text-ink-soft/85">
                       {s.content.trim().slice(0, 90) || '（空）'}
                     </p>
                     <div className="mt-1.5 flex items-center justify-end gap-2">
@@ -1014,7 +1014,7 @@ function TypeGroup({
 }) {
   return (
     <div className="flex items-center gap-1.5">
-      <span className="text-ink-soft/65">{label}</span>
+      <span className="text-ink-soft/85">{label}</span>
       <div className="flex overflow-hidden rounded-md border border-line/70">
         {opts.map((o) => {
           const on = Math.abs(o - value) < 0.001
@@ -1024,11 +1024,11 @@ function TypeGroup({
               onClick={() => onPick(o)}
               aria-pressed={on}
               className={`px-1.5 py-0.5 tabular-nums transition-colors ${
-                on ? 'bg-brand/10 text-brand' : 'text-ink-soft/80 hover:bg-surface hover:text-ink'
+                on ? 'bg-brand/10 text-brand' : 'text-ink-soft/85 hover:bg-surface hover:text-ink'
               }`}
             >
               {o}
-              {unit && <span className="ml-[1px] text-[9px] opacity-60">{unit}</span>}
+              {unit && <span className="ml-[1px] text-[10.5px] opacity-60">{unit}</span>}
             </button>
           )
         })}
@@ -1153,7 +1153,7 @@ function ManuscriptInner() {
           <select
             value={active.id}
             onChange={(e) => setActiveId(Number(e.target.value))}
-            className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-2 py-1.5 text-[12px] text-ink outline-none"
+            className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-2 py-1.5 text-[13px] text-ink outline-none"
           >
             {sorted.map((c) => (
               <option key={c.id} value={c.id}>
@@ -1205,13 +1205,13 @@ function ManuscriptInner() {
               onClick={() => setFilter(k)}
               aria-pressed={filter === k}
               className={`rounded-md px-1.5 py-0.5 text-[10px] tabular-nums transition-colors ${
-                filter === k ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft/75 hover:text-ink'
+                filter === k ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft/85 hover:text-ink'
               }`}
             >
               {label} {n}
             </button>
           ))}
-          {hasVols && <span className="ml-auto pr-0.5 text-[9px] text-ink-soft/55">按卷</span>}
+          {hasVols && <span className="ml-auto pr-0.5 text-[10.5px] text-ink-soft/85">按卷</span>}
         </div>
         {sorted.length > 30 && (
           <div className="border-b border-line px-2.5 py-1.5">
@@ -1229,7 +1229,7 @@ function ManuscriptInner() {
               setFilter('all')
               setQ('')
             }}
-            className="border-b border-line px-2.5 py-1 text-left text-[9.5px] text-amber-700 transition-colors hover:bg-amber-50"
+            className="border-b border-line px-2.5 py-1 text-left text-[10.5px] text-amber-700 transition-colors hover:bg-amber-50"
           >
             当前第 {active.index} 章被筛掉了 · 显示全部
           </button>
@@ -1250,7 +1250,7 @@ function ManuscriptInner() {
           {groups.map((g, gi) => (
             <Fragment key={g.volume?.id ?? `rest-${gi}`}>
               {hasVols && (
-                <div className="flex items-baseline justify-between gap-2 px-2 pb-0.5 pt-2 text-[9.5px] text-ink-soft/65">
+                <div className="flex items-baseline justify-between gap-2 px-2 pb-0.5 pt-2 text-[10.5px] text-ink-soft/85">
                   <span className="min-w-0 truncate font-medium">{g.volume ? volumeLabel(g.volume) : '未分卷'}</span>
                   <span className="shrink-0 tabular-nums">{g.chapters.length} 章</span>
                 </div>
@@ -1276,7 +1276,7 @@ function ManuscriptInner() {
                     )}
                     {/* 固定宽度 + 等宽数字：不然「63」和「3,339」右端对不齐，整列看着毛 */}
                     <span
-                      className={`w-11 shrink-0 text-right text-[10px] tabular-nums ${words ? 'text-ink-soft/85' : 'text-ink-soft/45'}`}
+                      className={`w-11 shrink-0 text-right text-[10px] tabular-nums ${words ? 'text-ink-soft/85' : 'text-ink-soft/85'}`}
                     >
                       {words ? words.toLocaleString() : '—'}
                     </span>
@@ -1286,7 +1286,7 @@ function ManuscriptInner() {
             </Fragment>
           ))}
           {navList.length === 0 && (
-            <p className="px-2 py-5 text-center text-[10.5px] leading-relaxed text-ink-soft/65">
+            <p className="px-2 py-5 text-center text-[10.5px] leading-relaxed text-ink-soft/85">
               这个筛选下没有章。
               <br />
               换一个筛选，或者清掉搜索词。
