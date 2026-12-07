@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { db } from '../src/db/db'
 import { installOutboxHooks } from '../src/lib/outbox'
-import { acceptInvite, clearSettings, createInvite, linkProject, pullProject, pushProject, readSettings, register, restoreAll, signin, writeSettings } from '../src/lib/sync'
+import { acceptInvite, clearSettings, createInvite, linkProject, listRemoteProjects, pullProject, pushProject, readSettings, register, restoreAll, signin, writeSettings } from '../src/lib/sync'
 import { makeChapter, makeProject } from './support'
 
 /** 内存版服务端：只实现被适配器用到的那几条语义（rev 递增、按 gid 存 payload、墓碑） */
@@ -262,4 +262,40 @@ test('登录后把账号里的书全搬回本机：云端多的那本要落地',
   assert.equal(await db.outbox.count(), 0, '搬回来不许入队')
 })
 
+test('记住登录：token 存在 localStorage，关掉浏览器也还在', () => {
+  clearSettings()
+  writeSettings({ baseUrl: 'http://sync.test', token: 'tok-remember' })
+  assert.equal(localStorage.getItem('nf:sync-token'), 'tok-remember', 'token 要落本地，不是只存本次会话')
+  assert.equal(sessionStorage.getItem('nf:sync-token'), null, '本地有了就别再往会话里塞一份')
+  assert.equal(readSettings()?.token, 'tok-remember')
+  clearSettings()
+  assert.equal(readSettings(), null)
+})
+
+test('老版本只存在会话里的 token 还能认（升级不踢人）', () => {
+  clearSettings()
+  localStorage.setItem('nf:sync-url', 'http://sync.test')
+  sessionStorage.setItem('nf:sync-token', 'tok-legacy')
+  assert.equal(readSettings()?.token, 'tok-legacy')
+  clearSettings()
+})
+
+test('token 过期（401）：清掉记住的登录，提示重新登', async () => {
+  clearSettings()
+  writeSettings({ baseUrl: 'http://sync.test', token: 'tok-expired' })
+  const saved = globalThis.fetch
+  globalThis.fetch = (async () => new Response(JSON.stringify({ error: 'token expired' }), { status: 401 })) as typeof fetch
+  try {
+    let msg = ''
+    try {
+      await listRemoteProjects()
+    } catch (e) {
+      msg = e instanceof Error ? e.message : ''
+    }
+    assert.ok(/登录已过期/.test(msg), `实际提示：${msg}`)
+    assert.equal(readSettings(), null, '过期后不能还留着 token')
+  } finally {
+    globalThis.fetch = saved
+  }
+})
 

@@ -43,7 +43,8 @@ let memToken = ''
 export function readSettings(): SyncSettings | null {
   try {
     const baseUrl = (localStorage.getItem(URL_KEY) ?? '').trim().replace(/\/+$/, '')
-    const token = safeSession()?.getItem(TOKEN_KEY) ?? memToken
+    // 先看「记住的」本地 token（关掉浏览器也在），再看老版本留在会话里的
+    const token = localStorage.getItem(TOKEN_KEY) ?? safeSession()?.getItem(TOKEN_KEY) ?? memToken
     if (!baseUrl || !token) return null
     return { baseUrl, token }
   } catch {
@@ -55,7 +56,9 @@ export function writeSettings(s: SyncSettings): void {
   memToken = s.token
   try {
     localStorage.setItem(URL_KEY, s.baseUrl.trim().replace(/\/+$/, ''))
-    safeSession()?.setItem(TOKEN_KEY, s.token)
+    // 记住登录：token 落本地，下次打开直接是登录状态；服务端 30 天后过期会自动要求重登
+    localStorage.setItem(TOKEN_KEY, s.token)
+    safeSession()?.removeItem(TOKEN_KEY)
   } catch {
     /* 隐私模式：只留内存 */
   }
@@ -65,6 +68,7 @@ export function clearSettings(): void {
   memToken = ''
   try {
     localStorage.removeItem(URL_KEY)
+    localStorage.removeItem(TOKEN_KEY)
     safeSession()?.removeItem(TOKEN_KEY)
   } catch {
     /* 同上 */
@@ -97,6 +101,11 @@ async function api<T>(path: string, init: ApiInit, s: SyncSettings): Promise<T> 
   })
   const text = await res.text()
   const data = text ? (JSON.parse(text) as { error?: string; code?: string }) : {}
+  if (res.status === 401) {
+    // token 过期或被服务端作废：清掉记住的登录，界面会回到「未登录」，用户重新输一次密码即可
+    clearSettings()
+    throw new HttpError(401, '登录已过期，请重新输入密码登录')
+  }
   if (!res.ok) throw new HttpError(res.status, data.error ?? `服务端返回 ${res.status}`, data.code)
   return data as T
 }
@@ -444,6 +453,8 @@ export async function restoreAll(): Promise<RestoreResult> {
   }
   return { total: list.length, created, applied }
 }
+
+
 
 
 
