@@ -474,7 +474,7 @@ function OverviewInner() {
             label="累计正文"
             value={view.written.toLocaleString()}
             unit="字"
-            hint={`目标 ${project.targetWords.toLocaleString()} 字 · 已完成 ${(view.cap.progress * 100).toFixed(2)}%`}
+            hint={`目标 ${project.targetWords.toLocaleString()} 字 · 已完成 ${((view.cap?.progress ?? 0) * 100).toFixed(2)}%`}
           />
         </div>
         <StatCard
@@ -522,17 +522,19 @@ function OverviewInner() {
               </div>
               <p className="mt-1 text-[11px] leading-relaxed text-ink-soft">
                 全书 {view.written.toLocaleString()} / {project.targetWords.toLocaleString()} 字 · 按日更{' '}
-                {project.dailyWords.toLocaleString()} 字，预计 {view.cap.finishDate} 完本
+                 {project.dailyWords > 0
+                   ? `${project.dailyWords.toLocaleString()} 字，预计 ${view.cap?.finishDate} 完本`
+                   : '还没设日更，算不出完本日期'}
               </p>
               <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-line">
                 <div
                   className="bar-grow h-full min-w-[2px] rounded-full bg-brand"
-                  style={{ width: `${Math.min(100, view.cap.progress * 100)}%` }}
+                   style={{ width: `${Math.min(100, ((view.cap?.progress ?? 0) * 100))}%` }}
                 />
               </div>
               <div className="mt-1 flex justify-between text-[10px] text-ink-soft/85">
-                <span>整本 {(view.cap.progress * 100).toFixed(2)}%</span>
-                <span>缺口 {view.cap.gap.toLocaleString()} 字</span>
+                 <span>整本 {((view.cap?.progress ?? 0) * 100).toFixed(2)}%</span>
+                 <span>缺口 {view.cap?.gap.toLocaleString() ?? '—'} 字</span>
               </div>
             </div>
           </div>
@@ -579,7 +581,7 @@ function OverviewInner() {
               <div className="text-[10px] text-ink-soft">近 7 日日均字</div>
             </div>
             <div>
-              <div className="font-serif text-base">{view.cap.stockDays}</div>
+              <div className="font-serif text-base">{view.cap ? view.cap.stockDays : '—'}</div>
               <div className="text-[10px] text-ink-soft">存稿能撑天数</div>
             </div>
             <div>
@@ -918,18 +920,22 @@ function OverviewInner() {
           <dl className="mt-3 space-y-1.5 text-[11px]">
             <div className="flex justify-between">
               <dt className="text-ink-soft">预计完本</dt>
-              <dd className="font-medium">{view.cap.finishDate}</dd>
+              <dd className="font-medium">{view.cap?.finishDate ?? '未设置'}</dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-ink-soft">还需写作日</dt>
-              <dd className="font-medium">{view.cap.workDays.toLocaleString()} 天</dd>
+              <dd className="font-medium">{view.cap ? `${view.cap.workDays.toLocaleString()} 天` : '—'}</dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-ink-soft">存稿风险</dt>
               <dd>
-                <Badge tone={view.cap.risk === 'ok' ? 'brand' : view.cap.risk === 'warn' ? 'warn' : 'danger'}>
-                  {view.cap.risk === 'ok' ? '有缓冲' : view.cap.risk === 'warn' ? '缓冲不足' : '写一章更一章'}
-                </Badge>
+                {view.cap ? (
+                  <Badge tone={view.cap.risk === 'ok' ? 'brand' : view.cap.risk === 'warn' ? 'warn' : 'danger'}>
+                    {view.cap.risk === 'ok' ? '有缓冲' : view.cap.risk === 'warn' ? '缓冲不足' : '写一章更一章'}
+                  </Badge>
+                ) : (
+                  <span className="text-ink-soft">未设置日更</span>
+                )}
               </dd>
             </div>
           </dl>

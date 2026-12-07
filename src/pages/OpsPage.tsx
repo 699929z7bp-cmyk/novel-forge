@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { Link } from 'react-router-dom'
 import { toast } from '../lib/toast'
 import { db, now } from '../db/db'
 import { RequireProject } from '../components/RequireProject'
@@ -146,8 +147,23 @@ function OpsInner() {
     })
   }, [dailyRows])
 
-  if (!project || !proj || !chapters || !retentions || !dailyRows || !cap) {
+  if (!project || !proj || !chapters || !retentions || !dailyRows) {
     return <PageSkeleton stats={4} main="h-64" rows={2} />
+  }
+  // 日更没设（0/负数）：不推算日期，也不拿 1 字/天凑一个假日期
+  if (!cap) {
+    return (
+      <div className="space-y-4">
+        <PageHeader step="⑧" title="连载运营" desc="这一页靠日更字数推算完本日期。日更没设，先立个日更再来看。" />
+        <div className="rounded-xl border border-line/70 bg-surface px-4 py-8 text-center text-[12px] leading-relaxed text-ink-soft">
+          这个项目还没设日更字数，算不出完本日期。
+          <br />
+          <Link to="/setup" className="mt-2 inline-block text-brand underline">
+            去立项页设置日更
+          </Link>
+        </div>
+      </div>
+    )
   }
 
   const needDaily = deadline && cap ? requiredDaily(cap.gap, deadline, proj.restDays ?? 0) : null

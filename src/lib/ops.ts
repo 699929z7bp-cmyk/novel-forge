@@ -65,8 +65,10 @@ export interface Capacity {
   perWeek: number
 }
 
-export function capacity(i: CapacityInput): Capacity {
-  const daily = Math.max(1, i.dailyWords)
+export function capacity(i: CapacityInput): Capacity | null {
+  // 日更没设（0 或负数）：与其用 1 字/天推出几千年后的假日期，不如返回 null 让页面说「未设置」
+  if (!Number.isFinite(i.dailyWords) || i.dailyWords <= 0) return null
+  const daily = i.dailyWords
   const rest = Math.min(6, Math.max(0, i.restDays))
   const workPerWeek = 7 - rest
   const gap = Math.max(0, i.targetWords - i.written)
@@ -105,9 +107,9 @@ export function requiredDaily(gap: number, finishDate: string, restDays: number,
 export const DAILY_TIERS = [3000, 4000, 5000, 6000, 8000, 10000]
 
 export function dailyPlans(i: CapacityInput): { daily: number; finishDate: string; perWeek: number }[] {
-  return DAILY_TIERS.map((daily) => {
+  return DAILY_TIERS.flatMap((daily) => {
     const c = capacity({ ...i, dailyWords: daily })
-    return { daily, finishDate: c.finishDate, perWeek: c.perWeek }
+    return c ? [{ daily, finishDate: c.finishDate, perWeek: c.perWeek }] : []
   })
 }
 
