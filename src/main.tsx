@@ -2,10 +2,14 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
-import { installFlushHooks } from './lib/flush'
+import { installFlushHooks, registerFlusher } from './lib/flush'
+import { flushOutbox, installOutboxHooks } from './lib/outbox'
 import './index.css'
 
 installFlushHooks()
+// 关页前把最后 300ms 内攒的改动落进待推送队列，不然那几笔要等下次改动才带出去
+installOutboxHooks()
+registerFlusher(() => flushOutbox())
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -35,3 +39,4 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     })
   }
 }
+
