@@ -176,8 +176,18 @@ export function ProjectsPage() {
     })
   }, [projects, q, sort, view])
 
-  const create = async () => {
-    const name = title.trim() || '未命名作品'
+  /** 已经占用的书名（trim 后比），用来挡重名——同名两本在看板和顶部切换器里分不出来 */
+  const taken = new Set((projects ?? []).map((p) => p.title.trim()))
+  const [dupAsk, setDupAsk] = useState('')
+
+  const create = async (force = false) => {
+    const name = title.trim().slice(0, 40)
+    if (!name) return
+    if (!force && taken.has(name)) {
+      setDupAsk(name)
+      return
+    }
+    setDupAsk('')
     const t = now()
     const project: Project = {
       title: name,
@@ -311,9 +321,13 @@ export function ProjectsPage() {
               <Input
                 autoFocus
                 value={title}
+                maxLength={40}
                 placeholder="例如：我在规则怪谈里当物业"
-                onChange={(e) => setTitle(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && create()}
+                onChange={(e) => {
+                  setTitle(e.target.value)
+                  setDupAsk('')
+                }}
+                onKeyDown={(e) => e.key === 'Enter' && void create()}
               />
             </Field>
             <Field label="目标字数" hint="决定进度条和「按字数约几章」">
@@ -333,11 +347,22 @@ export function ProjectsPage() {
               />
             </Field>
           </div>
+          {dupAsk && (
+            <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
+              已经有一本叫《{dupAsk}》了，两本同名在看板和顶部切换器里分不出来。
+              <button className="ml-2 underline" onClick={() => void create(true)}>
+                还是新建
+              </button>
+              <button className="ml-2 underline" onClick={() => setDupAsk('')}>
+                改个名
+              </button>
+            </div>
+          )}
           <div className="mt-4 flex justify-end gap-2">
             <Btn variant="ghost" onClick={() => setCreating(false)}>
               取消
             </Btn>
-            <Btn variant="primary" onClick={create}>
+            <Btn variant="primary" disabled={!title.trim()} onClick={() => void create()}>
               创建并进入选题
             </Btn>
           </div>
