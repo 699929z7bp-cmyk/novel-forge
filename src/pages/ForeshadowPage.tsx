@@ -175,7 +175,7 @@ function ForeshadowItem({
                 type="checkbox"
                 checked={draft.resolved}
                 onChange={(e) => patch('resolved', e.target.checked)}
-                className="h-3.5 w-3.5 accent-[#0f6b62]"
+                className="h-3.5 w-3.5 accent-brand"
               />
               已经回收了
             </label>

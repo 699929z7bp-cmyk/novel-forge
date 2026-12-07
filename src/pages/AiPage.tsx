@@ -58,7 +58,7 @@ export function AiPage() {
               type="checkbox"
               checked={ai.enabled}
               onChange={(e) => setAi({ enabled: e.target.checked })}
-              className="h-4 w-4 accent-[#0f6b62]"
+              className="h-4 w-4 accent-brand"
             />
             <span className="text-xs font-medium">开启 AI 辅助</span>
             <span className="text-[10px] text-ink-soft/85">关掉后所有「AI 出候选」按钮变灰</span>
@@ -106,7 +106,7 @@ export function AiPage() {
                 step={0.1}
                 value={ai.temperature}
                 onChange={(e) => setAi({ temperature: Number(e.target.value) })}
-                className="w-full accent-[#0f6b62]"
+                className="w-full accent-brand"
               />
             </Field>
           </div>

@@ -58,7 +58,7 @@ function Checklist({ done, onToggle }: { done: string[]; onToggle: (label: strin
               type="checkbox"
               checked={on}
               onChange={() => onToggle(label)}
-              className="mt-0.5 h-3.5 w-3.5 accent-[#0f6b62]"
+              className="mt-0.5 h-3.5 w-3.5 accent-brand"
             />
             <span className={on ? 'text-ink-soft/85 line-through' : 'text-ink'}>{label}</span>
           </label>

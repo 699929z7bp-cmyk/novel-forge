@@ -564,7 +564,7 @@ function VerifyInner() {
                   max={100}
                   value={rd.malePct}
                   onChange={(e) => patchReader({ malePct: Number(e.target.value) })}
-                  className="w-full accent-[#0f6b62]"
+                  className="w-full accent-brand"
                 />
                 <div className="mt-1 flex h-1.5 overflow-hidden rounded-full bg-pink-200">
                   <div className="h-full min-w-[2px] bg-brand" style={{ width: `${rd.malePct}%` }} />
@@ -917,7 +917,7 @@ function FragmentRow({
             <label className="flex shrink-0 items-center gap-1.5 text-[10px] text-ink-soft">
               <input
                 type="checkbox"
-                className="h-3.5 w-3.5 accent-[#0f6b62]"
+                className="h-3.5 w-3.5 accent-brand"
                 checked={b.pitchClash}
                 onChange={(e) => save(b.id!, { pitchClash: e.target.checked })}
               />

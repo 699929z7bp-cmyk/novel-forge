@@ -154,7 +154,7 @@ function renderField(
             type="checkbox"
             checked={Boolean(value)}
             onChange={(e) => onChange(e.target.checked)}
-            className="h-4 w-4 accent-[#0f6b62]"
+            className="h-4 w-4 accent-brand"
           />
           {f.placeholder ?? '是'}
         </label>

@@ -56,7 +56,7 @@ export function CharacterPicker({
               >
                 <input
                   type="checkbox"
-                  className="h-3.5 w-3.5 accent-[#0f6b62]"
+                  className="h-3.5 w-3.5 accent-brand"
                   checked={c.id != null && value.includes(c.id)}
                   onChange={() => c.id != null && toggle(c.id)}
                 />

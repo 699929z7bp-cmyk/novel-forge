@@ -471,6 +471,18 @@ html.dark[data-palette="slate"] {
   color-scheme: dark;
 }
 
+/* ---- 总览首屏横幅：跟着调子走，别写死青绿 ---- */
+.hero-brand {
+  background:
+    linear-gradient(
+      120deg,
+      var(--color-brand) 0%,
+      color-mix(in srgb, var(--color-brand) 80%, #000) 45%,
+      color-mix(in srgb, var(--color-brand) 58%, #000) 100%
+    );
+  box-shadow: 0 16px 40px -28px color-mix(in srgb, var(--color-brand) 55%, transparent);
+}
+
 /* ---- 侧栏导航：选中态靠 aria-current 画，不占 JSX ---- */
 .nav-link {
   position: relative;

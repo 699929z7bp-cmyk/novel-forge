@@ -339,7 +339,7 @@ function OverviewInner() {
   return (
     <div className="space-y-4">
       {/* 主视觉：书名 + 一条能直接开写的入口 + 备份状态 */}
-      <section className="relative overflow-hidden rounded-2xl border border-line/70 bg-[linear-gradient(120deg,#0f6b62_0%,#0a4f48_45%,#123f3a_100%)] px-6 py-5 text-white shadow-[0_16px_40px_-28px_rgba(10,79,72,0.8)]">
+      <section className="hero-brand relative overflow-hidden rounded-2xl border border-line/70 px-6 py-5 text-white">
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 opacity-[0.18] [background-image:radial-gradient(circle_at_78%_18%,#fff_0%,transparent_45%),radial-gradient(circle_at_92%_78%,#9fe3d8_0%,transparent_38%)]"
