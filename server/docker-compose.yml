@@ -1,0 +1,50 @@
+# 服务端：API + Postgres。上线只需改 .env 里的域名与口令。
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: novelforge
+      POSTGRES_USER: nf
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请在 .env 里设 POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nf -d novelforge"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://nf:${POSTGRES_PASSWORD}@db:5432/novelforge
+      JWT_SECRET: ${JWT_SECRET:?请在 .env 里设 JWT_SECRET}
+      CODE_PEPPER: ${CODE_PEPPER:?请在 .env 里设 CODE_PEPPER}
+      ALLOW_DEV_CODE: ${ALLOW_DEV_CODE:-0}
+      PORT: 8787
+    ports:
+      - "127.0.0.1:8787:8787"   # 只对本机开放，HTTPS 由 Caddy/Nginx 前置
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [api]
+    environment:
+      DOMAIN: ${DOMAIN:?请在 .env 里设 DOMAIN，例如 sync.example.com}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,101 @@
+/* 端到端冒烟：账号 → 项目 → 推送 → 拉取 → 幂等 → 正文冲突 → 成员权限 */
+const BASE = process.env.BASE || 'http://localhost:8787'
+
+let pass = 0
+let fail = 0
+const ok = (name, cond, extra = '') => {
+  if (cond) { pass++; console.log(`  ✔ ${name}${extra ? ' — ' + extra : ''}`) }
+  else { fail++; console.log(`  ✘ ${name}${extra ? ' — ' + extra : ''}`) }
+}
+
+async function api(path, { method = 'GET', token, body } = {}) {
+  const res = await fetch(BASE + path, {
+    method,
+    headers: {
+      ...(body ? { 'content-type': 'application/json' } : {}),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  let data = null
+  try { data = await res.json() } catch { data = null }
+  return { status: res.status, data }
+}
+
+const email = `w${Date.now()}@test.local`
+
+console.log('1) 健康检查')
+const h = await api('/health')
+ok('GET /health 200', h.status === 200 && h.data.ok === true, JSON.stringify(h.data))
+
+console.log('2) 账号：验证码登录')
+const c1 = await api('/auth/code', { method: 'POST', body: { email } })
+ok('发码 200 且返回 dev code', c1.status === 200 && /^\d{6}$/.test(c1.data.code || ''), c1.data.code)
+const v1 = await api('/auth/verify', { method: 'POST', body: { email, code: c1.data.code } })
+ok('登录换到 token', v1.status === 200 && !!v1.data.token)
+const t1 = v1.data.token
+const wrong = await api('/auth/verify', { method: 'POST', body: { email, code: '000000' } })
+ok('错码被拒', wrong.status === 400, wrong.data.error)
+const noAuth = await api('/projects')
+ok('无 token 401', noAuth.status === 401)
+
+console.log('3) 建项目')
+const p1 = await api('/projects', { method: 'POST', token: t1, body: { title: '沈砚渡川录' } })
+ok('POST /projects 200', p1.status === 200 && !!p1.data.gid, p1.data.gid)
+const gid = p1.data.gid
+const list = await api('/projects', { token: t1 })
+ok('列表有 1 本且 role=owner', list.data.projects.length === 1 && list.data.projects[0].role === 'owner')
+
+console.log('4) 同步：推 3 条 → 拉回来')
+const run = Date.now().toString(36)
+const chGid = crypto.randomUUID()
+const ch2Gid = crypto.randomUUID()
+const charGid = crypto.randomUUID()
+const id = (k) => run + "-" + k
+const ops = [
+  { opId: id('a'), tbl: 'chapters', gid: chGid, op: 'upsert', payload: { index: 1, title: '第一章 渡口', content: '正文占位', status: 'draft' } },
+  { opId: id('b'), tbl: 'chapters', gid: ch2Gid, op: 'upsert', payload: { index: 2, title: '第二章 断缆', content: '', status: 'draft' } },
+  { opId: id('c'), tbl: 'characters', gid: charGid, op: 'upsert', payload: { name: '沈砚', role: '主角' } },
+]
+const push = await api('/sync/push', { method: 'POST', token: t1, body: { projectGid: gid, ops } })
+ok('push 应用 3 条', push.status === 200 && push.data.applied.length === 3, `rev=${push.data.rev}`)
+const revAfterPush = push.data.rev
+const pull = await api(`/sync/pull?projectGid=${gid}&since=0`, { token: t1 })
+ok('pull 拉到 3 行', pull.data.rows.length === 3, JSON.stringify(pull.data.rows.map(r => r.tbl)))
+ok('payload 完整（jsonb 往返）', pull.data.rows.find(r => r.tbl === 'chapters').payload.title === '第一章 渡口')
+ok('pull 的 rev 等于 push 的 rev', pull.data.rev === revAfterPush, `${pull.data.rev} vs ${revAfterPush}`)
+
+console.log('5) 幂等：同一 opId 再推一次')
+const push2 = await api('/sync/push', { method: 'POST', token: t1, body: { projectGid: gid, ops } })
+ok('重复 opId 不涨 rev', push2.data.rev === revAfterPush, `rev=${push2.data.rev}`)
+const pull2 = await api(`/sync/pull?projectGid=${gid}&since=${revAfterPush}`, { token: t1 })
+ok('since 之后无变更', pull2.data.rows.length === 0)
+
+console.log('6) 正文：写一次，再拿旧 baseRev 写 → 409')
+const b1 = await api('/sync/body', { method: 'POST', token: t1, body: { projectGid: gid, chapterGid: chGid, baseRev: 0, content: '第一版正文 100 字' } })
+ok('首次写正文 200', b1.status === 200 && b1.data.rev > 0, `rev=${b1.data.rev}`)
+const b2 = await api('/sync/body', { method: 'POST', token: t1, body: { projectGid: gid, chapterGid: chGid, baseRev: 0, content: '另一台设备的旧版本' } })
+ok('旧 baseRev 被 409 挡住', b2.status === 409 && b2.data.conflict === true, `远端 rev=${b2.data.rev}`)
+ok('409 带回远端正文', b2.data.content === '第一版正文 100 字')
+const b3 = await api('/sync/body', { method: 'POST', token: t1, body: { projectGid: gid, chapterGid: chGid, baseRev: b1.data.rev, content: '第二版正文 120 字' } })
+ok('带正确 baseRev 能写入', b3.status === 200 && b3.data.rev > b1.data.rev)
+
+console.log('7) 成员：邀请 reader → 能拉不能写')
+const inv = await api(`/projects/${gid}/invite`, { method: 'POST', token: t1, body: { role: 'reader' } })
+ok('生成邀请码', inv.status === 200 && inv.data.code.length === 8, inv.data.code)
+const email2 = `r${Date.now()}@test.local`
+const c2 = await api('/auth/code', { method: 'POST', body: { email: email2 } })
+const v2 = await api('/auth/verify', { method: 'POST', body: { email: email2, code: c2.data.code } })
+const t2 = v2.data.token
+const join = await api('/projects/join', { method: 'POST', token: t2, body: { code: inv.data.code } })
+ok('用码加入项目', join.status === 200 && join.data.role === 'reader')
+const pullR = await api(`/sync/pull?projectGid=${gid}&since=0`, { token: t2 })
+ok('reader 能拉', pullR.status === 200 && pullR.data.rows.length === 3)
+const pushR = await api('/sync/push', { method: 'POST', token: t2, body: { projectGid: gid, ops: [ops[0]] } })
+ok('reader 被拒 403', pushR.status === 403, pushR.data.error)
+const outsider = await api(`/sync/pull?projectGid=${gid}&since=0`)
+ok('未登录拉取 401', outsider.status === 401)
+
+console.log(`\n结果：${pass} 通过 / ${fail} 失败`)
+process.exit(fail === 0 ? 0 : 1)
+
