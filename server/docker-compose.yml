@@ -1,4 +1,4 @@
-# 服务端：API + Postgres。上线只需改 .env 里的域名与口令。
+# 服务端：API + Postgres + Caddy(自动 HTTPS)。上线只需填 .env。
 services:
   db:
     image: postgres:16-alpine
@@ -16,7 +16,9 @@ services:
       retries: 10
 
   api:
-    build: .
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
     restart: unless-stopped
     depends_on:
       db:
@@ -25,10 +27,9 @@ services:
       DATABASE_URL: postgres://nf:${POSTGRES_PASSWORD}@db:5432/novelforge
       JWT_SECRET: ${JWT_SECRET:?请在 .env 里设 JWT_SECRET}
       CODE_PEPPER: ${CODE_PEPPER:?请在 .env 里设 CODE_PEPPER}
-      ALLOW_DEV_CODE: ${ALLOW_DEV_CODE:-0}
       PORT: 8787
     ports:
-      - "127.0.0.1:8787:8787"   # 只对本机开放，HTTPS 由 Caddy/Nginx 前置
+      - "127.0.0.1:8787:8787"   # 只对本机开放，HTTPS 由 Caddy 前置
 
   caddy:
     image: caddy:2-alpine
