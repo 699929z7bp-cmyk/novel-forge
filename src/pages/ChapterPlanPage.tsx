@@ -44,7 +44,7 @@ function useIsWide() {
   return wide
 }
 
-/** 节奏带超过这个章数就不画了：一格不到 2px，看着像条脏线 */
+/** 节奏带一段最多画这么多章：再密一格不到 2px，看着像条脏线。超出的分段翻页看 */
 const STRIP_MAX = 240
 
 function ChapterPlanInner() {
@@ -176,6 +176,7 @@ function ChapterPlanInner() {
   }, [shownGroups, hasRanges])
 
   const [win, setWin] = useState({ s: 0, e: WIN })
+  const [stripPage, setStripPage] = useState(0)
   useEffect(() => setWin({ s: 0, e: WIN }), [kw, projectId])
 
   /** 新增章节后要跟着末尾走：只认落库后的 total，别用点击那一刻的旧值 */
@@ -241,6 +242,9 @@ function ChapterPlanInner() {
   const jumpTo = (index: number) => {
     const slot = slotOf(index)
     if (slot < 0) return
+    // 跳过去的章可能不在节奏带当前这一段，先把带翻到那一段
+    const ord = sorted.findIndex((c) => c.index === index)
+    if (ord >= 0) setStripPage(Math.floor(ord / STRIP_MAX))
     // 目标行可能还没挂到 DOM 上：先把窗口挪过去，等它渲染出来再滚
     setWin({ s: Math.max(0, slot - 10), e: slot + 10 })
     setFlash(index)
@@ -373,7 +377,9 @@ function ChapterPlanInner() {
     })
   }
 
-  const strip = sorted.slice(0, STRIP_MAX).map((c) => {
+  const stripPages = Math.max(1, Math.ceil(sorted.length / STRIP_MAX))
+  const sp = Math.min(stripPage, stripPages - 1)
+  const strip = sorted.slice(sp * STRIP_MAX, (sp + 1) * STRIP_MAX).map((c) => {
     const hasHook = !!c.hookType
     const hasPle = !!c.pleasureType
     const blank = !(c.title ?? '').trim() && !(c.goal ?? '').trim() && !(c.conflict ?? '').trim() && !hasHook && !hasPle && !(c.content ?? '').trim()
@@ -501,7 +507,19 @@ function ChapterPlanInner() {
               空白行
             </span>
             {hasRanges && <span className="text-ink-soft/85">竖白缝 = 换卷</span>}
-            {sorted.length > STRIP_MAX && <span className="text-amber-700">只画了前 {STRIP_MAX} 章</span>}
+            {sorted.length > STRIP_MAX && (
+              <span className="flex items-center gap-2 text-amber-700">
+                <button type="button" onClick={() => setStripPage(Math.max(0, sp - 1))} disabled={sp === 0} className="underline-offset-2 hover:underline disabled:opacity-40">
+                  往前一段
+                </button>
+                <span className="tabular-nums text-ink-soft">
+                  第 {sorted[sp * STRIP_MAX].index}–{sorted[Math.min(sorted.length, (sp + 1) * STRIP_MAX) - 1].index} 章 / 共 {sorted.length} 章
+                </span>
+                <button type="button" onClick={() => setStripPage(sp + 1)} disabled={sp >= stripPages - 1} className="underline-offset-2 hover:underline disabled:opacity-40">
+                  往后一段
+                </button>
+              </span>
+            )}
           </div>
         </Section>
       )}
