@@ -348,3 +348,155 @@ html.dark .head-sticky {
   position: absolute;
   inset: -4px;
 }
+
+/* ============================================================
+   五套调子：同一套 token 换值。
+   放在文件末尾，靠顺序压过上面的 html.dark；组合选择器再抬一级特异性，
+   免得明暗切换时又被 html.dark 抢回去。
+   ============================================================ */
+
+/* 墨黑：近黑底 + 冷白字，强调色只留一支（冷蓝） */
+html[data-palette="ink"] {
+  --color-paper: #f6f7f9;
+  --color-paper-deep: #eceef2;
+  --color-surface: #ffffff;
+  --color-ink: #12141a;
+  --color-ink-soft: #5c6470;
+  --color-line: #e1e4ea;
+  --color-brand: #2563eb;
+  --color-brand-deep: #1d4ed8;
+  --paper-glow: #eef2f8;
+  --scroll-thumb: #d5dae2;
+  --scroll-thumb-hover: #c0c7d2;
+}
+html.dark[data-palette="ink"] {
+  --color-paper: #0d0f13;
+  --color-paper-deep: #080a0d;
+  --color-surface: #15181e;
+  --color-ink: #e8ecf3;
+  --color-ink-soft: #98a1b0;
+  --color-line: #242932;
+  --color-brand: #6ea8ff;
+  --color-brand-deep: #93c0ff;
+  --paper-glow: #16233a;
+  --scroll-thumb: #2b313b;
+  --scroll-thumb-hover: #3a424e;
+  color-scheme: dark;
+}
+
+/* 靛蓝：蓝灰底，工具感强 */
+html[data-palette="indigo"] {
+  --color-paper: #f4f6fb;
+  --color-paper-deep: #e9edf7;
+  --color-surface: #ffffff;
+  --color-ink: #17203a;
+  --color-ink-soft: #5a6787;
+  --color-line: #dbe2f1;
+  --color-brand: #3b5bdb;
+  --color-brand-deep: #2c46ad;
+  --paper-glow: #edf1fb;
+  --scroll-thumb: #d7deee;
+  --scroll-thumb-hover: #c2cbe0;
+}
+html.dark[data-palette="indigo"] {
+  --color-paper: #0d1220;
+  --color-paper-deep: #090d17;
+  --color-surface: #151b2c;
+  --color-ink: #e5ebf8;
+  --color-ink-soft: #95a1c0;
+  --color-line: #242e46;
+  --color-brand: #7c94ff;
+  --color-brand-deep: #a3b4ff;
+  --paper-glow: #16213f;
+  --scroll-thumb: #2a3450;
+  --scroll-thumb-hover: #384366;
+  color-scheme: dark;
+}
+
+/* 暖木：旧书稿纸，褐金主色 */
+html[data-palette="wood"] {
+  --color-paper: #f7f0e3;
+  --color-paper-deep: #efe4d0;
+  --color-surface: #fffbf2;
+  --color-ink: #2b2117;
+  --color-ink-soft: #7c674f;
+  --color-line: #e2d2b8;
+  --color-brand: #8a5a2b;
+  --color-brand-deep: #6b4219;
+  --paper-glow: #f6ecd8;
+  --scroll-thumb: #ddd0b8;
+  --scroll-thumb-hover: #cbbca0;
+}
+html.dark[data-palette="wood"] {
+  --color-paper: #191309;
+  --color-paper-deep: #120d07;
+  --color-surface: #241b11;
+  --color-ink: #f1e5d1;
+  --color-ink-soft: #b5a086;
+  --color-line: #3b2c1c;
+  --color-brand: #d9a05b;
+  --color-brand-deep: #edbd85;
+  --paper-glow: #2a1f12;
+  --scroll-thumb: #3c2f20;
+  --scroll-thumb-hover: #4b3b28;
+  color-scheme: dark;
+}
+
+/* 冷灰：印刷品，朱红只做点缀 */
+html[data-palette="slate"] {
+  --color-paper: #f7f7f5;
+  --color-paper-deep: #ededeb;
+  --color-surface: #ffffff;
+  --color-ink: #26282a;
+  --color-ink-soft: #63676b;
+  --color-line: #e0e1de;
+  --color-brand: #b3402f;
+  --color-brand-deep: #8d2f22;
+  --paper-glow: #f1f1ee;
+  --scroll-thumb: #dadbd8;
+  --scroll-thumb-hover: #c6c7c3;
+}
+html.dark[data-palette="slate"] {
+  --color-paper: #121313;
+  --color-paper-deep: #0b0c0c;
+  --color-surface: #1a1b1b;
+  --color-ink: #ecebe7;
+  --color-ink-soft: #a3a19c;
+  --color-line: #2b2d2d;
+  --color-brand: #e0674f;
+  --color-brand-deep: #f08b74;
+  --paper-glow: #241a18;
+  --scroll-thumb: #2e3030;
+  --scroll-thumb-hover: #3c3e3e;
+  color-scheme: dark;
+}
+
+/* ---- 侧栏导航：选中态靠 aria-current 画，不占 JSX ---- */
+.nav-link {
+  position: relative;
+}
+.nav-link[aria-current="page"] {
+  background: color-mix(in srgb, var(--color-brand) 10%, transparent);
+  color: var(--color-ink);
+  font-weight: var(--font-weight-medium, 600);
+}
+.nav-link[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  translate: 0 -50%;
+  height: 15px;
+  width: 2.5px;
+  border-radius: 2px;
+  background: var(--color-brand);
+}
+
+/* 选中态在深色下别太糊 */
+html.dark .nav-link[aria-current="page"] {
+  background: color-mix(in srgb, var(--color-brand) 16%, transparent);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-brand) 26%, transparent);
+}

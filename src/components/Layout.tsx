@@ -10,6 +10,7 @@ import { requestSave } from '../lib/save'
 import { toast } from '../lib/toast'
 import { GROUP_EXTRAS, SHORTCUTS, STAGES } from '../lib/stages'
 import { CommandPalette } from './CommandPalette'
+import { ThemeMenu } from './ThemeMenu'
 import { ShortcutsHelp } from './ShortcutsHelp'
 import { Btn } from './ui'
 
@@ -51,24 +52,28 @@ function SidebarContent({
   onImportClick: () => void
   onNavigate?: () => void
 }) {
-  const link = (isActive: boolean) =>
-    `flex items-center gap-2 rounded-lg px-2.5 py-[7px] text-xs transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
-      isActive ? 'bg-surface font-medium text-ink shadow-sm' : 'text-ink-soft hover:bg-surface/60'
-    }`
+  /** 选中态不在这里写：NavLink 会带 aria-current="page"，由 .nav-link 在 CSS 里画左侧竖条与底色 */
+  const link =
+    'nav-link flex items-center gap-2.5 rounded-lg py-[7px] pl-3 pr-2.5 text-[12.5px] text-ink-soft transition-colors duration-150 hover:bg-surface/70 hover:text-ink'
   const pct = targetWords > 0 ? Math.min(100, (words / targetWords) * 100) : 0
 
   return (
     <div className="flex h-full flex-col">
-      <div className="px-4 pb-3 pt-4">
-        <div className="text-sm font-semibold">小说工坊</div>
-        <div className="mt-0.5 text-[10px] text-ink-soft/85">创作管理系统 · v0.1</div>
+      <div className="flex items-center gap-2.5 px-4 pb-3.5 pt-4">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-brand text-[15px] font-semibold text-surface shadow-[0_8px_18px_-10px_rgba(0,0,0,.55)]">
+          坊
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate text-[13px] font-semibold leading-tight tracking-tight">小说工坊</span>
+          <span className="mt-0.5 block truncate text-[10px] leading-none text-ink-soft/80">创作管理系统</span>
+        </span>
       </div>
 
       {projectTitle && (
         <NavLink
           to="/overview"
           onClick={onNavigate}
-          className="mx-2 mb-2 block rounded-xl border border-line/70 bg-surface/60 px-3 py-2.5 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-line hover:bg-surface"
+          className="mx-2.5 mb-2.5 block rounded-xl border border-line/70 bg-surface/55 px-3 py-2.5 transition-colors duration-150 hover:border-line hover:bg-surface"
         >
           <div className="truncate text-[12px] font-medium leading-snug text-ink">{projectTitle}</div>
           {projectMeta && <div className="mt-0.5 truncate text-[10px] text-ink-soft/85">{projectMeta}</div>}
@@ -83,11 +88,11 @@ function SidebarContent({
       )}
 
       <div className="space-y-0.5 px-2 pb-2">
-        <NavLink to="/overview" onClick={onNavigate} className={({ isActive }) => link(isActive)}>
+        <NavLink to="/overview" onClick={onNavigate} className={link}>
           <span className="w-3 text-[11px] text-ink-soft/85">◧</span>
           <span>总览</span>
         </NavLink>
-        <NavLink to="/projects" onClick={onNavigate} className={({ isActive }) => `${link(isActive)} justify-between`}>
+        <NavLink to="/projects" onClick={onNavigate} className={`${link} justify-between`}>
           <span className="flex items-center gap-2">
             <span className="w-3 text-[11px] text-ink-soft/85">▤</span>
             <span>项目库</span>
@@ -99,15 +104,16 @@ function SidebarContent({
       <nav className="flex-1 overflow-y-auto px-2 py-1 thin-scroll">
         {GROUPS.map((g) => (
           <div key={g.label} className="mb-1.5">
-            <div className="px-2.5 pb-1 pt-1.5 text-[10px] font-medium tracking-[0.12em] text-ink-soft/85">
-              {g.label}
+            <div className="flex items-center gap-2 px-3 pb-1 pt-2.5 text-[10px] tracking-[0.14em] text-ink-soft/70">
+              <span>{g.label}</span>
+              <span className="h-px flex-1 bg-line/70" />
             </div>
             <div className="space-y-0.5">
               {g.items.map((to) => {
                 const s = STAGES.find((x) => x.to === to) ?? GROUP_EXTRAS[to]
                 const filled = done.includes(to)
                 return (
-                  <NavLink key={to} to={to} onClick={onNavigate} className={({ isActive }) => link(isActive)}>
+                  <NavLink key={to} to={to} onClick={onNavigate} className={link}>
                     <span className="w-3 text-[11px] text-ink-soft/85">{s.n}</span>
                     <span>{s.label}</span>
                     {/* 修订页没有「填没填」这回事，不给圆点，免得永远是灰的 */}
@@ -126,7 +132,7 @@ function SidebarContent({
       </nav>
 
       <div className="border-t border-line px-2 py-2">
-        <NavLink to="/ai" onClick={onNavigate} className={({ isActive }) => `${link(isActive)} justify-between`}>
+        <NavLink to="/ai" onClick={onNavigate} className={`${link} justify-between`}>
           <span className="flex items-center gap-2">
             <span className="w-3 text-[11px] text-ink-soft/85">AI</span>
             <span>AI 辅助</span>
@@ -243,6 +249,11 @@ export function Layout() {
   const projects = useLiveQuery(() => db.projects.orderBy('updatedAt').reverse().toArray(), [])
   const chapterCount = useLiveQuery(() => db.chapters.count(), [], 0)
   const current = projects?.find((p) => p.id === currentProjectId)
+  /** 顶栏面包屑的当前页名：直接复用路由表里的中文名，别另起一套 */
+  const pageLabel =
+    [...STAGES, ...SHORTCUTS].find((s) => s.to === location.pathname)?.label ??
+    GROUP_EXTRAS[location.pathname]?.label ??
+    (location.pathname === '/projects' ? '项目库' : '总览')
 
   /** 标签页标题跟着页面走：同时开几个窗口时，能一眼分出哪个是细纲、哪个是正文 */
   useEffect(() => {
@@ -408,7 +419,7 @@ export function Layout() {
 
   return (
     <div className="flex h-full">
-      <aside className="hidden w-[212px] shrink-0 flex-col border-r border-line bg-paper-deep/60 min-[880px]:flex">
+      <aside className="hidden w-[228px] shrink-0 flex-col border-r border-line/80 bg-paper-deep/50 min-[880px]:flex">
         <SidebarContent {...sidebarProps} />
       </aside>
 
@@ -422,7 +433,7 @@ export function Layout() {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface/70 px-3 backdrop-blur sm:px-6">
+        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-line/80 bg-surface/75 px-3 backdrop-blur-md sm:px-7">
           <div className="flex min-w-0 items-center gap-2">
             <button
               onClick={() => setNavOpen(true)}
@@ -431,7 +442,15 @@ export function Layout() {
             >
               ☰
             </button>
-            <span className="truncate text-sm font-medium">{current?.title ?? '未选择项目'}</span>
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="hidden max-w-[170px] truncate text-[11px] text-ink-soft/75 sm:inline">
+                {current?.title ?? '未选择项目'}
+              </span>
+              <span className="hidden text-[11px] text-ink-soft/35 sm:inline" aria-hidden>
+                /
+              </span>
+              <span className="truncate text-[13.5px] font-semibold tracking-tight">{pageLabel}</span>
+            </div>
             {current && (
               <span className="hidden shrink-0 text-[11px] text-ink-soft/85 sm:inline">
                 {current.genreGroup} · {current.subGenres.join(' / ')} · {current.channel}
@@ -482,6 +501,7 @@ export function Layout() {
                 </button>
               </>
             )}
+            <ThemeMenu />
             <button
               onClick={() => {
                 const next = theme === 'dark' ? 'light' : 'dark'
@@ -522,8 +542,8 @@ export function Layout() {
           </div>
         )}
 
-        <main ref={mainRef} className="thin-scroll min-h-0 flex-1 overflow-y-auto bg-[radial-gradient(circle_at_18%_-10%,var(--paper-glow)_0%,transparent_55%)] px-3 pb-20 pt-4 sm:px-6 sm:pt-5 min-[880px]:pb-5">
-          <div key={location.pathname} className="page-enter mx-auto max-w-[1240px]">
+        <main ref={mainRef} className="thin-scroll min-h-0 flex-1 overflow-y-auto bg-[radial-gradient(circle_at_16%_-12%,var(--paper-glow)_0%,transparent_58%)] px-3 pb-20 pt-4 sm:px-7 sm:pt-6 min-[880px]:pb-6">
+          <div key={location.pathname} className="page-enter mx-auto max-w-[1320px]">
             <Outlet />
           </div>
         </main>

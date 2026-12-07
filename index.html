@@ -25,6 +25,29 @@
             document.documentElement.classList.add('dark');
             document.documentElement.style.colorScheme = 'dark';
           }
+          // 调子也要在首帧前定好，否则骨架会先闪一下默认的纸感色
+          // [浅色底, 深色底, 浅色主色, 深色主色]
+          var PALETTE = {
+            paper: ['#fbfaf7', '#14120e', '#0f6b62', '#5ec3b6'],
+            ink: ['#f6f7f9', '#0d0f13', '#2563eb', '#6ea8ff'],
+            indigo: ['#f4f6fb', '#0d1220', '#3b5bdb', '#7c94ff'],
+            wood: ['#f7f0e3', '#191309', '#8a5a2b', '#d9a05b'],
+            slate: ['#f7f7f5', '#121313', '#b3402f', '#e0674f']
+          };
+          var p = localStorage.getItem('nf:palette') || 'paper';
+          var c = PALETTE[p] || PALETTE.paper;
+          var bg = c[dark ? 1 : 0];
+          var brand = c[dark ? 3 : 2];
+          document.documentElement.setAttribute('data-palette', p);
+          document.documentElement.style.setProperty('--boot-bg', bg);
+          document.documentElement.style.setProperty('--boot-brand', brand);
+          // 骨架上的「坊」跟侧栏品牌标一个逻辑：深色下浅色块配深字，浅色下深色块配白字
+          document.documentElement.style.setProperty('--boot-mark-ink', dark ? bg : '#ffffff');
+          var metas = document.querySelectorAll('meta[name="theme-color"]');
+          for (var i = 0; i < metas.length; i++) {
+            metas[i].removeAttribute('media');
+            metas[i].setAttribute('content', bg);
+          }
         } catch (e) {}
       })();
     </script>
@@ -43,14 +66,15 @@
       body {
         height: 100%;
         margin: 0;
-        background: #fbfaf7;
+        background: var(--boot-bg, #fbfaf7);
       }
       html.dark,
       html.dark body {
-        background: #14120e;
+        background: var(--boot-bg, #14120e);
       }
       #boot {
-        height: 100%;
+        /* 不能写 height:100%：React 挂载前 #root 没有高度，骨架会被挤到顶部 */
+        min-height: 100dvh;
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -63,8 +87,8 @@
         width: 46px;
         height: 46px;
         border-radius: 13px;
-        background: #0f6b62;
-        color: #fff;
+        background: var(--boot-brand, #0f6b62);
+        color: var(--boot-mark-ink, #fff);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -83,7 +107,12 @@
         width: 132px;
         height: 2.5px;
         border-radius: 2px;
-        background: linear-gradient(90deg, rgba(15, 107, 98, 0.1), rgba(15, 107, 98, 0.5), rgba(15, 107, 98, 0.1));
+        background: linear-gradient(
+          90deg,
+          color-mix(in srgb, var(--boot-brand, #0f6b62) 10%, transparent),
+          color-mix(in srgb, var(--boot-brand, #0f6b62) 55%, transparent),
+          color-mix(in srgb, var(--boot-brand, #0f6b62) 10%, transparent)
+        );
         background-size: 200% 100%;
         animation: boot-slide 1.1s linear infinite;
       }
