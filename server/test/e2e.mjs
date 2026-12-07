@@ -22,20 +22,26 @@ async function api(path, { method = 'GET', token, body } = {}) {
   return { status: res.status, data }
 }
 
-const email = `w${Date.now()}@test.local`
+const uname = `w${Date.now().toString(36)}`
 
 console.log('1) 健康检查')
 const h = await api('/health')
 ok('GET /health 200', h.status === 200 && h.data.ok === true, JSON.stringify(h.data))
 
-console.log('2) 账号：验证码登录')
-const c1 = await api('/auth/code', { method: 'POST', body: { email } })
-ok('发码 200 且返回 dev code', c1.status === 200 && /^\d{6}$/.test(c1.data.code || ''), c1.data.code)
-const v1 = await api('/auth/verify', { method: 'POST', body: { email, code: c1.data.code } })
-ok('登录换到 token', v1.status === 200 && !!v1.data.token)
-const t1 = v1.data.token
-const wrong = await api('/auth/verify', { method: 'POST', body: { email, code: '000000' } })
-ok('错码被拒', wrong.status === 400, wrong.data.error)
+console.log('2) 账号：用户名 + 密码')
+const reg = await api('/auth/register', { method: 'POST', body: { username: uname, password: 'pw-123456' } })
+ok('注册成功并直接给 token', reg.status === 201 && !!reg.data.token, reg.data.user?.username)
+const t1 = reg.data.token
+const dup = await api('/auth/register', { method: 'POST', body: { username: uname.toUpperCase(), password: 'pw-123456' } })
+ok('同名（不分大小写）被拒 409', dup.status === 409, dup.data.error)
+const shortPw = await api('/auth/register', { method: 'POST', body: { username: 'x', password: '12345' } })
+ok('用户名或密码太短被拒', shortPw.status === 400, shortPw.data.error)
+const back = await api('/auth/signin', { method: 'POST', body: { username: uname, password: 'pw-123456' } })
+ok('用注册的账号再登一次拿到 token', back.status === 200 && !!back.data.token)
+const wrong = await api('/auth/signin', { method: 'POST', body: { username: uname, password: 'wrong-pw' } })
+ok('密码错被拒 401', wrong.status === 401, wrong.data.error)
+const ghost = await api('/auth/signin', { method: 'POST', body: { username: 'no-such-user', password: 'pw-123456' } })
+ok('账号不存在与密码错同一句话（不泄露）', ghost.status === 401 && ghost.data.error === wrong.data.error)
 const noAuth = await api('/projects')
 ok('无 token 401', noAuth.status === 401)
 
@@ -83,9 +89,8 @@ ok('带正确 baseRev 能写入', b3.status === 200 && b3.data.rev > b1.data.rev
 console.log('7) 成员：邀请 reader → 能拉不能写')
 const inv = await api(`/projects/${gid}/invite`, { method: 'POST', token: t1, body: { role: 'reader' } })
 ok('生成邀请码', inv.status === 200 && inv.data.code.length === 8, inv.data.code)
-const email2 = `r${Date.now()}@test.local`
-const c2 = await api('/auth/code', { method: 'POST', body: { email: email2 } })
-const v2 = await api('/auth/verify', { method: 'POST', body: { email: email2, code: c2.data.code } })
+const uname2 = uname + 'b'
+const v2 = await api('/auth/register', { method: 'POST', body: { username: uname2, password: 'pw-123456' } })
 const t2 = v2.data.token
 const join = await api('/projects/join', { method: 'POST', token: t2, body: { code: inv.data.code } })
 ok('用码加入项目', join.status === 200 && join.data.role === 'reader')
@@ -122,6 +127,7 @@ ok('无打点的旧抄本顶不掉有打点的值', rowN.payload.title === '第2
 
 console.log(`\n结果：${pass} 通过 / ${fail} 失败`)
 process.exit(fail === 0 ? 0 : 1)
+
 
 
 

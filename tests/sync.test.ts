@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { db } from '../src/db/db'
 import { installOutboxHooks } from '../src/lib/outbox'
-import { acceptInvite, clearSettings, createInvite, linkProject, pullProject, pushProject, writeSettings } from '../src/lib/sync'
+import { acceptInvite, clearSettings, createInvite, linkProject, pullProject, pushProject, readSettings, register, restoreAll, signin, writeSettings } from '../src/lib/sync'
 import { makeChapter, makeProject } from './support'
 
 /** 内存版服务端：只实现被适配器用到的那几条语义（rev 递增、按 gid 存 payload、墓碑） */
@@ -44,6 +44,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
       server.rows.set(key, {
         tbl: op.tbl,
         gid: op.gid,
+        projectGid: body.projectGid,
         payload: op.op === 'delete' ? {} : { ...(op.payload ?? {}) },
         rev: server.rev,
         deleted_at: op.op === 'delete' ? new Date().toISOString() : null,
@@ -51,6 +52,14 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
       void prev
     }
     return json({ rev: last, applied: body.ops.map((o: { opId: string }) => o.opId), merges: [] })
+  }
+  if ((path === '/auth/register' || path === '/auth/signin') && init?.method === 'POST') {
+    if (!body.username || !body.password) return json({ error: '要填用户名和密码' }, 400)
+    return json({ token: 'tok-1', user: { id: 'u-1', username: body.username } }, path.endsWith('register') ? 201 : 200)
+  }
+  if (path === '/projects' && (init?.method ?? 'GET') === 'GET') {
+    const projects = [...server.projects.entries()].map(([gid, title]) => ({ gid, title, rev: server.rev, role: 'owner' }))
+    return json({ projects })
   }
   if (path === '/projects/join') {
     if (body.code !== 'JOINME') return json({ error: '邀请码不存在' }, 400)
@@ -61,7 +70,12 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   }
   if (path === '/sync/pull') {
     const since = Number(url.searchParams.get('since') ?? 0)
-    const rows = [...server.rows.values()].filter((r) => r.rev > since).sort((a, b) => a.rev - b.rev)
+    const want = url.searchParams.get('projectGid') ?? ''
+    const rows = [...server.rows.values()]
+      // 真实服务端按项目过滤；这里对「带 projectGid 的行」照做，手工塞的行不带就照旧全给
+      .filter((r) => !r.projectGid || r.projectGid === want)
+      .filter((r) => r.rev > since)
+      .sort((a, b) => a.rev - b.rev)
     return json({ rev: server.rev, rows })
   }
   return json({ error: 'not found' }, 404)
@@ -213,3 +227,39 @@ test('用邀请码加入：把别人的书拉成本地一本，不覆盖现有�
   assert.equal(await db.projects.count(), before + 1, '只多一本，不许动原有项目')
   assert.equal(await db.outbox.count(), 0, '加入时建的占位行不能入队（否则会把空壳推上去）')
 })
+
+test('注册/登录：路径对、token 落地、用户名记住', async () => {
+  clearSettings()
+  const r = await register('http://sync.test', 'penname', 'pw-123456')
+  assert.equal(r.username, 'penname')
+  assert.equal(readSettings()?.token, 'tok-1')
+  assert.ok(server.calls.includes('POST /auth/register'), '注册要走 /auth/register')
+  const r2 = await signin('http://sync.test', 'penname', 'pw-123456')
+  assert.equal(r2.username, 'penname')
+  assert.ok(server.calls.includes('POST /auth/signin'), '登录要走 /auth/signin')
+})
+
+test('登录后把账号里的书全搬回本机：云端多的那本要落地', async () => {
+  const orphanGid = '99999999-8888-7777-6666-555555555555'
+  server.projects.set(orphanGid, '只在云端的书')
+  server.rev += 1
+  server.rows.set(`projects\u0000${orphanGid}`, {
+    tbl: 'projects',
+    gid: orphanGid,
+    projectGid: orphanGid,
+    payload: { title: '只在云端的书', pitch: '云端写的卖点', gid: orphanGid, updatedAt: 500 },
+    rev: server.rev,
+    deleted_at: null,
+  })
+  const before = await db.projects.count()
+  const r = await restoreAll()
+  assert.ok(r.total >= 3, `云端至少 3 本，实际 ${r.total}`)
+  assert.equal(r.created, 1, '只该新建那一本没落地过的')
+  assert.equal(await db.projects.count(), before + 1, '本机只多一本')
+  const p = await db.projects.where('gid').equals(orphanGid).first()
+  assert.equal(p?.title, '只在云端的书')
+  assert.equal(p?.pitch, '云端写的卖点', '内容要以云端为准，不能是空壳')
+  assert.equal(await db.outbox.count(), 0, '搬回来不许入队')
+})
+
+
