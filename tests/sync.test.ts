@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { db } from '../src/db/db'
 import { installOutboxHooks } from '../src/lib/outbox'
-import { clearSettings, linkProject, pullProject, pushProject, writeSettings } from '../src/lib/sync'
+import { acceptInvite, clearSettings, createInvite, linkProject, pullProject, pushProject, writeSettings } from '../src/lib/sync'
 import { makeChapter, makeProject } from './support'
 
 /** 内存版服务端：只实现被适配器用到的那几条语义（rev 递增、按 gid 存 payload、墓碑） */
@@ -14,6 +14,9 @@ const server = {
   applied: new Set<string>(),
   calls: [] as string[],
 }
+
+/** 「别人的书」的 gid：加入协作那条用例里的目标 */
+const JOIN_GID = '11111111-2222-3333-4444-555555555555'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
@@ -48,6 +51,13 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
       void prev
     }
     return json({ rev: last, applied: body.ops.map((o: { opId: string }) => o.opId), merges: [] })
+  }
+  if (path === '/projects/join') {
+    if (body.code !== 'JOINME') return json({ error: '邀请码不存在' }, 400)
+    return json({ projectGid: JOIN_GID, role: 'editor' })
+  }
+  if (/^\/projects\/[^/]+\/invite$/.test(path)) {
+    return json({ code: 'ABCD1234', role: body.role, expiresInDays: 7 })
   }
   if (path === '/sync/pull') {
     const since = Number(url.searchParams.get('since') ?? 0)
@@ -160,5 +170,46 @@ test('没登录时给一句人话，不是崩溃', async () => {
   writeSettings({ baseUrl: 'http://sync.test', token: 'tok-1' })
 })
 
+test('生成邀请码：走 /projects/:gid/invite，回显 7 天有效', async () => {
+  const p = (await db.projects.toCollection().first())!
+  const r = await createInvite(p.gid!, 'editor')
+  assert.equal(r.code, 'ABCD1234')
+  assert.equal(r.expiresInDays, 7)
+  assert.ok(server.calls.some((c) => c === `POST /projects/${p.gid}/invite`))
+})
 
-
+test('用邀请码加入：把别人的书拉成本地一本，不覆盖现有项目，也不入队', async () => {
+  server.projects.set(JOIN_GID, '别人的书')
+  server.rev += 1
+  server.rows.set(`projects\u0000${JOIN_GID}`, {
+    tbl: 'projects',
+    gid: JOIN_GID,
+    payload: {
+      title: '别人的书',
+      genreGroup: '男频',
+      subGenres: ['都市'],
+      tags: ['协作'],
+      pitch: '别人写的卖点',
+      channel: '男频免费',
+      targetWords: 1000000,
+      chapterWords: 3000,
+      dailyWords: 6000,
+      stockWords: 12,
+      startDate: '2026-01-01',
+      gid: JOIN_GID,
+      updatedAt: 999,
+    },
+    rev: server.rev,
+    deleted_at: null,
+  })
+  const before = await db.projects.count()
+  const r = await acceptInvite(' joinme ')
+  assert.equal(r.created, true, '本地没有这本书 → 要新建')
+  assert.equal(r.title, '别人的书')
+  assert.equal(r.role, 'editor')
+  const p = await db.projects.get(r.projectId)
+  assert.equal(p!.gid, JOIN_GID)
+  assert.equal(p!.pitch, '别人写的卖点', '云端那份 payload 必须落到本地，不能留空壳')
+  assert.equal(await db.projects.count(), before + 1, '只多一本，不许动原有项目')
+  assert.equal(await db.outbox.count(), 0, '加入时建的占位行不能入队（否则会把空壳推上去）')
+})
