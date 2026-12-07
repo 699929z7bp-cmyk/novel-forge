@@ -240,6 +240,15 @@ export function SyncPage() {
         </div>
       )}
 
+      {signed && (projects ?? []).length === 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/30 bg-brand/5 px-4 py-3 text-[12px] text-ink">
+          <span>这台电脑上还没有书。这个账号云端的书可以一次搬过来，搬完就能接着写。</span>
+          <Btn variant="primary" onClick={pullMine} disabled={busy !== ''}>
+            {busy === 'sync' ? '搬回来…' : '把账号里的书搬回本机'}
+          </Btn>
+        </div>
+      )}
+
       <Section title="账号" desc="只用用户名和密码，不填邮箱。注册一个账号，在任何一台电脑上用它登录，看到的是同一份数据。">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="服务器地址" hint="自建服务端，例如 https://sync.example.com">
@@ -253,7 +262,7 @@ export function SyncPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               type="password"
-              placeholder="••••••"
+              placeholder="输入密码"
               autoComplete="current-password"
             />
           </Field>
@@ -402,6 +411,8 @@ export function SyncPage() {
     </div>
   )
 }
+
+
 
 
 
