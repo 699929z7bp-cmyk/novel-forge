@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { toast } from '../lib/toast'
 import { db, now } from '../db/db'
 import { RequireProject } from '../components/RequireProject'
-import { PageSkeleton, Badge, Btn, EmptyHint, Field, Input, PageHeader, Section, Textarea } from '../components/ui'
+import { PageSkeleton, Badge, Btn, EmptyHint, Field, Input, PageHeader, Section, Textarea, TableBox, THead, Th } from '../components/ui'
 import { NextStepBar } from '../components/NextStepBar'
 import { useDraft } from '../hooks/useDraft'
 import { useApp } from '../store/app'
@@ -28,7 +28,6 @@ type TabKey = (typeof TABS)[number]['key']
 
 const cell =
   'w-full rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[11px] outline-none transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-line focus:border-brand focus:bg-surface'
-const th = 'whitespace-nowrap px-2 py-2 text-left text-[10px] font-medium text-ink-soft'
 
 const fmt = (n: number) => n.toLocaleString('zh-CN')
 
@@ -404,16 +403,15 @@ function OpsInner() {
           </Section>
 
           <Section title="不同日更档位的完本日期" desc="用来选一个能长期维持的档位。档位不是越高越好，撑不住就是断更。">
-            <div className="overflow-x-auto thin-scroll">
-              <table className="w-full min-w-[520px] border-collapse">
-                <thead className="border-b border-line bg-paper/70">
+            <TableBox minWidth={520}>
+                <THead>
                   <tr>
-                    <th className={th}>日更</th>
-                    <th className={th}>每周产出</th>
-                    <th className={th}>预计完本</th>
-                    <th className={th}>对比当前</th>
+                    <Th>日更</Th>
+                    <Th>每周产出</Th>
+                    <Th>预计完本</Th>
+                    <Th>对比当前</Th>
                   </tr>
-                </thead>
+                </THead>
                 <tbody>
                   {plans.map((p) => {
                     const current = p.daily === proj.dailyWords
@@ -445,8 +443,7 @@ function OpsInner() {
                     )
                   })}
                 </tbody>
-              </table>
-            </div>
+            </TableBox>
           </Section>
         </div>
       )}
@@ -543,18 +540,17 @@ function OpsInner() {
             {retentions.length === 0 ? (
               <EmptyHint>还没有追读数据。开书前 10 章的追读最能说明问题，别等到 50 章再补。</EmptyHint>
             ) : (
-              <div className="overflow-x-auto thin-scroll">
-                <table className="w-full min-w-[600px] border-collapse">
-                  <thead className="border-b border-line bg-paper/70">
+              <TableBox minWidth={600}>
+                  <THead>
                     <tr>
-                      <th className={`${th} w-16`}>章号</th>
-                      <th className={`${th} w-24`}>24h 追读</th>
-                      <th className={`${th} w-20`}>环比</th>
-                      <th className={`${th} w-16`}>占首章</th>
-                      <th className={th}>备注</th>
-                      <th className={`${th} w-6`}></th>
+                      <Th className="w-16">章号</Th>
+                      <Th className="w-24">24h 追读</Th>
+                      <Th className="w-20">环比</Th>
+                      <Th className="w-16">占首章</Th>
+                      <Th>备注</Th>
+                      <Th className="w-6"></Th>
                     </tr>
-                  </thead>
+                  </THead>
                   <tbody>
                     {[...retentions]
                       .sort((a, b) => a.chapterNo - b.chapterNo)
@@ -621,8 +617,7 @@ function OpsInner() {
                         )
                       })}
                   </tbody>
-                </table>
-              </div>
+              </TableBox>
             )}
           </Section>
         </div>
@@ -728,19 +723,18 @@ function OpsInner() {
             {dailyRows.length === 0 ? (
               <EmptyHint>还没有台账。开书第一周就开始记，否则断更那天你算不出自己掉了多少。</EmptyHint>
             ) : (
-              <div className="overflow-x-auto thin-scroll">
-                <table className="w-full min-w-[640px] border-collapse">
-                  <thead className="border-b border-line bg-paper/70">
+              <TableBox minWidth={640}>
+                  <THead>
                     <tr>
-                      <th className={`${th} w-28`}>日期</th>
-                      <th className={`${th} w-20`}>字数</th>
-                      <th className={`${th} w-20`}>追读</th>
-                      <th className={`${th} w-20`}>新增收藏</th>
-                      <th className={`${th} w-20`}>收入（元）</th>
-                      <th className={`${th} w-20`}>vs 计划</th>
-                      <th className={`${th} w-6`}></th>
+                      <Th className="w-28">日期</Th>
+                      <Th className="w-20">字数</Th>
+                      <Th className="w-20">追读</Th>
+                      <Th className="w-20">新增收藏</Th>
+                      <Th className="w-20">收入（元）</Th>
+                      <Th className="w-20">vs 计划</Th>
+                      <Th className="w-6"></Th>
                     </tr>
-                  </thead>
+                  </THead>
                   <tbody>
                     {[...dailyRows]
                       .sort((a, b) => b.date.localeCompare(a.date))
@@ -817,8 +811,7 @@ function OpsInner() {
                       <td />
                     </tr>
                   </tfoot>
-                </table>
-              </div>
+              </TableBox>
             )}
           </Section>
 

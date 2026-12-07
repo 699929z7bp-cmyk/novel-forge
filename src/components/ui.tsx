@@ -4,7 +4,9 @@ import type {
   InputHTMLAttributes,
   ReactNode,
   SelectHTMLAttributes,
+  TdHTMLAttributes,
   TextareaHTMLAttributes,
+  ThHTMLAttributes,
 } from 'react'
 
 const cls = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(' ')
@@ -78,21 +80,32 @@ export function Field({
   required,
   children,
   className,
+  error,
+  ok,
 }: {
   label: string
   hint?: ReactNode
   required?: boolean
   children: ReactNode
   className?: string
+  /** 有错才传：输入框转红边，提示位换成这条错误，hint 暂时让位 */
+  error?: ReactNode
+  /** 填对了给一个极小对勾，不占位、不喊话 */
+  ok?: boolean
 }) {
   return (
-    <label className={cls('block', className)}>
+    <label className={cls('block', className, error ? 'is-invalid' : undefined)}>
       <span className="mb-1.5 flex items-baseline gap-1 text-small font-medium tracking-[0.02em] text-ink-soft">
         {label}
         {required && <span className="text-red-500">*</span>}
+        {ok && !error && <span className="ml-auto text-micro font-normal text-brand">✓</span>}
       </span>
       {children}
-      {hint && <span className="mt-1 block text-micro leading-relaxed text-ink-soft/85">{hint}</span>}
+      {error ? (
+        <span className="mt-1 block text-micro leading-relaxed text-red-600">{error}</span>
+      ) : hint ? (
+        <span className="mt-1 block text-micro leading-relaxed text-ink-soft/85">{hint}</span>
+      ) : null}
     </label>
   )
 }
@@ -597,4 +610,88 @@ export function Chip({ children, className }: { children: ReactNode; className?:
 /** 压印分隔线：中间实、两头淡，可以把一句小标嵌在中间 */
 export function Divider({ children }: { children?: ReactNode }) {
   return <div className="carve my-1 select-none">{children}</div>
+}
+
+
+/* ---------- 表格 ----------
+   表格是最容易被各页写出三套的地方：壳的滚动、表头的线、行的悬停、
+   空态的位置，每换一页就重画一次。这四件收到这里，页面只管排内容。 */
+
+/** 表格壳：横向滚动与最小宽度都交给它 */
+export function TableBox({
+  children,
+  minWidth,
+  className,
+}: {
+  children: ReactNode
+  minWidth?: number
+  className?: string
+}) {
+  return (
+    <div className={cls('tbl overflow-x-auto thin-scroll', className)}>
+      <table className="w-full border-collapse" style={minWidth ? { minWidth } : undefined}>
+        {children}
+      </table>
+    </div>
+  )
+}
+
+/** 表头：粘住时不切断行（线画在单元格上），底色比纸面浅一档 */
+export function THead({ children, className }: { children: ReactNode; className?: string }) {
+  return <thead className={cls('head-sticky border-b border-line bg-paper/70', className)}>{children}</thead>
+}
+
+/** 表头单元：10.5px 小标 + 一点字距，读起来像栏目名而不是正文 */
+export function Th({
+  children,
+  className,
+  ...rest
+}: ThHTMLAttributes<HTMLTableCellElement>) {
+  return (
+    <th
+      {...rest}
+      className={cls(
+        'whitespace-nowrap px-2 py-2 text-left text-[10.5px] font-medium tracking-[0.04em] text-ink-soft',
+        className,
+      )}
+    >
+      {children}
+    </th>
+  )
+}
+
+/** 表体行：默认一条淡线，悬停整行提一档；active 用于「当前这一条」 */
+export function Tr({
+  children,
+  active,
+  className,
+}: {
+  children: ReactNode
+  active?: boolean
+  className?: string
+}) {
+  return (
+    <tr
+      className={cls(
+        'hover-row border-b border-line/50 transition-colors',
+        active && 'bg-brand/5',
+        className,
+      )}
+    >
+      {children}
+    </tr>
+  )
+}
+
+/** 表体单元：正文档字号，数字走全站等宽 */
+export function Td({
+  children,
+  className,
+  ...rest
+}: TdHTMLAttributes<HTMLTableCellElement>) {
+  return (
+    <td {...rest} className={cls('px-2 py-2 text-small text-ink', className)}>
+      {children}
+    </td>
+  )
 }
