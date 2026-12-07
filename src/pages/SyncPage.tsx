@@ -176,14 +176,19 @@ export function SyncPage() {
     run('sync', async () => {
       if (target == null) return
       const p = await pullProject(target)
-      setMsg({ tone: 'ok', text: `拉下 ${p.applied} 条${p.removed ? `，删除 ${p.removed} 条` : ''}` })
+      setMsg({
+        tone: 'ok',
+        text: `拉下 ${p.applied} 条${p.removed ? `，删除 ${p.removed} 条` : ''}${p.pages > 1 ? `（分了 ${p.pages} 页）` : ''}${
+          p.truncated ? '，还剩一些没拉完，再点一次' : ''
+        }`,
+      })
     })
 
   const pushNow = () =>
     run('sync', async () => {
       if (target == null) return
       const p = await pushProject(target)
-      setResult({ push: p, pull: { applied: 0, removed: 0, rev: p.rev } })
+      setResult({ push: p, pull: { applied: 0, removed: 0, rev: p.rev, pages: 0, truncated: false } })
       setMsg({ tone: 'ok', text: p.pushed ? `推了 ${p.pushed} 条` : '本机没有待推的改动' })
     })
 
@@ -411,6 +416,7 @@ export function SyncPage() {
     </div>
   )
 }
+
 
 
 
