@@ -13,6 +13,7 @@ import {
   pushProject,
   readSettings,
   lastUsername,
+  defaultBaseUrl,
   register,
   restoreAll,
   signin,
@@ -68,7 +69,7 @@ export function SyncPage() {
   const setCurrentProject = useApp((s) => s.setCurrentProject)
   const projects = useLiveQuery(() => projectsByRecent(), [])
 
-  const [baseUrl, setBaseUrl] = useState(() => readSettings()?.baseUrl ?? '')
+  const [baseUrl, setBaseUrl] = useState(() => readSettings()?.baseUrl ?? defaultBaseUrl())
   const [username, setUsername] = useState(() => lastUsername())
   const [password, setPassword] = useState('')
   const [signed, setSigned] = useState(() => !!readSettings())
@@ -416,6 +417,7 @@ export function SyncPage() {
     </div>
   )
 }
+
 
 
 

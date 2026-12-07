@@ -12,6 +12,17 @@ import { ackOutbox, flushOutbox, pauseOutbox } from './outbox'
 import type { ID, OutboxRow, Project, SyncMetaRow } from '../db/types'
 
 const URL_KEY = 'nf:sync-url'
+
+/**
+ * 从自己的服务器打开时，服务器地址就是当前域名（同源）；
+ * 开发/预览端口下留空，让人自己填，免得把 4173 当成 API 地址。
+ */
+export function defaultBaseUrl(): string {
+  if (typeof window === 'undefined') return ''
+  const { origin, port } = window.location
+  if (!origin || origin === 'null' || port === '5173' || port === '4173') return ''
+  return origin.replace(/\/+$/, '')
+}
 const TOKEN_KEY = 'nf:sync-token'
 const DEVICE_KEY = 'nf:device-id'
 
@@ -510,6 +521,7 @@ export async function restoreAll(): Promise<RestoreResult> {
   }
   return { total: list.length, created, applied }
 }
+
 
 
 
