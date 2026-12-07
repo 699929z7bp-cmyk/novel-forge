@@ -96,6 +96,14 @@ ok('reader 被拒 403', pushR.status === 403, pushR.data.error)
 const outsider = await api(`/sync/pull?projectGid=${gid}&since=0`)
 ok('未登录拉取 401', outsider.status === 401)
 
+console.log('7b) 客户端自带上来的项目 gid：第一次能建，第二次 409')
+const ownGid = '11111111-2222-4333-8444-555555555555'
+const mk1 = await api('/projects', { method: 'POST', token: t1, body: { title: '离线先写的书', gid: ownGid } })
+ok('带着 gid 建成功', mk1.status === 200 && mk1.data.gid === ownGid, `gid=${mk1.data.gid}`)
+const mk2 = await api('/projects', { method: 'POST', token: t1, body: { title: '抢同名', gid: ownGid } })
+ok('同一 gid 再建被 409 挡住', mk2.status === 409, `status=${mk2.status}`)
+const mk3 = await api('/projects', { method: 'POST', token: t1, body: { title: '乱写的 gid', gid: 'not-a-uuid' } })
+ok('非法 gid 不采用，服务端自己生成', mk3.status === 200 && mk3.data.gid !== 'not-a-uuid', mk3.data.gid)
 console.log('8) 分区级合并：两台设备各改一块，两块都留下')
 const chGid2 = '00000000-0000-4000-8000-00000000ab01'
 const pA = await api('/sync/push', { method: 'POST', token: t1, body: { projectGid: gid, ops: [{ opId: 'opm-a', tbl: 'chapters', gid: chGid2, op: 'upsert', payload: { title: '第2章 改名', goal: '原细纲', __at: { title: 1000, goal: 1000 } } }] } })
@@ -114,6 +122,8 @@ ok('无打点的旧抄本顶不掉有打点的值', rowN.payload.title === '第2
 
 console.log(`\n结果：${pass} 通过 / ${fail} 失败`)
 process.exit(fail === 0 ? 0 : 1)
+
+
 
 
 

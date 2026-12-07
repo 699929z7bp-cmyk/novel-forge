@@ -73,6 +73,8 @@ export function mergePayload(
   const rat = sectionTimes(R)
   const keys = new Set<string>([...Object.keys(L), ...Object.keys(R)])
   keys.delete('__at')
+  // __updatedAt 是整行时间戳，不是分区，别当成一块去合
+  keys.delete('__updatedAt')
 
   const out: Obj = {}
   const at: Record<string, number> = {}
@@ -128,3 +130,4 @@ export function tombBlocks(tombs: Tomb[] | null | undefined, tbl: string, gid: s
 
 /** 服务端给新行生成 gid 用（客户端没带时兜底） */
 export const newGid = (): string => randomUUID()
+

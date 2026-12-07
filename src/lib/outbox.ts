@@ -57,13 +57,21 @@ export async function flushOutbox(): Promise<number> {
   if (!buf.size) return 0
   const batch = [...buf.values()]
   buf.clear()
-  await db.transaction('rw', db.outbox, async () => {
+  // projects 也在事务里：下面要按 gid 反查它的自增 id
+  await db.transaction('rw', db.outbox, db.projects, async () => {
     for (const p of batch) {
+      /* 项目自己这一行入库时自增 id 还没分配，钩子里只能记成 0；
+         按 gid 反查回来，否则「按项目查队列」永远查不到它，项目改动就卡死在本机 */
+      let projectId = p.projectId
+      if (p.tbl === 'projects' && !projectId) {
+        const proj = (await db.projects.where('gid').equals(p.gid).first()) as { id?: number } | undefined
+        projectId = proj?.id ?? 0
+      }
       const row = (await db.outbox.where('[tbl+gid]').equals([p.tbl, p.gid]).first()) as OutboxRow | undefined
       if (row?.id != null) {
-        await db.outbox.update(row.id, { op: p.op, at: p.at, projectId: p.projectId })
+        await db.outbox.update(row.id, { op: p.op, at: p.at, projectId })
       } else {
-        await db.outbox.add({ projectId: p.projectId, tbl: p.tbl, gid: p.gid, op: p.op, at: p.at, tries: 0 })
+        await db.outbox.add({ projectId, tbl: p.tbl, gid: p.gid, op: p.op, at: p.at, tries: 0 })
       }
     }
   })
@@ -109,4 +117,6 @@ export function installOutboxHooks(): void {
     })
   }
 }
+
+
 
