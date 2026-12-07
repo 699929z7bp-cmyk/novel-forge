@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomInt, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto'
 
 const SECRET = process.env.JWT_SECRET ?? 'dev-secret-change-me'
 const PEPPER = process.env.CODE_PEPPER ?? 'dev-pepper'
@@ -11,6 +11,25 @@ export function newCode(): string {
 
 export function hashCode(email: string, code: string): string {
   return createHash('sha256').update(`${PEPPER}:${email}:${code}`).digest('hex')
+}
+
+/**
+ * 密码哈希：scrypt + 每账号独立盐。
+ * 存成 `scrypt$<salt>$<key>`，换算法时按前缀认，不用改表。
+ */
+export function hashPassword(pw: string): string {
+  const salt = randomBytes(16).toString('hex')
+  const key = scryptSync(pw, `${PEPPER}:${salt}`, 64).toString('hex')
+  return `scrypt$${salt}$${key}`
+}
+
+export function verifyPassword(pw: string, stored: string): boolean {
+  const [alg, salt, key] = String(stored ?? '').split('$')
+  if (alg !== 'scrypt' || !salt || !key) return false
+  const got = scryptSync(pw, `${PEPPER}:${salt}`, 64)
+  const want = Buffer.from(key, 'hex')
+  if (want.length !== got.length) return false
+  return timingSafeEqual(got, want)
 }
 
 export function signToken(uid: string, ttlSec = 30 * 86400): string {
@@ -40,3 +59,4 @@ export function verifyToken(token: string): string | null {
     return null
   }
 }
+

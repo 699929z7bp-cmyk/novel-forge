@@ -12,8 +12,10 @@ import {
   pullProject,
   pushProject,
   readSettings,
-  requestCode,
-  signIn,
+  lastUsername,
+  register,
+  restoreAll,
+  signin,
   syncProject,
   type PullResult,
   type PushResult,
@@ -58,9 +60,8 @@ const SECTION_CN: Record<string, string> = {
 
 const cnSection = (k: string) => SECTION_CN[k] ?? k
 
-const EMAIL_KEY = 'nf:sync-email'
 
-type Busy = '' | 'code' | 'login' | 'link' | 'sync' | 'invite' | 'join'
+type Busy = '' | 'auth' | 'link' | 'sync' | 'invite' | 'join'
 
 export function SyncPage() {
   const currentProjectId = useApp((s) => s.currentProjectId)
@@ -68,16 +69,10 @@ export function SyncPage() {
   const projects = useLiveQuery(() => projectsByRecent(), [])
 
   const [baseUrl, setBaseUrl] = useState(() => readSettings()?.baseUrl ?? '')
-  const [email, setEmail] = useState(() => {
-    try {
-      return localStorage.getItem('nf:sync-email') ?? ''
-    } catch {
-      return ''
-    }
-  })
-  const [code, setCode] = useState('')
+  const [username, setUsername] = useState(() => lastUsername())
+  const [password, setPassword] = useState('')
   const [signed, setSigned] = useState(() => !!readSettings())
-  const [devCode, setDevCode] = useState<string | null>(null)
+  const [who, setWho] = useState(() => lastUsername())
   const [busy, setBusy] = useState<Busy>('')
   const [msg, setMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null)
   const [result, setResult] = useState<{ push: PushResult; pull: PullResult } | null>(null)
@@ -103,26 +98,52 @@ export function SyncPage() {
     }
   }
 
-  const sendCode = () =>
-    run('code', async () => {
-      const c = await requestCode(baseUrl, email)
-      setDevCode(c)
-      setMsg({ tone: 'ok', text: c ? `验证码已生成：${c}（服务端还没接 SMTP，直接回显）` : '验证码已发出，去邮箱收' })
-      if (c) setCode(c)
+  /** 登录/注册之后紧接着把账号里的书搬回本机 —— 换电脑时这一步就是「数据都回来了」 */
+  const bringBack = async (fallbackText: string) => {
+    try {
+      const r = await restoreAll()
+      if (r.total === 0) {
+        setMsg({ tone: 'ok', text: `${fallbackText}。这个账号云端还没有书，先在上面「登记到云端」。` })
+        return
+      }
+      setMsg({
+        tone: 'ok',
+        text: `${fallbackText}。账号里共 ${r.total} 本，这次新落到本机 ${r.created} 本、应用 ${r.applied} 条数据。`,
+      })
+    } catch (e) {
+      const text = e instanceof Error ? e.message : '拉取失败'
+      setMsg({ tone: 'err', text: `${fallbackText}，但把书拉回本机时出错：${text}` })
+    }
+  }
+
+  const doRegister = () =>
+    run('auth', async () => {
+      const r = await register(baseUrl, username, password)
+      setSigned(true)
+      setWho(r.username)
+      setPassword('')
+      await bringBack(`账号「${r.username}」建好了，已直接登录`)
     })
 
-  const login = () =>
-    run('login', async () => {
-      const s = await signIn(baseUrl, email, code)
+  const doSignin = () =>
+    run('auth', async () => {
+      const r = await signin(baseUrl, username, password)
       setSigned(true)
-      setDevCode(null)
-      try {
-        localStorage.setItem(EMAIL_KEY, email.trim())
-      } catch {
-        /* 存不住也没关系，下次手打 */
-      }
-      setMsg({ tone: 'ok', text: `已登录 ${email.trim()}（token 只存本次会话，关窗口要重登）` })
-      void s
+      setWho(r.username)
+      setPassword('')
+      await bringBack(`已登录「${r.username}」`)
+    })
+
+  const pullMine = () =>
+    run('sync', async () => {
+      const r = await restoreAll()
+      setMsg({
+        tone: 'ok',
+        text:
+          r.total === 0
+            ? '这个账号云端还没有书'
+            : `账号里共 ${r.total} 本，这次新落到本机 ${r.created} 本、应用 ${r.applied} 条数据`,
+      })
     })
 
   const logout = () => {
@@ -198,14 +219,14 @@ export function SyncPage() {
       })
     })
 
-  const canLogin = !!baseUrl.trim() && /.+@.+/.test(email) && code.trim().length > 0 && busy === ''
+  const canAuth = !!baseUrl.trim() && username.trim().length >= 2 && password.length >= 6 && busy === ''
 
   return (
     <div className="space-y-4">
       <PageHeader
         title="同步"
         desc="可选。登录后把这本书推到你自己的服务器，多台机器用同一账号就能对上；不登录时软件仍然只存本机，行为不变。"
-        actions={<Badge tone={signed ? 'brand' : 'muted'}>{signed ? '已登录' : '未登录'}</Badge>}
+        actions={<Badge tone={signed ? 'brand' : 'muted'}>{signed ? `已登录 · ${who}` : '未登录'}</Badge>}
       />
 
       {msg && (
@@ -219,23 +240,29 @@ export function SyncPage() {
         </div>
       )}
 
-      <Section title="账号" desc="邮箱验证码登录，不记密码。token 只放本次会话，关窗口要重登。">
+      <Section title="账号" desc="只用用户名和密码，不填邮箱。注册一个账号，在任何一台电脑上用它登录，看到的是同一份数据。">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="服务器地址" hint="自建服务端，例如 https://sync.example.com">
             <Input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://…" />
           </Field>
-          <Field label="邮箱" hint="只用来收验证码">
-            <Input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
+          <Field label="用户名" hint="2–20 位，字母、数字、下划线或汉字">
+            <Input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="penname" autoComplete="username" />
           </Field>
-          <Field label="验证码" hint={devCode ? `开发模式直接给了：${devCode}` : '10 分钟内有效'}>
-            <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="6 位" inputMode="numeric" />
+          <Field label="密码" hint="至少 6 位。忘了密码现在只能重开账号（找回功能未做）">
+            <Input
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              type="password"
+              placeholder="••••••"
+              autoComplete="current-password"
+            />
           </Field>
           <div className="flex items-end gap-2">
-            <Btn variant="outline" onClick={sendCode} disabled={!baseUrl.trim() || !/.+@.+/.test(email) || busy !== ''}>
-              {busy === 'code' ? '发送中…' : '发送验证码'}
+            <Btn variant="primary" onClick={doSignin} disabled={!canAuth}>
+              {busy === 'auth' ? '请稍等…' : '登录'}
             </Btn>
-            <Btn variant="primary" onClick={login} disabled={!canLogin}>
-              {busy === 'login' ? '登录中…' : '登录'}
+            <Btn variant="outline" onClick={doRegister} disabled={!canAuth}>
+              注册新账号
             </Btn>
             {signed && (
               <Btn variant="ghost" onClick={logout}>
@@ -246,7 +273,15 @@ export function SyncPage() {
         </div>
       </Section>
 
-      <Section title="同步这本书" desc="先登记（把这本书的 gid 占住），之后每次点同步就是「推自己的改动 + 拉别人的改动」。">
+      <Section
+        title="同步这本书"
+        desc="先登记（把这本书的 gid 占住），之后每次点同步就是「推自己的改动 + 拉别人的改动」。"
+        actions={
+          <Btn variant="ghost" onClick={pullMine} disabled={!signed || busy !== ''}>
+            {busy === 'sync' ? '拉取中…' : '拉回账号里全部的书'}
+          </Btn>
+        }
+      >
         <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto_auto]">
           <Field label="项目">
             <Select
@@ -288,7 +323,7 @@ export function SyncPage() {
 
       <Section
         title="一起写（可选）"
-        desc="不共享账号：对方用自己的邮箱登录，用邀请码进这本书。进来看得见全部内容，改的每一笔都按字段留时间戳。"
+        desc="不共享账号：对方用自己的用户名登录，用邀请码进这本书。进来看得见全部内容，改的每一笔都按字段留时间戳。"
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
@@ -367,6 +402,10 @@ export function SyncPage() {
     </div>
   )
 }
+
+
+
+
 
 
 

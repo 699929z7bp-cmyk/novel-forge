@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { backend, q } from './db.ts'
 import { mergePayload } from './merge.ts'
-import { hashCode, newCode, signToken, verifyToken } from './auth.ts'
+import { hashPassword, signToken, verifyPassword, verifyToken } from './auth.ts'
 
 type Vars = { Variables: { uid: string } }
 
@@ -32,46 +32,38 @@ app.get('/health', async (c) => {
   return c.json({ ok: true, backend: backend(), projects: r.n, ts: Date.now() })
 })
 
-/* ---------------- 账号：邮箱验证码 ---------------- */
-app.post('/auth/code', async (c) => {
-  const { email } = await c.req.json<{ email?: string }>()
-  const e = (email ?? '').trim().toLowerCase()
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return bad(c, '邮箱格式不对')
-  const code = newCode()
-  await q(
-    `insert into auth_codes(email, code_hash, expires_at, tries)
-     values ($1, $2, now() + interval '10 minutes', 0)
-     on conflict (email) do update
-       set code_hash = excluded.code_hash, expires_at = excluded.expires_at, tries = 0`,
-    [e, hashCode(e, code)],
+/* ---------------- 账号：用户名 + 密码（不收集邮箱，不需要 SMTP） ---------------- */
+const NAME_RE = /^[A-Za-z0-9_\u4e00-\u9fa5]{2,20}$/
+
+app.post('/auth/register', async (c) => {
+  const { username, password } = await c.req.json<{ username?: string; password?: string }>()
+  const u = (username ?? '').trim()
+  const pw = String(password ?? '')
+  if (!NAME_RE.test(u)) return bad(c, '用户名 2–20 位，只能是字母、数字、下划线或汉字')
+  if (pw.length < 6) return bad(c, '密码至少 6 位')
+  if (pw.length > 72) return bad(c, '密码最多 72 位')
+
+  const [taken] = await q('select id from users where lower(username) = lower($1)', [u])
+  if (taken) return c.json({ error: '这个用户名已经有人用了', code: 'taken' }, 409)
+  const [row] = await q<{ id: string }>(
+    'insert into users(username, password_hash) values ($1, $2) returning id',
+    [u, hashPassword(pw)],
   )
-  /* 生产：接 SMTP 发信；开发：ALLOW_DEV_CODE=1 时直接把码回给客户端 */
-  if (process.env.ALLOW_DEV_CODE === '1') return c.json({ ok: true, code })
-  console.log(`[mail] ${e} 的验证码 ${code}（SMTP 未接，先打日志）`)
-  return c.json({ ok: true })
+  return c.json({ token: signToken(row.id), user: { id: row.id, username: u } }, 201)
 })
 
-app.post('/auth/verify', async (c) => {
-  const { email, code } = await c.req.json<{ email?: string; code?: string }>()
-  const e = (email ?? '').trim().toLowerCase()
-  const [row] = await q<{ code_hash: string; expires_at: string; tries: number }>(
-    'select code_hash, expires_at, tries from auth_codes where email = $1',
-    [e],
+app.post('/auth/signin', async (c) => {
+  const { username, password } = await c.req.json<{ username?: string; password?: string }>()
+  const u = (username ?? '').trim()
+  const pw = String(password ?? '')
+  if (!u || !pw) return bad(c, '用户名和密码都要填')
+  const [row] = await q<{ id: string; username: string; password_hash: string }>(
+    'select id, username, password_hash from users where lower(username) = lower($1)',
+    [u],
   )
-  if (!row) return bad(c, '先要验证码')
-  if (new Date(row.expires_at).getTime() < Date.now()) return bad(c, '验证码过期，重新要一个')
-  if (row.tries >= 5) return c.json({ error: '试太多次了，重新要验证码' }, 429)
-  if (hashCode(e, (code ?? '').trim()) !== row.code_hash) {
-    await q('update auth_codes set tries = tries + 1 where email = $1', [e])
-    return bad(c, '验证码不对')
-  }
-  await q('delete from auth_codes where email = $1', [e])
-  const [u] = await q<{ id: string }>(
-    `insert into users(email) values ($1)
-     on conflict (email) do update set email = excluded.email returning id`,
-    [e],
-  )
-  return c.json({ token: signToken(u.id), user: { id: u.id, email: e } })
+  /* 账号不存在和密码错给同一句话：别让人拿这个接口试出谁注册过 */
+  if (!row || !verifyPassword(pw, row.password_hash)) return bad(c, '用户名或密码不对', 401)
+  return c.json({ token: signToken(row.id), user: { id: row.id, username: row.username } })
 })
 
 /* ---------------- 鉴权 ---------------- */
@@ -282,6 +274,7 @@ app.get('/sync/body', auth, async (c) => {
   )
   return c.json(row ? { rev: Number(row.rev), content: row.content } : { rev: 0, content: '' })
 })
+
 
 
 

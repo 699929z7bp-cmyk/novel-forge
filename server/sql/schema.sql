@@ -1,16 +1,13 @@
 /* 小说工坊服务端 schema。通用实体表，加表不改 DDL。 */
+/* 账号：只用用户名 + 密码，不收集邮箱（也就不需要 SMTP） */
 create table if not exists users (
   id uuid primary key default gen_random_uuid(),
-  email text unique not null,
+  username text unique not null,
+  password_hash text not null,
   created_at timestamptz not null default now()
 );
-
-create table if not exists auth_codes (
-  email text primary key,
-  code_hash text not null,
-  expires_at timestamptz not null,
-  tries int not null default 0
-);
+/* 用户名不区分大小写地唯一：Alice 和 alice 算一个人 */
+create unique index if not exists users_username_lower on users (lower(username));
 
 create table if not exists projects (
   gid uuid primary key default gen_random_uuid(),
@@ -81,4 +78,6 @@ create table if not exists applied_ops (
   at timestamptz not null default now(),
   primary key (op_id, project_gid)
 );
+
+
 

@@ -259,33 +259,56 @@ export async function syncProject(projectId: ID): Promise<{ push: PushResult; pu
   return { push, pull }
 }
 
-/** 发验证码。服务端开了 ALLOW_DEV_CODE 时会把码直接回给界面（还没接 SMTP） */
-export async function requestCode(baseUrl: string, email: string): Promise<string | null> {
-  const base = baseUrl.trim().replace(/\/+$/, '')
-  const res = await fetch(base + '/auth/code', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: email.trim() }),
-  })
-  const data = (await res.json().catch(() => ({}))) as { code?: string; error?: string }
-  if (!res.ok) throw new HttpError(res.status, data.error ?? '验证码没发出去')
-  return data.code ?? null
+/* ---------------- 账号：用户名 + 密码 ---------------- */
+
+const USER_KEY = 'nf:sync-user'
+
+/** 上次登录用的用户名，下次打开直接填好 */
+export function lastUsername(): string {
+  try {
+    return localStorage.getItem(USER_KEY) ?? ''
+  } catch {
+    return ''
+  }
 }
 
-/** 换 token。成功后写进本次会话，返回可用设置 */
-export async function signIn(baseUrl: string, email: string, code: string): Promise<SyncSettings> {
+async function authPost(
+  baseUrl: string,
+  path: '/auth/register' | '/auth/signin',
+  username: string,
+  password: string,
+): Promise<{ username: string } & SyncSettings> {
   const base = baseUrl.trim().replace(/\/+$/, '')
-  const res = await fetch(base + '/auth/verify', {
+  if (!base) throw new HttpError(0, '先填服务器地址')
+  const res = await fetch(base + path, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: email.trim(), code: code.trim() }),
+    body: JSON.stringify({ username: username.trim(), password }),
   })
-  const data = (await res.json().catch(() => ({}))) as { token?: string; error?: string }
+  const data = (await res.json().catch(() => ({}))) as {
+    token?: string
+    user?: { username?: string }
+    error?: string
+  }
   if (!res.ok || !data.token) throw new HttpError(res.status, data.error ?? '登录失败')
   const s = { baseUrl: base, token: data.token }
   writeSettings(s)
-  return s
+  const name = data.user?.username ?? username.trim()
+  try {
+    localStorage.setItem(USER_KEY, name)
+  } catch {
+    /* 存不住就下次手打 */
+  }
+  return { ...s, username: name }
 }
+
+/** 注册：成功即登录，不用再登一次 */
+export const register = (baseUrl: string, username: string, password: string) =>
+  authPost(baseUrl, '/auth/register', username, password)
+
+/** 登录：用的是注册时的用户名和密码 */
+export const signin = (baseUrl: string, username: string, password: string) =>
+  authPost(baseUrl, '/auth/signin', username, password)
 
 /* ---------------- 协作：邀请 / 加入 ---------------- */
 
@@ -324,36 +347,34 @@ export interface JoinResult {
   created: boolean
 }
 
-export async function acceptInvite(code: string): Promise<JoinResult> {
+/**
+ * 把云端的一本书落地到本机：没有就按云端那份 payload 建一本，再把这本的行全部应用一遍。
+ * 建行期间暂停记账，updatedAt 放到最早 —— 保证随后拉下来的「真身」一定赢占位行。
+ */
+async function adopt(gid: string): Promise<{ projectId: ID; created: boolean; applied: number; title: string }> {
   const s = mustSettings()
-  const r = await api<{ projectGid: string; role: string }>(
-    '/projects/join',
-    { method: 'POST', body: { code: code.trim().toUpperCase() } },
-    s,
-  )
   const res = await api<{ rev: number; rows: RawRow[] }>(
-    `/sync/pull?projectGid=${encodeURIComponent(r.projectGid)}&since=0&limit=500`,
+    `/sync/pull?projectGid=${encodeURIComponent(gid)}&since=0&limit=500`,
     {},
     s,
   )
   // 按 gid 认书，不靠「第一行」：pull 的返回里可能有别的项目（服务端已按项目过滤，这里再守一道）
-  const projectRow = res.rows.find((x) => x.tbl === 'projects' && x.gid === r.projectGid && !x.deleted_at)
+  const projectRow = res.rows.find((x) => x.tbl === 'projects' && x.gid === gid && !x.deleted_at)
   const payload = { ...(projectRow?.payload ?? {}) }
   delete payload.__updatedAt
   delete payload.__at
-  const title = String(payload.title ?? '').trim() || '协作项目'
+  const title = String(payload.title ?? '').trim() || '云端项目'
 
-  let local = await db.projects.where('gid').equals(r.projectGid).first()
+  let local = await db.projects.where('gid').equals(gid).first()
   const created = !local
   if (!local) {
-    /* 占位行的 updatedAt 放到很早，保证随后拉下来的云端版本一定赢它 */
     const resume = pauseOutbox()
     try {
       const id = (await db.projects.add({
         ...blankProject,
         ...payload,
         title,
-        gid: r.projectGid,
+        gid,
         createdAt: Number(payload.createdAt ?? Date.now()),
         updatedAt: Number(payload.updatedAt ?? 1) || 1,
       } as Project)) as number
@@ -365,7 +386,65 @@ export async function acceptInvite(code: string): Promise<JoinResult> {
   const projectId = local!.id!
   const { applied } = await applyRows(res.rows)
   await patchMeta(projectId, { lastRev: res.rev, lastPullAt: Date.now() })
-  return { projectId, title, role: r.role, applied, created }
+  return { projectId, created, applied, title }
 }
+
+export async function acceptInvite(code: string): Promise<JoinResult> {
+  const s = mustSettings()
+  const r = await api<{ projectGid: string; role: string }>(
+    '/projects/join',
+    { method: 'POST', body: { code: code.trim().toUpperCase() } },
+    s,
+  )
+  const a = await adopt(r.projectGid)
+  return { projectId: a.projectId, title: a.title, role: r.role, applied: a.applied, created: a.created }
+}
+
+export interface RemoteProject {
+  gid: string
+  title: string
+  rev: number
+  role: string
+}
+
+/** 我这个账号在云端有哪些书 */
+export async function listRemoteProjects(): Promise<RemoteProject[]> {
+  const s = mustSettings()
+  const r = await api<{ projects: RemoteProject[] }>('/projects', {}, s)
+  return r.projects ?? []
+}
+
+export interface RestoreResult {
+  /** 云端一共几本 */
+  total: number
+  /** 这次新落地到本机的本数 */
+  created: number
+  /** 一共应用了多少行 */
+  applied: number
+}
+
+/**
+ * 登录之后的「把账号里的书搬回这台电脑」：
+ * 本地没有的整本落地，本地已有的只拉增量。
+ */
+export async function restoreAll(): Promise<RestoreResult> {
+  const list = await listRemoteProjects()
+  let created = 0
+  let applied = 0
+  for (const p of list) {
+    const local = await db.projects.where('gid').equals(p.gid).first()
+    if (local?.id != null) {
+      const r = await pullProject(local.id)
+      applied += r.applied
+      continue
+    }
+    const a = await adopt(p.gid)
+    if (a.created) created += 1
+    applied += a.applied
+  }
+  return { total: list.length, created, applied }
+}
+
+
 
 
