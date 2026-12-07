@@ -13,12 +13,17 @@ export function ScrollFade({
   children,
   className,
   hint,
+  onScroll,
 }: {
   children: ReactNode
   className?: string
   hint?: string
+  /** 容器自己在滚的时候回调，细纲表要靠它拿 scrollTop 做窗口化 */
+  onScroll?: (el: HTMLDivElement) => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const onScrollRef = useRef(onScroll)
+  onScrollRef.current = onScroll
   const [more, setMore] = useState(false)
   const [scrolled, setScrolled] = useState(false)
 
@@ -31,6 +36,7 @@ export function ScrollFade({
       // 已经横滑过就说明用户知道右边有列了，小提示到此为止——它一直浮在右下角，
       // 表很长时会压住最后一行的内容。
       setScrolled(el.scrollLeft > 2)
+      onScrollRef.current?.(el)
     }
     read()
     el.addEventListener('scroll', read, { passive: true })

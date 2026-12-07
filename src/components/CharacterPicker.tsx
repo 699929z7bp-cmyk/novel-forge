@@ -43,12 +43,17 @@ export function CharacterPicker({
           {selected.length === 0 ? (
             <span>+ 选人物</span>
           ) : (
-            <span className="flex flex-wrap gap-1">
-              {selected.map((c) => (
-                <span key={c.id} className="rounded-md bg-paper-deep px-1 text-[10px] text-ink-soft">
+            <span className="flex flex-nowrap items-center gap-1 overflow-hidden">
+              {selected.slice(0, 2).map((c) => (
+                <span key={c.id} className="whitespace-nowrap rounded-md bg-paper-deep px-1 text-[10px] text-ink-soft">
                   {c.name}
                 </span>
               ))}
+              {selected.length > 2 && (
+                <span className="shrink-0 rounded-md bg-paper-deep px-1 text-[10px] text-ink-soft">
+                  +{selected.length - 2}
+                </span>
+              )}
             </span>
           )}
         </button>
