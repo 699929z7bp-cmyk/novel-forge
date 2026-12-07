@@ -3,6 +3,7 @@ import type { KeyboardEvent as GridKey } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
+import { chaptersOf, projectById } from '../db/queries'
 import type { ChapterRow, SnapshotRow } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
 import { PageSkeleton, Badge, Btn, EmptyHint } from '../components/ui'
@@ -1217,10 +1218,10 @@ function ManuscriptInner() {
   const [q, setQ] = useState('')
 
   const chapters = useLiveQuery(
-    () => db.chapters.where('projectId').equals(projectId).toArray(),
+    () => chaptersOf(projectId),
     [projectId],
   )
-  const project = useLiveQuery(() => db.projects.get(projectId), [projectId])
+  const project = useLiveQuery(() => projectById(projectId), [projectId])
   const volumes = useLiveQuery(
     () => db.volumes.where('projectId').equals(projectId).toArray(),
     [projectId],

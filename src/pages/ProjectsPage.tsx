@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
+import { projectsByRecent } from '../db/queries'
 import { seedDemo } from '../db/seed'
 import { exportBackup } from '../lib/backup'
 import { useApp } from '../store/app'
@@ -80,7 +81,7 @@ export function ProjectsPage() {
   const [editId, setEditId] = useState<number | null>(null)
   const [form, setForm] = useState({ title: '', targetWords: 0, dailyWords: 0 })
 
-  const projects = useLiveQuery(() => db.projects.orderBy('updatedAt').reverse().toArray(), [])
+  const projects = useLiveQuery(() => projectsByRecent(), [])
   const chapters = useLiveQuery(() => db.chapters.toArray(), [])
   const extras = useLiveQuery(async () => {
     const [dims, tls, fingers, chars, powers, terms, cons, nums, vols, dirs, ops] = await Promise.all([

@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router-dom'
 import { toast } from '../lib/toast'
 import { db, now } from '../db/db'
+import { chaptersOf, projectById } from '../db/queries'
 import { RequireProject } from '../components/RequireProject'
 import { PageSkeleton, Badge, Btn, EmptyHint, Field, Input, PageHeader, Section, Textarea, TableBox, THead, Th } from '../components/ui'
 import { NextStepBar } from '../components/NextStepBar'
@@ -58,8 +59,8 @@ function OpsInner() {
   const [importText, setImportText] = useState('')
   const [deadline, setDeadline] = useState('')
 
-  const project = useLiveQuery(() => db.projects.get(projectId), [projectId])
-  const chapters = useLiveQuery(() => db.chapters.where('projectId').equals(projectId).toArray(), [projectId])
+  const project = useLiveQuery(() => projectById(projectId), [projectId])
+  const chapters = useLiveQuery(() => chaptersOf(projectId), [projectId])
   const retentions = useLiveQuery(
     () => db.retention.where('projectId').equals(projectId).toArray(),
     [projectId],

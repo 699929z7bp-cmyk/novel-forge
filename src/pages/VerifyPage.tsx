@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
+import { projectById } from '../db/queries'
 import type { BenchmarkRow } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
 import { TagInput } from '../components/TagInput'
@@ -38,7 +39,7 @@ function VerifyInner() {
   const [importing, setImporting] = useState(false)
   const [importText, setImportText] = useState('')
 
-  const project = useLiveQuery(() => db.projects.get(projectId), [projectId])
+  const project = useLiveQuery(() => projectById(projectId), [projectId])
   const signals = useLiveQuery(
     () => db.signals.where('projectId').equals(projectId).toArray(),
     [projectId],

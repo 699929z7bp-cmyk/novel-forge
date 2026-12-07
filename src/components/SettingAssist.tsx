@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
+import { projectById } from '../db/queries'
 import { Select } from './ui'
 import { AiCandidates } from './AiCandidates'
 import { WORLD_DIMENSIONS } from '../lib/options'
@@ -22,7 +23,7 @@ function AiOff({ what }: { what: string }) {
 
 /** ④ 设定 · 世界观：给某个维度出内容候选，采纳后落成一行（或补进同维度的空行）。 */
 export function WorldContentAi({ projectId }: { projectId: number }) {
-  const project = useLiveQuery(() => db.projects.get(projectId), [projectId])
+  const project = useLiveQuery(() => projectById(projectId), [projectId])
   const dims = useLiveQuery(() => db.worldDims.where('projectId').equals(projectId).toArray(), [projectId])
   const [dim, setDim] = useState<string>(WORLD_DIMENSIONS[0])
   const ai = useApp((s) => s.ai)
@@ -97,7 +98,7 @@ export function WorldContentAi({ projectId }: { projectId: number }) {
 
 /** ④ 设定 · 金手指：给选中的金手指出「代价」候选，采纳写进 cost 一格。 */
 export function GoldenCostAi({ projectId }: { projectId: number }) {
-  const project = useLiveQuery(() => db.projects.get(projectId), [projectId])
+  const project = useLiveQuery(() => projectById(projectId), [projectId])
   const gfs = useLiveQuery(() => db.goldenFingers.where('projectId').equals(projectId).toArray(), [projectId])
   const [pick, setPick] = useState<number | null>(null)
   const ai = useApp((s) => s.ai)

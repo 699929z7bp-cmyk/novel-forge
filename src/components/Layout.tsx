@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
+import { projectsByRecent } from '../db/queries'
 import { applyBackup, exportBackup, readBackupFile, statsOf, type BackupPayload, type BackupStats } from '../lib/backup'
 import { countWords } from '../lib/rules'
 import { applyTheme, readTheme, saveTheme, type Theme } from '../lib/theme'
@@ -249,7 +250,7 @@ export function Layout() {
   const [importStep, setImportStep] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
 
-  const projects = useLiveQuery(() => db.projects.orderBy('updatedAt').reverse().toArray(), [])
+  const projects = useLiveQuery(() => projectsByRecent(), [])
   const chapterCount = useLiveQuery(() => db.chapters.count(), [], 0)
   const current = projects?.find((p) => p.id === currentProjectId)
   /** 顶栏面包屑的当前页名：直接复用路由表里的中文名，别另起一套 */

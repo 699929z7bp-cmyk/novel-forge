@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
+import { chaptersOf, projectById } from '../db/queries'
 import type { ChapterRow, ForeshadowRow } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
 import { RelationGraph } from '../components/RelationGraph'
@@ -69,8 +70,8 @@ function OverviewInner() {
       terms,
       powerSystems,
     ] = await Promise.all([
-      db.projects.get(projectId),
-      db.chapters.where('projectId').equals(projectId).toArray(),
+      projectById(projectId),
+      chaptersOf(projectId),
       db.characters.where('projectId').equals(projectId).toArray(),
       db.relations.where('projectId').equals(projectId).toArray(),
       db.foreshadows.where('projectId').equals(projectId).toArray(),

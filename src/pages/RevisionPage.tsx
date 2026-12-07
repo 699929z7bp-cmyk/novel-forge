@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
+import { chaptersOf } from '../db/queries'
 import type { Issue, IssueType } from '../lib/checks'
 import { runChecks, TYPE_DESC, TYPE_LABEL } from '../lib/checks'
 import { RequireProject } from '../components/RequireProject'
@@ -170,7 +171,7 @@ function RevisionInner() {
     }
   }, [projectId])
 
-  const chapters = useLiveQuery(() => db.chapters.where('projectId').equals(projectId).toArray(), [projectId])
+  const chapters = useLiveQuery(() => chaptersOf(projectId), [projectId])
   const characters = useLiveQuery(() => db.characters.where('projectId').equals(projectId).toArray(), [projectId])
   const constraints = useLiveQuery(() => db.constraints.where('projectId').equals(projectId).toArray(), [projectId])
   const numericFacts = useLiveQuery(() => db.numericFacts.where('projectId').equals(projectId).toArray(), [projectId])

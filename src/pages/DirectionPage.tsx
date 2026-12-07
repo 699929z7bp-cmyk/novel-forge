@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
+import { chaptersOf, projectById } from '../db/queries'
 import type { DirectionProfile } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
 import { Badge, EmptyHint, Field, Input, PageHeader, PageSkeleton, Section, Textarea } from '../components/ui'
@@ -156,8 +157,8 @@ function ChoiceRow({
 function DirectionInner() {
   const projectId = useApp((s) => s.currentProjectId)!
 
-  const project = useLiveQuery(() => db.projects.get(projectId), [projectId])
-  const chapters = useLiveQuery(() => db.chapters.where('projectId').equals(projectId).toArray(), [projectId])
+  const project = useLiveQuery(() => projectById(projectId), [projectId])
+  const chapters = useLiveQuery(() => chaptersOf(projectId), [projectId])
   const characters = useLiveQuery(() => db.characters.where('projectId').equals(projectId).toArray(), [projectId])
   const direction = useLiveQuery(() => db.direction.get(projectId), [projectId])
 
