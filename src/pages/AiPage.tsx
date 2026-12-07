@@ -126,7 +126,7 @@ export function AiPage() {
         </div>
       </Section>
 
-      <Section title="现在能在哪用" desc="只有两处。以后要加，也只能加在「字符串候选」这种地方。">
+      <Section title="现在能在哪用" desc="只有三处。共同点：AI 只出短句或改写法，判断和动笔都是你。">
         <div className="space-y-2 text-[11px] leading-relaxed">
           <div className="flex items-start gap-2">
             <Badge tone="brand">② 验证</Badge>
@@ -137,8 +137,11 @@ export function AiPage() {
             <span className="text-ink-soft">定位公式的「哪里不一样」，出 4 条，采纳覆盖这一格。</span>
           </div>
           <div className="flex items-start gap-2">
-            <Badge tone="muted">⑦ 正文</Badge>
-            <span className="text-ink-soft">不接 AI。这一页只记录你写的字。</span>
+            <Badge tone="brand">⑦ 正文</Badge>
+            <span className="text-ink-soft">
+              选中一段，可以润色 / 降重 / 降 AI 味：只改写法，不改情节，也不续写；结果先给你看，替换要你点，点完还能撤一步。
+              这一页没有「生成正文」「按细纲成章」这类入口，以后也不加。
+            </span>
           </div>
         </div>
       </Section>
@@ -148,8 +151,10 @@ export function AiPage() {
         <p>
           AI 在这里最容易犯的错不是写不好，而是「替你判断」。方向、卖点、转折是这本书能不能立住的原因，
           一旦交给模型，产出的就是一本像所有书的东西。所以它只在一句话的位置上打下手：你决定要什么，它给几个说法让你挑。
+          正文那边也一样——它只在你选中的那一段里换字换句，情节、人物、顺序一律不碰，写什么始终是你的事。
         </p>
       </div>
     </div>
   )
 }
+

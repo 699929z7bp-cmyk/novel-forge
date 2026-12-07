@@ -10,6 +10,7 @@ import { PageSkeleton, Badge, Btn, EmptyHint } from '../components/ui'
 import { ExportMenu } from '../components/ExportMenu'
 import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
+import { aiHealth, aiRevise, REVISE_LABEL, type ReviseMode } from '../lib/ai'
 import { countWords } from '../lib/rules'
 import { registerFlusher } from '../lib/flush'
 import { useWideLayout } from '../lib/useMediaQuery'
@@ -87,6 +88,88 @@ function Editor({
     if (k === 'fs') setFs(v)
     else if (k === 'lh') setLh(v)
     else setCw(v)
+  }
+  /* ── 选中一段 → AI 只改写法（润色 / 降重 / 降 AI 味），情节一个字都不许动 ── */
+  const aiCfg = useApp((s) => s.ai)
+  const aiReady = aiCfg.enabled && aiHealth(aiCfg).ok
+  const [sel, setSel] = useState<{ start: number; end: number; text: string } | null>(null)
+  const [revising, setRevising] = useState<ReviseMode | null>(null)
+  const [revised, setRevised] = useState<{
+    mode: ReviseMode
+    start: number
+    before: string
+    after: string
+    cands: string[]
+    nth: number
+  } | null>(null)
+  const [undoRev, setUndoRev] = useState<{ start: number; before: string; after: string } | null>(null)
+  const [revErr, setRevErr] = useState('')
+
+  const bodyEl = () => document.getElementById('manuscript-body') as HTMLTextAreaElement | null
+
+  /** 少于 8 个字不值得花一次请求；空选区就当没选 */
+  const readSel = () => {
+    const el = bodyEl()
+    if (!el) return
+    const start = el.selectionStart
+    const end = el.selectionEnd
+    const picked = el.value.slice(start, end)
+    setSel(end - start >= 8 && picked.trim() ? { start, end, text: picked } : null)
+  }
+
+  const doRevise = async (mode: ReviseMode) => {
+    if (!sel || revising) return
+    setRevising(mode)
+    setRevErr('')
+    try {
+      const cands = await aiRevise(aiCfg, mode, sel.text)
+      setRevised({ mode, start: sel.start, before: sel.text, after: cands[0], cands, nth: 0 })
+    } catch (e) {
+      setRevErr(e instanceof Error ? e.message : '改写失败')
+    } finally {
+      setRevising(null)
+    }
+  }
+
+  const nextCand = () => {
+    setRevised((r) =>
+      r && r.cands.length > 1
+        ? { ...r, nth: (r.nth + 1) % r.cands.length, after: r.cands[(r.nth + 1) % r.cands.length] }
+        : r,
+    )
+  }
+
+  /** 替换是人点的：点之前原文一直是原文，点之后留一步撤销 */
+  const applyRevise = () => {
+    const el = bodyEl()
+    const r = revised
+    if (!el || !r) return
+    const cur = el.value
+    if (cur.slice(r.start, r.start + r.before.length) !== r.before) {
+      setRevised(null)
+      setRevErr('这一段刚被改过，位置对不上了，重新选一次再改写')
+      return
+    }
+    onChange(cur.slice(0, r.start) + r.after + cur.slice(r.start + r.before.length))
+    setUndoRev({ start: r.start, before: r.before, after: r.after })
+    setRevised(null)
+    setSel(null)
+    setRevErr('')
+    toast(`已替换这一段（${REVISE_LABEL[r.mode]}）`, 'ok')
+  }
+
+  const undoRevise = () => {
+    const el = bodyEl()
+    if (!el || !undoRev) return
+    const cur = el.value
+    if (cur.slice(undoRev.start, undoRev.start + undoRev.after.length) !== undoRev.after) {
+      setUndoRev(null)
+      toast('这一段之后又改过了，撤销会覆盖新改动，先不动', 'error')
+      return
+    }
+    onChange(cur.slice(0, undoRev.start) + undoRev.before + cur.slice(undoRev.start + undoRev.after.length))
+    setUndoRev(null)
+    toast('已退回改写前', 'ok')
   }
 
   useEffect(() => {
@@ -844,10 +927,90 @@ function Editor({
       )}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 thin-scroll">
+        {/* AI 改写：只处理你选中的那一段，替换要你点，点完还能撤一步 */}
+        {(aiReady && (sel || revised || undoRev)) || revErr ? (
+          <div className="mx-auto mb-3 w-full space-y-2" style={{ maxWidth: `${zen ? Math.max(cw, 50) : cw}rem` }}>
+            {revErr && (
+              <div className="rounded-xl border border-warn/40 bg-warn/5 px-3 py-2 text-[11px] text-warn">{revErr}</div>
+            )}
+
+            {aiReady && sel && !revised && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-surface/95 px-3 py-2 text-[11px] text-ink-soft shadow-sm">
+                <span className="text-ink">选中 {sel.text.trim().length} 字</span>
+                <span>AI 只改写法，情节不动</span>
+                <span className="ml-auto flex items-center gap-1.5">
+                  {(['polish', 'dedupe', 'deai'] as ReviseMode[]).map((m) => (
+                    <button
+                      key={m}
+                      onClick={() => doRevise(m)}
+                      disabled={!!revising}
+                      className="tap rounded-md border border-line px-2 py-1 text-[11px] text-ink transition-colors hover:border-brand/40 hover:text-brand disabled:opacity-40"
+                    >
+                      {revising === m ? '改写中…' : REVISE_LABEL[m]}
+                    </button>
+                  ))}
+                </span>
+              </div>
+            )}
+
+            {revised && (
+              <div className="space-y-2 rounded-xl border border-brand/30 bg-brand/5 px-3 py-2.5">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[11px] text-ink-soft">
+                  <span className="font-semibold text-ink">{REVISE_LABEL[revised.mode]}结果</span>
+                  <span>
+                    改前 {revised.before.trim().length} 字 → 改后 {revised.after.trim().length} 字
+                  </span>
+                  <span className="ml-auto flex items-center gap-1.5">
+                    {revised.cands.length > 1 && (
+                      <button
+                        onClick={nextCand}
+                        className="tap rounded-md border border-line px-2 py-1 text-[11px] text-ink transition-colors hover:border-brand/40 hover:text-brand"
+                      >
+                        换一条
+                      </button>
+                    )}
+                    <button
+                      onClick={applyRevise}
+                      className="tap rounded-md bg-brand px-2.5 py-1 text-[11px] text-white transition-opacity hover:opacity-90"
+                    >
+                      替换这一段
+                    </button>
+                    <button
+                      onClick={() => setRevised(null)}
+                      className="tap rounded-md px-2 py-1 text-[11px] text-ink-soft hover:text-ink"
+                    >
+                      丢弃
+                    </button>
+                  </span>
+                </div>
+                <p className="whitespace-pre-wrap text-[12.5px] leading-relaxed text-ink">{revised.after}</p>
+                <p className="text-[10px] text-ink-soft/85">
+                  核对一遍再替换：人物、情节、先后顺序都不该变，只该变写法。
+                </p>
+              </div>
+            )}
+
+            {undoRev && !revised && (
+              <div className="flex items-center gap-2 rounded-xl border border-line bg-surface/95 px-3 py-1.5 text-[11px] text-ink-soft">
+                <span>刚替换了一段。</span>
+                <button
+                  onClick={undoRevise}
+                  className="tap rounded-md border border-line px-2 py-0.5 text-[11px] text-ink transition-colors hover:border-brand/40 hover:text-brand"
+                >
+                  撤销
+                </button>
+              </div>
+            )}
+          </div>
+        ) : null}
+
         <textarea
           id="manuscript-body"
           value={text}
           onChange={(e) => onChange(e.target.value)}
+          onSelect={readSel}
+          onMouseUp={readSel}
+          onKeyUp={readSel}
           placeholder="正文。这一页只管写，校验和统计在别处。"
           /* 一行别拉太长：中文正文超过 40 来字眼睛就回行困难，这里限宽并居中 */
           className="paper-textarea mx-auto block min-h-[420px] w-full resize-none border-0 bg-transparent text-ink outline-none placeholder:text-ink-soft/85"
@@ -1468,3 +1631,6 @@ export function ManuscriptPage() {
     </RequireProject>
   )
 }
+
+
+

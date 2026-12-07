@@ -155,3 +155,60 @@ export async function aiPing(cfg: AiConfig): Promise<string> {
   )
   return text.slice(0, 40)
 }
+
+/** 正文改写：只改写法，不动内容。「不生成正文」这条边界落在提示词里，也落在没有续写入口上。 */
+export type ReviseMode = 'polish' | 'dedupe' | 'deai'
+
+export const REVISE_LABEL: Record<ReviseMode, string> = {
+  polish: '润色',
+  dedupe: '降重',
+  deai: '降 AI 味',
+}
+
+const REVISE_TASK: Record<ReviseMode, string> = {
+  polish: '把这一段改顺、改得更有画面感：删掉重复和口水话，调整语序，但每一个事实都留着。',
+  dedupe: '降低和常见网文表达的重复度：换掉高频套话和固定搭配（如「不由得」「缓缓」「嘴角勾起」），意思和情节一律不变。',
+  deai: '去掉 AI 腔：删掉「仿佛」「似乎」「不禁」「心中暗道」这类空转词、硬凑的排比和对仗式总结，改成人话，句子长短错落。',
+}
+
+const REVISE_SYSTEM = [
+  '你是中文小说编辑，只做文字层面的改写，绝不参与创作。',
+  '硬性要求：不改剧情、不改人物关系、不改事件先后顺序；不新增任何情节、对话、心理描写或细节；不删关键信息；人称和时态保持原样。',
+  '篇幅控制在原文的 85%–115%，不要合并或拆分成明显的几段。',
+  '只输出改写后的正文本身：不要标题、不要编号、不要引号包裹、不要任何解释或前后缀。',
+  '全部用简体中文。',
+].join('\n')
+
+export function reviseMessages(mode: ReviseMode, text: string): AiMessage[] {
+  const task = REVISE_TASK[mode]
+  if (!task) throw new AiError('未知的改写类型')
+  return [
+    { role: 'system', content: REVISE_SYSTEM },
+    { role: 'user', content: `${task}\n\n原文（只改这一段，不要续写、不要补情节）：\n${text}` },
+  ]
+}
+
+/** 把模型输出整理成 1–2 条候选段落：去掉包裹引号、去掉「改写后：」这种前缀、去掉过短的碎片。 */
+export function splitRevisions(raw: string, max = 2): string[] {
+  const cleaned = raw
+    .replace(/\r\n/g, '\n')
+    .replace(/^\s*(改写后|修改后|润色后|结果)[:：]\s*/i, '')
+    .trim()
+  const parts = cleaned
+    .split(/\n{2,}/)
+    .map((s) => s.trim().replace(/^["“「]|["”」]$/g, '').trim())
+    .filter((s) => s.length >= 10)
+  const out = parts.length ? parts : [cleaned.replace(/^["“「]|["”」]$/g, '').trim()].filter((s) => s.length >= 10)
+  return out.slice(0, max)
+}
+
+/** 改写一段文字，返回候选。调用方负责让人点「替换」。 */
+export async function aiRevise(cfg: AiConfig, mode: ReviseMode, text: string): Promise<string[]> {
+  const raw = await aiChat(cfg, reviseMessages(mode, text), {
+    maxTokens: Math.min(2000, Math.max(400, Math.ceil(text.length * 1.6))),
+    timeoutMs: 90000,
+  })
+  const list = splitRevisions(raw)
+  if (!list.length) throw new AiError('没拿到改写结果，重试一次或换个模型')
+  return list
+}
