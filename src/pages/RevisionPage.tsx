@@ -341,7 +341,7 @@ function RevisionInner() {
                 onClick={() => setLevel(k)}
                 aria-pressed={level === k}
                 className={`rounded-md px-2 py-0.5 text-[10px] tabular-nums transition-colors ${
-                  level === k ? 'bg-paper-deep font-medium text-ink' : 'text-ink-soft/75 hover:text-ink'
+                  level === k ? 'bg-paper-deep font-medium text-ink' : 'text-ink-soft/85 hover:text-ink'
                 }`}
               >
                 {label} {n}
@@ -382,7 +382,7 @@ function RevisionInner() {
                       <button
                         onClick={() => ignoreMany(items)}
                         title={`这一章 ${items.length} 条一起忽略，之后在「已忽略」里能恢复`}
-                        className="text-[10px] text-ink-soft/70 underline decoration-line underline-offset-2 hover:text-ink"
+                        className="text-[10px] text-ink-soft/85 underline decoration-line underline-offset-2 hover:text-ink"
                       >
                         全部忽略
                       </button>
@@ -415,7 +415,7 @@ function RevisionInner() {
               <ConfirmButton
                 onConfirm={restoreAll}
                 confirmText="再点一次全部恢复"
-                className="text-[10px] text-ink-soft/70 underline decoration-line underline-offset-2 hover:text-ink"
+                className="text-[10px] text-ink-soft/85 underline decoration-line underline-offset-2 hover:text-ink"
               >
                 全部恢复
               </ConfirmButton>

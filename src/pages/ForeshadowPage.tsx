@@ -91,11 +91,11 @@ function ForeshadowItem({
         <span className={`mt-[6px] h-2 w-2 shrink-0 rounded-full ${DOT[state]}`} />
         <span className="min-w-0 flex-1">
           <span
-            className={`block text-[12.5px] leading-relaxed ${
+            className={`block text-[13px] leading-relaxed ${
               draft.resolved ? 'text-ink-soft line-through decoration-ink-soft/30' : 'text-ink'
             } ${expanded ? '' : 'line-clamp-2'}`}
           >
-            {draft.content || <span className="text-ink-soft/70">还没写这条伏笔是什么</span>}
+            {draft.content || <span className="text-ink-soft/85">还没写这条伏笔是什么</span>}
           </span>
           {!expanded && draft.note ? (
             <span className="mt-0.5 block truncate text-[10.5px] leading-relaxed text-ink-soft/85">
@@ -108,7 +108,7 @@ function ForeshadowItem({
             {draft.planChapter != null ? `第${draft.planChapter}章收` : '未定回收'}
             {over > 0 ? <span className="ml-1 text-red-600/75">超{over}</span> : null}
           </span>
-          <span className={`block ${draft.plantChapter != null ? 'text-ink-soft/60' : 'text-ink-soft/45'}`}>
+          <span className={`block ${draft.plantChapter != null ? 'text-ink-soft/85' : 'text-ink-soft/85'}`}>
             {draft.plantChapter != null ? `第${draft.plantChapter}章埋` : '未标埋点'}
           </span>
         </span>
@@ -159,7 +159,7 @@ function ForeshadowItem({
           <label className="sm:col-span-2">
             <span className="mb-1 block text-[10.5px] font-medium text-ink-soft">
               回收思路
-              <span className="ml-1.5 font-normal text-ink-soft/70">想到就记，不用等到写那一章</span>
+              <span className="ml-1.5 font-normal text-ink-soft/85">想到就记，不用等到写那一章</span>
             </span>
             <Textarea
               grow
@@ -245,7 +245,7 @@ function ForeshadowTimeline({ rows, maxIndex }: { rows: ForeshadowRow[]; maxInde
                 <div className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-line/35" aria-hidden />
                 <div className="relative flex h-[40px] w-full flex-col items-center justify-end">
                   {showNum && p > 0 && (
-                    <span className="mb-0.5 text-[9px] leading-none tabular-nums text-brand/80">{p}</span>
+                    <span className="mb-0.5 text-[10.5px] leading-none tabular-nums text-brand/80">{p}</span>
                   )}
                   <div className="w-[5px] rounded-t-sm bg-brand/45" style={{ height: `${h(p)}px` }} />
                 </div>
@@ -257,7 +257,7 @@ function ForeshadowTimeline({ rows, maxIndex }: { rows: ForeshadowRow[]; maxInde
                   />
                   {showNum && r > 0 && (
                     <span
-                      className={`mt-0.5 text-[9px] leading-none tabular-nums ${
+                      className={`mt-0.5 text-[10.5px] leading-none tabular-nums ${
                         overdue ? 'text-red-500/85' : 'text-amber-600/85'
                       }`}
                     >
@@ -266,8 +266,8 @@ function ForeshadowTimeline({ rows, maxIndex }: { rows: ForeshadowRow[]; maxInde
                   )}
                 </div>
                 <span
-                  className={`relative mt-0.5 text-[9px] tabular-nums ${
-                    ch % 5 === 0 || ch === end ? 'text-ink-soft/75' : 'text-transparent'
+                  className={`relative mt-0.5 text-[10.5px] tabular-nums ${
+                    ch % 5 === 0 || ch === end ? 'text-ink-soft/85' : 'text-transparent'
                   }`}
                 >
                   {ch}
@@ -290,7 +290,7 @@ function ForeshadowTimeline({ rows, maxIndex }: { rows: ForeshadowRow[]; maxInde
           <i className="h-2 w-2 rounded-sm bg-red-400/85" />
           过了章没收
         </span>
-        {end > span && <span className="text-ink-soft/60">只显示最近 {span} 章</span>}
+        {end > span && <span className="text-ink-soft/85">只显示最近 {span} 章</span>}
       </div>
     </div>
   )
@@ -496,16 +496,16 @@ function ForeshadowInner() {
           {groups.map((g) => (
             <div key={g.key} className="space-y-2">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5">
-                <span className={`text-[10.5px] font-medium ${g.key === 'late' ? 'text-red-700/85' : 'text-ink-soft/80'}`}>
+                <span className={`text-[10.5px] font-medium ${g.key === 'late' ? 'text-red-700/85' : 'text-ink-soft/85'}`}>
                   {g.label}
                 </span>
-                <span className="text-[10px] tabular-nums text-ink-soft/50">{g.count} 条</span>
+                <span className="text-[10px] tabular-nums text-ink-soft/85">{g.count} 条</span>
                 {g.key.startsWith('open|') && g.count >= 3 && (
-                  <span className="rounded bg-amber-100 px-1 py-0.5 text-[9.5px] text-amber-800">
+                  <span className="rounded bg-amber-100 px-1 py-0.5 text-[10.5px] text-amber-800">
                     这一章收得有点挤
                   </span>
                 )}
-                {g.hint && <span className="text-[9.5px] text-ink-soft/55">{g.hint}</span>}
+                {g.hint && <span className="text-[10.5px] text-ink-soft/85">{g.hint}</span>}
                 <span className="h-px flex-1 bg-line/60" />
               </div>
               {g.items.map((f) => (

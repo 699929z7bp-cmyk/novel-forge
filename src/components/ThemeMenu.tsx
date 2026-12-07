@@ -62,7 +62,7 @@ export function ThemeMenu() {
           role="menu"
           className="absolute right-0 top-9 z-50 w-[248px] overflow-hidden rounded-xl border border-line bg-surface p-1.5 shadow-[0_18px_44px_-20px_rgba(0,0,0,.45)]"
         >
-          <div className="px-2 pb-1 pt-1.5 text-[10px] tracking-[0.12em] text-ink-soft/80">主题</div>
+          <div className="px-2 pb-1 pt-1.5 text-[10px] tracking-[0.12em] text-ink-soft/85">主题</div>
           {PALETTES.map((p) => {
             const c = theme === 'dark' ? p.dark : p.light
             const on = p.id === palette
@@ -82,14 +82,14 @@ export function ThemeMenu() {
                   ))}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className={`block text-[12px] leading-tight ${on ? 'font-medium' : ''}`}>{p.name}</span>
+                  <span className={`block text-[13px] leading-tight ${on ? 'font-medium' : ''}`}>{p.name}</span>
                   <span className="block text-[10px] leading-tight text-ink-soft/85">{p.note}</span>
                 </span>
                 {on && <span className="text-[11px] text-brand">✓</span>}
               </button>
             )
           })}
-          <div className="mt-1 border-t border-line px-2 py-1.5 text-[10px] leading-relaxed text-ink-soft/75">
+          <div className="mt-1 border-t border-line px-2 py-1.5 text-[10px] leading-relaxed text-ink-soft/85">
             明暗在右边那个 ☾ 切，两件事分开记。
           </div>
         </div>

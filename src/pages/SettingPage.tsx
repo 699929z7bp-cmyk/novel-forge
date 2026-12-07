@@ -468,7 +468,7 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
               {x}
               <span
                 className={`text-[10px] tabular-nums ${
-                  on ? 'text-brand/70' : n > 0 ? 'text-ink-soft/75' : 'text-ink-soft/35'
+                  on ? 'text-brand/70' : n > 0 ? 'text-ink-soft/85' : 'text-ink-soft/85'
                 }`}
               >
                 {n}
@@ -606,7 +606,7 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
                         ? 'border-brand/30 bg-brand/8 text-brand'
                         : state === 'slot'
                           ? 'border-line bg-paper-deep text-ink-soft'
-                          : 'border-dashed border-line text-ink-soft/70'
+                          : 'border-dashed border-line text-ink-soft/85'
                     }`}
                   >
                     {r}
@@ -634,7 +634,7 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
             className="flex items-center justify-between gap-3 rounded-xl border border-line/80 bg-surface px-3.5 py-3 transition-[border-color,background-color] hover:border-brand/45 hover:bg-paper/60"
           >
             <span className="min-w-0">
-              <span className="block text-[12.5px] font-medium text-ink">人物关系搬到「人物谱系」了</span>
+              <span className="block text-[13px] font-medium text-ink">人物关系搬到「人物谱系」了</span>
               <span className="mt-0.5 block text-[10.5px] leading-relaxed text-ink-soft">
                 关系图、连边、每个人没连上的提示都在那边，一页看完谁和谁是什么关系。
               </span>

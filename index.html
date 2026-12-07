@@ -66,11 +66,14 @@
       body {
         height: 100%;
         margin: 0;
-        background: var(--boot-bg, #fbfaf7);
       }
-      html.dark,
-      html.dark body {
-        background: var(--boot-bg, #14120e);
+      /* 只给 html 上色：这里要是写成 html, body { background: ... }，
+         会把 index.css 里 body 那层纸纹（background-image）整个重置成 none。 */
+      html {
+        background-color: var(--boot-bg, #fbfaf7);
+      }
+      html.dark {
+        background-color: var(--boot-bg, #14120e);
       }
       #boot {
         /* 不能写 height:100%：React 挂载前 #root 没有高度，骨架会被挤到顶部 */

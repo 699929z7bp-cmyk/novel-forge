@@ -277,7 +277,7 @@ function SetupInner() {
                           on
                             ? 'border-brand bg-brand/10 font-medium text-brand'
                             : disabled
-                              ? 'cursor-not-allowed border-line/60 text-ink-soft/55'
+                              ? 'cursor-not-allowed border-line/60 text-ink-soft/85'
                               : 'border-line bg-surface text-ink-soft hover:border-ink-soft/40'
                         }`}
                       >

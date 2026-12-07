@@ -170,7 +170,7 @@ function VerifyInner() {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-line/70 bg-surface px-3 py-2 text-[11px] text-ink-soft">
         <span className="flex items-center gap-1.5">
           题材信号
-          {signal ? <Badge tone={signal.tone}>{signal.label}</Badge> : <b className="text-ink-soft/70">未记录</b>}
+          {signal ? <Badge tone={signal.tone}>{signal.label}</Badge> : <b className="text-ink-soft/85">未记录</b>}
         </span>
         <span>
           对标 <b className="text-ink tabular-nums">{stats.count}</b> 本
@@ -356,7 +356,7 @@ function VerifyInner() {
                       className={`w-full rounded-t ${b.n ? 'bg-brand/55' : 'bg-line'}`}
                       style={{ height: `${Math.max(3, (b.n / histMax) * 56)}px` }}
                     />
-                    <div className="mt-1 text-center text-[9.5px] text-ink-soft/80">{b.label}</div>
+                    <div className="mt-1 text-center text-[10.5px] text-ink-soft/85">{b.label}</div>
                   </div>
                 ))}
               </div>
@@ -508,7 +508,7 @@ function VerifyInner() {
               <div className="rounded-lg border border-line bg-paper/50 p-3">
                 <div className="text-[10px] text-ink-soft">简介撞车 {pitchClashBooks.length} 本</div>
                 {pitchClashBooks.length === 0 ? (
-                  <p className="mt-1.5 text-[10.5px] leading-relaxed text-ink-soft/70">
+                  <p className="mt-1.5 text-[10.5px] leading-relaxed text-ink-soft/85">
                     一对一对标时还没勾过「简介撞车」。
                   </p>
                 ) : (
@@ -516,7 +516,7 @@ function VerifyInner() {
                     {pitchClashBooks.map((b) => (
                       <li key={b.id} className="text-[11px] leading-relaxed text-ink">
                         《{b.title || '未命名'}》
-                        {b.tags.length > 0 && <span className="text-ink-soft/80"> · {b.tags.join('、')}</span>}
+                        {b.tags.length > 0 && <span className="text-ink-soft/85"> · {b.tags.join('、')}</span>}
                       </li>
                     ))}
                   </ul>
@@ -525,9 +525,9 @@ function VerifyInner() {
               <div className="rounded-lg border border-line bg-paper/50 p-3">
                 <div className="text-[10px] text-ink-soft">开篇撞车 {openingClashBooks.length} 本</div>
                 {!proj.opening ? (
-                  <p className="mt-1.5 text-[10.5px] leading-relaxed text-ink-soft/70">还没选你的开篇桥段。</p>
+                  <p className="mt-1.5 text-[10.5px] leading-relaxed text-ink-soft/85">还没选你的开篇桥段。</p>
                 ) : openingClashBooks.length === 0 ? (
-                  <p className="mt-1.5 text-[10.5px] leading-relaxed text-ink-soft/70">
+                  <p className="mt-1.5 text-[10.5px] leading-relaxed text-ink-soft/85">
                     对标表里没有一本用「{proj.opening}」开场，这个位置还空着。
                   </p>
                 ) : (

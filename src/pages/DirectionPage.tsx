@@ -120,7 +120,7 @@ function ChoiceRow({
       <div className="mb-1.5 flex items-baseline gap-2">
         <span className="text-xs font-medium">{label}</span>
         {hint && <span className="text-[10px] text-ink-soft/85">{hint}</span>}
-        <span className={`ml-auto text-[10px] ${value ? 'text-brand' : 'text-ink-soft/70'}`}>{value ? '已定' : '未定'}</span>
+        <span className={`ml-auto text-[10px] ${value ? 'text-brand' : 'text-ink-soft/85'}`}>{value ? '已定' : '未定'}</span>
       </div>
       <div className="flex flex-wrap gap-1.5">
         {options.map((o) => {
@@ -307,7 +307,7 @@ function DirectionInner() {
               <button
                 key={s.key}
                 onClick={() => jumpTo(s.id)}
-                className={s.value ? 'text-ink hover:text-brand' : 'text-ink-soft/65 underline decoration-dotted underline-offset-2 hover:text-ink'}
+                className={s.value ? 'text-ink hover:text-brand' : 'text-ink-soft/85 underline decoration-dotted underline-offset-2 hover:text-ink'}
               >
                 <span className="text-[10px] text-ink-soft/85">{s.key}</span> {s.value || '未定'}
               </button>
@@ -505,7 +505,7 @@ function DirectionInner() {
               <div className="mt-4 rounded-lg border border-line bg-paper/60 p-4">
                 <div className="flex items-baseline justify-between gap-2">
                   <div className="text-[10px] text-ink-soft">一句话定位{dir.oneLine.trim() ? '（手写）' : '（自动拼接）'}</div>
-                  <div className={`text-[10px] ${oneLine && lineLen >= 12 && lineLen <= 70 ? 'text-brand' : 'text-ink-soft/80'}`}>
+                  <div className={`text-[10px] ${oneLine && lineLen >= 12 && lineLen <= 70 ? 'text-brand' : 'text-ink-soft/85'}`}>
                     {oneLine ? `${lineLen} 字 · ` : ''}
                     {lineHint}
                   </div>
@@ -575,7 +575,7 @@ function DirectionInner() {
                         used
                           ? 'border-brand/30 bg-brand/8 text-brand/70'
                           : full
-                            ? 'cursor-not-allowed border-line text-ink-soft/45'
+                            ? 'cursor-not-allowed border-line text-ink-soft/85'
                             : 'border-line text-ink-soft hover:border-ink-soft/40 hover:text-ink'
                       }`}
                     >
@@ -631,9 +631,9 @@ function DirectionInner() {
                   onClick={() => jumpTo(g.id)}
                   className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-[11px] hover:bg-paper-deep"
                 >
-                  <span className={g.ok ? 'text-brand' : 'text-ink-soft/50'}>{g.ok ? '✓' : '○'}</span>
+                  <span className={g.ok ? 'text-brand' : 'text-ink-soft/85'}>{g.ok ? '✓' : '○'}</span>
                   <span className={g.ok ? 'text-ink-soft' : 'text-ink'}>{g.label}</span>
-                  {!g.ok && <span className="ml-auto text-[10px] text-ink-soft/60">去填 →</span>}
+                  {!g.ok && <span className="ml-auto text-[10px] text-ink-soft/85">去填 →</span>}
                 </button>
               ))}
             </div>

@@ -5,7 +5,7 @@
   --color-paper-deep: #f2eee6;
   --color-surface: #ffffff;
   --color-ink: #1f1d1a;
-  --color-ink-soft: #6b655c;
+  --color-ink-soft: #5c564f;
   --color-line: #e3ddd2;
   --color-brand: #0f6b62;
   --color-brand-deep: #0a4f48;
@@ -14,6 +14,29 @@
   /* Windows 的微软雅黑只有 400 / 700 两档，font-medium(500) 会被直接降级成 Regular，
      等于没写。抬到 600：Mac 上 PingFang 给真 600，Windows 落到 700，两头都不再是「无效强调」。 */
   --font-weight-medium: 600;
+
+  /* 字号六档：正文 11–12.5 太碎是「单调」的根，正文统一 13.5 / 1.65 */
+  --text-display: 30px;
+  --text-display--line-height: 1.1;
+  --text-h1: 22px;
+  --text-h1--line-height: 1.3;
+  --text-h2: 15px;
+  --text-h2--line-height: 1.4;
+  --text-body: 13.5px;
+  --text-body--line-height: 1.65;
+  --text-small: 12px;
+  --text-small--line-height: 1.55;
+  --text-micro: 11px;
+  --text-micro--line-height: 1.45;
+
+  /* 圆角收敛成四档：顺手把 Tailwind 的默认刻度改掉，全站的 lg/xl/2xl 一起变 */
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-2xl: 20px;
+
+  /* 第二强调色只做点缀：章节编号、印章、进度端点。各调子在末尾各自覆盖 */
+  --color-accent: #a8382c;
 }
 
 /* 深色模式走变量覆盖，不走 dark: 类逐个改：
@@ -59,7 +82,14 @@ body,
 
 body {
   background-color: var(--color-paper);
+  /* 纸纹就这样铺：背景层一张 SVG 噪点，靠 background-blend-mode 和底色相乘。
+     不用 fixed 的伪元素盖一层——那会让每次滚动都重新混合，长文页直接掉帧。 */
+  background-image: var(--tex-paper);
+  background-repeat: repeat;
+  background-blend-mode: multiply;
   color: var(--color-ink);
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   /* 全站数字等宽：字数、金额、日期在表格里不再跳字 */
@@ -361,7 +391,7 @@ html[data-palette="indigo"] {
   --color-paper-deep: #e9edf7;
   --color-surface: #ffffff;
   --color-ink: #17203a;
-  --color-ink-soft: #5a6787;
+  --color-ink-soft: #4c5771;
   --color-line: #dbe2f1;
   --color-brand: #3b5bdb;
   --color-brand-deep: #2c46ad;
@@ -390,7 +420,7 @@ html[data-palette="wood"] {
   --color-paper-deep: #efe4d0;
   --color-surface: #fffbf2;
   --color-ink: #2b2117;
-  --color-ink-soft: #7c674f;
+  --color-ink-soft: #60503d;
   --color-line: #e2d2b8;
   --color-brand: #8a5a2b;
   --color-brand-deep: #6b4219;
@@ -419,7 +449,7 @@ html[data-palette="slate"] {
   --color-paper-deep: #ededeb;
   --color-surface: #ffffff;
   --color-ink: #26282a;
-  --color-ink-soft: #63676b;
+  --color-ink-soft: #54575b;
   --color-line: #e0e1de;
   --color-brand: #b3402f;
   --color-brand-deep: #8d2f22;
@@ -442,24 +472,17 @@ html.dark[data-palette="slate"] {
   color-scheme: dark;
 }
 
-/* ---- 总览首屏横幅：跟着调子走，别写死青绿 ---- */
-.hero-brand {
-  background:
-    linear-gradient(
-      120deg,
-      var(--color-brand) 0%,
-      color-mix(in srgb, var(--color-brand) 80%, #000) 45%,
-      color-mix(in srgb, var(--color-brand) 58%, #000) 100%
-    );
-  box-shadow: 0 16px 40px -28px color-mix(in srgb, var(--color-brand) 55%, transparent);
-}
-
 /* ---- 侧栏导航：选中态靠 aria-current 画，不占 JSX ---- */
 .nav-link {
   position: relative;
 }
 .nav-link[aria-current="page"] {
-  background: color-mix(in srgb, var(--color-brand) 10%, transparent);
+  /* 0.5px 外描边 + 1px 内高光：像一枚压在纸上的细标签，而不是一块涂色 */
+  background: color-mix(in srgb, var(--color-surface) 82%, var(--color-brand) 8%);
+  box-shadow:
+    0 0 0 0.5px color-mix(in srgb, var(--color-brand) 24%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #fff 70%, transparent),
+    0 1px 2px rgba(31, 29, 26, 0.05);
   color: var(--color-ink);
   font-weight: var(--font-weight-medium, 600);
 }
@@ -477,9 +500,248 @@ html.dark[data-palette="slate"] {
 
 /* 选中态在深色下别太糊 */
 html.dark .nav-link[aria-current="page"] {
-  background: color-mix(in srgb, var(--color-brand) 16%, transparent);
+  background: color-mix(in srgb, var(--color-surface) 86%, var(--color-brand) 14%);
+  box-shadow:
+    0 0 0 0.5px color-mix(in srgb, #fff 10%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+/* 压印字：标题压在纸里，受光一侧留一道白 */
+.letterpress {
+  text-shadow: 0 1px 0 color-mix(in srgb, #fff 62%, transparent);
+}
+html.dark .letterpress {
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.55);
+}
+
+/* 窄屏底部导航：也是纸，投影朝上 */
+.foot-paper {
+  background-color: var(--color-paper);
+  box-shadow:
+    0 -1px 0 var(--color-line),
+    0 -6px 14px -10px rgba(31, 29, 26, 0.22);
+}
+html.dark .foot-paper {
+  box-shadow:
+    0 -1px 0 var(--color-line),
+    0 -8px 16px -10px rgba(0, 0, 0, 0.8);
 }
 
 ::selection {
   background: color-mix(in srgb, var(--color-brand) 26%, transparent);
+}
+
+/* ============================================================
+   纸的三层：纤维（纹理）、光（三级高度）、压印（线/章/分隔）
+   ============================================================ */
+
+/* 第一层 · 纤维
+   内联 SVG feTurbulence 现做，不引位图。alpha 已经烘进 feColorMatrix：
+   浅色 0.07 × 噪声均值 ≈ 0.035；深色白噪同样压到 0.028 会被 soft-light 吃光（实测方差 0.24），
+   所以深色的矩阵值抬到 0.2，落地仍是「摸得出、看不见点」的一层。
+   载体只有 body、Card、hero、侧栏 —— 正文 textarea 与表格单元格一律不铺。 */
+:root {
+  --tex-paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='176' height='176'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='176' height='176' filter='url(%23n)'/%3E%3C/svg%3E");
+  --tex-paper-d: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='176' height='176'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.32 0'/%3E%3C/filter%3E%3Crect width='176' height='176' filter='url(%23n)'/%3E%3C/svg%3E");
+  --ease-paper: cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+html.dark body {
+  background-image: var(--tex-paper-d);
+  background-blend-mode: soft-light;
+}
+
+/* 第二层 · 光：贴合 / 抬起 / 浮层。inset 高光是「纸被灯照到的上边缘」，
+   靠它分层，不靠把投影加重——加重只会发脏。 */
+:root {
+  --elev-1: 0 1px 1px rgba(31, 29, 26, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  --elev-2:
+    0 1px 2px rgba(31, 29, 26, 0.05), 0 4px 10px -4px rgba(31, 29, 26, 0.1),
+    0 20px 40px -28px rgba(31, 29, 26, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --elev-3:
+    0 2px 6px rgba(31, 29, 26, 0.06), 0 28px 60px -32px rgba(31, 29, 26, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  /* 卡片底边那道极淡的纸边：让卡片「压」在纸面上，而不是浮在空中 */
+  --paper-edge: 0 1px 0 color-mix(in srgb, var(--color-ink) 4%, transparent);
+  --hairline: color-mix(in srgb, var(--color-ink) 8%, transparent);
+  --rim: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+html.dark {
+  --elev-1: 0 1px 1px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --elev-2:
+    0 1px 2px rgba(0, 0, 0, 0.42), 0 4px 12px -4px rgba(0, 0, 0, 0.55),
+    0 22px 44px -28px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --elev-3:
+    0 2px 8px rgba(0, 0, 0, 0.45), 0 30px 64px -32px rgba(0, 0, 0, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --paper-edge: 0 1px 0 rgba(0, 0, 0, 0.35);
+  --hairline: color-mix(in srgb, #fff 9%, transparent);
+  --rim: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* 纹理工具类：只给允许的载体用 */
+.tex {
+  background-image: var(--tex-paper);
+  background-repeat: repeat;
+  background-blend-mode: multiply;
+}
+html.dark .tex {
+  background-image: var(--tex-paper-d);
+  background-blend-mode: soft-light;
+}
+
+/* 首屏：受光方向 + 纤维必须画在同一个 background 上。
+   单独拿一个绝对定位的渐变 div 铺在上面，纹理会被整层盖掉——第一次就踩了这个。 */
+.hero-paper {
+  background-color: var(--color-paper);
+  background-image:
+    var(--tex-paper),
+    linear-gradient(
+      135deg,
+      var(--color-paper-deep) 0%,
+      var(--color-paper) 54%,
+      var(--color-surface) 100%
+    );
+  background-repeat: repeat, no-repeat;
+  background-blend-mode: multiply, normal;
+}
+html.dark .hero-paper {
+  background-image:
+    var(--tex-paper-d),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--color-paper) 86%, #000) 0%,
+      var(--color-paper) 58%,
+      var(--color-surface) 100%
+    );
+  background-blend-mode: soft-light, normal;
+}
+
+/* 卡片三级 */
+.card-primary {
+  position: relative;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--elev-2), var(--paper-edge);
+  transition:
+    transform 0.16s var(--ease-paper),
+    box-shadow 0.16s var(--ease-paper),
+    border-color 0.16s var(--ease-paper);
+}
+.card-secondary {
+  border-radius: var(--radius-xl);
+  border: 1px solid color-mix(in srgb, var(--color-ink) 6%, transparent);
+  background-color: color-mix(in srgb, var(--color-surface) 52%, var(--color-paper));
+  box-shadow: var(--elev-1);
+  transition:
+    transform 0.16s var(--ease-paper),
+    box-shadow 0.16s var(--ease-paper),
+    border-color 0.16s var(--ease-paper);
+}
+.card-inline {
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  padding-top: 0.75rem;
+}
+
+/* 可点卡片：抬 1px、elev-1 → elev-2；按下回到纸面 */
+.card-lift:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--elev-2), var(--paper-edge);
+  border-color: color-mix(in srgb, var(--color-ink) 14%, transparent);
+}
+.card-lift:active {
+  transform: translateY(0.5px);
+  box-shadow: none;
+}
+
+/* 第三层 · 压印：印章与压进去的线 */
+.stamp {
+  display: grid;
+  place-items: center;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--color-accent) 58%, transparent);
+  color: var(--color-accent);
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--color-accent) 9%, transparent);
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
+}
+.press {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--color-ink) 12%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, #fff 45%, transparent);
+}
+/* 顶栏：不透明纸面 + 底部一道线 + 4px 极淡投影，滚动时始终压住内容 */
+.hdr-paper {
+  background-color: var(--color-paper);
+  box-shadow:
+    0 1px 0 var(--color-line),
+    0 5px 12px -8px rgba(31, 29, 26, 0.22);
+}
+html.dark .hdr-paper {
+  box-shadow:
+    0 1px 0 var(--color-line),
+    0 6px 14px -10px rgba(0, 0, 0, 0.75);
+}
+/* 侧栏：纸纹 + 右侧 1px 压印线 */
+.tex-panel {
+  background-image: var(--tex-paper);
+  background-repeat: repeat;
+  background-blend-mode: multiply;
+  box-shadow:
+    inset -1px 0 0 color-mix(in srgb, var(--color-ink) 9%, transparent),
+    inset 1px 0 0 color-mix(in srgb, #fff 40%, transparent);
+}
+html.dark .tex-panel {
+  background-image: var(--tex-paper-d);
+  background-blend-mode: soft-light;
+  box-shadow:
+    inset -1px 0 0 rgba(0, 0, 0, 0.55),
+    inset 1px 0 0 rgba(255, 255, 255, 0.045);
+}
+
+/* 动效一律给 reduced-motion 让路 */
+@media (prefers-reduced-motion: reduce) {
+  .card-lift,
+  .card-primary,
+  .card-secondary {
+    transition: none;
+  }
+  .card-lift:hover,
+  .card-lift:active {
+    transform: none;
+  }
+}
+
+/* ---- 点缀色：只到这里为止，别扩散 ---- */
+html.dark {
+  --color-accent: #d9705c;
+}
+html[data-palette="paper"] {
+  --color-accent: #a8382c;
+}
+html.dark[data-palette="paper"] {
+  --color-accent: #d9705c;
+}
+html[data-palette="indigo"] {
+  --color-accent: #9a6414;
+}
+html.dark[data-palette="indigo"] {
+  --color-accent: #e3ab55;
+}
+html[data-palette="wood"] {
+  --color-accent: #a8562a;
+}
+html.dark[data-palette="wood"] {
+  --color-accent: #d98a5a;
+}
+html[data-palette="slate"] {
+  --color-accent: #26456b;
+}
+html.dark[data-palette="slate"] {
+  --color-accent: #7ea6d9;
 }

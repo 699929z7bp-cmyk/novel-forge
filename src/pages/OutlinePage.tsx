@@ -209,7 +209,7 @@ function OutlineInner() {
           className="flex items-center justify-between gap-3 rounded-xl border border-line/80 bg-surface px-3.5 py-3 transition-[border-color,background-color] hover:border-brand/45 hover:bg-paper/60"
         >
           <span className="min-w-0">
-            <span className="block text-[12.5px] font-medium text-ink">
+            <span className="block text-[13px] font-medium text-ink">
               {openFs ? `${openFs} 条还等着回收` : fs?.length ? '全收干净了' : '还没埋过伏笔'}
             </span>
             <span className="mt-0.5 block text-[10.5px] leading-relaxed text-ink-soft">

@@ -339,70 +339,74 @@ function OverviewInner() {
   return (
     <div className="space-y-4">
       {/* 主视觉：书名 + 一条能直接开写的入口 + 备份状态 */}
-      <section className="hero-brand relative overflow-hidden rounded-2xl border border-line/70 px-6 py-5 text-white">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-[0.18] [background-image:radial-gradient(circle_at_78%_18%,#fff_0%,transparent_45%),radial-gradient(circle_at_92%_78%,#9fe3d8_0%,transparent_38%)]"
-        />
-        <div className="relative flex items-start justify-between gap-3">
-          {/* flex-1 basis-0：右侧那块是位置固定的操作，左边宽度必须由「剩下多少」决定，
-              否则父级 flex-wrap 会拿 h1 的 max-content 去判换行，把按钮整块挤到书名下面。 */}
-          <div className="min-w-0 flex-1 basis-0">
-            <div className="text-[11px] tracking-[0.18em] text-white/70">创作工作台</div>
-            <h1 className="mt-1 font-serif text-[30px] leading-tight">{project.title || '未命名作品'}</h1>
-            <p className="mt-1.5 max-w-2xl text-[11.5px] leading-relaxed text-white/75">
-              {project.pitch || project.topicLine || '还没写卖点。① 选题里那句「谁 + 困境 + 手段 + 回报」值得先写出来。'}
-            </p>
+      <section className="hero-paper card-primary relative overflow-hidden px-6 py-5">
+        {/* 右侧竖排书名 + 一枚朱印：书名是内容，印章是「这本已归档」的意思，都不是纯装饰 */}
+        <div aria-hidden className="pointer-events-none absolute right-6 top-5 hidden sm:block">
+          <span className="stamp h-12 w-12 rotate-[-2deg] font-serif text-[13px] leading-none">
+            <span className="[writing-mode:vertical-rl] tracking-[0.08em]">
+              {(project.title || '未名').slice(0, 2)}
+            </span>
+          </span>
+        </div>
+
+        <div className="relative min-w-0 sm:pr-28">
+          <div className="text-micro tracking-[0.2em] text-ink-soft">创作工作台</div>
+          <h1 className="letterpress mt-1.5 font-serif text-display leading-[1.14] tracking-tight text-ink">
+            {project.title || '未命名作品'}
+          </h1>
+          <p className="mt-2 max-w-2xl text-small leading-relaxed text-ink-soft">
+            {project.pitch || project.topicLine || '还没写卖点。① 选题里那句「谁 + 困境 + 手段 + 回报」值得先写出来。'}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {[project.genreGroup, ...project.subGenres, project.channel, ...project.tags].filter(Boolean).map((t) => (
+              <span
+                key={t}
+                className="rounded-[6px] border border-line/80 bg-surface/70 px-2 py-0.5 text-micro text-ink-soft"
+              >
+                {t}
+              </span>
+            ))}
           </div>
-          <div className="flex shrink-0 flex-col items-end gap-1.5">
+          <div className="mt-4 flex flex-wrap items-center gap-3">
             {continueIndex != null ? (
               <Link
                 to={`/manuscript?index=${continueIndex}`}
-                className="rounded-lg bg-white/95 px-3 py-1.5 text-[11.5px] font-medium text-[#0a4f48] shadow-sm transition-colors hover:bg-white"
+                className="rounded-[6px] bg-brand px-3 py-1.5 text-small font-medium text-surface shadow-[var(--elev-1)] transition-[background-color,transform] hover:bg-brand-deep active:translate-y-[0.5px]"
               >
                 {view.nextChapter ? `去写第 ${continueIndex} 章` : `回到第 ${continueIndex} 章`} →
               </Link>
             ) : (
               <Link
                 to="/chapters"
-                className="rounded-lg bg-white/95 px-3 py-1.5 text-[11.5px] font-medium text-[#0a4f48] shadow-sm transition-colors hover:bg-white"
+                className="rounded-[6px] bg-brand px-3 py-1.5 text-small font-medium text-surface shadow-[var(--elev-1)] transition-[background-color,transform] hover:bg-brand-deep active:translate-y-[0.5px]"
               >
                 先排细纲 →
               </Link>
             )}
-            <div className="text-[10.5px] tabular-nums text-white/55">
+            <span className="text-micro tabular-nums text-ink-soft/85">
               {view.lastWritten
                 ? `上次动笔：第 ${view.lastWritten.index} 章 · ${agoOf(view.lastWritten.writtenAt!)}`
                 : view.lastEdited
                   ? `上次改动：第 ${view.lastEdited.index} 章 · ${agoOf(view.lastEdited.updatedAt)}`
                   : '还没写过正文'}
-            </div>
+            </span>
           </div>
         </div>
-        <div className="relative mt-3 flex flex-wrap gap-1.5">
-          {[project.genreGroup, ...project.subGenres, project.channel, ...project.tags].filter(Boolean).map((t) => (
-            <span
-              key={t}
-              className="rounded-md bg-white/12 px-2 py-0.5 text-[10.5px] text-white/85 ring-1 ring-inset ring-white/12"
-            >
-              {t}
-            </span>
-          ))}
-        </div>
+
         {/* 数据只在这台机器上：备份是唯一的后悔药，状态必须一直在眼前 */}
-        <div className="relative mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/12 pt-2.5 text-[10.5px] text-white/55">
+        <div className="relative mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-line/80 pt-3 text-micro text-ink-soft">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
             <span className="flex items-center gap-1.5 tabular-nums">
               今天
-              <span className="font-medium text-white/85">{view.todayWords.toLocaleString()}</span>
+              <span className="font-medium text-ink">{view.todayWords.toLocaleString()}</span>
               / {project.dailyWords.toLocaleString()} 字
-              <span className="inline-block h-1 w-14 overflow-hidden rounded-full bg-white/20">
+              <span className="inline-block h-1 w-14 overflow-hidden rounded-full bg-line">
                 <span
-                  className="block h-full rounded-full bg-white/85"
+                  className="block h-full rounded-full bg-accent"
                   style={{ width: `${Math.min(100, (view.todayWords / Math.max(1, project.dailyWords)) * 100)}%` }}
                 />
               </span>
-              {view.todayWords === 0 && <span className="text-white/40">还没记</span>}
+              {view.todayWords === 0 && <span className="text-ink-soft/85">还没记</span>}
             </span>
             <span className="tabular-nums">
               细纲 {view.sorted.length} 章 · 按字数约 {view.planned} 章 · {view.volumes.length} 卷
@@ -413,7 +417,7 @@ function OverviewInner() {
             onClick={doBackup}
             disabled={backingUp}
             title="把整个库导出成一个 JSON 文件，换机器或出事时用"
-            className="rounded-md px-1.5 py-0.5 text-white/55 transition-colors hover:bg-white/10 hover:text-white/85"
+            className="rounded-[6px] px-1.5 py-0.5 text-ink-soft transition-colors hover-row hover:text-ink"
           >
             {backingUp ? '正在导出…' : `${backupText} · 点一下导出`}
           </button>
@@ -448,15 +452,15 @@ function OverviewInner() {
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span className={`text-[10px] ${s.done ? 'text-brand' : 'text-ink-soft/70'}`}>{s.n}</span>
-                    <span className={`text-[10px] ${s.done ? 'text-brand' : active ? 'text-brand/70' : 'text-ink-soft/35'}`}>
+                    <span className={`text-[10px] ${s.done ? 'text-brand' : 'text-ink-soft/85'}`}>{s.n}</span>
+                    <span className={`text-[10px] ${s.done ? 'text-brand' : active ? 'text-brand/70' : 'text-ink-soft/85'}`}>
                       {s.done ? '✓' : active ? '●' : '○'}
                     </span>
                   </div>
-                  <div className={`text-[11.5px] font-medium ${s.done || active ? 'text-ink' : 'text-ink-soft/80'}`}>
+                  <div className={`text-[11.5px] font-medium ${s.done || active ? 'text-ink' : 'text-ink-soft/85'}`}>
                     {s.label}
                   </div>
-                  <div className="truncate text-[10px] tabular-nums text-ink-soft/70">{s.val}</div>
+                  <div className="truncate text-[10px] tabular-nums text-ink-soft/85">{s.val}</div>
                 </Link>
               </li>
             )
@@ -464,14 +468,17 @@ function OverviewInner() {
         </ol>
       </Card>
 
-      {/* 四个数 */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard
-          label="累计正文"
-          value={view.written.toLocaleString()}
-          unit="字"
-          hint={`目标 ${project.targetWords.toLocaleString()} 字 · 已完成 ${(view.cap.progress * 100).toFixed(2)}%`}
-        />
+      {/* 四个数：一个主数字撑场面，其余三个只做佐证 */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <div className="col-span-2">
+          <StatCard
+            emphasis
+            label="累计正文"
+            value={view.written.toLocaleString()}
+            unit="字"
+            hint={`目标 ${project.targetWords.toLocaleString()} 字 · 已完成 ${(view.cap.progress * 100).toFixed(2)}%`}
+          />
+        </div>
         <StatCard
           label="定稿 / 正文"
           value={`${view.done.length} / ${view.withText.length}`}
@@ -557,8 +564,8 @@ function OverviewInner() {
                     />
                   </div>
                   <span
-                    className={`text-[9px] tabular-nums ${
-                      d.date === view.today ? 'font-medium text-brand' : 'text-ink-soft/55'
+                    className={`text-[10.5px] tabular-nums ${
+                      d.date === view.today ? 'font-medium text-brand' : 'text-ink-soft/85'
                     }`}
                   >
                     {d.date === view.today ? '今' : d.label}
@@ -589,6 +596,7 @@ function OverviewInner() {
         </Card>
 
         <Card
+          level="secondary"
           title="下一步"
           desc="按红灯优先排的，不用自己想起来。"
           className="lg:col-span-5"
@@ -649,6 +657,7 @@ function OverviewInner() {
       {/* 谱系 + 伏笔 */}
       <div className="grid gap-3 lg:grid-cols-12">
         <Card
+          level="secondary"
           title="人物谱系"
           desc="谁和谁是什么关系，按关系类型连线；连不上的那个人就是后期会丢的人。"
           className="lg:col-span-7"
@@ -665,7 +674,7 @@ function OverviewInner() {
             height={data!.characters.length > 2 && data!.relations.length ? 300 : 170}
           />
           <div className="mt-2 flex flex-wrap items-baseline gap-1.5 border-t border-line pt-2.5 text-[10.5px] text-ink-soft">
-            <span className="shrink-0 text-ink-soft/70">还没出场：</span>
+            <span className="shrink-0 text-ink-soft/85">还没出场：</span>
             {view.missingChars.length === 0 ? (
               <span className="text-brand">{view.cov.total ? '登记过的人都在正文里出现过' : '还没有登记人物'}</span>
             ) : (
@@ -717,6 +726,7 @@ function OverviewInner() {
 
       {/* 年表：写正文时最常回来查「这件事到底多少年前」，所以给一整行横向铺开 */}
       <Card
+          level="secondary"
         title="架空年表"
         desc="按发生顺序排的历史节点。每条的重点是最后那栏「波及到现在什么」。"
         actions={
@@ -742,7 +752,7 @@ function OverviewInner() {
                 className="min-w-[176px] max-w-[248px] flex-1 rounded-xl border border-line/80 bg-paper/70 px-3 py-2"
               >
                 <div className="text-[10px] tabular-nums text-ink-soft/85">{t.when || `第 ${t.order} 条`}</div>
-                <div className="mt-0.5 truncate text-[12px] font-medium">{t.name || '未命名'}</div>
+                <div className="mt-0.5 truncate text-[13px] font-medium">{t.name || '未命名'}</div>
                 <p className="mt-1 line-clamp-2 text-[10.5px] leading-relaxed text-ink-soft">
                   {t.effect || t.detail || '还没写波及到现在什么'}
                 </p>
@@ -756,6 +766,7 @@ function OverviewInner() {
       {/* 设定完备度 + 最近动过的章：一个看「还缺什么」，一个看「刚才写到哪」 */}
       <div className="grid gap-3 lg:grid-cols-12">
         <Card
+          level="secondary"
           title="设定完备度"
           desc={`八栏填了 ${view.settingFilled}/8。空着的栏位不代表必须写，但写了的才不会在后期打架。`}
           className="lg:col-span-5"
@@ -774,11 +785,11 @@ function OverviewInner() {
                 className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] transition-colors ${
                   g.n
                     ? 'border-line/80 bg-paper/50 text-ink hover:border-brand/40'
-                    : 'border-dashed border-line/80 text-ink-soft/55 hover:border-ink-soft/40'
+                    : 'border-dashed border-line/80 text-ink-soft/85 hover:border-ink-soft/40'
                 }`}
               >
                 <span className="min-w-0 truncate">{g.tab}</span>
-                <span className={`shrink-0 tabular-nums text-[10px] ${g.n ? 'text-brand' : 'text-ink-soft/45'}`}>
+                <span className={`shrink-0 tabular-nums text-[10px] ${g.n ? 'text-brand' : 'text-ink-soft/85'}`}>
                   {g.n || '空'}
                 </span>
               </Link>
@@ -790,6 +801,7 @@ function OverviewInner() {
         </Card>
 
         <Card
+          level="secondary"
           title="最近动过"
           desc="按最后修改时间排，点一行直接进那一章的正文。"
           className="lg:col-span-7"
@@ -821,7 +833,7 @@ function OverviewInner() {
                         <span className={`shrink-0 text-[10px] tabular-nums ${short ? 'text-amber-700' : 'text-ink-soft/85'}`}>
                           {w ? `${w.toLocaleString()} 字` : '空'}
                         </span>
-                        <span className="hidden w-14 shrink-0 text-right text-[10px] text-ink-soft/60 sm:inline">
+                        <span className="hidden w-14 shrink-0 text-right text-[10px] text-ink-soft/85 sm:inline">
                           {agoOf(c.updatedAt)}
                         </span>
                         <Badge tone={c.status === 'done' ? 'brand' : 'neutral'}>{c.status === 'done' ? '定稿' : '草稿'}</Badge>
@@ -846,6 +858,7 @@ function OverviewInner() {
       {/* 校验 + 排期 */}
       <div className="grid gap-3 lg:grid-cols-12">
         <Card
+          level="secondary"
           title="修订清单"
           desc="四类规则化校验，机器只负责找出来，是不是错你判断。"
           className="lg:col-span-7"
@@ -887,6 +900,7 @@ function OverviewInner() {
         </Card>
 
         <Card
+          level="secondary"
           title="连载排期"
           desc="按现在的日更产能，下一章和完本日期。"
           className="flex flex-col lg:col-span-5"
