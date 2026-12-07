@@ -121,12 +121,33 @@ function Editor({
     setSavedAt(at)
   }
 
+  // 上一轮是关页/崩溃丢的（reason=unload）：库里没有更新的一版就自动写回去，不用人点
+  useEffect(() => {
+    if (!rescue || rescue.reason !== 'unload') return
+    if (rescue.content === latest.current) {
+      clearRescue(chapter.id!)
+      setRescue(null)
+      return
+    }
+    // 期间别的标签页写得更晚：交回原来的冲突条，不擅自覆盖
+    if (chapter.updatedAt > rescue.at) {
+      setRescue({ ...rescue, reason: 'conflict' })
+      return
+    }
+    void forceSave(rescue.content)
+    // 进场只试一次；之后的落盘仍走正常 flush
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const flush = async (opts?: { reason?: string }): Promise<SaveOutcome> => {
     if (latest.current === savedValue.current) return { status: 'clean' }
+    // 关页/崩溃兜底：IndexedDB 的写是异步的，unload 时可能来不及；先同步塞进 localStorage
+    writeRescue(chapter.id!, latest.current, 'unload')
     const row = await db.chapters.get(chapter.id!)
     // 章已经被删进回收站（或者被别的标签页删了）：没有可写的目标，也不在这儿重建一行
     if (!row) return { status: 'clean' }
     if (row.updatedAt !== baseStamp.current && row.content !== latest.current) {
+      writeRescue(chapter.id!, latest.current, 'conflict')
       setConflict({ theirs: row.content, at: row.updatedAt })
       return { status: 'conflict', at: row.updatedAt }
     }
@@ -154,6 +175,9 @@ function Editor({
       setSaving(false)
     }
     setSavedAt(at)
+    // 库里有这一版了，兜底副本就没用了
+    clearRescue(chapter.id!)
+    setRescue(null)
     return { status: 'saved', at }
   }
 
@@ -325,7 +349,7 @@ function Editor({
           await db.chapters.update(chapter.id!, { content: mine, updatedAt: Date.now() })
         } else if (row.content !== mine) {
           // 别人也改过：不覆盖，把自己的版本存进救生圈
-          writeRescue(chapter.id!, mine)
+          writeRescue(chapter.id!, mine, 'conflict')
         }
       })()
     }
@@ -335,7 +359,8 @@ function Editor({
     setText(v)
     latest.current = v
     window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(flush, 700)
+    // 250ms：打字时基本感觉不到落库，断电最多丢一句话；切章/切标签/关页另有一路立刻 flush
+    timer.current = window.setTimeout(flush, 250)
   }
 
   const words = countWords(text)
