@@ -167,7 +167,7 @@ export function SyncPage() {
       setResult(r)
       setMsg({
         tone: 'ok',
-        text: `推了 ${r.push.pushed} 条，拉下 ${r.pull.applied} 条${r.pull.removed ? `，删除 ${r.pull.removed} 条` : ''}`,
+        text: `推了 ${r.push.pushed} 条，拉下 ${r.pull.applied} 条${r.push.blocked ? `，${r.push.blocked} 条旧稿作废（云端已删）` : ''}${r.pull.removed ? `，删除 ${r.pull.removed} 条` : ''}`,
       })
     })
 
@@ -189,7 +189,7 @@ export function SyncPage() {
       if (target == null) return
       const p = await pushProject(target)
       setResult({ push: p, pull: { applied: 0, removed: 0, rev: p.rev, pages: 0, truncated: false } })
-      setMsg({ tone: 'ok', text: p.pushed ? `推了 ${p.pushed} 条` : '本机没有待推的改动' })
+      setMsg({ tone: 'ok', text: p.pushed ? `推了 ${p.pushed} 条${p.blocked ? `，其中 ${p.blocked} 条旧稿作废（云端已删）` : ''}` : '本机没有待推的改动' })
     })
 
   const makeInvite = () =>
@@ -416,6 +416,7 @@ export function SyncPage() {
     </div>
   )
 }
+
 
 
 

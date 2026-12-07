@@ -168,6 +168,8 @@ app.post('/sync/push', auth, async (c) => {
 
   const applied: string[] = []
   const merges: Array<{ opId: string; sections: string[] }> = []
+  /** 被墓碑挡下的旧稿：不写库，只记一笔，让客户端知道这条没生效 */
+  const blocked: Array<{ opId: string; at: number }> = []
   let lastRev = 0
   for (const op of ops.slice(0, 200)) {
     const [dup] = await q<{ rev: string }>('select rev from applied_ops where op_id = $1 and project_gid = $2', [op.opId, projectGid])
@@ -184,8 +186,20 @@ app.post('/sync/push', auth, async (c) => {
         'select payload, updated_at, deleted_at from entities where project_gid = $1 and tbl = $2 and gid = $3',
         [projectGid, op.tbl, op.gid],
       )
+      const remoteAt = Number((payload as any)?.__updatedAt) || Date.now()
+      // 行已经被删过、而这份稿子比墓碑还老：直接挡掉，否则删除会被离线旧稿悄悄复活
+      const [tomb] = await q<{ at: string }>(
+        'select at from tombstones where project_gid = $1 and tbl = $2 and gid = $3',
+        [projectGid, op.tbl, op.gid],
+      )
+      if (tomb && Number(tomb.at) >= remoteAt) {
+        const [pp] = await q<{ rev: string }>('select rev from projects where gid = $1', [projectGid])
+        await q('insert into applied_ops(op_id, project_gid, rev) values ($1, $2, $3)', [op.opId, projectGid, Number(pp?.rev ?? 0)])
+        applied.push(op.opId)
+        blocked.push({ opId: op.opId, at: Number(tomb.at) })
+        continue
+      }
       if (cur && !cur.deleted_at) {
-        const remoteAt = Number((payload as any)?.__updatedAt) || Date.now()
         const merged = mergePayload(cur.payload, payload, new Date(cur.updated_at).getTime(), remoteAt)
         if (!merged.error) {
           payload = merged.payload
@@ -205,12 +219,20 @@ app.post('/sync/push', auth, async (c) => {
       [projectGid, op.tbl, op.gid, rev, JSON.stringify(payload), uid,
        op.op === 'delete' ? new Date().toISOString() : null],
     )
+    if (op.op === 'delete') {
+      const at = Number((payload as any)?.__updatedAt) || Date.now()
+      await q(
+        `insert into tombstones(project_gid, tbl, gid, at) values ($1, $2, $3, $4)
+         on conflict (project_gid, tbl, gid) do update set at = greatest(tombstones.at, excluded.at)`,
+        [projectGid, op.tbl, op.gid, at],
+      )
+    }
     await q('insert into applied_ops(op_id, project_gid, rev) values ($1, $2, $3)', [op.opId, projectGid, rev])
     applied.push(op.opId)
     if (sections.length) merges.push({ opId: op.opId, sections })
     lastRev = rev
   }
-  return c.json({ rev: lastRev, applied, merges })
+  return c.json({ rev: lastRev, applied, merges, blocked })
 })
 
 app.get('/sync/pull', auth, async (c) => {
@@ -225,11 +247,17 @@ app.get('/sync/pull', auth, async (c) => {
      where project_gid = $1 and rev > $2 order by rev asc limit $3`,
     [projectGid, since, limit],
   )
+  const tombs = await q(
+    'select tbl, gid, at from tombstones where project_gid = $1',
+    [projectGid],
+  )
   const [p] = await q<{ rev: string }>('select rev from projects where gid = $1', [projectGid])
   return c.json({
     rev: Number(p?.rev ?? 0),
     rows: rows.map((r: any) => ({ ...r, rev: Number(r.rev) })),
     hasMore: rows.length === limit,
+    // 墓碑随 pull 一起下发：离线太久、从没拉到过删除行的设备，也能把本地那行清掉
+    tombs: tombs.map((t: any) => ({ tbl: t.tbl, gid: t.gid, at: Number(t.at) })),
   })
 })
 
@@ -274,6 +302,8 @@ app.get('/sync/body', auth, async (c) => {
   )
   return c.json(row ? { rev: Number(row.rev), content: row.content } : { rev: 0, content: '' })
 })
+
+
 
 
 

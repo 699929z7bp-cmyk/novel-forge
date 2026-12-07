@@ -78,6 +78,11 @@ create table if not exists applied_ops (
   at timestamptz not null default now(),
   primary key (op_id, project_gid)
 );
-
-
-
+/* 删除墓碑：删掉的行留一条，挡住「离线太久、手里还是旧稿」的设备把它推回来复活 */
+create table if not exists tombstones (
+  project_gid uuid not null references projects(gid) on delete cascade,
+  tbl text not null,
+  gid uuid not null,
+  at bigint not null,
+  primary key (project_gid, tbl, gid)
+);

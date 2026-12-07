@@ -13,6 +13,8 @@ const server = {
   projects: new Map<string, string>(),
   applied: new Set<string>(),
   calls: [] as string[],
+  /** 墓碑：key = tbl\0gid，value = 删除时刻 + 项目，push 时拿来挡旧稿 */
+  tombs: new Map<string, { at: number; projectGid: string }>(),
 }
 
 /** 「别人的书」的 gid：加入协作那条用例里的目标 */
@@ -34,9 +36,23 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   }
   if (path === '/sync/push') {
     let last = server.rev
+    const blocked: Array<{ opId: string; at: number }> = []
     for (const op of body.ops) {
       const key = `${op.tbl}\u0000${op.gid}`
       if (server.applied.has(op.opId)) continue
+      if (op.op === 'delete') {
+        const at = Number((op.payload as { __updatedAt?: number } | undefined)?.__updatedAt ?? Date.now())
+        const prevTomb = server.tombs.get(key)
+        server.tombs.set(key, { at: Math.max(at, prevTomb?.at ?? 0), projectGid: body.projectGid })
+      } else {
+        const tomb = server.tombs.get(key)
+        const at = Number((op.payload as { __updatedAt?: number } | undefined)?.__updatedAt ?? 0)
+        // 墓碑更新或一样新 → 这行早就删了，旧稿不许复活
+        if (tomb && tomb.at >= at) {
+          blocked.push({ opId: op.opId, at: tomb.at })
+          continue
+        }
+      }
       server.applied.add(op.opId)
       server.rev += 1
       last = server.rev
@@ -51,7 +67,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
       })
       void prev
     }
-    return json({ rev: last, applied: body.ops.map((o: { opId: string }) => o.opId), merges: [] })
+    return json({ rev: last, applied: body.ops.map((o: { opId: string }) => o.opId), merges: [], blocked })
   }
   if ((path === '/auth/register' || path === '/auth/signin') && init?.method === 'POST') {
     if (!body.username || !body.password) return json({ error: '要填用户名和密码' }, 400)
@@ -79,7 +95,10 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
     // 也照真实服务端那样截断 + 给 hasMore，分页逻辑才有得测
     const limit = Math.min(Number(url.searchParams.get('limit') ?? 500), 1000)
     const rows = all.slice(0, limit)
-    return json({ rev: server.rev, rows, hasMore: all.length > rows.length })
+        const tombs = [...server.tombs.entries()]
+      .filter(([, v]) => !v.projectGid || v.projectGid === want)
+      .map(([k, v]) => ({ tbl: k.split('\u0000')[0], gid: k.split('\u0000')[1], at: v.at }))
+    return json({ rev: server.rev, rows, hasMore: all.length > rows.length, tombs })
   }
   return json({ error: 'not found' }, 404)
 }) as typeof fetch
@@ -342,3 +361,36 @@ test('大书分页：1200 行一次拉完，不留半本', async () => {
   assert.equal(again.applied, 0, '没有新行时不该重复应用')
   assert.equal(again.pages, 1)
 })
+
+
+test('墓碑：云端删掉的行，拉下来本地也清掉（比墓碑新的本地行留着）', async () => {
+  const projectId = (await db.projects.add(makeProject({ title: '墓碑书' }))) as number
+  const gid = (await db.projects.get(projectId))!.gid!
+  const oldId = (await db.chapters.add(makeChapter(projectId, { index: 1, title: '第一章', content: '旧稿', updatedAt: 100 }))) as number
+  const oldRow = (await db.chapters.get(oldId))!
+  server.tombs.set(`chapters\u0000${oldRow.gid}`, { at: 200, projectGid: gid })
+
+  const r = await pullProject(projectId)
+  assert.ok(r.removed >= 1, `应该清掉 1 条，实际 ${r.removed}`)
+  assert.equal(await db.chapters.where('gid').equals(oldRow.gid!).count(), 0, '被删的行本地不许留')
+
+  const freshId = (await db.chapters.add(makeChapter(projectId, { index: 2, title: '第二章', content: '新稿', updatedAt: 500 }))) as number
+  const freshRow = (await db.chapters.get(freshId))!
+  server.tombs.set(`chapters\u0000${freshRow.gid}`, { at: 300, projectGid: gid })
+  await pullProject(projectId)
+  assert.equal(await db.chapters.where('gid').equals(freshRow.gid!).count(), 1, '比墓碑新的行不许被清')
+})
+
+test('墓碑：离线旧稿推上去被挡住，不写进云端', async () => {
+  const projectId = (await db.projects.add(makeProject({ title: '墓碑书二' }))) as number
+  const chId = (await db.chapters.add(makeChapter(projectId, { index: 1, title: '旧章', content: '离线改的', updatedAt: 100 }))) as number
+  const ch = (await db.chapters.get(chId))!
+  const gid = (await db.projects.get(projectId))!.gid!
+  server.tombs.set(`chapters\u0000${ch.gid}`, { at: 9999, projectGid: gid })
+
+  const r = await pushProject(projectId)
+  assert.equal(r.blocked, 1, `应该被挡 1 条，实际 ${r.blocked}`)
+  assert.equal(server.rows.has(`chapters\u0000${ch.gid}`), false, '被挡的旧稿不许落云端')
+  assert.equal(await db.outbox.where('projectId').equals(projectId).count(), 0, '挡回来也算处理过，别一直堵队列')
+})
+
