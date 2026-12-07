@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import type { ForeshadowRow, ID } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
-import { Btn, EmptyHint, Input, PageHeader, Section, StatCard, Textarea } from '../components/ui'
+import { Btn, Checkbox, EmptyHint, Input, PageHeader, Section, StatCard, Textarea } from '../components/ui'
 import { NextStepBar } from '../components/NextStepBar'
 import { useApp } from '../store/app'
 
@@ -171,11 +171,10 @@ function ForeshadowItem({
           </label>
           <div className="flex items-center justify-between gap-2 sm:col-span-2">
             <label className="flex items-center gap-2 text-[11.5px] text-ink">
-              <input
-                type="checkbox"
+              <Checkbox
+                size="sm"
                 checked={draft.resolved}
                 onChange={(e) => patch('resolved', e.target.checked)}
-                className="h-3.5 w-3.5 accent-brand"
               />
               已经回收了
             </label>

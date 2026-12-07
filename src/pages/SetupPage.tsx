@@ -9,7 +9,7 @@ import { useApp } from '../store/app'
 import { RequireProject } from '../components/RequireProject'
 import { TagInput } from '../components/TagInput'
 import { NextStepBar } from '../components/NextStepBar'
-import { PageSkeleton, Badge, Btn, Field, Input, PageHeader, ProgressRing, Section, Select, Textarea } from '../components/ui'
+import { PageSkeleton, Badge, Btn, Checkbox, Field, Input, PageHeader, ProgressRing, Section, Select, Textarea } from '../components/ui'
 
 function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
   return (
@@ -365,12 +365,7 @@ function SetupInner() {
                   const on = pitchOk.includes(line)
                   return (
                     <label key={line} className="flex cursor-pointer items-start gap-2 text-[11px] leading-relaxed">
-                      <input
-                        type="checkbox"
-                        checked={on}
-                        onChange={() => togglePitch(line)}
-                        className="mt-0.5 h-3.5 w-3.5 accent-[#0f6b62]"
-                      />
+                      <Checkbox size="sm" className="mt-0.5" checked={on} onChange={() => togglePitch(line)} />
                       <span className={on ? 'text-ink-soft/85 line-through' : 'text-ink'}>{line}</span>
                     </label>
                   )

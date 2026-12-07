@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Badge, Btn, Field, Input, PageHeader, Section } from '../components/ui'
+import { Badge, Btn, Field, Input, PageHeader, Section, Switch } from '../components/ui'
 import { useApp } from '../store/app'
 import { aiHealth, aiPing } from '../lib/ai'
 
@@ -53,16 +53,17 @@ export function AiPage() {
 
       <Section title="接口配置" desc="存在本机浏览器（localStorage），不上传到任何服务器，导出备份时也不会带走。">
         <div className="space-y-4">
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={ai.enabled}
-              onChange={(e) => setAi({ enabled: e.target.checked })}
-              className="h-4 w-4 accent-brand"
-            />
-            <span className="text-xs font-medium">开启 AI 辅助</span>
-            <span className="text-[10px] text-ink-soft/85">关掉后所有「AI 出候选」按钮变灰</span>
-          </label>
+          <div>
+            <div className="flex items-center gap-2.5">
+              <Switch
+                checked={ai.enabled}
+                onChange={(next) => setAi({ enabled: next })}
+                label="开启 AI 辅助"
+              />
+              <span className="text-small font-medium">开启 AI 辅助</span>
+            </div>
+            <span className="mt-1 block text-[10px] text-ink-soft/85">关掉后所有「AI 出候选」按钮变灰</span>
+          </div>
 
           <div className="flex flex-wrap gap-1.5">
             {PRESETS.map((p) => (

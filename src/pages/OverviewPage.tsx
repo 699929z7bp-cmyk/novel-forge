@@ -5,7 +5,7 @@ import { db } from '../db/db'
 import type { ChapterRow, ForeshadowRow } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
 import { RelationGraph } from '../components/RelationGraph'
-import { PageSkeleton, Badge, Btn, Card, EmptyHint, ProgressRing, StatCard } from '../components/ui'
+import { PageSkeleton, Badge, Btn, Card, EmptyHint, ProgressBar, ProgressRing, StatCard } from '../components/ui'
 import { useApp } from '../store/app'
 import { countWords } from '../lib/rules'
 import { runChecks } from '../lib/checks'
@@ -361,7 +361,7 @@ function OverviewInner() {
             {[project.genreGroup, ...project.subGenres, project.channel, ...project.tags].filter(Boolean).map((t) => (
               <span
                 key={t}
-                className="rounded-[6px] border border-line/80 bg-surface/70 px-2 py-0.5 text-micro text-ink-soft"
+                className="chip"
               >
                 {t}
               </span>
@@ -371,14 +371,14 @@ function OverviewInner() {
             {continueIndex != null ? (
               <Link
                 to={`/manuscript?index=${continueIndex}`}
-                className="rounded-[6px] bg-brand px-3 py-1.5 text-small font-medium text-surface shadow-[var(--elev-1)] transition-[background-color,transform] hover:bg-brand-deep active:translate-y-[0.5px]"
+                className="btn-solid rounded-[6px] px-3 py-1.5 text-small font-medium text-surface"
               >
                 {view.nextChapter ? `去写第 ${continueIndex} 章` : `回到第 ${continueIndex} 章`} →
               </Link>
             ) : (
               <Link
                 to="/chapters"
-                className="rounded-[6px] bg-brand px-3 py-1.5 text-small font-medium text-surface shadow-[var(--elev-1)] transition-[background-color,transform] hover:bg-brand-deep active:translate-y-[0.5px]"
+                className="btn-solid rounded-[6px] px-3 py-1.5 text-small font-medium text-surface"
               >
                 先排细纲 →
               </Link>
@@ -400,12 +400,7 @@ function OverviewInner() {
               今天
               <span className="font-medium text-ink">{view.todayWords.toLocaleString()}</span>
               / {project.dailyWords.toLocaleString()} 字
-              <span className="inline-block h-1 w-14 overflow-hidden rounded-full bg-line">
-                <span
-                  className="block h-full rounded-full bg-accent"
-                  style={{ width: `${Math.min(100, (view.todayWords / Math.max(1, project.dailyWords)) * 100)}%` }}
-                />
-              </span>
+              <ProgressBar value={view.todayWords} max={project.dailyWords} tone="accent" className="w-14" />
               {view.todayWords === 0 && <span className="text-ink-soft/85">还没记</span>}
             </span>
             <span className="tabular-nums">

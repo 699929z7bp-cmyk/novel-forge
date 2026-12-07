@@ -6,7 +6,7 @@ import { db } from '../db/db'
 import type { Issue, IssueType } from '../lib/checks'
 import { runChecks, TYPE_DESC, TYPE_LABEL } from '../lib/checks'
 import { RequireProject } from '../components/RequireProject'
-import { PageSkeleton, Badge, Btn, EmptyHint, Input, PageHeader, Section } from '../components/ui'
+import { PageSkeleton, Badge, Btn, Checkbox, EmptyHint, Input, PageHeader, Section } from '../components/ui'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { NextStepBar } from '../components/NextStepBar'
 import { StyleReport } from '../components/StyleReport'
@@ -54,12 +54,7 @@ function Checklist({ done, onToggle }: { done: string[]; onToggle: (label: strin
             key={label}
             className="flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 text-xs leading-relaxed transition-[color,background-color,border-color,box-shadow,transform,opacity] hover-row"
           >
-            <input
-              type="checkbox"
-              checked={on}
-              onChange={() => onToggle(label)}
-              className="mt-0.5 h-3.5 w-3.5 accent-brand"
-            />
+            <Checkbox size="sm" className="mt-0.5" checked={on} onChange={() => onToggle(label)} />
             <span className={on ? 'text-ink-soft/85 line-through' : 'text-ink'}>{label}</span>
           </label>
         )

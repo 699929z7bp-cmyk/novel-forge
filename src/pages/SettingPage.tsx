@@ -8,7 +8,7 @@ import type { FieldDef } from '../components/EntityList'
 import { EntityList, RevealBadge } from '../components/EntityList'
 import { RequireProject } from '../components/RequireProject'
 import { GoldenCostAi, WorldContentAi } from '../components/SettingAssist'
-import { PageSkeleton, Badge, Btn, Field, Input, PageHeader, Section, Textarea } from '../components/ui'
+import { PageSkeleton, Badge, Btn, Field, Input, PageHeader, ProgressBar, Section, Textarea } from '../components/ui'
 import { NextStepBar } from '../components/NextStepBar'
 import { useApp } from '../store/app'
 import { charFields } from '../lib/charFields'
@@ -227,12 +227,7 @@ function HealthTile({
           <span className="text-[10px] text-ink-soft">/{total}</span>
         </span>
       </div>
-      <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-line">
-        <div
-          className={`h-full rounded-full ${ok ? 'bg-brand' : 'bg-amber-500'}`}
-          style={{ width: `${total > 0 ? Math.min(100, (value / total) * 100) : 0}%` }}
-        />
-      </div>
+      <ProgressBar value={value} max={total} tone={ok ? 'brand' : 'warn'} className="mt-1.5" />
       <div className="mt-1.5 text-[10px] leading-relaxed text-ink-soft">{note}</div>
     </button>
   )
@@ -449,7 +444,7 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
             box.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus(),
           )
         }}
-        className="flex gap-1 overflow-x-auto rounded-xl border border-line/70 bg-surface p-1 thin-scroll"
+        className="seg thin-scroll overflow-x-auto"
       >
         {TABS.map((x) => {
           const n = counts?.[x] ?? 0
@@ -461,9 +456,7 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
               aria-selected={on}
               tabIndex={on ? 0 : -1}
               onClick={() => pick(x)}
-              className={`flex shrink-0 items-baseline gap-1 rounded-lg px-3 py-1.5 text-[11.5px] transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
-                on ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover-row'
-              }`}
+              className="seg-i shrink-0 text-small"
             >
               {x}
               <span
