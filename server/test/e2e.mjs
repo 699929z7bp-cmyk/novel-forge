@@ -96,6 +96,24 @@ ok('reader 被拒 403', pushR.status === 403, pushR.data.error)
 const outsider = await api(`/sync/pull?projectGid=${gid}&since=0`)
 ok('未登录拉取 401', outsider.status === 401)
 
+console.log('8) 分区级合并：两台设备各改一块，两块都留下')
+const chGid2 = '00000000-0000-4000-8000-00000000ab01'
+const pA = await api('/sync/push', { method: 'POST', token: t1, body: { projectGid: gid, ops: [{ opId: 'opm-a', tbl: 'chapters', gid: chGid2, op: 'upsert', payload: { title: '第2章 改名', goal: '原细纲', __at: { title: 1000, goal: 1000 } } }] } })
+ok('设备A先写', pA.status === 200 && pA.data.merges.length === 0, `merges=${pA.data.merges.length}`)
+const pB = await api('/sync/push', { method: 'POST', token: t1, body: { projectGid: gid, ops: [{ opId: 'opm-b', tbl: 'chapters', gid: chGid2, op: 'upsert', payload: { title: '第2章', goal: 'B 补的转折', __at: { title: 1000, goal: 2000 } } }] } })
+ok('设备B后写只合走 goal', pB.status === 200 && pB.data.merges.length === 1 && pB.data.merges[0].sections.join(',') === 'goal', JSON.stringify(pB.data.merges))
+const pullM = await api(`/sync/pull?projectGid=${gid}&since=0`, { token: t1 })
+const rowM = pullM.data.rows.find((r) => r.gid === chGid2)
+ok('A 的标题还在', rowM.payload.title === '第2章 改名', rowM.payload.title)
+ok('B 的细纲也在', rowM.payload.goal === 'B 补的转折', rowM.payload.goal)
+ok('__at 各块时间保留', rowM.payload.__at.goal === 2000 && rowM.payload.__at.title === 1000, JSON.stringify(rowM.payload.__at))
+const pC = await api('/sync/push', { method: 'POST', token: t1, body: { projectGid: gid, ops: [{ opId: 'opm-c', tbl: 'chapters', gid: chGid2, op: 'upsert', payload: { title: '更旧的抄本', goal: '更旧的抄本', __at: {} } }] } })
+const pullN = await api(`/sync/pull?projectGid=${gid}&since=0`, { token: t1 })
+const rowN = pullN.data.rows.find((r) => r.gid === chGid2)
+ok('无打点的旧抄本顶不掉有打点的值', rowN.payload.title === '第2章 改名' && rowN.payload.goal === 'B 补的转折', `${rowN.payload.title} / ${rowN.payload.goal}`)
+
 console.log(`\n结果：${pass} 通过 / ${fail} 失败`)
 process.exit(fail === 0 ? 0 : 1)
+
+
 
