@@ -4,6 +4,7 @@ import { DEFAULT_ALARMS, type AlarmConfig } from '../lib/rules'
 import { DEFAULT_CHECKS, type CheckConfig } from '../lib/checks'
 import { DEFAULT_OPS, type OpsConfig } from '../lib/ops'
 import { DEFAULT_AI, type AiConfig } from '../lib/ai'
+import { readKey, writeKey } from '../lib/keyvault'
 
 interface AppState {
   currentProjectId: number | null
@@ -34,11 +35,37 @@ export const useApp = create<AppState>()(
       setChecks: (patch) => set((s) => ({ checks: { ...s.checks, ...patch } })),
       ops: DEFAULT_OPS,
       setOps: (patch) => set((s) => ({ ops: { ...s.ops, ...patch } })),
-      ai: DEFAULT_AI,
-      setAi: (patch) => set((s) => ({ ai: { ...s.ai, ...patch } })),
+      // 密钥不进 localStorage：开局从会话存储捞，改的时候同步写回会话存储
+      ai: { ...DEFAULT_AI, apiKey: readKey() },
+      setAi: (patch) =>
+        set((s) => {
+          if (patch.apiKey !== undefined) writeKey(patch.apiKey)
+          return { ai: { ...s.ai, ...patch } }
+        }),
       lastExportAt: null,
       setLastExport: (t) => set({ lastExportAt: t }),
     }),
-    { name: 'novel-forge-app' },
+    {
+      name: 'novel-forge-app',
+      /** 其余设置照旧持久化，只有 API Key 剔出去 */
+      partialize: (s) => ({ ...s, ai: { ...s.ai, apiKey: '' } }),
+      merge: (persisted, current) => {
+        const next = { ...current, ...(persisted as Partial<AppState>) }
+        // 老配置可能缺字段：先用默认值兜底，免得某个页面读到 undefined 就整页崩
+        return { ...next, ai: { ...DEFAULT_AI, ...next.ai, apiKey: readKey() } }
+      },
+    },
   ),
 )
+
+/** 老版本把 Key 明文塞在 localStorage 里：升级后搬进会话存储，并把明文抹掉 */
+try {
+  const raw = localStorage.getItem('novel-forge-app')
+  const legacy = raw ? (JSON.parse(raw)?.state?.ai?.apiKey as string | undefined) : undefined
+  if (legacy) {
+    writeKey(legacy)
+    useApp.setState({ ai: { ...useApp.getState().ai, apiKey: legacy } })
+  }
+} catch {
+  /* 旧数据坏了就算了，不影响启动 */
+}
