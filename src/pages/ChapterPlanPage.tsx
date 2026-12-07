@@ -3,6 +3,7 @@ import type { KeyboardEvent as GridKeyEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
+import { chaptersOf, projectById } from '../db/queries'
 import type { ChapterRow, ID, TrashRow } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
 import { CharacterPicker } from '../components/CharacterPicker'
@@ -54,7 +55,7 @@ function ChapterPlanInner() {
   const navigate = useNavigate()
 
   const chapters = useLiveQuery(
-    () => db.chapters.where('projectId').equals(projectId).toArray(),
+    () => chaptersOf(projectId),
     [projectId],
   )
   const characters = useLiveQuery(
@@ -65,7 +66,7 @@ function ChapterPlanInner() {
     () => db.volumes.where('projectId').equals(projectId).toArray(),
     [projectId],
   )
-  const project = useLiveQuery(() => db.projects.get(projectId), [projectId])
+  const project = useLiveQuery(() => projectById(projectId), [projectId])
   const trash = useLiveQuery(() => listTrash(projectId), [projectId], [] as TrashRow[])
 
   const [importing, setImporting] = useState(false)

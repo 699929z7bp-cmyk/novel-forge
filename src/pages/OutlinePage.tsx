@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { toast } from '../lib/toast'
 import { db, now } from '../db/db'
+import { chaptersOf, projectById } from '../db/queries'
 import type { FieldDef } from '../components/EntityList'
 import { EntityList } from '../components/EntityList'
 import { RequireProject } from '../components/RequireProject'
@@ -27,9 +28,9 @@ function OutlineInner() {
   const projectId = useApp((s) => s.currentProjectId)!
   const t = now()
 
-  const project = useLiveQuery(() => db.projects.get(projectId), [projectId])
+  const project = useLiveQuery(() => projectById(projectId), [projectId])
   const volumes = useLiveQuery(() => db.volumes.where('projectId').equals(projectId).toArray(), [projectId])
-  const chapters = useLiveQuery(() => db.chapters.where('projectId').equals(projectId).toArray(), [projectId])
+  const chapters = useLiveQuery(() => chaptersOf(projectId), [projectId])
 
   /* 伏笔已经单独成页了，这里只报一个数、给一个入口 */
   const fs = useLiveQuery(

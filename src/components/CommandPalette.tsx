@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
+import { projectsByRecent } from '../db/queries'
 import type { ChapterRow } from '../db/types'
 import { countWords } from '../lib/rules'
 import { GROUP_EXTRAS, SHORTCUTS, STAGES } from '../lib/stages'
@@ -37,7 +38,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
 
-  const projects = useLiveQuery(() => db.projects.orderBy('updatedAt').reverse().toArray(), [])
+  const projects = useLiveQuery(() => projectsByRecent(), [])
   const chapters = useLiveQuery(
     () =>
       currentProjectId

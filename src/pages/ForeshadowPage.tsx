@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
+import { chaptersOf } from '../db/queries'
 import type { ForeshadowRow, ID } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
 import { Btn, Checkbox, EmptyHint, Input, PageHeader, Section, StatCard, Textarea } from '../components/ui'
@@ -304,7 +305,7 @@ function ForeshadowInner() {
   const data = useLiveQuery(async () => {
     const [rows, chapters] = await Promise.all([
       db.foreshadows.where('projectId').equals(projectId).toArray(),
-      db.chapters.where('projectId').equals(projectId).toArray(),
+      chaptersOf(projectId),
     ])
     return { rows, chapters }
   }, [projectId])
