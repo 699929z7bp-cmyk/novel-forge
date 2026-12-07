@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as GridKeyEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -24,6 +24,25 @@ const cell = 'w-full rounded-md border border-transparent bg-transparent px-1.5 
 const th = 'head-sticky whitespace-nowrap px-2 py-2 text-left text-[10px] font-medium text-ink-soft'
 // 表头单元格：黏住顶部且底色不透明，否则行内容会从字底下穿过去
 const ths = `${th} sticky top-0 z-20 bg-paper`
+
+/** 窗口化的行高：必须和真正渲染出来的高度一致，占位行才算得准 */
+const ROW_H = 48
+const HEAD_H = 36
+/** 一屏至少先铺这么多行，滚动时再按窗口换 */
+const WIN = 80
+
+/** 窄屏只渲染卡片、宽屏只渲染表格：两边都挂等于把 DOM 翻倍 */
+function useIsWide() {
+  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 768px)').matches)
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 768px)')
+    const on = () => setWide(mq.matches)
+    on()
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
+  return wide
+}
 
 /** 节奏带超过这个章数就不画了：一格不到 2px，看着像条脏线 */
 const STRIP_MAX = 240
@@ -131,6 +150,87 @@ function ChapterPlanInner() {
   // 搜的时候，一卷都没命中的不占地方
   const shownGroups = kw ? grouped.filter((g) => g.chapters.length > 0) : grouped
 
+  // —— 细纲表窗口化 ——
+  // 两千章全量渲染要建 18 万个 DOM 节点、首屏几秒；这里只渲染视口附近的行，
+  // 上下各用一条撑高行占位。行高固定（人物列已收成单行），占位才准。
+  const wide = useIsWide()
+  const layout = useMemo(() => {
+    const starts: number[] = []
+    const tops: number[] = [0]
+    let total = 0
+    let height = 0
+    for (const g of shownGroups) {
+      starts.push(total)
+      if (hasRanges) {
+        total++
+        height += HEAD_H
+        tops.push(height)
+      }
+      for (let i = 0; i < g.chapters.length; i++) {
+        total++
+        height += ROW_H
+        tops.push(height)
+      }
+    }
+    return { starts, tops, total, height }
+  }, [shownGroups, hasRanges])
+
+  const [win, setWin] = useState({ s: 0, e: WIN })
+  useEffect(() => setWin({ s: 0, e: WIN }), [kw, projectId])
+
+  /** 新增章节后要跟着末尾走：只认落库后的 total，别用点击那一刻的旧值 */
+  const tailRef = useRef<number | null>(null)
+  useEffect(() => {
+    const want = tailRef.current
+    if (want == null) return
+    setWin({ s: Math.max(0, layout.total - 12), e: layout.total + 1 })
+    const t0 = performance.now()
+    const focusNew = () => {
+      const tr = document.querySelector<HTMLElement>(`table tbody tr[data-ch="${want}"]`)
+      if (tr) {
+        tailRef.current = null
+        tr.scrollIntoView({ block: 'nearest' })
+        tr.querySelector<HTMLInputElement>('input')?.focus()
+        return
+      }
+      if (performance.now() - t0 < 1500) requestAnimationFrame(focusNew)
+    }
+    requestAnimationFrame(focusNew)
+  }, [layout.total])
+
+  const ws = Math.min(win.s, layout.total)
+  const we = Math.min(Math.max(win.e, ws), layout.total)
+  const topH = layout.tops[ws] ?? 0
+  const botH = Math.max(0, layout.height - (layout.tops[we] ?? 0))
+
+  /** 章号 → 扁平行号（含卷首分段行）。跳章、回车下移都要先知道它排第几 */
+  const slotOf = (index: number) => {
+    let acc = 0
+    for (const g of shownGroups) {
+      if (hasRanges) acc++
+      const ci = g.chapters.findIndex((c) => c.index === index)
+      if (ci >= 0) return acc + ci
+      acc += g.chapters.length
+    }
+    return -1
+  }
+
+  const onTableScroll = (el: HTMLDivElement) => {
+    const top = el.scrollTop
+    const bottom = top + el.clientHeight
+    let lo = 0
+    let hi = layout.total
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if (layout.tops[mid + 1] <= top) lo = mid + 1
+      else hi = mid
+    }
+    let end = lo
+    while (end < layout.total && layout.tops[end] < bottom + ROW_H * 6) end++
+    const s = Math.max(0, lo - 6)
+    setWin((w) => (w.s === s && w.e === end ? w : { s, e: end }))
+  }
+
   if (!chapters || !characters || !volumes) return <PageSkeleton stats={4} main="h-64" rows={3} />
 
   const shownAlarms = alarms.filter((a) => alarmFilter === 'all' || a.level === alarmFilter)
@@ -139,11 +239,15 @@ function ChapterPlanInner() {
   const nextDraft = sorted.find((c) => !(c.content ?? '').trim())
 
   const jumpTo = (index: number) => {
-    const el = document.getElementById(`ch-${index}`)
-    if (!el) return
-    el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    const slot = slotOf(index)
+    if (slot < 0) return
+    // 目标行可能还没挂到 DOM 上：先把窗口挪过去，等它渲染出来再滚
+    setWin({ s: Math.max(0, slot - 10), e: slot + 10 })
     setFlash(index)
     window.setTimeout(() => setFlash((f) => (f === index ? null : f)), 1500)
+    requestAnimationFrame(() =>
+      document.getElementById(`ch-${index}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
+    )
   }
 
   const addChapter = async () => {
@@ -165,17 +269,8 @@ function ChapterPlanInner() {
       updatedAt: now(),
     } as ChapterRow)
 
-    // 新行排在最下面。等 liveQuery 把它渲染出来（两帧），滚过去、光标落到标题上，
-    // 不然每次加章都要自己往下找一行空白。
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        const rows = document.querySelectorAll('table tbody tr')
-        const last = rows[rows.length - 1] as HTMLElement | undefined
-        if (!last) return
-        last.scrollIntoView({ block: 'nearest' })
-        last.querySelector<HTMLInputElement>('input')?.focus()
-      }),
-    )
+    // 新行要等 liveQuery 推上来才算数：记下它，total 一变就把窗口落到末尾并聚焦（见下）
+    tailRef.current = next
   }
 
   const save = (id: ID, patch: Partial<ChapterRow>) =>
@@ -262,7 +357,20 @@ function ChapterPlanInner() {
     if (nextInput) {
       nextInput.focus()
       nextInput.select()
+      return
     }
+    // 走到窗口边界了：把窗口往前推一屏，再把焦点交给下一章同一列
+    const cur = Number(tr.dataset.ch ?? 0)
+    const slot = slotOf(cur)
+    if (slot < 0) return
+    setWin({ s: Math.max(0, slot - 20), e: slot + WIN })
+    requestAnimationFrame(() => {
+      const next = document.querySelector<HTMLInputElement>(
+        `table tbody tr[data-ch="${cur + 1}"] td:nth-child(${col + 1}) input`,
+      )
+      next?.focus()
+      next?.select()
+    })
   }
 
   const strip = sorted.slice(0, STRIP_MAX).map((c) => {
@@ -621,6 +729,7 @@ function ChapterPlanInner() {
           {/* 表格最窄 1180px，手机只能横向扒着看。窄屏换成一行一章的卡片，字段照样能改 */}
           {visible.length > 0 && (
           <>
+          {!wide && (
           <div className="space-y-2 md:hidden">
             {shownGroups.map((g, gi) => (
               <Fragment key={g.volume?.id ?? `rest-${gi}`}>
@@ -781,14 +890,17 @@ function ChapterPlanInner() {
               </Fragment>
             ))}
           </div>
+          )}
 
-          <div className="hidden overflow-hidden rounded-xl border border-line bg-surface md:block">
+          {wide && (
+          <div className="overflow-hidden rounded-xl border border-line bg-surface md:block">
           {/* 表头要黏住就得让表格自己滚：外层限高 + overflow-auto，thead 的单元格 sticky top-0。
               页面滚动照常，只是鼠标停在表上时滚的是表——长表时不用一路滚回顶部看列名。 */}
           {/* 高度跟着视口走，但不许小于 16rem（约 7 行）也不许高过 48rem：
               矮窗口下拉大留白会把表体挤成两三行，宽屏上又没必要一路滚下去。
               用 dvh 而不是 vh —— 手机地址栏收起时 vh 不跟着变。 */}
           <ScrollFade
+            onScroll={onTableScroll}
             className="max-h-[clamp(16rem,calc(100dvh-18rem),48rem)] overflow-auto overscroll-contain thin-scroll"
           >
             <table className="w-full min-w-[1180px] border-collapse" onKeyDown={onGridKey}>
@@ -809,10 +921,23 @@ function ChapterPlanInner() {
                 </tr>
               </thead>
               <tbody>
-                {shownGroups.map((g, gi) => (
+                {topH > 0 && (
+                  <tr aria-hidden style={{ height: topH }}>
+                    <td colSpan={12} className="border-0 p-0" />
+                  </tr>
+                )}
+                {shownGroups.map((g, gi) => {
+                  // 只渲染窗口内的行；整卷都在窗口外就整块跳过
+                  const base = layout.starts[gi] + (hasRanges ? 1 : 0)
+                  const headIdx = layout.starts[gi]
+                  const headIn = hasRanges && headIdx >= ws && headIdx < we
+                  const from = Math.max(0, ws - base)
+                  const to = Math.min(g.chapters.length, we - base)
+                  if (to <= from && !headIn) return null
+                  return (
                   <Fragment key={g.volume?.id ?? `rest-${gi}`}>
-                    {hasRanges && (
-                      <tr className="bg-paper-deep/45">
+                    {hasRanges && headIn && (
+                      <tr className="bg-paper-deep/45" style={{ height: HEAD_H }}>
                         <td colSpan={12} className="px-2 py-2">
                           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[10px] text-ink-soft">
                             <span className="text-[11px] font-medium text-ink">
@@ -840,12 +965,14 @@ function ChapterPlanInner() {
                         </td>
                       </tr>
                     )}
-                    {g.chapters.map((row) => {
+                    {g.chapters.slice(from, to).map((row) => {
                       const words = countWords(row.content)
                       return (
                         <tr
                           key={row.id}
                           id={`ch-${row.index}`}
+                          data-ch={row.index}
+                          style={{ height: ROW_H }}
                           className={`group border-b border-line/70 transition-colors last:border-0 ${
                             flash === row.index ? 'bg-brand/[0.05]' : 'hover-row'
                           }`}
@@ -967,11 +1094,18 @@ function ChapterPlanInner() {
                       )
                     })}
                   </Fragment>
-                ))}
+                  )
+                })}
+                {botH > 0 && (
+                  <tr aria-hidden style={{ height: botH }}>
+                    <td colSpan={12} className="border-0 p-0" />
+                  </tr>
+                )}
               </tbody>
             </table>
           </ScrollFade>
           </div>
+          )}
           </>
           )}
 
