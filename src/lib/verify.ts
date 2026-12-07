@@ -2,7 +2,7 @@ import type { BenchmarkRow, Project } from '../db/types'
 
 /* ---------------- 2.1 题材信号 ---------------- */
 
-export type SignalKind = 'window' | 'red' | 'blue' | 'normal'
+export type SignalKind = 'window' | 'red' | 'blue' | 'normal' | 'na'
 
 export interface SignalResult {
   kind: SignalKind
@@ -23,6 +23,17 @@ export function classifySignal(s: {
   if (topAvgWords > 0) reasons.push(`头部作品平均 ${topAvgWords} 万字`)
   if (newInRank90d > 0) reasons.push(`近 90 天新书榜跑出 ${newInRank90d} 本`)
 
+  // 三个信号全是 0：这是「还没采到数」，不是「没人写」。判成蓝海会让人以为捡到机会
+  const sampled = sameGenreInTop50 > 0 || topAvgWords > 0 || newInRank90d > 0
+  if (!sampled) {
+    return {
+      kind: 'na',
+      label: '数据不足',
+      tone: 'neutral',
+      reasons,
+      advice: '三个信号一个都没填，判断不了。先抄一份分类榜前 50 的题材和字数进来，再看。',
+    }
+  }
   if (newInRank90d >= 3) {
     return {
       kind: 'window',
