@@ -34,7 +34,80 @@
     />
   </head>
   <body>
-    <div id="root"></div>
+    <!--
+      首屏骨架：样式内联，不依赖任何 JS/CSS 下载。
+      窗口一出现就有东西，而不是一屏白等到 React 挂载完；React 首次渲染时会把这里整块替换掉。
+    -->
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        background: #fbfaf7;
+      }
+      html.dark,
+      html.dark body {
+        background: #14120e;
+      }
+      #boot {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        font-family: system-ui, -apple-system, 'Microsoft YaHei', sans-serif;
+        user-select: none;
+      }
+      #boot .mark {
+        width: 46px;
+        height: 46px;
+        border-radius: 13px;
+        background: #0f6b62;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 21px;
+        font-weight: 600;
+      }
+      #boot .name {
+        font-size: 12.5px;
+        letter-spacing: 0.14em;
+        color: #8a8477;
+      }
+      html.dark #boot .name {
+        color: #8f887b;
+      }
+      #boot .bar {
+        width: 132px;
+        height: 2.5px;
+        border-radius: 2px;
+        background: linear-gradient(90deg, rgba(15, 107, 98, 0.1), rgba(15, 107, 98, 0.5), rgba(15, 107, 98, 0.1));
+        background-size: 200% 100%;
+        animation: boot-slide 1.1s linear infinite;
+      }
+      @keyframes boot-slide {
+        from {
+          background-position: 100% 0;
+        }
+        to {
+          background-position: -100% 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot .bar {
+          animation: none;
+        }
+      }
+    </style>
+    <div id="root">
+      <div id="boot">
+        <div class="mark">坊</div>
+        <div class="name">小说工坊</div>
+        <div class="bar"></div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
