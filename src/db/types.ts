@@ -2,6 +2,8 @@ export type ID = number
 
 export interface BaseRow {
   id?: ID
+  /** 全局唯一身份，跨设备同步/协作用；本地自增 id 不出本机 */
+  gid?: string
   projectId: ID
   createdAt: number
   updatedAt: number
@@ -10,6 +12,8 @@ export interface BaseRow {
 /** 项目 = 一本书，同时承载「一、选题」的三层题材与频道 */
 export interface Project {
   id?: ID
+  /** 全局唯一身份，跨设备同步/协作用；本地自增 id 不出本机 */
+  gid?: string
   title: string
   /** 大类，只能 1 个 */
   genreGroup: string
@@ -167,6 +171,8 @@ export interface NumericFactRow extends BaseRow {
 /** 已忽略的问题（按稳定 key 记录，换版本也不会重复报） */
 export interface DismissedRow {
   id?: ID
+  /** 全局唯一身份，跨设备同步/协作用；本地自增 id 不出本机 */
+  gid?: string
   projectId: ID
   key: string
   createdAt: number
@@ -253,6 +259,8 @@ export interface OpsDailyRow extends BaseRow {
  */
 export interface SnapshotRow {
   id?: ID
+  /** 全局唯一身份，跨设备同步/协作用；本地自增 id 不出本机 */
+  gid?: string
   projectId: ID
   chapterId: ID
   /** 快照那一刻的章号，只用于展示 */
@@ -272,6 +280,8 @@ export interface SnapshotRow {
  */
 export interface TrashRow {
   id?: ID
+  /** 全局唯一身份，跨设备同步/协作用；本地自增 id 不出本机 */
+  gid?: string
   projectId: ID
   /** 删除时它在章节表里的章号，只用于展示「原第 n 章」 */
   index: number
@@ -324,6 +334,8 @@ export interface DirectionProfile {
 /** 架空年表：一条 = 一个历史节点。order 决定先后，跟章节号无关。 */
 export interface TimelineRow {
   id?: number
+  /** 全局唯一身份，跨设备同步/协作用；本地自增 id 不出本机 */
+  gid?: string
   projectId: number
   /** 排序用，1 最早 */
   order: number
@@ -340,3 +352,28 @@ export interface TimelineRow {
   createdAt: number
   updatedAt: number
 }
+
+/** 待推送队列：本地改一笔就入一条，推成功后按 opId 删（服务端按 opId 去重） */
+export interface OutboxRow {
+  id?: ID
+  projectId: ID
+  tbl: string
+  gid: string
+  op: 'upsert' | 'delete'
+  /** 这次改动的时刻，也是 payload.__updatedAt 的来源 */
+  at: number
+  /** 重试次数，连续失败太多就先搁置，不堵后面 */
+  tries: number
+}
+
+/** 每台设备对每个项目的同步水位（只在本机有意义，不进备份） */
+export interface SyncMetaRow {
+  projectId: ID
+  /** 已拉到的服务端 rev */
+  lastRev: number
+  lastPullAt: number
+  lastPushAt: number
+  /** 本机设备标识，首次同步时生成 */
+  deviceId: string
+}
+

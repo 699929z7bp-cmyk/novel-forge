@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie'
+import { GID_TABLES, newGid, withGids } from './gid'
 import type {
   BenchmarkRow,
   ChapterRow,
@@ -11,6 +12,7 @@ import type {
   ID,
   NumericFactRow,
   OpsDailyRow,
+  OutboxRow,
   PowerSystem,
   Project,
   ReaderProfile,
@@ -19,6 +21,7 @@ import type {
   SignalRow,
   TermRow,
   SnapshotRow,
+  SyncMetaRow,
   TimelineRow,
   TrashRow,
   VolumeRow,
@@ -48,6 +51,8 @@ export class NovelDB extends Dexie {
   relations!: Table<RelationRow, number>
   timeline!: Table<TimelineRow, number>
   snapshots!: Table<SnapshotRow, number>
+  outbox!: Table<OutboxRow, number>
+  syncMeta!: Table<SyncMetaRow, number>
 
   constructor() {
     super('novel-forge')
@@ -180,6 +185,55 @@ export class NovelDB extends Dexie {
       timeline: '++id, projectId, order',
       snapshots: '++id, projectId, chapterId, at',
     })
+    /* v10：每行补一个跨设备唯一的 gid，并加同步用的两张表。
+       只加字段、不删不改既有字段；老行在 upgrade 里补 gid，重复跑不会换身份（见 db/gid.ts）。
+       注意：Dexie 只认最后一次声明的表集合，这里必须把 22 张表一张不落全写出来。 */
+    this.version(10)
+      .stores({
+        projects: '++id, &gid, title, updatedAt',
+        worldDims: '++id, &gid, projectId, order',
+        goldenFingers: '++id, &gid, projectId',
+        characters: '++id, &gid, projectId, role',
+        powerSystems: 'projectId, &gid',
+        terms: '++id, &gid, projectId, name',
+        volumes: '++id, &gid, projectId, index',
+        chapters: '++id, &gid, projectId, index',
+        foreshadows: '++id, &gid, projectId, planChapter',
+        constraints: '++id, &gid, projectId',
+        numericFacts: '++id, &gid, projectId',
+        dismissed: '++id, &gid, &[projectId+key]',
+        benchmarks: '++id, &gid, projectId, firstOrder',
+        signals: '++id, &gid, projectId, sampleDate',
+        readers: 'projectId, &gid',
+        retention: '++id, &gid, projectId, chapterNo',
+        opsDaily: '++id, &gid, &[projectId+date]',
+        direction: 'projectId, &gid',
+        trash: '++id, &gid, projectId, deletedAt',
+        relations: '++id, &gid, projectId, fromId, toId',
+        timeline: '++id, &gid, projectId, order',
+        snapshots: '++id, &gid, projectId, chapterId, at',
+        outbox: '++id, projectId, &[tbl+gid], at',
+        syncMeta: 'projectId',
+      })
+      .upgrade(async (tx) => {
+        for (const name of GID_TABLES) {
+          const table = tx.table(name)
+          const rows = (await table.toArray()) as Array<{ gid?: string; id?: number }>
+          if (!rows.length) continue
+          const { rows: fixed } = withGids(rows)
+          const changed = fixed.filter((r, i) => r.gid !== rows[i].gid)
+          if (changed.length) await table.bulkPut(changed)
+        }
+      })
+
+    /* 新建行自动打 gid：22 张表的写入口太多，逐个改调用点既啰嗦又容易漏，
+       统一在 Dexie 的 creating 钩子上兜住。已有 gid 的不动。 */
+    for (const name of GID_TABLES) {
+      this.table(name).hook('creating', (_pk, obj) => {
+        const row = obj as { gid?: string }
+        if (!row.gid) row.gid = newGid()
+      })
+    }
   }
 }
 
@@ -202,3 +256,5 @@ export function emptyPowerSystem(projectId: ID): PowerSystem {
     updatedAt: now(),
   }
 }
+
+

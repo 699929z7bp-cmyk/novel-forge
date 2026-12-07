@@ -2,13 +2,16 @@ import './support'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { db } from '../src/db/db'
-import { BACKUP_APP, applyBackup, buildBackup, readBackupFile } from '../src/lib/backup'
+import { BACKUP_APP, LOCAL_ONLY, applyBackup, buildBackup, readBackupFile } from '../src/lib/backup'
 import { makeChapter, makeProject } from './support'
 
 test('备份清单覆盖数据库里的每一张表', async () => {
   const payload = await buildBackup()
   // 这条断言就是 P1-B 的护栏：db 里加了表却忘了写进 TABLES，这里立刻红
-  assert.deepEqual(Object.keys(payload.data).sort(), db.tables.map((t) => t.name).sort())
+  assert.deepEqual(
+    [...Object.keys(payload.data), ...LOCAL_ONLY].sort(),
+    db.tables.map((t) => t.name).sort(),
+  )
 })
 
 test('快照进得了备份，导入时也会被清掉', async () => {
@@ -43,3 +46,4 @@ test('不是本软件的备份直接拒绝', async () => {
   const file = new File([JSON.stringify({ app: 'other-app', data: {} })], 'x.json')
   await assert.rejects(() => readBackupFile(file), /不是本软件导出的备份文件/)
 })
+
