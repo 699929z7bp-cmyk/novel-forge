@@ -139,8 +139,32 @@ ok('比墓碑旧的稿子被挡回 blocked', backPush.status === 200 && backPush
 const pullZ = await api(`/sync/pull?projectGid=${gid}&since=0`, { token: t1 })
 const rowZ = pullZ.data.rows.find((r) => r.gid === chGid3)
 ok('云端那行没被复活', !rowZ || rowZ.payload.title !== '旧稿想复活', rowZ ? String(rowZ.payload.title) : '（已删）')
+console.log('10) 审计：push 留痕，项目成员能查')
+const aud = await api(`/projects/${gid}/audit`, { token: t1 })
+ok('审计里有 sync.push 记录', aud.status === 200 && (aud.data.entries || []).some((e) => e.action === 'sync.push'), `entries=${(aud.data.entries || []).length}`)
+const audJson = JSON.stringify(aud.data.entries || [])
+ok('审计只记条数，不记正文', !audJson.includes('正文') && !audJson.includes('content'), '不含正文关键字')
+const outReg = await api('/auth/register', { method: 'POST', body: { username: 'out' + Date.now().toString(36), password: 'pw-123456' } })
+const audOut = await api(`/projects/${gid}/audit`, { token: outReg.data.token })
+ok('不相干的人查审计被拒', audOut.status === 403 || audOut.status === 404, `status=${audOut.status}`)
+
+console.log('11) 限流：同一账号一分钟推太多 → 429')
+const rlName = 'rl' + Date.now().toString(36)
+const rlReg = await api('/auth/register', { method: 'POST', body: { username: rlName, password: 'pw-123456' } })
+const t5 = rlReg.data.token
+const rlProj = await api('/projects', { method: 'POST', token: t5, body: { title: '限流测试书' } })
+let got429 = false
+let rlRes = null
+for (let i = 0; i < 130; i++) {
+  rlRes = await api('/sync/push', { method: 'POST', token: t5, body: { projectGid: rlProj.data.gid, ops: [] } })
+  if (rlRes.status === 429) { got429 = true; break }
+}
+ok('超额度被 429 挡住', got429, rlRes ? `status=${rlRes.status} / ${rlRes.data?.code}` : '没触发')
+ok('429 带可读原因与 slow_down', rlRes?.data?.code === 'slow_down' && /太快/.test(rlRes?.data?.error || ''), rlRes?.data?.error)
+
 console.log(`\n结果：${pass} 通过 / ${fail} 失败`)
 process.exit(fail === 0 ? 0 : 1)
+
 
 
 

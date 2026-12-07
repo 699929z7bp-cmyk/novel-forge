@@ -3,6 +3,7 @@ import { cors } from 'hono/cors'
 import { backend, q } from './db.ts'
 import { mergePayload } from './merge.ts'
 import { hashPassword, signToken, verifyPassword, verifyToken } from './auth.ts'
+import { allow } from './ratelimit.ts'
 
 type Vars = { Variables: { uid: string } }
 
@@ -121,6 +122,18 @@ app.get('/projects', auth, async (c) => {
   return c.json({ projects: rows.map((r: any) => ({ ...r, rev: Number(r.rev) })) })
 })
 
+/* 审计：只看最近 50 条，只给这个项目的人看；正文不在这里，只有条数和时间 */
+app.get('/projects/:gid/audit', auth, async (c) => {
+  const uid = c.get('uid')
+  const gid = c.req.param('gid')
+  const role = await roleOf(gid, uid)
+  if (!role) return bad(c, '没有这个项目', 404)
+  const rows = await q(
+    'select at, user_id, action, detail from audit where project_gid = $1 order by at desc limit 50',
+    [gid],
+  )
+  return c.json({ entries: rows })
+})
 app.post('/projects/:gid/invite', auth, async (c) => {
   const uid = c.get('uid')
   const gid = c.req.param('gid')
@@ -165,6 +178,11 @@ app.post('/sync/push', auth, async (c) => {
   if (!projectGid || !Array.isArray(ops)) return bad(c, '参数不全')
   const role = await roleOf(projectGid, uid)
   if (!canWrite(role)) return bad(c, '没有写权限', 403)
+  /* 每分钟 120 次够两台机器轮流自动同步；再多基本是脚本，或者有人在拿它压测 */
+  if (!allow(`push:${uid}`, Number(process.env.PUSH_PER_MIN ?? 120))) {
+    c.header('Retry-After', '60')
+    return c.json({ error: '推得太快了，歇一分钟再试', code: 'slow_down' }, 429)
+  }
 
   const applied: string[] = []
   const merges: Array<{ opId: string; sections: string[] }> = []
@@ -231,6 +249,17 @@ app.post('/sync/push', auth, async (c) => {
     applied.push(op.opId)
     if (sections.length) merges.push({ opId: op.opId, sections })
     lastRev = rev
+  }
+  /* 留痕只记条数，不记正文——别把用户的小说抄进日志表 */
+  try {
+    await q('insert into audit(project_gid, user_id, action, detail) values ($1, $2, $3, $4::jsonb)', [
+      projectGid,
+      uid,
+      'sync.push',
+      JSON.stringify({ ops: ops.length, applied: applied.length, blocked: blocked.length }),
+    ])
+  } catch {
+    /* 审计写失败不该把同步搞失败 */
   }
   return c.json({ rev: lastRev, applied, merges, blocked })
 })
@@ -302,6 +331,7 @@ app.get('/sync/body', auth, async (c) => {
   )
   return c.json(row ? { rev: Number(row.rev), content: row.content } : { rev: 0, content: '' })
 })
+
 
 
 
