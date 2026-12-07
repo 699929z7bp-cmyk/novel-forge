@@ -24,6 +24,9 @@ export interface MergeResult {
 
 type Obj = Record<string, unknown>
 
+/** 行的簿记字段：合并时保留，但不算作者改过的「一块」 */
+const BOOKKEEPING = new Set(['id', 'gid', 'projectId', 'updatedAt', 'createdAt'])
+
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v)
 
 function asObj(v: unknown): Obj | null {
@@ -98,7 +101,8 @@ export function mergePayload(
        否则会凭空盖一个「最新」时间，把别的设备后到的修改压掉 */
     if (la || ra) at[k] = Math.max(la, ra)
     else if (hasL !== hasR) at[k] = remoteWins ? remoteAt : localAt
-    if (remoteWins && hasL && !sameJson(L[k], R[k])) sections.push(k)
+    // 行的簿记字段照常跟着赢家走，但它们不是「分区」，不该报成冲突
+    if (remoteWins && hasL && !sameJson(L[k], R[k]) && !BOOKKEEPING.has(k)) sections.push(k)
   }
 
   return { payload: { ...out, __at: at }, sections }
@@ -130,4 +134,5 @@ export function tombBlocks(tombs: Tomb[] | null | undefined, tbl: string, gid: s
 
 /** 服务端给新行生成 gid 用（客户端没带时兜底） */
 export const newGid = (): string => randomUUID()
+
 

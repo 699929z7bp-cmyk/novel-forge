@@ -137,10 +137,19 @@ const opIdOf = (row: OutboxRow): string => `${deviceId()}:${row.tbl}:${row.gid}:
 
 const OP_BATCH = 200
 
+export interface MergeNote {
+  tbl: string
+  gid: string
+  /** 被远端新值顶掉的字段名（比如 goal、title） */
+  sections: string[]
+}
+
 export interface PushResult {
   pushed: number
   /** 服务端按分区裁决、把本地值顶掉的块数 */
   merged: number
+  /** 到底是哪几块，给界面说人话用 */
+  merges: MergeNote[]
   rev: number
 }
 
@@ -151,7 +160,7 @@ export async function pushProject(projectId: ID): Promise<PushResult> {
 
   await flushOutbox()
   const queued = (await db.outbox.where('projectId').equals(projectId).limit(OP_BATCH).toArray()) as OutboxRow[]
-  if (!queued.length) return { pushed: 0, merged: 0, rev: (await metaOf(projectId)).lastRev }
+  if (!queued.length) return { pushed: 0, merged: 0, merges: [], rev: (await metaOf(projectId)).lastRev }
 
   const ops: Array<{ opId: string; tbl: string; gid: string; op: 'upsert' | 'delete'; payload?: unknown }> = []
   for (const q of queued) {
@@ -176,7 +185,12 @@ export async function pushProject(projectId: ID): Promise<PushResult> {
   )
   await ackOutbox(queued.map((q) => ({ tbl: q.tbl, gid: q.gid })))
   await patchMeta(projectId, { lastPushAt: Date.now() })
-  return { pushed: ops.length, merged: res.merges?.length ?? 0, rev: res.rev }
+  const byOp = new Map(ops.map((o) => [o.opId, o]))
+  const merges: MergeNote[] = (res.merges ?? []).map((m) => {
+    const o = byOp.get(m.opId)
+    return { tbl: o?.tbl ?? '?', gid: o?.gid ?? '', sections: m.sections }
+  })
+  return { pushed: ops.length, merged: merges.length, merges, rev: res.rev }
 }
 
 export interface PullResult {
@@ -231,3 +245,30 @@ export async function syncProject(projectId: ID): Promise<{ push: PushResult; pu
   return { push, pull }
 }
 
+/** 发验证码。服务端开了 ALLOW_DEV_CODE 时会把码直接回给界面（还没接 SMTP） */
+export async function requestCode(baseUrl: string, email: string): Promise<string | null> {
+  const base = baseUrl.trim().replace(/\/+$/, '')
+  const res = await fetch(base + '/auth/code', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: email.trim() }),
+  })
+  const data = (await res.json().catch(() => ({}))) as { code?: string; error?: string }
+  if (!res.ok) throw new HttpError(res.status, data.error ?? '验证码没发出去')
+  return data.code ?? null
+}
+
+/** 换 token。成功后写进本次会话，返回可用设置 */
+export async function signIn(baseUrl: string, email: string, code: string): Promise<SyncSettings> {
+  const base = baseUrl.trim().replace(/\/+$/, '')
+  const res = await fetch(base + '/auth/verify', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: email.trim(), code: code.trim() }),
+  })
+  const data = (await res.json().catch(() => ({}))) as { token?: string; error?: string }
+  if (!res.ok || !data.token) throw new HttpError(res.status, data.error ?? '登录失败')
+  const s = { baseUrl: base, token: data.token }
+  writeSettings(s)
+  return s
+}
