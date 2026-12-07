@@ -14,6 +14,7 @@ import { directionProgress, directionIssues } from '../lib/direction'
 import { relationCoverage } from '../lib/relations'
 import { chapterVolume } from '../lib/volumes'
 import { exportBackup } from '../lib/backup'
+import { wordsOf } from '../lib/stats'
 
 const DAY = 86400000
 
@@ -144,7 +145,7 @@ function OverviewInner() {
     if (!data || !data.project) return null
     const { project, chapters, characters, relations, foreshadows, volumes } = data
     const sorted = [...chapters].sort((a, b) => a.index - b.index)
-    const written = sorted.reduce((s, c) => s + countWords(c.content), 0)
+    const written = wordsOf(sorted)
     const withText = sorted.filter((c) => countWords(c.content) > 0)
     const done = sorted.filter((c) => c.status === 'done')
     const planned = project.chapterWords ? Math.ceil(project.targetWords / project.chapterWords) : 0

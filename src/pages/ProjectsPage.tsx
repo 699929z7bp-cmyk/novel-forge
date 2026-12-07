@@ -6,7 +6,7 @@ import { seedDemo } from '../db/seed'
 import { exportBackup } from '../lib/backup'
 import { useApp } from '../store/app'
 import { Badge, Btn, Field, Input, PageHeader, Select } from '../components/ui'
-import { countWords } from '../lib/rules'
+import { wordsByProject } from '../lib/stats'
 import { deleteProject } from '../lib/projects'
 import { directionProgress } from '../lib/direction'
 import { projectStage } from '../lib/pipeline'
@@ -112,9 +112,12 @@ export function ProjectsPage() {
     }
     const byProject = new Map<number, ChapterRow[]>()
 
+    // 字数统一走 lib/stats，和总览同一个口径
+    const words = wordsByProject(chapters ?? [])
+    for (const [pid, n] of words) touch(pid).words = n
+
     for (const c of chapters ?? []) {
       const s = touch(c.projectId)
-      s.words += countWords(c.content)
       s.total += 1
       if (c.status === 'done') s.done += 1
       if (c.writtenAt && c.writtenAt > s.lastWrite) s.lastWrite = c.writtenAt
