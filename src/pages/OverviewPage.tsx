@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
@@ -107,6 +107,39 @@ function OverviewInner() {
     }
   }, [projectId])
 
+  /**
+   * 一致性校验要扫全书正文（2000 章 ≈ 300ms）：先让页面出画面，
+   * 再在下一个任务里算，算完只补「几条待确认」这一块。
+   * 依赖 key 取「章数 + 最新改章时间 + 已忽略条数」，所以打字不会引起重算。
+   */
+  const dataRef = useRef(data)
+  dataRef.current = data
+  const [issues, setIssues] = useState<ReturnType<typeof runChecks> | null>(null)
+  const checksKey = useMemo(() => {
+    const d = data
+    if (!d?.chapters) return ''
+    let max = 0
+    for (const c of d.chapters) if ((c.updatedAt ?? 0) > max) max = c.updatedAt ?? 0
+    return `${d.chapters.length}:${max}:${d.dismissed.length}`
+  }, [data])
+  useEffect(() => {
+    const d = dataRef.current
+    if (!d?.project || !checksKey) return
+    setIssues(null)
+    const id = window.setTimeout(() => {
+      setIssues(
+        runChecks({
+          chapters: [...d.chapters].sort((a, b) => a.index - b.index),
+          characters: d.characters,
+          constraints: d.constraints,
+          numericFacts: d.numericFacts,
+          config: checksCfg,
+        }).filter((i) => !d.dismissed.some((x) => x.key === i.key)),
+      )
+    }, 0)
+    return () => window.clearTimeout(id)
+  }, [checksKey, checksCfg])
+
   const view = useMemo(() => {
     if (!data || !data.project) return null
     const { project, chapters, characters, relations, foreshadows, volumes } = data
@@ -124,13 +157,6 @@ function OverviewInner() {
       bufferDays: opsCfg.bufferDays,
     })
     const ops = opsStats(data.opsDaily, project.dailyWords)
-    const issues = runChecks({
-      chapters: sorted,
-      characters,
-      constraints: data.constraints,
-      numericFacts: data.numericFacts,
-      config: checksCfg,
-    }).filter((i) => !data.dismissed.some((d) => d.key === i.key))
 
     const maxIndex = sorted.length ? sorted[sorted.length - 1].index : 0
     const openForeshadows: ForeshadowRow[] = foreshadows
@@ -229,8 +255,8 @@ function OverviewInner() {
         to: '/revision',
         n: '⑨',
         label: '修订',
-        done: withText.length > 0 && issues.length === 0,
-        val: issues.length ? `${issues.length} 条` : withText.length ? '干净' : '待写正文',
+        done: false,
+        val: '校验中…',
       },
     ]
     const stageDone = stageList.filter((s) => s.done).length
@@ -256,9 +282,6 @@ function OverviewInner() {
     const todos: { text: string; to: string; tone: 'warn' | 'brand' | 'neutral' }[] = []
     if (overdue.length) {
       todos.push({ text: `${overdue.length} 条伏笔已经过了回收章`, to: '/foreshadows', tone: 'warn' })
-    }
-    if (issues.length) {
-      todos.push({ text: `${issues.length} 条一致性待确认`, to: '/revision', tone: 'warn' })
     }
     if (dir.done < dir.total || dirIssues.length) {
       todos.push({ text: `创作方向 ${dir.done}/${dir.total}，先定死视角和爽点`, to: '/direction', tone: 'warn' })
@@ -292,7 +315,6 @@ function OverviewInner() {
       planned,
       cap,
       ops,
-      issues,
       openForeshadows,
       overdue,
       nextChapter,
@@ -316,7 +338,25 @@ function OverviewInner() {
       missingChars,
       shortChaps,
     }
-  }, [data, checksCfg, opsCfg])
+  }, [data, opsCfg])
+
+  /** 校验结果晚于首屏落地：只补「修订」格和那条待办，不重算整页 */
+  const stageList = useMemo(() => {
+    if (!view) return []
+    const has = view.withText.length > 0
+    const val = issues == null ? '校验中…' : issues.length ? `${issues.length} 条` : has ? '干净' : '待写正文'
+    return view.stageList.map((s) => (s.label === '修订' ? { ...s, done: has && issues?.length === 0, val } : s))
+  }, [view, issues])
+  const stageDone = stageList.filter((s) => s.done).length
+  const currentStage = stageList.find((s) => !s.done)
+  const todos = useMemo(() => {
+    if (!view) return []
+    if (!issues?.length) return view.todos
+    const item = { text: `${issues.length} 条一致性待确认`, to: '/revision', tone: 'warn' as const }
+    const kept = view.todos.filter((t) => t.text !== '这一轮没什么红灯，继续写就行')
+    const at = kept.length && kept[0].to === '/foreshadows' ? 1 : 0
+    return [...kept.slice(0, at), item, ...kept.slice(at)]
+  }, [view, issues])
 
   if (!view) return <PageSkeleton stats={4} main="h-56" rows={2} />
   const { project } = view
@@ -428,14 +468,14 @@ function OverviewInner() {
         desc="机器只记录，判断留给你。点哪一步就进哪一页。"
         actions={
           <span className="text-[10.5px] tabular-nums text-ink-soft">
-            已完成 {view.stageDone}/9
-            {view.currentStage && ` · 下一步 ${view.currentStage.n}`}
+            已完成 {stageDone}/9
+            {currentStage && ` · 下一步 ${currentStage.n}`}
           </span>
         }
       >
         <ol className="flex flex-wrap gap-2">
-          {view.stageList.map((s) => {
-            const active = view.currentStage?.to === s.to
+          {stageList.map((s) => {
+            const active = currentStage?.to === s.to
             return (
               <li key={s.to} className="min-w-0 grow basis-[30%] sm:basis-[104px]">
                 <Link
@@ -612,7 +652,7 @@ function OverviewInner() {
           }
         >
           <ul className="space-y-2">
-            {(todoOpen ? view.todos : view.todos.slice(0, 4)).map((t, i) => (
+            {(todoOpen ? todos : todos.slice(0, 4)).map((t, i) => (
               <li key={t.text}>
                 <Link
                   to={t.to}
@@ -634,12 +674,12 @@ function OverviewInner() {
               </li>
             ))}
           </ul>
-          {view.todoMore > 0 && (
+          {todos.length > 4 && (
             <button
               onClick={() => setTodoOpen((v) => !v)}
               className="mt-1.5 flex w-full items-center justify-between rounded-lg px-2 py-1 text-[10.5px] text-ink-soft transition-colors hover:bg-paper-deep/60 hover:text-ink"
             >
-              <span>{todoOpen ? '收起' : `还有 ${view.todoMore} 条没排进来`}</span>
+              <span>{todoOpen ? '收起' : `还有 ${todos.length - 4} 条没排进来`}</span>
               <span className="text-[11px]">{todoOpen ? '−' : '+'}</span>
             </button>
           )}
@@ -871,7 +911,7 @@ function OverviewInner() {
           <ul className="space-y-1.5">
             {(['setting', 'alias', 'timeline', 'numeric'] as const).map((type) => {
               const label = { setting: '设定越界', alias: '称谓混用', timeline: '时间线倒序', numeric: '数值冲突' }[type]
-              const n = view.issues.filter((i) => i.type === type).length
+              const n = (issues ?? []).filter((i) => i.type === type).length
               return (
                 <li key={type}>
                   <Link
