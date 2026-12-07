@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { CharacterRow, ID } from '../db/types'
 import { useEscClose } from '../lib/useEscClose'
+import { Checkbox } from './ui'
 
 export function CharacterPicker({
   characters,
@@ -45,7 +46,7 @@ export function CharacterPicker({
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute left-0 top-full z-20 mt-1 max-h-56 w-52 overflow-auto rounded-lg border border-line bg-surface p-1 shadow-lg thin-scroll">
+          <div className="menu-paper absolute left-0 top-full z-20 mt-1 max-h-56 w-52 overflow-auto p-1 thin-scroll">
             {characters.length === 0 && (
               <div className="px-2 py-1.5 text-[11px] text-ink-soft">先去「设定 → 人物」建人物</div>
             )}
@@ -54,9 +55,8 @@ export function CharacterPicker({
                 key={c.id}
                 className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[11px] hover-row"
               >
-                <input
-                  type="checkbox"
-                  className="h-3.5 w-3.5 accent-brand"
+                <Checkbox
+                  size="sm"
                   checked={c.id != null && value.includes(c.id)}
                   onChange={() => c.id != null && toggle(c.id)}
                 />

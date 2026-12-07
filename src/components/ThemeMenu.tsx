@@ -60,7 +60,7 @@ export function ThemeMenu() {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-9 z-50 w-[248px] overflow-hidden rounded-xl border border-line bg-surface p-1.5 shadow-[0_18px_44px_-20px_rgba(0,0,0,.45)]"
+          className="menu-paper absolute right-0 top-9 z-50 w-[248px] overflow-hidden p-1.5"
         >
           <div className="px-2 pb-1 pt-1.5 text-[10px] tracking-[0.12em] text-ink-soft/85">主题</div>
           {PALETTES.map((p) => {
@@ -72,9 +72,7 @@ export function ThemeMenu() {
                 role="menuitemradio"
                 aria-checked={on}
                 onClick={() => pick(p.id)}
-                className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors ${
-                  on ? 'bg-brand/10' : 'hover:bg-paper-deep/70'
-                }`}
+                className="menu-item flex w-full items-center gap-2.5 px-2 py-1.5 text-left"
               >
                 <span className="flex shrink-0 overflow-hidden rounded-md ring-1 ring-line" aria-hidden>
                   {c.map((x, i) => (

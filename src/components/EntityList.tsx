@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import type { Table } from 'dexie'
 import type { ReactNode } from 'react'
 import type { ID } from '../db/types'
-import { Badge, Btn, EmptyHint, Input, Select, Textarea } from './ui'
+import { Badge, Btn, Checkbox, EmptyHint, Input, Select, Textarea } from './ui'
 import { TagInput } from './TagInput'
 
 export interface FieldDef {
@@ -150,12 +150,7 @@ function renderField(
     case 'checkbox':
       return (
         <label className="flex items-center gap-2 py-2 text-xs text-ink">
-          <input
-            type="checkbox"
-            checked={Boolean(value)}
-            onChange={(e) => onChange(e.target.checked)}
-            className="h-4 w-4 accent-brand"
-          />
+          <Checkbox checked={Boolean(value)} onChange={(e) => onChange(e.target.checked)} />
           {f.placeholder ?? '是'}
         </label>
       )

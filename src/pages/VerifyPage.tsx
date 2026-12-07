@@ -6,7 +6,7 @@ import { RequireProject } from '../components/RequireProject'
 import { TagInput } from '../components/TagInput'
 import { AiCandidates } from '../components/AiCandidates'
 import { ConfirmButton } from '../components/ConfirmButton'
-import { PageSkeleton, Badge, Btn, EmptyHint, Field, Input, PageHeader, Section, Select, Textarea } from '../components/ui'
+import { PageSkeleton, Badge, Btn, Checkbox, EmptyHint, Field, Input, PageHeader, Section, Select, Textarea } from '../components/ui'
 import { NextStepBar } from '../components/NextStepBar'
 import { useDraft } from '../hooks/useDraft'
 import { useApp } from '../store/app'
@@ -915,9 +915,8 @@ function FragmentRow({
               onBlur={(e) => save(b.id!, { favorites: Number(e.target.value) || 0 })}
             />
             <label className="flex shrink-0 items-center gap-1.5 text-[10px] text-ink-soft">
-              <input
-                type="checkbox"
-                className="h-3.5 w-3.5 accent-brand"
+              <Checkbox
+                size="sm"
                 checked={b.pitchClash}
                 onChange={(e) => save(b.id!, { pitchClash: e.target.checked })}
               />

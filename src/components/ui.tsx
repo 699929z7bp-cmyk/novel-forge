@@ -11,8 +11,7 @@ const cls = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).
 
 /* ---------- 表单控件 ---------- */
 
-const controlBase =
-  'w-full rounded-lg border border-line bg-surface px-3 py-2 text-body text-ink outline-none transition-[color,background-color,border-color,box-shadow,transform,opacity] placeholder:text-ink-soft/85 focus:border-brand focus:ring-2 focus:ring-brand/25 disabled:bg-paper-deep'
+const controlBase = 'ctl w-full rounded-lg px-3 py-2 text-body text-ink outline-none placeholder:text-ink-soft/85'
 
 export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...rest} className={cls(controlBase, className)} />
@@ -67,7 +66,7 @@ export function Textarea({
 
 export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select {...rest} className={cls(controlBase, 'cursor-pointer', className)}>
+    <select {...rest} className={cls(controlBase, 'ctl-select', className)}>
       {children}
     </select>
   )
@@ -88,12 +87,12 @@ export function Field({
 }) {
   return (
     <label className={cls('block', className)}>
-      <span className="mb-1.5 flex items-baseline gap-1 text-xs font-medium text-ink-soft">
+      <span className="mb-1.5 flex items-baseline gap-1 text-small font-medium tracking-[0.02em] text-ink-soft">
         {label}
         {required && <span className="text-red-500">*</span>}
       </span>
       {children}
-      {hint && <span className="mt-1 block text-[11px] leading-relaxed text-ink-soft/85">{hint}</span>}
+      {hint && <span className="mt-1 block text-micro leading-relaxed text-ink-soft/85">{hint}</span>}
     </label>
   )
 }
@@ -114,8 +113,8 @@ const sizes: Record<Size, string> = {
 }
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-brand text-surface shadow-sm hover:bg-brand-deep active:bg-brand-deep',
-  outline: 'border border-line bg-surface text-ink hover:border-ink-soft/50 hover-row active:bg-paper-deep',
+  primary: 'btn-solid text-surface',
+  outline: 'btn-paper text-ink',
   ghost: 'text-ink-soft hover-solid hover:text-ink active:bg-line/60',
   // 危险操作要一眼看出是红的，但不能比主操作更抢：浅红底 + 红描边
   danger: 'border border-red-200 bg-red-50 text-red-700 hover:border-red-300 hover:bg-red-100 active:bg-red-200/70',
@@ -391,24 +390,37 @@ export function ProgressRing({
 export function Badge({
   children,
   tone = 'neutral',
+  dot,
 }: {
   children: ReactNode
-  tone?: 'neutral' | 'brand' | 'warn' | 'danger' | 'muted'
+  tone?: 'neutral' | 'brand' | 'accent' | 'warn' | 'danger' | 'muted'
+  /** 左边加一个状态点：只在「这条有动静」时用，纯装饰别开 */
+  dot?: boolean
 }) {
   const tones = {
     neutral: 'bg-paper-deep text-ink-soft',
     brand: 'bg-brand/10 text-brand',
+    accent: 'bg-accent/12 text-accent',
     warn: 'bg-amber-100 text-amber-800',
     danger: 'bg-red-100 text-red-700',
     muted: 'bg-transparent text-ink-soft/85 ring-1 ring-inset ring-line',
   }
+  const dots = {
+    neutral: 'bg-ink-soft/50',
+    brand: 'bg-brand',
+    accent: 'bg-accent',
+    warn: 'bg-amber-500',
+    danger: 'bg-red-500',
+    muted: 'bg-ink-soft/50',
+  }
   return (
     <span
       className={cls(
-        'inline-flex items-center rounded-[6px] px-1.5 py-0.5 text-micro font-medium tracking-[0.06em]',
+        'inline-flex items-center gap-1 rounded-[6px] px-1.5 py-0.5 text-micro font-medium tracking-[0.06em]',
         tones[tone],
       )}
     >
+      {dot && <span className={cls('h-1.5 w-1.5 shrink-0 rounded-full', dots[tone])} aria-hidden />}
       {children}
     </span>
   )
@@ -461,4 +473,128 @@ export function PageSkeleton({
       ))}
     </div>
   )
+}
+
+
+/* ---------- 勾选 / 开关 / 分段 ---------- */
+
+/**
+ * 勾选框：外观交给 .cb（mask 画的勾，跟着 brand 变），
+ * 其余属性和原生 input 一致 —— 标签、键盘、读屏都不受影响。
+ */
+export function Checkbox({
+  className,
+  size = 'md',
+  ...rest
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & { size?: 'sm' | 'md' }) {
+  return (
+    <input type="checkbox" {...rest} className={cls('cb', size === 'sm' && 'cb-sm', className)} />
+  )
+}
+
+/** 开关：轨道压进纸面，钮浮起来。语义用 role=switch + aria-checked */
+export function Switch({
+  checked,
+  onChange,
+  label,
+  disabled,
+  className,
+}: {
+  checked: boolean
+  onChange: (next: boolean) => void
+  label: string
+  disabled?: boolean
+  className?: string
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={cls('sw', className)}
+    >
+      <span className="sw-knob" aria-hidden />
+    </button>
+  )
+}
+
+/**
+ * 分段：几个互斥的口径，点一下就换。
+ * 只做外观与点击，不加方向键 —— 需要完整 tablist 语义的地方（设定页那种）自己用 aria-selected 配 .seg-i。
+ */
+export function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+  className,
+}: {
+  value: T
+  options: readonly T[]
+  onChange: (next: T) => void
+  label: string
+  className?: string
+}) {
+  return (
+    <div role="group" aria-label={label} className={cls('seg thin-scroll overflow-x-auto', className)}>
+      {options.map((o) => (
+        <button
+          key={o}
+          type="button"
+          aria-pressed={value === o}
+          onClick={() => onChange(o)}
+          className="seg-i shrink-0 text-small"
+        >
+          {o}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/* ---------- 进度 / 键帽 / 标签片 / 分隔 ---------- */
+
+/** 线性进度：沟压进去、填充受光。tone=accent 只给「今天的量」这类点缀 */
+export function ProgressBar({
+  value,
+  max = 100,
+  tone = 'brand',
+  height = 4,
+  className,
+}: {
+  value: number
+  max?: number
+  tone?: 'brand' | 'accent' | 'warn'
+  height?: number
+  className?: string
+}) {
+  const pct = Math.max(0, Math.min(100, (value / Math.max(1e-9, max)) * 100))
+  return (
+    <span className={cls('bar', className)} style={{ height }}>
+      <span
+        className={cls(
+          'bar-fill',
+          tone === 'accent' && 'bar-fill-accent',
+          tone === 'warn' && 'bar-fill-warn',
+        )}
+        style={{ width: `${pct}%` }}
+      />
+    </span>
+  )
+}
+
+export function Kbd({ children }: { children: ReactNode }) {
+  return <kbd className="kb">{children}</kbd>
+}
+
+export function Chip({ children, className }: { children: ReactNode; className?: string }) {
+  return <span className={cls('chip', className)}>{children}</span>
+}
+
+/** 压印分隔线：中间实、两头淡，可以把一句小标嵌在中间 */
+export function Divider({ children }: { children?: ReactNode }) {
+  return <div className="carve my-1 select-none">{children}</div>
 }

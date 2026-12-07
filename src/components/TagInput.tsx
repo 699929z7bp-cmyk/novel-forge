@@ -30,7 +30,7 @@ export function TagInput({
   const left = suggestions.filter((s) => !value.includes(s)).slice(0, 12)
 
   return (
-    <div className="rounded-lg border border-line bg-surface px-2 py-1.5 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/10">
+    <div className="ctl rounded-lg px-2 py-1.5">
       <div className="flex flex-wrap items-center gap-1.5">
         {value.map((tag) => (
           <span
