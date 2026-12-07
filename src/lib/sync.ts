@@ -159,6 +159,8 @@ export interface PushResult {
   merged: number
   /** 到底是哪几块，给界面说人话用 */
   merges: MergeNote[]
+  /** 被云端墓碑挡下的旧稿条数（那一行已经被删了，推上去作废） */
+  blocked: number
   rev: number
 }
 
@@ -169,7 +171,7 @@ export async function pushProject(projectId: ID): Promise<PushResult> {
 
   await flushOutbox()
   const queued = (await db.outbox.where('projectId').equals(projectId).limit(OP_BATCH).toArray()) as OutboxRow[]
-  if (!queued.length) return { pushed: 0, merged: 0, merges: [], rev: (await metaOf(projectId)).lastRev }
+  if (!queued.length) return { pushed: 0, merged: 0, merges: [], blocked: 0, rev: (await metaOf(projectId)).lastRev }
 
   const ops: Array<{ opId: string; tbl: string; gid: string; op: 'upsert' | 'delete'; payload?: unknown }> = []
   for (const q of queued) {
@@ -187,7 +189,7 @@ export async function pushProject(projectId: ID): Promise<PushResult> {
     ops.push({ opId: opIdOf(q), tbl: q.tbl, gid: q.gid, op: 'upsert', payload: { ...rest, __updatedAt: row.updatedAt } })
   }
 
-  const res = await api<{ rev: number; applied: string[]; merges?: Array<{ opId: string; sections: string[] }> }>(
+  const res = await api<{ rev: number; applied: string[]; merges?: Array<{ opId: string; sections: string[] }>; blocked?: Array<{ opId: string; at: number }> }>(
     '/sync/push',
     { method: 'POST', body: { projectGid: p.gid, ops } },
     s,
@@ -199,7 +201,7 @@ export async function pushProject(projectId: ID): Promise<PushResult> {
     const o = byOp.get(m.opId)
     return { tbl: o?.tbl ?? '?', gid: o?.gid ?? '', sections: m.sections }
   })
-  return { pushed: ops.length, merged: merges.length, merges, rev: res.rev }
+  return { pushed: ops.length, merged: merges.length, merges, blocked: (res.blocked ?? []).length, rev: res.rev }
 }
 
 export interface PullResult {
@@ -221,6 +223,36 @@ export interface RawRow {
 }
 
 /** 把一批远端行落到本地：id 按 gid 找回，写入期间暂停记账（否则会自己喂自己） */
+export interface TombRow {
+  tbl: string
+  gid: string
+  at: number
+}
+
+/**
+ * 墓碑先落地：本地这一行比墓碑还旧，说明它早就被删了。
+ * 光靠「拉到删除行」不够——离线太久、中间那几页没拉到的设备，会一直留着那行。
+ */
+async function applyTombs(tombs: TombRow[] | undefined): Promise<number> {
+  if (!tombs?.length) return 0
+  const resume = pauseOutbox()
+  let removed = 0
+  try {
+    for (const t of tombs) {
+      if (!(GID_TABLES as readonly string[]).includes(t.tbl)) continue
+      const table = db.table(t.tbl as GidTable)
+      const local = (await table.where('gid').equals(t.gid).first()) as { id?: number; updatedAt?: number } | undefined
+      if (local?.id == null) continue
+      if (Number(local.updatedAt ?? 0) > Number(t.at)) continue
+      await table.delete(local.id)
+      removed += 1
+    }
+  } finally {
+    resume()
+  }
+  return removed
+}
+
 async function applyRows(rows: RawRow[]): Promise<{ applied: number; removed: number }> {
   const resume = pauseOutbox()
   let applied = 0
@@ -267,11 +299,12 @@ export async function pullProject(projectId: ID): Promise<PullResult> {
   let pages = 0
   let more = true
   while (more && pages < PULL_MAX_PAGES) {
-    const res = await api<{ rev: number; rows: RawRow[]; hasMore?: boolean }>(
+    const res = await api<{ rev: number; rows: RawRow[]; hasMore?: boolean; tombs?: TombRow[] }>(
       `/sync/pull?projectGid=${encodeURIComponent(p.gid)}&since=${since}&limit=${PULL_PAGE}`,
       {},
       s,
     )
+    removed += await applyTombs(res.tombs)
     const r = await applyRows(res.rows)
     applied += r.applied
     removed += r.removed
@@ -477,6 +510,8 @@ export async function restoreAll(): Promise<RestoreResult> {
   }
   return { total: list.length, created, applied }
 }
+
+
 
 
 

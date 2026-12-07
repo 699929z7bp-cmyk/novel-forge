@@ -102,7 +102,7 @@ const outsider = await api(`/sync/pull?projectGid=${gid}&since=0`)
 ok('未登录拉取 401', outsider.status === 401)
 
 console.log('7b) 客户端自带上来的项目 gid：第一次能建，第二次 409')
-const ownGid = '11111111-2222-4333-8444-555555555555'
+const ownGid = crypto.randomUUID() // 每跑一遍换一个，不然持久库上第二次跑就撞 409
 const mk1 = await api('/projects', { method: 'POST', token: t1, body: { title: '离线先写的书', gid: ownGid } })
 ok('带着 gid 建成功', mk1.status === 200 && mk1.data.gid === ownGid, `gid=${mk1.data.gid}`)
 const mk2 = await api('/projects', { method: 'POST', token: t1, body: { title: '抢同名', gid: ownGid } })
@@ -125,8 +125,24 @@ const pullN = await api(`/sync/pull?projectGid=${gid}&since=0`, { token: t1 })
 const rowN = pullN.data.rows.find((r) => r.gid === chGid2)
 ok('无打点的旧抄本顶不掉有打点的值', rowN.payload.title === '第2章 改名' && rowN.payload.goal === 'B 补的转折', `${rowN.payload.title} / ${rowN.payload.goal}`)
 
+console.log('9) 墓碑：删掉的行不许被离线旧稿复活')
+const chGid3 = crypto.randomUUID()
+const tsDel = Date.now()
+await api('/sync/push', { method: 'POST', token: t1, body: { projectGid: gid, ops: [{ opId: crypto.randomUUID(), tbl: 'chapters', gid: chGid3, op: 'upsert', payload: { title: '会被删的一章', __updatedAt: tsDel - 5000 } }] } })
+const del = await api('/sync/push', { method: 'POST', token: t1, body: { projectGid: gid, ops: [{ opId: crypto.randomUUID(), tbl: 'chapters', gid: chGid3, op: 'delete', payload: { __updatedAt: tsDel } }] } })
+ok('删除写进墓碑', del.status === 200 && del.data.blocked.length === 0, `rev=${del.data.rev}`)
+const pullT = await api(`/sync/pull?projectGid=${gid}&since=0`, { token: t1 })
+const tombT = (pullT.data.tombs || []).find((t) => t.gid === chGid3)
+ok('pull 每次都下发墓碑', !!tombT && tombT.tbl === 'chapters' && Number(tombT.at) >= tsDel, JSON.stringify(tombT))
+const backPush = await api('/sync/push', { method: 'POST', token: t1, body: { projectGid: gid, ops: [{ opId: crypto.randomUUID(), tbl: 'chapters', gid: chGid3, op: 'upsert', payload: { title: '旧稿想复活', __updatedAt: tsDel - 1000 } }] } })
+ok('比墓碑旧的稿子被挡回 blocked', backPush.status === 200 && backPush.data.blocked.length === 1, JSON.stringify(backPush.data.blocked))
+const pullZ = await api(`/sync/pull?projectGid=${gid}&since=0`, { token: t1 })
+const rowZ = pullZ.data.rows.find((r) => r.gid === chGid3)
+ok('云端那行没被复活', !rowZ || rowZ.payload.title !== '旧稿想复活', rowZ ? String(rowZ.payload.title) : '（已删）')
 console.log(`\n结果：${pass} 通过 / ${fail} 失败`)
 process.exit(fail === 0 ? 0 : 1)
+
+
 
 
 
