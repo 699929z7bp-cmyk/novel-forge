@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as GridKey } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -15,7 +15,7 @@ import { useWideLayout } from '../lib/useMediaQuery'
 import { clearRescue, readRescue, writeRescue, type Rescue } from '../lib/rescue'
 import { listSnapshots, snapshotChapter } from '../lib/snapshots'
 import { registerSaveHandler, type SaveOutcome } from '../lib/save'
-import { groupByVolume, volumeLabel } from '../lib/volumes'
+import { groupByVolume, volumeLabel, type VolumeGroup } from '../lib/volumes'
 
 interface Conflict {
   /** 库里现在这一版（另一个标签页写的） */
@@ -1037,6 +1037,145 @@ function TypeGroup({
   )
 }
 
+
+/** 目录一行的固定高度：占位行要按它算，2000 章才不会靠全量 DOM 撑出来 */
+const LIST_ROW = 32
+const LIST_HEAD = 28
+/** 一屏先铺这么多行，滚动时按窗口换 */
+const LIST_WIN = 60
+const LIST_PAD = 8
+
+/**
+ * 章节目录：只渲染视口附近的一截。
+ * 2000 章全量铺要挂两千个 button，每次进正文都要重排一遍；这里按固定行高建前缀和，
+ * 上下各留一条撑高占位，滚动时二分找首行。
+ */
+function ChapterList({
+  groups,
+  hasVols,
+  activeId,
+  wordsById,
+  onPick,
+  onKeyDown,
+}: {
+  groups: VolumeGroup[]
+  hasVols: boolean
+  activeId: number
+  wordsById: Map<number, number>
+  onPick: (id: number) => void
+  onKeyDown: (e: GridKey) => void
+}) {
+  type Slot = { kind: 'head'; label: string; n: number } | { kind: 'row'; c: ChapterRow }
+  const ref = useRef<HTMLDivElement>(null)
+  const slots = useMemo(() => {
+    const out: Slot[] = []
+    for (const g of groups) {
+      if (hasVols) out.push({ kind: 'head', label: g.volume ? volumeLabel(g.volume) : '未分卷', n: g.chapters.length })
+      for (const c of g.chapters) out.push({ kind: 'row', c })
+    }
+    return out
+  }, [groups, hasVols])
+  const tops = useMemo(() => {
+    const t = [0]
+    let h = 0
+    for (const s of slots) {
+      h += s.kind === 'head' ? LIST_HEAD : LIST_ROW
+      t.push(h)
+    }
+    return t
+  }, [slots])
+  const [win, setWin] = useState({ s: 0, e: LIST_WIN })
+  const ws = Math.min(win.s, slots.length)
+  const we = Math.min(Math.max(win.e, ws), slots.length)
+
+  // 换章（键盘、翻页、跳章）先把它挪进窗口，再滚到眼前
+  useEffect(() => {
+    const idx = slots.findIndex((s) => s.kind === 'row' && s.c.id === activeId)
+    // 当前章被筛掉了：窗口回顶，不然会夹在末尾、列表看着是空的
+    if (idx < 0) {
+      setWin({ s: 0, e: LIST_WIN })
+      return
+    }
+    setWin((w) => (idx >= w.s && idx < w.e ? w : { s: Math.max(0, idx - 8), e: idx + LIST_WIN }))
+    requestAnimationFrame(() =>
+      ref.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' }),
+    )
+  }, [activeId, slots])
+
+  const onScroll = () => {
+    const el = ref.current
+    if (!el) return
+    const top = el.scrollTop - LIST_PAD
+    const bottom = top + el.clientHeight
+    let lo = 0
+    let hi = slots.length
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if (tops[mid + 1] <= top) lo = mid + 1
+      else hi = mid
+    }
+    let end = lo
+    while (end < slots.length && tops[end] < bottom + LIST_ROW * 6) end++
+    const s = Math.max(0, lo - 6)
+    setWin((w) => (w.s === s && w.e === end ? w : { s, e: end }))
+  }
+
+  const topH = tops[ws]
+  const botH = Math.max(0, tops[slots.length] - tops[we])
+
+  return (
+    <div
+      ref={ref}
+      tabIndex={0}
+      role="listbox"
+      aria-label="章节列表（↑↓ 选择，回车进正文）"
+      onKeyDown={onKeyDown}
+      onScroll={onScroll}
+      onFocus={(e) => {
+        // 从别处 Tab 进来时，先把当前章滚到眼前
+        if (e.target === e.currentTarget)
+          ref.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' })
+      }}
+      className="min-h-0 flex-1 overflow-y-auto p-2 thin-scroll outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40"
+    >
+      {topH > 0 && <div aria-hidden style={{ height: topH }} />}
+      {slots.slice(ws, we).map((s) =>
+        s.kind === 'head' ? (
+          <div
+            key={'h-' + s.label}
+            style={{ height: LIST_HEAD }}
+            className="flex items-center justify-between gap-2 px-2 text-[10.5px] text-ink-soft/85"
+          >
+            <span className="min-w-0 truncate font-medium">{s.label}</span>
+            <span className="shrink-0 tabular-nums">{s.n} 章</span>
+          </div>
+        ) : (
+          <button
+            key={s.c.id}
+            tabIndex={-1}
+            role="option"
+            aria-selected={s.c.id === activeId}
+            data-active={s.c.id === activeId}
+            onClick={() => onPick(s.c.id!)}
+            style={{ height: LIST_ROW }}
+            className={`flex w-full items-center gap-2 rounded-lg px-2 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
+              s.c.id === activeId ? 'bg-surface shadow-sm' : 'hover:bg-surface/60'
+            }`}
+          >
+            <span className="w-6 shrink-0 text-[10px] text-ink-soft/85">{s.c.index}</span>
+            <span className="min-w-0 flex-1 truncate text-[11px]">{s.c.title || '未命名'}</span>
+            {s.c.status === 'done' && <span className="h-1 w-1 shrink-0 rounded-full bg-brand" title="定稿" />}
+            <span className="w-11 shrink-0 text-right text-[10px] tabular-nums text-ink-soft/85">
+              {wordsById.get(s.c.id!) ? wordsById.get(s.c.id!)!.toLocaleString() : '—'}
+            </span>
+          </button>
+        ),
+      )}
+      {botH > 0 && <div aria-hidden style={{ height: botH }} />}
+    </div>
+  )
+}
+
 function ManuscriptInner() {
   const projectId = useApp((s) => s.currentProjectId)!
   const [params, setParams] = useSearchParams()
@@ -1045,7 +1184,6 @@ function ManuscriptInner() {
   const [activeId, setActiveId] = useState<number | null>(null)
   /** 带上目标章号一起记：换到别的章就不能再拿这个词去定位 */
   const [locate, setLocate] = useState<{ index: number; term: string } | null>(null)
-  const listRef = useRef<HTMLDivElement>(null)
   const wide = useWideLayout()
   /** 专注：章节列表也让位，屏幕上只剩这一章 */
   const [zen, setZen] = useState(false)
@@ -1067,6 +1205,13 @@ function ManuscriptInner() {
     () => [...(chapters ?? [])].sort((a, b) => a.index - b.index),
     [chapters],
   )
+
+  /** 字数只扫一遍：目录、计数、筛选、翻页都要用，别各算各的 */
+  const wordsById = useMemo(() => {
+    const m = new Map<number, number>()
+    for (const c of sorted) m.set(c.id!, countWords(c.content))
+    return m
+  }, [sorted])
 
   useEffect(() => {
     if (!sorted.length) return
@@ -1100,18 +1245,18 @@ function ManuscriptInner() {
   const prev = activeIdx > 0 ? sorted[activeIdx - 1] : null
   const next = activeIdx >= 0 && activeIdx < sorted.length - 1 ? sorted[activeIdx + 1] : null
   const goto = (c: typeof prev) => c && setActiveId(c.id!)
-  const total = sorted.reduce((s, c) => s + countWords(c.content), 0)
+  const total = sorted.reduce((s, c) => s + (wordsById.get(c.id!) ?? 0), 0)
 
   const hasVols = (volumes ?? []).some((v) => v.fromChapter != null && v.toChapter != null)
   const counts = {
     all: sorted.length,
-    empty: sorted.filter((c) => countWords(c.content) === 0).length,
-    draft: sorted.filter((c) => c.status !== 'done' && countWords(c.content) > 0).length,
+    empty: sorted.filter((c) => (wordsById.get(c.id!) ?? 0) === 0).length,
+    draft: sorted.filter((c) => c.status !== 'done' && (wordsById.get(c.id!) ?? 0) > 0).length,
     done: sorted.filter((c) => c.status === 'done').length,
   }
   const kw = q.trim().toLowerCase()
   const navList = sorted.filter((c) => {
-    const words = countWords(c.content)
+    const words = wordsById.get(c.id!) ?? 0
     if (filter === 'empty' && words > 0) return false
     if (filter === 'draft' && (c.status === 'done' || words === 0)) return false
     if (filter === 'done' && c.status !== 'done') return false
@@ -1139,10 +1284,6 @@ function ManuscriptInner() {
     e.preventDefault()
     if (next < 0 || next > last || next === cur) return
     setActiveId(navList[next].id!)
-    // 等 React 把 aria-selected 换成新的一项，再滚
-    requestAnimationFrame(() =>
-      listRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' }),
-    )
   }
 
   // 窄屏：不摆双栏（双栏在 390px 上正文只剩 6 字一行），换成「章节选择器 + 满宽正文」
@@ -1157,7 +1298,7 @@ function ManuscriptInner() {
           >
             {sorted.map((c) => (
               <option key={c.id} value={c.id}>
-                第 {c.index} 章 · {c.title || '未命名'}（{countWords(c.content)} 字）
+                第 {c.index} 章 · {c.title || '未命名'}（{wordsById.get(c.id!) ?? 0} 字）
               </option>
             ))}
           </select>
@@ -1234,65 +1375,14 @@ function ManuscriptInner() {
             当前第 {active.index} 章被筛掉了 · 显示全部
           </button>
         )}
-        <div
-          ref={listRef}
-          tabIndex={0}
-          role="listbox"
-          aria-label="章节列表（↑↓ 选择，回车进正文）"
+        <ChapterList
+          groups={groups}
+          hasVols={hasVols}
+          activeId={active.id!}
+          wordsById={wordsById}
+          onPick={(id) => setActiveId(id)}
           onKeyDown={onListKey}
-          onFocus={(e) => {
-            // 从别处 Tab 进来时，先把当前章滚到眼前
-            if (e.target === e.currentTarget)
-              listRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' })
-          }}
-          className="min-h-0 flex-1 overflow-y-auto p-2 thin-scroll outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40"
-        >
-          {groups.map((g, gi) => (
-            <Fragment key={g.volume?.id ?? `rest-${gi}`}>
-              {hasVols && (
-                <div className="flex items-baseline justify-between gap-2 px-2 pb-0.5 pt-2 text-[10.5px] text-ink-soft/85">
-                  <span className="min-w-0 truncate font-medium">{g.volume ? volumeLabel(g.volume) : '未分卷'}</span>
-                  <span className="shrink-0 tabular-nums">{g.chapters.length} 章</span>
-                </div>
-              )}
-              {g.chapters.map((c) => {
-                const words = countWords(c.content)
-                return (
-                  <button
-                    key={c.id}
-                    tabIndex={-1}
-                    role="option"
-                    aria-selected={c.id === active.id}
-                    data-active={c.id === active.id}
-                    onClick={() => setActiveId(c.id!)}
-                    className={`mb-0.5 flex w-full items-baseline gap-2 rounded-lg px-2 py-1.5 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
-                      c.id === active.id ? 'bg-surface shadow-sm' : 'hover:bg-surface/60'
-                    }`}
-                  >
-                    <span className="w-6 shrink-0 text-[10px] text-ink-soft/85">{c.index}</span>
-                    <span className="min-w-0 flex-1 truncate text-[11px]">{c.title || '未命名'}</span>
-                    {c.status === 'done' && (
-                      <span className="h-1 w-1 shrink-0 self-center rounded-full bg-brand" title="定稿" />
-                    )}
-                    {/* 固定宽度 + 等宽数字：不然「63」和「3,339」右端对不齐，整列看着毛 */}
-                    <span
-                      className={`w-11 shrink-0 text-right text-[10px] tabular-nums ${words ? 'text-ink-soft/85' : 'text-ink-soft/85'}`}
-                    >
-                      {words ? words.toLocaleString() : '—'}
-                    </span>
-                  </button>
-                )
-              })}
-            </Fragment>
-          ))}
-          {navList.length === 0 && (
-            <p className="px-2 py-5 text-center text-[10.5px] leading-relaxed text-ink-soft/85">
-              这个筛选下没有章。
-              <br />
-              换一个筛选，或者清掉搜索词。
-            </p>
-          )}
-        </div>
+        />
         <div className="space-y-1 border-t border-line p-2">
           {/* 写完最后一章直接往下写：不用回细纲页加一行再翻回来 */}
           <Btn
