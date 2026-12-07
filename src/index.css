@@ -877,7 +877,7 @@ html.dark .ctl-select {
   border-color: var(--color-brand);
   box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 24%, transparent);
 }
-.cb:checked::after {
+.cb::after {
   content: '';
   width: 9px;
   height: 9px;
@@ -886,8 +886,14 @@ html.dark .ctl-select {
     center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.2 4.8 9 10 3.2' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
     center / contain no-repeat;
+  /* 常驻、但被裁成 0 宽：勾上是「划」出来的，不是「跳」出来的 */
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path var(--dur-1) var(--ease-paper);
 }
-.cb-sm:checked::after {
+.cb:checked::after {
+  clip-path: inset(0 0 0 0);
+}
+.cb-sm::after {
   width: 7px;
   height: 7px;
 }
@@ -1107,6 +1113,44 @@ html.dark .ctl-select {
   background-color: color-mix(in srgb, var(--color-paper-deep) 55%, transparent);
 }
 
+/* ---------- 弹层进场 ----------
+   四种落位各一版：中间放大一点点、上面落下来、下面升上来、左侧滑进来。
+   只动 8–16px，不做弹跳也不做缩放动画。 */
+@keyframes dlg-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@keyframes dlg-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+@keyframes dlg-rise {
+  from {
+    transform: translateY(14px);
+  }
+}
+@keyframes dlg-slide {
+  from {
+    transform: translateX(-16px);
+  }
+}
+.dlg-drop {
+  animation: dlg-drop 0.16s var(--ease-paper) both;
+}
+.dlg-pop {
+  animation: dlg-pop 0.18s var(--ease-paper) both;
+}
+.dlg-rise {
+  animation: dlg-rise 0.2s var(--ease-paper) both;
+}
+.dlg-slide {
+  animation: dlg-slide 0.2s var(--ease-paper) both;
+}
+
 /* ---------- 校验态：只红该红的那个框 ---------- */
 .is-invalid :is(.ctl, input, select, textarea) {
   border-color: color-mix(in srgb, #ef4444 62%, transparent);
@@ -1142,6 +1186,12 @@ html.dark .ctl-select {
   .bar-fill {
     transition: none;
   }
+  .dlg-drop,
+  .dlg-pop,
+  .dlg-rise,
+  .dlg-slide {
+    animation: none;
+  }
   .btn-solid:hover:not(:disabled),
   .btn-paper:hover:not(:disabled),
   .btn-solid:active:not(:disabled),
@@ -1150,5 +1200,123 @@ html.dark .ctl-select {
   }
   .sw[aria-checked='true'] .sw-knob {
     transform: none;
+  }
+}
+
+/* ==========================================================================
+   手感层：控件被碰到时要有回应。
+   只做反馈、不加装饰 —— 位移 1px 级、时长 120–340ms，全部在降动效下关闭。
+   ========================================================================== */
+:root {
+  --dur-1: 0.12s;
+  --dur-2: 0.2s;
+  --dur-3: 0.34s;
+  /* 带一点回弹：物件到位后轻微越过再停住，比线性更「有重量」 */
+  --ease-back: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+/* ---------- 分段：选中项是一块会滑过去的纸片 ---------- */
+.seg {
+  position: relative;
+}
+.seg-thumb {
+  position: absolute;
+  left: 0;
+  top: 3px;
+  bottom: 3px;
+  z-index: 0;
+  border-radius: 7px;
+  background-color: var(--color-surface);
+  box-shadow:
+    var(--elev-1),
+    inset 0 -1px 0 color-mix(in srgb, var(--color-brand) 22%, transparent);
+  pointer-events: none;
+  transition:
+    transform var(--dur-2) var(--ease-back),
+    width var(--dur-2) var(--ease-paper);
+}
+/* 有滑片时，选中项自己不再画白底与下划线 —— 那是滑片的事 */
+.seg:has(.seg-thumb) .seg-i {
+  position: relative;
+  z-index: 1;
+}
+.seg:has(.seg-thumb) .seg-i[aria-selected='true'],
+.seg:has(.seg-thumb) .seg-i[aria-pressed='true'] {
+  background-color: transparent;
+  box-shadow: none;
+}
+.seg:has(.seg-thumb) .seg-i[aria-selected='true']::after,
+.seg:has(.seg-thumb) .seg-i[aria-pressed='true']::after {
+  display: none;
+}
+
+/* ---------- 开关：钮到位时轻微越过，再停住 ---------- */
+.sw-knob {
+  transition: transform var(--dur-3) var(--ease-back);
+}
+
+/* ---------- 进度：填充末端一颗墨珠；写满了实一档并轻轻一沉 ---------- */
+.bar-fill {
+  position: relative;
+}
+.bar-fill::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 1.5px;
+  translate: 0 -50%;
+  width: 3px;
+  height: 3px;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--color-surface) 78%, transparent);
+}
+.bar.is-done .bar-fill::after {
+  background-color: color-mix(in srgb, #fff 85%, transparent);
+}
+@keyframes ink-set {
+  0% {
+    filter: saturate(1.32) brightness(1.05);
+  }
+  60% {
+    filter: saturate(1.14);
+  }
+  100% {
+    filter: none;
+  }
+}
+.bar.is-done .bar-fill {
+  animation: ink-set 0.6s var(--ease-paper) both;
+}
+
+/* ---------- 键帽：按住修饰键时，页面上的键帽真的沉下去 ---------- */
+.kb {
+  transition:
+    transform var(--dur-1) var(--ease-paper),
+    color var(--dur-1) var(--ease-paper),
+    background-color var(--dur-1) var(--ease-paper),
+    border-color var(--dur-1) var(--ease-paper),
+    box-shadow var(--dur-1) var(--ease-paper);
+}
+body[data-down~='control'] .kb[data-k='control'],
+body[data-down~='shift'] .kb[data-k='shift'],
+body[data-down~='alt'] .kb[data-k='alt'],
+body[data-down~='meta'] .kb[data-k='meta'] {
+  transform: translateY(1.5px);
+  border-bottom-width: 1px;
+  border-color: color-mix(in srgb, var(--color-brand) 45%, transparent);
+  background-color: color-mix(in srgb, var(--color-brand) 12%, var(--color-surface));
+  color: var(--color-brand);
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seg-thumb,
+  .sw-knob,
+  .kb,
+  .cb::after {
+    transition: none;
+  }
+  .bar.is-done .bar-fill {
+    animation: none;
   }
 }

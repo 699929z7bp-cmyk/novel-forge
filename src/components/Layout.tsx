@@ -12,7 +12,8 @@ import { GROUP_EXTRAS, SHORTCUTS, STAGES } from '../lib/stages'
 import { CommandPalette } from './CommandPalette'
 import { ThemeMenu } from './ThemeMenu'
 import { ShortcutsHelp } from './ShortcutsHelp'
-import { Btn } from './ui'
+import { Btn, Kbd } from './ui'
+import { KeyCaps } from './KeyCaps'
 
 /** 侧栏按「这件事在什么阶段」分组，比九个数排成一条更像工作流 */
 const GROUPS: { label: string; items: string[] }[] = [
@@ -476,9 +477,11 @@ export function Layout() {
                 <circle cx="7" cy="7" r="4.2" />
                 <path d="M10.2 10.2 13.5 13.5" />
               </svg>
-              <kbd className="hidden rounded-md border border-line px-1 py-0.5 text-[10px] leading-none text-ink-soft/85 min-[880px]:inline">
-                Ctrl K
-              </kbd>
+              {/* 用 Kbd 而不是手写 kbd：按住 Ctrl 时这枚也跟着沉下去 */}
+              <span className="hidden items-center gap-0.5 min-[880px]:inline-flex">
+                <Kbd>Ctrl</Kbd>
+                <Kbd>K</Kbd>
+              </span>
             </button>
             {current && <span className="hidden sm:inline">目标 {current.targetWords.toLocaleString()} 字</span>}
             {showTopBackup && (
@@ -629,6 +632,9 @@ export function Layout() {
         </div>
       )}
 
+
+      {/* 按住修饰键时，全站键帽跟着沉 —— 挂在这里，任何页面都吃得到 */}
+      <KeyCaps />
 
       {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
       {helpOpen && <ShortcutsHelp onClose={() => setHelpOpen(false)} />}
