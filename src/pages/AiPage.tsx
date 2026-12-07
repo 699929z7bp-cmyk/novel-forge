@@ -90,7 +90,7 @@ export function AiPage() {
             <Field label="模型名" hint="用厂商文档里的确切名字">
               <Input value={ai.model} placeholder="gpt-4o-mini" onChange={(e) => setAi({ model: e.target.value })} />
             </Field>
-            <Field label="API Key" hint="只存本机；换机器要重填">
+            <Field label="API Key" hint="只存本次会话（关窗口要重填），不进备份">
               <Input
                 type="password"
                 value={ai.apiKey}
