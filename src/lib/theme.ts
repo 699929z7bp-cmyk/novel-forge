@@ -1,7 +1,7 @@
 export type Theme = 'light' | 'dark'
 
-/** 五套调子：同一套 token，换个值就是另一张皮 */
-export type Palette = 'paper' | 'ink' | 'indigo' | 'wood' | 'slate'
+/** 四套调子：同一套 token，换个值就是另一张皮 */
+export type Palette = 'paper' | 'indigo' | 'wood' | 'slate'
 
 const KEY = 'nf:theme'
 const PALETTE_KEY = 'nf:palette'
@@ -15,7 +15,6 @@ export const PALETTES: {
   dark: [string, string, string]
 }[] = [
   { id: 'paper', name: '纸感', note: '暖米底 · 青绿', light: ['#faf8f4', '#0f6b62', '#1f1d1a'], dark: ['#14120e', '#4cb8a8', '#e8e2d5'] },
-  { id: 'ink', name: '墨黑', note: '近黑底 · 冷白', light: ['#f6f7f9', '#2563eb', '#12141a'], dark: ['#0d0f13', '#6ea8ff', '#e8ecf3'] },
   { id: 'indigo', name: '靛蓝', note: '蓝灰底 · 靛蓝', light: ['#f4f6fb', '#3b5bdb', '#17203a'], dark: ['#0d1220', '#7c94ff', '#e5ebf8'] },
   { id: 'wood', name: '暖木', note: '旧纸底 · 褐金', light: ['#f7f0e3', '#8a5a2b', '#2b2117'], dark: ['#191309', '#d9a05b', '#f1e5d1'] },
   { id: 'slate', name: '冷灰', note: '灰白底 · 朱红', light: ['#f7f7f5', '#b3402f', '#26282a'], dark: ['#121313', '#e0674f', '#ecebe7'] },
@@ -49,6 +48,8 @@ export function readPalette(): Palette {
   try {
     const v = localStorage.getItem(PALETTE_KEY)
     if (v && PALETTES.some((p) => p.id === v)) return v as Palette
+    // 存过已下线的调子就清掉，否则每次启动都要走一遍回退
+    if (v) localStorage.removeItem(PALETTE_KEY)
   } catch {
     /* 同上 */
   }

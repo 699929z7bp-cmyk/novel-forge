@@ -29,13 +29,13 @@
           // [浅色底, 深色底, 浅色主色, 深色主色]
           var PALETTE = {
             paper: ['#fbfaf7', '#14120e', '#0f6b62', '#5ec3b6'],
-            ink: ['#f6f7f9', '#0d0f13', '#2563eb', '#6ea8ff'],
             indigo: ['#f4f6fb', '#0d1220', '#3b5bdb', '#7c94ff'],
             wood: ['#f7f0e3', '#191309', '#8a5a2b', '#d9a05b'],
             slate: ['#f7f7f5', '#121313', '#b3402f', '#e0674f']
           };
           var p = localStorage.getItem('nf:palette') || 'paper';
-          var c = PALETTE[p] || PALETTE.paper;
+          if (!PALETTE[p]) p = 'paper'; // 老版本存过已删的调子
+          var c = PALETTE[p];
           var bg = c[dark ? 1 : 0];
           var brand = c[dark ? 3 : 2];
           document.documentElement.setAttribute('data-palette', p);

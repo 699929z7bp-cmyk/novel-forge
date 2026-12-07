@@ -350,39 +350,10 @@ html.dark .head-sticky {
 }
 
 /* ============================================================
-   五套调子：同一套 token 换值。
+   四套调子：同一套 token 换值。
    放在文件末尾，靠顺序压过上面的 html.dark；组合选择器再抬一级特异性，
    免得明暗切换时又被 html.dark 抢回去。
    ============================================================ */
-
-/* 墨黑：近黑底 + 冷白字，强调色只留一支（冷蓝） */
-html[data-palette="ink"] {
-  --color-paper: #f6f7f9;
-  --color-paper-deep: #eceef2;
-  --color-surface: #ffffff;
-  --color-ink: #12141a;
-  --color-ink-soft: #5c6470;
-  --color-line: #e1e4ea;
-  --color-brand: #2563eb;
-  --color-brand-deep: #1d4ed8;
-  --paper-glow: #eef2f8;
-  --scroll-thumb: #d5dae2;
-  --scroll-thumb-hover: #c0c7d2;
-}
-html.dark[data-palette="ink"] {
-  --color-paper: #0d0f13;
-  --color-paper-deep: #080a0d;
-  --color-surface: #15181e;
-  --color-ink: #e8ecf3;
-  --color-ink-soft: #98a1b0;
-  --color-line: #242932;
-  --color-brand: #6ea8ff;
-  --color-brand-deep: #93c0ff;
-  --paper-glow: #16233a;
-  --scroll-thumb: #2b313b;
-  --scroll-thumb-hover: #3a424e;
-  color-scheme: dark;
-}
 
 /* 靛蓝：蓝灰底，工具感强 */
 html[data-palette="indigo"] {
