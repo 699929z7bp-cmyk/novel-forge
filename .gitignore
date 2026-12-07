@@ -16,3 +16,7 @@ docs/墨稿对照-可搬清单.md
 dist-installer
 src-tauri/target
 src-tauri/gen
+
+# 同步服务的本地数据库与密钥
+server/data
+server/.env
