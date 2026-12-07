@@ -121,14 +121,25 @@ export function statsOf(payload: BackupPayload): BackupStats {
   return { projects, chapters: rows.length, words }
 }
 
-/** 覆盖式写入：清空全部表再灌。调用方必须先做好「当前库已备份」这一步。 */
-export async function applyBackup(payload: BackupPayload): Promise<{ projects: number }> {
+/**
+ * 覆盖式写入：清空全部表再灌。调用方必须先做好「当前库已备份」这一步。
+ * 每写完一张表回报一次进度——整库事务不能中途让出（Dexie 会把事务提前提交），
+ * 所以进度只能按表走；2000 章的 22 张表足够让用户看见「在动」。
+ */
+export async function applyBackup(
+  payload: BackupPayload,
+  onProgress?: (done: number, total: number, table: string) => void,
+): Promise<{ projects: number }> {
+  const total = TABLES.length
+  let done = 0
   await db.transaction('rw', db.tables, async () => {
     for (const name of TABLES) {
       const table = db.table(name)
       await table.clear()
       const rows = payload.data[name]
       if (Array.isArray(rows) && rows.length) await table.bulkAdd(rows)
+      done += 1
+      onProgress?.(done, total, name)
     }
   })
   return { projects: await db.projects.count() }
