@@ -245,6 +245,8 @@ export function Layout() {
     name: string
   } | null>(null)
   const [importing, setImporting] = useState(false)
+  /** 恢复期间一句人话进度：大库要写十几秒，光「导入中…」看着像死了 */
+  const [importStep, setImportStep] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
 
   const projects = useLiveQuery(() => db.projects.orderBy('updatedAt').reverse().toArray(), [])
@@ -400,15 +402,20 @@ export function Layout() {
   const confirmImport = async () => {
     if (!pendingImport) return
     setImporting(true)
+    setImportStep('正在把当前库备份一份…')
     try {
       // 先把当前库下成一份 before-import 备份，再清空覆盖
       const backupName = await exportBackup('novel-forge-before-import')
       setLastExport(Date.now())
-      const res = await applyBackup(pendingImport.payload)
+      setImportStep('正在写入…')
+      const res = await applyBackup(pendingImport.payload, (d, t, table) =>
+        setImportStep(`正在写入第 ${d}/${t} 张表（${table}）`),
+      )
       const first = await db.projects.orderBy('updatedAt').reverse().first()
       setCurrentProject(first?.id ?? null)
       toast(`已导入 ${res.projects} 个项目，原库备份为 ${backupName}`)
       setPendingImport(null)
+      setImportStep('')
       navigate('/overview')
       setTimeout(() => window.location.reload(), 600)
     } catch (e) {
@@ -625,7 +632,7 @@ export function Layout() {
                 取消
               </Btn>
               <Btn variant="primary" onClick={confirmImport} disabled={importing}>
-                {importing ? '导入中…' : '先备份再导入'}
+                {importing ? importStep || '导入中…' : '先备份再导入'}
               </Btn>
             </div>
           </div>
