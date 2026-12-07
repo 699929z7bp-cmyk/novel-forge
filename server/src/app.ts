@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { backend, q } from './db.ts'
+import { mergePayload } from './merge.ts'
 import { hashCode, newCode, signToken, verifyToken } from './auth.ts'
 
 type Vars = { Variables: { uid: string } }
@@ -147,6 +148,7 @@ app.post('/sync/push', auth, async (c) => {
   if (!canWrite(role)) return bad(c, '没有写权限', 403)
 
   const applied: string[] = []
+  const merges: Array<{ opId: string; sections: string[] }> = []
   let lastRev = 0
   for (const op of ops.slice(0, 200)) {
     const [dup] = await q<{ rev: string }>('select rev from applied_ops where op_id = $1 and project_gid = $2', [op.opId, projectGid])
@@ -155,6 +157,24 @@ app.post('/sync/push', auth, async (c) => {
       lastRev = Number(dup.rev)
       continue
     }
+    /* 分区级合并：同一行的两块被两台设备分别改过时，按 __at 逐块裁决，不整行顶掉 */
+    let payload = op.payload ?? {}
+    let sections: string[] = []
+    if (op.op === 'upsert') {
+      const [cur] = await q<{ payload: any; updated_at: string; deleted_at: string | null }>(
+        'select payload, updated_at, deleted_at from entities where project_gid = $1 and tbl = $2 and gid = $3',
+        [projectGid, op.tbl, op.gid],
+      )
+      if (cur && !cur.deleted_at) {
+        const remoteAt = Number((payload as any)?.__updatedAt) || Date.now()
+        const merged = mergePayload(cur.payload, payload, new Date(cur.updated_at).getTime(), remoteAt)
+        if (!merged.error) {
+          payload = merged.payload
+          sections = merged.sections
+        }
+      }
+    }
+
     const [p] = await q<{ rev: string }>('update projects set rev = rev + 1 where gid = $1 returning rev', [projectGid])
     const rev = Number(p.rev)
     await q(
@@ -163,14 +183,15 @@ app.post('/sync/push', auth, async (c) => {
        on conflict (project_gid, tbl, gid) do update
          set rev = excluded.rev, payload = excluded.payload, updated_at = now(),
              updated_by = excluded.updated_by, deleted_at = excluded.deleted_at`,
-      [projectGid, op.tbl, op.gid, rev, JSON.stringify(op.payload ?? {}), uid,
+      [projectGid, op.tbl, op.gid, rev, JSON.stringify(payload), uid,
        op.op === 'delete' ? new Date().toISOString() : null],
     )
     await q('insert into applied_ops(op_id, project_gid, rev) values ($1, $2, $3)', [op.opId, projectGid, rev])
     applied.push(op.opId)
+    if (sections.length) merges.push({ opId: op.opId, sections })
     lastRev = rev
   }
-  return c.json({ rev: lastRev, applied })
+  return c.json({ rev: lastRev, applied, merges })
 })
 
 app.get('/sync/pull', auth, async (c) => {
@@ -234,6 +255,8 @@ app.get('/sync/body', auth, async (c) => {
   )
   return c.json(row ? { rev: Number(row.rev), content: row.content } : { rev: 0, content: '' })
 })
+
+
 
 
 
