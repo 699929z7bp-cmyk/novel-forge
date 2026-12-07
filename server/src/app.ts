@@ -4,6 +4,8 @@ import { backend, q } from './db.ts'
 import { mergePayload } from './merge.ts'
 import { hashPassword, signToken, verifyPassword, verifyToken } from './auth.ts'
 import { allow } from './ratelimit.ts'
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
 
 type Vars = { Variables: { uid: string } }
 
@@ -332,15 +334,38 @@ app.get('/sync/body', auth, async (c) => {
   return c.json(row ? { rev: Number(row.rev), content: row.content } : { rev: 0, content: '' })
 })
 
+/* ---------------- 前端静态托管 ----------------
+   把 dist 一起发出去，域名（或隧道）指到这一个端口就能打开 App；
+   前端和 API 同源，也不用再配 CORS。没打包过就只是 404，不影响 API。 */
+const STATIC_ROOT = path.resolve(process.env.STATIC_DIR ?? path.join(import.meta.dirname, '..', '..', 'dist'))
+const MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.map': 'application/json; charset=utf-8',
+}
 
-
-
-
-
-
-
-
-
-
-
-
+app.get('/*', async (c) => {
+  const rel = decodeURIComponent(new URL(c.req.url).pathname)
+  const safe = path.normalize(rel).replace(/^(\.\.[/\\])+/, '')
+  if (!path.join(STATIC_ROOT, safe).startsWith(STATIC_ROOT)) return c.notFound()
+  // 没有扩展名的都当页面请求，交给 index.html（路由在 hash 里，刷新不 404）
+  const file = safe === '/' || !path.extname(safe) ? path.join(STATIC_ROOT, 'index.html') : path.join(STATIC_ROOT, safe)
+  try {
+    const buf = await readFile(file)
+    const ext = path.extname(file)
+    return c.body(new Uint8Array(buf), 200, {
+      'content-type': MIME[ext] ?? 'application/octet-stream',
+      // 带哈希的静态资源可以长缓存，index.html 必须每次问一次
+      'cache-control': ext === '.html' ? 'no-cache' : 'public, max-age=31536000, immutable',
+    })
+  } catch {
+    return c.notFound()
+  }
+})
