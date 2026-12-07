@@ -15,11 +15,23 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 )
 
-// 离线可用：生产构建才注册 Service Worker，开发环境跳过（避免缓存拖住 HMR）
+/**
+ * 离线可用：生产构建才注册 Service Worker，开发环境跳过（避免缓存拖住 HMR）。
+ * 桌面端（Tauri）不注册：资源本来就打在本地包里，SW 只会让更新后的界面被旧缓存挡住；
+ * 早期版本若注册过，启动时顺手清掉。
+ */
+const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
-      // 注册失败不影响使用，只是没有离线缓存
+  if (inTauri) {
+    void navigator.serviceWorker.getRegistrations().then((rs) => {
+      for (const r of rs) void r.unregister()
     })
-  })
+  } else {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
+        // 注册失败不影响使用，只是没有离线缓存
+      })
+    })
+  }
 }

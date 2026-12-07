@@ -11,3 +11,8 @@ docs/*.png
 
 # 内部对照文档（含墨稿产品细节），不放进公开仓库
 docs/墨稿对照-可搬清单.md
+
+# 桌面端构建产物
+dist-installer
+src-tauri/target
+src-tauri/gen
