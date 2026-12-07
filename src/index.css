@@ -1089,6 +1089,26 @@ html.dark .ctl-select {
   );
 }
 
+/* ---------- 表格行：悬停整行提一档 ----------
+   三张运营表原来各写一遍 tr 的边框和底色，行 hover 有的有有的没有。
+   壳统一成 TableBox 后，行状态由这一条管，页面里不再重复写。 */
+.tbl tbody tr {
+  transition: background-color 0.12s var(--ease-paper);
+}
+.tbl tbody tr:hover {
+  background-color: var(--hover-row);
+}
+
+/* ---------- 校验态：只红该红的那个框 ---------- */
+.is-invalid :is(.ctl, input, select, textarea) {
+  border-color: color-mix(in srgb, #ef4444 62%, transparent);
+  box-shadow: var(--ctl-inset), 0 0 0 3px color-mix(in srgb, #ef4444 12%, transparent);
+}
+.is-invalid :is(.ctl, input, select, textarea):focus {
+  border-color: #ef4444;
+  outline-color: color-mix(in srgb, #ef4444 55%, transparent);
+}
+
 /* ---------- 浮层面板 ---------- */
 .sheet-paper {
   background-color: var(--color-surface);
