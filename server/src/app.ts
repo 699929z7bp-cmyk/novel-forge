@@ -80,11 +80,21 @@ const canWrite = (role: string | null) => role === 'owner' || role === 'editor'
 /* ---------------- 项目 / 成员 ---------------- */
 app.post('/projects', auth, async (c) => {
   const uid = c.get('uid')
-  const { title } = await c.req.json<{ title?: string }>()
+  const { title, gid } = await c.req.json<{ title?: string; gid?: string }>()
   const t = (title ?? '').trim().slice(0, 40) || '未命名'
+  /* 客户端离线先写的书，gid 是它自己生成的；允许带着 gid 上来，否则本地 22 张表的
+     projectId → gid 映射在上线那一刻全要重写。
+     只允许「这个 gid 还没人占」的情况，免得拿别人的 gid 直接抢项目。 */
+  const wantGid = gid && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(gid) ? gid : null
+  if (wantGid) {
+    const [taken] = await q<{ gid: string }>('select gid from projects where gid = $1', [wantGid])
+    if (taken) return c.json({ error: '这个项目已经在线上了', code: 'taken' }, 409)
+  }
   const [p] = await q<{ gid: string; title: string; rev: string }>(
-    'insert into projects(owner_id, title) values ($1, $2) returning gid, title, rev',
-    [uid, t],
+    wantGid
+      ? 'insert into projects(owner_id, title, gid) values ($1, $2, $3) returning gid, title, rev'
+      : 'insert into projects(owner_id, title) values ($1, $2) returning gid, title, rev',
+    wantGid ? [uid, t, wantGid] : [uid, t],
   )
   await q(`insert into members(project_gid, user_id, role) values ($1, $2, 'owner')`, [p.gid, uid])
   return c.json({ gid: p.gid, title: p.title, rev: Number(p.rev), role: 'owner' })
@@ -255,6 +265,7 @@ app.get('/sync/body', auth, async (c) => {
   )
   return c.json(row ? { rev: Number(row.rev), content: row.content } : { rev: 0, content: '' })
 })
+
 
 
 
