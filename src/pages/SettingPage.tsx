@@ -8,7 +8,7 @@ import type { FieldDef } from '../components/EntityList'
 import { EntityList, RevealBadge } from '../components/EntityList'
 import { RequireProject } from '../components/RequireProject'
 import { GoldenCostAi, WorldContentAi } from '../components/SettingAssist'
-import { PageSkeleton, Badge, Btn, Field, Input, PageHeader, ProgressBar, Section, Textarea } from '../components/ui'
+import { PageSkeleton, Badge, Btn, Field, Input, PageHeader, ProgressBar, Section, Textarea, useSegThumb } from '../components/ui'
 import { NextStepBar } from '../components/NextStepBar'
 import { useApp } from '../store/app'
 import { charFields } from '../lib/charFields'
@@ -351,7 +351,9 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
     toast('四个功能位建好了，先填名字；终极对手和对照组等用得上再加')
   }
 
-  const tabRef = useRef<HTMLDivElement>(null)  // 从总览「名词表」这类深链进来时，选中项常常滚在屏幕外，看着像没选中
+  const tabRef = useRef<HTMLDivElement>(null)
+  // 八个 tab 的选中项是一块滑片：量它的位置，切的时候滑过去
+  const tabThumb = useSegThumb(tabRef, [tab, counts])  // 从总览「名词表」这类深链进来时，选中项常常滚在屏幕外，看着像没选中
   useEffect(() => {
     tabRef.current
       ?.querySelector<HTMLElement>('[aria-selected="true"]')
@@ -446,6 +448,13 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
         }}
         className="seg thin-scroll overflow-x-auto"
       >
+        {tabThumb && (
+          <span
+            className="seg-thumb"
+            aria-hidden
+            style={{ width: tabThumb.w, transform: `translateX(${tabThumb.x}px)` }}
+          />
+        )}
         {TABS.map((x) => {
           const n = counts?.[x] ?? 0
           const on = tab === x

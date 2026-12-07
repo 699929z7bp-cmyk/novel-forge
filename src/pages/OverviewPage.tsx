@@ -402,6 +402,9 @@ function OverviewInner() {
               / {project.dailyWords.toLocaleString()} 字
               <ProgressBar value={view.todayWords} max={project.dailyWords} tone="accent" className="w-14" />
               {view.todayWords === 0 && <span className="text-ink-soft/85">还没记</span>}
+              {project.dailyWords > 0 && view.todayWords >= project.dailyWords && (
+                <Badge tone="accent">今日达标</Badge>
+              )}
             </span>
             <span className="tabular-nums">
               细纲 {view.sorted.length} 章 · 按字数约 {view.planned} 章 · {view.volumes.length} 卷

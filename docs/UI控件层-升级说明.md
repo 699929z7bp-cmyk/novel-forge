@@ -131,3 +131,71 @@
 - `docs/ui-controls/运营表-浅色.png`、`运营表-深色.png`（`OpsPage` 三表之一，表头/行线/当前行）
 - `docs/ui-controls/导出菜单-浅色.png`（`Popover` 展开态）
 - `controls/控件样本-*.png` 三张已换成含表格与校验态的版本
+
+---
+
+## 九、第三轮：手感层（控件被碰到要有回应）
+
+前两轮解决的是「长什么样」和「别各写一套」；这一轮只做一件事：**按下去、勾上去、写满了，得有点回应**——不然每天面对一堆安静的方块，谁也提不起劲。
+
+原则没变：只做反馈，不加装饰。位移一律 1–1.5px 级，时长 120–340ms，全部在 `prefers-reduced-motion` 下关闭。
+
+### 1. 分段控件：选中项是一块会滑过去的纸片
+
+`Segmented` 与设定页那八个 tab（手写 `role="tablist"`，带计数与左右键换库）现在共用一块 `.seg-thumb`：
+
+- `useSegThumb(ref, deps)` 量出当前选中项的 `offsetLeft / offsetWidth`，扣掉容器左边框（1px），写成 `width` + `translateX`；
+- 移动用 `--ease-back`（`cubic-bezier(.34,1.4,.64,1)`），到位前轻微越过 —— 像把纸片推过去，松手时它自己停稳；
+- `ResizeObserver` 盯着容器：侧栏折叠、窗口变宽都重新量一次；
+- 选中项自己的白底与下划线由 `.seg:has(.seg-thumb)` 让位给滑片，没有 JS 的地方仍走原样式（渐进增强）。
+
+证据：`docs/ui-controls/分段滑片-世界观.png`、`分段滑片-名词表-深色.png`（同一块滑片落到第二个位置，深色下也成立）。
+
+### 2. 勾选：勾是「划」出来的
+
+`.cb::after` 从 `:checked` 里挪出来常驻，未勾时 `clip-path: inset(0 100% 0 0)`，勾上过渡到 `inset(0)` —— 笔从左划到右，120ms。
+
+用常驻元素 + `clip-path` 过渡而不是 `animation`：`animation` 在生产环境里每挂载一个已勾选的框都会闪一下（表格里有二十个就是二十下），过渡只在状态变化时发生。
+
+### 3. 开关：钮到位时轻微越过
+
+`.sw-knob` 的位移曲线换成 `--ease-back`，时长 0.34s。轨道颜色仍是 0.18s —— 轨道先到、钮后到，是「这东西有重量」的来源。
+
+### 4. 进度：末端一颗墨珠，写满了实一档
+
+- `.bar-fill::after` 在填充末端点一颗 3px 的圆点：笔走到哪里，墨就停在哪里；
+- `ProgressBar` 新增 `done = value >= max` → 根节点加 `.is-done`，走一次 0.6s 的饱和脉冲（`ink-set`），墨珠转白；
+- 总览页「今天 X / Y 字」达标时，右侧落一枚 `<Badge tone="accent">今日达标</Badge>` —— 朱色在这里就是「够了」的意思，跟印章同一套语义。
+
+### 5. 键帽：按住修饰键，全站的键帽一起沉
+
+`components/KeyCaps.tsx`（新增）挂在 Layout 顶层，只做一件事：`keydown / keyup` 时把当前按住的修饰键写成 `body[data-down="control shift"]`；`blur` 时全清（切走窗口收不到 `keyup`，不清就会一直沉着）。
+
+`Kbd` 会把自己的字认成 `data-k`（`Ctrl→control`、`⌘/Cmd→meta`、`Alt/Option→alt`、`Shift→shift`），CSS 按 `body[data-down~='control'] .kb[data-k='control']` 一起下沉 1.5px、转 brand 色。
+
+顶栏那枚 `Ctrl K` 原来是手写 `<kbd>`（不在体系里，按了没反应），这次也收进 `Kbd` —— 现在在任何页面按住 Ctrl，右上角那枚都会跟着凹下去。
+
+证据：`docs/ui-controls/键帽-未按.png` / `键帽-按住Ctrl.png`（同一区域，差分 146 个采样点）。
+
+### 6. 空态：一张空纸、两行还没写的线
+
+`EmptyHint` 加了一枚 1.15px 线描的空纸（29×33），`currentColor` + 45% 透明，说的就是「这里空着，等你填」。
+
+### 7. 样式层新增
+
+- token：`--dur-1/2/3`（0.12 / 0.2 / 0.34s）、`--ease-back`；
+- `.seg-thumb`、`.seg:has(.seg-thumb)` 让位规则、`.kb` 过渡与 `body[data-down]` 联动、`.bar-fill::after`、`@keyframes ink-set`。
+
+### 8. 验证
+
+- `npx tsc --noEmit` → exit 0
+- `npm test` → 15 pass / 0 fail
+- `npm run build` → CSS **100.52 kB**（gzip ≈ 17 kB），JS 389.39 kB
+- 打包 exe 真机：设定页滑片（浅色 / 深色，两处位置）、顶栏键帽按住 Ctrl 前后（差分 146 点）、总览页墨珠与顶栏键帽
+- 控件样本页重渲染：勾选仍画得出（`.cb` 静态验证）、进度条末端墨珠
+
+### 9. 还需要你自己摸一下才准的
+
+- 滑片 **滑动** 的观感（截图只能证明起点与终点）；开关回弹同理；
+- 达标徽标：本机今天 0 / 6000 字，没有触发，只验证了条件分支；
+- `EmptyHint` 在本机数据里没遇到空态，只做了组件级确认。

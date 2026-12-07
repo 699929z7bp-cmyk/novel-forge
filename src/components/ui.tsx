@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
   ReactNode,
+  RefObject,
   SelectHTMLAttributes,
   TdHTMLAttributes,
   TextareaHTMLAttributes,
@@ -441,7 +442,22 @@ export function Badge({
 
 export function EmptyHint({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-lg border border-dashed border-line/90 px-4 py-8 text-center text-small leading-relaxed text-ink-soft">
+    <div className="rounded-lg border border-dashed border-line/90 px-4 py-7 text-center text-small leading-relaxed text-ink-soft">
+      {/* 一张空纸、两行还没写的线：说的是「这里空着，等你填」，不是装饰 */}
+      <svg
+        aria-hidden
+        viewBox="0 0 40 44"
+        className="mx-auto mb-2 h-9 w-9 text-ink-soft/45"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.15"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M10 5.5h13.5L31 13v25.5H10z" />
+        <path d="M23.5 5.5V13H31" />
+        <path d="M14.5 20.5h12M14.5 26h9M14.5 31.5h6" />
+      </svg>
       {children}
     </div>
   )
@@ -538,6 +554,35 @@ export function Switch({
  * 分段：几个互斥的口径，点一下就换。
  * 只做外观与点击，不加方向键 —— 需要完整 tablist 语义的地方（设定页那种）自己用 aria-selected 配 .seg-i。
  */
+/**
+ * 量出当前选中项的位置与宽度，给 .seg 里那块滑片用。
+ * 传进来的是容器 ref：设定页的 tablist 已经有 ref（要负责滚动到可见），这里直接复用。
+ */
+export function useSegThumb(ref: RefObject<HTMLElement | null>, deps: unknown[]) {
+  const [t, setT] = useState<{ x: number; w: number } | null>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const measure = () => {
+      const cur = el.querySelector<HTMLElement>('[aria-selected="true"],[aria-pressed="true"]')
+      if (!cur) {
+        setT(null)
+        return
+      }
+      // offsetLeft 从边框外沿算起，滑片是相对 padding box 定位的：扣掉左侧边框，免得差 1px
+      setT({ x: cur.offsetLeft - el.clientLeft, w: cur.offsetWidth })
+    }
+    measure()
+    // 侧栏折叠、窗口变宽、字串换了，都要重新量
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+    // deps 由调用方给：选中值、标签数量这类会影响尺寸的东西
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps)
+  return t
+}
+
 export function Segmented<T extends string>({
   value,
   options,
@@ -551,8 +596,22 @@ export function Segmented<T extends string>({
   label: string
   className?: string
 }) {
+  const box = useRef<HTMLDivElement>(null)
+  const thumb = useSegThumb(box, [value, options.length])
   return (
-    <div role="group" aria-label={label} className={cls('seg thin-scroll overflow-x-auto', className)}>
+    <div
+      ref={box}
+      role="group"
+      aria-label={label}
+      className={cls('seg thin-scroll overflow-x-auto', className)}
+    >
+      {thumb && (
+        <span
+          className="seg-thumb"
+          aria-hidden
+          style={{ width: thumb.w, transform: `translateX(${thumb.x}px)` }}
+        />
+      )}
       {options.map((o) => (
         <button
           key={o}
@@ -585,8 +644,10 @@ export function ProgressBar({
   className?: string
 }) {
   const pct = Math.max(0, Math.min(100, (value / Math.max(1e-9, max)) * 100))
+  /** 写满了给一次「墨落定」：末端墨珠实一档 + 一次极短的饱和脉冲 */
+  const done = max > 0 && value >= max
   return (
-    <span className={cls('bar', className)} style={{ height }}>
+    <span className={cls('bar', done && 'is-done', className)} style={{ height }}>
       <span
         className={cls(
           'bar-fill',
@@ -599,8 +660,25 @@ export function ProgressBar({
   )
 }
 
+/** 键帽认得的修饰键：按下去时全站同名的键帽会一起沉 */
+const KEY_ALIAS: Record<string, string> = {
+  ctrl: 'control',
+  control: 'control',
+  alt: 'alt',
+  option: 'alt',
+  shift: 'shift',
+  cmd: 'meta',
+  meta: 'meta',
+  '⌘': 'meta',
+}
+
 export function Kbd({ children }: { children: ReactNode }) {
-  return <kbd className="kb">{children}</kbd>
+  const label = typeof children === 'string' ? children.trim().toLowerCase() : ''
+  return (
+    <kbd className="kb" data-k={KEY_ALIAS[label]}>
+      {children}
+    </kbd>
+  )
 }
 
 export function Chip({ children, className }: { children: ReactNode; className?: string }) {
