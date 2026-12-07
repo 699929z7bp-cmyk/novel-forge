@@ -71,12 +71,15 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   if (path === '/sync/pull') {
     const since = Number(url.searchParams.get('since') ?? 0)
     const want = url.searchParams.get('projectGid') ?? ''
-    const rows = [...server.rows.values()]
+    const all = [...server.rows.values()]
       // 真实服务端按项目过滤；这里对「带 projectGid 的行」照做，手工塞的行不带就照旧全给
       .filter((r) => !r.projectGid || r.projectGid === want)
       .filter((r) => r.rev > since)
       .sort((a, b) => a.rev - b.rev)
-    return json({ rev: server.rev, rows })
+    // 也照真实服务端那样截断 + 给 hasMore，分页逻辑才有得测
+    const limit = Math.min(Number(url.searchParams.get('limit') ?? 500), 1000)
+    const rows = all.slice(0, limit)
+    return json({ rev: server.rev, rows, hasMore: all.length > rows.length })
   }
   return json({ error: 'not found' }, 404)
 }) as typeof fetch
@@ -299,3 +302,43 @@ test('token 过期（401）：清掉记住的登录，提示重新登', async ()
   }
 })
 
+test('大书分页：1200 行一次拉完，不留半本', async () => {
+  writeSettings({ baseUrl: 'http://sync.test', token: 'tok-1' })
+  const gid = '77777777-6666-5555-4444-333333333333'
+  const projectId = (await db.projects.add(makeProject({ title: '有一千两百章的书' }))) as number
+  await db.projects.update(projectId, { gid })
+
+  server.projects.set(gid, '有一千两百章的书')
+  server.rev += 1
+  server.rows.set(`projects\u0000${gid}`, {
+    tbl: 'projects',
+    gid,
+    projectGid: gid,
+    payload: { title: '有一千两百章的书', gid, updatedAt: 1 },
+    rev: server.rev,
+    deleted_at: null,
+  })
+  for (let i = 1; i <= 1200; i += 1) {
+    const chGid = `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`
+    server.rev += 1
+    server.rows.set(`chapters\u0000${chGid}`, {
+      tbl: 'chapters',
+      gid: chGid,
+      projectGid: gid,
+      payload: { title: `第${i}章`, projectId, index: i, updatedAt: i },
+      rev: server.rev,
+      deleted_at: null,
+    })
+  }
+
+  const r = await pullProject(projectId)
+  assert.equal(r.pages, 3, `1201 行按 500 一页应是 3 页，实际 ${r.pages}`)
+  assert.equal(r.truncated, false)
+  assert.equal(await db.chapters.where('projectId').equals(projectId).count(), 1200, '一章都不能漏')
+  const meta = await db.syncMeta.get(projectId)
+  assert.equal(meta?.lastRev, server.rev, '游标要停在最后一行')
+
+  const again = await pullProject(projectId)
+  assert.equal(again.applied, 0, '没有新行时不该重复应用')
+  assert.equal(again.pages, 1)
+})

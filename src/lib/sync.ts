@@ -206,6 +206,10 @@ export interface PullResult {
   applied: number
   removed: number
   rev: number
+  /** 实际拉了几页（一页 500 行），大书才会 >1 */
+  pages: number
+  /** 到了页数上限还没拉完：留个记号，别让人以为同步完了 */
+  truncated: boolean
 }
 
 export interface RawRow {
@@ -246,19 +250,39 @@ async function applyRows(rows: RawRow[]): Promise<{ applied: number; removed: nu
   return { applied, removed }
 }
 
+/** 一页 500 行；页数上限防服务端 hasMore 永远为真的死循环（20000 行，够一本超长篇全量） */
+const PULL_PAGE = 500
+const PULL_MAX_PAGES = 40
+
 export async function pullProject(projectId: ID): Promise<PullResult> {
   const s = mustSettings()
   const p = await db.projects.get(projectId)
   if (!p?.gid) throw new HttpError(0, '项目还没登记到云端')
   const meta = await metaOf(projectId)
-  const res = await api<{ rev: number; rows: RawRow[] }>(
-    `/sync/pull?projectGid=${encodeURIComponent(p.gid)}&since=${meta.lastRev}&limit=500`,
-    {},
-    s,
-  )
-  const { applied, removed } = await applyRows(res.rows)
-  await patchMeta(projectId, { lastRev: res.rev, lastPullAt: Date.now() })
-  return { applied, removed, rev: res.rev }
+
+  // 大书一次拉不完：按行自身的 rev 往前推游标，直到服务端说没有更多
+  let since = meta.lastRev
+  let applied = 0
+  let removed = 0
+  let pages = 0
+  let more = true
+  while (more && pages < PULL_MAX_PAGES) {
+    const res = await api<{ rev: number; rows: RawRow[]; hasMore?: boolean }>(
+      `/sync/pull?projectGid=${encodeURIComponent(p.gid)}&since=${since}&limit=${PULL_PAGE}`,
+      {},
+      s,
+    )
+    const r = await applyRows(res.rows)
+    applied += r.applied
+    removed += r.removed
+    pages += 1
+    // 游标只认「实际应用到的最后一行」，不能直接跳到项目 rev，否则中间那些页就被跳过了
+    if (res.rows.length) since = Math.max(since, Number(res.rows[res.rows.length - 1].rev) || since)
+    more = res.hasMore === true && res.rows.length > 0
+  }
+
+  await patchMeta(projectId, { lastRev: since, lastPullAt: Date.now() })
+  return { applied, removed, rev: since, pages, truncated: more }
 }
 
 /** 一轮完整同步：先推本地改动，再把别人的改动拉下来 */
@@ -393,9 +417,9 @@ async function adopt(gid: string): Promise<{ projectId: ID; created: boolean; ap
     }
   }
   const projectId = local!.id!
-  const { applied } = await applyRows(res.rows)
-  await patchMeta(projectId, { lastRev: res.rev, lastPullAt: Date.now() })
-  return { projectId, created, applied, title }
+  // 交给 pullProject 走分页，大书也不会只进来一页
+  const pull = await pullProject(projectId)
+  return { projectId, created, applied: pull.applied, title }
 }
 
 export async function acceptInvite(code: string): Promise<JoinResult> {
@@ -453,6 +477,8 @@ export async function restoreAll(): Promise<RestoreResult> {
   }
   return { total: list.length, created, applied }
 }
+
+
 
 
 
