@@ -638,7 +638,8 @@ export function TableBox({
 
 /** 表头：粘住时不切断行（线画在单元格上），底色比纸面浅一档 */
 export function THead({ children, className }: { children: ReactNode; className?: string }) {
-  return <thead className={cls('head-sticky border-b border-line bg-paper/70', className)}>{children}</thead>
+  // 底色交给 .tbl thead 定：浅色取纸面，深色压深一档，避免整条表头发亮
+  return <thead className={cls('head-sticky border-b border-line', className)}>{children}</thead>
 }
 
 /** 表头单元：10.5px 小标 + 一点字距，读起来像栏目名而不是正文 */

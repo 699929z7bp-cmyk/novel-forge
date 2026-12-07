@@ -1098,6 +1098,14 @@ html.dark .ctl-select {
 .tbl tbody tr:hover {
   background-color: var(--hover-row);
 }
+/* 表头不是一条亮带：浅色等于纸面，深色反而压深一点 */
+.tbl thead {
+  background-color: color-mix(in srgb, var(--color-paper) 70%, transparent);
+  backdrop-filter: blur(2px);
+}
+.dark .tbl thead {
+  background-color: color-mix(in srgb, var(--color-paper-deep) 55%, transparent);
+}
 
 /* ---------- 校验态：只红该红的那个框 ---------- */
 .is-invalid :is(.ctl, input, select, textarea) {
