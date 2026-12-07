@@ -11,6 +11,8 @@ const key = (chapterId: number): string => `nf:rescue:${chapterId}`
 export interface Rescue {
   content: string
   at: number
+  /** unload＝关页/崩溃时同步兜底写的（可自动写回）；conflict＝另一标签页也改过（要问人） */
+  reason?: 'unload' | 'conflict'
 }
 
 export function readRescue(chapterId: number): Rescue | null {
@@ -24,9 +26,13 @@ export function readRescue(chapterId: number): Rescue | null {
   }
 }
 
-export function writeRescue(chapterId: number, content: string): void {
+export function writeRescue(
+  chapterId: number,
+  content: string,
+  reason: 'unload' | 'conflict' = 'conflict',
+): void {
   try {
-    localStorage.setItem(key(chapterId), JSON.stringify({ content, at: Date.now() }))
+    localStorage.setItem(key(chapterId), JSON.stringify({ content, at: Date.now(), reason }))
   } catch {
     // 配额满/隐私模式：救不了就算了，不阻断主流程
   }
