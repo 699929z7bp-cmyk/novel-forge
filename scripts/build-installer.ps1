@@ -26,7 +26,7 @@ try {
   & $mk /V2 /INPUTCHARSET UTF8 "$root\installer\novel-forge.nsi"
   if ($LASTEXITCODE -ne 0) { throw "makensis 失败" }
 
-  $out = Get-Item "$root\dist-installer\小说工坊_0.1.0_x64-setup.exe"
+  $out = Get-Item "$root\dist-installer\墨稿_0.1.0_x64-setup.exe"
   Write-Output "安装包：$($out.FullName)  $([math]::Round($out.Length / 1MB, 2)) MB"
 } finally {
   Pop-Location

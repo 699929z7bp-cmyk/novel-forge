@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>小说工坊 · 创作管理系统</title>
+    <title>墨稿 · 创作管理系统</title>
     <meta
       name="description"
       content="小说创作管理系统：九阶段流水线的结构化台账、一致性校验与节奏报警。数据只存在本机浏览器，不上传。"
@@ -14,7 +14,7 @@
     <link rel="manifest" href="./manifest.json" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="小说工坊" />
+    <meta name="apple-mobile-web-app-title" content="墨稿" />
     <script>
       // 在样式加载前定好深浅，避免深色用户先看到一屏白再变黑
       (function () {
@@ -41,7 +41,7 @@
           document.documentElement.setAttribute('data-palette', p);
           document.documentElement.style.setProperty('--boot-bg', bg);
           document.documentElement.style.setProperty('--boot-brand', brand);
-          // 骨架上的「坊」跟侧栏品牌标一个逻辑：深色下浅色块配深字，浅色下深色块配白字
+          // 骨架上的「墨」跟侧栏品牌标一个逻辑：深色下浅色块配深字，浅色下深色块配白字
           document.documentElement.style.setProperty('--boot-mark-ink', dark ? bg : '#ffffff');
           var metas = document.querySelectorAll('meta[name="theme-color"]');
           for (var i = 0; i < metas.length; i++) {
@@ -135,8 +135,8 @@
     </style>
     <div id="root">
       <div id="boot">
-        <div class="mark">坊</div>
-        <div class="name">小说工坊</div>
+        <div class="mark">墨</div>
+        <div class="name">墨稿</div>
         <div class="bar"></div>
       </div>
     </div>
