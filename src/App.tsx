@@ -6,6 +6,9 @@ import { purgeExpiredTrash } from './lib/trash'
 // 首屏那一个同步加载，其余按需加载：
 // 以前 14 个页面一起解析，冷启动要先吃掉整包 JS 才画得出第一屏
 import { OverviewPage } from './pages/OverviewPage'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from './db/db'
+import { readSettings } from './lib/sync'
 
 /** 页面都是具名导出，转成 lazy 要的 default */
 const page = <K extends string>(name: K, load: () => Promise<Record<K, React.ComponentType>>) =>
@@ -25,6 +28,7 @@ const RevisionPage = page('RevisionPage', () => import('./pages/RevisionPage'))
 const OpsPage = page('OpsPage', () => import('./pages/OpsPage'))
 const AiPage = page('AiPage', () => import('./pages/AiPage'))
 const SyncPage = page('SyncPage', () => import('./pages/SyncPage'))
+const AuthPage = page('AuthPage', () => import('./pages/AuthPage'))
 
 /** 切页时短暂等待的占位：只在块下载的几十毫秒里出现，不做花活 */
 function PageFallback() {
@@ -40,6 +44,31 @@ function PageFallback() {
   )
 }
 
+/** 首次打开（本机一本书都没有、也没登账号）先给登录页；选了「先不登录」就不再来拦 */
+function FirstRunGate() {
+  const signed = !!readSettings()
+  const guest = (() => {
+    try {
+      return !!localStorage.getItem('nf:guest')
+    } catch {
+      return false
+    }
+  })()
+  const books = useLiveQuery(() => db.projects.count(), [])
+  if (signed || guest || books === undefined) return null
+  return books === 0 ? <Navigate to="/login" replace /> : null
+}
+
+/** 工作台外壳：先过首次引导，再进正常布局 */
+function Shell() {
+  return (
+    <>
+      <FirstRunGate />
+      <Layout />
+    </>
+  )
+}
+
 export default function App() {
   useEffect(() => {
     // 启动时清一次 7 天前的回收站；失败也不影响使用
@@ -51,7 +80,8 @@ export default function App() {
       <ToastHost />
       <Suspense fallback={<PageFallback />}>
         <Routes>
-          <Route element={<Layout />}>
+          <Route path="login" element={<AuthPage />} />
+          <Route element={<Shell />}>
             <Route index element={<Navigate to="/overview" replace />} />
             <Route path="overview" element={<OverviewPage />} />
             <Route path="projects" element={<ProjectsPage />} />
