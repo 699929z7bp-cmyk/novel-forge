@@ -223,6 +223,23 @@ export function Layout() {
   }, [setCurrentProject])
   const [navOpen, setNavOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
+  /* 面板关掉后把光标还给打开它的人：从正文 Ctrl+K 查完，Esc 回到正文接着写 */
+  const paletteInvoker = useRef<HTMLElement | null>(null)
+  const paletteOpenRef = useRef(false)
+  const openPalette = () => {
+    paletteInvoker.current = document.activeElement as HTMLElement | null
+    paletteOpenRef.current = true
+    setPaletteOpen(true)
+  }
+  const closePalette = () => {
+    paletteOpenRef.current = false
+    setPaletteOpen(false)
+    const el = paletteInvoker.current
+    // 等面板真正卸掉再还焦点，否则焦点会跟着卸载动作一起丢
+    requestAnimationFrame(() => {
+      if (el?.isConnected) el.focus()
+    })
+  }
   const [helpOpen, setHelpOpen] = useState(false)
   const [theme, setTheme] = useState<Theme>(() => readTheme())
   useEffect(() => {
@@ -356,7 +373,8 @@ export function Layout() {
 
       if (mod && key === 'k') {
         e.preventDefault()
-        setPaletteOpen((o) => !o)
+        if (paletteOpenRef.current) closePalette()
+        else openPalette()
         return
       }
       if (mod && !e.shiftKey && key === 's') {
@@ -431,7 +449,7 @@ export function Layout() {
           </div>
           <div className="flex shrink-0 items-center gap-2 text-[11px] text-ink-soft/85">
             <button
-              onClick={() => setPaletteOpen(true)}
+              onClick={openPalette}
               className="tap inline-flex h-7 items-center justify-center gap-1 rounded-md px-1.5 leading-none text-ink-soft/85 transition-[color,background-color] hover-solid hover:text-ink active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
               title="跳转页面 / 章节 / 项目（Ctrl 或 ⌘ + K）"
               aria-label="打开跳转面板"
@@ -539,7 +557,7 @@ export function Layout() {
       {/* 按住修饰键时，全站键帽跟着沉 —— 挂在这里，任何页面都吃得到 */}
       <KeyCaps />
 
-      {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
+      {paletteOpen && <CommandPalette onClose={closePalette} />}
       {helpOpen && <ShortcutsHelp onClose={() => setHelpOpen(false)} />}
 
     </div>
