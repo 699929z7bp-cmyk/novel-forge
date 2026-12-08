@@ -15,6 +15,18 @@ const ciSha = (globalThis as { process?: { env?: Record<string, string | undefin
   ?.GITHUB_SHA
 const buildId = ciSha?.slice(0, 7) || `local-${stamp}`
 
+/**
+ * 把不会变的第三方库切出去单独成块：
+ * 业务代码几乎每次发版都改，库几个月不动。切之前壳和库搅在一个 140KB 的包里，
+ * 发一次版所有人把库也重下一遍；切之后老库文件名不变，改版只需重下壳那一块。
+ * 首屏总字节不变，省的是「已访问过的用户」那部分。
+ */
+const vendorChunks = {
+  'vendor-react': ['react', 'react-dom', 'react-router-dom'],
+  'vendor-db': ['dexie', 'dexie-react-hooks'],
+  'vendor-store': ['zustand'],
+}
+
 export default defineConfig({
   base: './',
   plugins: [react(), tailwindcss()],
@@ -22,5 +34,10 @@ export default defineConfig({
   define: {
     __BUILD_ID__: JSON.stringify(buildId),
     __BUILD_TIME__: JSON.stringify(now.toISOString()),
+  },
+  build: {
+    rollupOptions: {
+      output: { manualChunks: vendorChunks },
+    },
   },
 })
