@@ -1,0 +1,21 @@
+import { launch, BASE } from './lib.mjs'
+import { seed, setCurrent } from './data.mjs'
+const { browser, page } = await launch()
+page.on('console', (m) => console.log('[' + m.type() + ']', m.text().slice(0, 300)))
+page.on('pageerror', (e) => console.log('PAGEERR', e.message.slice(0, 300)))
+await page.goto(BASE, { waitUntil: 'domcontentloaded' })
+await page.waitForFunction(() => document.body.innerText.includes('小说工坊'))
+const s = await seed(page, { books: 1, chapters: 40 })
+await setCurrent(page, s.projectIds[0])
+console.log('--- after seed, url', page.url())
+await page.waitForTimeout(1200)
+console.log('overview text len', (await page.evaluate(() => document.body.innerText)).length)
+console.log('--- now hash change without goto')
+await page.evaluate(() => { location.hash = '#/chapters' })
+await page.waitForTimeout(1500)
+console.log('chapters text', (await page.evaluate(() => document.body.innerText)).replace(/\n+/g, ' | ').slice(-160))
+console.log('projects count in db', await page.evaluate(async () => {
+  const req = indexedDB.open('novel-forge')
+  return await new Promise((res) => { req.onsuccess = () => { const db = req.result; const tx = db.transaction('projects', 'readonly'); const r = tx.objectStore('projects').count(); r.onsuccess = () => res(r.result) } })
+}))
+await browser.close()

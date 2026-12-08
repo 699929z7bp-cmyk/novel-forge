@@ -1,0 +1,27 @@
+import { launch, BASE } from './lib.mjs'
+import { seed, setCurrent } from './data.mjs'
+const { browser, page } = await launch()
+await page.goto(BASE, { waitUntil: 'domcontentloaded' })
+await page.waitForFunction(() => document.body.innerText.includes('小说工坊'))
+const s1 = await seed(page, { books: 1, chapters: 2000 })
+await setCurrent(page, s1.projectIds[0])
+await page.reload({ waitUntil: 'domcontentloaded' })
+await page.waitForFunction(() => (document.querySelector('main')?.innerText || '').length > 50, null, { timeout: 60000 })
+await page.evaluate(() => { location.hash = '#/manuscript?index=1' })
+await page.waitForFunction(() => { const t = document.querySelector('#manuscript-body'); return !!t && (t.textContent || '').length > 10 }, null, { timeout: 60000 })
+await page.waitForTimeout(800)
+const t0 = Date.now()
+await page.keyboard.press('Control+k')
+await page.waitForFunction(() => document.querySelectorAll('[data-idx]').length > 0, null, { timeout: 20000 })
+const firstResultMs = Date.now() - t0
+await page.waitForTimeout(300)
+const items = await page.evaluate(() => document.querySelectorAll('[data-idx]').length)
+const first = (await page.evaluate(() => document.querySelector('[data-idx]')?.innerText || '')).replace(/\n/g, ' ')
+const t1 = Date.now()
+await page.keyboard.type('旧账', { delay: 30 })
+await page.waitForFunction(() => (document.querySelector('[data-idx]')?.innerText || '').includes('旧账'), null, { timeout: 10000 })
+const filterMs = Date.now() - t1
+const afterType = (await page.evaluate(() => document.querySelector('[data-idx]')?.innerText || '')).replace(/\n/g, ' ')
+await page.screenshot({ path: 'tools/audit/shots/p103-palette.png' })
+console.log(JSON.stringify({ firstResultMs, items, first, filterMs, afterType }, null, 2))
+await browser.close()
