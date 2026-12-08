@@ -107,6 +107,9 @@ function Editor({
   /* 应用级撤销：每步记一份改动前的文本+光标，只留最近 50 步。
      受控 textarea 的 value 由 React 改写，原生撤销栈会被打断，所以自己记一份。 */
   const undoStack = useRef<Array<{ text: string; caret: number }>>([])
+  /* 中文输入法：拼音还在候选框里的时候 input 事件也照报。
+     组合期间只更新显示，不压撤销栈、不落库；上屏那一下才算一步。 */
+  const preCompose = useRef<string | null>(null)
 
   const bodyEl = () => document.getElementById('manuscript-body') as HTMLTextAreaElement | null
 
@@ -442,7 +445,13 @@ function Editor({
     }
   }, [chapter.id])
 
-  const onChange = (v: string) => {
+  const onChange = (v: string, isComposing = false) => {
+    // 组合中：半成品拼音不进撤销栈、不写库，显示要跟上
+    if (isComposing) {
+      setText(v)
+      latest.current = v
+      return
+    }
     const prev = latest.current
     if (prev !== v) {
       // 这一步之前的文本进栈；栈满 50 步就丢最老的
@@ -1030,8 +1039,28 @@ function Editor({
         <textarea
           id="manuscript-body"
           value={text}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => onChange(e.target.value, (e.nativeEvent as InputEvent).isComposing)}
           onKeyDown={onUndo}
+          /* 上屏前把「上一步」还原成组合开始时的文本，紧接着的 onChange 才会被记成一步 */
+          onCompositionStart={() => {
+            preCompose.current = latest.current
+          }}
+          /* 上屏落在这里：实测 Chromium 里上屏那条 input 的 isComposing 仍是 true，
+             撤销与落库只能等 compositionend 之后做，否则上屏的字既不进栈也不进库 */
+          onCompositionEnd={() => {
+            const el = bodyEl()
+            const v = el?.value ?? latest.current
+            const prev = preCompose.current ?? latest.current
+            preCompose.current = null
+            if (prev !== v) {
+              undoStack.current.push({ text: prev, caret: el?.selectionStart ?? 0 })
+              if (undoStack.current.length > 50) undoStack.current.shift()
+            }
+            setText(v)
+            latest.current = v
+            window.clearTimeout(timer.current)
+            timer.current = window.setTimeout(flush, 20)
+          }}
           onSelect={readSel}
           onMouseUp={readSel}
           onKeyUp={readSel}
