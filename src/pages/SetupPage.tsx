@@ -109,7 +109,7 @@ function SetupInner() {
   const channelDef = CHANNELS.find((c) => c.value === draft.channel)
 
   /**
-   * 六项体检结果只在一处算：右侧面板逐条显示，顶部卡只取通过数画环，
+   * 体检结果只在一处算（项数随频道口径浮动，别再写死「六项」）：右侧面板逐条显示，顶部卡只取通过数画环，
    * 免得两处口径慢慢走偏（改了一条忘了另一条）。
    */
   const checks = [
@@ -119,6 +119,15 @@ function SetupInner() {
     { ok: !!draft.channel, label: '频道已选' },
     { ok: draft.pitch.trim().length >= 20, label: '卖点写够一句话' },
     { ok: draft.chapterWords > 0 && draft.dailyWords > 0, label: '单章字数 / 日更已填' },
+    // 频道口径里的「单章 2000 字左右」原来只印一行字、不参与判定；这里落成第 7 项
+    ...(channelDef?.chapterWordsMax
+      ? [
+          {
+            ok: draft.chapterWords > 0 && draft.chapterWords <= channelDef.chapterWordsMax,
+            label: `单章 ≤ ${channelDef.chapterWordsMax} 字（${channelDef.value}口径，当前 ${draft.chapterWords}）`,
+          },
+        ]
+      : []),
   ]
   const passed = checks.filter((c) => c.ok).length
 
@@ -507,7 +516,7 @@ function SetupInner() {
             <div className="mt-3 border-t border-line pt-3">
               <p className="text-[10px] leading-relaxed text-ink-soft/85">
                 {passed === checks.length
-                  ? '六项都过了。这只是最低门槛，不等于选题好 —— 往②走之前，自己把卖点念一遍。'
+                  ? `${checks.length} 项都过了。这只是最低门槛，不等于选题好 —— 往②走之前，自己把卖点念一遍。`
                   : '这里只检查「有没有想清楚」，不检查「好不好」。第 2、3 项超限时输入控件会直接拦住。'}
               </p>
               {passed === checks.length && (

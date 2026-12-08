@@ -51,6 +51,8 @@ export interface ChannelDef {
   value: string
   metrics: string
   constraint: string
+  /** 频道口径里的单章字数上限；没有硬口径的频道不填，体检就不出这一项 */
+  chapterWordsMax?: number
 }
 
 export const CHANNELS: ChannelDef[] = [
@@ -63,6 +65,8 @@ export const CHANNELS: ChannelDef[] = [
     value: '男频免费',
     metrics: '完读率 / 推荐流转化',
     constraint: '前 3 章爆点，单章 2000 字左右，日更 6000+',
+    // 「2000 字左右」按上下 25% 取上限，超出就不是「左右」了
+    chapterWordsMax: 2500,
   },
   {
     value: '女频付费',
@@ -177,4 +181,3 @@ export const STYLES: ChoiceDef[] = [
   { value: '对白驱动', desc: '靠对话推进，人物区分度要求高' },
   { value: '文青叙述', desc: '语言有辨识度，付费站更吃这套' },
 ]
-
