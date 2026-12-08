@@ -5,7 +5,6 @@ import { ToastHost } from './components/ToastHost'
 import { purgeExpiredTrash } from './lib/trash'
 // 首屏那一个同步加载，其余按需加载：
 // 以前 14 个页面一起解析，冷启动要先吃掉整包 JS 才画得出第一屏
-import { OverviewPage } from './pages/OverviewPage'
 import { readSettings } from './lib/sync'
 import { startAutoSync } from './lib/autosync'
 import { db } from './db/db'
@@ -14,6 +13,7 @@ import { db } from './db/db'
 const page = <K extends string>(name: K, load: () => Promise<Record<K, React.ComponentType>>) =>
   lazy(() => load().then((m) => ({ default: m[name] })))
 
+const OverviewPage = page('OverviewPage', () => import('./pages/OverviewPage'))
 const ProjectsPage = page('ProjectsPage', () => import('./pages/ProjectsPage'))
 const SetupPage = page('SetupPage', () => import('./pages/SetupPage'))
 const VerifyPage = page('VerifyPage', () => import('./pages/VerifyPage'))
