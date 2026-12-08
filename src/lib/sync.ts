@@ -261,6 +261,8 @@ export async function pushProject(projectId: ID): Promise<PushResult> {
 
 export interface PullResult {
   applied: number
+  /** 本地比云端新、被跳过的行数：这些改动还留在 outbox 等着推 */
+  skipped: number
   removed: number
   rev: number
   /** 实际拉了几页（一页 500 行），大书才会 >1 */
@@ -309,10 +311,14 @@ async function applyTombs(tombs: TombRow[] | undefined): Promise<number> {
   return removed
 }
 
-async function applyRows(rows: RawRow[], projectId: ID): Promise<{ applied: number; removed: number }> {
+async function applyRows(
+  rows: RawRow[],
+  projectId: ID,
+): Promise<{ applied: number; removed: number; skipped: number }> {
   const resume = pauseOutbox()
   let applied = 0
   let removed = 0
+  let skipped = 0
   try {
     for (const r of rows) {
       if (!(GID_TABLES as readonly string[]).includes(r.tbl)) continue
@@ -326,19 +332,28 @@ async function applyRows(rows: RawRow[], projectId: ID): Promise<{ applied: numb
         continue
       }
       const payload = { ...(r.payload ?? {}) }
+      const remoteAt = Number(payload.__updatedAt ?? 0)
       delete payload.__updatedAt
       delete payload.__at
       // 云端那行的 projectId 是「推它那台机器」的本地自增号，换机器后对不上；
       // 落地一律改成本机这本书的 id，否则行在库里、页面按 projectId 查却查不到。
       payload.projectId = projectId
-      if (local?.id != null) await table.put({ ...payload, id: local.id, gid: r.gid })
-      else await table.put({ ...payload, gid: r.gid })
+      if (local?.id != null) {
+        // 本地这行比云端还新：多半是本机改完还没推上去，跳过，别让旧稿盖掉新稿。
+        // 老客户端推上来的行没有 __updatedAt，remoteAt 为 0，照旧应用（不改变既有行为）。
+        const localAt = Number((local as { updatedAt?: number }).updatedAt ?? 0)
+        if (remoteAt > 0 && localAt > remoteAt) {
+          skipped += 1
+          continue
+        }
+        await table.put({ ...payload, id: local.id, gid: r.gid })
+      } else await table.put({ ...payload, gid: r.gid })
       applied += 1
     }
   } finally {
     resume()
   }
-  return { applied, removed }
+  return { applied, removed, skipped }
 }
 
 /** 一页 500 行；页数上限防 hasMore 永远为真的死循环（20000 行，够一本超长篇全量） */
@@ -354,6 +369,7 @@ export async function pullProject(projectId: ID): Promise<PullResult> {
   let since = meta.lastRev
   let applied = 0
   let removed = 0
+  let skipped = 0
   let pages = 0
   let more = true
   while (more && pages < PULL_MAX_PAGES) {
@@ -365,6 +381,7 @@ export async function pullProject(projectId: ID): Promise<PullResult> {
     removed += await applyTombs(res.tombs)
     const r = await applyRows(res.rows ?? [], projectId)
     applied += r.applied
+    skipped += r.skipped
     removed += r.removed
     pages += 1
     // 游标只认「实际应用到的最后一行」，不能直接跳到项目 rev，否则中间那些页就被跳过了
@@ -373,7 +390,7 @@ export async function pullProject(projectId: ID): Promise<PullResult> {
   }
 
   await patchMeta(projectId, { lastRev: since, lastPullAt: Date.now() })
-  return { applied, removed, rev: since, pages, truncated: more }
+  return { applied, skipped, removed, rev: since, pages, truncated: more }
 }
 
 /** 一轮完整同步：先推本地改动，再把别人的改动拉下来 */
@@ -578,4 +595,6 @@ export async function restoreAll(): Promise<RestoreResult> {
   }
   return { total: list.length, created, applied }
 }
+
+
 

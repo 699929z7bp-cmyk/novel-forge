@@ -198,6 +198,26 @@ test('拉取：远端墓碑 → 本地删掉，并计数', async () => {
   assert.equal(await db.outbox.count(), 0)
 })
 
+test('拉取：云端比本地旧 → 不覆盖本地新稿', async () => {
+  const projectId = (await db.projects.toCollection().first())!.id!
+  const local = makeChapter(projectId, { index: 2, title: '本地新标题', content: '本地新正文' })
+  const id = (await db.chapters.add(local)) as number
+  const row = (await db.chapters.get(id))!
+  await db.chapters.update(id, { updatedAt: Date.now() })
+  server.rev += 1
+  server.rows.set(`chapters\u0000${row.gid}`, {
+    tbl: 'chapters',
+    gid: row.gid!,
+    payload: { ...row, title: '云端旧标题', content: '云端旧正文', __updatedAt: 1000 },
+    rev: server.rev,
+    deleted_at: null,
+  })
+  const r = await pullProject(projectId)
+  assert.ok(r.skipped >= 1, `应跳过至少 1 行，实际 ${r.skipped}`)
+  const after = (await db.chapters.get(id))!
+  assert.equal(after.title, '本地新标题')
+  assert.equal(after.content, '本地新正文')
+})
 test('同步水位：拉完 lastRev 前进，再拉不会重复应用', async () => {
   const projectId = (await db.projects.toCollection().first())!.id!
   const meta = await db.syncMeta.get(projectId)
@@ -400,6 +420,7 @@ test('墓碑：离线旧稿推上去被挡住，不写进云端', async () => {
   assert.equal(server.rows.has(`chapters\u0000${ch.gid}`), false, '被挡的旧稿不许落云端')
   assert.equal(await db.outbox.where('projectId').equals(projectId).count(), 0, '挡回来也算处理过，别一直堵队列')
 })
+
 
 
 
