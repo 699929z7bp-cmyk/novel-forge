@@ -104,6 +104,9 @@ function Editor({
   } | null>(null)
   const [undoRev, setUndoRev] = useState<{ start: number; before: string; after: string } | null>(null)
   const [revErr, setRevErr] = useState('')
+  /* 应用级撤销：每步记一份改动前的文本+光标，只留最近 50 步。
+     受控 textarea 的 value 由 React 改写，原生撤销栈会被打断，所以自己记一份。 */
+  const undoStack = useRef<Array<{ text: string; caret: number }>>([])
 
   const bodyEl = () => document.getElementById('manuscript-body') as HTMLTextAreaElement | null
 
@@ -440,12 +443,31 @@ function Editor({
   }, [chapter.id])
 
   const onChange = (v: string) => {
+    const prev = latest.current
+    if (prev !== v) {
+      // 这一步之前的文本进栈；栈满 50 步就丢最老的
+      undoStack.current.push({ text: prev, caret: bodyEl()?.selectionStart ?? 0 })
+      if (undoStack.current.length > 50) undoStack.current.shift()
+    }
     setText(v)
     latest.current = v
     window.clearTimeout(timer.current)
     // 20ms：落库本身只要 2~3ms，压到 20ms 后「最后按键→库里可见」中位数 40ms（原 250ms 时 417ms）；
     // 断电最多丢半句话，切章/切标签/关页另有一路立刻 flush
     timer.current = window.setTimeout(flush, 20)
+  }
+
+  /** Ctrl/Cmd+Z：从自己的栈里退一步；Shift+Z 仍交给浏览器 */
+  const onUndo = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return
+    const snap = undoStack.current.pop()
+    if (!snap) return
+    e.preventDefault()
+    latest.current = snap.text
+    setText(snap.text)
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(flush, 20)
+    bodyEl()?.setSelectionRange(snap.caret, snap.caret)
   }
 
   const words = countWords(text)
@@ -1009,6 +1031,7 @@ function Editor({
           id="manuscript-body"
           value={text}
           onChange={(e) => onChange(e.target.value)}
+          onKeyDown={onUndo}
           onSelect={readSel}
           onMouseUp={readSel}
           onKeyUp={readSel}
@@ -1632,6 +1655,7 @@ export function ManuscriptPage() {
     </RequireProject>
   )
 }
+
 
 
 
