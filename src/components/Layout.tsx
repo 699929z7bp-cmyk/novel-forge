@@ -10,6 +10,7 @@ import { useApp } from '../store/app'
 import { requestSave } from '../lib/save'
 import { toast } from '../lib/toast'
 import { GROUP_EXTRAS, SHORTCUTS, STAGES } from '../lib/stages'
+import { lastUsername, readSettings } from '../lib/sync'
 import { CommandPalette } from './CommandPalette'
 import { ThemeMenu } from './ThemeMenu'
 import { ShortcutsHelp } from './ShortcutsHelp'
@@ -147,6 +148,15 @@ function SidebarContent({
             <span>同步</span>
           </span>
           <span className="text-[10px] text-ink-soft/85">可选</span>
+        </NavLink>
+        <NavLink to="/login" onClick={onNavigate} className={`${link} justify-between`}>
+          <span className="flex items-center gap-2">
+            <span className="w-3 text-[11px] text-ink-soft/85">◯</span>
+            <span>账号</span>
+          </span>
+          <span className={`text-[10px] ${readSettings() ? "text-brand" : "text-ink-soft/85"}`}>
+            {readSettings() ? lastUsername() || "已登录" : "未登录"}
+          </span>
         </NavLink>
       </div>
 
