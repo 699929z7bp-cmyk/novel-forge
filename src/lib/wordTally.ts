@@ -21,18 +21,55 @@ function bump() {
   for (const l of listeners) l()
 }
 
+/**
+ * 同一个库可能同时开着两个窗口（比如一个写正文、一个盯总览）。
+ * 只在自己进程里记账的话，另一页的字数会停在打开那一刻，越写差越多。
+ * 用 BroadcastChannel 把增量播出去：收到的一方照同样的增量加上去，不动库。
+ */
+const CHANNEL = 'nf:word-tally'
+let chan: BroadcastChannel | null | undefined
+
+function channel(): BroadcastChannel | null {
+  if (chan !== undefined) return chan
+  try {
+    chan = typeof BroadcastChannel === 'function' ? new BroadcastChannel(CHANNEL) : null
+    // Node 里这个通道会把事件循环挂住（浏览器没这问题），测试和脚本要能自己退出
+    ;(chan as unknown as { unref?: () => void } | null)?.unref?.()
+    chan?.addEventListener('message', (e: MessageEvent) => {
+      const m = e.data as { pid?: number; delta?: number; reset?: boolean } | null
+      if (!m) return
+      if (m.reset) {
+        if (m.pid == null) entries.clear()
+        else entries.delete(m.pid)
+        bump()
+        return
+      }
+      if (m.pid == null || !m.delta) return
+      const e2 = entries.get(m.pid)
+      if (!e2 || !e2.seeded) return // 自己还没扫过，等 seed 一次算准，别叠
+      e2.words += m.delta
+      bump()
+    })
+  } catch {
+    chan = null // 老环境没有 BroadcastChannel 就退回单页行为
+  }
+  return chan
+}
+
 /** 只有整本扫过之后，增量才可信；没扫过就先不记，交给 seed 一次算准 */
 function adjust(pid: number | undefined, delta: number) {
   if (pid == null || !delta) return
   const e = entries.get(pid)
   if (!e || !e.seeded) return
   e.words += delta
+  channel()?.postMessage({ pid, delta })
   bump()
 }
 
 function install() {
   if (installed) return
   installed = true
+  channel() // 先建通道：只读窗口（开着总览不写字）也要能收到别的窗口的增量
   db.chapters.hook('creating', (_pk, obj) => {
     const row = obj as { projectId?: number; content?: string }
     adjust(row.projectId, countWords(row.content))
@@ -76,6 +113,7 @@ export async function seedWordTally(pid: number): Promise<void> {
 export function resetWordTally(pid?: number) {
   if (pid == null) entries.clear()
   else entries.delete(pid)
+  channel()?.postMessage({ pid: pid ?? null, reset: true })
   bump()
 }
 

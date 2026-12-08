@@ -37,3 +37,27 @@ test('字数账本：首次整本扫一遍，之后增/改/删都按增量走', 
   resetWordTally()
   assert.equal(readWordTally(pid), 0, '重置后账本清零')
 })
+
+test('字数账本：另一个窗口写字，这边也要跟着变', async () => {
+  resetWordTally()
+  await db.chapters.clear()
+  await db.projects.clear()
+
+  const pid = await db.projects.add(makeProject() as never)
+  await db.chapters.add(makeChapter(pid, { index: 1, content: '一二三' }) as never)
+  await seedWordTally(pid)
+  assert.equal(readWordTally(pid), 3)
+
+  // sibling 冒充「另一个窗口」：本进程发一条增量，账本要照收
+  const other = new BroadcastChannel('nf:word-tally')
+  const waited = new Promise<void>((res) => setTimeout(res, 60))
+  other.postMessage({ pid, delta: 4 })
+  await waited
+  assert.equal(readWordTally(pid), 7, '另一个窗口的增量要加上')
+
+  // 另一个窗口整库导入：这边应清账，等下条 seed 重新算
+  other.postMessage({ pid: null, reset: true })
+  await new Promise<void>((res) => setTimeout(res, 60))
+  assert.equal(readWordTally(pid), 0, '另一个窗口整库替换后要清账')
+  other.close()
+})
