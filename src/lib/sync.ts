@@ -1,28 +1,25 @@
 /**
- * 客户端 ↔ 服务端的同步适配器。
+ * 客户端 ↔ 云端的同步适配器。
  *
- * 三条硬规矩：
+ * 现在没有「服务器」了：所有请求直接打到腾讯云开发的网关，落到 PostgreSQL 里的 nf_* 函数。
+ * 于是 —— 任何一台电脑都不需要开着，谁打开网页谁就能读写同一份数据。
+ *
+ * 三条硬规矩不变：
  * ① 本地 id 绝不出门：推上去的行要削掉 id（它对别的设备毫无意义，还会撞），回灌时按 gid 找回本地 id
  * ② 拉下来的写入必须暂停记账：否则「拉一笔 → 入队一笔 → 再推回去」会自己喂自己
- * ③ opId 由 (设备 + 表 + gid + 时刻) 组成，重推同一笔拿到的 opId 不变，服务端靠它去重
+ * ③ opId 由 (设备 + 表 + gid + 时刻) 组成，重推同一笔拿到的 opId 不变，云端靠它去重
  */
 import { db } from '../db/db'
 import { GID_TABLES, newGid, type GidTable } from '../db/gid'
 import { ackOutbox, flushOutbox, pauseOutbox } from './outbox'
+import { hashPassword, CloudError, CLOUD_BASE, rpc } from './cloud'
 import type { ID, OutboxRow, Project, SyncMetaRow } from '../db/types'
 
-const URL_KEY = 'nf:sync-url'
-
-/**
- * 从自己的服务器打开时，服务器地址就是当前域名（同源）；
- * 开发/预览端口下留空，让人自己填，免得把 4173 当成 API 地址。
- */
+/** 云端地址固定：这台 CloudBase 环境的网关，用户不用填也不用记 */
 export function defaultBaseUrl(): string {
-  if (typeof window === 'undefined') return ''
-  const { origin, port } = window.location
-  if (!origin || origin === 'null' || port === '5173' || port === '4173') return ''
-  return origin.replace(/\/+$/, '')
+  return CLOUD_BASE
 }
+
 const TOKEN_KEY = 'nf:sync-token'
 const DEVICE_KEY = 'nf:device-id'
 
@@ -31,15 +28,8 @@ export interface SyncSettings {
   token: string
 }
 
-export class HttpError extends Error {
-  status: number
-  code?: string
-  constructor(status: number, message: string, code?: string) {
-    super(message)
-    this.status = status
-    this.code = code
-  }
-}
+/** 老代码里用 HttpError 表示「带状态码的失败」，现在统一由云层抛，别名留着免得改一堆引用 */
+export { CloudError as HttpError }
 
 const safeSession = (): Storage | null => {
   try {
@@ -51,13 +41,12 @@ const safeSession = (): Storage | null => {
 
 let memToken = ''
 
+/** 只要本地还记着登录令牌，就算「已登录」；地址永远是固定的云端网关 */
 export function readSettings(): SyncSettings | null {
   try {
-    const baseUrl = (localStorage.getItem(URL_KEY) ?? '').trim().replace(/\/+$/, '')
-    // 先看「记住的」本地 token（关掉浏览器也在），再看老版本留在会话里的
     const token = localStorage.getItem(TOKEN_KEY) ?? safeSession()?.getItem(TOKEN_KEY) ?? memToken
-    if (!baseUrl || !token) return null
-    return { baseUrl, token }
+    if (!token) return null
+    return { baseUrl: CLOUD_BASE, token }
   } catch {
     return null
   }
@@ -66,8 +55,7 @@ export function readSettings(): SyncSettings | null {
 export function writeSettings(s: SyncSettings): void {
   memToken = s.token
   try {
-    localStorage.setItem(URL_KEY, s.baseUrl.trim().replace(/\/+$/, ''))
-    // 记住登录：token 落本地，下次打开直接是登录状态；服务端 30 天后过期会自动要求重登
+    // 记住登录：token 落本地，下次打开直接是登录状态
     localStorage.setItem(TOKEN_KEY, s.token)
     safeSession()?.removeItem(TOKEN_KEY)
   } catch {
@@ -78,7 +66,6 @@ export function writeSettings(s: SyncSettings): void {
 export function clearSettings(): void {
   memToken = ''
   try {
-    localStorage.removeItem(URL_KEY)
     localStorage.removeItem(TOKEN_KEY)
     safeSession()?.removeItem(TOKEN_KEY)
   } catch {
@@ -99,28 +86,6 @@ export function deviceId(): string {
   }
 }
 
-interface ApiInit {
-  method?: string
-  body?: unknown
-}
-
-async function api<T>(path: string, init: ApiInit, s: SyncSettings): Promise<T> {
-  const res = await fetch(s.baseUrl + path, {
-    method: init.method ?? 'GET',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${s.token}` },
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
-  })
-  const text = await res.text()
-  const data = text ? (JSON.parse(text) as { error?: string; code?: string }) : {}
-  if (res.status === 401) {
-    // token 过期或被服务端作废：清掉记住的登录，界面会回到「未登录」，用户重新输一次密码即可
-    clearSettings()
-    throw new HttpError(401, '登录已过期，请重新输入密码登录')
-  }
-  if (!res.ok) throw new HttpError(res.status, data.error ?? `服务端返回 ${res.status}`, data.code)
-  return data as T
-}
-
 async function metaOf(projectId: ID): Promise<SyncMetaRow> {
   const cur = await db.syncMeta.get(projectId)
   return cur ?? { projectId, lastRev: 0, lastPullAt: 0, lastPushAt: 0, deviceId: deviceId() }
@@ -133,22 +98,38 @@ async function patchMeta(projectId: ID, patch: Partial<SyncMetaRow>): Promise<vo
 
 const mustSettings = (): SyncSettings => {
   const s = readSettings()
-  if (!s) throw new HttpError(0, '还没登录同步账号')
+  if (!s) throw new CloudError(0, '还没登录同步账号')
   return s
+}
+
+/**
+ * 带登录态的调用。token 被云端判无效（28000/28P01）时，顺手把本机记住的登录清掉，
+ * 界面会回到「未登录」，用户重输一次密码就能接着用 —— 而不是一直撞 401。
+ */
+async function call<T>(fn: string, params: Record<string, unknown>, token?: string): Promise<T> {
+  try {
+    return await rpc<T>(fn, params, token)
+  } catch (e) {
+    if (e instanceof CloudError && e.status === 401) {
+      clearSettings()
+      throw new CloudError(401, '登录已过期，请重新输入密码登录')
+    }
+    throw e
+  }
 }
 
 /** 把本地项目登记到云端（占用它的 gid）；已在云上则直接返回 */
 export async function linkProject(projectId: ID): Promise<{ gid: string; created: boolean }> {
   const s = mustSettings()
   const p = await db.projects.get(projectId)
-  if (!p) throw new HttpError(0, '项目不在本机')
+  if (!p) throw new CloudError(0, '项目不在本机')
   const gid = p.gid ?? newGid()
   if (!p.gid) await db.projects.update(projectId, { gid })
   try {
-    await api('/projects', { method: 'POST', body: { title: p.title, gid } }, s)
+    await call<{ gid: string; title: string }>('nf_project_create', { p_title: p.title, p_gid: gid }, s.token)
     return { gid, created: true }
   } catch (e) {
-    if (e instanceof HttpError && e.status === 409) return { gid, created: false }
+    if (e instanceof CloudError && e.status === 409) return { gid, created: false }
     throw e
   }
 }
@@ -166,7 +147,7 @@ export interface MergeNote {
 
 export interface PushResult {
   pushed: number
-  /** 服务端按分区裁决、把本地值顶掉的块数 */
+  /** 云端按分区裁决、把本地值顶掉的块数 */
   merged: number
   /** 到底是哪几块，给界面说人话用 */
   merges: MergeNote[]
@@ -178,7 +159,7 @@ export interface PushResult {
 export async function pushProject(projectId: ID): Promise<PushResult> {
   const s = mustSettings()
   const p = await db.projects.get(projectId)
-  if (!p?.gid) throw new HttpError(0, '项目还没登记到云端')
+  if (!p?.gid) throw new CloudError(0, '项目还没登记到云端')
 
   await flushOutbox()
   const queued = (await db.outbox.where('projectId').equals(projectId).limit(OP_BATCH).toArray()) as OutboxRow[]
@@ -200,11 +181,12 @@ export async function pushProject(projectId: ID): Promise<PushResult> {
     ops.push({ opId: opIdOf(q), tbl: q.tbl, gid: q.gid, op: 'upsert', payload: { ...rest, __updatedAt: row.updatedAt } })
   }
 
-  const res = await api<{ rev: number; applied: string[]; merges?: Array<{ opId: string; sections: string[] }>; blocked?: Array<{ opId: string; at: number }> }>(
-    '/sync/push',
-    { method: 'POST', body: { projectGid: p.gid, ops } },
-    s,
-  )
+  const res = await call<{
+    rev: number
+    applied: string[]
+    merges?: Array<{ opId: string; sections: string[] }>
+    blocked?: Array<{ opId: string; at: number }>
+  }>('nf_push', { p_gid: p.gid, p_ops: ops }, s.token)
   await ackOutbox(queued.map((q) => ({ tbl: q.tbl, gid: q.gid })))
   await patchMeta(projectId, { lastPushAt: Date.now() })
   const byOp = new Map(ops.map((o) => [o.opId, o]))
@@ -225,15 +207,16 @@ export interface PullResult {
   truncated: boolean
 }
 
+/** 云端回来的行：deleted 是布尔（函数里算好的），兼容老接口的 deleted_at 字段 */
 export interface RawRow {
   tbl: string
   gid: string
   payload: Record<string, unknown>
   rev: number
-  deleted_at: string | null
+  deleted?: boolean
+  deleted_at?: string | null
 }
 
-/** 把一批远端行落到本地：id 按 gid 找回，写入期间暂停记账（否则会自己喂自己） */
 export interface TombRow {
   tbl: string
   gid: string
@@ -273,7 +256,7 @@ async function applyRows(rows: RawRow[]): Promise<{ applied: number; removed: nu
       if (!(GID_TABLES as readonly string[]).includes(r.tbl)) continue
       const table = db.table(r.tbl as GidTable)
       const local = (await table.where('gid').equals(r.gid).first()) as { id?: number } | undefined
-      if (r.deleted_at) {
+      if (r.deleted === true || r.deleted_at) {
         if (local?.id != null) {
           await table.delete(local.id)
           removed += 1
@@ -293,35 +276,34 @@ async function applyRows(rows: RawRow[]): Promise<{ applied: number; removed: nu
   return { applied, removed }
 }
 
-/** 一页 500 行；页数上限防服务端 hasMore 永远为真的死循环（20000 行，够一本超长篇全量） */
+/** 一页 500 行；页数上限防 hasMore 永远为真的死循环（20000 行，够一本超长篇全量） */
 const PULL_PAGE = 500
 const PULL_MAX_PAGES = 40
 
 export async function pullProject(projectId: ID): Promise<PullResult> {
   const s = mustSettings()
   const p = await db.projects.get(projectId)
-  if (!p?.gid) throw new HttpError(0, '项目还没登记到云端')
+  if (!p?.gid) throw new CloudError(0, '项目还没登记到云端')
   const meta = await metaOf(projectId)
 
-  // 大书一次拉不完：按行自身的 rev 往前推游标，直到服务端说没有更多
   let since = meta.lastRev
   let applied = 0
   let removed = 0
   let pages = 0
   let more = true
   while (more && pages < PULL_MAX_PAGES) {
-    const res = await api<{ rev: number; rows: RawRow[]; hasMore?: boolean; tombs?: TombRow[] }>(
-      `/sync/pull?projectGid=${encodeURIComponent(p.gid)}&since=${since}&limit=${PULL_PAGE}`,
-      {},
-      s,
+    const res = await call<{ rev: number; rows: RawRow[]; hasMore?: boolean; tombs?: TombRow[] }>(
+      'nf_pull',
+      { p_gid: p.gid, p_since: since, p_lim: PULL_PAGE },
+      s.token,
     )
     removed += await applyTombs(res.tombs)
-    const r = await applyRows(res.rows)
+    const r = await applyRows(res.rows ?? [])
     applied += r.applied
     removed += r.removed
     pages += 1
     // 游标只认「实际应用到的最后一行」，不能直接跳到项目 rev，否则中间那些页就被跳过了
-    if (res.rows.length) since = Math.max(since, Number(res.rows[res.rows.length - 1].rev) || since)
+    if (res.rows?.length) since = Math.max(since, Number(res.rows[res.rows.length - 1].rev) || since)
     more = res.hasMore === true && res.rows.length > 0
   }
 
@@ -336,7 +318,7 @@ export async function syncProject(projectId: ID): Promise<{ push: PushResult; pu
   return { push, pull }
 }
 
-/* ---------------- 账号：用户名 + 密码 ---------------- */
+/* ---------------- 账号：用户名 + 密码（不碰邮箱） ---------------- */
 
 const USER_KEY = 'nf:sync-user'
 
@@ -349,43 +331,57 @@ export function lastUsername(): string {
   }
 }
 
-async function authPost(
-  baseUrl: string,
-  path: '/auth/register' | '/auth/signin',
+async function authCall(
+  fn: 'nf_register' | 'nf_signin',
   username: string,
   password: string,
 ): Promise<{ username: string } & SyncSettings> {
-  const base = baseUrl.trim().replace(/\/+$/, '')
-  if (!base) throw new HttpError(0, '先填服务器地址')
-  const res = await fetch(base + path, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ username: username.trim(), password }),
-  })
-  const data = (await res.json().catch(() => ({}))) as {
-    token?: string
-    user?: { username?: string }
-    error?: string
-  }
-  if (!res.ok || !data.token) throw new HttpError(res.status, data.error ?? '登录失败')
-  const s = { baseUrl: base, token: data.token }
-  writeSettings(s)
-  const name = data.user?.username ?? username.trim()
+  const name = username.trim()
+  if (name.length < 2) throw new CloudError(400, '用户名至少 2 个字')
+  if (password.length < 6) throw new CloudError(400, '密码至少 6 位')
+  // 先在本机把密码派生成哈希，明文密码永远不离开这台电脑
+  const p_hash = await hashPassword(name, password)
+  let r: { token: string; user: { id: string; username: string } }
   try {
-    localStorage.setItem(USER_KEY, name)
+    r = await rpc<{ token: string; user: { id: string; username: string } }>(fn, { p_username: name, p_hash })
+  } catch (e) {
+    // 注册时撞名 / 登录时密码不对，云端都是 409 或 401，这里翻成作者看得懂的话
+    if (e instanceof CloudError && (e.status === 401 || e.status === 409)) {
+      const taken = fn === 'nf_register'
+      throw new CloudError(e.status, taken ? '这个用户名已经被人用了，换一个' : '用户名或密码不对')
+    }
+    throw e
+  }
+  if (!r?.token) throw new CloudError(500, '云端没有返回登录令牌')
+  const s = { baseUrl: CLOUD_BASE, token: r.token }
+  writeSettings(s)
+  const who = r.user?.username ?? name
+  try {
+    localStorage.setItem(USER_KEY, who)
   } catch {
     /* 存不住就下次手打 */
   }
-  return { ...s, username: name }
+  return { ...s, username: who }
 }
 
 /** 注册：成功即登录，不用再登一次 */
-export const register = (baseUrl: string, username: string, password: string) =>
-  authPost(baseUrl, '/auth/register', username, password)
+export const register = (username: string, password: string) => authCall('nf_register', username, password)
 
 /** 登录：用的是注册时的用户名和密码 */
-export const signin = (baseUrl: string, username: string, password: string) =>
-  authPost(baseUrl, '/auth/signin', username, password)
+export const signin = (username: string, password: string) => authCall('nf_signin', username, password)
+
+/** 退出：顺手把云端那条令牌删掉，别让它一直有效 */
+export async function signout(): Promise<void> {
+  const s = readSettings()
+  if (s) {
+    try {
+      await call('nf_signout', {}, s.token)
+    } catch {
+      /* 删不掉也无所谓，本地清掉就登不回来了 */
+    }
+  }
+  clearSettings()
+}
 
 /* ---------------- 协作：邀请 / 加入 ---------------- */
 
@@ -395,10 +391,11 @@ export interface InviteInfo {
   expiresInDays: number
 }
 
-/** 生成一次性邀请码（只有所有者能生成；不是所有者时服务端回 403） */
+/** 生成一次性邀请码（只有所有者能生成；不是所有者时云端回 403） */
 export async function createInvite(projectGid: string, role: 'editor' | 'reader'): Promise<InviteInfo> {
   const s = mustSettings()
-  return api<InviteInfo>(`/projects/${encodeURIComponent(projectGid)}/invite`, { method: 'POST', body: { role } }, s)
+  const r = await call<{ code: string; role: string }>('nf_invite', { p_gid: projectGid, p_role: role }, s.token)
+  return { code: r.code, role: r.role, expiresInDays: 7 }
 }
 
 /** 加入者的本地库里还没有这本书：先用云端那份 payload 建一行，再拉全量 */
@@ -430,13 +427,12 @@ export interface JoinResult {
  */
 async function adopt(gid: string): Promise<{ projectId: ID; created: boolean; applied: number; title: string }> {
   const s = mustSettings()
-  const res = await api<{ rev: number; rows: RawRow[] }>(
-    `/sync/pull?projectGid=${encodeURIComponent(gid)}&since=0&limit=500`,
-    {},
-    s,
+  const res = await call<{ rev: number; rows: RawRow[] }>(
+    'nf_pull',
+    { p_gid: gid, p_since: 0, p_lim: 500 },
+    s.token,
   )
-  // 按 gid 认书，不靠「第一行」：pull 的返回里可能有别的项目（服务端已按项目过滤，这里再守一道）
-  const projectRow = res.rows.find((x) => x.tbl === 'projects' && x.gid === gid && !x.deleted_at)
+  const projectRow = (res.rows ?? []).find((x) => x.tbl === 'projects' && x.gid === gid && x.deleted !== true && !x.deleted_at)
   const payload = { ...(projectRow?.payload ?? {}) }
   delete payload.__updatedAt
   delete payload.__at
@@ -468,13 +464,9 @@ async function adopt(gid: string): Promise<{ projectId: ID; created: boolean; ap
 
 export async function acceptInvite(code: string): Promise<JoinResult> {
   const s = mustSettings()
-  const r = await api<{ projectGid: string; role: string }>(
-    '/projects/join',
-    { method: 'POST', body: { code: code.trim().toUpperCase() } },
-    s,
-  )
-  const a = await adopt(r.projectGid)
-  return { projectId: a.projectId, title: a.title, role: r.role, applied: a.applied, created: a.created }
+  const r = await call<{ gid: string; title: string; role: string }>('nf_join', { p_code: code.trim().toUpperCase() }, s.token)
+  const a = await adopt(r.gid)
+  return { projectId: a.projectId, title: r.title || a.title, role: r.role, applied: a.applied, created: a.created }
 }
 
 export interface RemoteProject {
@@ -487,7 +479,7 @@ export interface RemoteProject {
 /** 我这个账号在云端有哪些书 */
 export async function listRemoteProjects(): Promise<RemoteProject[]> {
   const s = mustSettings()
-  const r = await api<{ projects: RemoteProject[] }>('/projects', {}, s)
+  const r = await call<{ projects: RemoteProject[] }>('nf_projects', {}, s.token)
   return r.projects ?? []
 }
 
@@ -521,14 +513,4 @@ export async function restoreAll(): Promise<RestoreResult> {
   }
   return { total: list.length, created, applied }
 }
-
-
-
-
-
-
-
-
-
-
 

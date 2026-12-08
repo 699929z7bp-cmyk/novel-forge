@@ -1,0 +1,97 @@
+/**
+ * 云开发直连层：浏览器直接打腾讯云开发的网关，调到 public schema 里的 nf_* 函数。
+ *
+ * 关键点：这里没有任何服务端进程。数据库、鉴权、幂等、合并都在云上的 PostgreSQL 里，
+ * 所以「不用哪台电脑开着」也能同步 —— 和墨稿用的是同一类做法。
+ *
+ * 鉴权分两层：
+ *  ① Authorization: Bearer <CloudBase 的匿名公钥> —— 只能进网关，只能调被 grant 过的函数，读不到任何表
+ *  ② x-client-info: <本应用自己的登录令牌> —— 函数里用它认出「你是谁」，一切读写都按这个身份走
+ */
+export const CLOUD_BASE = 'https://yawning-salamander-d4ca250310e92.api.tcloudbasegateway.com'
+
+/** CloudBase 的 Publishable Key：设计上就允许放在前端，只放行被显式授权的公开资源 */
+export const CLOUD_KEY = 'eyJhbGciOiJSUzI1NiIsImtpZCI6IjllMWE5Mjg2LWY2NzktNGVhZC1hNTQ0LTQ3ZTM4MDRiMDI3NiJ9.eyJpc3MiOiJodHRwczovL3lhd25pbmctc2FsYW1hbmRlci1kNGNhMjUwMzEwZTkyLmFwLXNoYW5naGFpLnRjYi1hcGkudGVuY2VudGNsb3VkYXBpLmNvbSIsInN1YiI6ImFub24iLCJhdWQiOiJ5YXduaW5nLXNhbGFtYW5kZXItZDRjYTI1MDMxMGU5MiIsImV4cCI6NDA5NzQ2MjMxMiwiaWF0IjoxNzkzNzc5MTEyLCJub25jZSI6Ijh2Tk1qTVJVUmxLY29ST3pQLWpHZkEiLCJhdF9oYXNoIjoiOHZOTWpNUlVSbEtjb1JPelAtakdmQSIsIm5hbWUiOiJBbm9ueW1vdXMiLCJzY29wZSI6ImFub255bW91cyIsInByb2plY3RfaWQiOiJ5YXduaW5nLXNhbGFtYW5kZXItZDRjYTI1MDMxMGU5MiIsIm1ldGEiOnsicGxhdGZvcm0iOiJQdWJsaXNoYWJsZUtleSJ9LCJyb2xlIjoiYW5vbiIsImlzX2Fub255bW91cyI6dHJ1ZSwiYXBwX21ldGFkYXRhIjp7InByb3ZpZGVyIjoiYW5vbnltb3VzIiwicHJvdmlkZXJzIjpbImFub255bW91cyJdfSwidXNlcl9tZXRhZGF0YSI6eyJuYW1lIjoiQW5vbnltb3VzIn0sInVzZXJfdHlwZSI6IiIsImNsaWVudF90eXBlIjoiY2xpZW50X3VzZXIiLCJpc19zeXN0ZW1fYWRtaW4iOmZhbHNlfQ.OzPJGICp9EQTdEzR-8Hk2U78FNnqY1Gub5DXlQxlLiLX3nh_d_LZDr-N7rz55YgWr44zNR180u0A3Ambo-BaHqRy8ClIV8NkDcLZwDxbQMF-lrf0QuCk1m-CsLPUJEINYYvNPKHFZQXw0AK6rI4FNrFv96kRrRwGDNE5a8T2wX7jKWI81y8cYk7RE7Iv3OFVCccjFbeL7zSpdZZuo7Kk1GGW-Dc1hK5vrzqlgKNiu_AHcxp3Ay5eHlaSuipO5WAkeWCbAW30LxtSDuzsAdftbUhcBsFuqqOD36rPiFDgffPVeHAU5q9Qf6Ehq0P5CsW23Ln8V9CgQGI9cGpu0h92qA'
+
+export class CloudError extends Error {
+  status: number
+  code?: string
+  constructor(status: number, message: string, code?: string) {
+    super(message)
+    this.status = status
+    this.code = code
+  }
+}
+
+/** 把数据库抛出来的错误码翻成界面认得的 HTTP 语义 */
+function httpOfPg(code: string | undefined): number {
+  const c = (code ?? '').replace(/^DATABASE_/, '')
+  if (c === '28000' || c === '28P01') return 401
+  if (c === '42501') return 403
+  if (c === '23505' || c === '40001') return 409
+  if (c === '22023') return 400
+  return 0
+}
+
+interface CloudErrBody {
+  code?: string
+  message?: string
+}
+
+/**
+ * 调一个 RPC 函数。PostgREST 风格：参数按函数签名里的名字传，返回就是函数返回的那坨 jsonb。
+ * 不用登录的函数（注册、登录）不给 token；其余都要。
+ */
+export async function rpc<T>(fn: string, params: Record<string, unknown>, token?: string): Promise<T> {
+  const headers: Record<string, string> = {
+    'content-type': 'application/json',
+    authorization: `Bearer ${CLOUD_KEY}`,
+  }
+  // 令牌走 x-client-info：既能过 CloudBase 网关的跨域预检（x-nf-token 不在白名单里），
+  // 又能原样落到 PG 的 request.headers 里，函数里靠它认人
+  if (token) headers['x-client-info'] = token
+  const res = await fetch(`${CLOUD_BASE}/v1/rdb/rest/rpc/${fn}`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(params),
+  })
+  const text = await res.text()
+  if (!res.ok) {
+    let body: CloudErrBody = {}
+    try {
+      body = JSON.parse(text) as CloudErrBody
+    } catch {
+      body = {}
+    }
+    throw new CloudError(httpOfPg(body.code) || res.status, body.message ?? `云端返回 ${res.status}`, body.code)
+  }
+  return (text ? JSON.parse(text) : {}) as T
+}
+
+/** 浏览器里能不能算密码哈希（WebCrypto 只在 https / localhost 下可用） */
+export function canHash(): boolean {
+  return typeof crypto !== 'undefined' && !!crypto.subtle
+}
+
+/**
+ * 密码派生。因为哈希要在浏览器里算（服务端只有数据库函数，拿明文没意义也不安全），
+ * 同一账号在任何电脑上都必须算出同一个值，所以盐取用户名本身（已小写）。
+ * 迭代 15 万次 PBKDF2-SHA256，结果 64 位 base64，拼成 pbkdf2$轮数$值 存库。
+ */
+export async function hashPassword(username: string, password: string): Promise<string> {
+  if (!canHash()) throw new CloudError(0, '当前不是 https 打开，浏览器不给算密码，请用 https 地址访问')
+  const enc = new TextEncoder()
+  const salt = `nf:v1:${username.trim().toLowerCase()}`
+  const key = await crypto.subtle.importKey('raw', enc.encode(password.normalize('NFKC')), 'PBKDF2', false, ['deriveBits'])
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt: enc.encode(salt), iterations: 150000, hash: 'SHA-256' },
+    key,
+    256,
+  )
+  let bin = ''
+  const bytes = new Uint8Array(bits)
+  for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i])
+  return `pbkdf2$150000$${btoa(bin)}`
+}
+
+

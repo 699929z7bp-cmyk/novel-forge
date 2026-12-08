@@ -23,27 +23,37 @@ const JOIN_GID = '11111111-2222-3333-4444-555555555555'
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
+/** 云端网关的 RPC 前缀：适配器现在只打这一种地址 */
+const RPC = '/v1/rdb/rest/rpc/'
+
+/** 内存版「云端」：模拟 public schema 里的那批 nf_* 函数（rev 递增、按 gid 存 payload、墓碑、幂等） */
 globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
   const url = new URL(String(input))
   const path = url.pathname
   const body = init?.body ? JSON.parse(String(init.body)) : {}
   server.calls.push(`${init?.method ?? 'GET'} ${path}`)
+  const fn = path.startsWith(RPC) ? path.slice(RPC.length) : ''
 
-  if (path === '/projects' && init?.method === 'POST') {
-    if (server.projects.has(body.gid)) return json({ error: '这个项目已经在线上了', code: 'taken' }, 409)
-    server.projects.set(body.gid, body.title)
-    return json({ gid: body.gid, title: body.title, rev: 0 })
+  if (fn === 'nf_register' || fn === 'nf_signin') {
+    if (!body.p_username || !body.p_hash) return json({ code: 'DATABASE_22023', message: 'bad username' }, 403)
+    return json({ token: 'tok-1', user: { id: 'u-1', username: body.p_username } })
   }
-  if (path === '/sync/push') {
+  if (fn === 'nf_signout') return json({ ok: true })
+  if (fn === 'nf_project_create') {
+    if (server.projects.has(body.p_gid)) return json({ code: 'DATABASE_23505', message: 'taken' }, 409)
+    server.projects.set(body.p_gid, body.p_title)
+    return json({ gid: body.p_gid, title: body.p_title })
+  }
+  if (fn === 'nf_push') {
     let last = server.rev
     const blocked: Array<{ opId: string; at: number }> = []
-    for (const op of body.ops) {
+    for (const op of body.p_ops ?? []) {
       const key = `${op.tbl}\u0000${op.gid}`
       if (server.applied.has(op.opId)) continue
       if (op.op === 'delete') {
         const at = Number((op.payload as { __updatedAt?: number } | undefined)?.__updatedAt ?? Date.now())
         const prevTomb = server.tombs.get(key)
-        server.tombs.set(key, { at: Math.max(at, prevTomb?.at ?? 0), projectGid: body.projectGid })
+        server.tombs.set(key, { at: Math.max(at, prevTomb?.at ?? 0), projectGid: body.p_gid })
       } else {
         const tomb = server.tombs.get(key)
         const at = Number((op.payload as { __updatedAt?: number } | undefined)?.__updatedAt ?? 0)
@@ -56,51 +66,48 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
       server.applied.add(op.opId)
       server.rev += 1
       last = server.rev
-      const prev = server.rows.get(key)
       server.rows.set(key, {
         tbl: op.tbl,
         gid: op.gid,
-        projectGid: body.projectGid,
+        projectGid: body.p_gid,
         payload: op.op === 'delete' ? {} : { ...(op.payload ?? {}) },
         rev: server.rev,
         deleted_at: op.op === 'delete' ? new Date().toISOString() : null,
       })
-      void prev
     }
-    return json({ rev: last, applied: body.ops.map((o: { opId: string }) => o.opId), merges: [], blocked })
+    return json({
+      rev: last,
+      applied: (body.p_ops ?? []).map((o: { opId: string }) => o.opId),
+      merges: [],
+      blocked,
+    })
   }
-  if ((path === '/auth/register' || path === '/auth/signin') && init?.method === 'POST') {
-    if (!body.username || !body.password) return json({ error: '要填用户名和密码' }, 400)
-    return json({ token: 'tok-1', user: { id: 'u-1', username: body.username } }, path.endsWith('register') ? 201 : 200)
-  }
-  if (path === '/projects' && (init?.method ?? 'GET') === 'GET') {
+  if (fn === 'nf_projects') {
     const projects = [...server.projects.entries()].map(([gid, title]) => ({ gid, title, rev: server.rev, role: 'owner' }))
     return json({ projects })
   }
-  if (path === '/projects/join') {
-    if (body.code !== 'JOINME') return json({ error: '邀请码不存在' }, 400)
-    return json({ projectGid: JOIN_GID, role: 'editor' })
+  if (fn === 'nf_invite') return json({ code: 'ABCD1234', role: body.p_role })
+  if (fn === 'nf_join') {
+    if (String(body.p_code ?? '').toUpperCase() !== 'JOINME') return json({ code: 'DATABASE_22023', message: '邀请码无效或已过期' }, 403)
+    return json({ gid: JOIN_GID, title: '别人的书', role: 'editor' })
   }
-  if (/^\/projects\/[^/]+\/invite$/.test(path)) {
-    return json({ code: 'ABCD1234', role: body.role, expiresInDays: 7 })
-  }
-  if (path === '/sync/pull') {
-    const since = Number(url.searchParams.get('since') ?? 0)
-    const want = url.searchParams.get('projectGid') ?? ''
+  if (fn === 'nf_pull') {
+    const since = Number(body.p_since ?? 0)
+    const want = String(body.p_gid ?? '')
     const all = [...server.rows.values()]
-      // 真实服务端按项目过滤；这里对「带 projectGid 的行」照做，手工塞的行不带就照旧全给
+      // 真实函数按项目过滤；这里对「带 projectGid 的行」照做，手工塞的行不带就照旧全给
       .filter((r) => !r.projectGid || r.projectGid === want)
       .filter((r) => r.rev > since)
       .sort((a, b) => a.rev - b.rev)
-    // 也照真实服务端那样截断 + 给 hasMore，分页逻辑才有得测
-    const limit = Math.min(Number(url.searchParams.get('limit') ?? 500), 1000)
-    const rows = all.slice(0, limit)
-        const tombs = [...server.tombs.entries()]
+    // 也照真实函数那样截断 + 给 hasMore，分页逻辑才有得测
+    const limit = Math.min(Number(body.p_lim ?? 500), 1000)
+    const rows = all.slice(0, limit).map((r) => ({ ...r, deleted: !!r.deleted_at }))
+    const tombs = [...server.tombs.entries()]
       .filter(([, v]) => !v.projectGid || v.projectGid === want)
       .map(([k, v]) => ({ tbl: k.split('\u0000')[0], gid: k.split('\u0000')[1], at: v.at }))
     return json({ rev: server.rev, rows, hasMore: all.length > rows.length, tombs })
   }
-  return json({ error: 'not found' }, 404)
+  return json({ code: 'NOT_FOUND', message: 'not found' }, 404)
 }) as typeof fetch
 
 // node 里没有 sessionStorage，sync 的 token 走内存兜底，这里补一个最简实现
@@ -211,7 +218,7 @@ test('生成邀请码：走 /projects/:gid/invite，回显 7 天有效', async (
   const r = await createInvite(p.gid!, 'editor')
   assert.equal(r.code, 'ABCD1234')
   assert.equal(r.expiresInDays, 7)
-  assert.ok(server.calls.some((c) => c === `POST /projects/${p.gid}/invite`))
+  assert.ok(server.calls.some((c) => c === `POST ${RPC}nf_invite`))
 })
 
 test('用邀请码加入：把别人的书拉成本地一本，不覆盖现有项目，也不入队', async () => {
@@ -252,13 +259,13 @@ test('用邀请码加入：把别人的书拉成本地一本，不覆盖现有�
 
 test('注册/登录：路径对、token 落地、用户名记住', async () => {
   clearSettings()
-  const r = await register('http://sync.test', 'penname', 'pw-123456')
+  const r = await register('penname', 'pw-123456')
   assert.equal(r.username, 'penname')
   assert.equal(readSettings()?.token, 'tok-1')
-  assert.ok(server.calls.includes('POST /auth/register'), '注册要走 /auth/register')
-  const r2 = await signin('http://sync.test', 'penname', 'pw-123456')
+  assert.ok(server.calls.includes(`POST ${RPC}nf_register`), '注册要走 nf_register')
+  const r2 = await signin('penname', 'pw-123456')
   assert.equal(r2.username, 'penname')
-  assert.ok(server.calls.includes('POST /auth/signin'), '登录要走 /auth/signin')
+  assert.ok(server.calls.includes(`POST ${RPC}nf_signin`), '登录要走 nf_signin')
 })
 
 test('登录后把账号里的书全搬回本机：云端多的那本要落地', async () => {
@@ -393,4 +400,6 @@ test('墓碑：离线旧稿推上去被挡住，不写进云端', async () => {
   assert.equal(server.rows.has(`chapters\u0000${ch.gid}`), false, '被挡的旧稿不许落云端')
   assert.equal(await db.outbox.where('projectId').equals(projectId).count(), 0, '挡回来也算处理过，别一直堵队列')
 })
+
+
 
