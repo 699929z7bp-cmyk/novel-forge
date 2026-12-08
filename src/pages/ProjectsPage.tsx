@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import { projectsByRecent } from '../db/queries'
 import { seedDemo } from '../db/seed'
-import { exportBackup } from '../lib/backup'
+
 import { useApp } from '../store/app'
 import { Badge, Btn, Field, Input, PageHeader, Select } from '../components/ui'
 import { wordsByProject } from '../lib/stats'
@@ -68,14 +68,13 @@ export function ProjectsPage() {
   const [confirmId, setConfirmId] = useState<number | null>(null)
   const currentProjectId = useApp((s) => s.currentProjectId)
   const setCurrentProject = useApp((s) => s.setCurrentProject)
-  const lastExportAt = useApp((s) => s.lastExportAt)
-  const setLastExport = useApp((s) => s.setLastExport)
+
   const [creating, setCreating] = useState(false)
   const [title, setTitle] = useState('')
   const [targetWords, setTargetWords] = useState(600000)
   const [dailyWords, setDailyWords] = useState(6000)
   const [busy, setBusy] = useState(false)
-  const [exporting, setExporting] = useState(false)
+
   const [q, setQ] = useState('')
   const [sort, setSort] = useState<SortKey>('updated')
   const [editId, setEditId] = useState<number | null>(null)
@@ -226,21 +225,6 @@ export function ProjectsPage() {
     }
   }
 
-  const backupAge = useMemo(() => {
-    if (!lastExportAt) return null
-    return Math.floor((Date.now() - lastExportAt) / 86400000)
-  }, [lastExportAt])
-
-  const doExport = async () => {
-    setExporting(true)
-    try {
-      await exportBackup()
-      setLastExport(Date.now())
-      toast('备份已导出')
-    } finally {
-      setExporting(false)
-    }
-  }
 
   const openEdit = (p: Project) => {
     setEditId(p.id!)
@@ -272,11 +256,6 @@ export function ProjectsPage() {
         desc="一个项目 = 一本书。所有设定、大纲、细纲、正文都挂在项目下，互不串味。"
         actions={
           <>
-            {!hasProjects && (
-              <Btn variant="ghost" onClick={() => window.dispatchEvent(new Event('nf:import'))}>
-                导入备份
-              </Btn>
-            )}
             <Btn onClick={seed} disabled={busy}>
               {busy ? '载入中…' : '载入示例数据'}
             </Btn>
@@ -298,25 +277,10 @@ export function ProjectsPage() {
           <div className="text-xs text-ink-soft">
             <span className="text-base font-semibold text-ink tabular-nums">{totalDone}</span> 章定稿
           </div>
-          <div className="text-xs text-ink-soft">
-            上次导出 <span className="text-ink">{backupAge === null ? '还没导出过' : backupAge === 0 ? '今天' : `${backupAge} 天前`}</span>
-          </div>
+
         </div>
       )}
 
-      {!!projects?.length && (backupAge === null || backupAge >= 7) && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3">
-          <div className="text-[11px] leading-relaxed text-amber-900">
-            <span className="font-semibold">
-              {backupAge === null ? '还没导出过备份。' : backupAge === 0 ? '上次导出是今天。' : `上次导出是 ${backupAge} 天前。`}
-            </span>{' '}
-            清浏览器数据、换电脑、无痕窗口都会让这里的内容消失，导出成 JSON 才搬得走。
-          </div>
-          <Btn variant="outline" onClick={doExport} disabled={exporting} className="shrink-0 bg-surface">
-            {exporting ? '导出中…' : '现在导出'}
-          </Btn>
-        </div>
-      )}
 
       {creating && (
         <div className="rounded-xl border border-line bg-surface p-5">
@@ -379,21 +343,19 @@ export function ProjectsPage() {
           <ol className="mt-3 space-y-2 text-xs leading-relaxed text-ink-soft">
             <li>1. 点右上角「+ 新建项目」，书名先随便写，后面在 ① 选题再定。</li>
             <li>2. 不确定每一步该填什么，就点「载入示例数据」看一遍完整的一本书，看完直接删掉。</li>
-            <li>3. 以前导出过 JSON？点「导入备份」，读完会先算清有多少本多少字，确认了才写入。</li>
+            <li>3. 建好就自动存到云端，换一台电脑用同一个账号登录，书还在。</li>
           </ol>
           <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
             <Btn variant="primary" onClick={() => setCreating(true)}>
               + 新建第一本
             </Btn>
-            <Btn variant="outline" onClick={() => window.dispatchEvent(new Event('nf:import'))}>
-              导入备份
-            </Btn>
+
             <Btn variant="ghost" onClick={seed} disabled={busy}>
               载入示例数据
             </Btn>
           </div>
           <p className="mt-3 text-[11px] leading-relaxed text-ink-soft/85">
-            数据只存在这台浏览器里，不会上传到任何服务器，所以也只有在这里能看到。
+            书存在你的云端账号里：建好书就自动上传，换电脑登录同一个账号就能接着写。
           </p>
         </div>
       ) : (

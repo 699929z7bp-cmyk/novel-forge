@@ -8,7 +8,7 @@ import { useApp } from '../store/app'
 import {
   acceptInvite,
   createInvite,
-  linkProject,
+
   pullProject,
   pushProject,
   restoreAll,
@@ -53,7 +53,7 @@ const SECTION_CN: Record<string, string> = {
 }
 const cnSection = (k: string) => SECTION_CN[k] ?? k
 
-type Busy = '' | 'link' | 'sync' | 'invite' | 'join'
+type Busy = '' | 'sync' | 'invite' | 'join'
 
 /**
  * 同步面板：只干同步这件事 —— 选书、登记、推拉、邀请码。
@@ -89,12 +89,6 @@ export function SyncPanel({ signed }: { signed: boolean }) {
     }
   }
 
-  const link = () =>
-    run('link', async () => {
-      if (target == null) return
-      const r = await linkProject(target)
-      setMsg({ tone: 'ok', text: r.created ? '已登记到云端，这本书的 gid 占住了' : '这本书已经在云上，直接同步即可' })
-    })
 
   const sync = () =>
     run('sync', async () => {
@@ -128,7 +122,7 @@ export function SyncPanel({ signed }: { signed: boolean }) {
         tone: 'ok',
         text: p.pushed
           ? `推了 ${p.pushed} 条${p.blocked ? `，其中 ${p.blocked} 条旧稿作废（云端已删）` : ''}`
-          : '本机没有待推的改动',
+          : '没有待推的改动',
       })
     })
 
@@ -140,7 +134,7 @@ export function SyncPanel({ signed }: { signed: boolean }) {
         text:
           r.total === 0
             ? '这个账号云端还没有书'
-            : `账号里共 ${r.total} 本，这次新落到本机 ${r.created} 本、应用 ${r.applied} 条数据`,
+            : `账号里共 ${r.total} 本，这次新载入 ${r.created} 本、应用 ${r.applied} 条数据`,
       })
     })
 
@@ -191,23 +185,23 @@ export function SyncPanel({ signed }: { signed: boolean }) {
 
       {signed && (projects ?? []).length === 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/30 bg-brand/5 px-4 py-3 text-[12px] text-ink">
-          <span>这台电脑上还没有书。这个账号云端的书可以一次搬过来，搬完就能接着写。</span>
+          <span>项目库里还没有书。这个账号云端的书可以一次载入，载完就能接着写。</span>
           <Btn variant="primary" onClick={pullMine} disabled={busy !== ''}>
-            {busy === 'sync' ? '搬回来…' : '把账号里的书搬回本机'}
+            {busy === 'sync' ? '载入中…' : '从云端载入'}
           </Btn>
         </div>
       )}
 
       <Section
         title="同步这本书"
-        desc="先登记（把这本书的 gid 占住），之后每次点同步就是「推自己的改动 + 拉别人的改动」。"
+        desc="平时不用管：建好书会自动上传，改完一两秒就自动存到云端。这里只在你怀疑没对上时手动催一次。"
         actions={
           <Btn variant="ghost" onClick={pullMine} disabled={!signed || busy !== ''}>
-            {busy === 'sync' ? '拉取中…' : '拉回账号里全部的书'}
+            {busy === 'sync' ? '拉取中…' : '载入账号里全部的书'}
           </Btn>
         }
       >
-        <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto_auto]">
+        <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
           <Field label="项目">
             <Select
               value={target ?? ''}
@@ -226,21 +220,16 @@ export function SyncPanel({ signed }: { signed: boolean }) {
             </Select>
           </Field>
           <div className="flex items-end">
-            <Btn variant="outline" onClick={link} disabled={!signed || target == null || busy !== ''}>
-              {busy === 'link' ? '登记中…' : '登记到云端'}
-            </Btn>
-          </div>
-          <div className="flex items-end">
             <Btn variant="primary" onClick={sync} disabled={!signed || target == null || busy !== ''}>
-              {busy === 'sync' ? '同步中…' : '立即同步'}
+              {busy === 'sync' ? '同步中…' : '立刻对齐'}
             </Btn>
           </div>
           <div className="flex items-end gap-2">
             <Btn variant="ghost" onClick={pushNow} disabled={!signed || target == null || busy !== ''}>
-              只推
+              只上传
             </Btn>
             <Btn variant="ghost" onClick={pullOnly} disabled={!signed || target == null || busy !== ''}>
-              只拉
+              只下载
             </Btn>
           </div>
         </div>
@@ -281,7 +270,7 @@ export function SyncPanel({ signed }: { signed: boolean }) {
               </Btn>
             </div>
             <div className="mt-2 text-[11px] leading-relaxed text-ink-soft">
-              加入后这本书会出现在项目库里，本地是新建的一本，不会覆盖你现有任何一本。
+              加入后这本书会出现在项目库里，是单独建的一本，不会覆盖你现有的书。
             </div>
           </div>
         </div>
@@ -319,7 +308,7 @@ export function SyncPanel({ signed }: { signed: boolean }) {
                 ))}
                 {result.push.merges.length > 8 && <li>…还有 {result.push.merges.length - 8} 处</li>}
               </ul>
-              <div className="mt-1 text-ink-soft">本机这一版没有丢，回收站与快照里还能找回。</div>
+              <div className="mt-1 text-ink-soft">你这一版没丢，回收站与快照里还能找回。</div>
             </div>
           )}
         </Section>

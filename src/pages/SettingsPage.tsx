@@ -43,7 +43,7 @@ export function SettingsPage() {
       await signout()
       setSigned(false)
       setWho('')
-      toast('已退出，本机数据仍然在', 'ok')
+      toast('已退出登录；账号里的书都在云端', 'ok')
       navigate('/login')
     } finally {
       setBusy(false)
@@ -76,7 +76,7 @@ export function SettingsPage() {
 
       {tab === 'account' && (
         <div className="space-y-4">
-          <Section title="当前账号" desc="书存在云端，换一台电脑用同一个用户名密码登录，会自动搬回来。">
+          <Section title="当前账号" desc="书都在云端：这台登录上，打开就是你的书库；换一台登录，同一份书库原样跟过去。">
             {signed ? (
               <div className="space-y-3">
                 <div className="flex flex-wrap items-baseline gap-2">
@@ -85,7 +85,7 @@ export function SettingsPage() {
                 </div>
                 <div className="rounded-lg border border-line bg-paper/60 px-3 py-2 text-[11px] leading-relaxed text-ink-soft">
                   <div>服务器：{CLOUD_BASE.replace('https://', '').replace('.api.tcloudbasegateway.com', '')}</div>
-                  <div className="mt-1">令牌存在这台电脑的浏览器里；关掉再开还是登录状态。</div>
+                  <div className="mt-1">登录状态会记住；关掉再开还是登录中，不用重输密码。</div>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Btn variant="outline" onClick={() => navigate('/login')}>
@@ -121,7 +121,7 @@ export function SettingsPage() {
 
       {tab === 'ai' && (
         <div className="space-y-4">
-          <Section title="接口配置" desc="存在本机浏览器，不上传任何服务器，导出备份也不会带走。">
+          <Section title="接口配置" desc="只在这个浏览器里保存，不随书同步，也不会出现在云端。">
             <AiConfig />
           </Section>
           <Section title="它只做润色，不写正文" desc="这条边界写死在代码里。">

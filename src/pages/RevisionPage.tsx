@@ -501,7 +501,7 @@ function RevisionInner() {
         </div>
       </Section>
 
-      <Section title="全本修订清单" desc="这六条没法自动判，只能一条条勾。勾选状态按项目保存在本机。">
+      <Section title="全本修订清单" desc="这六条没法自动判，只能一条条勾。">
         <Checklist done={checklist} onToggle={toggleCheck} />
       </Section>
 

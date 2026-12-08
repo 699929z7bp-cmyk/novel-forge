@@ -156,6 +156,82 @@ export interface PushResult {
   rev: number
 }
 
+interface OutOp {
+  opId: string
+  tbl: string
+  gid: string
+  op: 'upsert' | 'delete'
+  payload?: unknown
+}
+
+/** 把 outbox 里攒的改动组成 nf_push 要的那一坨；行已经不在了就按删除推，免得云端留僵尸 */
+async function buildOps(queued: OutboxRow[]): Promise<OutOp[]> {
+  const ops: OutOp[] = []
+  for (const q of queued) {
+    if (q.op === 'delete') {
+      ops.push({ opId: opIdOf(q), tbl: q.tbl, gid: q.gid, op: 'delete' })
+      continue
+    }
+    const row = (await db.table(q.tbl).where('gid').equals(q.gid).first()) as Record<string, unknown> | undefined
+    if (!row) {
+      ops.push({ opId: opIdOf(q), tbl: q.tbl, gid: q.gid, op: 'delete' })
+      continue
+    }
+    const { id: _id, ...rest } = row
+    ops.push({ opId: opIdOf(q), tbl: q.tbl, gid: q.gid, op: 'upsert', payload: { ...rest, __updatedAt: row.updatedAt } })
+  }
+  return ops
+}
+
+/**
+ * 整本书被删掉了：db.projects 里已经没有这一行，常规 push 找不到 gid。
+ * 删除前先把 gid 记在这里，删完拿它把墓碑推上去；推不掉就留着，下次联网再推。
+ */
+const PD_KEY = 'nf:pending-deletes'
+
+function pendingDeletes(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(PD_KEY)
+    return raw ? (JSON.parse(raw) as Record<string, string>) : {}
+  } catch {
+    return {}
+  }
+}
+
+export function notePendingDelete(projectId: ID, gid: string): void {
+  try {
+    const all = pendingDeletes()
+    all[String(projectId)] = gid
+    localStorage.setItem(PD_KEY, JSON.stringify(all))
+  } catch {
+    /* 存不住就算了，下一次删除再试 */
+  }
+}
+
+/**
+ * 把「已经删掉的整本书」在云端也收走：直接删掉整个项目，成员、实体、正文、审计一起级联。
+ * 推不掉（没网、令牌过期）就留在名单里，自动同步下一轮接着来。
+ */
+export async function pushPendingDeletes(): Promise<number> {
+  const all = pendingDeletes()
+  const ids = Object.keys(all)
+  if (!ids.length || !readSettings()) return 0
+  let done = 0
+  const s = mustSettings()
+  for (const key of ids) {
+    const gid = all[key]
+    const projectId = Number(key)
+    await call('nf_project_delete', { p_gid: gid }, s.token)
+    // 云端已经整本没了，本机攒的那些行级墓碑也就没有意义了
+    await db.outbox.where('projectId').equals(projectId).delete()
+    await db.syncMeta.delete(projectId)
+    delete all[key]
+    localStorage.setItem(PD_KEY, JSON.stringify(all))
+    done += 1
+  }
+  return done
+}
+
 export async function pushProject(projectId: ID): Promise<PushResult> {
   const s = mustSettings()
   const p = await db.projects.get(projectId)
@@ -165,21 +241,7 @@ export async function pushProject(projectId: ID): Promise<PushResult> {
   const queued = (await db.outbox.where('projectId').equals(projectId).limit(OP_BATCH).toArray()) as OutboxRow[]
   if (!queued.length) return { pushed: 0, merged: 0, merges: [], blocked: 0, rev: (await metaOf(projectId)).lastRev }
 
-  const ops: Array<{ opId: string; tbl: string; gid: string; op: 'upsert' | 'delete'; payload?: unknown }> = []
-  for (const q of queued) {
-    if (q.op === 'delete') {
-      ops.push({ opId: opIdOf(q), tbl: q.tbl, gid: q.gid, op: 'delete' })
-      continue
-    }
-    const row = (await db.table(q.tbl).where('gid').equals(q.gid).first()) as Record<string, unknown> | undefined
-    if (!row) {
-      // 行已经没了：按删除推，免得云端留一条僵尸
-      ops.push({ opId: opIdOf(q), tbl: q.tbl, gid: q.gid, op: 'delete' })
-      continue
-    }
-    const { id: _id, ...rest } = row
-    ops.push({ opId: opIdOf(q), tbl: q.tbl, gid: q.gid, op: 'upsert', payload: { ...rest, __updatedAt: row.updatedAt } })
-  }
+  const ops = await buildOps(queued)
 
   const res = await call<{
     rev: number
@@ -247,7 +309,7 @@ async function applyTombs(tombs: TombRow[] | undefined): Promise<number> {
   return removed
 }
 
-async function applyRows(rows: RawRow[]): Promise<{ applied: number; removed: number }> {
+async function applyRows(rows: RawRow[], projectId: ID): Promise<{ applied: number; removed: number }> {
   const resume = pauseOutbox()
   let applied = 0
   let removed = 0
@@ -266,6 +328,9 @@ async function applyRows(rows: RawRow[]): Promise<{ applied: number; removed: nu
       const payload = { ...(r.payload ?? {}) }
       delete payload.__updatedAt
       delete payload.__at
+      // 云端那行的 projectId 是「推它那台机器」的本地自增号，换机器后对不上；
+      // 落地一律改成本机这本书的 id，否则行在库里、页面按 projectId 查却查不到。
+      payload.projectId = projectId
       if (local?.id != null) await table.put({ ...payload, id: local.id, gid: r.gid })
       else await table.put({ ...payload, gid: r.gid })
       applied += 1
@@ -298,7 +363,7 @@ export async function pullProject(projectId: ID): Promise<PullResult> {
       s.token,
     )
     removed += await applyTombs(res.tombs)
-    const r = await applyRows(res.rows ?? [])
+    const r = await applyRows(res.rows ?? [], projectId)
     applied += r.applied
     removed += r.removed
     pages += 1

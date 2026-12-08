@@ -241,6 +241,21 @@ export const db = new NovelDB()
 
 export const now = () => Date.now()
 
+/**
+ * 换账号时把本机这份缓存清干净：书、正文、同步元数据、待推队列一起清。
+ * 设置项（账号令牌、AI 配置、检查规则）不在 IndexedDB 里，不受影响。
+ */
+export async function clearLibrary(): Promise<void> {
+  await db.transaction('rw', db.tables, async () => {
+    for (const table of db.tables) await table.clear()
+  })
+  try {
+    localStorage.removeItem('nf:linked-gids')
+  } catch {
+    /* 无所谓，下次同步会重新登记 */
+  }
+}
+
 export function baseRow(projectId: ID) {
   return { projectId, createdAt: now(), updatedAt: now() }
 }
