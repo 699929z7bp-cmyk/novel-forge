@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { ToastHost } from './components/ToastHost'
@@ -8,6 +8,7 @@ import { purgeExpiredTrash } from './lib/trash'
 import { OverviewPage } from './pages/OverviewPage'
 import { readSettings } from './lib/sync'
 import { startAutoSync } from './lib/autosync'
+import { db } from './db/db'
 
 /** 页面都是具名导出，转成 lazy 要的 default */
 const page = <K extends string>(name: K, load: () => Promise<Record<K, React.ComponentType>>) =>
@@ -44,24 +45,43 @@ function PageFallback() {
 }
 
 /**
- * 门：没有账号就进不去。
- * 「先不登录，只在本机写」那条旁路已经拆掉 —— 装完点开就是登录页，注册登录后才到主界面。
- * 判断只看令牌在不在，不看本机有没有书，所以老用户也得先登录一次。
+ * 门：先看令牌，再看本机有没有书。
+ * 有令牌 → 直接进；没令牌但有本机书 → 也放行（离线/云端不可用时仍能写自己已有的稿）。
+ * 只有「没令牌 且 一本书都没有」才拉去登录页。
  */
-function FirstRunGate() {
+function FirstRunGate({ children }: { children: React.ReactNode }) {
   const signed = !!readSettings()
-  if (!signed) return <Navigate to="/login" replace />
-  return null
+  const [localBooks, setLocalBooks] = useState<number | null>(null)
+
+  useEffect(() => {
+    if (signed) return
+    let alive = true
+    db.projects
+      .count()
+      .then((n) => {
+        if (alive) setLocalBooks(n)
+      })
+      .catch(() => {
+        if (alive) setLocalBooks(0)
+      })
+    return () => {
+      alive = false
+    }
+  }, [signed])
+
+  if (signed) return <>{children}</>
+  if (localBooks === null) return <PageFallback />
+  if (localBooks === 0) return <Navigate to="/login" replace />
+  return <>{children}</>
 }
 
 
 /** 工作台外壳：先过首次引导，再进正常布局 */
 function Shell() {
   return (
-    <>
-      <FirstRunGate />
+    <FirstRunGate>
       <Layout />
-    </>
+    </FirstRunGate>
   )
 }
 
