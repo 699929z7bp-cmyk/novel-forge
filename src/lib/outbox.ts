@@ -36,6 +36,7 @@ export function noteChange(tbl: GidTable, projectId: ID, gid: string, op: Op, at
   const cur = buf.get(key)
   buf.set(key, { projectId, tbl, gid, op, at: Math.max(at, cur?.at ?? 0) })
   if (!timer) timer = setTimeout(() => void flushOutbox(), FLUSH_MS)
+  for (const fn of changeListeners) fn()
 }
 
 /** 暂停记账：整库导入时 2000 行会灌成 2000 条无意义 op，导入完由调用方决定怎么处理 */
@@ -43,6 +44,16 @@ export function pauseOutbox(): () => void {
   paused += 1
   return () => {
     paused = Math.max(0, paused - 1)
+  }
+}
+
+/** 有人改了数据就喊一声。自动同步据此排一次推送；拉下来的写入被 pauseOutbox 挡着，不会自己喂自己 */
+const changeListeners = new Set<() => void>()
+
+export function onChange(fn: () => void): () => void {
+  changeListeners.add(fn)
+  return () => {
+    changeListeners.delete(fn)
   }
 }
 

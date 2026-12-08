@@ -7,6 +7,7 @@ import { purgeExpiredTrash } from './lib/trash'
 // 以前 14 个页面一起解析，冷启动要先吃掉整包 JS 才画得出第一屏
 import { OverviewPage } from './pages/OverviewPage'
 import { readSettings } from './lib/sync'
+import { startAutoSync } from './lib/autosync'
 
 /** 页面都是具名导出，转成 lazy 要的 default */
 const page = <K extends string>(name: K, load: () => Promise<Record<K, React.ComponentType>>) =>
@@ -68,6 +69,8 @@ export default function App() {
   useEffect(() => {
     // 启动时清一次 7 天前的回收站；失败也不影响使用
     void purgeExpiredTrash()
+    // 云端为准：一进来就把账号里的书拉全，之后改动自动推
+    startAutoSync()
   }, [])
 
   return (

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { projectsByRecent } from '../db/queries'
-import { applyBackup, exportBackup, readBackupFile, statsOf, type BackupPayload, type BackupStats } from '../lib/backup'
+import { getSyncState, subscribeSync, syncNow, type AutoSyncState } from '../lib/autosync'
 import { countWords } from '../lib/rules'
 import { applyTheme, readTheme, saveTheme, type Theme } from '../lib/theme'
 import { useApp } from '../store/app'
@@ -14,7 +14,7 @@ import { lastUsername, readSettings } from '../lib/sync'
 import { CommandPalette } from './CommandPalette'
 import { ThemeMenu } from './ThemeMenu'
 import { ShortcutsHelp } from './ShortcutsHelp'
-import { Btn, Kbd } from './ui'
+import { Kbd } from './ui'
 import { KeyCaps } from './KeyCaps'
 
 /** 侧栏按「这件事在什么阶段」分组，比九个数排成一条更像工作流 */
@@ -32,6 +32,24 @@ const TABS = [
   { to: '/ops', icon: '⑧', label: '运营' },
 ]
 
+/** 「已存到云端 · 12 秒前」这类人话，别让人盯着一个图标猜 */
+function syncLabel(s: AutoSyncState): { text: string; tone: string } {
+  if (s.phase === 'off') return { text: '未登录，登录后写下的每一笔都存到账号里', tone: 'bg-line' }
+  if (s.phase === 'syncing') return { text: '正在存到云端…', tone: 'bg-brand animate-pulse' }
+  if (s.phase === 'offline') return { text: '暂时离线，改动先攒着，联网后自动补上', tone: 'bg-amber-500' }
+  if (s.error) return { text: `云端提示：${s.error}`, tone: 'bg-amber-500' }
+  if (!s.at) return { text: '书都在云端，改完自动存', tone: 'bg-brand' }
+  const sec = Math.max(0, Math.floor((Date.now() - s.at) / 1000))
+  const ago = sec < 10 ? '刚刚' : sec < 60 ? `${sec} 秒前` : sec < 3600 ? `${Math.floor(sec / 60)} 分钟前` : `${Math.floor(sec / 3600)} 小时前`
+  return { text: `已存到云端 · ${ago}`, tone: 'bg-brand' }
+}
+
+function useSyncState(): AutoSyncState {
+  const [s, setS] = useState<AutoSyncState>(() => getSyncState())
+  useEffect(() => subscribeSync(setS), [])
+  return s
+}
+
 function SidebarContent({
   projectsCount,
   projectTitle,
@@ -39,25 +57,23 @@ function SidebarContent({
   words,
   targetWords,
   done,
-  onExport,
-  onImportClick,
+  sync,
   onNavigate,
 }: {
   projectsCount: number
-  aiOn: boolean
   projectTitle?: string
   projectMeta?: string
   words: number
   targetWords: number
   done: string[]
-  onExport: () => void
-  onImportClick: () => void
+  sync: AutoSyncState
   onNavigate?: () => void
 }) {
   /** 选中态不在这里写：NavLink 会带 aria-current="page"，由 .nav-link 在 CSS 里画左侧竖条与底色 */
   const link =
     'nav-link flex items-center gap-2.5 rounded-lg py-[7px] pl-3 pr-2.5 text-[13px] text-ink-soft transition-colors duration-150 hover:bg-surface/70 hover:text-ink'
   const pct = targetWords > 0 ? Math.min(100, (words / targetWords) * 100) : 0
+  const { text: syncText, tone: syncTone } = syncLabel(sync)
 
   return (
     <div className="flex h-full flex-col">
@@ -146,8 +162,9 @@ function SidebarContent({
       </div>
 
       <div className="space-y-2 border-t border-line p-3">
-        <div className="text-[10px] leading-relaxed text-ink-soft/85">
-          书存在这台电脑的库里，登录后同步到你的账号；换电脑用同一个账号登进来就自动搬回。
+        <div className="flex items-start gap-1.5 text-[10px] leading-relaxed text-ink-soft/85">
+          <span className={`mt-[3px] h-1.5 w-1.5 shrink-0 rounded-full ${syncTone}`} />
+          <span>{syncText}</span>
         </div>
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0 truncate text-[10px] leading-none text-ink-soft/85" title={`构建时间 ${__BUILD_TIME__}`}>
@@ -162,14 +179,14 @@ function SidebarContent({
             ?
           </button>
         </div>
-        <div className="flex gap-1.5">
-          <Btn variant="outline" className="flex-1 px-1 py-1.5 text-[10px]" onClick={onExport} title="把全库导出成 JSON 备份文件">
-            备份
-          </Btn>
-          <Btn variant="outline" className="flex-1 px-1 py-1.5 text-[10px]" onClick={onImportClick} title="从 JSON 备份恢复（会覆盖当前库）">
-            恢复
-          </Btn>
-        </div>
+        <button
+          type="button"
+          onClick={() => syncNow()}
+          className="w-full rounded border border-line px-2 py-1.5 text-[10px] leading-none text-ink-soft/85 transition-[color,background-color,border-color] hover-row"
+          title="不必等自动同步，立刻跟云端对一次"
+        >
+          立即对齐云端
+        </button>
       </div>
     </div>
   )
@@ -178,10 +195,7 @@ function SidebarContent({
 export function Layout() {
   const currentProjectId = useApp((s) => s.currentProjectId)
   const setCurrentProject = useApp((s) => s.setCurrentProject)
-  const setLastExport = useApp((s) => s.setLastExport)
-  const lastExportAt = useApp((s) => s.lastExportAt)
-  const aiOn = useApp((s) => s.ai.enabled && !!s.ai.apiKey && !!s.ai.model)
-  const navigate = useNavigate()
+
   const location = useLocation()
   const mainRef = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -242,19 +256,15 @@ export function Layout() {
       window.clearInterval(timer)
     }
   }, [])
-  const [pendingImport, setPendingImport] = useState<{
-    payload: BackupPayload
-    stats: BackupStats
-    name: string
-  } | null>(null)
-  const [importing, setImporting] = useState(false)
-  /** 恢复期间一句人话进度：大库要写十几秒，光「导入中…」看着像死了 */
-  const [importStep, setImportStep] = useState('')
-  const fileRef = useRef<HTMLInputElement>(null)
+  const sync = useSyncState()
 
   const projects = useLiveQuery(() => projectsByRecent(), [])
-  const chapterCount = useLiveQuery(() => db.chapters.count(), [], 0)
   const current = projects?.find((p) => p.id === currentProjectId)
+
+  // 云端刚拉下来的书：库里一有书就落回最近那本，别停在上面的「未选择项目」
+  useEffect(() => {
+    if (!currentProjectId && projects?.length && projects[0].id != null) setCurrentProject(projects[0].id)
+  }, [currentProjectId, projects, setCurrentProject])
   /** 顶栏面包屑的当前页名：直接复用路由表里的中文名，别另起一套 */
   const pageLabel =
     [...STAGES, ...SHORTCUTS].find((s) => s.to === location.pathname)?.label ??
@@ -269,14 +279,7 @@ export function Layout() {
     const book = current?.title
     document.title = label ? `${label} · ${book || '墨稿'}` : book || '墨稿'
   }, [location.pathname, current?.title])
-  /**
-   * 备份到期提醒：数据只在这台浏览器里，超过 7 天没导出就该说话了。
-   * 项目库页自己有一条详细黄条（带「现在导出」），这里只在别的页补一条顶栏提示，
-   * 免得同一页出现两次同样的话。
-   */
-  const backupDays = lastExportAt ? Math.floor((Date.now() - lastExportAt) / 86400000) : null
-  const backupDue = !!projects?.length && (backupDays === null || backupDays >= 7)
-  const showTopBackup = backupDue && location.pathname !== '/projects'
+
 
   /** 侧栏那排小圆点：这一步到底有没有东西，别让人靠记忆猜 */
   const stage = useLiveQuery(async () => {
@@ -307,14 +310,12 @@ export function Layout() {
 
   const sidebarProps = {
     projectsCount: projects?.length ?? 0,
-    aiOn,
     projectTitle: current?.title,
     projectMeta: current ? `${current.genreGroup} · ${current.channel}` : undefined,
     words: stage?.words ?? 0,
     targetWords: current?.targetWords ?? 0,
     done: stage?.done ?? [],
-    onExport: () => void onExport(),
-    onImportClick: () => fileRef.current?.click(),
+    sync,
   }
 
 
@@ -374,59 +375,12 @@ export function Layout() {
     // 侧栏「快捷键 ?」按钮也走这里，省得给每个子组件传一遍 setState
     const onHelp = () => setHelpOpen(true)
     window.addEventListener('nf:help', onHelp)
-    // 项目库空态那个「导入备份」按钮也走这里：那边没有文件选择器，借这里的隐藏 input
-    const onImport = () => fileRef.current?.click()
-    window.addEventListener('nf:import', onImport)
     return () => {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('nf:help', onHelp)
-      window.removeEventListener('nf:import', onImport)
     }
   }, [theme])
-  const onExport = () => {
-    exportBackup()
-      .then(() => {
-        setLastExport(Date.now())
-        toast('备份已导出')
-      })
-      .catch(() => toast('导出失败，刷新后再试'))
-  }
 
-  /** 选完文件先不算数：读出内容、算清代价，弹窗让人确认 */
-  const onPickFile = async (file: File) => {
-    try {
-      const payload = await readBackupFile(file)
-      setPendingImport({ payload, stats: statsOf(payload), name: file.name })
-    } catch (e) {
-      toast(e instanceof Error ? e.message : '导入失败')
-    }
-  }
-
-  const confirmImport = async () => {
-    if (!pendingImport) return
-    setImporting(true)
-    setImportStep('正在把当前库备份一份…')
-    try {
-      // 先把当前库下成一份 before-import 备份，再清空覆盖
-      const backupName = await exportBackup('novel-forge-before-import')
-      setLastExport(Date.now())
-      setImportStep('正在写入…')
-      const res = await applyBackup(pendingImport.payload, (d, t, table) =>
-        setImportStep(`正在写入第 ${d}/${t} 张表（${table}）`),
-      )
-      const first = await db.projects.orderBy('updatedAt').reverse().first()
-      setCurrentProject(first?.id ?? null)
-      toast(`已导入 ${res.projects} 个项目，原库备份为 ${backupName}`)
-      setPendingImport(null)
-      setImportStep('')
-      navigate('/overview')
-      setTimeout(() => window.location.reload(), 600)
-    } catch (e) {
-      toast(e instanceof Error ? e.message : '导入失败')
-    } finally {
-      setImporting(false)
-    }
-  }
 
   return (
     <div className="flex h-full">
@@ -494,26 +448,7 @@ export function Layout() {
               </span>
             </button>
             {current && <span className="hidden sm:inline">目标 {current.targetWords.toLocaleString()} 字</span>}
-            {showTopBackup && (
-              <>
-                <button
-                  onClick={() => void onExport()}
-                  className="tap inline-flex h-7 items-center justify-center rounded-md border border-amber-300 bg-amber-50/70 px-1.5 text-[10px] leading-none text-amber-800 transition-[background-color,border-color] hover:bg-amber-50 active:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 sm:hidden"
-                  title={backupDays === null ? '还没导出过备份' : `上次导出是 ${backupDays} 天前`}
-                  aria-label="备份到期，点击导出"
-                >
-                  ⚠
-                </button>
-                <button
-                  onClick={() => void onExport()}
-                  className="tap hidden h-7 items-center justify-center gap-1 rounded-md border border-amber-300 bg-amber-50/70 px-2 text-[10px] leading-none text-amber-800 transition-[background-color,border-color] hover:bg-amber-50 active:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 sm:inline-flex"
-                  title="数据只在这台浏览器里，导出 JSON 才有第二份；点一下直接导"
-                >
-                  <span aria-hidden>⚠</span>
-                  <span>{backupDays === null ? '还没备份' : `${backupDays} 天未备份`}</span>
-                </button>
-              </>
-            )}
+
             <ThemeMenu />
             <button
               onClick={() => {
@@ -592,55 +527,6 @@ export function Layout() {
         </button>
       </nav>
 
-      <input
-        ref={fileRef}
-        type="file"
-        accept="application/json"
-        className="hidden"
-        onChange={(e) => {
-          const f = e.target.files?.[0]
-          if (f) void onPickFile(f)
-          e.target.value = ''
-        }}
-      />
-
-      {pendingImport && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4">
-          <div className="w-full max-w-[460px] rounded-2xl border border-line bg-surface p-5 shadow-xl">
-            <div className="text-sm font-semibold">导入会覆盖当前库</div>
-            <p className="mt-1 text-[11px] leading-relaxed text-ink-soft">
-              这一步是「清空后再灌」，不是合并。为防手滑，点导入时会先把当前库自动下载成一份
-              <code className="mx-1 rounded-md bg-paper-deep px-1">novel-forge-before-import-*.json</code>
-              ，出事了能从它恢复。
-            </p>
-
-            <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
-              <div className="rounded-lg border border-line bg-paper/60 px-3 py-2">
-                <div className="text-ink-soft">将导入（{pendingImport.name}）</div>
-                <div className="mt-1 font-medium">
-                  {pendingImport.stats.projects} 个项目 · {pendingImport.stats.chapters} 章 ·{' '}
-                  {pendingImport.stats.words.toLocaleString()} 字
-                </div>
-              </div>
-              <div className="rounded-lg border border-line bg-paper/60 px-3 py-2">
-                <div className="text-ink-soft">当前库（会被覆盖）</div>
-                <div className="mt-1 font-medium">
-                  {projects?.length ?? 0} 个项目 · {chapterCount} 章
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 flex justify-end gap-2">
-              <Btn variant="ghost" onClick={() => setPendingImport(null)} disabled={importing}>
-                取消
-              </Btn>
-              <Btn variant="primary" onClick={confirmImport} disabled={importing}>
-                {importing ? importStep || '导入中…' : '先备份再导入'}
-              </Btn>
-            </div>
-          </div>
-        </div>
-      )}
 
 
       {/* 按住修饰键时，全站键帽跟着沉 —— 挂在这里，任何页面都吃得到 */}

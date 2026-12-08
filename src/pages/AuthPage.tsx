@@ -4,13 +4,16 @@ import { Input } from '../components/ui'
 import { toast } from '../lib/toast'
 import { lastUsername, readSettings, register, restoreAll, signin, signout } from '../lib/sync'
 import { useApp } from '../store/app'
+import { syncNow } from '../lib/autosync'
+import { exportBackup } from '../lib/backup'
+import { clearLibrary, db } from '../db/db'
 
 type Mode = 'signin' | 'signup'
 
 /**
  * 注册登录页（#/login）。
- * 只收用户名和密码；密码在本机派生成哈希再发出，明文不出这台电脑。
- * 登录成功顺手把账号里的书搬回本机，然后进总览。
+ * 只收用户名和密码；密码在本机派生成哈希再发出，明文不离开。
+ * 登录成功后把账号云端的书全部载入，然后进总览。
  */
 export function AuthPage() {
   const navigate = useNavigate()
@@ -24,18 +27,20 @@ export function AuthPage() {
   const [err, setErr] = useState('')
   const [signed, setSigned] = useState(() => !!readSettings())
   const [who, setWho] = useState(() => lastUsername())
+  /** 本机这份缓存归别的账号：登进来先问一句，别偷偷搬也别偷偷删 */
+  const [switchTo, setSwitchTo] = useState<{ who: string; prev: string; count: number } | null>(null)
 
-  /** 登录/注册之后紧接着把账号里的书搬回本机 */
+  /** 登录/注册之后紧接着把账号云端的书全部载入 */
   const bringBack = async () => {
     try {
       const r = await restoreAll()
       if (r.total === 0) {
-        toast('这个账号云端还没有书，进去先建一本', 'info')
+        toast('这个账号云端还没有书，登录后建一本就会自动存上去', 'info')
       } else {
-        toast(`账号里共 ${r.total} 本：新落到本机 ${r.created} 本，应用 ${r.applied} 条数据`, 'ok')
+        toast(`已从云端载入 ${r.total} 本，共应用 ${r.applied} 条数据`, 'ok')
       }
     } catch (e) {
-      toast(`登录成功，但把书拉回本机时出错：${e instanceof Error ? e.message : '未知错误'}`, 'error')
+      toast(`登录成功，但读取云端书库时出错：${e instanceof Error ? e.message : '未知错误'}`, 'error')
     }
   }
 
@@ -62,8 +67,50 @@ export function AuthPage() {
       setWho(r.username)
       setPassword('')
       setConfirm('')
+      let prev = ''
+      try {
+        prev = localStorage.getItem('nf:lib-owner') ?? ''
+      } catch {
+        prev = ''
+      }
+      const localCount = await db.projects.count()
+      if (localCount > 0 && prev !== r.username) {
+        setSwitchTo({ who: r.username, prev: prev || '这台设备上更早的数据', count: localCount })
+        return
+      }
+      await finishLogin(r.username)
+    } catch (e) {
+      const text = e instanceof Error ? e.message : '出错了，稍后再试'
+      setErr(text)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** 真正落地一次登录：可选先把本机缓存清掉，再从云端载入 */
+  const finishLogin = async (name: string, wipe = false) => {
+    setBusy(true)
+    try {
+      if (wipe) {
+        try {
+          const file = await exportBackup(`墨稿-${name}-接手前备份`)
+          toast(`本机旧数据已下载：${file}`, 'ok')
+        } catch {
+          /* 备份失败也继续：云端那份才是正本 */
+        }
+        await clearLibrary()
+      }
+      try {
+        localStorage.setItem('nf:lib-owner', name)
+      } catch {
+        /* 存不住不影响使用 */
+      }
       await bringBack()
-      setCurrentProject(null)
+      // 刚登录：让自动同步立刻开始盯本机遗留的书和后续改动
+      syncNow()
+      const first = await db.projects.orderBy('updatedAt').reverse().first()
+      setCurrentProject(first?.id ?? null)
+      setSwitchTo(null)
       navigate('/overview')
     } catch (e) {
       const text = e instanceof Error ? e.message : '出错了，稍后再试'
@@ -80,7 +127,7 @@ export function AuthPage() {
       setSigned(false)
       setWho('')
       setErr('')
-      toast('已退出，本机数据不受影响', 'ok')
+      toast('已退出登录；书都在云端，重新登录就回来', 'ok')
     } finally {
       setBusy(false)
     }
@@ -170,7 +217,7 @@ export function AuthPage() {
                 </div>
 
                 <div className="mt-6 border-t border-line pt-4 text-[11px] leading-relaxed text-ink-soft/85">
-                  想换账号：先退出，再用另一个用户名登录。本机已有的书不会被删。
+                  想换账号：先退出，再用另一个用户名登录。换过去看到的，是那个账号云端自己的书。
                 </div>
               </div>
             ) : (
@@ -275,6 +322,36 @@ export function AuthPage() {
           </div>
         </div>
       </div>
+
+      {switchTo && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4">
+          <div className="w-full max-w-[440px] rounded-2xl border border-line bg-surface p-5 shadow-xl">
+            <div className="text-sm font-semibold">这台设备上还留着别的账号的书</div>
+            <p className="mt-2 text-[11px] leading-relaxed text-ink-soft">
+              缓存里是「{switchTo.prev}」的 {switchTo.count} 本书。你要登录的「{switchTo.who}」
+              只显示自己云端的书：清掉本机缓存最干净，云端那份不受影响（清之前会自动下载一份 JSON 备用）。
+            </p>
+            <div className="mt-4 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => void finishLogin(switchTo.who, true)}
+                disabled={busy}
+                className="h-10 rounded-xl bg-brand text-[12px] font-medium text-paper transition-[background-color,box-shadow] hover:bg-brand-deep disabled:opacity-60"
+              >
+                清掉本机缓存，只看云端
+              </button>
+              <button
+                type="button"
+                onClick={() => void finishLogin(switchTo.who, false)}
+                disabled={busy}
+                className="h-10 rounded-xl border border-line text-[12px] text-ink-soft transition-colors hover:text-ink disabled:opacity-60"
+              >
+                先留着本机的书，直接进入
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

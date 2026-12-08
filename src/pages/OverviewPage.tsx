@@ -14,7 +14,7 @@ import { capacity, opsStats, todayStr, fmtDate } from '../lib/ops'
 import { directionProgress, directionIssues } from '../lib/direction'
 import { relationCoverage } from '../lib/relations'
 import { chapterVolume } from '../lib/volumes'
-import { exportBackup } from '../lib/backup'
+import { getSyncState, subscribeSync, type AutoSyncState } from '../lib/autosync'
 import { wordsOf } from '../lib/stats'
 
 const DAY = 86400000
@@ -45,9 +45,8 @@ function OverviewInner() {
   const projectId = useApp((s) => s.currentProjectId)!
   const checksCfg = useApp((s) => s.checks)
   const opsCfg = useApp((s) => s.ops)
-  /** 上次导出备份的时间：和顶栏提醒共用 store 里那一个，导出后两边同时变 */
-  const lastExportAt = useApp((s) => s.lastExportAt)
-  const [backingUp, setBackingUp] = useState(false)
+  const [sync, setSync] = useState<AutoSyncState>(() => getSyncState())
+  useEffect(() => subscribeSync(setSync), [])
   const [todoOpen, setTodoOpen] = useState(false)
 
   const data = useLiveQuery(async () => {
@@ -363,20 +362,20 @@ function OverviewInner() {
   if (!view) return <PageSkeleton stats={4} main="h-56" rows={2} />
   const { project } = view
   const ringPct = view.sorted.length ? (view.withText.length / view.sorted.length) * 100 : 0
-  const backupDays = lastExportAt ? Math.floor((Date.now() - lastExportAt) / DAY) : null
-  const backupText =
-    backupDays === null ? '还没导出过备份' : backupDays === 0 ? '今天备份过' : `上次备份 ${backupDays} 天前`
+  const syncText =
+    sync.phase === 'syncing'
+      ? '正在存到云端…'
+      : sync.phase === 'offline'
+        ? '离线，改动先攒着'
+        : sync.error
+          ? `云端提示：${sync.error}`
+          : sync.at
+            ? `已存到云端 · ${agoOf(sync.at)}`
+            : '书都在云端，改完自动存'
+  const syncTone =
+    sync.phase === 'offline' || sync.error ? 'text-amber-700' : sync.phase === 'syncing' ? 'text-brand' : 'text-ink-soft'
   const continueIndex = view.nextChapter?.index ?? view.lastWritten?.index ?? view.lastEdited?.index
 
-  const doBackup = async () => {
-    if (backingUp) return
-    setBackingUp(true)
-    try {
-      await exportBackup()
-    } finally {
-      setBackingUp(false)
-    }
-  }
 
   return (
     <div className="space-y-4">
@@ -435,7 +434,7 @@ function OverviewInner() {
           </div>
         </div>
 
-        {/* 数据只在这台机器上：备份是唯一的后悔药，状态必须一直在眼前 */}
+        {/* 云端是唯一存档：状态必须一直在眼前，但只是句小字 */}
         <div className="relative mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-line/80 pt-3 text-micro text-ink-soft">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
             <span className="flex items-center gap-1.5 tabular-nums">
@@ -452,15 +451,10 @@ function OverviewInner() {
               细纲 {view.sorted.length} 章 · 按字数约 {view.planned} 章 · {view.volumes.length} 卷
             </span>
           </div>
-          {/* 顶栏已经负责「过期就报警」，这里只安静说一句状态，别在同一屏喊两遍 */}
-          <button
-            onClick={doBackup}
-            disabled={backingUp}
-            title="把整个库导出成一个 JSON 文件，换机器或出事时用"
-            className="rounded-[6px] px-1.5 py-0.5 text-ink-soft transition-colors hover-row hover:text-ink"
-          >
-            {backingUp ? '正在导出…' : `${backupText} · 点一下导出`}
-          </button>
+          {/* 云端状态安静地挂在这里：作者不需要知道同步是个动作，只需要知道字没丢 */}
+          <span className={`rounded-[6px] px-1.5 py-0.5 ${syncTone}`} title="改完自动上传；换电脑登录同一个账号就拉回来">
+            {syncText}
+          </span>
         </div>
       </section>
 
