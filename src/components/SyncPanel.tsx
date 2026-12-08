@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Badge, Btn, Field, Input, PageHeader, Section, Select } from '../components/ui'
+import { Btn, Field, Section, Select } from '../components/ui'
+import { Input } from '../components/ui'
 import { projectsByRecent } from '../db/queries'
 import { toast } from '../lib/toast'
 import { useApp } from '../store/app'
@@ -10,12 +11,7 @@ import {
   linkProject,
   pullProject,
   pushProject,
-  readSettings,
-  lastUsername,
-  register,
   restoreAll,
-  signin,
-  signout,
   syncProject,
   type PullResult,
   type PushResult,
@@ -35,10 +31,8 @@ const TBL_CN: Record<string, string> = {
   snapshots: '正文快照',
   settings: '设定',
 }
-
 const cn = (tbl: string) => TBL_CN[tbl] ?? tbl
 
-/** 分区名 → 界面上的叫法。没列到的（比如某张表自带的字段）就用原名 */
 const SECTION_CN: Record<string, string> = {
   title: '书名',
   topicLine: '一句话题材',
@@ -57,21 +51,19 @@ const SECTION_CN: Record<string, string> = {
   name: '名字',
   role: '定位',
 }
-
 const cnSection = (k: string) => SECTION_CN[k] ?? k
 
+type Busy = '' | 'link' | 'sync' | 'invite' | 'join'
 
-type Busy = '' | 'auth' | 'link' | 'sync' | 'invite' | 'join'
-
-export function SyncPage() {
+/**
+ * 同步面板：只干同步这件事 —— 选书、登记、推拉、邀请码。
+ * 账号、登录、AI 配置都不在这里，都归「设置」的其他分区。
+ */
+export function SyncPanel({ signed }: { signed: boolean }) {
   const currentProjectId = useApp((s) => s.currentProjectId)
   const setCurrentProject = useApp((s) => s.setCurrentProject)
   const projects = useLiveQuery(() => projectsByRecent(), [])
 
-  const [username, setUsername] = useState(() => lastUsername())
-  const [password, setPassword] = useState('')
-  const [signed, setSigned] = useState(() => !!readSettings())
-  const [who, setWho] = useState(() => lastUsername())
   const [busy, setBusy] = useState<Busy>('')
   const [msg, setMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null)
   const [result, setResult] = useState<{ push: PushResult; pull: PullResult } | null>(null)
@@ -97,62 +89,6 @@ export function SyncPage() {
     }
   }
 
-  /** 登录/注册之后紧接着把账号里的书搬回本机 —— 换电脑时这一步就是「数据都回来了」 */
-  const bringBack = async (fallbackText: string) => {
-    try {
-      const r = await restoreAll()
-      if (r.total === 0) {
-        setMsg({ tone: 'ok', text: `${fallbackText}。这个账号云端还没有书，先在上面「登记到云端」。` })
-        return
-      }
-      setMsg({
-        tone: 'ok',
-        text: `${fallbackText}。账号里共 ${r.total} 本，这次新落到本机 ${r.created} 本、应用 ${r.applied} 条数据。`,
-      })
-    } catch (e) {
-      const text = e instanceof Error ? e.message : '拉取失败'
-      setMsg({ tone: 'err', text: `${fallbackText}，但把书拉回本机时出错：${text}` })
-    }
-  }
-
-  const doRegister = () =>
-    run('auth', async () => {
-      const r = await register(username, password)
-      setSigned(true)
-      setWho(r.username)
-      setPassword('')
-      await bringBack(`账号「${r.username}」建好了，已直接登录`)
-    })
-
-  const doSignin = () =>
-    run('auth', async () => {
-      const r = await signin(username, password)
-      setSigned(true)
-      setWho(r.username)
-      setPassword('')
-      await bringBack(`已登录「${r.username}」`)
-    })
-
-  const pullMine = () =>
-    run('sync', async () => {
-      const r = await restoreAll()
-      setMsg({
-        tone: 'ok',
-        text:
-          r.total === 0
-            ? '这个账号云端还没有书'
-            : `账号里共 ${r.total} 本，这次新落到本机 ${r.created} 本、应用 ${r.applied} 条数据`,
-      })
-    })
-
-  const logout = () =>
-    run('auth', async () => {
-      await signout()
-      setSigned(false)
-      setResult(null)
-      setMsg({ tone: 'ok', text: '已退出，本机数据不受影响。换台电脑用同一个用户名密码登录，书会自己回来' })
-    })
-
   const link = () =>
     run('link', async () => {
       if (target == null) return
@@ -171,7 +107,6 @@ export function SyncPage() {
       })
     })
 
-  // 只有单次拉取，给「只收不发」用
   const pullOnly = () =>
     run('sync', async () => {
       if (target == null) return
@@ -189,7 +124,24 @@ export function SyncPage() {
       if (target == null) return
       const p = await pushProject(target)
       setResult({ push: p, pull: { applied: 0, removed: 0, rev: p.rev, pages: 0, truncated: false } })
-      setMsg({ tone: 'ok', text: p.pushed ? `推了 ${p.pushed} 条${p.blocked ? `，其中 ${p.blocked} 条旧稿作废（云端已删）` : ''}` : '本机没有待推的改动' })
+      setMsg({
+        tone: 'ok',
+        text: p.pushed
+          ? `推了 ${p.pushed} 条${p.blocked ? `，其中 ${p.blocked} 条旧稿作废（云端已删）` : ''}`
+          : '本机没有待推的改动',
+      })
+    })
+
+  const pullMine = () =>
+    run('sync', async () => {
+      const r = await restoreAll()
+      setMsg({
+        tone: 'ok',
+        text:
+          r.total === 0
+            ? '这个账号云端还没有书'
+            : `账号里共 ${r.total} 本，这次新落到本机 ${r.created} 本、应用 ${r.applied} 条数据`,
+      })
     })
 
   const makeInvite = () =>
@@ -224,16 +176,8 @@ export function SyncPage() {
       })
     })
 
-  const canAuth = username.trim().length >= 2 && password.length >= 6 && busy === ''
-
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="同步"
-        desc="登录后这本书就存到云端了：换任何一台电脑用同一个账号登录，书自动回来。不登录时软件仍然只存本机。"
-        actions={<Badge tone={signed ? 'brand' : 'muted'}>{signed ? `已登录 · ${who}` : '未登录'}</Badge>}
-      />
-
       {msg && (
         <div
           className={`rounded-xl border px-4 py-3 text-[12px] ${
@@ -253,41 +197,6 @@ export function SyncPage() {
           </Btn>
         </div>
       )}
-
-      <Section title="账号" desc="只用用户名和密码，不填邮箱。注册一个账号，在任何一台电脑上用它登录，看到的是同一份数据。">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="云端" hint="数据直接存在腾讯云，哪台电脑打开都读得到，不用谁开机">
-            <div className="flex h-9 items-center rounded-lg border border-line bg-paper/60 px-3 text-[12px] text-ink-soft">
-              已连接 · yawning-salamander·d4ca250310e92
-            </div>
-          </Field>
-          <Field label="用户名" hint="2–20 位，字母、数字、下划线或汉字">
-            <Input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="penname" autoComplete="username" />
-          </Field>
-          <Field label="密码" hint="至少 6 位。忘了密码现在只能重开账号（找回功能未做）">
-            <Input
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              type="password"
-              placeholder="输入密码"
-              autoComplete="current-password"
-            />
-          </Field>
-          <div className="flex items-end gap-2">
-            <Btn variant="primary" onClick={doSignin} disabled={!canAuth}>
-              {busy === 'auth' ? '请稍等…' : '登录'}
-            </Btn>
-            <Btn variant="outline" onClick={doRegister} disabled={!canAuth}>
-              注册新账号
-            </Btn>
-            {signed && (
-              <Btn variant="ghost" onClick={logout}>
-                退出登录
-              </Btn>
-            )}
-          </div>
-        </div>
-      </Section>
 
       <Section
         title="同步这本书"
@@ -418,18 +327,3 @@ export function SyncPage() {
     </div>
   )
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

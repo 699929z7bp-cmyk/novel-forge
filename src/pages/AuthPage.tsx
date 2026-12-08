@@ -5,8 +5,6 @@ import { toast } from '../lib/toast'
 import { lastUsername, readSettings, register, restoreAll, signin, signout } from '../lib/sync'
 import { useApp } from '../store/app'
 
-/** 「先不登录，只在本机写」记一笔：下次打开就别再把人拦在这儿了 */
-const GUEST_KEY = 'nf:guest'
 
 type Mode = 'signin' | 'signup'
 
@@ -28,14 +26,6 @@ export function AuthPage() {
   const [err, setErr] = useState('')
   const [signed, setSigned] = useState(() => !!readSettings())
   const [who, setWho] = useState(() => lastUsername())
-  const goWorkbench = () => {
-    try {
-      localStorage.setItem(GUEST_KEY, '1')
-    } catch {
-      /* 存不住也无所谓，只是下次还会再问一遍 */
-    }
-    navigate('/overview')
-  }
 
   /** 登录/注册之后紧接着把账号里的书搬回本机 —— 换电脑时这一步就是「数据都回来了」 */
   const bringBack = async () => {
@@ -74,11 +64,6 @@ export function AuthPage() {
       setWho(r.username)
       setPassword('')
       setConfirm('')
-      try {
-        localStorage.removeItem(GUEST_KEY)
-      } catch {
-        /* 同上 */
-      }
       await bringBack()
       setCurrentProject(null)
       navigate('/overview')
@@ -216,19 +201,14 @@ export function AuthPage() {
                   只用用户名和密码，不填邮箱、不收验证码。密码在本机算成哈希再发出去，明文不离开这台电脑。
                 </div>
 
-                <div className="mt-4 border-t border-line pt-3 text-center">
-                  <button type="button" onClick={goWorkbench} className="text-[11px] text-ink-soft underline-offset-2 hover:text-ink hover:underline">
-                    先不登录，只在本机写
-                  </button>
-                </div>
+                <div className="mt-4 text-center text-[11px] text-ink-soft">没有账号就点上面的「注册新账号」。</div>
               </>
             )}
           </div>
         }
 
         <div className="mt-4 text-center text-[10px] leading-relaxed text-ink-soft/85">
-          不登录：书只存在这台电脑的浏览器里，清缓存就没了。<br />
-          登录：书存在云端，换电脑用同一个账号登进来就自动回来。
+          没有账号就进不去工作台。登录后书存在云端，换电脑用同一个账号登进来，正文、细纲、设定都会回来。
         </div>
       </div>
     </div>

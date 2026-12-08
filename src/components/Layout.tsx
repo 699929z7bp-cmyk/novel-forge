@@ -34,7 +34,6 @@ const TABS = [
 
 function SidebarContent({
   projectsCount,
-  aiOn,
   projectTitle,
   projectMeta,
   words,
@@ -135,34 +134,20 @@ function SidebarContent({
       </nav>
 
       <div className="space-y-px border-t border-line px-2 py-2">
-        <NavLink to="/ai" onClick={onNavigate} className={`${link} justify-between`}>
+        <NavLink to="/settings" onClick={onNavigate} className={`${link} justify-between`}>
           <span className="flex items-center gap-2">
-            <span className="w-3 text-[11px] text-ink-soft/85">AI</span>
-            <span>AI 辅助</span>
+            <span className="w-3 text-[11px] text-ink-soft/85">⚙</span>
+            <span>设置</span>
           </span>
-          <span className={`text-[10px] ${aiOn ? 'text-brand' : 'text-ink-soft/85'}`}>{aiOn ? '开' : '关'}</span>
-        </NavLink>
-        <NavLink to="/sync" onClick={onNavigate} className={`${link} justify-between`}>
-          <span className="flex items-center gap-2">
-            <span className="w-3 text-[11px] text-ink-soft/85">⇅</span>
-            <span>同步</span>
-          </span>
-          <span className="text-[10px] text-ink-soft/85">可选</span>
-        </NavLink>
-        <NavLink to="/login" onClick={onNavigate} className={`${link} justify-between`}>
-          <span className="flex items-center gap-2">
-            <span className="w-3 text-[11px] text-ink-soft/85">◯</span>
-            <span>账号</span>
-          </span>
-          <span className={`text-[10px] ${readSettings() ? "text-brand" : "text-ink-soft/85"}`}>
-            {readSettings() ? lastUsername() || "已登录" : "未登录"}
+          <span className={`text-[10px] ${readSettings() ? 'text-brand' : 'text-ink-soft/85'}`}>
+            {readSettings() ? lastUsername() || '已登录' : '未登录'}
           </span>
         </NavLink>
       </div>
 
       <div className="space-y-2 border-t border-line p-3">
         <div className="text-[10px] leading-relaxed text-ink-soft/85">
-          数据默认只存本机（IndexedDB）。开了「同步」才会上传；换机器也可以点「备份」导出 JSON。
+          书存在这台电脑的库里，登录后同步到你的账号；换电脑用同一个账号登进来就自动搬回。
         </div>
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0 truncate text-[10px] leading-none text-ink-soft/85" title={`构建时间 ${__BUILD_TIME__}`}>
@@ -667,4 +652,3 @@ export function Layout() {
     </div>
   )
 }
-
