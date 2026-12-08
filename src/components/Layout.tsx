@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { projectsByRecent } from '../db/queries'
 import { getSyncState, subscribeSync, syncNow, type AutoSyncState } from '../lib/autosync'
-import { countWords } from '../lib/rules'
+import { seedWordTally, useProjectWords } from '../lib/wordTally'
 import { applyTheme, readTheme, saveTheme, type Theme } from '../lib/theme'
 import { useApp } from '../store/app'
 import { requestSave } from '../lib/save'
@@ -283,38 +283,45 @@ export function Layout() {
 
   /** 侧栏那排小圆点：这一步到底有没有东西，别让人靠记忆猜 */
   const stage = useLiveQuery(async () => {
-    if (!currentProjectId) return { words: 0, done: [] as string[] }
-    const [project, chars, vols, dir, chs, ops, fs] = await Promise.all([
+    if (!currentProjectId) return { done: [] as string[] }
+    const [project, chars, vols, dir, chCount, ops, fs] = await Promise.all([
       db.projects.get(currentProjectId),
       db.characters.where('projectId').equals(currentProjectId).count(),
       db.volumes.where('projectId').equals(currentProjectId).count(),
       db.direction.get(currentProjectId),
-      db.chapters.where('projectId').equals(currentProjectId).toArray(),
+      // 这里只要「有没有章节」，正文一个字都不用读：字数走 wordTally 的增量账本
+      db.chapters.where('projectId').equals(currentProjectId).count(),
       db.opsDaily.where('projectId').equals(currentProjectId).count(),
       db.foreshadows.where('projectId').equals(currentProjectId).count(),
     ])
-    const words = chs.reduce((s, c) => s + countWords(c.content), 0)
     const done: string[] = []
     if (project?.pitch && project?.topicLine) done.push('/setup')
     if (project?.verdict) done.push('/verify')
     if (dir) done.push('/direction')
     if (chars > 0) done.push('/setting')
     if (vols > 0) done.push('/outline')
-    if (chs.length > 0) done.push('/chapters')
-    if (words > 0) done.push('/manuscript')
+    if (chCount > 0) done.push('/chapters')
     if (ops > 0) done.push('/ops')
     if (fs > 0) done.push('/foreshadows')
     if (chars > 0) done.push('/characters')
-    return { words, done }
+    return { done }
   }, [currentProjectId])
+
+  // 字数由增量账本供，不再随每次保存重扫全书
+  useEffect(() => {
+    if (currentProjectId != null) seedWordTally(currentProjectId)
+  }, [currentProjectId])
+  const words = useProjectWords(currentProjectId)
+  const done = [...(stage?.done ?? [])]
+  if (words > 0) done.push('/manuscript')
 
   const sidebarProps = {
     projectsCount: projects?.length ?? 0,
     projectTitle: current?.title,
     projectMeta: current ? `${current.genreGroup} · ${current.channel}` : undefined,
-    words: stage?.words ?? 0,
+    words,
     targetWords: current?.targetWords ?? 0,
-    done: stage?.done ?? [],
+    done,
     sync,
   }
 

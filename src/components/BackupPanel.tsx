@@ -12,6 +12,7 @@ import {
 } from '../lib/backup'
 import { pauseOutbox } from '../lib/outbox'
 import { countWords } from '../lib/rules'
+import { resetWordTally } from '../lib/wordTally'
 import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
 
@@ -76,6 +77,7 @@ export function BackupPanel() {
         resume()
       }
       const done = pending.stats
+      resetWordTally() // 整库换过一遍，字数账本里旧的每本数字全部作废
       setProject(null)
       setPending(null)
       setMine(null)
