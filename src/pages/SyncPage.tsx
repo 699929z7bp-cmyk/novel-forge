@@ -6,17 +6,16 @@ import { toast } from '../lib/toast'
 import { useApp } from '../store/app'
 import {
   acceptInvite,
-  clearSettings,
   createInvite,
   linkProject,
   pullProject,
   pushProject,
   readSettings,
   lastUsername,
-  defaultBaseUrl,
   register,
   restoreAll,
   signin,
+  signout,
   syncProject,
   type PullResult,
   type PushResult,
@@ -69,7 +68,6 @@ export function SyncPage() {
   const setCurrentProject = useApp((s) => s.setCurrentProject)
   const projects = useLiveQuery(() => projectsByRecent(), [])
 
-  const [baseUrl, setBaseUrl] = useState(() => readSettings()?.baseUrl ?? defaultBaseUrl())
   const [username, setUsername] = useState(() => lastUsername())
   const [password, setPassword] = useState('')
   const [signed, setSigned] = useState(() => !!readSettings())
@@ -119,7 +117,7 @@ export function SyncPage() {
 
   const doRegister = () =>
     run('auth', async () => {
-      const r = await register(baseUrl, username, password)
+      const r = await register(username, password)
       setSigned(true)
       setWho(r.username)
       setPassword('')
@@ -128,7 +126,7 @@ export function SyncPage() {
 
   const doSignin = () =>
     run('auth', async () => {
-      const r = await signin(baseUrl, username, password)
+      const r = await signin(username, password)
       setSigned(true)
       setWho(r.username)
       setPassword('')
@@ -147,12 +145,13 @@ export function SyncPage() {
       })
     })
 
-  const logout = () => {
-    clearSettings()
-    setSigned(false)
-    setResult(null)
-    setMsg({ tone: 'ok', text: '已退出，本机数据不受影响' })
-  }
+  const logout = () =>
+    run('auth', async () => {
+      await signout()
+      setSigned(false)
+      setResult(null)
+      setMsg({ tone: 'ok', text: '已退出，本机数据不受影响。换台电脑用同一个用户名密码登录，书会自己回来' })
+    })
 
   const link = () =>
     run('link', async () => {
@@ -225,13 +224,13 @@ export function SyncPage() {
       })
     })
 
-  const canAuth = !!baseUrl.trim() && username.trim().length >= 2 && password.length >= 6 && busy === ''
+  const canAuth = username.trim().length >= 2 && password.length >= 6 && busy === ''
 
   return (
     <div className="space-y-4">
       <PageHeader
         title="同步"
-        desc="可选。登录后把这本书推到你自己的服务器，多台机器用同一账号就能对上；不登录时软件仍然只存本机，行为不变。"
+        desc="登录后这本书就存到云端了：换任何一台电脑用同一个账号登录，书自动回来。不登录时软件仍然只存本机。"
         actions={<Badge tone={signed ? 'brand' : 'muted'}>{signed ? `已登录 · ${who}` : '未登录'}</Badge>}
       />
 
@@ -257,8 +256,10 @@ export function SyncPage() {
 
       <Section title="账号" desc="只用用户名和密码，不填邮箱。注册一个账号，在任何一台电脑上用它登录，看到的是同一份数据。">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="服务器地址" hint="自建服务端，例如 https://sync.example.com">
-            <Input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://…" />
+          <Field label="云端" hint="数据直接存在腾讯云，哪台电脑打开都读得到，不用谁开机">
+            <div className="flex h-9 items-center rounded-lg border border-line bg-paper/60 px-3 text-[12px] text-ink-soft">
+              已连接 · yawning-salamander·d4ca250310e92
+            </div>
           </Field>
           <Field label="用户名" hint="2–20 位，字母、数字、下划线或汉字">
             <Input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="penname" autoComplete="username" />
@@ -417,6 +418,8 @@ export function SyncPage() {
     </div>
   )
 }
+
+
 
 
 
