@@ -187,7 +187,7 @@ export class NovelDB extends Dexie {
     })
     /* v10：每行补一个跨设备唯一的 gid，并加同步用的两张表。
        只加字段、不删不改既有字段；老行在 upgrade 里补 gid，重复跑不会换身份（见 db/gid.ts）。
-       注意：Dexie 只认最后一次声明的表集合，这里必须把 22 张表一张不落全写出来。 */
+       注意：Dexie 只认最后一次声明的表集合，这里必须把 24 张表一张不落全写出来。 */
     this.version(10)
       .stores({
         projects: '++id, &gid, title, updatedAt',
@@ -226,7 +226,7 @@ export class NovelDB extends Dexie {
         }
       })
 
-    /* 新建行自动打 gid：22 张表的写入口太多，逐个改调用点既啰嗦又容易漏，
+    /* 新建行自动打 gid：24 张表的写入口太多，逐个改调用点既啰嗦又容易漏，
        统一在 Dexie 的 creating 钩子上兜住。已有 gid 的不动。 */
     for (const name of GID_TABLES) {
       this.table(name).hook('creating', (_pk, obj) => {
@@ -271,5 +271,6 @@ export function emptyPowerSystem(projectId: ID): PowerSystem {
     updatedAt: now(),
   }
 }
+
 
 
