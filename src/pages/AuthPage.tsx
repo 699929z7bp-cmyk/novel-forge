@@ -1,17 +1,15 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Btn, Input } from '../components/ui'
+import { Input } from '../components/ui'
 import { toast } from '../lib/toast'
 import { lastUsername, readSettings, register, restoreAll, signin, signout } from '../lib/sync'
 import { useApp } from '../store/app'
 
-
 type Mode = 'signin' | 'signup'
 
 /**
- * 独立的注册登录页（#/login）。
- * 只收用户名和密码：不填邮箱、不收验证码。密码在本机派生成哈希再发出，
- * 明文永远不出这台电脑；同一账号在任何电脑上算出的哈希一致，所以换机能对上人。
+ * 注册登录页（#/login）。
+ * 只收用户名和密码；密码在本机派生成哈希再发出，明文不出这台电脑。
  * 登录成功顺手把账号里的书搬回本机，然后进总览。
  */
 export function AuthPage() {
@@ -27,7 +25,7 @@ export function AuthPage() {
   const [signed, setSigned] = useState(() => !!readSettings())
   const [who, setWho] = useState(() => lastUsername())
 
-  /** 登录/注册之后紧接着把账号里的书搬回本机 —— 换电脑时这一步就是「数据都回来了」 */
+  /** 登录/注册之后紧接着把账号里的书搬回本机 */
   const bringBack = async () => {
     try {
       const r = await restoreAll()
@@ -92,41 +90,93 @@ export function AuthPage() {
     if (e.key === 'Enter' && !e.nativeEvent.isComposing) void submit()
   }
 
+  const label = 'mb-1.5 block text-[11px] font-medium tracking-wide text-ink-soft'
+
   return (
-    <div className="flex min-h-screen flex-col bg-paper px-4 py-8 text-ink">
-      <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col justify-center">
-        <div className="mb-6 flex items-center gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand/12 text-[15px] font-semibold text-brand">坊</span>
-          <div className="min-w-0">
-            <div className="text-[17px] font-semibold leading-tight">小说工坊</div>
-            <div className="mt-0.5 text-[11px] text-ink-soft">登录后换任何一台电脑都能接着写</div>
+    <div className="relative min-h-screen overflow-hidden bg-paper text-ink">
+      {/* 背景那一笔「墨」，只在宽屏出现，压得很淡 */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -bottom-40 -left-24 hidden select-none text-[340px] font-semibold leading-none text-ink/[0.035] lg:block"
+      >
+        墨
+      </div>
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -right-32 -bottom-24 hidden h-[420px] w-[420px] rounded-full bg-brand/[0.06] blur-3xl lg:block"
+      />
+
+      <div className="relative mx-auto grid min-h-screen w-full max-w-[1120px] items-center gap-10 px-5 py-10 lg:grid-cols-[1fr_420px] lg:gap-16 lg:px-10">
+        {/* 左：品牌 */}
+        <div className="hidden lg:block">
+          <div className="flex items-center gap-3">
+            <span className="grid h-11 w-11 place-items-center rounded-[14px] border border-brand/25 bg-brand/10 text-[19px] font-semibold text-brand">
+              墨
+            </span>
+            <span className="text-[12px] tracking-[0.32em] text-ink-soft/80">M O G A O</span>
           </div>
+
+          <h1 className="mt-12 text-[46px] font-semibold leading-none tracking-[0.04em]">墨稿</h1>
+          <div className="mt-6 h-px w-14 bg-brand/60" />
+          <p className="mt-6 text-[13px] leading-7 text-ink-soft">
+            长篇小说的写作台。
+            <br />
+            从选题、设定到成稿，九个阶段在同一张桌上。
+          </p>
         </div>
 
-        {
-          <div className="rounded-2xl border border-line bg-surface p-5 shadow-sm">
+        {/* 右：表单 */}
+        <div className="mx-auto w-full max-w-[420px] lg:mx-0">
+          <div className="mb-7 flex items-center gap-3 lg:hidden">
+            <span className="grid h-10 w-10 place-items-center rounded-xl border border-brand/25 bg-brand/10 text-[17px] font-semibold text-brand">
+              墨
+            </span>
+            <div>
+              <div className="text-[16px] font-semibold leading-tight">墨稿</div>
+              <div className="mt-0.5 text-[11px] text-ink-soft/85">长篇小说的写作台</div>
+            </div>
+          </div>
+
+          <div className="overflow-hidden rounded-[22px] border border-line bg-surface shadow-[0_18px_50px_-30px_rgba(31,29,26,0.45)]">
             {signed ? (
-              <div>
-                <div className="text-[13px] text-ink-soft">已经登着</div>
-                <div className="mt-1 flex items-baseline gap-2">
-                  <span className="text-[19px] font-semibold">{who || '这个账号'}</span>
-                  <span className="text-[11px] text-ink-soft/85">云端已连接</span>
+              <div className="p-7">
+                <div className="text-[11px] tracking-[0.18em] text-ink-soft/80">已登录</div>
+                <div className="mt-4 flex items-center gap-3">
+                  <span className="grid h-11 w-11 place-items-center rounded-full bg-brand/12 text-[15px] font-semibold text-brand">
+                    {(who || '墨').slice(0, 1)}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="truncate text-[17px] font-semibold">{who || '这个账号'}</div>
+                    <div className="mt-0.5 text-[11px] text-ink-soft/85">云端已连接</div>
+                  </div>
                 </div>
-                <div className="mt-4 flex gap-2">
-                  <Btn variant="primary" className="flex-1" onClick={() => navigate('/overview')}>
+
+                <div className="mt-6 grid gap-2">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/overview')}
+                    className="h-11 w-full rounded-xl bg-brand text-[13px] font-medium text-paper transition-[background-color,box-shadow,transform] hover:bg-brand-deep hover:shadow-[0_10px_24px_-14px_rgba(15,107,98,0.8)]"
+                  >
                     进入工作台
-                  </Btn>
-                  <Btn variant="outline" onClick={logout} disabled={busy}>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={logout}
+                    disabled={busy}
+                    className="h-11 w-full rounded-xl border border-line text-[13px] text-ink-soft transition-colors hover:border-brand/40 hover:text-ink disabled:opacity-50"
+                  >
                     {busy ? '退出中…' : '退出登录'}
-                  </Btn>
+                  </button>
                 </div>
-                <div className="mt-4 border-t border-line pt-3 text-[11px] leading-relaxed text-ink-soft/85">
+
+                <div className="mt-6 border-t border-line pt-4 text-[11px] leading-relaxed text-ink-soft/85">
                   想换账号：先退出，再用另一个用户名登录。本机已有的书不会被删。
                 </div>
               </div>
             ) : (
-              <>
-                <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-paper/70 p-1">
+              <div className="p-7">
+                {/* 登录 / 注册 */}
+                <div className="relative grid grid-cols-2 rounded-full border border-line bg-paper/80 p-1">
                   {(['signin', 'signup'] as const).map((m) => (
                     <button
                       key={m}
@@ -135,8 +185,10 @@ export function AuthPage() {
                         setMode(m)
                         setErr('')
                       }}
-                      className={`h-8 rounded-md text-[13px] transition-[color,background-color,border-color,box-shadow] ${
-                        mode === m ? 'bg-surface font-medium text-ink shadow-sm' : 'text-ink-soft'
+                      className={`h-9 rounded-full text-[13px] transition-[color,background-color,box-shadow] ${
+                        mode === m
+                          ? 'bg-surface font-medium text-ink shadow-[0_1px_6px_-2px_rgba(31,29,26,0.35)]'
+                          : 'text-ink-soft/85 hover:text-ink'
                       }`}
                     >
                       {m === 'signin' ? '登录' : '注册'}
@@ -144,71 +196,83 @@ export function AuthPage() {
                   ))}
                 </div>
 
-                <label className="mb-1 block text-[11px] text-ink-soft">用户名</label>
-                <Input
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  onKeyDown={onKey}
-                  placeholder="2–20 位，字母、数字、下划线或汉字"
-                  autoComplete="username"
-                  autoFocus
-                  spellCheck={false}
-                  className="h-10"
-                />
-
-                <label className="mb-1 mt-3 block text-[11px] text-ink-soft">密码</label>
-                <div className="relative">
+                <div className="mt-6">
+                  <label className={label} htmlFor="nf-user">
+                    用户名
+                  </label>
                   <Input
+                    id="nf-user"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    onKeyDown={onKey}
+                    placeholder="2–20 位，字母、数字、下划线或汉字"
+                    autoComplete="username"
+                    autoFocus
+                    spellCheck={false}
+                    className="h-11 rounded-xl"
+                  />
+                </div>
+
+                <div className="mt-4">
+                  <div className="mb-1.5 flex items-baseline justify-between">
+                    <label className="text-[11px] font-medium tracking-wide text-ink-soft" htmlFor="nf-pass">
+                      密码
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setShow((v) => !v)}
+                      className="text-[10px] text-ink-soft/70 transition-colors hover:text-brand"
+                    >
+                      {show ? '隐藏' : '显示'}
+                    </button>
+                  </div>
+                  <Input
+                    id="nf-pass"
                     type={show ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     onKeyDown={onKey}
                     placeholder="至少 6 位"
                     autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                    className="h-10 pr-14"
+                    className="h-11 rounded-xl"
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShow((v) => !v)}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded px-1.5 py-1 text-[10px] text-ink-soft/85 hover:text-ink"
-                  >
-                    {show ? '隐藏' : '显示'}
-                  </button>
                 </div>
 
                 {mode === 'signup' && (
-                  <>
-                    <label className="mb-1 mt-3 block text-[11px] text-ink-soft">再输一次密码</label>
+                  <div className="mt-4">
+                    <label className={label} htmlFor="nf-pass2">
+                      再输一次密码
+                    </label>
                     <Input
+                      id="nf-pass2"
                       type={show ? 'text' : 'password'}
                       value={confirm}
                       onChange={(e) => setConfirm(e.target.value)}
                       onKeyDown={onKey}
-                      placeholder="怕手滑打错"
+                      placeholder="确认一遍，免手滑"
                       autoComplete="new-password"
-                      className="h-10"
+                      className="h-11 rounded-xl"
                     />
-                  </>
+                  </div>
                 )}
 
-                {err && <div className="mt-3 rounded-md bg-red-50 px-3 py-2 text-[11px] leading-relaxed text-red-700">{err}</div>}
+                {err && (
+                  <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[11px] leading-relaxed text-red-700">
+                    {err}
+                  </div>
+                )}
 
-                <Btn variant="primary" className="mt-4 h-10 w-full" onClick={submit} disabled={busy}>
+                <button
+                  type="button"
+                  onClick={submit}
+                  disabled={busy}
+                  className="mt-6 h-11 w-full rounded-xl bg-brand text-[13px] font-medium text-paper transition-[background-color,box-shadow,transform] hover:bg-brand-deep hover:shadow-[0_12px_28px_-14px_rgba(15,107,98,0.85)] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
+                >
                   {busy ? (mode === 'signup' ? '正在建账号…' : '正在登录…') : mode === 'signup' ? '注册并进入' : '登录'}
-                </Btn>
-
-                <div className="mt-3 text-[10px] leading-relaxed text-ink-soft/85">
-                  只用用户名和密码，不填邮箱、不收验证码。密码在本机算成哈希再发出去，明文不离开这台电脑。
-                </div>
-
-                <div className="mt-4 text-center text-[11px] text-ink-soft">没有账号就点上面的「注册新账号」。</div>
-              </>
+                </button>
+              </div>
             )}
           </div>
-        }
-
-        <div className="mt-4 text-center text-[10px] leading-relaxed text-ink-soft/85">
-          没有账号就进不去工作台。登录后书存在云端，换电脑用同一个账号登进来，正文、细纲、设定都会回来。
         </div>
       </div>
     </div>

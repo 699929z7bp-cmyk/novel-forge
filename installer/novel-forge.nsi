@@ -3,7 +3,7 @@ SetCompressor /SOLID lzma
 
 !include "MUI2.nsh"
 
-!define APP_NAME "小说工坊"
+!define APP_NAME "墨稿"
 !define APP_EXE "novel-forge.exe"
 !define APP_ID "com.novelforge.app"
 !define APP_VERSION "0.1.0"

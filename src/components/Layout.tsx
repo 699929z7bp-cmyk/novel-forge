@@ -63,10 +63,10 @@ function SidebarContent({
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-2.5 px-4 pb-3.5 pt-4">
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-brand text-[15px] font-semibold text-surface shadow-[0_8px_18px_-10px_rgba(0,0,0,.55)]">
-          坊
+          墨
         </span>
         <span className="min-w-0">
-          <span className="block truncate text-[13px] font-semibold leading-tight tracking-tight">小说工坊</span>
+          <span className="block truncate text-[13px] font-semibold leading-tight tracking-tight">墨稿</span>
           <span className="mt-0.5 block truncate text-[10px] leading-none text-ink-soft/85">创作管理系统</span>
         </span>
       </div>
@@ -267,7 +267,7 @@ export function Layout() {
       [...STAGES, ...SHORTCUTS].find((s) => s.to === location.pathname)?.label ??
       GROUP_EXTRAS[location.pathname]?.label
     const book = current?.title
-    document.title = label ? `${label} · ${book || '小说工坊'}` : book || '小说工坊'
+    document.title = label ? `${label} · ${book || '墨稿'}` : book || '墨稿'
   }, [location.pathname, current?.title])
   /**
    * 备份到期提醒：数据只在这台浏览器里，超过 7 天没导出就该说话了。
