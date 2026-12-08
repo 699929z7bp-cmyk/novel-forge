@@ -3,15 +3,17 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { Badge, Btn, PageHeader, Section } from '../components/ui'
 import { AiConfig } from '../components/AiConfig'
 import { SyncPanel } from '../components/SyncPanel'
+import { BackupPanel } from '../components/BackupPanel'
 import { toast } from '../lib/toast'
 import { lastUsername, readSettings, signout } from '../lib/sync'
 import { CLOUD_BASE } from '../lib/cloud'
 
-type Tab = 'account' | 'sync' | 'ai'
+type Tab = 'account' | 'sync' | 'data' | 'ai'
 
 const TABS: { key: Tab; label: string; hint: string }[] = [
   { key: 'account', label: '账号', hint: '谁在写、怎么退出' },
   { key: 'sync', label: '同步', hint: '推拉这本书' },
+  { key: 'data', label: '数据', hint: '导出 / 恢复整库' },
   { key: 'ai', label: 'AI 辅助', hint: '接口与开关' },
 ]
 
@@ -24,14 +26,14 @@ export function SettingsPage() {
   const loc = useLocation()
   const initial = ((): Tab => {
     const t = new URLSearchParams(loc.search).get('tab')
-    return t === 'sync' || t === 'ai' ? t : 'account'
+    return t === 'sync' || t === 'data' || t === 'ai' ? t : 'account'
   })()
   const [tab, setTab] = useState<Tab>(initial)
 
   // 同一个页面里换 URL（比如从 AI 页点「去设置里配」再回来）也要换分区
   useEffect(() => {
     const t = new URLSearchParams(loc.search).get('tab')
-    setTab(t === 'sync' || t === 'ai' ? t : 'account')
+    setTab(t === 'sync' || t === 'data' || t === 'ai' ? t : 'account')
   }, [loc.search])
   const [signed, setSigned] = useState(() => !!readSettings())
   const [who, setWho] = useState(() => lastUsername())
@@ -118,6 +120,8 @@ export function SettingsPage() {
       )}
 
       {tab === 'sync' && <SyncPanel signed={signed} />}
+
+      {tab === 'data' && <BackupPanel />}
 
       {tab === 'ai' && (
         <div className="space-y-4">
