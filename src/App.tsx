@@ -6,8 +6,6 @@ import { purgeExpiredTrash } from './lib/trash'
 // 首屏那一个同步加载，其余按需加载：
 // 以前 14 个页面一起解析，冷启动要先吃掉整包 JS 才画得出第一屏
 import { OverviewPage } from './pages/OverviewPage'
-import { useLiveQuery } from 'dexie-react-hooks'
-import { db } from './db/db'
 import { readSettings } from './lib/sync'
 
 /** 页面都是具名导出，转成 lazy 要的 default */
@@ -27,8 +25,8 @@ const ManuscriptPage = page('ManuscriptPage', () => import('./pages/ManuscriptPa
 const RevisionPage = page('RevisionPage', () => import('./pages/RevisionPage'))
 const OpsPage = page('OpsPage', () => import('./pages/OpsPage'))
 const AiPage = page('AiPage', () => import('./pages/AiPage'))
-const SyncPage = page('SyncPage', () => import('./pages/SyncPage'))
 const AuthPage = page('AuthPage', () => import('./pages/AuthPage'))
+const SettingsPage = page('SettingsPage', () => import('./pages/SettingsPage'))
 
 /** 切页时短暂等待的占位：只在块下载的几十毫秒里出现，不做花活 */
 function PageFallback() {
@@ -44,20 +42,17 @@ function PageFallback() {
   )
 }
 
-/** 首次打开（本机一本书都没有、也没登账号）先给登录页；选了「先不登录」就不再来拦 */
+/**
+ * 门：没有账号就进不去。
+ * 「先不登录，只在本机写」那条旁路已经拆掉 —— 装完点开就是登录页，注册登录后才到主界面。
+ * 判断只看令牌在不在，不看本机有没有书，所以老用户也得先登录一次。
+ */
 function FirstRunGate() {
   const signed = !!readSettings()
-  const guest = (() => {
-    try {
-      return !!localStorage.getItem('nf:guest')
-    } catch {
-      return false
-    }
-  })()
-  const books = useLiveQuery(() => db.projects.count(), [])
-  if (signed || guest || books === undefined) return null
-  return books === 0 ? <Navigate to="/login" replace /> : null
+  if (!signed) return <Navigate to="/login" replace />
+  return null
 }
+
 
 /** 工作台外壳：先过首次引导，再进正常布局 */
 function Shell() {
@@ -97,7 +92,8 @@ export default function App() {
             <Route path="ops" element={<OpsPage />} />
             <Route path="revision" element={<RevisionPage />} />
             <Route path="ai" element={<AiPage />} />
-            <Route path="sync" element={<SyncPage />} />
+            <Route path="settings" element={<SettingsPage />} />
+            <Route path="sync" element={<Navigate to="/settings?tab=sync" replace />} />
             <Route path="*" element={<Navigate to="/overview" replace />} />
           </Route>
         </Routes>

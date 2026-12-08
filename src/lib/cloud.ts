@@ -1,3 +1,4 @@
+import { bytesToBase64, pbkdf2Sha256 } from './pbkdf2'
 /**
  * 云开发直连层：浏览器直接打腾讯云开发的网关，调到 public schema 里的 nf_* 函数。
  *
@@ -74,24 +75,25 @@ export function canHash(): boolean {
 }
 
 /**
- * 密码派生。因为哈希要在浏览器里算（服务端只有数据库函数，拿明文没意义也不安全），
+ * 密码派生。因为哈希要在本机算（服务端只有数据库函数，拿明文没意义也不安全），
  * 同一账号在任何电脑上都必须算出同一个值，所以盐取用户名本身（已小写）。
- * 迭代 15 万次 PBKDF2-SHA256，结果 64 位 base64，拼成 pbkdf2$轮数$值 存库。
+ * 迭代 15 万次 PBKDF2-SHA256，取 256 位，拼成 pbkdf2$轮数$值 存库。
+ *
+ * 先走 WebCrypto（快）；拿不到 crypto.subtle 的场合（比如桌面版从自定义协议打开）
+ * 退到纯 JS 实现，两边输出逐字节相同，所以同一账号在网页版、桌面版算出来的是同一串。
  */
 export async function hashPassword(username: string, password: string): Promise<string> {
-  if (!canHash()) throw new CloudError(0, '当前不是 https 打开，浏览器不给算密码，请用 https 地址访问')
   const enc = new TextEncoder()
   const salt = `nf:v1:${username.trim().toLowerCase()}`
-  const key = await crypto.subtle.importKey('raw', enc.encode(password.normalize('NFKC')), 'PBKDF2', false, ['deriveBits'])
-  const bits = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', salt: enc.encode(salt), iterations: 150000, hash: 'SHA-256' },
-    key,
-    256,
-  )
-  let bin = ''
-  const bytes = new Uint8Array(bits)
-  for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i])
-  return `pbkdf2$150000$${btoa(bin)}`
+  const pwd = enc.encode(password.normalize('NFKC'))
+  if (canHash()) {
+    const key = await crypto.subtle.importKey('raw', pwd, 'PBKDF2', false, ['deriveBits'])
+    const bits = await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', salt: enc.encode(salt), iterations: 150000, hash: 'SHA-256' },
+      key,
+      256,
+    )
+    return `pbkdf2$150000$${bytesToBase64(new Uint8Array(bits))}`
+  }
+  return `pbkdf2$150000$${bytesToBase64(pbkdf2Sha256(pwd, enc.encode(salt), 150000))}`
 }
-
-
