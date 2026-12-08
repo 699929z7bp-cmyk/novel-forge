@@ -1,0 +1,17 @@
+import { launch, BASE } from './lib.mjs'
+import { seed, setCurrent } from './data.mjs'
+const { browser, page } = await launch()
+page.on('pageerror', (e) => console.log('ERR', e.message))
+console.log('BASE', BASE)
+await page.goto(BASE, { waitUntil: 'domcontentloaded' })
+await page.waitForFunction(() => document.body.innerText.includes('小说工坊'))
+const s = await seed(page, { books: 1, chapters: 2000 })
+console.log('seed', JSON.stringify(s))
+await setCurrent(page, s.projectIds[0])
+const t0 = Date.now()
+await page.goto(BASE + '#/overview', { waitUntil: 'domcontentloaded' })
+console.log('nav', Date.now() - t0)
+await page.waitForTimeout(8000)
+const txt = await page.evaluate(() => document.body.innerText.slice(0, 600))
+console.log('TEXT:', JSON.stringify(txt))
+await browser.close()

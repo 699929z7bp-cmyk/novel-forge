@@ -1,0 +1,35 @@
+import { launch, BASE } from './lib.mjs'
+import { seed, setCurrent } from './data.mjs'
+const { browser, page } = await launch()
+await page.goto(BASE, { waitUntil: 'domcontentloaded' })
+await page.waitForFunction(() => document.body.innerText.includes('小说工坊'))
+const s = await seed(page, { books: 1, chapters: 20 })
+await setCurrent(page, s.projectIds[0])
+await page.reload({ waitUntil: 'domcontentloaded' })
+await page.waitForFunction(() => document.body.innerText.includes('项目库'), null, { timeout: 60000 })
+const go = async (i) => {
+  await page.evaluate((n) => { location.hash = '#/manuscript?index=' + n }, i)
+  await page.waitForFunction(() => (document.querySelector('#manuscript-body')?.value || '').length > 10, null, { timeout: 60000 })
+  await page.waitForTimeout(500)
+}
+await go(3)
+const lenBefore = await page.evaluate(() => document.querySelector('#manuscript-body').value.length)
+const mark = '尾部追加XYZ'
+await page.locator('#manuscript-body').click()
+await page.keyboard.type(mark)
+await page.waitForTimeout(80)
+const v = await page.evaluate(() => document.querySelector('#manuscript-body').value)
+const lenAfterType = v.length
+const rawRescue = await page.evaluate(() => localStorage.getItem('nf:rescue:1000003'))
+console.log('lenBefore', lenBefore, 'lenAfterType', lenAfterType, 'rescueExists', !!rawRescue, 'rescueLen', rawRescue ? JSON.parse(rawRescue).content.length : 0)
+await page.evaluate(() => { window.dispatchEvent(new Event('pagehide')) })
+await page.waitForTimeout(80)
+const r2 = await page.evaluate(() => { const raw = localStorage.getItem('nf:rescue:1000003'); return raw ? JSON.parse(raw).content.length : 0 })
+console.log('rescueLenAfterPagehide', r2)
+await page.reload({ waitUntil: 'domcontentloaded' })
+await page.waitForFunction(() => document.body.innerText.includes('项目库'), null, { timeout: 60000 })
+await go(3)
+await page.waitForTimeout(1500)
+const val = await page.evaluate(() => document.querySelector('#manuscript-body').value)
+console.log('afterReload len', val.length, 'hasMark', val.includes(mark), 'sameTail', val.slice(-15))
+await browser.close()

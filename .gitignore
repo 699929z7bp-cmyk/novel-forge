@@ -20,3 +20,9 @@ src-tauri/gen
 # 同步服务的本地数据库与密钥
 server/data
 server/.env
+
+# 审计脚本自带的依赖与截图，不进仓库
+tools/audit/node_modules
+tools/audit/shots
+tools/audit/results
+
