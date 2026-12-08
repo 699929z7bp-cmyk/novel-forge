@@ -6,7 +6,7 @@ import { db } from '../src/db/db'
 import { buildBackup, readBackupFile } from '../src/lib/backup'
 import type { BackupPayload } from '../src/lib/backup'
 import { makeChapter, makeProject } from './support'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 
 /**
  * 四步：导入 → 升级 → 导出 → 再导入，计数必须一致。
@@ -37,9 +37,12 @@ async function gidAudit() {
   return bad
 }
 
-const realPath = 'H:\\元页创作平台_恢复合集\\04_数据\\备份快照\\novel-forge-backup-202612061640.json'
+// 真实备份是某台机器上的私人文件，不能写死路径：没有就明说跳过，别让整套测试跟着红灯
+const realPath =
+  process.env.NF_REAL_BACKUP ??
+  'H:/元页创作平台_恢复合集/04_数据/备份快照/novel-forge-backup-202612061640.json'
 
-test('四步计数一致：真实备份 202612061640', async () => {
+test('四步计数一致：真实备份 202612061640', { skip: !existsSync(realPath) ? '没有真实备份文件（可用 NF_REAL_BACKUP 指定）' : false }, async () => {
   await Dexie.delete('novel-forge')
   await db.open()
   const text = readFileSync(realPath, 'utf8')
@@ -114,4 +117,3 @@ test('四步计数一致：合成 2000 章备份', async () => {
   const gidSet = new Set((await db.chapters.toArray()).map((r) => r.gid))
   assert.equal(gidSet.size, 2000, '2000 章 gid 必须全不同')
 })
-
