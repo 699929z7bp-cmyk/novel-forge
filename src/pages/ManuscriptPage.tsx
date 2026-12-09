@@ -12,7 +12,7 @@ import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
 import { aiHealth, aiRevise, REVISE_LABEL, type ReviseMode } from '../lib/ai'
 import { countWords } from '../lib/rules'
-import { registerFlusher } from '../lib/flush'
+import { flushAllWrites, registerFlusher } from '../lib/flush'
 import { useWideLayout } from '../lib/useMediaQuery'
 import { clearRescue, readRescue, writeRescue, type Rescue } from '../lib/rescue'
 import { listSnapshots, snapshotChapter } from '../lib/snapshots'
@@ -1673,6 +1673,9 @@ function ManuscriptInner() {
   /* 切章的唯一出口：当前章、地址栏、上次章三处一起改。
      原来只有「细纲跳过来」带 index、跳完还把 URL 清空，刷新必然回到第 1 章。 */
   const pick = (id: number) => {
+    // 切章前先把内存里的字发起落库，不等 20ms 防抖：
+    // 打完最后一个字立刻点目录，卸载会把那个定时器清掉，这一句就只剩救生圈里的副本了。
+    void flushAllWrites()
     setActiveId(id)
     const idx = sorted.find((c) => c.id === id)?.index
     if (idx == null) return
@@ -1690,6 +1693,7 @@ function ManuscriptInner() {
   const goto = (c: typeof prev) => c && pick(c.id!)
   /** 续写下一章：写完最后一章直接往下写，不用回细纲页加一行再翻回来 */
   const createNext = async () => {
+    void flushAllWrites() // 换到新章前，把这一章没落盘的字先发出去
     const nextIndex = sorted.length ? sorted[sorted.length - 1].index + 1 : 1
     const id = await db.chapters.add({
       projectId,
