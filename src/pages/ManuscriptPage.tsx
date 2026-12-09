@@ -1694,23 +1694,29 @@ function ManuscriptInner() {
   /** 续写下一章：写完最后一章直接往下写，不用回细纲页加一行再翻回来 */
   const createNext = async () => {
     void flushAllWrites() // 换到新章前，把这一章没落盘的字先发出去
-    const nextIndex = sorted.length ? sorted[sorted.length - 1].index + 1 : 1
-    const id = await db.chapters.add({
-      projectId,
-      index: nextIndex,
-      title: '',
-      goal: '',
-      conflict: '',
-      hookType: '',
-      pleasureType: '',
-      characterIds: [],
-      wordTarget: project?.chapterWords || 2000,
-      content: '',
-      status: 'draft',
-      storyDay: null,
-      createdAt: now(),
-      updatedAt: now(),
-    } as ChapterRow)
+    // 章号必须进事务重查：sorted 是内存快照，两个窗口同时点「续写下一章」会拿到同一个
+    // index，之后 ?index= 指向、卷章统计、目录顺序全乱，而且没有任何报错。
+    const { id, index: nextIndex } = await db.transaction('rw', db.chapters, async () => {
+      const rows = await db.chapters.where('projectId').equals(projectId).toArray()
+      const nextIndex = rows.reduce((m, c) => (c.index > m ? c.index : m), 0) + 1
+      const id = await db.chapters.add({
+        projectId,
+        index: nextIndex,
+        title: '',
+        goal: '',
+        conflict: '',
+        hookType: '',
+        pleasureType: '',
+        characterIds: [],
+        wordTarget: project?.chapterWords || 2000,
+        content: '',
+        status: 'draft',
+        storyDay: null,
+        createdAt: now(),
+        updatedAt: now(),
+      } as ChapterRow)
+      return { id, index: nextIndex }
+    })
     setActiveId(Number(id))
     localStorage.setItem(lastKey, String(nextIndex))
     setParams(

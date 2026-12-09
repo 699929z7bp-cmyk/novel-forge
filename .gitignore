@@ -26,3 +26,5 @@ tools/audit/node_modules
 tools/audit/shots
 tools/audit/results
 
+# 审查与实测的临时产物（脚本、截图、事实 JSON），不进仓库
+.tmp-review/
