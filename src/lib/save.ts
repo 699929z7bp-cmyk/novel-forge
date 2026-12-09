@@ -6,8 +6,8 @@
 
 export type SaveOutcome =
   | { status: 'saved'; at: number }
-  /** 没有需要写的东西：没改动，或者这一章已经不在了 */
-  | { status: 'clean' }
+  /** 没有需要写的东西：没改动，或者这一章已经不在了。snapshotted=真留了一个存档点 */
+  | { status: 'clean'; snapshotted?: boolean }
   /** 库里这一行被别人改过，没有覆盖 */
   | { status: 'conflict'; at: number }
   | { status: 'failed'; message: string }

@@ -358,7 +358,7 @@ export function Layout() {
       return
     }
     if (r.status === 'saved') toast('已保存', 'ok')
-    else if (r.status === 'clean') toast('没有新的改动')
+    else if (r.status === 'clean') toast(r.snapshotted ? '内容没变，已留一个存档点' : '没有新的改动')
     else if (r.status === 'conflict') toast('另一处已经改过这一章，先处理页面里的冲突提示', 'error')
     else toast(`保存失败：${r.message}`, 'error')
   }

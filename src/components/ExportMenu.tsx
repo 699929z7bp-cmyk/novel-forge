@@ -4,6 +4,7 @@ import { db } from '../db/db'
 import type { ChapterRow, Project } from '../db/types'
 import { exportManuscript, exportVolumeZip, pickChapters, type ExportFormat } from '../lib/export'
 import { Popover } from './Popover'
+import { flushAllWrites } from '../lib/flush'
 
 const FORMATS: { key: ExportFormat; label: string; desc: string }[] = [
   { key: 'txt', label: 'TXT 纯文本', desc: '最通用，任何地方都能打开' },
@@ -19,6 +20,8 @@ const FORMATS: { key: ExportFormat; label: string; desc: string }[] = [
  */
 export function ExportMenu({ project, chapters }: { project: Project; chapters: ChapterRow[] }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  /** 导出要先等正文页把最后一句刷进库，这期间按钮禁用，免得连点两份 */
+  const [busy, setBusy] = useState(false)
   /** 投稿只发定稿：草稿章常是半截的，一起导出去反而要自己筛 */
   const [onlyDone, setOnlyDone] = useState(false)
   const doneCount = chapters.filter((c) => c.status === 'done' && (c.content ?? '').trim()).length
@@ -37,21 +40,48 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
     return () => window.clearTimeout(t)
   }, [msg])
 
-  const run = (fmt: ExportFormat) => {
+  /** 导出前先 flush 再重取：liveQuery 的 rows 可能还停在上一次渲染，少一句就是少一句 */
+  const freshRows = async (): Promise<ChapterRow[]> => {
+    await flushAllWrites()
+    const rows = await db.chapters.where('projectId').equals(project.id!).toArray()
+    const sorted = rows.sort((a, b) => a.index - b.index)
+    return onlyDone ? sorted.filter((c) => c.status === 'done') : sorted
+  }
+
+  const run = async (fmt: ExportFormat) => {
+    if (busy) return
+    setBusy(true)
     try {
-      const file = exportManuscript(project, pool, fmt)
-      setMsg({ ok: true, text: `已导出 ${file.name}` })
+      const rows = await freshRows()
+      const n = pickChapters(rows).length
+      if (!n) {
+        setMsg({ ok: false, text: onlyDone ? '还没有定稿章，先写一章再标定稿' : '还没有正文，先写一章' })
+        return
+      }
+      const file = exportManuscript(project, rows, fmt)
+      setMsg({ ok: true, text: `已导出 ${file.name}（${n} 章）` })
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message })
+    } finally {
+      setBusy(false)
     }
   }
 
-  const runZip = () => {
+  const runZip = async () => {
+    if (busy) return
+    setBusy(true)
     try {
-      const file = exportVolumeZip(project, pool, volumes)
+      const rows = await freshRows()
+      if (!pickChapters(rows).length) {
+        setMsg({ ok: false, text: '还没有正文，先写一章' })
+        return
+      }
+      const file = exportVolumeZip(project, rows, volumes)
       setMsg({ ok: true, text: `已导出 ${file.name}` })
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message })
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -87,13 +117,13 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
               <span className="tabular-nums">{onlyDone ? `${doneCount} 章` : `共 ${chapters.filter((c) => (c.content ?? '').trim()).length} 章`}</span>
             </button>
             <div className="px-2 py-1.5 text-[10px] text-ink-soft">
-              {ready ? `导出 ${ready} 章` : onlyDone ? '还没有定稿章，先写一章再标定稿' : '还没有正文，先写一章'}
+              {busy ? '导出中…' : ready ? `导出 ${ready} 章` : onlyDone ? '还没有定稿章，先写一章再标定稿' : '还没有正文，先写一章'}
             </div>
             {FORMATS.map((f) => (
               <button
                 key={f.key}
                 type="button"
-                disabled={!ready}
+                disabled={!ready || busy}
                 onClick={() => {
                   close()
                   run(f.key)
@@ -108,7 +138,7 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
               <div className="mt-1 border-t border-line pt-1">
                 <button
                   type="button"
-                  disabled={!ready}
+                  disabled={!ready || busy}
                   onClick={() => {
                     close()
                     runZip()
