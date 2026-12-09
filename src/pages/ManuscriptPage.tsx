@@ -104,17 +104,55 @@ function Editor({
   } | null>(null)
   const [undoRev, setUndoRev] = useState<{ start: number; before: string; after: string } | null>(null)
   const [revErr, setRevErr] = useState('')
-  /* 应用级撤销：每步记一份改动前的文本+光标，只留最近 50 步。
-     受控 textarea 的 value 由 React 改写，原生撤销栈会被打断，所以自己记一份。 */
-  const undoStack = useRef<Array<{ text: string; caret: number }>>([])
+  /* 应用级撤销/重做：每步记一份改动前的文本+光标，各留最近 200 步（长篇一次坐下来常常要退几十步）。
+     受控 textarea 的 value 由 React 改写，原生撤销栈会被打断，所以自己记两份。 */
+  const UNDO_LIMIT = 200
+  /* 一次撤销退多少：600ms 内的连续输入并成一步，一条最多并 30 个字。
+     不合并的话 200 步只够退 200 个字，日更 6000 字等于没有撤销纵深；
+     只按时间并又会让"一口气敲进去的整段"一步退光，所以再加一个字数上限。 */
+  const UNDO_MERGE_MS = 600
+  const UNDO_MERGE_CHARS = 30
+  type TextSnap = { text: string; caret: number }
+  const undoStack = useRef<TextSnap[]>([])
+  const redoStack = useRef<TextSnap[]>([])
+  /* 当前这条撤销记录还在吸收输入吗：上次输入时刻 + 已并进多少字 */
+  const undoBucket = useRef<{ at: number; chars: number } | null>(null)
+
+  /** 压一步撤销；chars 是这一步动了多少字，留给下一次判断能不能继续并 */
+  const pushUndo = (text: string, caret: number, chars = 0) => {
+    undoStack.current.push({ text, caret })
+    if (undoStack.current.length > UNDO_LIMIT) undoStack.current.shift()
+    undoBucket.current = { at: Date.now(), chars }
+  }
   /* 中文输入法：拼音还在候选框里的时候 input 事件也照报。
      组合期间只更新显示，不压撤销栈、不落库；上屏那一下才算一步。 */
   const preCompose = useRef<string | null>(null)
 
   const bodyEl = () => document.getElementById('manuscript-body') as HTMLTextAreaElement | null
 
+  /* 这一章上次停在哪个字、滚到哪儿（按章存）。
+     长篇写到一半跑去查设定、再切回来，正文应该还在刚才那一屏，而不是回到开头。 */
+  const posKey = `nf:pos:${chapter.id}`
+  const posRef = useRef<{ caret: number; top: number } | null>(null)
+  const posTimer = useRef(0)
+  const writePos = () => {
+    if (posRef.current) localStorage.setItem(posKey, JSON.stringify(posRef.current))
+  }
+  const touchPos = () => {
+    const el = bodyEl()
+    if (!el) return
+    posRef.current = { caret: el.selectionStart ?? 0, top: el.scrollTop }
+    if (posTimer.current) return
+    // 滚动/输入事件很密，1.2 秒写一次 localStorage 就够；卸载时另有一次立即写
+    posTimer.current = window.setTimeout(() => {
+      posTimer.current = 0
+      writePos()
+    }, 1200)
+  }
+
   /** 少于 8 个字不值得花一次请求；空选区就当没选 */
   const readSel = () => {
+    touchPos()
     const el = bodyEl()
     if (!el) return
     const start = el.selectionStart
@@ -146,7 +184,7 @@ function Editor({
   }
 
   /** 替换是人点的：点之前原文一直是原文，点之后留一步撤销 */
-  const applyRevise = () => {
+  const applyRevise = async () => {
     const el = bodyEl()
     const r = revised
     if (!el || !r) return
@@ -156,7 +194,25 @@ function Editor({
       setRevErr('这一段刚被改过，位置对不上了，重新选一次再改写')
       return
     }
-    onChange(cur.slice(0, r.start) + r.after + cur.slice(r.start + r.before.length))
+    // 替换会整段盖掉原文，但它同样是一次写库：先按 flush 的规则比一次基准，
+    // 这一章刚在别处被改过时改写结果没有落脚点，交给下面的冲突条，别拿旧文本盖上去。
+    const row = await db.chapters.get(chapter.id!)
+    if (row && row.updatedAt !== baseStamp.current && row.content !== latest.current) {
+      setConflict({ theirs: row.content, at: row.updatedAt })
+      setRevErr('这一章刚在别处被改过，先处理下面的冲突再替换')
+      return
+    }
+    // 改写前的原文先留一版：历史里能找回「AI 动手之前」的样子
+    await snapshotChapter(chapter, cur, 'AI 改写前')
+    // 上面两次 await 期间用户可能又打了字，替换位置按最新正文重算一次
+    const now = bodyEl()?.value ?? ''
+    if (now.slice(r.start, r.start + r.before.length) !== r.before) {
+      setRevised(null)
+      setRevErr('这一段刚被改过，位置对不上了，重新选一次再改写')
+      return
+    }
+    undoBucket.current = null // 替换自成一步，不和后面的输入并
+    onChange(now.slice(0, r.start) + r.after + now.slice(r.start + r.before.length))
     setUndoRev({ start: r.start, before: r.before, after: r.after })
     setRevised(null)
     setSel(null)
@@ -195,6 +251,38 @@ function Editor({
     )
   }, [locate])
 
+  /* 回到这一章：把上次的光标和滚动位置放回去。
+     不 focus —— 刚点完章节下拉就把焦点拽进正文，接着想点「导出」会点不到。 */
+  useEffect(() => {
+    if (locate) return // 外部带着词来定位时，以那个词为准
+    const raw = localStorage.getItem(posKey)
+    if (!raw) return
+    let saved: { caret: number; top: number } | null = null
+    try {
+      saved = JSON.parse(raw)
+    } catch {
+      saved = null
+    }
+    const el = bodyEl()
+    if (!saved || !el) return
+    const caret = Math.max(0, Math.min(saved.caret ?? 0, el.value.length))
+    el.setSelectionRange(caret, caret)
+    el.scrollTop = saved.top ?? 0
+    // 字体/换行算完行高才定，隔一帧再校一次，否则长文会偏几行
+    requestAnimationFrame(() => {
+      if (el.isConnected) el.scrollTop = saved!.top ?? 0
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [posKey, locate])
+
+  useEffect(() => {
+    return () => {
+      window.clearTimeout(posTimer.current)
+      writePos()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [posKey])
+
   /** 强制写一版（冲突里选了「用我的」时用），跳过比对 */
   const forceSave = async (content: string) => {
     const at = Date.now()
@@ -202,6 +290,9 @@ function Editor({
     // 基准落后就会把自己的写当成「别人改的」，自己跟自己冲突。
     latest.current = content
     setText(content)
+    undoStack.current = [] // 整章换成了另一版，之前的撤销/重做步骤已经没有落点
+    redoStack.current = []
+    undoBucket.current = null
     await db.chapters.update(chapter.id!, { content, updatedAt: at, writtenAt: at })
     // 落盘之后才认这一版是「已存」：写失败时基准留在原处，下一次 flush 还会重试
     savedValue.current = content
@@ -230,7 +321,16 @@ function Editor({
   }, [])
 
   const flush = async (opts?: { reason?: string }): Promise<SaveOutcome> => {
-    if (latest.current === savedValue.current) return { status: 'clean' }
+    if (latest.current === savedValue.current) {
+      // 内容没变，但「手动保存」是作者唯一的存档动作：库里这一版也该落一个点。
+      // 原来这里直接 return clean，加上落盘时会把 savedValue 追平，
+      // 结果 Ctrl+S 几乎永不产生快照（实测连按 Ctrl+S 快照数始终 0），历史列表等于摆设。
+      if (opts?.reason) {
+        const kept = await snapshotChapter(chapter, latest.current, opts.reason)
+        return kept ? { status: 'clean', snapshotted: true } : { status: 'clean' }
+      }
+      return { status: 'clean' }
+    }
     // 关页/崩溃兜底：IndexedDB 的写是异步的，unload 时可能来不及；先同步塞进 localStorage
     writeRescue(chapter.id!, latest.current, 'unload')
     const row = await db.chapters.get(chapter.id!)
@@ -275,7 +375,7 @@ function Editor({
   const saveNow = async () => {
     const r = await flush({ reason: '手动保存前' })
     if (r.status === 'saved') toast('已保存', 'ok')
-    else if (r.status === 'clean') toast('没有新的改动')
+    else if (r.status === 'clean') toast(r.snapshotted ? '内容没变，已留一个存档点' : '没有新的改动')
     else if (r.status === 'conflict') toast('另一处已经改过这一章，先处理下面的冲突', 'error')
     else toast(`保存失败：${r.message}`, 'error')
   }
@@ -287,6 +387,16 @@ function Editor({
   }
 
   const restoreSnap = async (s: SnapshotRow) => {
+    // 恢复是整章换掉，同样是一次写库：别人在这期间写过这一章就先别动，
+    // 否则点「回到 20:14 那一版」会把另一个窗口刚写的几百字直接抹掉。
+    const row = await db.chapters.get(chapter.id!)
+    if (row && row.updatedAt !== baseStamp.current && row.content !== latest.current) {
+      setConflict({ theirs: row.content, at: row.updatedAt })
+      setConfirmId(null)
+      setHistOpen(false)
+      toast('这一章刚在别处被改过，先处理下面的冲突再恢复', 'error')
+      return
+    }
     // 恢复本身也是一次改动：先把眼前这一版留住，点错了还回得来
     await snapshotChapter(chapter, latest.current, '恢复前')
     const at = Date.now()
@@ -301,6 +411,9 @@ function Editor({
     }
     savedValue.current = s.content
     baseStamp.current = at
+    undoStack.current = [] // 整章换了版本，之前的步骤没有落点
+    redoStack.current = []
+    undoBucket.current = null
     setText(s.content)
     setSavedAt(at)
     setConfirmId(null)
@@ -425,6 +538,11 @@ function Editor({
     savedValue.current = chapter.content
     baseStamp.current = chapter.updatedAt
     setText(chapter.content)
+    // 时间线已经被别人的一版截断了：栈里那些「跟随之前」的快照再退回去，
+    // 就是把对方刚写的字盖掉（实测过：一个 Ctrl+Z 吃掉另一个窗口整段）。
+    undoStack.current = []
+    redoStack.current = []
+    undoBucket.current = null
   }, [chapter.content, chapter.updatedAt])
 
   useEffect(() => {
@@ -432,13 +550,21 @@ function Editor({
       window.clearTimeout(timer.current)
       if (latest.current === savedValue.current) return
       const mine = latest.current
+      // 关页/崩溃时 IndexedDB 的写来得及的概率很低，所以先同步把这一版塞进 localStorage。
+      // 原来这步只写在「别人也改过」的分支里，正常关标签反而什么都没有——实测就是库没进、救生圈为空。
+      writeRescue(chapter.id!, mine, 'unload')
       void (async () => {
         const row = await db.chapters.get(chapter.id!)
         if (!row) return
         if (row.updatedAt === baseStamp.current) {
-          await db.chapters.update(chapter.id!, { content: mine, updatedAt: Date.now() })
+          try {
+            await db.chapters.update(chapter.id!, { content: mine, updatedAt: Date.now() })
+            clearRescue(chapter.id!) // 真进了库才撤掉兜底副本
+          } catch {
+            // 写失败就留着这份，下次打开会提示「上次没存上」
+          }
         } else if (row.content !== mine) {
-          // 别人也改过：不覆盖，把自己的版本存进救生圈
+          // 别人也改过：不覆盖，把本地版本标成冲突，交给人选
           writeRescue(chapter.id!, mine, 'conflict')
         }
       })()
@@ -454,9 +580,18 @@ function Editor({
     }
     const prev = latest.current
     if (prev !== v) {
-      // 这一步之前的文本进栈；栈满 50 步就丢最老的
-      undoStack.current.push({ text: prev, caret: bodyEl()?.selectionStart ?? 0 })
-      if (undoStack.current.length > 50) undoStack.current.shift()
+      const now = Date.now()
+      const moved = Math.abs(v.length - prev.length)
+      const b = undoBucket.current
+      // 同一个「输入节拍」里的连续改动并成一步：600ms 内、且这条还没并满 30 字
+      if (b && now - b.at < UNDO_MERGE_MS && b.chars + moved <= UNDO_MERGE_CHARS) {
+        b.at = now
+        b.chars += moved
+      } else {
+        pushUndo(prev, bodyEl()?.selectionStart ?? 0, moved)
+      }
+      // 打了新字，之前撤掉的那条重做线就作废了（和编辑器的惯例一致）
+      redoStack.current = []
     }
     setText(v)
     latest.current = v
@@ -472,11 +607,51 @@ function Editor({
     const snap = undoStack.current.pop()
     if (!snap) return
     e.preventDefault()
-    latest.current = snap.text
-    setText(snap.text)
-    window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(flush, 20)
-    bodyEl()?.setSelectionRange(snap.caret, snap.caret)
+    undoBucket.current = null // 撤销之后是新的节拍，别让下一段输入并进这一条
+    // 撤销也是一次写库。别人在这期间改过这一章时，退回去就是把对方的字盖掉，
+    // 所以先按 flush 的同一套规则比一次 updatedAt：冲突就交给红条，正文一个字不动。
+    void (async () => {
+      const row = await db.chapters.get(chapter.id!)
+      if (row && row.updatedAt !== baseStamp.current && row.content !== savedValue.current) {
+        undoStack.current.push(snap) // 没退成，把这一步放回栈顶
+        setConflict({ theirs: row.content, at: row.updatedAt })
+        return
+      }
+      // 撤掉的这一步要能重做：把眼前的文本压进重做栈
+      redoStack.current.push({ text: latest.current, caret: bodyEl()?.selectionStart ?? 0 })
+      if (redoStack.current.length > UNDO_LIMIT) redoStack.current.shift()
+      latest.current = snap.text
+      setText(snap.text)
+      window.clearTimeout(timer.current)
+      timer.current = window.setTimeout(flush, 20)
+      bodyEl()?.setSelectionRange(snap.caret, snap.caret)
+    })()
+  }
+
+  /** Ctrl/Cmd+Shift+Z 或 Ctrl/Cmd+Y：重做一步；和撤销一样，写库前先比一次基准 */
+  const onRedo = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    const k = e.key.toLowerCase()
+    const hit = (e.ctrlKey || e.metaKey) && !e.altKey && (k === 'y' || (k === 'z' && e.shiftKey))
+    if (!hit) return
+    const snap = redoStack.current.pop()
+    if (!snap) return
+    e.preventDefault()
+    undoBucket.current = null
+    void (async () => {
+      const row = await db.chapters.get(chapter.id!)
+      if (row && row.updatedAt !== baseStamp.current && row.content !== savedValue.current) {
+        redoStack.current.push(snap)
+        setConflict({ theirs: row.content, at: row.updatedAt })
+        return
+      }
+      undoStack.current.push({ text: latest.current, caret: bodyEl()?.selectionStart ?? 0 })
+      if (undoStack.current.length > UNDO_LIMIT) undoStack.current.shift()
+      latest.current = snap.text
+      setText(snap.text)
+      window.clearTimeout(timer.current)
+      timer.current = window.setTimeout(flush, 20)
+      bodyEl()?.setSelectionRange(snap.caret, snap.caret)
+    })()
   }
 
   const words = countWords(text)
@@ -1040,7 +1215,10 @@ function Editor({
           id="manuscript-body"
           value={text}
           onChange={(e) => onChange(e.target.value, (e.nativeEvent as InputEvent).isComposing)}
-          onKeyDown={onUndo}
+          onKeyDown={(e) => {
+            onRedo(e) // 先认 Ctrl+Shift+Z / Ctrl+Y；撤销那边会忽略带 Shift 的
+            onUndo(e)
+          }}
           /* 上屏前把「上一步」还原成组合开始时的文本，紧接着的 onChange 才会被记成一步 */
           onCompositionStart={() => {
             preCompose.current = latest.current
@@ -1053,8 +1231,8 @@ function Editor({
             const prev = preCompose.current ?? latest.current
             preCompose.current = null
             if (prev !== v) {
-              undoStack.current.push({ text: prev, caret: el?.selectionStart ?? 0 })
-              if (undoStack.current.length > 50) undoStack.current.shift()
+              // 一次上屏就是一步；这里原来写死 50，中英混输会把栈提前砍掉四分之三
+              pushUndo(prev, el?.selectionStart ?? 0, Math.abs(v.length - prev.length))
             }
             setText(v)
             latest.current = v
@@ -1064,6 +1242,7 @@ function Editor({
           onSelect={readSel}
           onMouseUp={readSel}
           onKeyUp={readSel}
+          onScroll={touchPos}
           placeholder="正文。这一页只管写，校验和统计在别处。"
           /* 一行别拉太长：中文正文超过 40 来字眼睛就回行困难，这里限宽并居中 */
           className="paper-textarea mx-auto block min-h-[420px] w-full resize-none border-0 bg-transparent text-ink outline-none placeholder:text-ink-soft/85"
@@ -1125,7 +1304,7 @@ function Editor({
         <div className="shrink-0 whitespace-nowrap text-[11px] tabular-nums text-ink-soft/85">
           <span className="text-[13px] font-medium text-ink">{words.toLocaleString()}</span>
           <span className="mx-0.5 text-ink-soft/85">/</span>
-          {chapter.wordTarget.toLocaleString()}
+          {chapter.wordTarget ? chapter.wordTarget.toLocaleString() : '未设目标'}
           <span className="ml-0.5">字</span>
           {sessionDelta > 0 && (
             <span className="ml-2 hidden text-brand sm:inline">本轮 +{sessionDelta.toLocaleString()}</span>
@@ -1455,6 +1634,9 @@ function ManuscriptInner() {
     return m
   }, [sorted])
 
+  /** 上次写到第几章：从侧栏点「正文」进来、或者刷新，都回到那一章 */
+  const lastKey = `nf:lastChapter:${projectId}`
+
   useEffect(() => {
     if (!sorted.length) return
     if (targetIndex) {
@@ -1462,12 +1644,23 @@ function ManuscriptInner() {
       if (found) {
         setActiveId(found.id!)
         if (hitTerm) setLocate({ index: found.index, term: hitTerm })
-        setParams({}, { replace: true })
+        // 定位词用一次就够；章号留在 URL 里 —— 刷新、回退、把链接发给别人，都停在原处
+        if (hitTerm) {
+          const keep = new URLSearchParams(params)
+          keep.delete('hit')
+          setParams(keep, { replace: true })
+        }
         return
       }
     }
-    if (!activeId || !sorted.some((c) => c.id === activeId)) setActiveId(sorted[0].id!)
-  }, [sorted, targetIndex, hitTerm, activeId, setParams])
+    if (!activeId || !sorted.some((c) => c.id === activeId)) {
+      const last = Number(localStorage.getItem(lastKey) || '')
+      const back = sorted.find((c) => c.index === last)
+      setActiveId(back ? back.id! : sorted[0].id!)
+    }
+  }, [sorted, targetIndex, hitTerm, activeId, setParams, params, lastKey])
+
+
 
   if (!chapters) return <PageSkeleton main="h-72" rows={3} />
 
@@ -1486,7 +1679,56 @@ function ManuscriptInner() {
   const activeIdx = sorted.findIndex((c) => c.id === active.id)
   const prev = activeIdx > 0 ? sorted[activeIdx - 1] : null
   const next = activeIdx >= 0 && activeIdx < sorted.length - 1 ? sorted[activeIdx + 1] : null
-  const goto = (c: typeof prev) => c && setActiveId(c.id!)
+  /* 切章的唯一出口：当前章、地址栏、上次章三处一起改。
+     原来只有「细纲跳过来」带 index、跳完还把 URL 清空，刷新必然回到第 1 章。 */
+  const pick = (id: number) => {
+    setActiveId(id)
+    const idx = sorted.find((c) => c.id === id)?.index
+    if (idx == null) return
+    localStorage.setItem(lastKey, String(idx))
+    setParams(
+      (prev) => {
+        const n = new URLSearchParams(prev)
+        n.delete('hit') // 定位词只认一次，留着会让每次刷新都重新选中它
+        n.set('index', String(idx))
+        return n
+      },
+      { replace: true },
+    )
+  }
+  const goto = (c: typeof prev) => c && pick(c.id!)
+  /** 续写下一章：写完最后一章直接往下写，不用回细纲页加一行再翻回来 */
+  const createNext = async () => {
+    const nextIndex = sorted.length ? sorted[sorted.length - 1].index + 1 : 1
+    const id = await db.chapters.add({
+      projectId,
+      index: nextIndex,
+      title: '',
+      goal: '',
+      conflict: '',
+      hookType: '',
+      pleasureType: '',
+      characterIds: [],
+      wordTarget: project?.chapterWords || 2000,
+      content: '',
+      status: 'draft',
+      storyDay: null,
+      createdAt: now(),
+      updatedAt: now(),
+    } as ChapterRow)
+    setActiveId(Number(id))
+    localStorage.setItem(lastKey, String(nextIndex))
+    setParams(
+      (prev) => {
+        const n = new URLSearchParams(prev)
+        n.delete('hit')
+        n.set('index', String(nextIndex))
+        return n
+      },
+      { replace: true },
+    )
+  }
+  const nextIndex = sorted.length ? sorted[sorted.length - 1].index + 1 : 1
   const total = sorted.reduce((s, c) => s + (wordsById.get(c.id!) ?? 0), 0)
 
   const hasVols = (volumes ?? []).some((v) => v.fromChapter != null && v.toChapter != null)
@@ -1525,7 +1767,7 @@ function ManuscriptInner() {
     } else return
     e.preventDefault()
     if (next < 0 || next > last || next === cur) return
-    setActiveId(navList[next].id!)
+    pick(navList[next].id!)
   }
 
   // 窄屏：不摆双栏（双栏在 390px 上正文只剩 6 字一行），换成「章节选择器 + 满宽正文」
@@ -1535,7 +1777,7 @@ function ManuscriptInner() {
         <div className="flex shrink-0 items-center gap-2 border-b border-line bg-paper px-3 py-2">
           <select
             value={active.id}
-            onChange={(e) => setActiveId(Number(e.target.value))}
+            onChange={(e) => pick(Number(e.target.value))}
             className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-2 py-1.5 text-[13px] text-ink outline-none"
           >
             {sorted.map((c) => (
@@ -1545,6 +1787,10 @@ function ManuscriptInner() {
             ))}
           </select>
           {project && <ExportMenu project={project} chapters={sorted} />}
+          {/* 窄屏原来没有新建章的入口：写完最后一章得回⑥细纲加一行再翻回来 */}
+          <Btn variant="ghost" className="shrink-0 px-2 text-[11px]" onClick={() => void createNext()}>
+            ＋{nextIndex}
+          </Btn>
         </div>
         <div className="flex min-h-0 flex-1 flex-col bg-surface">
           <Editor
@@ -1622,7 +1868,7 @@ function ManuscriptInner() {
           hasVols={hasVols}
           activeId={active.id!}
           wordsById={wordsById}
-          onPick={(id) => setActiveId(id)}
+          onPick={(id) => pick(id)}
           onKeyDown={onListKey}
         />
         <div className="space-y-1 border-t border-line p-2">
@@ -1630,30 +1876,11 @@ function ManuscriptInner() {
           <Btn
             variant="ghost"
             className="w-full text-[10px]"
-            onClick={async () => {
-              const next = sorted.length ? sorted[sorted.length - 1].index + 1 : 1
-              const id = await db.chapters.add({
-                projectId,
-                index: next,
-                title: '',
-                goal: '',
-                conflict: '',
-                hookType: '',
-                pleasureType: '',
-                characterIds: [],
-                wordTarget: project?.chapterWords || 2000,
-                content: '',
-                status: 'draft',
-                storyDay: null,
-                createdAt: now(),
-                updatedAt: now(),
-              } as ChapterRow)
-              setActiveId(Number(id))
-            }}
+            onClick={() => void createNext()}
           >
-            + 续写第 {sorted.length ? sorted[sorted.length - 1].index + 1 : 1} 章
+            + 续写第 {nextIndex} 章
           </Btn>
-          <Btn variant="ghost" className="w-full text-[10px]" onClick={() => setActiveId(sorted[0].id!)}>
+          <Btn variant="ghost" className="w-full text-[10px]" onClick={() => pick(sorted[0].id!)}>
             回到第 1 章
           </Btn>
         </div>

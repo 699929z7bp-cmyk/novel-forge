@@ -9,7 +9,7 @@ const MIN_GAP = 120000
 
 /**
  * 存一版正文。
- * 只在「会丢字」的时刻调用：手动保存前、删掉一大段前、恢复历史前。
+ * 只在「会丢字」的时刻调用：手动保存前、删掉一大段前、恢复历史前、AI 改写前。
  * 空白内容不留，省得列表里全是空行。
  */
 export async function snapshotChapter(
@@ -18,9 +18,11 @@ export async function snapshotChapter(
   reason: string,
 ): Promise<boolean> {
   if (!chapter.id || !content.trim()) return false
-  // 手动保存和恢复前都是「人主动要留一版」，不能被人性化的去抖吃掉；
+  // 和最新一版内容相同就没有信息量，存了只会把有用的历史挤出去（连按 Ctrl+S 会走到这里）
+  const top = (await listSnapshots(chapter.id))[0]
+  if (top && top.content === content) return false  // 手动保存和恢复前都是「人主动要留一版」，不能被人性化的去抖吃掉；
   // 自动触发的那种（一次删掉一大段）才需要压频次。
-  if (reason !== '恢复前' && reason !== '手动保存前') {
+  if (reason !== '恢复前' && reason !== '手动保存前' && reason !== 'AI 改写前') {
     const last = await latestAt(chapter.id)
     if (last && Date.now() - last < MIN_GAP) return false
   }
