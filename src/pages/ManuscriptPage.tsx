@@ -102,7 +102,6 @@ function Editor({
     cands: string[]
     nth: number
   } | null>(null)
-  const [undoRev, setUndoRev] = useState<{ start: number; before: string; after: string } | null>(null)
   const [revErr, setRevErr] = useState('')
   /* 应用级撤销/重做：每步记一份改动前的文本+光标，各留最近 200 步（长篇一次坐下来常常要退几十步）。
      受控 textarea 的 value 由 React 改写，原生撤销栈会被打断，所以自己记两份。 */
@@ -212,27 +211,15 @@ function Editor({
       return
     }
     undoBucket.current = null // 替换自成一步，不和后面的输入并
+    // 替换只是 onChange 的一次调用：撤销栈里已经是一步，Ctrl+Z 就能退回去。
+    // 界面上另挂一条「刚替换了一段 → 撤销」是同一件事的第二个入口，删掉。
     onChange(now.slice(0, r.start) + r.after + now.slice(r.start + r.before.length))
-    setUndoRev({ start: r.start, before: r.before, after: r.after })
     setRevised(null)
     setSel(null)
     setRevErr('')
     toast(`已替换这一段（${REVISE_LABEL[r.mode]}）`, 'ok')
   }
 
-  const undoRevise = () => {
-    const el = bodyEl()
-    if (!el || !undoRev) return
-    const cur = el.value
-    if (cur.slice(undoRev.start, undoRev.start + undoRev.after.length) !== undoRev.after) {
-      setUndoRev(null)
-      toast('这一段之后又改过了，撤销会覆盖新改动，先不动', 'error')
-      return
-    }
-    onChange(cur.slice(0, undoRev.start) + undoRev.before + cur.slice(undoRev.start + undoRev.after.length))
-    setUndoRev(null)
-    toast('已退回改写前', 'ok')
-  }
 
   useEffect(() => {
     if (!locate) return
@@ -654,7 +641,7 @@ function Editor({
     })()
   }
 
-  const words = countWords(text)
+  const words = useMemo(() => countWords(text), [text])
   /** 「这次坐下来写了多少」：进这一章时的字数为基线，切章由 key 重置。不算到全书，也不落库 */
   const [baseline] = useState(() => countWords(chapter.content))
   const sessionDelta = words - baseline
@@ -691,12 +678,26 @@ function Editor({
     [chapter.projectId],
   )
   const [asideOn, setAsideOn] = useState(() => localStorage.getItem('nf:aside') !== '0')
-  const hitPeople = (people ?? []).filter(
-    (p) => p.name && (text.includes(p.name) || (p.aliases ?? []).some((x) => x && text.includes(x))),
+  /* 随查不需要跟着每个键走：每敲一个字就把人物、词条、数值各扫一遍全文，
+     9000 字 × N 个实体是这一页最贵的一步。用一份 300ms 防抖后的正文去匹配，
+     打字时右栏慢半拍，编辑器不受影响。 */
+  const [scanText, setScanText] = useState(text)
+  useEffect(() => {
+    if (scanText === text) return
+    const t = window.setTimeout(() => setScanText(text), 300)
+    return () => window.clearTimeout(t)
+  }, [text, scanText])
+  const hitPeople = useMemo(
+    () =>
+      (people ?? []).filter(
+        (p) => p.name && (scanText.includes(p.name) || (p.aliases ?? []).some((x) => x && scanText.includes(x))),
+      ),
+    [people, scanText],
   )
-  const hitTerms = (terms ?? []).filter((t) => t.name && text.includes(t.name))
-  const chapterFores = (fores ?? []).filter(
-    (f) => f.plantChapter === chapter.index || f.planChapter === chapter.index,
+  const hitTerms = useMemo(() => (terms ?? []).filter((t) => t.name && scanText.includes(t.name)), [terms, scanText])
+  const chapterFores = useMemo(
+    () => (fores ?? []).filter((f) => f.plantChapter === chapter.index || f.planChapter === chapter.index),
+    [fores, chapter.index],
   )
 
   /** 数值登记：正文里写到「灵石」时，旁边直接给出登记的数是 100 枚 */
@@ -704,7 +705,7 @@ function Editor({
     () => db.numericFacts.where('projectId').equals(chapter.projectId).toArray(),
     [chapter.projectId],
   )
-  const hitFacts = (facts ?? []).filter((f) => f.name && text.includes(f.name))
+  const hitFacts = useMemo(() => (facts ?? []).filter((f) => f.name && scanText.includes(f.name)), [facts, scanText])
   /** 能力约束：这条规则是「出现 A 就不许出现 B」，写到 A 的时候最容易踩 B */
   const rules = useLiveQuery(
     () => db.constraints.where('projectId').equals(chapter.projectId).toArray(),
@@ -1135,7 +1136,7 @@ function Editor({
 
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 thin-scroll">
         {/* AI 改写：只处理你选中的那一段，替换要你点，点完还能撤一步 */}
-        {(aiReady && (sel || revised || undoRev)) || revErr ? (
+        {(aiReady && (sel || revised)) || revErr ? (
           <div className="mx-auto mb-3 w-full space-y-2" style={{ maxWidth: `${zen ? Math.max(cw, 50) : cw}rem` }}>
             {revErr && (
               <div className="rounded-xl border border-warn/40 bg-warn/5 px-3 py-2 text-[11px] text-warn">{revErr}</div>
@@ -1197,17 +1198,7 @@ function Editor({
               </div>
             )}
 
-            {undoRev && !revised && (
-              <div className="flex items-center gap-2 rounded-xl border border-line bg-surface/95 px-3 py-1.5 text-[11px] text-ink-soft">
-                <span>刚替换了一段。</span>
-                <button
-                  onClick={undoRevise}
-                  className="tap rounded-md border border-line px-2 py-0.5 text-[11px] text-ink transition-colors hover:border-brand/40 hover:text-brand"
-                >
-                  撤销
-                </button>
-              </div>
-            )}
+
           </div>
         ) : null}
 
