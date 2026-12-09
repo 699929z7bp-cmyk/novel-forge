@@ -11,6 +11,7 @@ import { requestSave } from '../lib/save'
 import { toast } from '../lib/toast'
 import { GROUP_EXTRAS, SHORTCUTS, STAGES } from '../lib/stages'
 import { lastUsername, readSettings } from '../lib/sync'
+import { exportBackup } from '../lib/backup'
 import { CommandPalette } from './CommandPalette'
 import { ThemeMenu } from './ThemeMenu'
 import { ShortcutsHelp } from './ShortcutsHelp'
@@ -59,6 +60,7 @@ function SidebarContent({
   done,
   sync,
   onNavigate,
+  backup,
 }: {
   projectsCount: number
   projectTitle?: string
@@ -68,6 +70,8 @@ function SidebarContent({
   done: string[]
   sync: AutoSyncState
   onNavigate?: () => void
+  /** 该整库导出了：数据只在本机，浏览器清一次站点数据就全没 */
+  backup?: { days: number | null; busy: boolean; go: () => void; later: () => void }
 }) {
   /** 选中态不在这里写：NavLink 会带 aria-current="page"，由 .nav-link 在 CSS 里画左侧竖条与底色 */
   const link =
@@ -160,6 +164,32 @@ function SidebarContent({
           </span>
         </NavLink>
       </div>
+
+      {backup && (
+        <div className="mx-2 mb-2 rounded-lg border border-brand/35 bg-brand/[0.06] px-2.5 py-2">
+          <div className="text-[10px] leading-relaxed text-ink">
+            {backup.days === null ? '这本书还没整库导出过' : `上次整库导出在 ${backup.days} 天前`}
+            <span className="text-ink-soft/85"> · 数据只在本机</span>
+          </div>
+          <div className="mt-1.5 flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={backup.go}
+              disabled={backup.busy}
+              className="rounded border border-brand/45 px-1.5 py-0.5 text-[10px] leading-none text-brand transition-colors hover:bg-brand/10 disabled:opacity-60"
+            >
+              {backup.busy ? '导出中…' : '导出一份'}
+            </button>
+            <button
+              type="button"
+              onClick={backup.later}
+              className="rounded px-1 py-0.5 text-[10px] leading-none text-ink-soft/85 hover:text-ink"
+            >
+              七天后再说
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="space-y-2 border-t border-line p-3">
         <div className="flex items-start gap-1.5 text-[10px] leading-relaxed text-ink-soft/85">
@@ -332,6 +362,37 @@ export function Layout() {
   const done = [...(stage?.done ?? [])]
   if (words > 0) done.push('/manuscript')
 
+  /**
+   * 该整库导出了。数据只在本机，浏览器清一次站点数据就全没，而这三年里
+   * 唯一不可逆的失败就是「库没了」。所以不催别的，只催这一件事。
+   * now 取挂载时刻：这是「打开应用时」的判断，不需要秒级刷新。
+   */
+  const lastExportAt = useApp((s) => s.lastExportAt)
+  const [nowAt] = useState(() => Date.now())
+  const [backupBusy, setBackupBusy] = useState(false)
+  const [nudgeLater, setNudgeLater] = useState(() => {
+    const t = Number(localStorage.getItem('nf:backupNudgeAt') || 0)
+    return t > 0 && Date.now() - t < 7 * 864e5
+  })
+  const backupDays = lastExportAt ? Math.floor((nowAt - lastExportAt) / 864e5) : null
+  const needBackup = !nudgeLater && words >= 5000 && (backupDays === null || backupDays >= 7)
+  const doBackup = async () => {
+    if (backupBusy) return
+    setBackupBusy(true)
+    try {
+      const name = await exportBackup()
+      toast(`已导出 ${name}`, 'ok')
+    } catch (e) {
+      toast(e instanceof Error ? e.message : '导出失败', 'error')
+    } finally {
+      setBackupBusy(false)
+    }
+  }
+  const snoozeBackup = () => {
+    localStorage.setItem('nf:backupNudgeAt', String(Date.now()))
+    setNudgeLater(true)
+  }
+
   const sidebarProps = {
     projectsCount: projects?.length ?? 0,
     projectTitle: current?.title,
@@ -340,6 +401,9 @@ export function Layout() {
     targetWords: current?.targetWords ?? 0,
     done,
     sync,
+    backup: needBackup
+      ? { days: backupDays, busy: backupBusy, go: () => void doBackup(), later: snoozeBackup }
+      : undefined,
   }
 
 
