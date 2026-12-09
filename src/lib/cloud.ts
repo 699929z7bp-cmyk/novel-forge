@@ -43,6 +43,31 @@ interface CloudErrBody {
  * 调一个 RPC 函数。PostgREST 风格：参数按函数签名里的名字传，返回就是函数返回的那坨 jsonb。
  * 不用登录的函数（注册、登录）不给 token；其余都要。
  */
+/** 桌面版：请求交给 Rust 的 cloud_post 命令，不走 WebView2 的跨域判定 */
+function inDesktop(): boolean {
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+}
+
+type SimpleRes = { ok: boolean; status: number; text: () => Promise<string> }
+
+/**
+ * 桌面版发请求。
+ *
+ * 为什么不在页面里 fetch：Tauri 在 Windows 上的页面来源是 http://tauri.localhost，
+ * 云开发网关按 Origin 校验来源 —— 这个来源不在白名单里，预检直接 403 且不带 CORS 头，
+ * 页面只能拿到 TypeError: Failed to fetch。实测连 Tauri 的 http 插件都会把 Origin
+ * 一起带过去，同样 403。所以这里走 Rust 的 reqwest（见 src-tauri/src/lib.rs 的
+ * cloud_post），请求里没有 Origin，网关按普通请求处理。
+ */
+async function desktopPost(
+  url: string,
+  headers: Record<string, string>,
+  body: string,
+): Promise<SimpleRes> {
+  const { invoke } = await import('@tauri-apps/api/core')
+  const [status, text] = await invoke<[number, string]>('cloud_post', { url, headers, body })
+  return { ok: status >= 200 && status < 300, status, text: async () => text }
+}
 export async function rpc<T>(fn: string, params: Record<string, unknown>, token?: string): Promise<T> {
   const headers: Record<string, string> = {
     'content-type': 'application/json',
@@ -51,11 +76,11 @@ export async function rpc<T>(fn: string, params: Record<string, unknown>, token?
   // 令牌走 x-client-info：既能过 CloudBase 网关的跨域预检（x-nf-token 不在白名单里），
   // 又能原样落到 PG 的 request.headers 里，函数里靠它认人
   if (token) headers['x-client-info'] = token
-  const res = await fetch(`${CLOUD_BASE}/v1/rdb/rest/rpc/${fn}`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(params),
-  })
+  const url = `${CLOUD_BASE}/v1/rdb/rest/rpc/${fn}`
+  const body = JSON.stringify(params)
+  const res = inDesktop()
+    ? await desktopPost(url, headers, body)
+    : await fetch(url, { method: 'POST', headers, body })
   const text = await res.text()
   if (!res.ok) {
     let body: CloudErrBody = {}
