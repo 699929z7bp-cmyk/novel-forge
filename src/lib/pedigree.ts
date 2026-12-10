@@ -154,3 +154,27 @@ export function pedigreeVerdict(s: PedigreeStats): string {
   }
   return '谱系这一块没有硬伤：功能位齐、三件套全、没有孤岛。可以按这张图排出场顺序了。'
 }
+
+export interface ArcEntry {
+  char: CharacterRow
+  firstChapter: number | null
+  /** 是否已记出场章 */
+  onStage: boolean
+  three: ThreePiece
+}
+
+/** 弧线速览排序：有出场章的按章号在前，未出场的统一置后；同章按本地 id 稳序 */
+export function arcOrder(characters: CharacterRow[]): ArcEntry[] {
+  return characters
+    .map((char) => ({
+      char,
+      firstChapter: char.firstChapter ?? null,
+      onStage: char.firstChapter != null,
+      three: charThree(char),
+    }))
+    .sort((a, b) => {
+      const aa = a.firstChapter ?? Number.MAX_SAFE_INTEGER
+      const bb = b.firstChapter ?? Number.MAX_SAFE_INTEGER
+      return aa - bb || (a.char.id ?? 0) - (b.char.id ?? 0)
+    })
+}

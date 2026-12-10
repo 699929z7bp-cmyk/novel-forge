@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import type { ID } from '../db/types'
 import { Badge, Btn, Checkbox, EmptyHint, Input, Select, Textarea } from './ui'
 import { TagInput } from './TagInput'
+import { ConfirmButton } from './ConfirmButton'
 
 export interface FieldDef {
   key: string
@@ -86,15 +87,14 @@ function EntityCard<T extends RowLike>({
           </span>
           {badge?.(draft)}
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            if (confirm('删除这一条？不可撤销。')) onDelete()
-          }}
+        <ConfirmButton
+          onConfirm={onDelete}
+          title="删除这一条"
           className="inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-[11px] text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
+          confirmClassName="inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-[11px] font-medium text-red-700 hover:bg-red-100"
         >
           删除
-        </button>
+        </ConfirmButton>
       </div>
       <div className="grid gap-3 p-4 sm:grid-cols-2">
         {fields.map((f) => (
@@ -177,6 +177,8 @@ export function EntityList<T extends RowLike>({
   addLabel = '新增一条',
   empty,
   hint,
+  searchable,
+  filter,
 }: {
   table: Table<T, number>
   projectId: ID
@@ -187,28 +189,72 @@ export function EntityList<T extends RowLike>({
   addLabel?: string
   empty?: ReactNode
   hint?: ReactNode
+  /** 顶部搜索框：按全部字段文本模糊匹配 */
+  searchable?: boolean
+  /** 按某字段下拉筛选（配合 options） */
+  filter?: { key: string; label: string; options: readonly string[] }
 }) {
   const rows = useLiveQuery(
     () => table.where('projectId').equals(projectId).toArray(),
     [table, projectId],
   )
+  const [query, setQuery] = useState('')
+  const [filterVal, setFilterVal] = useState('')
 
   if (!rows) return <div className="h-24 animate-pulse rounded-xl bg-paper-deep" />
 
-  const sorted = [...rows].sort((a, b) => sortKey(a) - sortKey(b))
+  const q = query.trim().toLowerCase()
+  const visible = [...rows]
+    .sort((a, b) => sortKey(a) - sortKey(b))
+    .filter((r) => {
+      const rec = r as unknown as Record<string, unknown>
+      if (filter && filterVal && String(rec[filter.key] ?? '') !== filterVal) return false
+      if (q) {
+        const hay = fields.map((f) => String(rec[f.key] ?? '')).join(' ').toLowerCase()
+        if (!hay.includes(q)) return false
+      }
+      return true
+    })
 
   const add = async () => {
-    await table.add(makeDefault(sorted) as T)
+    await table.add(makeDefault(rows) as T)
   }
 
+  const toolBar = searchable || filter
   return (
     <div className="space-y-3">
+      {toolBar && (
+        <div className="flex flex-wrap gap-2">
+          {filter && (
+            <Select
+              value={filterVal}
+              onChange={(e) => setFilterVal(e.target.value)}
+              className="max-w-40"
+            >
+              <option value="">全部{filter.label}</option>
+              {filter.options.map((o) => (
+                <option key={o} value={o}>
+                  {o}
+                </option>
+              ))}
+            </Select>
+          )}
+          {searchable && (
+            <Input
+              placeholder="搜索…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="max-w-56"
+            />
+          )}
+        </div>
+      )}
       {hint && <p className="text-xs leading-relaxed text-ink-soft">{hint}</p>}
-      {sorted.length === 0 ? (
+      {visible.length === 0 ? (
         <EmptyHint>{empty ?? '还没有内容。先加一条，别急着填满。'}</EmptyHint>
       ) : (
         <div className="space-y-3">
-          {sorted.map((row) => (
+          {visible.map((row) => (
             <EntityCard
               key={row.id}
               row={row}

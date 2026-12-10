@@ -1,0 +1,45 @@
+import './support'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { precheckExport } from '../src/lib/export/precheck'
+import { makeChapter, makeVolume } from './support'
+import type { ChapterRow, VolumeRow } from '../src/db/types'
+
+const written = (index: number, over: Partial<ChapterRow> = {}) =>
+  makeChapter(1, { index, id: index, content: '这一章有正文内容。', status: 'done', ...over })
+
+test('全无正文 → error：no-content', () => {
+  const rows = [makeChapter(1, { index: 1, content: '' })]
+  const issues = precheckExport(rows, [])
+  assert.equal(issues[0].code, 'no-content')
+  assert.equal(issues[0].level, 'error')
+})
+
+test('有空章、章号缺号 → 对应 warn', () => {
+  const rows = [written(1), written(2, { content: '   ' }), written(4)]
+  const issues = precheckExport(rows, [])
+  assert.ok(issues.some((i) => i.code === 'empty-chapter'), '应提示空章')
+  assert.ok(issues.some((i) => i.code === 'gap-index'), '应提示缺号')
+})
+
+test('卷区间越界、两卷重叠 → 对应 warn', () => {
+  const rows = [written(1), written(2), written(3), written(4)]
+  const vols: VolumeRow[] = [
+    makeVolume(1, { index: 1, fromChapter: 1, toChapter: 99 }),
+    makeVolume(1, { index: 2, fromChapter: 2, toChapter: 3 }),
+  ]
+  const issues = precheckExport(rows, vols)
+  assert.ok(issues.some((i) => i.code === 'volume-out-of-range'), '应提示卷越界')
+  assert.ok(issues.some((i) => i.code === 'volume-overlap'), '应提示卷重叠')
+})
+
+test('有正文的章里草稿占八成以上 → draft-heavy', () => {
+  const rows = [written(1, { status: 'draft' }), written(2, { status: 'draft' }), written(3, { status: 'draft' }), written(4, { status: 'draft' }), written(5, { status: 'done' })]
+  const issues = precheckExport(rows, [])
+  assert.ok(issues.some((i) => i.code === 'draft-heavy'))
+})
+
+test('干净数据 → 无告警', () => {
+  const rows = [written(1), written(2), written(3)]
+  assert.deepEqual(precheckExport(rows, []), [])
+})

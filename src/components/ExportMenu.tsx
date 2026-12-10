@@ -2,8 +2,16 @@ import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import type { ChapterRow, Project } from '../db/types'
-import { exportManuscript, exportVolumeZip, pickChapters, type ExportFormat } from '../lib/export'
+import {
+  exportManuscript,
+  exportVolumeZip,
+  pickChapters,
+  precheckExport,
+  type ExportFormat,
+  type PrecheckIssue,
+} from '../lib/export'
 import { Popover } from './Popover'
+import { Dialog } from './Dialog'
 import { flushAllWrites } from '../lib/flush'
 
 const FORMATS: { key: ExportFormat; label: string; desc: string }[] = [
@@ -14,8 +22,11 @@ const FORMATS: { key: ExportFormat; label: string; desc: string }[] = [
   { key: 'html', label: 'HTML 单页', desc: '一个文件双击就能读，也能直接发人' },
 ]
 
+type Pending = { kind: 'format'; fmt: ExportFormat } | { kind: 'zip' }
+
 /**
  * 全书导出。只导出有正文的章节，空章跳过但章号不错位。
+ * 导出前先跑一遍体检：空章、缺号、卷区间问题摆出来，人看完可以硬导，也可以回去改。
  * 菜单的关闭交给 Popover（pointerdown + Esc），不用再铺一层全屏透明按钮挡点击。
  */
 export function ExportMenu({ project, chapters }: { project: Project; chapters: ChapterRow[] }) {
@@ -24,14 +35,18 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
   const [busy, setBusy] = useState(false)
   /** 投稿只发定稿：草稿章常是半截的，一起导出去反而要自己筛 */
   const [onlyDone, setOnlyDone] = useState(false)
+  /** 体检告警：非空才弹确认框 */
+  const [issues, setIssues] = useState<PrecheckIssue[] | null>(null)
+  const [pending, setPending] = useState<Pending | null>(null)
   const doneCount = chapters.filter((c) => c.status === 'done' && (c.content ?? '').trim()).length
   const pool = onlyDone ? chapters.filter((c) => c.status === 'done') : chapters
   const ready = pickChapters(pool).length
   /** 标了起止章的卷才认领章节；一册都没标就不显示这个入口 */
-  const volumes = useLiveQuery(
-    () => db.volumes.where('projectId').equals(project.id!).toArray(),
-    [project.id],
-  ) ?? []
+  const volumes =
+    useLiveQuery(
+      () => db.volumes.where('projectId').equals(project.id!).toArray(),
+      [project.id],
+    ) ?? []
   const ranged = volumes.filter((v) => v.fromChapter != null && v.toChapter != null)
 
   useEffect(() => {
@@ -48,8 +63,7 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
     return onlyDone ? sorted.filter((c) => c.status === 'done') : sorted
   }
 
-  const run = async (fmt: ExportFormat) => {
-    if (busy) return
+  const performFormat = async (fmt: ExportFormat) => {
     setBusy(true)
     try {
       const rows = await freshRows()
@@ -67,8 +81,7 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
     }
   }
 
-  const runZip = async () => {
-    if (busy) return
+  const performZip = async () => {
     setBusy(true)
     try {
       const rows = await freshRows()
@@ -83,6 +96,34 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
     } finally {
       setBusy(false)
     }
+  }
+
+  /** 先体检再决定：有告警就摆出来，确认后才真落盘；没问题直接导 */
+  const guard = async (next: Pending) => {
+    if (busy) return
+    const rows = await freshRows()
+    const found = precheckExport(rows, volumes)
+    if (found.length) {
+      setIssues(found)
+      setPending(next)
+      return
+    }
+    if (next.kind === 'format') void performFormat(next.fmt)
+    else void performZip()
+  }
+
+  const confirmExport = () => {
+    setIssues(null)
+    const next = pending
+    setPending(null)
+    if (!next) return
+    if (next.kind === 'format') void performFormat(next.fmt)
+    else void performZip()
+  }
+
+  const closeReview = () => {
+    setIssues(null)
+    setPending(null)
   }
 
   return (
@@ -102,7 +143,6 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
           </button>
         )}
       >
-        {/* 往右展开：对齐交给 Popover 的 align='left' */}
         {(close) => (
           <>
             <button
@@ -126,7 +166,7 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
                 disabled={!ready || busy}
                 onClick={() => {
                   close()
-                  run(f.key)
+                  void guard({ kind: 'format', fmt: f.key })
                 }}
                 className="block w-full rounded-lg px-2 py-1.5 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] hover-solid disabled:cursor-not-allowed disabled:opacity-40"
               >
@@ -141,7 +181,7 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
                   disabled={!ready || busy}
                   onClick={() => {
                     close()
-                    runZip()
+                    void guard({ kind: 'zip' })
                   }}
                   className="block w-full rounded-lg px-2 py-1.5 text-left transition-[color,background-color] hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40"
                 >
@@ -158,6 +198,46 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
           </>
         )}
       </Popover>
+
+      {issues && (
+        <Dialog label="导出前体检" onClose={closeReview} panelClassName="w-full max-w-md rounded-2xl border border-line bg-surface p-4 shadow-2xl">
+          <div className="text-[13px] font-medium">导出前体检</div>
+          <p className="mt-1 text-[11px] leading-relaxed text-ink-soft/85">
+            下面这些不拦导出，但交稿前值得看一眼。
+          </p>
+          <ul className="mt-3 space-y-2">
+            {issues.map((it, i) => (
+              <li
+                key={i}
+                className={`flex gap-2 rounded-lg border px-2.5 py-2 text-[11px] leading-relaxed ${
+                  it.level === 'error'
+                    ? 'border-red-200 bg-red-50 text-red-900'
+                    : 'border-amber-200 bg-amber-50 text-amber-900'
+                }`}
+              >
+                <span className="mt-0.5 shrink-0">{it.level === 'error' ? '!' : '·'}</span>
+                <span>{it.message}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={closeReview}
+              className="rounded-md border border-line/70 px-2.5 py-1.5 text-[11px] text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+            >
+              回去改
+            </button>
+            <button
+              type="button"
+              onClick={confirmExport}
+              className="rounded-md bg-brand px-2.5 py-1.5 text-[11px] font-medium text-surface transition-colors hover:bg-brand/90"
+            >
+              仍要导出
+            </button>
+          </div>
+        </Dialog>
+      )}
 
       {msg && (
         <div

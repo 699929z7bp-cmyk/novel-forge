@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
@@ -30,7 +31,8 @@ const vendorChunks = {
 export default defineConfig({
   base: './',
   plugins: [react(), tailwindcss()],
-  server: { port: 5273 },
+  server: { host: '127.0.0.1', port: 5273 },
+  preview: { host: '127.0.0.1', port: 4173 },
   define: {
     __BUILD_ID__: JSON.stringify(buildId),
     __BUILD_TIME__: JSON.stringify(now.toISOString()),

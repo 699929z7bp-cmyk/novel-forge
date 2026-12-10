@@ -102,6 +102,10 @@ export const WORLD_DIMENSIONS = ['地理', '势力', '历史', '规则', '经济
 
 export const TERM_TYPES = ['人物', '地名', '势力', '功法', '物品', '称谓', '其他'] as const
 
+export const FACTION_TYPES = ['宗门', '家族', '势力', '官府', '帮派', '教派', '组织', '其他'] as const
+
+export const TERM_STATUS = ['未登场', '已登场', '已退场'] as const
+
 /* ---------------- M4 验证 ---------------- */
 
 export const BOOK_STATUS = ['连载', '完结', '断更'] as const

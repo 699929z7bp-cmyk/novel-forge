@@ -11,6 +11,7 @@ import { wordsByProject } from '../lib/stats'
 import { deleteProject } from '../lib/projects'
 import { directionProgress } from '../lib/direction'
 import { projectStage } from '../lib/pipeline'
+import { capacity, DEFAULT_OPS, todayStr, todayStatus } from '../lib/ops'
 import { toast } from '../lib/toast'
 import type { ChapterRow, Project } from '../db/types'
 
@@ -48,6 +49,7 @@ interface PStat {
   dirDone: number
   dirTotal: number
   opsDays: number
+  todayWords: number
 }
 
 const blank = (): PStat => ({
@@ -61,6 +63,7 @@ const blank = (): PStat => ({
   dirDone: 0,
   dirTotal: 10,
   opsDays: 0,
+  todayWords: 0,
 })
 
 export function ProjectsPage() {
@@ -145,7 +148,11 @@ export function ProjectsPage() {
         s.dirDone = p.done
         s.dirTotal = p.total
       }
-      for (const o of extras.ops) touch(o.projectId).opsDays += 1
+      const today = todayStr()
+      for (const o of extras.ops) {
+        touch(o.projectId).opsDays += 1
+        if (o.date === today) touch(o.projectId).todayWords += o.words
+      }
     }
     return { map, byProject }
   }, [chapters, extras])
@@ -247,6 +254,7 @@ export function ProjectsPage() {
     navigate(to)
   }
 
+
   const hasProjects = !!projects?.length
 
   return (
@@ -281,6 +289,99 @@ export function ProjectsPage() {
         </div>
       )}
 
+
+      {hasProjects && (
+        <div className="rounded-xl border border-line bg-surface p-4">
+          <div className="mb-2 flex items-baseline justify-between gap-2">
+            <span className="text-[13px] font-medium">今日待写</span>
+            <span className="text-[10px] text-ink-soft/85">按今日台账字数对日更目标；超过 3 天没动笔标红</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-left text-[10px] text-ink-soft/85">
+                  <th className="py-1.5 pr-3 font-medium">书名</th>
+                  <th className="py-1.5 pr-3 font-medium">今日已记</th>
+                  <th className="py-1.5 pr-3 font-medium">日更目标</th>
+                  <th className="py-1.5 font-medium">状态</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(projects ?? []).map((p) => {
+                  const s = view.map.get(p.id!) ?? blank()
+                  const st = todayStatus({ dailyWords: p.dailyWords, todayWords: s.todayWords, lastWrite: s.lastWrite })
+                  return (
+                    <tr key={p.id} className="border-t border-line/60">
+                      <td className="py-1.5 pr-3">
+                        <button className="truncate hover:text-brand" onClick={() => go(p, '/manuscript')}>{p.title}</button>
+                      </td>
+                      <td className="py-1.5 pr-3 tabular-nums">{s.todayWords.toLocaleString()}</td>
+                      <td className="py-1.5 pr-3 tabular-nums">{p.dailyWords > 0 ? p.dailyWords.toLocaleString() : '—'}</td>
+                      <td className="py-1.5">
+                        <Badge tone={st.tone}>{st.label}</Badge>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {(projects?.length ?? 0) > 1 && (
+        <div className="rounded-xl border border-line bg-surface p-4">
+          <div className="mb-2 flex items-baseline justify-between gap-2">
+            <span className="text-[13px] font-medium">排期一览</span>
+            <span className="text-[10px] text-ink-soft/85">按当前日更测算每本的完本日与存稿风险；日更改了这里跟着变</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-left text-[10px] text-ink-soft/85">
+                  <th className="py-1.5 pr-3 font-medium">书名</th>
+                  <th className="py-1.5 pr-3 font-medium">进度</th>
+                  <th className="py-1.5 pr-3 font-medium">日更</th>
+                  <th className="py-1.5 pr-3 font-medium">预计完本</th>
+                  <th className="py-1.5 font-medium">存稿风险</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((p) => {
+                  const s = view.map.get(p.id!) ?? blank()
+                  const cap = capacity({
+                    targetWords: p.targetWords,
+                    dailyWords: p.dailyWords,
+                    written: s.words,
+                    stockWords: p.stockWords ?? 0,
+                    restDays: p.restDays ?? 0,
+                    bufferDays: DEFAULT_OPS.bufferDays,
+                  })
+                  return (
+                    <tr key={p.id} className="border-t border-line/60">
+                      <td className="py-1.5 pr-3">{p.title}</td>
+                      <td className="py-1.5 pr-3 tabular-nums">
+                        {s.words.toLocaleString()} / {p.targetWords.toLocaleString()}
+                      </td>
+                      <td className="py-1.5 pr-3 tabular-nums">{p.dailyWords.toLocaleString()}</td>
+                      <td className="py-1.5 pr-3">{cap ? cap.finishDate : '未设日更'}</td>
+                      <td className="py-1.5">
+                        {cap ? (
+                          <Badge tone={cap.risk === 'ok' ? 'brand' : cap.risk === 'warn' ? 'warn' : 'danger'}>
+                            {cap.risk === 'ok' ? '缓冲够' : cap.risk === 'warn' ? '缓冲紧' : '无存稿'}
+                          </Badge>
+                        ) : (
+                          <Badge tone="neutral">—</Badge>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {creating && (
         <div className="rounded-xl border border-line bg-surface p-5">
@@ -360,7 +461,7 @@ export function ProjectsPage() {
         </div>
       ) : (
         <>
-          {projects.length > 1 && (
+          {(projects?.length ?? 0) > 1 && (
             <div className="flex flex-wrap items-center gap-2">
               <Input
                 value={q}
@@ -414,6 +515,14 @@ export function ProjectsPage() {
                   opsDays: s.opsDays,
                 })
                 const pct = p.targetWords ? Math.min(100, (s.words / p.targetWords) * 100) : 0
+                const cap = capacity({
+                  targetWords: p.targetWords,
+                  dailyWords: p.dailyWords,
+                  written: s.words,
+                  stockWords: p.stockWords ?? 0,
+                  restDays: p.restDays ?? 0,
+                  bufferDays: DEFAULT_OPS.bufferDays,
+                })
                 const isCurrent = currentProjectId === p.id
                 const edit = editId === p.id
 
@@ -533,6 +642,18 @@ export function ProjectsPage() {
                           </div>
                         </div>
 
+                        {cap && (
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-ink-soft/85">
+                            <span>预计完本 {cap.finishDate}</span>
+                            <span>·</span>
+                            <span>剩 {cap.calendarDays} 天</span>
+                            <span>·</span>
+                            <span>存稿 {cap.stockDays} 天</span>
+                            <Badge tone={cap.risk === 'ok' ? 'brand' : cap.risk === 'warn' ? 'warn' : 'danger'}>
+                              {cap.risk === 'ok' ? '缓冲够' : cap.risk === 'warn' ? '缓冲紧' : '无存稿'}
+                            </Badge>
+                          </div>
+                        )}
                         <div className="mt-3 flex items-center gap-2 border-t border-line/70 pt-3">
                           <Btn variant="primary" className="flex-1" onClick={() => go(p, stage.to)}>
                             {stage.cta}

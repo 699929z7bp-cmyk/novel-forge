@@ -660,6 +660,7 @@ function DirectionInner() {
       <NextStepBar
         step="③ 方向"
         items={gaps.map((g) => ({ label: g.label, ok: g.ok }))}
+        minRatio={0.6}
         to="/setting"
         nextLabel="④ 设定"
         note={

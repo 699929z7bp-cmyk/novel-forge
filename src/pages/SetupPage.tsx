@@ -562,6 +562,7 @@ function SetupInner() {
       <NextStepBar
         step="① 选题"
         items={checks}
+        hard
         to="/verify"
         nextLabel="② 验证"
         note="选题能往下走了。②要做的第一件事是对标，不是继续想 —— 去想之前先看榜单前 20 名。"

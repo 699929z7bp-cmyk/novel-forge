@@ -25,4 +25,6 @@ export const SHORTCUTS = [
 export const GROUP_EXTRAS: Record<string, { n: string; label: string }> = {
   '/characters': { n: '❖', label: '人物谱系' },
   '/foreshadows': { n: '✦', label: '伏笔簿' },
+  '/timeline': { n: '◷', label: '年表' },
+  '/materials': { n: '🏷', label: '素材库' },
 }

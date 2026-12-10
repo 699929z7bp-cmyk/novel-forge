@@ -6,7 +6,7 @@ import { db, now } from '../db/db'
 import { chaptersOf, projectById } from '../db/queries'
 import type { ChapterRow, SnapshotRow } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
-import { PageSkeleton, Badge, Btn, EmptyHint } from '../components/ui'
+import { PageSkeleton, Badge, Btn, EmptyHint, Textarea } from '../components/ui'
 import { ExportMenu } from '../components/ExportMenu'
 import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
@@ -16,6 +16,8 @@ import { flushAllWrites, registerFlusher } from '../lib/flush'
 import { useWideLayout } from '../lib/useMediaQuery'
 import { clearRescue, readRescue, writeRescue, type Rescue } from '../lib/rescue'
 import { listSnapshots, snapshotChapter } from '../lib/snapshots'
+import { diffText, summarizeDiff } from '../lib/diff'
+import { anchorAlive, relocateAnchor } from '../lib/annotation'
 import { registerSaveHandler, type SaveOutcome } from '../lib/save'
 import { groupByVolume, volumeLabel, type VolumeGroup } from '../lib/volumes'
 
@@ -74,8 +76,14 @@ function Editor({
   const [drawer, setDrawer] = useState(false)
   /** 历史版本：误删整段之后唯一的退路 */
   const [histOpen, setHistOpen] = useState(false)
+  /** 批注抽屉与新建批注输入 */
+  const [annOpen, setAnnOpen] = useState(false)
+  const [annBody, setAnnBody] = useState('')
+  const [annConfirmId, setAnnConfirmId] = useState<number | null>(null)
   const [snaps, setSnaps] = useState<SnapshotRow[]>([])
   const [confirmId, setConfirmId] = useState<number | null>(null)
+  /** 正在和哪一版历史做对照；null = 只看列表 */
+  const [compareId, setCompareId] = useState<number | null>(null)
   /** Ctrl+F 文内查找：浏览器自带的查找框看不见 textarea 里的字 */
   const [findOpen, setFindOpen] = useState(false)
   const [findTerm, setFindTerm] = useState('')
@@ -128,7 +136,15 @@ function Editor({
   const preCompose = useRef<string | null>(null)
 
   const bodyEl = () => document.getElementById('manuscript-body') as HTMLTextAreaElement | null
-
+  const annotations = useLiveQuery(
+    () =>
+      db.annotations
+        .where('projectId')
+        .equals(chapter.projectId)
+        .filter((r) => r.chapterNo === chapter.index)
+        .toArray(),
+    [chapter.projectId, chapter.index],
+  )
   /* 这一章上次停在哪个字、滚到哪儿（按章存）。
      长篇写到一半跑去查设定、再切回来，正文应该还在刚才那一屏，而不是回到开头。 */
   const posKey = `nf:pos:${chapter.id}`
@@ -158,6 +174,54 @@ function Editor({
     const end = el.selectionEnd
     const picked = el.value.slice(start, end)
     setSel(end - start >= 8 && picked.trim() ? { start, end, text: picked } : null)
+  }
+
+  const saveAnnotation = async () => {
+    if (!sel) {
+      toast('先在正文里圈一段，再记批注', 'error')
+      return
+    }
+    const body = annBody.trim()
+    if (!body) {
+      toast('批注内容先写一句', 'error')
+      return
+    }
+    await db.annotations.add({
+      projectId: chapter.projectId,
+      chapterNo: chapter.index,
+      start: sel.start,
+      end: sel.end,
+      anchor: sel.text,
+      body,
+      createdAt: now(),
+      updatedAt: now(),
+    })
+    setAnnBody('')
+    toast('批注已记下')
+  }
+
+  const jumpToAnn = (ann: { start: number; end: number; anchor: string }) => {
+    const el = bodyEl()
+    if (!el) return
+    if (!anchorAlive(latest.current, ann)) {
+      const rel = relocateAnchor(latest.current, ann.anchor)
+      if (!rel) {
+        toast('这段原文已经找不到了', 'error')
+        return
+      }
+      el.focus()
+      el.setSelectionRange(rel.start, rel.end)
+      el.scrollIntoView({ block: 'center' })
+      return
+    }
+    el.focus()
+    el.setSelectionRange(ann.start, ann.end)
+    el.scrollIntoView({ block: 'center' })
+  }
+
+  const deleteAnn = async (id: number) => {
+    await db.annotations.delete(id)
+    setAnnConfirmId(null)
   }
 
   const doRevise = async (mode: ReviseMode) => {
@@ -369,6 +433,7 @@ function Editor({
 
   const openHist = async () => {
     setConfirmId(null)
+    setCompareId(null)
     setSnaps(await listSnapshots(chapter.id!))
     setHistOpen(true)
   }
@@ -407,6 +472,14 @@ function Editor({
     setHistOpen(false)
     toast(`已回到 ${new Date(s.at).toLocaleString('zh-CN', { hour12: false })} 那一版`)
   }
+
+  /** 历史版 vs 当前版的段落对照；latest 是 ref，渲染时取眼前这一版 */
+  const compareSnap = compareId == null ? null : snaps.find((s) => s.id === compareId) ?? null
+  const compareRows = useMemo(
+    () => (compareSnap ? diffText(compareSnap.content, latest.current) : []),
+    [compareSnap],
+  )
+  const compareSummary = summarizeDiff(compareRows)
 
   useEffect(() => {
     // 切页/切标签/关窗口时，把还没落盘的字写回去
@@ -1313,6 +1386,13 @@ function Editor({
           </span>
           <span className="sm:hidden">历史</span>
         </button>
+        <button
+          onClick={() => setAnnOpen(true)}
+          title="本章批注"
+          className="shrink-0 whitespace-nowrap text-right text-[11px] tabular-nums text-ink-soft/85 transition-colors hover:text-brand"
+        >
+          批注{(annotations && annotations.length > 0) ? ` ${annotations.length}` : ''}
+        </button>
       </div>
       </div>
       {asideOn && !zen && aside}
@@ -1356,6 +1436,30 @@ function Editor({
                 收起
               </button>
             </div>
+            {compareSnap && (
+              <div className="border-b border-line/60 px-4 py-3">
+                <div className="flex items-baseline justify-between text-[10px] text-ink-soft/85">
+                  <span>对照：历史版 → 当前版</span>
+                  <span>新增 {compareSummary.added} 段 · 删掉 {compareSummary.removed} 段</span>
+                </div>
+                <ul className="mt-2 space-y-1.5">
+                  {compareRows.map((r, i) => (
+                    <li
+                      key={i}
+                      className={
+                        r.op === 'del'
+                          ? 'rounded bg-red-50 px-2 py-1 text-[10.5px] leading-relaxed text-red-900'
+                          : r.op === 'add'
+                            ? 'rounded bg-emerald-50 px-2 py-1 text-[10.5px] leading-relaxed text-emerald-900'
+                            : 'px-2 py-1 text-[10.5px] leading-relaxed text-ink-soft/70'
+                      }
+                    >
+                      {r.text}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {snaps.length === 0 ? (
               <p className="px-4 py-7 text-center text-[11.5px] leading-relaxed text-ink-soft/85">
                 还没有留过版本。
@@ -1385,6 +1489,12 @@ function Editor({
                       {s.content.trim().slice(0, 90) || '（空）'}
                     </p>
                     <div className="mt-1.5 flex items-center justify-end gap-2">
+                      <button
+                        onClick={() => setCompareId(compareId === s.id ? null : s.id!)}
+                        className="rounded-md border border-line/70 px-2 py-0.5 text-[10.5px] text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+                      >
+                        {compareId === s.id ? '退出对照' : '对照'}
+                      </button>
                       {confirmId === s.id && (
                         <span className="text-[10px] text-red-700/80">当前这版会先存下</span>
                       )}
@@ -1401,6 +1511,90 @@ function Editor({
                     </div>
                   </li>
                 ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+
+      {annOpen && (
+        <div className="fixed inset-0 z-40 flex items-end bg-ink/25" onClick={() => setAnnOpen(false)}>
+          <div
+            role="dialog"
+            aria-label="本章批注"
+            className="max-h-[72vh] w-full overflow-y-auto rounded-t-2xl border-t border-line bg-surface pb-3 shadow-2xl thin-scroll sm:mx-auto sm:mb-8 sm:max-w-md sm:rounded-2xl sm:border"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-surface px-4 py-2.5">
+              <span className="text-[13px] font-medium">第 {chapter.index} 章 · 批注</span>
+              <button
+                onClick={() => setAnnOpen(false)}
+                className="tap rounded-md px-2 py-1 text-[11px] text-ink-soft hover:bg-paper-deep hover:text-ink"
+              >
+                收起
+              </button>
+            </div>
+
+            <div className="border-b border-line/60 px-4 py-3">
+              <div className="mb-1.5 text-[10px] text-ink-soft/85">
+                {sel ? `已选中 ${sel.end - sel.start} 字：${sel.text.slice(0, 24)}…` : '先在正文里圈一段文字'}
+              </div>
+              <Textarea
+                rows={3}
+                value={annBody}
+                onChange={(e) => setAnnBody(e.target.value)}
+                placeholder="这条批注想提醒自己什么？"
+              />
+              <div className="mt-2 flex justify-end">
+                <Btn variant="primary" size="sm" onClick={() => void saveAnnotation()}>
+                  记下批注
+                </Btn>
+              </div>
+            </div>
+
+            {!annotations || annotations.length === 0 ? (
+              <p className="px-4 py-7 text-center text-[11.5px] leading-relaxed text-ink-soft/85">
+                还没有批注。圈一段正文，写一句提醒，存在本章里。
+              </p>
+            ) : (
+              <ul className="divide-y divide-line/60">
+                {annotations.map((a) => {
+                  const alive = anchorAlive(latest.current, a)
+                  return (
+                    <li key={a.id} className="px-4 py-2.5">
+                      <div className="flex items-baseline gap-2 text-[11px]">
+                        <Badge tone={alive ? 'brand' : 'warn'}>{alive ? '锚点在位' : '已漂移'}</Badge>
+                        <span className="min-w-0 flex-1 truncate text-[10px] text-ink-soft/85">
+                          「{a.anchor.slice(0, 20)}」
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[10.5px] leading-relaxed text-ink">{a.body}</p>
+                      <div className="mt-1.5 flex items-center justify-end gap-2">
+                        <button
+                          onClick={() => jumpToAnn(a)}
+                          className="rounded-md border border-line/70 px-2 py-0.5 text-[10.5px] text-ink-soft hover:border-brand/40 hover:text-brand"
+                        >
+                          定位
+                        </button>
+                        {annConfirmId === a.id ? (
+                          <button
+                            onClick={() => void deleteAnn(a.id!)}
+                            className="rounded-md bg-red-600 px-2 py-0.5 text-[10.5px] text-white"
+                          >
+                            确认删除
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => setAnnConfirmId(a.id!)}
+                            className="rounded-md border border-line/70 px-2 py-0.5 text-[10.5px] text-ink-soft hover:border-brand/40 hover:text-brand"
+                          >
+                            删除
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  )
+                })}
               </ul>
             )}
           </div>

@@ -7,6 +7,7 @@ import { purgeExpiredTrash } from './lib/trash'
 // 以前 14 个页面一起解析，冷启动要先吃掉整包 JS 才画得出第一屏
 import { readSettings } from './lib/sync'
 import { startAutoSync } from './lib/autosync'
+import { ensureDailyBackup } from './lib/localBackup'
 import { db } from './db/db'
 
 /** 页面都是具名导出，转成 lazy 要的 default */
@@ -22,6 +23,8 @@ const SettingPage = page('SettingPage', () => import('./pages/SettingPage'))
 const OutlinePage = page('OutlinePage', () => import('./pages/OutlinePage'))
 const CharacterPage = page('CharacterPage', () => import('./pages/CharacterPage'))
 const ForeshadowPage = page('ForeshadowPage', () => import('./pages/ForeshadowPage'))
+const TimelinePage = page('TimelinePage', () => import('./pages/TimelinePage'))
+const MaterialsPage = page('MaterialsPage', () => import('./pages/MaterialsPage'))
 const ChapterPlanPage = page('ChapterPlanPage', () => import('./pages/ChapterPlanPage'))
 const ManuscriptPage = page('ManuscriptPage', () => import('./pages/ManuscriptPage'))
 const RevisionPage = page('RevisionPage', () => import('./pages/RevisionPage'))
@@ -89,8 +92,10 @@ export default function App() {
   useEffect(() => {
     // 启动时清一次 7 天前的回收站；失败也不影响使用
     void purgeExpiredTrash()
+    // 每天第一份本机快照：出事了在设置页能往回找
     // 云端为准：一进来就把账号里的书拉全，之后改动自动推
     startAutoSync()
+    void ensureDailyBackup()
   }, [])
 
   return (
@@ -111,6 +116,8 @@ export default function App() {
             <Route path="chapters" element={<ChapterPlanPage />} />
             <Route path="characters" element={<CharacterPage />} />
             <Route path="foreshadows" element={<ForeshadowPage />} />
+          <Route path="timeline" element={<TimelinePage />} />
+          <Route path="materials" element={<MaterialsPage />} />
             <Route path="manuscript" element={<ManuscriptPage />} />
             <Route path="ops" element={<OpsPage />} />
             <Route path="revision" element={<RevisionPage />} />

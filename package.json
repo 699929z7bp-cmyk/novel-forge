@@ -11,6 +11,8 @@
     "test": "node scripts/test.mjs",
     "test:e2e": "node e2e/tally-two-pages.mjs",
     "test:e2e:interactions": "node e2e/interactions.mjs",
+    "test:e2e:j": "node e2e/j-batch.mjs",
+    "test:e2e:setting": "node e2e/setting.mjs",
     "audit": "node scripts/audit/run.mjs",
     "desktop": "pwsh -NoProfile -File scripts/build-installer.ps1",
     "desktop:installer": "tauri build --no-bundle && \"%LOCALAPPDATA%\\tauri\\NSIS\\Bin\\makensis.exe\" /V2 /INPUTCHARSET UTF8 installer/novel-forge.nsi",

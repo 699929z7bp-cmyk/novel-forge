@@ -13,7 +13,7 @@ import { NextStepBar } from '../components/NextStepBar'
 import { ScrollFade } from '../components/ScrollFade'
 import { useApp } from '../store/app'
 import { HOOK_TYPES, PLEASURE_TYPES } from '../lib/options'
-import { countWords, computeAlarms } from '../lib/rules'
+import { countWords, computeAlarms, DEFAULT_ALARMS, type AlarmConfig } from '../lib/rules'
 import { TRASH_DAYS, daysLeft, listTrash, purgeTrash, restoreChapter, trashChapter } from '../lib/trash'
 import { groupByVolume, volumeLabel, volumeRange } from '../lib/volumes'
 import { reorderChapters } from '../lib/renumber'
@@ -50,8 +50,7 @@ const STRIP_MAX = 240
 
 function ChapterPlanInner() {
   const projectId = useApp((s) => s.currentProjectId)!
-  const alarmsCfg = useApp((s) => s.alarms)
-  const setAlarms = useApp((s) => s.setAlarms)
+  const globalAlarms = useApp((s) => s.alarms)
   const navigate = useNavigate()
 
   const chapters = useLiveQuery(
@@ -67,6 +66,17 @@ function ChapterPlanInner() {
     [projectId],
   )
   const project = useLiveQuery(() => projectById(projectId), [projectId])
+  // 有效阈值 = 默认 → 全局 → 本书覆盖；本书没单独调过就跟全局走
+  const alarmsCfg = useMemo(
+    () => ({ ...DEFAULT_ALARMS, ...globalAlarms, ...(project?.alarms ?? {}) }),
+    [globalAlarms, project],
+  )
+  const patchProjectAlarms = async (patch: Partial<AlarmConfig>) => {
+    await db.projects.update(projectId, {
+      alarms: { ...(project?.alarms ?? {}), ...patch },
+      updatedAt: Date.now(),
+    })
+  }
   const trash = useLiveQuery(() => listTrash(projectId), [projectId], [] as TrashRow[])
 
   const [importing, setImporting] = useState(false)
@@ -364,6 +374,12 @@ function ChapterPlanInner() {
       nextInput.select()
       return
     }
+    // 已经是最后一章：回车直接续下一章；新行落库后由 tailRef 效果滚到末尾并聚焦首格
+    const lastChapter = sorted[sorted.length - 1]
+    if (lastChapter && lastChapter.index === Number(tr.dataset.ch ?? 0)) {
+      void addChapter()
+      return
+    }
     // 走到窗口边界了：把窗口往前推一屏，再把焦点交给下一章同一列
     const cur = Number(tr.dataset.ch ?? 0)
     const slot = slotOf(cur)
@@ -538,7 +554,7 @@ function ChapterPlanInner() {
                 <Input
                   type="number"
                   value={alarmsCfg[f.key]}
-                  onChange={(e) => setAlarms({ [f.key]: Number(e.target.value) || 1 })}
+                  onChange={(e) => void patchProjectAlarms({ [f.key]: Number(e.target.value) || 1 })}
                 />
               </label>
             ))}
@@ -547,7 +563,7 @@ function ChapterPlanInner() {
               <Input
                 type="number"
                 value={Math.round(alarmsCfg.wordDeviation * 100)}
-                onChange={(e) => setAlarms({ wordDeviation: (Number(e.target.value) || 1) / 100 })}
+                onChange={(e) => void patchProjectAlarms({ wordDeviation: (Number(e.target.value) || 1) / 100 })}
               />
             </label>
           </div>
