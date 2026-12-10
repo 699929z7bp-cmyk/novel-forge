@@ -4,6 +4,8 @@ import { buildExport, buildVolumeZip, pickChapters } from './build'
 import type { BuiltFile, ExportFormat } from './types'
 
 export { buildExport, pickChapters } from './build'
+export { precheckExport } from './precheck'
+export type { PrecheckIssue, PrecheckCode, PrecheckLevel } from './precheck'
 export { verifyEpub } from './epub'
 export type { BuiltFile, ExportChapter, ExportFormat, ExportMeta } from './types'
 

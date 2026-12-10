@@ -7,6 +7,7 @@ const TABLES = [
   'worldDims',
   'goldenFingers',
   'characters',
+  'factions',
   'powerSystems',
   'terms',
   'volumes',
@@ -25,6 +26,9 @@ const TABLES = [
   'relations',
   'timeline',
   'snapshots',
+  'materials',
+  'publishPlans',
+  'annotations',
 ] as const
 
 type TableName = (typeof TABLES)[number]
@@ -34,7 +38,7 @@ type TableName = (typeof TABLES)[number]
  * outbox 是这台机器还没发出去的动作，syncMeta 是这台机器拉到哪了——
  * 把水位搬到另一台机器会让它少拉一段，宁可从 0 重拉。
  */
-export const LOCAL_ONLY = ['outbox', 'syncMeta'] as const
+export const LOCAL_ONLY = ['outbox', 'syncMeta', 'localBackups'] as const
 
 export const BACKUP_APP = 'novel-forge'
 

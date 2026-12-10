@@ -219,3 +219,64 @@ export function opsStats(rows: OpsDailyRow[], dailyWords: number): OpsStats {
     bestDay,
   }
 }
+
+/* ---------------- 今日待写 ---------------- */
+
+export type TodayTone = 'brand' | 'warn' | 'danger' | 'neutral'
+
+export interface TodayStatus {
+  tone: TodayTone
+  label: string
+  /** 距今日目标还差的字数（达标 / 未设日更为 0） */
+  gap: number
+}
+
+/** 超过这么多天没动笔，判为搁置 */
+export const IDLE_LIMIT_DAYS = 3
+
+/**
+ * 今日待写状态：达标 / 还差多少字 / 搁置太久；日更没设就不判。
+ * now 可注入，方便测试固定时间。
+ */
+export function todayStatus(i: {
+  dailyWords: number
+  todayWords: number
+  lastWrite?: number | null
+  now?: number
+}): TodayStatus {
+  const { dailyWords, todayWords, lastWrite } = i
+  const now = i.now ?? Date.now()
+  if (!Number.isFinite(dailyWords) || dailyWords <= 0) return { tone: 'neutral', label: '未设日更', gap: 0 }
+  const gap = Math.max(0, Math.round(dailyWords - todayWords))
+  if (todayWords >= dailyWords) return { tone: 'brand', label: '今日达标', gap: 0 }
+  const idle = lastWrite ? now - lastWrite : Infinity
+  if (idle >= IDLE_LIMIT_DAYS * DAY) {
+    return { tone: 'danger', label: `搁置 ${Math.floor(idle / DAY)} 天`, gap }
+  }
+  return { tone: 'warn', label: gap > 0 ? `还差 ${gap.toLocaleString()} 字` : '进行中', gap }
+}
+
+/* ---------------- 发布排期 ---------------- */
+
+export type PlanTone = 'brand' | 'warn' | 'danger' | 'neutral'
+
+export interface PlanStatus {
+  tone: PlanTone
+  label: string
+  /** 距计划发布日还剩几天；负数 = 逾期天数 */
+  daysLeft: number
+}
+
+/**
+ * 单条发布排期的状态：已发布 / 逾期 / 临近 / 未来。
+ * today 可注入，方便测试固定日期。
+ */
+export function planStatus(i: { published: boolean; date: string; today?: string }): PlanStatus {
+  if (i.published) return { tone: 'brand', label: '已发布', daysLeft: 0 }
+  const today = i.today ?? todayStr()
+  const days = daysBetween(today, i.date)
+  if (days < 0) return { tone: 'danger', label: `逾期 ${-days} 天`, daysLeft: days }
+  if (days === 0) return { tone: 'warn', label: '今天发布', daysLeft: 0 }
+  if (days <= 2) return { tone: 'warn', label: `临近 · 剩 ${days} 天`, daysLeft: days }
+  return { tone: 'neutral', label: `剩 ${days} 天`, daysLeft: days }
+}

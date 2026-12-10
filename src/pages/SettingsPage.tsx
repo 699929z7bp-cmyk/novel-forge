@@ -4,21 +4,27 @@ import { Badge, Btn, PageHeader, Section } from '../components/ui'
 import { AiConfig } from '../components/AiConfig'
 import { SyncPanel } from '../components/SyncPanel'
 import { BackupPanel } from '../components/BackupPanel'
+import { AppearancePanel } from '../components/settings/AppearancePanel'
+import { AboutPanel } from '../components/settings/AboutPanel'
 import { toast } from '../lib/toast'
 import { lastUsername, readSettings, signout } from '../lib/sync'
 import { CLOUD_BASE } from '../lib/cloud'
 
-type Tab = 'account' | 'sync' | 'data' | 'ai'
+type Tab = 'account' | 'appearance' | 'sync' | 'data' | 'ai' | 'about'
 
 const TABS: { key: Tab; label: string; hint: string }[] = [
   { key: 'account', label: '账号', hint: '谁在写、怎么退出' },
+  { key: 'appearance', label: '外观', hint: '深浅 / 配色 / 排版' },
   { key: 'sync', label: '同步', hint: '推拉这本书' },
   { key: 'data', label: '数据', hint: '导出 / 恢复整库' },
   { key: 'ai', label: 'AI 辅助', hint: '接口与开关' },
+  { key: 'about', label: '关于', hint: '版本与更新' },
 ]
 
+const isValidTab = (v: string | null): v is Tab => TABS.some((t) => t.key === v)
+
 /**
- * 设置：账号、同步、AI 辅助三件事都收在这一页，侧栏只留一个入口。
+ * 设置：账号、外观、同步、数据、AI、关于都收在这一页，侧栏只留一个入口。
  * 同步分区里只放同步本身的东西 —— 登录、退出、AI 配置都不许混进来。
  */
 export function SettingsPage() {
@@ -26,14 +32,14 @@ export function SettingsPage() {
   const loc = useLocation()
   const initial = ((): Tab => {
     const t = new URLSearchParams(loc.search).get('tab')
-    return t === 'sync' || t === 'data' || t === 'ai' ? t : 'account'
+    return isValidTab(t) ? t : 'account'
   })()
   const [tab, setTab] = useState<Tab>(initial)
 
   // 同一个页面里换 URL（比如从 AI 页点「去设置里配」再回来）也要换分区
   useEffect(() => {
     const t = new URLSearchParams(loc.search).get('tab')
-    setTab(t === 'sync' || t === 'data' || t === 'ai' ? t : 'account')
+    setTab(isValidTab(t) ? t : 'account')
   }, [loc.search])
   const [signed, setSigned] = useState(() => !!readSettings())
   const [who, setWho] = useState(() => lastUsername())
@@ -122,6 +128,10 @@ export function SettingsPage() {
       {tab === 'sync' && <SyncPanel signed={signed} />}
 
       {tab === 'data' && <BackupPanel />}
+
+      {tab === 'appearance' && <AppearancePanel />}
+
+      {tab === 'about' && <AboutPanel />}
 
       {tab === 'ai' && (
         <div className="space-y-4">

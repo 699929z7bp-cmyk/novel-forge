@@ -111,22 +111,29 @@ function OverviewInner() {
   /**
    * 一致性校验要扫全书正文（2000 章 ≈ 300ms）：先让页面出画面，
    * 再在下一个任务里算，算完只补「几条待确认」这一块。
-   * 依赖 key 取「章数 + 最新改章时间 + 已忽略条数」，所以打字不会引起重算。
+   * 依赖 key 只取各表行数与已忽略条数：正文保存不触发重算，结构变了才在 5 秒后算一次。
    */
   const dataRef = useRef(data)
   dataRef.current = data
   const [issues, setIssues] = useState<ReturnType<typeof runChecks> | null>(null)
+  // 只认「结构变化」：章节/人物/约束/数值表的行数、已忽略条数。
+  // 正文怎么改都不进 key —— 否则每保存一次都要扫一遍全书（2000 章 ≈ 数百毫秒）。
   const checksKey = useMemo(() => {
     const d = data
     if (!d?.chapters) return ''
-    let max = 0
-    for (const c of d.chapters) if ((c.updatedAt ?? 0) > max) max = c.updatedAt ?? 0
-    return `${d.chapters.length}:${max}:${d.dismissed.length}`
+    return [
+      d.chapters.length,
+      d.characters.length,
+      d.constraints.length,
+      d.numericFacts.length,
+      d.dismissed.length,
+    ].join(':')
   }, [data])
   useEffect(() => {
     const d = dataRef.current
     if (!d?.project || !checksKey) return
     setIssues(null)
+    // 进页面先让画面出来；结构真变了也压 5 秒再算，离开页面会清掉这个定时器
     const id = window.setTimeout(() => {
       setIssues(
         runChecks({
@@ -137,7 +144,7 @@ function OverviewInner() {
           config: checksCfg,
         }).filter((i) => !d.dismissed.some((x) => x.key === i.key)),
       )
-    }, 0)
+    }, 5000)
     return () => window.clearTimeout(id)
   }, [checksKey, checksCfg])
 
@@ -182,7 +189,9 @@ function OverviewInner() {
     /** 明显短于目标的章：连载里读者最容易在这里断 */
     const shortChaps = withText
       .filter((c) => (c.wordTarget || project.chapterWords) > 0 && countWords(c.content) < (c.wordTarget || project.chapterWords) * 0.6)
-      .sort((a, b) => countWords(a.content) - countWords(b.content))
+      .map((c) => ({ c, w: countWords(c.content) }))
+      .sort((a, b) => a.w - b.w)
+      .map((x) => x.c)
 
     /** 最近真正写过正文的章：改一句细纲不该让总览说「刚刚动笔」 */
     const stamped = withText.filter((c) => c.writtenAt)

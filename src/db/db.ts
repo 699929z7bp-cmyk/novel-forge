@@ -1,20 +1,25 @@
 import Dexie, { type Table } from 'dexie'
 import { GID_TABLES, newGid, withGids } from './gid'
 import type {
+  AnnotationRow,
   BenchmarkRow,
   ChapterRow,
   CharacterRow,
   ConstraintRow,
   DirectionProfile,
   DismissedRow,
+  FactionRow,
   ForeshadowRow,
   GoldenFingerRow,
   ID,
+  LocalBackupRow,
+  MaterialRow,
   NumericFactRow,
   OpsDailyRow,
   OutboxRow,
   PowerSystem,
   Project,
+  PublishPlanRow,
   ReaderProfile,
   RelationRow,
   RetentionRow,
@@ -33,6 +38,7 @@ export class NovelDB extends Dexie {
   worldDims!: Table<WorldDimRow, number>
   goldenFingers!: Table<GoldenFingerRow, number>
   characters!: Table<CharacterRow, number>
+  factions!: Table<FactionRow, number>
   powerSystems!: Table<PowerSystem, number>
   terms!: Table<TermRow, number>
   volumes!: Table<VolumeRow, number>
@@ -51,6 +57,10 @@ export class NovelDB extends Dexie {
   relations!: Table<RelationRow, number>
   timeline!: Table<TimelineRow, number>
   snapshots!: Table<SnapshotRow, number>
+  materials!: Table<MaterialRow, number>
+  localBackups!: Table<LocalBackupRow, number>
+  publishPlans!: Table<PublishPlanRow, number>
+  annotations!: Table<AnnotationRow, number>
   outbox!: Table<OutboxRow, number>
   syncMeta!: Table<SyncMetaRow, number>
 
@@ -217,7 +227,13 @@ export class NovelDB extends Dexie {
       })
       .upgrade(async (tx) => {
         for (const name of GID_TABLES) {
-          const table = tx.table(name)
+          // 老库还没有这张新表（后续版本才加），取不到就跳过，别在迁移事务里硬取
+          let table
+          try {
+            table = tx.table(name)
+          } catch {
+            continue
+          }
           const rows = (await table.toArray()) as Array<{ gid?: string; id?: number }>
           if (!rows.length) continue
           const { rows: fixed } = withGids(rows)
@@ -226,6 +242,160 @@ export class NovelDB extends Dexie {
         }
       })
 
+    /* v11：素材库（桥段 / 灵感 / 资料）。整份重写——加表只追加，绝不少写。 */
+    this.version(11).stores({
+      projects: '++id, &gid, title, updatedAt',
+      worldDims: '++id, &gid, projectId, order',
+      goldenFingers: '++id, &gid, projectId',
+      characters: '++id, &gid, projectId, role',
+      powerSystems: 'projectId, &gid',
+      terms: '++id, &gid, projectId, name',
+      volumes: '++id, &gid, projectId, index',
+      chapters: '++id, &gid, projectId, index',
+      foreshadows: '++id, &gid, projectId, planChapter',
+      constraints: '++id, &gid, projectId',
+      numericFacts: '++id, &gid, projectId',
+      dismissed: '++id, &gid, &[projectId+key]',
+      benchmarks: '++id, &gid, projectId, firstOrder',
+      signals: '++id, &gid, projectId, sampleDate',
+      readers: 'projectId, &gid',
+      retention: '++id, &gid, projectId, chapterNo',
+      opsDaily: '++id, &gid, &[projectId+date]',
+      direction: 'projectId, &gid',
+      trash: '++id, &gid, projectId, deletedAt',
+      relations: '++id, &gid, projectId, fromId, toId',
+      timeline: '++id, &gid, projectId, order',
+      snapshots: '++id, &gid, projectId, chapterId, at',
+      materials: '++id, &gid, projectId, order',
+      outbox: '++id, projectId, &[tbl+gid], at',
+      syncMeta: 'projectId',
+    })
+
+    /* v12：本机每日自动快照表。整份重写——加表只追加，绝不少写。 */
+    this.version(12).stores({
+      projects: '++id, &gid, title, updatedAt',
+      worldDims: '++id, &gid, projectId, order',
+      goldenFingers: '++id, &gid, projectId',
+      characters: '++id, &gid, projectId, role',
+      powerSystems: 'projectId, &gid',
+      terms: '++id, &gid, projectId, name',
+      volumes: '++id, &gid, projectId, index',
+      chapters: '++id, &gid, projectId, index',
+      foreshadows: '++id, &gid, projectId, planChapter',
+      constraints: '++id, &gid, projectId',
+      numericFacts: '++id, &gid, projectId',
+      dismissed: '++id, &gid, &[projectId+key]',
+      benchmarks: '++id, &gid, projectId, firstOrder',
+      signals: '++id, &gid, projectId, sampleDate',
+      readers: 'projectId, &gid',
+      retention: '++id, &gid, projectId, chapterNo',
+      opsDaily: '++id, &gid, &[projectId+date]',
+      direction: 'projectId, &gid',
+      trash: '++id, &gid, projectId, deletedAt',
+      relations: '++id, &gid, projectId, fromId, toId',
+      timeline: '++id, &gid, projectId, order',
+      snapshots: '++id, &gid, projectId, chapterId, at',
+      materials: '++id, &gid, projectId, order',
+      localBackups: '++id, createdAt, day',
+      outbox: '++id, projectId, &[tbl+gid], at',
+      syncMeta: 'projectId',
+    })
+
+    /* v13：发布排期表。整份重写——加表只追加，绝不少写。 */
+    this.version(13).stores({
+      projects: '++id, &gid, title, updatedAt',
+      worldDims: '++id, &gid, projectId, order',
+      goldenFingers: '++id, &gid, projectId',
+      characters: '++id, &gid, projectId, role',
+      powerSystems: 'projectId, &gid',
+      terms: '++id, &gid, projectId, name',
+      volumes: '++id, &gid, projectId, index',
+      chapters: '++id, &gid, projectId, index',
+      foreshadows: '++id, &gid, projectId, planChapter',
+      constraints: '++id, &gid, projectId',
+      numericFacts: '++id, &gid, projectId',
+      dismissed: '++id, &gid, &[projectId+key]',
+      benchmarks: '++id, &gid, projectId, firstOrder',
+      signals: '++id, &gid, projectId, sampleDate',
+      readers: 'projectId, &gid',
+      retention: '++id, &gid, projectId, chapterNo',
+      opsDaily: '++id, &gid, &[projectId+date]',
+      direction: 'projectId, &gid',
+      trash: '++id, &gid, projectId, deletedAt',
+      relations: '++id, &gid, projectId, fromId, toId',
+      timeline: '++id, &gid, projectId, order',
+      snapshots: '++id, &gid, projectId, chapterId, at',
+      materials: '++id, &gid, projectId, order',
+      localBackups: '++id, createdAt, day',
+      publishPlans: '++id, &gid, projectId, chapterNo, date',
+      outbox: '++id, projectId, &[tbl+gid], at',
+      syncMeta: 'projectId',
+    })
+
+    /* v14：正文内联批注表。整份重写——加表只追加，绝不少写。 */
+    this.version(14).stores({
+      projects: '++id, &gid, title, updatedAt',
+      worldDims: '++id, &gid, projectId, order',
+      goldenFingers: '++id, &gid, projectId',
+      characters: '++id, &gid, projectId, role',
+      powerSystems: 'projectId, &gid',
+      terms: '++id, &gid, projectId, name',
+      volumes: '++id, &gid, projectId, index',
+      chapters: '++id, &gid, projectId, index',
+      foreshadows: '++id, &gid, projectId, planChapter',
+      constraints: '++id, &gid, projectId',
+      numericFacts: '++id, &gid, projectId',
+      dismissed: '++id, &gid, &[projectId+key]',
+      benchmarks: '++id, &gid, projectId, firstOrder',
+      signals: '++id, &gid, projectId, sampleDate',
+      readers: 'projectId, &gid',
+      retention: '++id, &gid, projectId, chapterNo',
+      opsDaily: '++id, &gid, &[projectId+date]',
+      direction: 'projectId, &gid',
+      trash: '++id, &gid, projectId, deletedAt',
+      relations: '++id, &gid, projectId, fromId, toId',
+      timeline: '++id, &gid, projectId, order',
+      snapshots: '++id, &gid, projectId, chapterId, at',
+      materials: '++id, &gid, projectId, order',
+      localBackups: '++id, createdAt, day',
+      publishPlans: '++id, &gid, projectId, chapterNo, date',
+      annotations: '++id, &gid, projectId, chapterNo',
+      outbox: '++id, projectId, &[tbl+gid], at',
+      syncMeta: 'projectId',
+    })
+
+    /* v15：势力 / 组织表。整份重写——加表只追加，绝不少写。 */
+    this.version(15).stores({
+      projects: '++id, &gid, title, updatedAt',
+      worldDims: '++id, &gid, projectId, order',
+      goldenFingers: '++id, &gid, projectId',
+      characters: '++id, &gid, projectId, role',
+      factions: '++id, &gid, projectId, type',
+      powerSystems: 'projectId, &gid',
+      terms: '++id, &gid, projectId, name',
+      volumes: '++id, &gid, projectId, index',
+      chapters: '++id, &gid, projectId, index',
+      foreshadows: '++id, &gid, projectId, planChapter',
+      constraints: '++id, &gid, projectId',
+      numericFacts: '++id, &gid, projectId',
+      dismissed: '++id, &gid, &[projectId+key]',
+      benchmarks: '++id, &gid, projectId, firstOrder',
+      signals: '++id, &gid, projectId, sampleDate',
+      readers: 'projectId, &gid',
+      retention: '++id, &gid, projectId, chapterNo',
+      opsDaily: '++id, &gid, &[projectId+date]',
+      direction: 'projectId, &gid',
+      trash: '++id, &gid, projectId, deletedAt',
+      relations: '++id, &gid, projectId, fromId, toId',
+      timeline: '++id, &gid, projectId, order',
+      snapshots: '++id, &gid, projectId, chapterId, at',
+      materials: '++id, &gid, projectId, order',
+      localBackups: '++id, createdAt, day',
+      publishPlans: '++id, &gid, projectId, chapterNo, date',
+      annotations: '++id, &gid, projectId, chapterNo',
+      outbox: '++id, projectId, &[tbl+gid], at',
+      syncMeta: 'projectId',
+    })
     /* 新建行自动打 gid：24 张表的写入口太多，逐个改调用点既啰嗦又容易漏，
        统一在 Dexie 的 creating 钩子上兜住。已有 gid 的不动。 */
     for (const name of GID_TABLES) {

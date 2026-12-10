@@ -13,6 +13,7 @@ import { GROUP_EXTRAS, SHORTCUTS, STAGES } from '../lib/stages'
 import { lastUsername, readSettings } from '../lib/sync'
 import { exportBackup } from '../lib/backup'
 import { CommandPalette } from './CommandPalette'
+import { UpdateBanner } from './UpdateBanner'
 import { ThemeMenu } from './ThemeMenu'
 import { ShortcutsHelp } from './ShortcutsHelp'
 import { Kbd } from './ui'
@@ -21,7 +22,7 @@ import { KeyCaps } from './KeyCaps'
 /** 侧栏按「这件事在什么阶段」分组，比九个数排成一条更像工作流 */
 const GROUPS: { label: string; items: string[] }[] = [
   { label: '立项', items: ['/setup', '/verify', '/direction'] },
-  { label: '成书', items: ['/setting', '/characters', '/outline', '/foreshadows', '/chapters'] },
+  { label: '成书', items: ['/setting', '/characters', '/outline', '/foreshadows', '/timeline', '/materials', '/chapters'] },
   { label: '成稿', items: ['/manuscript', '/ops', '/revision'] },
 ]
 
@@ -578,6 +579,8 @@ export function Layout() {
             </button>
           </div>
         )}
+
+        <UpdateBanner />
 
         <main ref={mainRef} className="thin-scroll min-h-0 flex-1 overflow-y-auto bg-[radial-gradient(circle_at_16%_-12%,var(--paper-glow)_0%,transparent_58%)] px-3 pb-20 pt-4 sm:px-7 sm:pt-6 min-[880px]:pb-6">
           <div key={location.pathname} className="page-enter mx-auto max-w-[1320px]">

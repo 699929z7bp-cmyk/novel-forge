@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { toast } from '../lib/toast'
+import { APP_VERSION } from '../lib/appInfo'
 import { db, emptyPowerSystem, now } from '../db/db'
 import type { PowerSystem } from '../db/types'
 import type { FieldDef } from '../components/EntityList'
@@ -12,9 +13,9 @@ import { PageSkeleton, Badge, Btn, Field, Input, PageHeader, ProgressBar, Sectio
 import { NextStepBar } from '../components/NextStepBar'
 import { useApp } from '../store/app'
 import { charFields } from '../lib/charFields'
-import { TERM_TYPES, WORLD_DIMENSIONS } from '../lib/options'
+import { FACTION_TYPES, TERM_STATUS, TERM_TYPES, WORLD_DIMENSIONS } from '../lib/options'
 
-const TABS = ['世界观', '年表', '金手指', '人物', '力量体系', '名词表', '约束词典', '数值表'] as const
+const TABS = ['世界观', '势力', '金手指', '人物', '力量体系', '名词表', '约束词典', '数值表'] as const
 type Tab = (typeof TABS)[number]
 
 /* ---------------- 力量体系 ---------------- */
@@ -141,14 +142,6 @@ function PowerEditor({ projectId }: { projectId: number }) {
 
 /* ---------------- 页面 ---------------- */
 
-const timelineFields: FieldDef[] = [
-  { key: 'order', label: '顺序', type: 'number' },
-  { key: 'name', label: '事件', type: 'text', placeholder: '灵气初现' },
-  { key: 'when', label: '时间锚点', type: 'text', placeholder: '二十年前 / 卷零' },
-  { key: 'chapter', label: '首次交代章', type: 'chapter' },
-  { key: 'detail', label: '发生了什么', type: 'textarea', wide: true },
-  { key: 'effect', label: '波及到现在什么', type: 'textarea', wide: true },
-]
 const worldFields: FieldDef[] = [
   { key: 'dimension', label: '维度', type: 'select', options: WORLD_DIMENSIONS },
   { key: 'revealVolume', label: '释放卷次（空 = 未释放）', type: 'chapter', placeholder: '第几卷' },
@@ -170,8 +163,24 @@ const gfFields: FieldDef[] = [
 const termFields: FieldDef[] = [
   { key: 'name', label: '名词', type: 'text' },
   { key: 'type', label: '类型', type: 'select', options: TERM_TYPES },
+  { key: 'aliases', label: '别称 / 别名', type: 'tags', wide: true },
   { key: 'definition', label: '定义', type: 'textarea', wide: true },
+  { key: 'related', label: '关联人物 / 势力', type: 'text' },
+  { key: 'status', label: '状态', type: 'select', options: TERM_STATUS },
   { key: 'firstChapter', label: '首次出现章', type: 'chapter' },
+  { key: 'note', label: '备注', type: 'textarea', wide: true },
+]
+
+const factionFields: FieldDef[] = [
+  { key: 'name', label: '势力名称', type: 'text' },
+  { key: 'type', label: '类型', type: 'select', options: FACTION_TYPES },
+  { key: 'ideology', label: '理念 / 目标', type: 'textarea', wide: true },
+  { key: 'stance', label: '立场 / 势力范围', type: 'textarea', wide: true },
+  { key: 'allies', label: '盟友', type: 'tags' },
+  { key: 'enemies', label: '敌对', type: 'tags' },
+  { key: 'members', label: '成员（文字罗列）', type: 'textarea', wide: true },
+  { key: 'note', label: '备注', type: 'textarea', wide: true },
+  { key: 'revealVolume', label: '释放卷次', type: 'chapter', placeholder: '第几卷' },
 ]
 
 const constraintFields: FieldDef[] = [
@@ -238,7 +247,7 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
   const [tab, setTab] = useState<Tab>(() => TABS.find((x) => x === params.get('tab')) ?? '世界观')
   const t = now()
 
-  /** 当前是哪一栏写进地址栏：从总览/侧栏跳「?tab=年表」能直接落在那一栏，刷新也不丢 */
+  /** 当前是哪一栏写进地址栏：从总览/侧栏跳「?tab=世界观」能直接落在那一栏，刷新也不丢 */
   const pick = (x: Tab) => {
     setTab(x)
     setParams({ tab: x }, { replace: true })
@@ -251,9 +260,9 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
 
   /** 八个子库各有多少条：光看名字看不出哪个还是空的，写设定时最常卡在「我到底写过没有」 */
   const counts = useLiveQuery(async () => {
-    const [w, tl, g, c, ps, tm, ct, n] = await Promise.all([
+    const [w, f, g, c, ps, tm, ct, n] = await Promise.all([
       db.worldDims.where('projectId').equals(projectId).count(),
-      db.timeline.where('projectId').equals(projectId).count(),
+      db.factions.where('projectId').equals(projectId).count(),
       db.goldenFingers.where('projectId').equals(projectId).count(),
       db.characters.where('projectId').equals(projectId).count(),
       db.powerSystems.get(projectId),
@@ -263,7 +272,7 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
     ])
     return {
       世界观: w,
-      年表: tl,
+      势力: f,
       金手指: g,
       人物: c,
       力量体系: ps?.tiers.length ?? 0,
@@ -275,14 +284,15 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
 
   /** 设定页的判断要读全量：count 只能报数，说不清「缺哪一维、缺哪个功能位」 */
   const lists = useLiveQuery(async () => {
-    const [world, gfs, chars] = await Promise.all([
+    const [world, gfs, chars, facs] = await Promise.all([
       db.worldDims.where('projectId').equals(projectId).toArray(),
       db.goldenFingers.where('projectId').equals(projectId).toArray(),
       db.characters.where('projectId').equals(projectId).toArray(),
+      db.factions.where('projectId').equals(projectId).toArray(),
     ])
     const ps = await db.powerSystems.get(projectId)
     const vols = await db.volumes.where('projectId').equals(projectId).count()
-    return { world, gfs, chars, tiers: ps?.tiers ?? [], vols }
+    return { world, gfs, chars, facs, tiers: ps?.tiers ?? [], vols }
   }, [projectId])
 
   const dimDone = CORE_DIMS.filter((d) =>
@@ -301,9 +311,12 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
       [g.ability, g.boundary, g.cost, g.growthPath, g.failCondition, g.counter].filter((x) => (x ?? '').trim())
         .length === 6,
   ).length
+  const factionCount = lists?.facs.length ?? 0
+  const factionNamed = (lists?.facs ?? []).filter((f) => f.name.trim()).length
   const unmarked =
     (lists?.world ?? []).filter((x) => x.revealVolume == null).length +
-    (lists?.gfs ?? []).filter((x) => x.revealVolume == null).length
+    (lists?.gfs ?? []).filter((x) => x.revealVolume == null).length +
+    (lists?.facs ?? []).filter((x) => x.revealVolume == null).length
   const byVol = new Map<number, string[]>()
   for (const w of lists?.world ?? []) {
     if (w.revealVolume != null) byVol.set(w.revealVolume, [...(byVol.get(w.revealVolume) ?? []), w.dimension])
@@ -311,6 +324,10 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
   for (const g of lists?.gfs ?? []) {
     if (g.revealVolume != null)
       byVol.set(g.revealVolume, [...(byVol.get(g.revealVolume) ?? []), g.name || '未命名金手指'])
+  }
+  for (const f of lists?.facs ?? []) {
+    if (f.revealVolume != null)
+      byVol.set(f.revealVolume, [...(byVol.get(f.revealVolume) ?? []), f.name || '未命名势力'])
   }
   const volKeys = [...byVol.keys()].sort((a, b) => a - b)
   const gfOk = gfCount > 0 && gfFull === gfCount
@@ -373,7 +390,7 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
         desc="只回答「有没有、够不够」，不评价好坏。点一格直接跳过去。"
         actions={<span className="text-[10px] text-ink-soft">未标释放卷 {unmarked} 条</span>}
       >
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <HealthTile
             label="卷一地基（世界观四维）"
             value={dimDone.length}
@@ -406,6 +423,19 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
                   : `${gfCount} 个里有 ${gfCount - gfFull} 个还缺问题`
             }
             onJump={() => pick('金手指')}
+          />
+          <HealthTile
+            label="势力 / 组织"
+            value={factionNamed}
+            total={factionCount}
+            note={
+              factionCount === 0
+                ? '还没有势力 —— 阵营与对立关系先落一条'
+                : factionNamed === factionCount
+                  ? `${factionCount} 个都有名字`
+                  : `${factionCount} 个里有 ${factionCount - factionNamed} 个还没命名`
+            }
+            onJump={() => pick('势力')}
           />
         </div>
 
@@ -524,27 +554,38 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
         </div>
       )}
 
-      {tab === '年表' && (
+      {tab === '势力' && (
         <EntityList
-          table={db.timeline}
+          table={db.factions}
           projectId={projectId}
-          fields={timelineFields}
+          fields={factionFields}
           titleKey="name"
-          addLabel="加一个历史节点"
+          addLabel="加一个势力"
+          searchable
+          filter={{ key: 'type', label: '类型', options: FACTION_TYPES }}
           makeDefault={(rows) => ({
             projectId,
-            order: rows.length ? Math.max(...rows.map((r) => r.order)) + 1 : 1,
             name: '',
-            when: '',
-            detail: '',
-            effect: '',
-            chapter: null,
+            type: '宗门',
+            ideology: '',
+            stance: '',
+            allies: [],
+            enemies: [],
+            members: '',
+            note: '',
+            revealVolume: null,
+            order: rows.length + 1,
             createdAt: t,
             updatedAt: t,
           })}
-          badge={(d) => (d.when ? <Badge tone="muted">{d.when}</Badge> : null)}
-          empty="年表从「二十年前那场变故」开始：主角的动机、反派的仇恨、规则的来历，都得在时间线上有出处。"
-          hint="一条只写一件事。「波及到现在什么」才是重点——写不出这一栏，这个节点对正文就是没用的。"
+          badge={(d) => (
+            <>
+              <RevealBadge value={d.revealVolume} />
+              <Badge>{d.type || '其他'}</Badge>
+            </>
+          )}
+          empty="宗门、家族、官府、帮派、教派……先记立场和盟友敌对，成员可以后补。"
+          hint="势力关系是长篇最容易串线的地方：盟友、敌对随时标，写到冲突时才不混。"
         />
       )}
       {tab === '金手指' && (
@@ -649,14 +690,23 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
             fields={charFields}
             titleKey="name"
             addLabel="加一个人物"
+            searchable
+            filter={{ key: 'role', label: '功能位', options: ROLE_SLOTS }}
             makeDefault={() => ({
               projectId,
               name: '',
               aliases: [],
               role: '助力者',
+              appearance: '',
+              personality: '',
               want: '',
               obstacle: '',
+              background: '',
               relationCurve: '',
+              catchphrase: '',
+              keepsake: '',
+              faction: '',
+              arc: '',
               firstChapter: null,
               createdAt: t,
               updatedAt: t,
@@ -677,11 +727,17 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
           fields={termFields}
           titleKey="name"
           addLabel="加一个名词"
+          searchable
+          filter={{ key: 'type', label: '类型', options: TERM_TYPES }}
           makeDefault={() => ({
             projectId,
             name: '',
             type: '物品',
+            aliases: [],
             definition: '',
+            related: '',
+            status: '未登场',
+            note: '',
             firstChapter: null,
             createdAt: t,
             updatedAt: t,
@@ -799,6 +855,20 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
         nextLabel="⑤ 大纲"
         note="设定不是越全越好：写下去会用到的那几条才值得写，空着的等用到了再补。"
       />
+
+      <div className="rounded-xl border border-line bg-surface px-4 py-3 text-[11px] text-ink-soft">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span>
+            版本 <span className="font-medium text-ink">{APP_VERSION}</span>
+          </span>
+          <span>
+            构建 <span className="font-medium text-ink">{__BUILD_ID__}</span>
+          </span>
+          <span>
+            构建时间 <span className="font-medium text-ink">{__BUILD_TIME__}</span>
+          </span>
+        </div>
+      </div>
     </div>
   )
 }

@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Badge, Btn, Section } from './ui'
 import { db } from '../db/db'
+import type { LocalBackupRow } from '../db/types'
 import {
   applyBackup,
   exportBackup,
@@ -11,6 +12,7 @@ import {
   type BackupStats,
 } from '../lib/backup'
 import { pauseOutbox } from '../lib/outbox'
+import { deleteLocalBackup, listLocalBackups, restoreLocalBackup } from '../lib/localBackup'
 import { countWords } from '../lib/rules'
 import { resetWordTally } from '../lib/wordTally'
 import { useApp } from '../store/app'
@@ -35,6 +37,51 @@ export function BackupPanel() {
   const [busy, setBusy] = useState<'' | 'export' | 'read' | 'import'>('')
   const [pending, setPending] = useState<{ name: string; payload: BackupPayload; stats: BackupStats } | null>(null)
   const [mine, setMine] = useState<BackupStats | null>(null)
+  const [snaps, setSnaps] = useState<LocalBackupRow[]>([])
+  const [busyId, setBusyId] = useState<number | null>(null)
+
+  const refreshSnaps = async () => setSnaps(await listLocalBackups())
+
+  useEffect(() => {
+    void refreshSnaps()
+  }, [])
+
+  const downloadSnap = (row: LocalBackupRow) => {
+    const blob = new Blob([JSON.stringify(row.payload, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `snapshot-${row.day}.json`
+    a.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  const runRestore = async (id: number) => {
+    setBusyId(id)
+    try {
+      // 动库前先留一份手动备份，快照出问题也还有退路
+      await exportBackup('novel-forge-before-restore')
+      const resume = pauseOutbox()
+      try {
+        await restoreLocalBackup(id)
+      } finally {
+        resume()
+      }
+      resetWordTally()
+      setProject(null)
+      toast('已从本机快照恢复', 'ok')
+      nav('/projects')
+    } catch (e) {
+      toast(e instanceof Error ? e.message : '恢复失败', 'error')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const removeSnap = async (id: number) => {
+    await deleteLocalBackup(id)
+    await refreshSnaps()
+  }
 
   const doExport = async (): Promise<void> => {
     setBusy('export')
@@ -100,6 +147,42 @@ export function BackupPanel() {
         <Btn variant="primary" onClick={() => void doExport()} disabled={busy !== ''}>
           {busy === 'export' ? '导出中…' : '导出全库 JSON'}
         </Btn>
+      </Section>
+
+      <Section
+        title="本机自动快照"
+        desc="每天进应用自动留一份，只保留最近 7 份。误改、误删之前可以从这里整库找回；快照只存在这台机器上。"
+      >
+        {snaps.length === 0 ? (
+          <p className="text-xs text-ink-soft/85">还没有快照，下次进应用会自动留第一份。</p>
+        ) : (
+          <ul className="space-y-2">
+            {snaps.map((row) => {
+              const st = statsOf(row.payload as BackupPayload)
+              return (
+                <li key={row.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-paper/60 px-3 py-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-medium">
+                      {new Date(row.createdAt).toLocaleString('zh-CN', { hour12: false })}
+                    </div>
+                    <div className="text-[10px] text-ink-soft/85">
+                      {fmt(st.projects)} 本 · {fmt(st.chapters)} 章 · {fmt(st.words)} 字 · {(row.bytes / 1024).toFixed(0)} KB
+                    </div>
+                  </div>
+                  <Btn variant="ghost" className="px-2 py-1" onClick={() => downloadSnap(row)}>
+                    下载
+                  </Btn>
+                  <Btn variant="outline" className="px-2 py-1" disabled={busyId === row.id} onClick={() => void runRestore(row.id!)}>
+                    恢复
+                  </Btn>
+                  <Btn variant="ghost" className="px-2 py-1 text-ink-soft/85" onClick={() => void removeSnap(row.id!)}>
+                    删
+                  </Btn>
+                </li>
+              )
+            })}
+          </ul>
+        )}
       </Section>
 
       <Section

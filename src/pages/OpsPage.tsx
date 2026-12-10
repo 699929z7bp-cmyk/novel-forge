@@ -18,6 +18,7 @@ import {
   requiredDaily,
   retentionStats,
   todayStr,
+  planStatus,
   type RetentionStats,
 } from '../lib/ops'
 
@@ -25,6 +26,7 @@ const TABS = [
   { key: 'capacity', label: '产能测算' },
   { key: 'retention', label: '追读曲线' },
   { key: 'daily', label: '更新台账' },
+  { key: 'schedule', label: '发布排期' },
 ] as const
 type TabKey = (typeof TABS)[number]['key']
 
@@ -58,6 +60,9 @@ function OpsInner() {
   const [importing, setImporting] = useState<'' | 'retention' | 'daily'>('')
   const [importText, setImportText] = useState('')
   const [deadline, setDeadline] = useState('')
+  const [planChapter, setPlanChapter] = useState('')
+  const [planDate, setPlanDate] = useState(todayStr())
+  const [planNote, setPlanNote] = useState('')
 
   const project = useLiveQuery(() => projectById(projectId), [projectId])
   const chapters = useLiveQuery(() => chaptersOf(projectId), [projectId])
@@ -67,6 +72,10 @@ function OpsInner() {
   )
   const dailyRows = useLiveQuery(
     () => db.opsDaily.where('projectId').equals(projectId).toArray(),
+    [projectId],
+  )
+  const publishPlans = useLiveQuery(
+    () => db.publishPlans.where('projectId').equals(projectId).toArray(),
     [projectId],
   )
   const { draft: proj, patch } = useDraft(project, (p) =>
@@ -148,7 +157,7 @@ function OpsInner() {
     })
   }, [dailyRows])
 
-  if (!project || !proj || !chapters || !retentions || !dailyRows) {
+  if (!project || !proj || !chapters || !retentions || !dailyRows || !publishPlans) {
     return <PageSkeleton stats={4} main="h-64" rows={2} />
   }
   // 日更没设（0/负数）：不推算日期，也不拿 1 字/天凑一个假日期
@@ -254,6 +263,29 @@ function OpsInner() {
     setImportText('')
     setImporting('')
     if (!ok) toast('没有解析到有效行。格式：2026-12-01 6000 1200 80 45', 'error')
+  }
+  const addPlan = async () => {
+    const chapterNo = Number(planChapter)
+    if (!Number.isFinite(chapterNo) || chapterNo <= 0) {
+      toast('填一个有效的章号', 'error')
+      return
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(planDate)) {
+      toast('选一个发布日期', 'error')
+      return
+    }
+    await db.publishPlans.add({
+      projectId,
+      chapterNo,
+      date: planDate,
+      note: planNote.trim(),
+      published: false,
+      createdAt: now(),
+      updatedAt: now(),
+    })
+    setPlanChapter('')
+    setPlanNote('')
+    toast('已排进发布表')
   }
 
   return (
@@ -841,6 +873,73 @@ function OpsInner() {
         </div>
       )}
 
+      {tab === 'schedule' && (
+        <Section
+          title="发布排期"
+          desc="手排哪天发哪一章。平台 API 接不到，这里只做本机排班；过了计划日还没勾已发布会标红。"
+        >
+          <div className="mb-3 grid gap-2 sm:grid-cols-[110px_150px_1fr_auto]">
+            <Field label="章号">
+              <Input type="number" value={planChapter} onChange={(e) => setPlanChapter(e.target.value)} placeholder="例：12" />
+            </Field>
+            <Field label="计划日期">
+              <Input type="date" value={planDate} onChange={(e) => setPlanDate(e.target.value)} />
+            </Field>
+            <Field label="备注">
+              <Input value={planNote} onChange={(e) => setPlanNote(e.target.value)} placeholder="预热 / 书单 / 断更说明" />
+            </Field>
+            <div className="flex items-end">
+              <Btn variant="primary" onClick={() => void addPlan()}>+ 排一期</Btn>
+            </div>
+          </div>
+          {publishPlans.length === 0 ? (
+            <EmptyHint>还没有发布排期。先把要发的章和日期排上，断更和预热都能提前看见。</EmptyHint>
+          ) : (
+            <TableBox minWidth={640}>
+              <THead>
+                <tr>
+                  <Th className="w-20">章号</Th>
+                  <Th className="w-28">计划日期</Th>
+                  <Th>备注</Th>
+                  <Th className="w-24">状态</Th>
+                  <Th className="w-20">已发布</Th>
+                  <Th className="w-6"></Th>
+                </tr>
+              </THead>
+              <tbody>
+                {[...publishPlans]
+                  .sort((a, b) => a.date.localeCompare(b.date) || a.chapterNo - b.chapterNo)
+                  .map((r) => {
+                    const st = planStatus({ published: r.published, date: r.date })
+                    return (
+                      <tr key={r.id} className="border-b border-line/50">
+                        <td className="px-1 tabular-nums">第 {r.chapterNo} 章</td>
+                        <td className="px-1">{r.date}</td>
+                        <td className="px-1 text-ink-soft">{r.note || '—'}</td>
+                        <td className="px-1"><Badge tone={st.tone}>{st.label}</Badge></td>
+                        <td className="px-1">
+                          <input
+                            type="checkbox"
+                            checked={r.published}
+                            onChange={() => db.publishPlans.update(r.id!, { published: !r.published, updatedAt: now() })}
+                          />
+                        </td>
+                        <td className="px-1">
+                          <button
+                            onClick={() => db.publishPlans.delete(r.id!)}
+                            className="tap active:bg-red-100 inline-flex h-6 items-center rounded-md px-1.5 text-[11px] text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
+                          >
+                            ×
+                          </button>
+                        </td>
+                      </tr>
+                    )
+                  })}
+              </tbody>
+            </TableBox>
+          )}
+        </Section>
+      )}
       <NextStepBar
         step="⑧ 运营"
         to="/revision"

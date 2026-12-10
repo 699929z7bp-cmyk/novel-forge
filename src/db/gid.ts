@@ -5,6 +5,7 @@ export const GID_TABLES = [
   'worldDims',
   'goldenFingers',
   'characters',
+  'factions',
   'powerSystems',
   'terms',
   'volumes',
@@ -23,6 +24,9 @@ export const GID_TABLES = [
   'relations',
   'timeline',
   'snapshots',
+  'materials',
+  'publishPlans',
+  'annotations',
 ] as const
 
 export type GidTable = (typeof GID_TABLES)[number]

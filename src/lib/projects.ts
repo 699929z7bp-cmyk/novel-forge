@@ -8,6 +8,7 @@ const BY_PROJECT = [
   'worldDims',
   'goldenFingers',
   'characters',
+  'factions',
   'terms',
   'volumes',
   'foreshadows',
@@ -22,6 +23,9 @@ const BY_PROJECT = [
   'relations',
   'timeline',
   'snapshots',
+  'materials',
+  'publishPlans',
+  'annotations',
 ] as const
 
 /**

@@ -10,7 +10,7 @@ import { Badge, Btn, PageHeader, Section } from '../components/ui'
 import { useApp } from '../store/app'
 import { charFields } from '../lib/charFields'
 import { roleColor } from '../lib/relations'
-import { pedigreeStats, pedigreeVerdict } from '../lib/pedigree'
+import { pedigreeStats, pedigreeVerdict, arcOrder } from '../lib/pedigree'
 
 function CharacterInner() {
   const projectId = useApp((s) => s.currentProjectId)!
@@ -43,6 +43,7 @@ function CharacterInner() {
   }, [relations])
 
   const focusName = characters?.find((c) => c.id === focusId)?.name || '这个人'
+  const arcs = useMemo(() => arcOrder(characters ?? []), [characters])
   const mainRole = stats.roles.find((r) => r.role === '主角')
   const foeRoles = stats.roles.filter((r) => r.role === '主要对手' || r.role === '终极对手')
 
@@ -178,6 +179,45 @@ function CharacterInner() {
       </Section>
 
       <Section
+        title="弧线速览"
+        desc="按出场章排：谁先上、想要什么、被什么挡住、关系怎么变；没记出场章的排在最后。"
+      >
+        {arcs.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-[11px] text-ink-soft">
+            还没有人物。先在下面建档，这里会按出场章排成一条弧线。
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {arcs.map(({ char, firstChapter, onStage, three }) => (
+              <div key={char.id} className="rounded-xl border border-line bg-paper/40 p-3">
+                <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                  <Badge tone={onStage ? 'brand' : 'warn'}>
+                    {onStage ? `第 ${firstChapter} 章出场` : '未出场'}
+                  </Badge>
+                  <span className="font-medium text-ink">{char.name || '未命名'}</span>
+                  <Badge>{char.role || '未定功能位'}</Badge>
+                  {three.filled < 3 && <span className="text-[10px] text-amber-700">三件套缺 {3 - three.filled}</span>}
+                </div>
+                <div className="grid gap-2 text-[11px] sm:grid-cols-3">
+                  <div>
+                    <div className="text-[10px] text-ink-soft">目标</div>
+                    <div className="text-ink-soft">{char.want || '—'}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-ink-soft">障碍</div>
+                    <div className="text-ink-soft">{char.obstacle || '—'}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-ink-soft">弧线走向</div>
+                    <div className="text-ink-soft">{char.relationCurve || '—'}</div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Section>
+      <Section
         title="人物档案"
         desc={
           <>
@@ -207,9 +247,16 @@ function CharacterInner() {
             name: '',
             aliases: [],
             role: '助力者',
+            appearance: '',
+            personality: '',
             want: '',
             obstacle: '',
+            background: '',
             relationCurve: '',
+            catchphrase: '',
+            keepsake: '',
+            faction: '',
+            arc: '',
             firstChapter: null,
             createdAt: t,
             updatedAt: t,

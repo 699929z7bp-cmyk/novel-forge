@@ -42,6 +42,13 @@ export interface Project {
   alternatives?: string[]
   /** 每周休息几天（0–6），产能测算用 */
   restDays?: number
+  /** 本书覆盖的报警阈值；缺省走全局默认（见 lib/rules DEFAULT_ALARMS） */
+  alarms?: Partial<{
+    noPleasure: number
+    noHook: number
+    charGap: number
+    wordDeviation: number
+  }>
   createdAt: number
   updatedAt: number
 }
@@ -65,6 +72,26 @@ export interface GoldenFingerRow extends BaseRow {
   revealVolume: number | null
 }
 
+/** 势力 / 组织：宗门、家族、官府、帮派、教派等，与名词表里的「势力」条目互补 */
+export interface FactionRow extends BaseRow {
+  name: string
+  type: string
+  /** 理念 / 目标 */
+  ideology: string
+  /** 立场 / 势力范围 */
+  stance: string
+  /** 盟友 */
+  allies: string[]
+  /** 敌对 */
+  enemies: string[]
+  /** 成员（文字罗列；需要精确挂人物时在人物档案里填所属阵营） */
+  members: string
+  note: string
+  /** 第几卷揭露，null = 未释放 */
+  revealVolume: number | null
+  order: number
+}
+
 export interface CharacterRow extends BaseRow {
   name: string
   aliases: string[]
@@ -74,6 +101,20 @@ export interface CharacterRow extends BaseRow {
   obstacle: string
   relationCurve: string
   firstChapter: number | null
+  /** 外貌形象（可选，老数据缺省按空串） */
+  appearance?: string
+  /** 性格（可选） */
+  personality?: string
+  /** 背景小传（可选） */
+  background?: string
+  /** 口头禅 / 语言习惯（可选） */
+  catchphrase?: string
+  /** 信物 / 随身物（可选） */
+  keepsake?: string
+  /** 所属阵营 / 势力（可选） */
+  faction?: string
+  /** 人物弧光：起点 → 终点的变化（可选） */
+  arc?: string
 }
 
 export interface PowerTier {
@@ -97,6 +138,14 @@ export interface TermRow extends BaseRow {
   type: string
   definition: string
   firstChapter: number | null
+  /** 别称 / 别名 */
+  aliases?: string[]
+  /** 关联人物 / 势力 */
+  related?: string
+  /** 状态：未登场 / 已登场 / 已退场 */
+  status?: string
+  /** 备注 */
+  note?: string
 }
 
 export interface VolumeRow extends BaseRow {
@@ -272,6 +321,45 @@ export interface SnapshotRow {
   reason: string
 }
 
+export type MaterialKind = '桥段' | '灵感' | '资料'
+
+/** 素材库：攒下来的桥段、灵感、参考资料，挂标签和引用章，写作时翻得到 */
+export interface MaterialRow extends BaseRow {
+  kind: MaterialKind
+  title: string
+  content: string
+  tags: string[]
+  /** 引用到第几章（可空） */
+  chapterRef: number | null
+  order: number
+}
+
+/** 发布排期：手排哪天发哪一章；平台 API 不可得，只做本机排班与逾期提醒 */
+export interface PublishPlanRow extends BaseRow {
+  /** 计划发布的章号 */
+  chapterNo: number
+  /** 计划发布日期 YYYY-MM-DD */
+  date: string
+  /** 备注：预热 / 书单 / 断更说明等 */
+  note: string
+  /** 已发布（手勾） */
+  published: boolean
+}
+
+/** 正文内联批注：圈一段正文记一条批注；偏移与锚点原文一起存，便于回跳定位 */
+export interface AnnotationRow extends BaseRow {
+  /** 批注所在章号 */
+  chapterNo: number
+  /** 选区起始偏移（含） */
+  start: number
+  /** 选区结束偏移（不含） */
+  end: number
+  /** 选区锚点原文，正文改动后用于校验是否还对得上 */
+  anchor: string
+  /** 批注内容 */
+  body: string
+}
+
 /* ---------------- 回收站 ---------------- */
 
 /**
@@ -376,4 +464,16 @@ export interface SyncMetaRow {
   /** 本机设备标识，首次同步时生成 */
   deviceId: string
 }
+/* ---------------- 本机自动快照 ---------------- */
 
+/** 每天一份整库快照，留在本机 IndexedDB，只留最近 7 份。
+ *  不进云端同步、不进常规备份清单——它是本机的后悔药，跟着导出包搬家没意义。 */
+export interface LocalBackupRow {
+  id?: ID
+  /** 日期键 YYYY-MM-DD，同一天只留一份 */
+  day: string
+  createdAt: number
+  /** 整库备份包（与导出 JSON 同构） */
+  payload: unknown
+  bytes: number
+}
