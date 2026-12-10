@@ -317,6 +317,15 @@ export function AuthPage() {
                 >
                   {busy ? (mode === 'signup' ? '正在建账号…' : '正在登录…') : mode === 'signup' ? '注册并进入' : '登录'}
                 </button>
+
+                <div className="mt-5 flex justify-center gap-4 text-[10px] text-ink-soft/85">
+                  <button type="button" className="underline-offset-2 hover:text-brand hover:underline" onClick={() => navigate('/privacy')}>
+                    隐私政策
+                  </button>
+                  <button type="button" className="underline-offset-2 hover:text-brand hover:underline" onClick={() => navigate('/terms')}>
+                    用户协议
+                  </button>
+                </div>
               </div>
             )}
           </div>

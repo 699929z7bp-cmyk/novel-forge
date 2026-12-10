@@ -47,3 +47,34 @@ test('不是本软件的备份直接拒绝', async () => {
   await assert.rejects(() => readBackupFile(file), /不是本软件导出的备份文件/)
 })
 
+
+test('超长书整库往返：导出再回灌，项目 / 章节 / 正文一致', async () => {
+  const p1 = (await db.projects.add(makeProject({ title: '甲' }))) as number
+  const p2 = (await db.projects.add(makeProject({ title: '乙' }))) as number
+  const big = '正'.repeat(2000)
+  for (let i = 1; i <= 12; i++) await db.chapters.add(makeChapter(p1, { index: i, content: big }))
+  for (let i = 1; i <= 5; i++) await db.chapters.add(makeChapter(p2, { index: i, content: '短章' }))
+
+  const before = await buildBackup()
+
+  // 先把库清空，模拟换到一台空机器
+  const empty = { app: BACKUP_APP, version: 1, exportedAt: new Date().toISOString(), data: Object.fromEntries(Object.keys(before.data).map((k) => [k, []])) }
+  await applyBackup(empty)
+  assert.equal(await db.projects.count(), 0)
+
+  // 再从备份整库回灌
+  await applyBackup(before)
+  assert.equal(await db.projects.count(), (before.data.projects as unknown[]).length)
+  const chapters = await db.chapters.toArray()
+  assert.equal(chapters.length, (before.data.chapters as unknown[]).length)
+  const p1chap = chapters.filter((c) => c.projectId === p1)
+  assert.equal(p1chap.length, 12)
+  assert.ok(p1chap.every((c) => c.content === big))
+})
+
+test('本机独有表（待推队列 / 同步水位 / 快照库）不进备份', async () => {
+  const payload = await buildBackup()
+  for (const k of LOCAL_ONLY) {
+    assert.equal(k in payload.data, false, `${k} 不该进备份包`)
+  }
+})

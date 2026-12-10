@@ -171,6 +171,8 @@ export interface OpsStats {
   days: number
   totalWords: number
   totalIncome: number
+  /** 累计新增收藏（每日台账求和） */
+  totalFavorites: number
   avgWords: number
   medianWords: number
   /** 实际日均 vs 计划日更的偏差（-0.2 = 少写 20%），无计划时为 null */
@@ -210,6 +212,7 @@ export function opsStats(rows: OpsDailyRow[], dailyWords: number): OpsStats {
     days: sorted.length,
     totalWords,
     totalIncome: sorted.reduce((a, r) => a + r.income, 0),
+    totalFavorites: sorted.reduce((a, r) => a + (r.favorites ?? 0), 0),
     avgWords,
     medianWords: median(words),
     planGapPct: dailyWords ? avgWords / dailyWords - 1 : null,
@@ -279,4 +282,32 @@ export function planStatus(i: { published: boolean; date: string; today?: string
   if (days === 0) return { tone: 'warn', label: '今天发布', daysLeft: 0 }
   if (days <= 2) return { tone: 'warn', label: `临近 · 剩 ${days} 天`, daysLeft: days }
   return { tone: 'neutral', label: `剩 ${days} 天`, daysLeft: days }
+}
+
+/* ---------------- 周对比 ---------------- */
+
+export interface WeekCompare {
+  /** 近 7 天（含今天）字数 */
+  thisWeek: number
+  /** 前 7 天字数 */
+  lastWeek: number
+  /** 环比涨幅（-20 = 少 20%）；上周无记录时为 null，不硬算 */
+  gapPct: number | null
+}
+
+/** 本周 = 近 7 天，上周 = 前 7 天；只认台账，没记的天按 0 计 */
+export function weekCompare(rows: { date: string; words: number }[], today = todayStr()): WeekCompare {
+  const [ty, tm, td] = today.split('-').map(Number)
+  const todayMs = new Date(ty || 2026, (tm || 1) - 1, td || 1).getTime()
+  const byDate = new Map(rows.map((r) => [r.date, r.words]))
+  let thisWeek = 0
+  let lastWeek = 0
+  for (let i = 13; i >= 0; i--) {
+    const date = fmtDate(new Date(todayMs - i * DAY))
+    const w = byDate.get(date) ?? 0
+    if (i >= 7) lastWeek += w
+    else thisWeek += w
+  }
+  const gapPct = lastWeek > 0 ? Math.round(((thisWeek - lastWeek) / lastWeek) * 100) : null
+  return { thisWeek, lastWeek, gapPct }
 }

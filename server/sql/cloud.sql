@@ -424,3 +424,16 @@ grant execute on function nf_audit_list(uuid) to anon;
 
 
 
+
+-- 注销账号：删本人用户行。外键 on delete cascade 会级联清掉其项目、成员、邀请、
+-- 实体、正文、审计、墓碑与本机之外的令牌；不可恢复。
+create or replace function nf_delete_account() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare u uuid;
+begin
+  u := nf_need_uid();
+  delete from nf_users where id = u;
+  return jsonb_build_object('ok', true);
+end $$;
+
+grant execute on function nf_delete_account() to anon;

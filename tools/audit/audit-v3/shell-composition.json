@@ -1,0 +1,16 @@
+{
+  "entryChunkKB": 15.7,
+  "totalChunks": 41,
+  "byGroup": [
+    [
+      "app",
+      15.4
+    ]
+  ],
+  "topFiles": [
+    {
+      "f": "src/pages/ForeshadowPage.tsx",
+      "kb": 15.4
+    }
+  ]
+}

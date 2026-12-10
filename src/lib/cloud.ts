@@ -78,9 +78,15 @@ export async function rpc<T>(fn: string, params: Record<string, unknown>, token?
   if (token) headers['x-client-info'] = token
   const url = `${CLOUD_BASE}/v1/rdb/rest/rpc/${fn}`
   const body = JSON.stringify(params)
-  const res = inDesktop()
-    ? await desktopPost(url, headers, body)
-    : await fetch(url, { method: 'POST', headers, body })
+  let res: SimpleRes
+  try {
+    res = inDesktop()
+      ? await desktopPost(url, headers, body)
+      : await fetch(url, { method: 'POST', headers, body })
+  } catch {
+    // 浏览器跨域预检被拦 / 断网 / 桌面命令异常：请求在到达函数前就失败，fetch 直接 reject
+    throw new CloudError(0, '连不上云端：请先检查网络；在线版若一直这样，是本站域名尚未被云端后台放行')
+  }
   const text = await res.text()
   if (!res.ok) {
     let body: CloudErrBody = {}

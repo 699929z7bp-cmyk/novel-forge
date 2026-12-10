@@ -18,7 +18,6 @@ export const STAGES = [
 export const SHORTCUTS = [
   { to: '/overview', n: '◧', label: '总览' },
   { to: '/projects', n: '▤', label: '项目库' },
-  { to: '/ai', n: 'AI', label: 'AI 辅助' },
 ]
 
 /** 不占九阶段编号、但挂在侧栏某一组里的入口 */
@@ -27,4 +26,5 @@ export const GROUP_EXTRAS: Record<string, { n: string; label: string }> = {
   '/foreshadows': { n: '✦', label: '伏笔簿' },
   '/timeline': { n: '◷', label: '年表' },
   '/materials': { n: '🏷', label: '素材库' },
+  '/ai': { n: 'AI', label: 'AI 辅助' },
 }

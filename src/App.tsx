@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useState } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { ToastHost } from './components/ToastHost'
+import { FestivalOverlay } from './components/FestivalOverlay'
 import { purgeExpiredTrash } from './lib/trash'
 // 首屏那一个同步加载，其余按需加载：
 // 以前 14 个页面一起解析，冷启动要先吃掉整包 JS 才画得出第一屏
@@ -32,6 +33,8 @@ const OpsPage = page('OpsPage', () => import('./pages/OpsPage'))
 const AiPage = page('AiPage', () => import('./pages/AiPage'))
 const AuthPage = page('AuthPage', () => import('./pages/AuthPage'))
 const SettingsPage = page('SettingsPage', () => import('./pages/SettingsPage'))
+const PrivacyPage = page('PrivacyPage', () => import('./pages/PrivacyPage'))
+const TermsPage = page('TermsPage', () => import('./pages/TermsPage'))
 
 /** 切页时短暂等待的占位：只在块下载的几十毫秒里出现，不做花活 */
 function PageFallback() {
@@ -101,9 +104,12 @@ export default function App() {
   return (
     <HashRouter>
       <ToastHost />
+      <FestivalOverlay />
       <Suspense fallback={<PageFallback />}>
         <Routes>
           <Route path="login" element={<AuthPage />} />
+          <Route path="privacy" element={<PrivacyPage />} />
+          <Route path="terms" element={<TermsPage />} />
           <Route element={<Shell />}>
             <Route index element={<Navigate to="/overview" replace />} />
             <Route path="overview" element={<OverviewPage />} />

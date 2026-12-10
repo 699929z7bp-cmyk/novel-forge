@@ -7,7 +7,7 @@ import { BackupPanel } from '../components/BackupPanel'
 import { AppearancePanel } from '../components/settings/AppearancePanel'
 import { AboutPanel } from '../components/settings/AboutPanel'
 import { toast } from '../lib/toast'
-import { lastUsername, readSettings, signout } from '../lib/sync'
+import { deleteAccount, lastUsername, readSettings, signout, wipeLocalData } from '../lib/sync'
 import { CLOUD_BASE } from '../lib/cloud'
 
 type Tab = 'account' | 'appearance' | 'sync' | 'data' | 'ai' | 'about'
@@ -53,6 +53,21 @@ export function SettingsPage() {
       setWho('')
       toast('已退出登录；账号里的书都在云端', 'ok')
       navigate('/login')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const [confirmDel, setConfirmDel] = useState(false)
+
+  const delAccount = async () => {
+    setBusy(true)
+    try {
+      await deleteAccount()
+      await wipeLocalData()
+      toast('账号与云端书库已删除，本机缓存已清空', 'ok')
+      navigate('/login')
+    } catch (e) {
+      toast(e instanceof Error ? e.message : '注销失败，请稍后再试', 'error')
     } finally {
       setBusy(false)
     }
@@ -122,6 +137,31 @@ export function SettingsPage() {
               <li>· 忘了密码：目前只能重开账号（找回功能未做）。</li>
             </ul>
           </Section>
+
+          <Section title="注销账号" desc="删除云端这个账号及其名下全部书库（项目、成员、正文、设定一并清除），不可恢复。建议先到「数据」分区导出备份。">
+            <div className="flex flex-wrap items-center gap-2">
+              {confirmDel ? (
+                <>
+                  <span className="text-[11px] text-warn">确认注销？此操作无法撤销。</span>
+                  <Btn variant="outline" onClick={() => void delAccount()} disabled={busy}>
+                    {busy ? '注销中…' : '确认注销'}
+                  </Btn>
+                  <Btn variant="ghost" onClick={() => setConfirmDel(false)}>再想想</Btn>
+                </>
+              ) : (
+                <Btn variant="ghost" onClick={() => setConfirmDel(true)}>注销账号</Btn>
+              )}
+            </div>
+          </Section>
+
+          <div className="flex flex-wrap gap-3 text-[11px] text-ink-soft">
+            <button type="button" className="underline-offset-2 hover:text-brand hover:underline" onClick={() => navigate('/privacy')}>
+              隐私政策
+            </button>
+            <button type="button" className="underline-offset-2 hover:text-brand hover:underline" onClick={() => navigate('/terms')}>
+              用户协议
+            </button>
+          </div>
         </div>
       )}
 

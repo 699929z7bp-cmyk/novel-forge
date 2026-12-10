@@ -14,6 +14,7 @@ import { GID_TABLES, newGid, type GidTable } from '../db/gid'
 import { ackOutbox, flushOutbox, pauseOutbox } from './outbox'
 import { hashPassword, CloudError, CLOUD_BASE, rpc } from './cloud'
 import type { ID, OutboxRow, Project, SyncMetaRow } from '../db/types'
+import { snapshotChapter } from './snapshots'
 
 /** 云端地址固定：这台 CloudBase 环境的网关，用户不用填也不用记 */
 export function defaultBaseUrl(): string {
@@ -269,6 +270,8 @@ export interface PullResult {
   pages: number
   /** 到了页数上限还没拉完：留个记号，别让人以为同步完了 */
   truncated: boolean
+  /** 被远端覆盖前自动留档的章节正文份数（后悔药） */
+  archived: number
 }
 
 /** 云端回来的行：deleted 是布尔（函数里算好的），兼容老接口的 deleted_at 字段 */
@@ -314,11 +317,13 @@ async function applyTombs(tombs: TombRow[] | undefined): Promise<number> {
 async function applyRows(
   rows: RawRow[],
   projectId: ID,
-): Promise<{ applied: number; removed: number; skipped: number }> {
+): Promise<{ applied: number; removed: number; skipped: number; archived: number }> {
   const resume = pauseOutbox()
   let applied = 0
   let removed = 0
   let skipped = 0
+  // 被远端覆盖前、本地有正文的章节数：这些原稿先留一份快照，不做无声覆盖
+  let archived = 0
   try {
     for (const r of rows) {
       if (!(GID_TABLES as readonly string[]).includes(r.tbl)) continue
@@ -346,6 +351,14 @@ async function applyRows(
           skipped += 1
           continue
         }
+        // 远端要盖本地这一章：本地正文非空就先留一份后悔药，原稿在历史版本里还找得回
+        if (r.tbl === 'chapters') {
+          const localCh = local as { id: number; projectId: ID; index: number; content?: string }
+          if (localCh.content && localCh.content.trim()) {
+            await snapshotChapter(localCh, localCh.content, '云端覆盖前自动留档')
+            archived += 1
+          }
+        }
         await table.put({ ...payload, id: local.id, gid: r.gid })
       } else await table.put({ ...payload, gid: r.gid })
       applied += 1
@@ -353,7 +366,7 @@ async function applyRows(
   } finally {
     resume()
   }
-  return { applied, removed, skipped }
+  return { applied, removed, skipped, archived }
 }
 
 /** 一页 500 行；页数上限防 hasMore 永远为真的死循环（20000 行，够一本超长篇全量） */
@@ -370,6 +383,7 @@ export async function pullProject(projectId: ID): Promise<PullResult> {
   let applied = 0
   let removed = 0
   let skipped = 0
+  let archived = 0
   let pages = 0
   let more = true
   while (more && pages < PULL_MAX_PAGES) {
@@ -383,6 +397,7 @@ export async function pullProject(projectId: ID): Promise<PullResult> {
     applied += r.applied
     skipped += r.skipped
     removed += r.removed
+    archived += r.archived
     pages += 1
     // 游标只认「实际应用到的最后一行」，不能直接跳到项目 rev，否则中间那些页就被跳过了
     if (res.rows?.length) since = Math.max(since, Number(res.rows[res.rows.length - 1].rev) || since)
@@ -390,7 +405,7 @@ export async function pullProject(projectId: ID): Promise<PullResult> {
   }
 
   await patchMeta(projectId, { lastRev: since, lastPullAt: Date.now() })
-  return { applied, skipped, removed, rev: since, pages, truncated: more }
+  return { applied, skipped, removed, rev: since, pages, truncated: more, archived }
 }
 
 /** 一轮完整同步：先推本地改动，再把别人的改动拉下来 */
@@ -437,6 +452,8 @@ async function authCall(
   if (!r?.token) throw new CloudError(500, '云端没有返回登录令牌')
   const s = { baseUrl: CLOUD_BASE, token: r.token }
   writeSettings(s)
+  // 登录态变了：通知所有 useAuth 实例刷新侧栏 / 顶栏显示
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('nf:auth'))
   const who = r.user?.username ?? name
   try {
     localStorage.setItem(USER_KEY, who)
@@ -463,6 +480,30 @@ export async function signout(): Promise<void> {
     }
   }
   clearSettings()
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('nf:auth'))
+}
+/**
+ * 注销账号：云端删掉这个用户及其名下全部书库（后端外键级联清项目、成员、实体、正文、墓碑、令牌）。
+ * 成功后清掉本机登录态；本机库与本地备份是否清理由调用方决定。此操作不可恢复。
+ */
+export async function deleteAccount(): Promise<void> {
+  const s = mustSettings()
+  await call('nf_delete_account', {}, s.token)
+  clearSettings()
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('nf:auth'))
+}
+
+/** 注销后清掉本机 IndexedDB 与本地应用存储；离线残留一并收走 */
+export async function wipeLocalData(): Promise<void> {
+  await db.transaction('rw', db.tables, async () => {
+    for (const t of db.tables) await t.clear()
+  })
+  try {
+    localStorage.clear()
+    sessionStorage.clear()
+  } catch {
+    /* 隐私模式存不住就跳过 */
+  }
 }
 
 /* ---------------- 协作：邀请 / 加入 ---------------- */

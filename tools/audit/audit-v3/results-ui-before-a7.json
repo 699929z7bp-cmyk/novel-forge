@@ -1,0 +1,73 @@
+{
+  "at": "2026-12-08T04:26:20.207Z",
+  "base": "http://localhost:4173",
+  "runs": {
+    "2000章": {
+      "seedMs": 769,
+      "coldStartOverviewMs": 295,
+      "overviewWarmMs": 162,
+      "paletteOpenMs": 30,
+      "paletteHit1999": true,
+      "planScroll": {
+        "fps": 60.3,
+        "frames": 122,
+        "p95": 23.8,
+        "scrollHeight": 96213
+      },
+      "nextChapterMs": 55,
+      "autosave": {
+        "typeMs": 276,
+        "landAfterLastKeyMs": 143,
+        "before": 2037,
+        "after": 2046
+      },
+      "typing": {
+        "frames": 21,
+        "maxGapMs": 35.5,
+        "p95GapMs": 35,
+        "longFrames": 0
+      },
+      "storage": {
+        "usageMB": 3.4,
+        "quotaMB": 3075,
+        "heapUsedMB": 48.5,
+        "heapLimitMB": 4192
+      }
+    },
+    "5x500": {
+      "seedMs": 4431,
+      "coldStartOverviewMs": 185,
+      "overviewWarmMs": 112,
+      "switchBookMs": 79,
+      "headerAfterSwitch": "审查-书4-500章 | / | 总览 | 玄幻 · 东方玄幻 · 男频 | Ctrl | K | 目标 1,000,000 字 | 纸感 | ☾",
+      "backToBook1": "审查-书1-500章 | / | 总览 | 玄幻 · 东方玄幻 · 男频 | Ctrl | K | 目标 1,000,000 字 | 纸感 | ☾",
+      "paletteOpenMs": 24,
+      "paletteHit1999": true,
+      "planScroll": {
+        "fps": 60.3,
+        "frames": 121,
+        "p95": 20.8,
+        "scrollHeight": 24141
+      },
+      "nextChapterMs": 49,
+      "autosave": {
+        "typeMs": 289,
+        "landAfterLastKeyMs": 43,
+        "before": 2035,
+        "after": 2044
+      },
+      "typing": {
+        "frames": 18,
+        "maxGapMs": 23.3,
+        "p95GapMs": 23.3,
+        "longFrames": 0
+      },
+      "storage": {
+        "usageMB": 10.9,
+        "quotaMB": 3083,
+        "heapUsedMB": 45.3,
+        "heapLimitMB": 4192
+      }
+    }
+  }
+}

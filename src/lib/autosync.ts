@@ -12,7 +12,7 @@
 import { db } from '../db/db'
 import { CloudError } from './cloud'
 import { onChange } from './outbox'
-import { linkProject, pullProject, pushProject, pushPendingDeletes, readSettings, restoreAll, lastUsername } from './sync'
+import { linkProject, pullProject, pushProject, pushPendingDeletes, readSettings, restoreAll, lastUsername, type MergeNote } from './sync'
 import type { ID, Project } from '../db/types'
 
 export type SyncPhase = 'off' | 'syncing' | 'idle' | 'offline'
@@ -23,9 +23,13 @@ export interface AutoSyncState {
   at: number
   /** 这次失败的原因（人话） */
   error?: string
+  /** 本轮推送被云端新版本顶掉的字段清单（冲突可见化）；无冲突时为空 */
+  merges: MergeNote[]
+  /** 本轮被云端墓碑挡下的旧稿条数 */
+  blocked: number
 }
 
-let state: AutoSyncState = { phase: 'off', at: 0 }
+let state: AutoSyncState = { phase: 'off', at: 0, merges: [], blocked: 0 }
 const listeners = new Set<(s: AutoSyncState) => void>()
 
 export function getSyncState(): AutoSyncState {
@@ -118,11 +122,11 @@ async function runOnce(pullAll: boolean): Promise<void> {
     return
   }
   if (!readSettings()) {
-    set({ phase: 'off', error: undefined })
+    set({ phase: 'off', error: undefined, merges: [], blocked: 0 })
     return
   }
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    set({ phase: 'offline', error: '没有网络，改动先攒着' })
+    set({ phase: 'offline', error: '没有网络，改动先攒着', merges: [], blocked: 0 })
     return
   }
   running = true
@@ -131,11 +135,15 @@ async function runOnce(pullAll: boolean): Promise<void> {
     // 删掉的整本书也要把墓碑推上去（项目行没了，pushProject 找不到它）
     await pushPendingDeletes()
     const projects = await db.projects.toArray()
+    const merges: MergeNote[] = []
+    let blocked = 0
     for (const p of projects) {
       try {
         const id = await ensureLinked(p)
         if (id == null) continue
-        await pushProject(id)
+        const pr = await pushProject(id)
+        merges.push(...pr.merges)
+        blocked += pr.blocked
         if (pullAll) await pullProject(id)
       } catch (e) {
         // 这本书在云端属于别人：记下来别再撞，别让它一条 403 拖垮整轮同步
@@ -147,15 +155,16 @@ async function runOnce(pullAll: boolean): Promise<void> {
       }
     }
     lastPullAt = pullAll ? Date.now() : lastPullAt
-    set({ phase: 'idle', at: Date.now(), error: undefined })
+    set({ phase: 'idle', at: Date.now(), error: undefined, merges, blocked })
   } catch (e) {
     /* 网络类失败不打扰作者：侧栏那行小字自己会沉下去，等下次焦点或 90 秒后重试 */
+    const clear = { merges: [], blocked: 0 }
     if (e instanceof CloudError && e.status === 401) {
-      set({ phase: 'off', error: '登录已过期，重新登录一次' })
+      set({ phase: 'off', error: '登录已过期，重新登录一次', ...clear })
     } else if (e instanceof CloudError && e.status === 0) {
-      set({ phase: 'offline', error: e.message })
+      set({ phase: 'offline', error: e.message, ...clear })
     } else {
-      set({ phase: 'idle', error: e instanceof Error ? e.message : '同步失败' })
+      set({ phase: 'idle', error: e instanceof Error ? e.message : '同步失败', ...clear })
     }
   } finally {
     running = false

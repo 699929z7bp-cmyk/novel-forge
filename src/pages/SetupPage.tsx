@@ -46,6 +46,7 @@ const PITCH_LINES = [
   '能和榜单前 20 名指出一处不同',
 ]
 
+
 function SetupInner() {
   const id = useApp((s) => s.currentProjectId)!
   const project = useLiveQuery(() => db.projects.get(id), [id])
@@ -545,8 +546,8 @@ function SetupInner() {
           )}
 
           <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-[11px] leading-relaxed text-amber-900">
-            <div className="font-semibold">失败点提醒</div>
-            <p className="mt-1.5">只写大类（「我写玄幻」）等于没有选题。子类最多 2 个，超过 100 万字必然写成四不像。</p>
+            <div className="font-semibold">选题小提醒</div>
+            <p className="mt-1.5">只点大类（「我写玄幻」）还不算选题成立：得落到 1–2 个具体子类。子类贪多容易写散，聚焦一两个才立得住。</p>
           </div>
 
           <Btn

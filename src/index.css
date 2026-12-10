@@ -648,6 +648,31 @@ html.dark .hero-paper {
   padding-top: 0.75rem;
 }
 
+/* 总览紧凑档：仅作用于总览根容器，收紧卡片内边距与标题/描述字号 */
+.overview--compact .card-primary > header,
+.overview--compact .card-secondary > header {
+  padding-left: 1rem;
+  padding-right: 1rem;
+  padding-top: 0.75rem;
+  padding-bottom: 0.4rem;
+}
+.overview--compact .card-primary > div,
+.overview--compact .card-secondary > div {
+  padding-left: 1rem;
+  padding-right: 1rem;
+  padding-bottom: 1rem;
+}
+.overview--compact .card-primary h2,
+.overview--compact .card-secondary h2 {
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.overview--compact .card-primary p.text-small,
+.overview--compact .card-secondary p.text-small {
+  font-size: 11px;
+  line-height: 1.5;
+}
+
 /* 可点卡片：抬 1px、elev-1 → elev-2；按下回到纸面 */
 .card-lift:hover {
   transform: translateY(-1px);
@@ -1319,4 +1344,169 @@ body[data-down~='meta'] .kb[data-k='meta'] {
   .bar.is-done .bar-fill {
     animation: none;
   }
+}
+
+/* ============================================================
+   节日氛围层
+   data-festival 挂在 <html>；装饰层 fixed 但 pointer-events:none，不挡正文与弹层。
+   节日只覆写品牌 / 点缀 / 光晕变量，不动底色与文字，保证可读；
+   用户手动选的明暗与配色调子依旧生效，节日是叠加上来的一层氛围。
+   ============================================================ */
+
+/* —— 各节日品牌色与顶部光晕（浅色） —— */
+html[data-festival='spring']    { --color-brand: #c0392b; --color-brand-deep: #8d2418; --color-accent: #d9a441; --paper-glow: #fbe9e4; }
+html[data-festival='lantern']  { --color-brand: #d2691e; --color-brand-deep: #9a4a12; --color-accent: #e8b84b; --paper-glow: #fbf1e2; }
+html[data-festival='midautumn']{ --color-brand: #a8791f; --color-brand-deep: #7a5614; --color-accent: #e0b34e; --paper-glow: #f7efd9; }
+html[data-festival='dragon']   { --color-brand: #2f7d5b; --color-brand-deep: #1f573e; --color-accent: #6b9e3f; --paper-glow: #e9f2e8; }
+html[data-festival='qixi']     { --color-brand: #6a5acd; --color-brand-deep: #4a3a99; --color-accent: #e8c46a; --paper-glow: #eceaf6; }
+html[data-festival='national'] { --color-brand: #c8161d; --color-brand-deep: #8f0f14; --color-accent: #e8b84b; --paper-glow: #fbeaea; }
+html[data-festival='newyear']  { --color-brand: #3b5bdb; --color-brand-deep: #2c46ad; --color-accent: #e8b84b; --paper-glow: #eceffb; }
+html[data-festival='christmas']{ --color-brand: #2e7d5b; --color-brand-deep: #1f573e; --color-accent: #c0392b; --paper-glow: #eaf3ee; }
+html[data-festival='valentine']{ --color-brand: #d65a7a; --color-brand-deep: #9e3a55; --color-accent: #e8a7b8; --paper-glow: #fbeef1; }
+
+/* 深色下只压暗光晕，品牌色沿用上面偏亮的值 */
+html.dark[data-festival='spring']    { --paper-glow: #2a1512; }
+html.dark[data-festival='lantern']  { --paper-glow: #2a1d10; }
+html.dark[data-festival='midautumn']{ --paper-glow: #241f10; }
+html.dark[data-festival='dragon']   { --paper-glow: #11201a; }
+html.dark[data-festival='qixi']     { --paper-glow: #181626; }
+html.dark[data-festival='national'] { --paper-glow: #261213; }
+html.dark[data-festival='newyear']  { --paper-glow: #131829; }
+html.dark[data-festival='christmas']{ --paper-glow: #122018; }
+html.dark[data-festival='valentine']{ --paper-glow: #25141a; }
+
+/* 氛围容器：贴在背景层，任何装饰都不响应点击 */
+.fest-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* 飘落粒子（彩屑 / 花瓣 / 雪花 / 叶片通用） */
+.fest-particle {
+  position: absolute;
+  top: -4vh;
+  left: var(--x, 50%);
+  width: var(--size, 8px);
+  height: var(--size, 8px);
+  background: var(--pc, #ccc);
+  border-radius: var(--radius, 2px);
+  opacity: 0.85;
+  animation: fest-fall var(--dur, 9s) linear var(--delay, 0s) infinite;
+  will-change: transform;
+}
+
+@keyframes fest-fall {
+  0%   { transform: translate3d(0, -4vh, 0) rotate(0deg); }
+  100% { transform: translate3d(var(--sway, 20px), 104vh, 0) rotate(320deg); }
+}
+
+/* 夜空星点（七夕） */
+.fest-star {
+  position: absolute;
+  width: var(--size, 4px);
+  height: var(--size, 4px);
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0.7;
+  animation: fest-twinkle var(--dur, 3s) ease-in-out var(--delay, 0s) infinite;
+}
+
+@keyframes fest-twinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.8); }
+  50%      { opacity: 0.95; transform: scale(1.15); }
+}
+
+/* 灯笼（春节 / 元宵）：提绳 + 灯身 + 金箍 + 穗子，整体轻摇 */
+.fest-lantern {
+  position: absolute;
+  top: 16px;
+  width: 56px;
+  height: 64px;
+  transform-origin: top center;
+  animation: fest-sway 4.5s ease-in-out infinite;
+}
+.fest-lantern::before {
+  content: '';
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  width: 1px;
+  height: 16px;
+  background: color-mix(in srgb, var(--color-accent) 70%, transparent);
+}
+.fest-lantern .fest-lantern-body {
+  position: absolute;
+  inset: 6px 4px;
+  border-radius: 50% / 46%;
+  background: radial-gradient(circle at 32% 28%, #ff8a75, #c0392b 70%);
+  box-shadow: 0 0 24px color-mix(in srgb, #c0392b 45%, transparent);
+}
+.fest-lantern .fest-lantern-cap {
+  position: absolute;
+  left: 50%;
+  width: 26px;
+  height: 6px;
+  transform: translateX(-50%);
+  border-radius: 3px;
+  background: var(--color-accent);
+}
+.fest-lantern .fest-lantern-cap.top { top: 0; }
+.fest-lantern .fest-lantern-cap.bottom { bottom: 0; }
+.fest-lantern .fest-lantern-tail {
+  position: absolute;
+  bottom: -12px;
+  left: 50%;
+  width: 2px;
+  height: 14px;
+  transform: translateX(-50%);
+  background: var(--color-accent);
+}
+
+@keyframes fest-sway {
+  0%, 100% { transform: rotate(-4deg); }
+  50%      { transform: rotate(4deg); }
+}
+
+/* 中秋圆月 + 月晕 */
+.fest-moon {
+  position: absolute;
+  top: 30px;
+  right: 40px;
+  width: 86px;
+  height: 86px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 32%, #fff7e2, #f0d98a 72%);
+  box-shadow: 0 0 60px 18px color-mix(in srgb, #e0b34e 30%, transparent);
+}
+.fest-moon::after {
+  content: '';
+  position: absolute;
+  inset: 18%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 60% 60%, rgba(180,150,80,0.18), transparent 60%);
+}
+
+/* 国庆顶部流光 */
+.fest-streamer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #c8161d, #e8b84b, #c8161d);
+  background-size: 200% 100%;
+  animation: fest-slide 2.6s linear infinite;
+}
+
+@keyframes fest-slide {
+  from { background-position: 100% 0; }
+  to   { background-position: -100% 0; }
+}
+
+/* 减弱动效：节日装饰整层不铺，只保留变量覆写带来的配色 */
+@media (prefers-reduced-motion: reduce) {
+  .fest-overlay { display: none; }
 }

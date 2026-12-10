@@ -117,7 +117,7 @@ export function SyncPanel({ signed }: { signed: boolean }) {
     run('sync', async () => {
       if (target == null) return
       const p = await pushProject(target)
-      setResult({ push: p, pull: { applied: 0, skipped: 0, removed: 0, rev: p.rev, pages: 0, truncated: false } })
+      setResult({ push: p, pull: { applied: 0, skipped: 0, removed: 0, rev: p.rev, pages: 0, truncated: false, archived: 0 } })
       setMsg({
         tone: 'ok',
         text: p.pushed

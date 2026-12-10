@@ -7,7 +7,7 @@ const GROUPS: { label: string; items: { keys: string[]; desc: string }[] }[] = [
   {
     label: '全局',
     items: [
-      { keys: ['Ctrl', 'K'], desc: '打开跳转面板（页面 / 章节 / 项目）' },
+      { keys: ['Ctrl', 'K'], desc: '跳转面板：页面、章节、项目都从这里直达' },
       { keys: ['Ctrl', 'S'], desc: '立即保存当前章（平时会自动保存）' },
       { keys: ['Ctrl', 'Shift', 'D'], desc: '切换深色 / 浅色' },
       { keys: ['?'], desc: '打开这份速查' },

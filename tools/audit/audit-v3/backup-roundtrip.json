@@ -1,0 +1,562 @@
+{
+  "app": "novel-forge",
+  "version": 1,
+  "exportedAt": "2026-12-08T04:17:31.732Z",
+  "data": {
+    "projects": [
+      {
+        "title": "我在规则怪谈里当物业",
+        "genreGroup": "都市",
+        "subGenres": [
+          "都市异能",
+          "灵气复苏"
+        ],
+        "tags": [
+          "规则怪谈",
+          "系统",
+          "群像",
+          "无CP"
+        ],
+        "pitch": "一个被业主投诉到想辞职的夜班物业，靠一张只能看见未来 24 小时「报修单」的值班表，在整栋楼都变成怪谈的夜里活下去，还要把业主满意度做到 4.9。",
+        "channel": "男频免费",
+        "targetWords": 1200000,
+        "chapterWords": 2000,
+        "dailyWords": 6000,
+        "stockWords": 100000,
+        "startDate": "2026-12-01",
+        "createdAt": 1796440626645,
+        "updatedAt": 1796444563338,
+        "id": 1,
+        "verdict": "doing",
+        "alternatives": [
+          "",
+          "",
+          ""
+        ],
+        "gid": "d41369d9-9a77-4ec1-afd0-b3358e0c7737"
+      }
+    ],
+    "worldDims": [
+      {
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "dimension": "地理",
+        "content": "望江公寓 7 栋、地下四层停车场、24 小时便利店；小区外是照常运转的城市。",
+        "revealVolume": 1,
+        "order": 1,
+        "id": 1,
+        "gid": "0a9350f3-34d9-4d14-a8c6-236927e16421"
+      },
+      {
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "dimension": "历史",
+        "content": "七年前 721 户灭门案，是整栋楼变成怪谈的起点；公司当年封了这份档案。",
+        "revealVolume": 2,
+        "order": 3,
+        "id": 3,
+        "gid": "9d2e26c8-0b9e-4642-b327-d415d37234b0"
+      },
+      {
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "dimension": "规则",
+        "content": "报修单必应：接单后 24 小时内必须到场处理，否则值守人替代事件受害者。",
+        "revealVolume": 1,
+        "order": 4,
+        "id": 4,
+        "gid": "1bfddd63-62db-493b-915e-5b7148c9aa51"
+      },
+      {
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "dimension": "经济",
+        "content": "物业费 2.8 元/平，夜班补贴 300 元一晚；一张「免单券」在黑市能换三个月寿命。",
+        "revealVolume": 1,
+        "order": 5,
+        "id": 5,
+        "gid": "08b174b2-f9aa-4a08-b2f2-29d2e8a9e184"
+      },
+      {
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "dimension": "日常质感",
+        "content": "夜里十一点交接班、泡面味、监控室的红灯、走廊声控灯。",
+        "revealVolume": 1,
+        "order": 6,
+        "id": 6,
+        "gid": "9c6607e2-1dc6-4bd6-bfbc-8eea86c86697"
+      },
+      {
+        "projectId": 1,
+        "dimension": "势力",
+        "content": "物业公司（活人）、夜班值守体系（半死人）、业主委员会（知情者）、街道办（规则发布方）。",
+        "revealVolume": 1,
+        "order": 2,
+        "createdAt": 1796400000000,
+        "updatedAt": 1796400000000,
+        "id": 46,
+        "gid": "1eb03648-b2aa-413a-abe9-742c2d3c82ca"
+      }
+    ],
+    "goldenFingers": [
+      {
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796445048244,
+        "name": "夜班表",
+        "ability": "每晚 23:00，能在值班表上看到未来 24 小时内本小区会发生的「报修单」，即怪谈事件预告。",
+        "boundary": "只能看到标题、地点、时间；看不到解法；只能看到与物业管辖范围相关的事件。",
+        "cost": "每查看一次，本人即被登记为该事件的第一责任人，不可撤销。",
+        "growthPath": "单条预告 → 同时三条 → 可抹掉一条 → 可改写一条（代价翻倍）。",
+        "failCondition": "白天（06:00–22:59）使用无效；离开小区边界即全部消失。",
+        "counter": "对手可以伪造报修单，让主角主动撞进陷阱；也能抢先接单把责任转移。",
+        "revealVolume": 1,
+        "id": 1,
+        "gid": "0c0a235f-bc17-46a2-bf1a-0e065237a810"
+      }
+    ],
+    "characters": [
+      {
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "name": "陈默",
+        "aliases": [
+          "小陈",
+          "陈师傅"
+        ],
+        "role": "主角",
+        "want": "干完这个月拿到工资走人，顺便查清姐姐在 721 户失踪的真相。",
+        "obstacle": "报修单让他没法下班，而且每一单都在把他往 721 户推。",
+        "relationCurve": "卷一想跑 → 卷二不得不接 → 卷三主动改单",
+        "firstChapter": 1,
+        "id": 1,
+        "gid": "adaba44e-8553-4f48-9e6e-66af5b38f151"
+      },
+      {
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "name": "陆青",
+        "aliases": [
+          "陆经理"
+        ],
+        "role": "主要对手",
+        "want": "把整栋楼的报修单收归自己，用规则做长期生意。",
+        "obstacle": "主角手里的原始值班表是唯一能改单的东西。",
+        "relationCurve": "卷一看不起 → 卷二拉拢 → 卷三撕破脸",
+        "firstChapter": 4,
+        "id": 2,
+        "gid": "8eb61817-9add-4600-8451-ad8b2e499806"
+      },
+      {
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "name": "老周",
+        "aliases": [
+          "周师傅"
+        ],
+        "role": "对照组",
+        "want": "安稳干到退休，绝不越界。",
+        "obstacle": "他当年也拿过夜班表，选择了不接单。",
+        "relationCurve": "神秘前辈 → 反面教材 → 关键证词",
+        "firstChapter": null,
+        "id": 3,
+        "gid": "ec529072-069c-4409-bc35-263bb7b8a01d"
+      }
+    ],
+    "powerSystems": [
+      {
+        "projectId": 1,
+        "tiers": [
+          {
+            "name": "见习值守",
+            "mark": "看得见报修单",
+            "condition": "连值 7 个夜班"
+          },
+          {
+            "name": "值守人",
+            "mark": "可主动接单",
+            "condition": "独立处理 3 单"
+          },
+          {
+            "name": "代班人",
+            "mark": "可转嫁一单责任",
+            "condition": "在事件中保住 10 名业主"
+          },
+          {
+            "name": "夜班主管",
+            "mark": "可改写一单",
+            "condition": "揭开 721 户真相"
+          }
+        ],
+        "advance": "处理事件数量 + 业主存活率，不靠打斗",
+        "jumpRule": "可越级接单，但失败即由本人顶替受害者，无第二次机会",
+        "ceiling": "夜班主管，全书只有前任主管达到过",
+        "relation": "夜班表是体系内的加速器：别人靠熬年头，他靠预告抢单",
+        "updatedAt": 1796440626645,
+        "gid": "9b674a24-670a-429c-8cfe-84572ac61591"
+      }
+    ],
+    "terms": [
+      {
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "name": "报修单",
+        "type": "物品",
+        "definition": "值班表上自动生成的事件预告，接单即生效",
+        "firstChapter": 1,
+        "id": 1,
+        "gid": "1e0d915a-0a36-4feb-9dcc-3622c3cb1ee5"
+      },
+      {
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "name": "721 户",
+        "type": "地名",
+        "definition": "七年前灭门案现场，现被封存",
+        "firstChapter": 2,
+        "id": 2,
+        "gid": "4a10a9c8-2e01-4488-b2bd-7a26f6cf2ab7"
+      },
+      {
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "name": "顶替",
+        "type": "称谓",
+        "definition": "值守人未按时处理事件时，替代受害者进入事件",
+        "firstChapter": 3,
+        "id": 3,
+        "gid": "e86ce7e1-6047-455a-9266-fef8fb02077e"
+      },
+      {
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "name": "免单券",
+        "type": "物品",
+        "definition": "可抵消一次接单责任的黑市凭证",
+        "firstChapter": 5,
+        "id": 4,
+        "gid": "ebe99235-5ae5-4358-86fa-5ba4508014ed"
+      }
+    ],
+    "volumes": [
+      {
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "index": 1,
+        "title": "卷一 夜班表",
+        "goal": "主角从想辞职到不得不接单，摸清报修单规则",
+        "conflict": "陈默 vs 异常事件 + 陆青的第一次试探",
+        "climax": "第 10 章拒绝接单，规则反噬到他自己身上",
+        "hook": "报修单上出现了「721 户 · 陈默」",
+        "id": 1,
+        "gid": "bcec8474-5e95-48f3-94cb-855bb40d1303"
+      },
+      {
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "index": 2,
+        "title": "卷二 721 户",
+        "goal": "查清姐姐失踪与七年前灭门案",
+        "conflict": "陈默 vs 物业公司高层",
+        "climax": "改写第一张单，代价是失去一个亲人",
+        "hook": "老周交出当年的原始值班表",
+        "id": 2,
+        "gid": "142623a0-98a2-4218-bc3f-79a01084b054"
+      }
+    ],
+    "chapters": [
+      {
+        "index": 1,
+        "title": "报修单上的名字",
+        "goal": "确立规则与主角处境",
+        "conflict": "陈默 vs 第一张报修单",
+        "hookType": "危机",
+        "pleasureType": "揭秘",
+        "characterIds": [
+          1
+        ],
+        "wordTarget": 2000,
+        "content": "二十三点的交接班，走廊的声控灯一盏一盏亮到尽头。陈默把泡面推到手边，值班表上多出了一行字：721户，二十三时零一分，水管爆裂。",
+        "status": "draft",
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440689665,
+        "id": 1,
+        "gid": "f798400b-a5ac-4455-871d-b7228e557913"
+      },
+      {
+        "index": 2,
+        "title": "721 户没有人",
+        "goal": "抛出核心谜团",
+        "conflict": "陈默 vs 物业经理",
+        "hookType": "悬念",
+        "pleasureType": "揭秘",
+        "characterIds": [
+          1
+        ],
+        "wordTarget": 2000,
+        "content": "",
+        "status": "draft",
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "id": 2,
+        "gid": "1e592a89-6803-408d-91e6-11a2fdf9952c"
+      },
+      {
+        "index": 3,
+        "title": "电梯停在负四层",
+        "goal": "第一次靠规则自救",
+        "conflict": "陈默 vs 电梯",
+        "hookType": "危机",
+        "pleasureType": "升级",
+        "characterIds": [
+          1
+        ],
+        "wordTarget": 2000,
+        "content": "",
+        "status": "draft",
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "id": 3,
+        "gid": "a7ac80a6-18ce-4b35-92ab-51db1082e410"
+      },
+      {
+        "index": 4,
+        "title": "伪造的单子",
+        "goal": "引出主要对手",
+        "conflict": "陈默 vs 陆青",
+        "hookType": "反转",
+        "pleasureType": "打脸",
+        "characterIds": [
+          1,
+          2
+        ],
+        "wordTarget": 2000,
+        "content": "",
+        "status": "draft",
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "id": 4,
+        "gid": "2e6fd113-9572-4c36-9f1d-07c446d179d7"
+      },
+      {
+        "index": 5,
+        "title": "二十三点零一分",
+        "goal": "金手指代价显形",
+        "conflict": "陈默 vs 自己的登记",
+        "hookType": "新信息",
+        "pleasureType": "获得",
+        "characterIds": [
+          1,
+          2
+        ],
+        "wordTarget": 2000,
+        "content": "",
+        "status": "draft",
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "id": 5,
+        "gid": "12142797-6ec3-4f4d-8852-2d134ad56dd8"
+      },
+      {
+        "index": 6,
+        "title": "三号楼的白事",
+        "goal": "支线推进，立配角",
+        "conflict": "业主 vs 物业",
+        "hookType": "悬念",
+        "pleasureType": "情感",
+        "characterIds": [
+          1
+        ],
+        "wordTarget": 2000,
+        "content": "",
+        "status": "draft",
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "id": 6,
+        "gid": "57f91173-4a42-4804-9289-7a7388c882d5"
+      },
+      {
+        "index": 7,
+        "title": "我们这行没有下班",
+        "goal": "展示行业生态",
+        "conflict": "陈默 vs 老物业",
+        "hookType": "承诺",
+        "pleasureType": "经营",
+        "characterIds": [
+          1,
+          2
+        ],
+        "wordTarget": 2000,
+        "content": "",
+        "status": "draft",
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "id": 7,
+        "gid": "c88502fd-773e-4721-888f-472eb98daf31"
+      },
+      {
+        "index": 8,
+        "title": "陆青的第一次试探",
+        "goal": "对手升级",
+        "conflict": "陈默 vs 陆青",
+        "hookType": "反转",
+        "pleasureType": "反转",
+        "characterIds": [
+          1,
+          2
+        ],
+        "wordTarget": 2000,
+        "content": "",
+        "status": "draft",
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "id": 8,
+        "gid": "c469fb52-7b73-4fea-a309-7146a1403ceb"
+      },
+      {
+        "index": 9,
+        "title": "报修单写了我的名字",
+        "goal": "中期大转折",
+        "conflict": "陈默 vs 规则本身",
+        "hookType": "危机",
+        "pleasureType": "揭秘",
+        "characterIds": [
+          1,
+          2
+        ],
+        "wordTarget": 2000,
+        "content": "",
+        "status": "draft",
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "id": 9,
+        "gid": "ae5fda73-572a-41bb-821e-9a8512235554"
+      },
+      {
+        "index": 10,
+        "title": "我不接这单",
+        "goal": "卷末高潮：拒绝即违规",
+        "conflict": "陈默 vs 夜班表",
+        "hookType": "承诺",
+        "pleasureType": "打脸",
+        "characterIds": [
+          1,
+          2
+        ],
+        "wordTarget": 2000,
+        "content": "",
+        "status": "draft",
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "id": 10,
+        "gid": "e579c009-755b-42be-bccc-d05811b60c7d"
+      }
+    ],
+    "foreshadows": [
+      {
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "plantChapter": 1,
+        "content": "值班表角落的 721 户划痕",
+        "planChapter": 9,
+        "resolved": false,
+        "id": 1,
+        "gid": "4abea0b4-6c5c-48ca-b3f8-adf936a3b035"
+      },
+      {
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "plantChapter": 3,
+        "content": "负四层停着一辆没挂牌的车",
+        "planChapter": 15,
+        "resolved": false,
+        "id": 2,
+        "gid": "0b03878a-a397-44de-a36f-1a50bff9b2a2"
+      },
+      {
+        "projectId": 1,
+        "createdAt": 1796440626645,
+        "updatedAt": 1796440626645,
+        "plantChapter": 4,
+        "content": "陆青口袋里同款的值班表",
+        "planChapter": 8,
+        "resolved": true,
+        "id": 3,
+        "gid": "5e9f3991-031b-4fd1-93b1-4674bdbc4545"
+      }
+    ],
+    "constraints": [],
+    "numericFacts": [],
+    "dismissed": [],
+    "benchmarks": [],
+    "signals": [],
+    "readers": [
+      {
+        "projectId": 1,
+        "malePct": 80,
+        "ageRange": "",
+        "scene": "",
+        "payHabit": "",
+        "pitfalls": [],
+        "note": "",
+        "updatedAt": 1796441579535,
+        "gid": "79d73706-b6f9-48f9-94a8-da41311d6127"
+      }
+    ],
+    "retention": [],
+    "opsDaily": [],
+    "direction": [
+      {
+        "projectId": 1,
+        "pov": "",
+        "structure": "",
+        "tone": "",
+        "style": "",
+        "mainPleasure": "",
+        "mainHook": "",
+        "likeWhat": "",
+        "different": "",
+        "oneLine": "",
+        "discipline": [
+          "",
+          "",
+          ""
+        ],
+        "note": "",
+        "updatedAt": 1796444528521,
+        "gid": "59d7b0a8-6c01-46e9-9e17-61ce696daeeb"
+      }
+    ],
+    "trash": [],
+    "relations": [],
+    "timeline": [],
+    "snapshots": []
+  }
+}
