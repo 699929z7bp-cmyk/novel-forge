@@ -37,7 +37,7 @@ npm run preview      # 本地起一份生产产物，http://localhost:4173
 
 ### 已经挂在 GitHub Pages 上了
 
-线上地址（CloudBase 静态托管默认域名）：`https://yawning-salamander-d4ca250310e92-1525178095.tcloudbaseapp.com/`（github.io 来源未被云开发网关白名单放行，走 Pages 会被跨域预检拦成 Failed to fetch）
+线上地址（GitHub Pages，唯一线上入口）：`https://699929z7bp-cmyk.github.io/novel-forge/`——以后任何改动推 `main` 后都由 Actions 自动发布，跟随这个地址。
 部署方式：`.github/workflows/deploy-pages.yml`——推 `main` 就 `npm ci` → `npm run build`（内含 `tsc --noEmit`）→ 校验 5 个产物在位 → 发布到 Pages。Pages 的 Source 是 **GitHub Actions**（不是分支目录），所以仓库里不需要提交 `dist/`，`.gitignore` 里也把 `dist` 排掉了。
 
 ```bash
