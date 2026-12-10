@@ -424,3 +424,23 @@ test('墓碑：离线旧稿推上去被挡住，不写进云端', async () => {
 
 
 
+
+test('拉取：远端覆盖本地正文章节前，自动留一份快照后悔药', async () => {
+  const projectId = (await db.projects.toCollection().first())!.id!
+  const ch = (await db.chapters.add(makeChapter(projectId, { index: 9, title: '留档章', content: '我的原稿正文', updatedAt: 100 }))) as number
+  const row = (await db.chapters.get(ch))!
+  server.rev += 1
+  server.rows.set(`chapters\u0000${row.gid}`, {
+    tbl: 'chapters',
+    gid: row.gid!,
+    payload: { ...row, title: '远端新标题', content: '远端新正文', __updatedAt: 999 },
+    rev: server.rev,
+    deleted_at: null,
+  })
+  const r = await pullProject(projectId)
+  assert.ok(r.archived >= 1, `应留档至少 1 章，实际 ${r.archived}`)
+  const snaps = await db.snapshots.where('chapterId').equals(ch).toArray()
+  assert.ok(snaps.some((s) => s.content === '我的原稿正文' && s.reason === '云端覆盖前自动留档'), '被盖前的原稿要进快照')
+  const after = (await db.chapters.get(ch))!
+  assert.equal(after.content, '远端新正文')
+})

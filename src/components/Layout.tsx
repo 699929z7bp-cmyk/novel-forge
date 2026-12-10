@@ -10,28 +10,33 @@ import { useApp } from '../store/app'
 import { requestSave } from '../lib/save'
 import { toast } from '../lib/toast'
 import { GROUP_EXTRAS, SHORTCUTS, STAGES } from '../lib/stages'
-import { lastUsername, readSettings } from '../lib/sync'
+import { getStageStatuses } from '../lib/stageStatus'
+import { directionProgress } from '../lib/direction'
+import { useAuth } from '../lib/useAuth'
 import { exportBackup } from '../lib/backup'
 import { CommandPalette } from './CommandPalette'
+import { AccountMenu } from './AccountMenu'
+import { CollabSlot } from './CollabSlot'
 import { UpdateBanner } from './UpdateBanner'
 import { ThemeMenu } from './ThemeMenu'
 import { ShortcutsHelp } from './ShortcutsHelp'
 import { Kbd } from './ui'
 import { KeyCaps } from './KeyCaps'
+import { NavIcon } from './icons'
 
 /** 侧栏按「这件事在什么阶段」分组，比九个数排成一条更像工作流 */
 const GROUPS: { label: string; items: string[] }[] = [
   { label: '立项', items: ['/setup', '/verify', '/direction'] },
   { label: '成书', items: ['/setting', '/characters', '/outline', '/foreshadows', '/timeline', '/materials', '/chapters'] },
-  { label: '成稿', items: ['/manuscript', '/ops', '/revision'] },
+  { label: '成稿', items: ['/manuscript', '/ops', '/revision', '/ai'] },
 ]
 
 /** 窄屏底部 4 个高频入口 + 「更多」开抽屉：手机上拇指够得着的地方只放真正每天用的 */
 const TABS = [
-  { to: '/overview', icon: '◧', label: '总览' },
-  { to: '/chapters', icon: '⑥', label: '细纲' },
-  { to: '/manuscript', icon: '⑦', label: '正文' },
-  { to: '/ops', icon: '⑧', label: '运营' },
+  { to: '/overview', label: '总览' },
+  { to: '/chapters', label: '细纲' },
+  { to: '/manuscript', label: '正文' },
+  { to: '/ops', label: '运营' },
 ]
 
 /** 「已存到云端 · 12 秒前」这类人话，别让人盯着一个图标猜 */
@@ -40,6 +45,12 @@ function syncLabel(s: AutoSyncState): { text: string; tone: string } {
   if (s.phase === 'syncing') return { text: '正在存到云端…', tone: 'bg-brand animate-pulse' }
   if (s.phase === 'offline') return { text: '暂时离线，改动先攒着，联网后自动补上', tone: 'bg-amber-500' }
   if (s.error) return { text: `云端提示：${s.error}`, tone: 'bg-amber-500' }
+  if (s.merges.length > 0 || s.blocked > 0) {
+    const parts: string[] = []
+    if (s.merges.length > 0) parts.push(`${s.merges.length} 处改动被云端新版本覆盖，原稿已留档`)
+    if (s.blocked > 0) parts.push(`${s.blocked} 条旧稿因云端已删除而作废`)
+    return { text: `${parts.join('；')}，可到设置·同步查看明细`, tone: 'bg-amber-500' }
+  }
   if (!s.at) return { text: '书都在云端，改完自动存', tone: 'bg-brand' }
   const sec = Math.max(0, Math.floor((Date.now() - s.at) / 1000))
   const ago = sec < 10 ? '刚刚' : sec < 60 ? `${sec} 秒前` : sec < 3600 ? `${Math.floor(sec / 60)} 分钟前` : `${Math.floor(sec / 3600)} 小时前`
@@ -61,6 +72,7 @@ function SidebarContent({
   done,
   sync,
   onNavigate,
+  onOpenPalette,
   backup,
 }: {
   projectsCount: number
@@ -71,6 +83,7 @@ function SidebarContent({
   done: string[]
   sync: AutoSyncState
   onNavigate?: () => void
+  onOpenPalette?: () => void
   /** 该整库导出了：数据只在本机，浏览器清一次站点数据就全没 */
   backup?: { days: number | null; busy: boolean; go: () => void; later: () => void }
 }) {
@@ -78,6 +91,7 @@ function SidebarContent({
   const link =
     'nav-link flex items-center gap-2.5 rounded-lg py-[7px] pl-3 pr-2.5 text-[13px] text-ink-soft transition-colors duration-150 hover:bg-surface/70 hover:text-ink'
   const pct = targetWords > 0 ? Math.min(100, (words / targetWords) * 100) : 0
+  const { signed, who } = useAuth()
   const { text: syncText, tone: syncTone } = syncLabel(sync)
 
   return (
@@ -112,16 +126,42 @@ function SidebarContent({
 
       <div className="space-y-0.5 px-2 pb-2">
         <NavLink to="/overview" onClick={onNavigate} className={link}>
-          <span className="w-3 text-[11px] text-ink-soft/85">◧</span>
+          <NavIcon to="/overview" className="w-3.5 h-3.5 shrink-0 text-ink-soft/85" />
           <span>总览</span>
         </NavLink>
         <NavLink to="/projects" onClick={onNavigate} className={`${link} justify-between`}>
           <span className="flex items-center gap-2">
-            <span className="w-3 text-[11px] text-ink-soft/85">▤</span>
+            <NavIcon to="/projects" className="w-3.5 h-3.5 shrink-0 text-ink-soft/85" />
             <span>项目库</span>
           </span>
           <span className="text-[10px] text-ink-soft/85">{projectsCount}</span>
         </NavLink>
+        <button
+          type="button"
+          onClick={onOpenPalette}
+          className={`${link} justify-between`}
+          title="跳转页面 / 章节 / 项目（Ctrl 或 ⌘ + K）"
+        >
+          <span className="flex items-center gap-2">
+            <svg
+              aria-hidden
+              viewBox="0 0 16 16"
+              className="w-3.5 h-3.5 shrink-0"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            >
+              <circle cx="7" cy="7" r="4.2" />
+              <path d="M10.2 10.2 13.5 13.5" />
+            </svg>
+            <span>搜索</span>
+          </span>
+          <span className="flex items-center gap-0.5">
+            <Kbd>Ctrl</Kbd>
+            <Kbd>K</Kbd>
+          </span>
+        </button>
       </div>
 
       <nav className="flex-1 overflow-y-auto px-2 py-1 thin-scroll">
@@ -137,7 +177,7 @@ function SidebarContent({
                 const filled = done.includes(to)
                 return (
                   <NavLink key={to} to={to} onClick={onNavigate} className={link}>
-                    <span className="w-3 text-[11px] text-ink-soft/85">{s.n}</span>
+                    <NavIcon to={to} className="w-3.5 h-3.5 shrink-0 text-ink-soft/85" />
                     <span>{s.label}</span>
                     {/* 修订页没有「填没填」这回事，不给圆点，免得永远是灰的 */}
                     {to !== '/revision' && (
@@ -157,11 +197,11 @@ function SidebarContent({
       <div className="space-y-px border-t border-line px-2 py-2">
         <NavLink to="/settings" onClick={onNavigate} className={`${link} justify-between`}>
           <span className="flex items-center gap-2">
-            <span className="w-3 text-[11px] text-ink-soft/85">⚙</span>
+            <NavIcon to="/settings" className="w-3.5 h-3.5 shrink-0 text-ink-soft/85" />
             <span>设置</span>
           </span>
-          <span className={`text-[10px] ${readSettings() ? 'text-brand' : 'text-ink-soft/85'}`}>
-            {readSettings() ? lastUsername() || '已登录' : '未登录'}
+          <span className={`text-[10px] ${signed ? 'text-brand' : 'text-ink-soft/85'}`}>
+            {signed ? who || '已登录' : '未登录'}
           </span>
         </NavLink>
       </div>
@@ -329,30 +369,48 @@ export function Layout() {
   }, [location.pathname, current?.title])
 
 
-  /** 侧栏那排小圆点：这一步到底有没有东西，别让人靠记忆猜 */
+  /** 侧栏那排小圆点：这一步到底有没有东西，别让人靠记忆猜；口径统一走 stageStatus 纯函数 */
   const stage = useLiveQuery(async () => {
-    if (!currentProjectId) return { done: [] as string[] }
-    const [project, chars, vols, dir, chCount, ops, fs] = await Promise.all([
+    if (!currentProjectId) return { statuses: [] as ReturnType<typeof getStageStatuses>, extras: [] as string[] }
+    const [project, chars, vols, dir, ops, fs, dims, tls, fingers, powers, terms, cons, nums, retention, chapters] = await Promise.all([
       db.projects.get(currentProjectId),
       db.characters.where('projectId').equals(currentProjectId).count(),
       db.volumes.where('projectId').equals(currentProjectId).count(),
       db.direction.get(currentProjectId),
-      // 这里只要「有没有章节」，正文一个字都不用读：字数走 wordTally 的增量账本
-      db.chapters.where('projectId').equals(currentProjectId).count(),
       db.opsDaily.where('projectId').equals(currentProjectId).count(),
       db.foreshadows.where('projectId').equals(currentProjectId).count(),
+      db.worldDims.where('projectId').equals(currentProjectId).count(),
+      db.timeline.where('projectId').equals(currentProjectId).count(),
+      db.goldenFingers.where('projectId').equals(currentProjectId).count(),
+      db.powerSystems.get(currentProjectId),
+      db.terms.where('projectId').equals(currentProjectId).count(),
+      db.constraints.where('projectId').equals(currentProjectId).count(),
+      db.numericFacts.where('projectId').equals(currentProjectId).count(),
+      db.retention.where('projectId').equals(currentProjectId).count(),
+      // 章节只取元数据判断有没有内容；正文一个字都不读：字数走 wordTally 的增量账本
+      db.chapters.where('projectId').equals(currentProjectId).toArray(),
     ])
-    const done: string[] = []
-    if (project?.pitch && project?.topicLine) done.push('/setup')
-    if (project?.verdict) done.push('/verify')
-    if (dir) done.push('/direction')
-    if (chars > 0) done.push('/setting')
-    if (vols > 0) done.push('/outline')
-    if (chCount > 0) done.push('/chapters')
-    if (ops > 0) done.push('/ops')
-    if (fs > 0) done.push('/foreshadows')
-    if (chars > 0) done.push('/characters')
-    return { done }
+    const dirP = directionProgress(dir)
+    const settingFilled = [dims, tls, fingers, chars, powers?.tiers?.length ?? 0, terms, cons, nums].filter((n) => n > 0).length
+    const statuses = getStageStatuses({
+      project,
+      chapters,
+      characterCount: chars,
+      volumeCount: vols,
+      dirDone: dirP.done,
+      dirTotal: dirP.total,
+      opsDays: ops,
+      retentionCount: retention,
+      foreshadowCount: fs,
+      settingFilled,
+    })
+    // 九阶段之外的附加项（人物/伏笔/年表）：有记录就点亮圆点
+    const extras = [
+      ...(chars > 0 ? ['/characters'] : []),
+      ...(fs > 0 ? ['/foreshadows'] : []),
+      ...(tls > 0 ? ['/timeline'] : []),
+    ]
+    return { statuses, extras }
   }, [currentProjectId])
 
   // 字数由增量账本供，不再随每次保存重扫全书
@@ -360,8 +418,11 @@ export function Layout() {
     if (currentProjectId != null) seedWordTally(currentProjectId)
   }, [currentProjectId])
   const words = useProjectWords(currentProjectId)
-  const done = [...(stage?.done ?? [])]
-  if (words > 0) done.push('/manuscript')
+  const done = [
+    ...(stage?.statuses ?? []).filter((s) => s.started).map((s) => s.to),
+    ...(stage?.extras ?? []),
+  ]
+  if (words > 0 && !done.includes('/manuscript')) done.push('/manuscript')
 
   /**
    * 该整库导出了。数据只在本机，浏览器清一次站点数据就全没，而这三年里
@@ -376,7 +437,8 @@ export function Layout() {
     return t > 0 && Date.now() - t < 7 * 864e5
   })
   const backupDays = lastExportAt ? Math.floor((nowAt - lastExportAt) / 864e5) : null
-  const needBackup = !nudgeLater && words >= 5000 && (backupDays === null || backupDays >= 7)
+  // 从没导出过的书：写到 1000 字就先提醒留一份本机备份；已导出过的：满 5000 字且距上次导出满 7 天再催。
+  const needBackup = !nudgeLater && (backupDays === null ? words >= 1000 : words >= 5000 && backupDays >= 7)
   const doBackup = async () => {
     if (backupBusy) return
     setBackupBusy(true)
@@ -402,6 +464,7 @@ export function Layout() {
     targetWords: current?.targetWords ?? 0,
     done,
     sync,
+    onOpenPalette: openPalette,
     backup: needBackup
       ? { days: backupDays, busy: backupBusy, go: () => void doBackup(), later: snoozeBackup }
       : undefined,
@@ -540,6 +603,9 @@ export function Layout() {
             {current && <span className="hidden sm:inline">目标 {current.targetWords.toLocaleString()} 字</span>}
 
             <ThemeMenu />
+            {/* 协作位：当前单人，协作者列表预留为空；接入邀请 / 在线 / 冲突后由 CollabSlot 出头像 */}
+            <CollabSlot collaborators={[]} />
+            <AccountMenu />
             <button
               onClick={() => {
                 const next = theme === 'dark' ? 'light' : 'dark'
@@ -603,7 +669,7 @@ export function Layout() {
           >
             {({ isActive }) => (
               <>
-                <span className={`text-[13px] leading-none ${isActive ? '' : 'opacity-70'}`}>{tab.icon}</span>
+                <NavIcon to={tab.to} className={`w-4 h-4 ${isActive ? '' : 'opacity-70'}`} />
                 <span className="text-[10px] leading-none">{tab.label}</span>
               </>
             )}

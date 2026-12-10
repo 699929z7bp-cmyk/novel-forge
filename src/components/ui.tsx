@@ -369,18 +369,28 @@ export function ProgressRing({
   size = 96,
   stroke = 9,
   children,
+  ariaLabel,
 }: {
   pct: number
   size?: number
   stroke?: number
   children?: ReactNode
+  /** 读屏播报的语义；不传时按通用「进度 %」播报 */
+  ariaLabel?: string
 }) {
   const safe = Math.max(0, Math.min(100, Math.round(pct * 10) / 10))
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="ring-grow -rotate-90" style={{ ['--ring-c' as string]: c }}>
+      <svg
+        width={size}
+        height={size}
+        role="img"
+        aria-label={ariaLabel ?? `进度 ${safe}%`}
+        className="ring-grow -rotate-90"
+        style={{ ['--ring-c' as string]: c }}
+      >
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--color-line)" strokeWidth={stroke} />
         <circle
           cx={size / 2}

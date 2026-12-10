@@ -11,6 +11,7 @@ import {
   type Palette,
   type Theme,
 } from '../../lib/theme'
+import { detectFestival, getFestivalMeta, readFestivalEnabled, saveFestivalEnabled } from '../../lib/festival'
 
 const FONT_SIZES = [
   { value: 14, label: '紧凑 · 14px' },
@@ -46,6 +47,8 @@ export function AppearancePanel() {
   const [fs, setFs] = useState(() => readNum('nf:fs', 15))
   const [lh, setLh] = useState(() => readNum('nf:lh', 1.95))
   const [cw, setCw] = useState(() => readNum('nf:cw', 42))
+  const [festOn, setFestOn] = useState(readFestivalEnabled)
+  const todayMeta = detectFestival() ? getFestivalMeta(detectFestival()!) : null
 
   const pickTheme = (t: Theme) => {
     setTheme(t)
@@ -61,6 +64,14 @@ export function AppearancePanel() {
 
   const saveLayout = (key: 'fs' | 'lh' | 'cw', value: number) => {
     localStorage.setItem(`nf:${key}`, String(value))
+  }
+
+  const toggleFest = () => {
+    const next = !festOn
+    setFestOn(next)
+    saveFestivalEnabled(next)
+    // 通知顶层氛围层同标签内即时重算，不必刷新页面
+    window.dispatchEvent(new Event('nf:festival'))
   }
 
   return (
@@ -112,6 +123,26 @@ export function AppearancePanel() {
         </div>
       </Section>
 
+      <Section title="节日氛围" desc="跟随真实日期自动换上节日配色与装饰；不影响你选的明暗与配色调子。">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleFest}
+            className={`rounded-lg border px-3 py-2 text-xs transition-[color,background-color,border-color] ${
+              festOn ? 'border-brand/40 bg-brand/10 text-ink' : 'border-line text-ink-soft hover:text-ink'
+            }`}
+          >
+            {festOn ? '氛围已开启' : '氛围已关闭'}
+          </button>
+        </div>
+        <p className="mt-2 text-[11px] leading-relaxed text-ink-soft/85">
+          {!festOn
+            ? '氛围已关闭；重新开启后按日期自动换装。'
+            : todayMeta
+              ? `今日 · ${todayMeta.name}：${todayMeta.tagline}`
+              : '今日非节日；到跨年、春节、元宵、端午、七夕、中秋、国庆、圣诞等日子会自动换装。'}
+        </p>
+      </Section>
       <Section title="正文排版" desc="字号、行高、每行字数宽度；改动保存到本机，下次进正文页生效。">
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="字号">

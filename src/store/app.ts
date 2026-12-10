@@ -4,6 +4,14 @@ import { DEFAULT_ALARMS, type AlarmConfig } from '../lib/rules'
 import { DEFAULT_CHECKS, type CheckConfig } from '../lib/checks'
 import { DEFAULT_OPS, type OpsConfig } from '../lib/ops'
 import { DEFAULT_AI, type AiConfig } from '../lib/ai'
+import {
+  DEFAULT_PREF,
+  HIDEABLE_CARDS,
+  orderedKeys,
+  reorderKeys,
+  toggleHidden,
+  type OverviewPref,
+} from '../lib/overviewPref'
 import { readKey, writeKey } from '../lib/keyvault'
 
 interface AppState {
@@ -21,6 +29,12 @@ interface AppState {
   /** 上次导出备份的时间戳，用来提醒「数据只在本机」 */
   lastExportAt: number | null
   setLastExport: (t: number | null) => void
+  /** 总览首页偏好：密度与非核心卡片显隐 */
+  pref: OverviewPref
+  setPref: (patch: Partial<OverviewPref>) => void
+  toggleCard: (key: string) => void
+  /** 拖拽调整卡片顺序：把 dragKey 移到 overKey 之前 */
+  moveCard: (dragKey: string, overKey: string) => void
 }
 
 export const useApp = create<AppState>()(
@@ -44,6 +58,15 @@ export const useApp = create<AppState>()(
         }),
       lastExportAt: null,
       setLastExport: (t) => set({ lastExportAt: t }),
+      pref: DEFAULT_PREF,
+      setPref: (patch) => set((s) => ({ pref: { ...s.pref, ...patch } })),
+      toggleCard: (key) =>
+        set((s) => ({ pref: { ...s.pref, hidden: toggleHidden(s.pref.hidden, key) } })),
+      moveCard: (dragKey, overKey) =>
+        set((s) => {
+          const ordered = orderedKeys(HIDEABLE_CARDS, s.pref.order)
+          return { pref: { ...s.pref, order: reorderKeys(ordered, dragKey, overKey) } }
+        }),
     }),
     {
       name: 'novel-forge-app',
@@ -52,7 +75,7 @@ export const useApp = create<AppState>()(
       merge: (persisted, current) => {
         const next = { ...current, ...(persisted as Partial<AppState>) }
         // 老配置可能缺字段：先用默认值兜底，免得某个页面读到 undefined 就整页崩
-        return { ...next, ai: { ...DEFAULT_AI, ...next.ai, apiKey: readKey() } }
+        return { ...next, ai: { ...DEFAULT_AI, ...next.ai, apiKey: readKey() }, pref: { ...DEFAULT_PREF, ...next.pref } }
       },
     },
   ),

@@ -7,11 +7,12 @@ import { seedDemo } from '../db/seed'
 
 import { useApp } from '../store/app'
 import { Badge, Btn, Field, Input, PageHeader, Select } from '../components/ui'
-import { wordsByProject } from '../lib/stats'
+import { wordsByProject, projectGroup, GROUP_LABEL, genreDistribution } from '../lib/stats'
 import { deleteProject } from '../lib/projects'
 import { directionProgress } from '../lib/direction'
 import { projectStage } from '../lib/pipeline'
 import { capacity, DEFAULT_OPS, todayStr, todayStatus } from '../lib/ops'
+import { crossTodos } from '../lib/crossTodo'
 import { toast } from '../lib/toast'
 import type { ChapterRow, Project } from '../db/types'
 
@@ -50,6 +51,8 @@ interface PStat {
   dirTotal: number
   opsDays: number
   todayWords: number
+  monthWords: number
+  overdue: number
 }
 
 const blank = (): PStat => ({
@@ -64,6 +67,8 @@ const blank = (): PStat => ({
   dirTotal: 10,
   opsDays: 0,
   todayWords: 0,
+  monthWords: 0,
+  overdue: 0,
 })
 
 export function ProjectsPage() {
@@ -86,7 +91,7 @@ export function ProjectsPage() {
   const projects = useLiveQuery(() => projectsByRecent(), [])
   const chapters = useLiveQuery(() => db.chapters.toArray(), [])
   const extras = useLiveQuery(async () => {
-    const [dims, tls, fingers, chars, powers, terms, cons, nums, vols, dirs, ops] = await Promise.all([
+    const [dims, tls, fingers, chars, powers, terms, cons, nums, vols, dirs, ops, foreshadows] = await Promise.all([
       db.worldDims.toArray(),
       db.timeline.toArray(),
       db.goldenFingers.toArray(),
@@ -98,8 +103,9 @@ export function ProjectsPage() {
       db.volumes.toArray(),
       db.direction.toArray(),
       db.opsDaily.toArray(),
+      db.foreshadows.toArray(),
     ])
-    return { dims, tls, fingers, chars, powers, terms, cons, nums, vols, dirs, ops }
+    return { dims, tls, fingers, chars, powers, terms, cons, nums, vols, dirs, ops, foreshadows }
   }, [])
 
   /** 一次算清每本书的进度、各阶段判断要用的计数，卡片里不再各算各的 */
@@ -134,6 +140,11 @@ export function ProjectsPage() {
       for (const d of extras.dims) touch(d.projectId).settingFilled += 1
       for (const x of extras.tls) touch(x.projectId).settingFilled += 1
       for (const x of extras.fingers) touch(x.projectId).settingFilled += 1
+      for (const f of extras.foreshadows) {
+        const chs = byProject.get(f.projectId) ?? []
+        const maxIndex = chs.reduce((m, c) => Math.max(m, c.index), 0)
+        if (!f.resolved && f.planChapter != null && f.planChapter <= maxIndex) touch(f.projectId).overdue += 1
+      }
       for (const x of extras.chars) touch(x.projectId).settingFilled += 1
       for (const x of extras.terms) touch(x.projectId).settingFilled += 1
       for (const x of extras.cons) touch(x.projectId).settingFilled += 1
@@ -149,9 +160,12 @@ export function ProjectsPage() {
         s.dirTotal = p.total
       }
       const today = todayStr()
+      const monthKey = today.slice(0, 7)
       for (const o of extras.ops) {
-        touch(o.projectId).opsDays += 1
-        if (o.date === today) touch(o.projectId).todayWords += o.words
+        const s = touch(o.projectId)
+        s.opsDays += 1
+        if (o.date === today) s.todayWords += o.words
+        if (o.date.startsWith(monthKey)) s.monthWords += o.words
       }
     }
     return { map, byProject }
@@ -165,6 +179,29 @@ export function ProjectsPage() {
     () => (projects ?? []).reduce((n, p) => n + (view.map.get(p.id!)?.done ?? 0), 0),
     [projects, view],
   )
+  const totalMonth = useMemo(
+    () => (projects ?? []).reduce((n, p) => n + (view.map.get(p.id!)?.monthWords ?? 0), 0),
+    [projects, view],
+  )
+  const genres = useMemo(() => genreDistribution(projects ?? []), [projects])
+
+  /** 跨书今日红灯：口径走 crossTodo 纯函数，点击直达对应书对应页 */
+  const todos = useMemo(() => {
+    const books = (projects ?? []).map((p) => {
+      const s = view.map.get(p.id!) ?? blank()
+      return {
+        projectId: p.id!,
+        title: p.title,
+        dailyWords: p.dailyWords,
+        todayWords: s.todayWords,
+        lastWrite: s.lastWrite,
+        dirDone: s.dirDone,
+        dirTotal: s.dirTotal,
+        overdueForeshadows: s.overdue,
+      }
+    })
+    return crossTodos(books)
+  }, [projects, view])
 
   const list = useMemo(() => {
     const kw = q.trim().toLowerCase()
@@ -185,6 +222,12 @@ export function ProjectsPage() {
       return b.updatedAt - a.updatedAt
     })
   }, [projects, q, sort, view])
+
+  /** 项目分组：在写 / 筹备 / 搁置，口径走 stats 纯函数 */
+  const groupOf = (p: Project) => {
+    const s = view.map.get(p.id!) ?? blank()
+    return projectGroup({ hasContent: s.words > 0, lastWrite: s.lastWrite, verdict: p.verdict })
+  }
 
   /** 已经占用的书名（trim 后比），用来挡重名——同名两本在看板和顶部切换器里分不出来 */
   const taken = new Set((projects ?? []).map((p) => p.title.trim()))
@@ -285,10 +328,45 @@ export function ProjectsPage() {
           <div className="text-xs text-ink-soft">
             <span className="text-base font-semibold text-ink tabular-nums">{totalDone}</span> 章定稿
           </div>
-
+          <div className="text-xs text-ink-soft">
+            <span className="text-base font-semibold text-ink tabular-nums">{totalMonth.toLocaleString()}</span> 字 · 本月
+          </div>
         </div>
       )}
 
+
+      {hasProjects && (
+        <div className="rounded-xl border border-line bg-surface p-4">
+          <div className="mb-2 flex items-baseline justify-between gap-2">
+            <span className="text-[13px] font-medium">今日红灯</span>
+            <span className="text-[10px] text-ink-soft/85">跨书汇总：搁置、今日差字数、伏笔过回收章、方向未定完</span>
+          </div>
+          {todos.length === 0 ? (
+            <p className="text-[11px] text-ink-soft">各书都没有红灯，继续写就行。</p>
+          ) : (
+            <ul className="space-y-1.5">
+              {todos.map((t) => {
+                const proj = (projects ?? []).find((p) => p.id === t.projectId)
+                return (
+                  <li
+                    key={`${t.projectId}-${t.kind}`}
+                    className="flex items-center gap-2 rounded-lg border border-line px-3 py-2"
+                  >
+                    <Badge tone={t.tone}>{t.tone === 'danger' ? '搁置' : '待办'}</Badge>
+                    <button
+                      className="min-w-0 flex-1 truncate text-left text-[12px] hover:text-brand"
+                      onClick={() => proj && go(proj, t.route)}
+                    >
+                      <span className="font-medium">{t.title}</span>
+                      <span className="text-ink-soft"> · {t.text}</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+      )}
 
       {hasProjects && (
         <div className="rounded-xl border border-line bg-surface p-4">
@@ -501,8 +579,30 @@ export function ProjectsPage() {
               没有匹配「{q.trim()}」的书。
             </div>
           ) : (
-            <div className="grid gap-3 md:grid-cols-2">
-              {list.map((p) => {
+            <div className="space-y-5">
+              {genres.length > 1 && (
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-line bg-surface px-4 py-3 text-[11px] text-ink-soft/85">
+                  <span className="text-ink-soft/70">题材分布</span>
+                  {genres.map((g) => (
+                    <span key={g.label} className="flex items-center gap-1">
+                      <span className="font-medium text-ink-soft">{g.label}</span>
+                      <span className="tabular-nums">{g.count} 本</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+              {(['writing', 'prep', 'stalled'] as const).map((g) => {
+                const rows = list.filter((p) => groupOf(p) === g)
+                if (!rows.length) return null
+                return (
+                  <section key={g}>
+                    <div className="mb-2 flex items-center gap-2 text-[11px] text-ink-soft/85">
+                      <span className="font-medium text-ink">{GROUP_LABEL[g]}</span>
+                      <span className="tabular-nums text-ink-soft/60">{rows.length} 本</span>
+                      <span className="h-px flex-1 bg-line/70" />
+                    </div>
+                    <div className="grid gap-3 md:grid-cols-2">
+                      {rows.map((p) => {
                 const s = view.map.get(p.id!) ?? blank()
                 const chs = view.byProject.get(p.id!) ?? []
                 const stage = projectStage({
@@ -668,6 +768,10 @@ export function ProjectsPage() {
                 )
               })}
             </div>
+          </section>
+        )
+      })}
+    </div>
           )}
         </>
       )}
