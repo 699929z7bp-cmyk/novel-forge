@@ -52,7 +52,7 @@ export function SortableCards({
           <span
             aria-hidden
             title="拖拽调整顺序"
-            className="absolute right-2 top-2 z-10 cursor-grab text-ink-soft/35 transition-colors hover:text-ink-soft active:cursor-grabbing"
+            className="absolute right-2 top-2 z-10 cursor-grab text-ink-soft/55 transition-colors hover:text-ink active:cursor-grabbing"
           >
             <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor">
               <circle cx="5" cy="3.5" r="1.3" />

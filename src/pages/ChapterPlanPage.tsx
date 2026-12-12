@@ -19,10 +19,10 @@ import { groupByVolume, volumeLabel, volumeRange } from '../lib/volumes'
 import { reorderChapters } from '../lib/renumber'
 import { toast } from '../lib/toast'
 
-const cell = 'w-full rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[11px] outline-none transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-line focus:border-brand focus:bg-surface placeholder:text-ink-soft/85'
+const cell = 'w-full rounded-md border border-transparent bg-transparent px-1.5 py-1 text-xs outline-none transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-line focus:border-brand focus:bg-surface placeholder:text-ink-soft/85'
 // 表头下沿的线和投影写在 .head-sticky 里（见 index.css）：thead 自己不 sticky，
 // 用 thead 的 border-b 会跟着内容一起滚走，切断的行就顶到表头字底下了。
-const th = 'head-sticky whitespace-nowrap px-2 py-2 text-left text-[10px] font-medium text-ink-soft'
+const th = 'head-sticky whitespace-nowrap px-2 py-2 text-left text-xs font-medium text-ink-soft'
 // 表头单元格：黏住顶部且底色不透明，否则行内容会从字底下穿过去
 const ths = `${th} sticky top-0 z-20 bg-paper`
 
@@ -464,9 +464,9 @@ function ChapterPlanInner() {
           },
         ].map((s) => (
           <div key={s.label} className="rounded-xl border border-line bg-surface px-4 py-3">
-            <div className="text-[10px] text-ink-soft">{s.label}</div>
+            <div className="text-xs text-ink-soft">{s.label}</div>
             <div className={`mt-0.5 text-lg font-semibold tabular-nums ${s.tone}`}>{s.value}</div>
-            <div className="mt-0.5 text-[10px] text-ink-soft/85">{s.hint}</div>
+            <div className="mt-0.5 text-xs text-ink-soft/85">{s.hint}</div>
           </div>
         ))}
       </div>
@@ -499,14 +499,14 @@ function ChapterPlanInner() {
               />
             ))}
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-ink-soft">
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
             <span>目标 {cover.goal}/{n}</span>
             <span>冲突 {cover.conflict}/{n}</span>
             <span>钩子 {cover.hook}/{n}</span>
             <span>爽点 {cover.pleasure}/{n}</span>
             <span>人物 {cover.people}/{n}</span>
           </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-ink-soft/85">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-soft/85">
             <span className="flex items-center gap-1">
               <i className="inline-block h-2 w-2 rounded-[1px] bg-brand" />
               钩 + 爽
@@ -550,7 +550,7 @@ function ChapterPlanInner() {
               { key: 'charGap' as const, label: '人物消失 N 章 → 黄' },
             ].map((f) => (
               <label key={f.key} className="block">
-                <span className="mb-1 block text-[11px] text-ink-soft">{f.label}</span>
+                <span className="mb-1 block text-xs text-ink-soft">{f.label}</span>
                 <Input
                   type="number"
                   value={alarmsCfg[f.key]}
@@ -559,7 +559,7 @@ function ChapterPlanInner() {
               </label>
             ))}
             <label className="block">
-              <span className="mb-1 block text-[11px] text-ink-soft">字数偏离目标 ±%</span>
+              <span className="mb-1 block text-xs text-ink-soft">字数偏离目标 ±%</span>
               <Input
                 type="number"
                 value={Math.round(alarmsCfg.wordDeviation * 100)}
@@ -587,7 +587,7 @@ function ChapterPlanInner() {
                   <button
                     key={k}
                     onClick={() => setAlarmFilter(k)}
-                    className={`rounded-md px-2 py-0.5 text-[10px] transition-colors ${
+                    className={`rounded-md px-2 py-0.5 text-xs transition-colors ${
                       alarmFilter === k ? 'bg-paper-deep text-ink' : 'text-ink-soft hover:text-ink'
                     }`}
                   >
@@ -596,7 +596,7 @@ function ChapterPlanInner() {
                 ))}
               </div>
             )}
-            <span className="text-[11px] text-ink-soft">
+            <span className="text-xs text-ink-soft">
               {alarms.length ? `${shownAlarms.length} 条` : '全部通过'}
             </span>
           </div>
@@ -633,12 +633,12 @@ function ChapterPlanInner() {
                       >
                         {a.title}
                       </div>
-                      <div className="mt-0.5 text-[11px] leading-relaxed text-ink-soft">{a.detail}</div>
+                      <div className="mt-0.5 text-xs leading-relaxed text-ink-soft">{a.detail}</div>
                     </div>
                     {action && (
                       <button
                         onClick={() => navigate(action.to)}
-                        className="tap active:bg-paper-deep inline-flex h-6 shrink-0 items-center rounded-md px-2 text-[11px] text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-surface hover:text-ink"
+                        className="tap active:bg-paper-deep inline-flex h-6 shrink-0 items-center rounded-md px-2 text-xs text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-surface hover:text-ink"
                       >
                         {action.label} →
                       </button>
@@ -671,7 +671,7 @@ function ChapterPlanInner() {
             value={importText}
             onChange={(e) => setImportText(e.target.value)}
             placeholder={'报修单上的名字|确立规则|陈默 vs 第一张报修单|危机|揭秘|2000\n721 户没有人|抛出核心谜团|陈默 vs 物业经理|悬念|揭秘|2000'}
-            className="font-mono text-[11px]"
+            className="font-mono text-xs"
           />
         </Section>
       )}
@@ -680,7 +680,7 @@ function ChapterPlanInner() {
         <Section
           title="回收站"
           desc={`删章不会真删，正文整章存在这里，${TRASH_DAYS} 天内随时可恢复。恢复时原章号空着就回原位，否则排到最后。`}
-          actions={<span className="text-[11px] text-ink-soft">{trash.length ? `${trash.length} 章` : '空的'}</span>}
+          actions={<span className="text-xs text-ink-soft">{trash.length ? `${trash.length} 章` : '空的'}</span>}
         >
           {trash.length === 0 ? (
             <div className="rounded-lg border border-dashed border-line px-4 py-6 text-center text-xs text-ink-soft">
@@ -700,7 +700,7 @@ function ChapterPlanInner() {
                         <span className="text-ink-soft/85">原第 {t.index} 章</span>
                         <span className="ml-2 font-medium">{t.chapter.title || '未命名'}</span>
                       </div>
-                      <div className="mt-0.5 text-[10px] text-ink-soft">
+                      <div className="mt-0.5 text-xs text-ink-soft">
                         {countWords(t.chapter.content).toLocaleString()} 字 · 删于{' '}
                         {new Date(t.deletedAt).toLocaleString('zh-CN', { hour12: false })} · 还剩{' '}
                         {daysLeft(t)} 天
@@ -723,7 +723,7 @@ function ChapterPlanInner() {
                         onConfirm={() => purgeTrash(t.id!)}
                         confirmText="彻底删除"
                         title="彻底删除这一章（不可恢复）"
-                        className="rounded-md px-1.5 py-0.5 text-[10px] text-ink-soft/85 hover:text-red-600"
+                        className="rounded-md px-1.5 py-0.5 text-xs text-ink-soft/85 hover:text-red-600"
                       />
                     </div>
                   </div>
@@ -740,7 +740,7 @@ function ChapterPlanInner() {
           {/* 章多了才给搜索：十几章一屏就看完了，加个框反而是噪音 */}
           {sorted.length > 24 && (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-[11px] text-ink-soft">
+              <div className="text-xs text-ink-soft">
                 共 {sorted.length} 章
                 {kw && ` · 匹配 ${visible.length} 章`}
                 {hasRanges && ' · 已按卷分段'}
@@ -769,7 +769,7 @@ function ChapterPlanInner() {
             {shownGroups.map((g, gi) => (
               <Fragment key={g.volume?.id ?? `rest-${gi}`}>
                 {hasRanges && (
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 px-1 pt-2 text-[10px] text-ink-soft">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 px-1 pt-2 text-xs text-ink-soft">
                     <span className="font-medium text-ink">
                       {g.volume ? volumeLabel(g.volume) : '未分卷'}
                     </span>
@@ -792,7 +792,7 @@ function ChapterPlanInner() {
                       }`}
                     >
                       <div className="flex items-center gap-2">
-                        <span className="w-5 shrink-0 text-[10px] tabular-nums text-ink-soft/85">{row.index}</span>
+                        <span className="w-5 shrink-0 text-xs tabular-nums text-ink-soft/85">{row.index}</span>
                         <input
                           className="min-w-0 flex-1 border-0 bg-transparent text-[13.5px] font-medium text-ink outline-none placeholder:text-ink-soft/85"
                           defaultValue={row.title ?? ''}
@@ -828,27 +828,27 @@ function ChapterPlanInner() {
 
                       <div className="mt-2 space-y-1.5 pl-7">
                         <label className="flex items-baseline gap-2">
-                          <span className="w-9 shrink-0 text-[10px] text-ink-soft/85">目标</span>
+                          <span className="w-9 shrink-0 text-xs text-ink-soft/85">目标</span>
                           <input
-                            className="min-w-0 flex-1 rounded-md border border-line/70 bg-paper/40 px-1.5 py-1 text-[11.5px] text-ink outline-none focus:border-brand"
+                            className="min-w-0 flex-1 rounded-md border border-line/70 bg-paper/40 px-1.5 py-1 text-xs text-ink outline-none focus:border-brand"
                             defaultValue={row.goal ?? ''}
                             placeholder="这一章要做什么"
                             onBlur={(e) => e.target.value !== row.goal && save(row.id!, { goal: e.target.value })}
                           />
                         </label>
                         <label className="flex items-baseline gap-2">
-                          <span className="w-9 shrink-0 text-[10px] text-ink-soft/85">冲突</span>
+                          <span className="w-9 shrink-0 text-xs text-ink-soft/85">冲突</span>
                           <input
-                            className="min-w-0 flex-1 rounded-md border border-line/70 bg-paper/40 px-1.5 py-1 text-[11.5px] text-ink outline-none focus:border-brand"
+                            className="min-w-0 flex-1 rounded-md border border-line/70 bg-paper/40 px-1.5 py-1 text-xs text-ink outline-none focus:border-brand"
                             defaultValue={row.conflict ?? ''}
                             placeholder="谁和谁冲突"
                             onBlur={(e) => e.target.value !== row.conflict && save(row.id!, { conflict: e.target.value })}
                           />
                         </label>
                         <div className="flex items-baseline gap-2">
-                          <span className="w-9 shrink-0 text-[10px] text-ink-soft/85">钩爽</span>
+                          <span className="w-9 shrink-0 text-xs text-ink-soft/85">钩爽</span>
                           <Select
-                            className={`min-w-0 flex-1 rounded-md border border-line/70 bg-paper/40 px-1 py-1 text-[11px] outline-none ${row.hookType ? '' : 'text-ink-soft/85'}`}
+                            className={`min-w-0 flex-1 rounded-md border border-line/70 bg-paper/40 px-1 py-1 text-xs outline-none ${row.hookType ? '' : 'text-ink-soft/85'}`}
                             value={row.hookType}
                             onChange={(e) => save(row.id!, { hookType: e.target.value })}
                           >
@@ -860,7 +860,7 @@ function ChapterPlanInner() {
                             ))}
                           </Select>
                           <Select
-                            className={`min-w-0 flex-1 rounded-md border border-line/70 bg-paper/40 px-1 py-1 text-[11px] outline-none ${row.pleasureType ? '' : 'text-ink-soft/85'}`}
+                            className={`min-w-0 flex-1 rounded-md border border-line/70 bg-paper/40 px-1 py-1 text-xs outline-none ${row.pleasureType ? '' : 'text-ink-soft/85'}`}
                             value={row.pleasureType}
                             onChange={(e) => save(row.id!, { pleasureType: e.target.value })}
                           >
@@ -873,7 +873,7 @@ function ChapterPlanInner() {
                           </Select>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="w-9 shrink-0 text-[10px] text-ink-soft/85">人物</span>
+                          <span className="w-9 shrink-0 text-xs text-ink-soft/85">人物</span>
                           <div className="min-w-0 flex-1">
                             <CharacterPicker
                               characters={characters}
@@ -882,12 +882,12 @@ function ChapterPlanInner() {
                             />
                           </div>
                         </div>
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-ink-soft/85">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft/85">
                           <span className="flex items-center gap-1">
                             故事天
                             <input
                               type="number"
-                              className="w-11 rounded border border-line/70 bg-paper/40 px-1 py-0.5 text-[10px] tabular-nums outline-none focus:border-brand"
+                              className="w-11 rounded border border-line/70 bg-paper/40 px-1 py-0.5 text-xs tabular-nums outline-none focus:border-brand"
                               defaultValue={row.storyDay ?? ''}
                               placeholder="—"
                               onBlur={(e) =>
@@ -900,7 +900,7 @@ function ChapterPlanInner() {
                             目标
                             <input
                               type="number"
-                              className="w-14 rounded border border-line/70 bg-paper/40 px-1 py-0.5 text-[10px] tabular-nums outline-none focus:border-brand"
+                              className="w-14 rounded border border-line/70 bg-paper/40 px-1 py-0.5 text-xs tabular-nums outline-none focus:border-brand"
                               defaultValue={row.wordTarget}
                               onBlur={(e) =>
                                 Number(e.target.value) !== row.wordTarget &&
@@ -914,8 +914,8 @@ function ChapterPlanInner() {
                             title={`删除第 ${row.index} 章（进回收站，7 天内可恢复）`}
                             onConfirm={() => trashChapter(row.id!)}
                             confirmText="移至回收站"
-                            confirmClassName="inline-flex h-6 items-center whitespace-nowrap rounded-md border border-red-300 bg-red-50 px-2 text-[10px] text-red-700"
-                            className="ml-auto inline-flex h-6 items-center rounded-md px-1.5 text-[10px] text-ink-soft/85 hover:text-red-600"
+                            confirmClassName="inline-flex h-6 items-center whitespace-nowrap rounded-md border border-red-300 bg-red-50 px-2 text-xs text-red-700"
+                            className="ml-auto inline-flex h-6 items-center rounded-md px-1.5 text-xs text-ink-soft/85 hover:text-red-600"
                           />
                         </div>
                       </div>
@@ -974,8 +974,8 @@ function ChapterPlanInner() {
                     {hasRanges && headIn && (
                       <tr className="bg-paper-deep/45" style={{ height: HEAD_H }}>
                         <td colSpan={12} className="px-2 py-2">
-                          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[10px] text-ink-soft">
-                            <span className="text-[11px] font-medium text-ink">
+                          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-ink-soft">
+                            <span className="text-xs font-medium text-ink">
                               {g.volume ? volumeLabel(g.volume) : '未分卷'}
                             </span>
                             {g.volume ? (
@@ -1021,7 +1021,7 @@ function ChapterPlanInner() {
                           <td
                             draggable={!kw}
                             onDragStart={() => (dragId.current = row.id!)}
-                            className={`sticky left-0 z-10 bg-surface px-1 text-center text-[10px] text-ink-soft/85 group-hover-row ${
+                            className={`sticky left-0 z-10 bg-surface px-1 text-center text-xs text-ink-soft/85 group-hover-row ${
                               kw ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
                             }`}
                             title={kw ? '搜索时不能拖动排序' : '拖动排序'}
@@ -1107,7 +1107,7 @@ function ChapterPlanInner() {
                               onBlur={(e) => Number(e.target.value) !== row.wordTarget && save(row.id!, { wordTarget: Number(e.target.value) || 0 })}
                             />
                           </td>
-                          <td className="px-2 text-[11px] text-ink-soft">{words || '—'}</td>
+                          <td className="px-2 text-xs text-ink-soft">{words || '—'}</td>
                           <td className="px-1">
                             <button
                               onClick={() => save(row.id!, { status: row.status === 'done' ? 'draft' : 'done' })}
@@ -1121,8 +1121,8 @@ function ChapterPlanInner() {
                               title={`删除第 ${row.index} 章（进回收站，7 天内可恢复）`}
                               onConfirm={() => trashChapter(row.id!)}
                               confirmText="移至回收站"
-                              confirmClassName="inline-flex h-6 items-center whitespace-nowrap rounded-md border border-red-300 bg-red-50 px-2 text-[10px] text-red-700 hover:bg-red-100"
-                              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[11px] text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
+                              confirmClassName="inline-flex h-6 items-center whitespace-nowrap rounded-md border border-red-300 bg-red-50 px-2 text-xs text-red-700 hover:bg-red-100"
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-xs text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
                             />
                           </td>
                         </tr>
@@ -1145,7 +1145,7 @@ function ChapterPlanInner() {
           )}
 
           {kw && (
-            <div className="px-1 text-[10px] text-ink-soft/85">
+            <div className="px-1 text-xs text-ink-soft/85">
               搜索时拖拽排序先关掉 —— 顺序只在全量列表里改才安全。
             </div>
           )}

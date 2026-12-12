@@ -46,6 +46,14 @@ test('项目分组：换角度不算搁置，近期仍归在写', () => {
   assert.equal(projectGroup({ hasContent: true, lastWrite: NOW - DAY, verdict: 'pivot', now: NOW }), 'writing')
 })
 
+test('项目分组：人工标记完结归入完结组，哪怕久未动笔', () => {
+  assert.equal(projectGroup({ hasContent: true, lastWrite: NOW - 60 * DAY, finished: true, now: NOW }), 'done')
+})
+
+test('项目分组：人工标记完结归入完结组，哪怕久未动笔', () => {
+  assert.equal(projectGroup({ hasContent: true, lastWrite: NOW - 60 * DAY, finished: true, now: NOW }), 'done')
+})
+
 test('当月字数：只统计指定月份，跨月不计入', () => {
   const ops = [
     { date: '2026-12-08', words: 700 },

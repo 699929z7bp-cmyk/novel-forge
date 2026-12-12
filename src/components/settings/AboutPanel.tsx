@@ -45,7 +45,7 @@ export function AboutPanel() {
   return (
     <div className="space-y-4">
       <Section title="版本信息" desc="出问题时报版本号给开发者，比截图管用。">
-        <div className="grid gap-2 text-[11px] text-ink-soft sm:grid-cols-3">
+        <div className="grid gap-2 text-xs text-ink-soft sm:grid-cols-3">
           <div>
             版本 <span className="ml-1 font-medium text-ink">{APP_VERSION}</span>
           </div>
@@ -64,12 +64,12 @@ export function AboutPanel() {
             {state === 'checking' ? '检查中…' : '检查更新'}
           </Btn>
           {state === 'uptodate' && <Badge tone="brand">已是最新版本</Badge>}
-          {state === 'error' && <span className="text-[11px] text-red-600">检查失败，请稍后再试</span>}
+          {state === 'error' && <span className="text-xs text-red-600">检查失败，请稍后再试</span>}
         </div>
         {state === 'available' && info && (
           <div className="mt-3 space-y-2 rounded-lg border border-brand/20 bg-brand/5 px-3 py-2">
             <div className="text-xs font-medium">发现新版本 {info.version}</div>
-            {info.notes && <div className="text-[11px] leading-relaxed text-ink-soft">{info.notes}</div>}
+            {info.notes && <div className="text-xs leading-relaxed text-ink-soft">{info.notes}</div>}
             <div className="flex gap-2 pt-1">
               <Btn variant="outline" size="sm" onClick={() => void onApply()}>
                 立即更新
@@ -80,7 +80,7 @@ export function AboutPanel() {
       </Section>
 
       <Section title="更新与数据说明">
-        <ul className="space-y-1.5 text-[11px] leading-relaxed text-ink-soft">
+        <ul className="space-y-1.5 text-xs leading-relaxed text-ink-soft">
           <li>· 桌面版：优先下载相对上一版的改动部分；跨多个版本或首装时下载完整安装包。更新完成后重启一次生效，不用重新登录。</li>
           <li>· 网页版：页面刷新即拿到新前端；新 Service Worker 就绪后顶栏会提示刷新。</li>
           <li>· 书稿只存在本机浏览器数据库；换电脑靠「数据」分区导出整库 JSON，或登录账号云端同步。</li>

@@ -30,7 +30,7 @@ export function AiPage() {
         }
       />
 
-      <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-[11px] leading-relaxed text-amber-900">
+      <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-xs leading-relaxed text-amber-900">
         <div className="font-semibold">它的边界（写死在代码里，不是建议）</div>
         <p className="mt-1.5">
           ① 只出候选，输出落在候选区；② 你点「采纳」才进字段，不采纳就丢；③ 正文页不接 ——
@@ -39,7 +39,7 @@ export function AiPage() {
       </div>
 
       <Section title="现在能在哪用" desc="只有三处。共同点：AI 只出短句或改写法，判断和动笔都是你。">
-        <div className="space-y-2 text-[11px] leading-relaxed">
+        <div className="space-y-2 text-xs leading-relaxed">
           <div className="flex items-start gap-2">
             <Badge tone="brand">② 验证</Badge>
             <span className="text-ink-soft">结论页的「3 个差异化备选」，出 5 条，采纳填进空格。</span>
@@ -58,7 +58,7 @@ export function AiPage() {
         </div>
       </Section>
 
-      <div className="rounded-xl border border-line bg-surface p-4 text-[11px] leading-relaxed text-ink-soft">
+      <div className="rounded-xl border border-line bg-surface p-4 text-xs leading-relaxed text-ink-soft">
         <div className="mb-1.5 text-xs font-semibold text-ink">为什么只做这么点</div>
         <p>
           AI 在这里最容易犯的错不是写不好，而是「替你判断」。方向、卖点、转折是这本书能不能立住的原因，

@@ -57,7 +57,7 @@ function CharacterInner() {
 
       {/* 体检条：四个数 + 一句结论 + 功能位配额，一屏之内说完这一页的问题 */}
       <div className="rounded-2xl border border-line/80 bg-surface px-4 py-3 shadow-[var(--shadow-stat)]">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-soft">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-soft">
           <span>
             人物 <b className="font-semibold tabular-nums text-ink">{stats.total}</b>
           </span>
@@ -89,13 +89,13 @@ function CharacterInner() {
           )}
           {stats.issues.length > 0 && <span className="text-red-600/85">关系硬伤 {stats.issues.length} 处</span>}
         </div>
-        <p className="mt-1.5 text-[11px] leading-relaxed text-ink-soft">{verdict}</p>
+        <p className="mt-1.5 text-xs leading-relaxed text-ink-soft">{verdict}</p>
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {stats.roles.map((r) => (
             <span
               key={r.role}
               title={`配额 ${r.label}`}
-              className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] tabular-nums ${
+              className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs tabular-nums ${
                 r.ok ? 'border-line text-ink-soft' : 'border-amber-300 bg-amber-50 text-amber-800'
               }`}
             >
@@ -120,7 +120,7 @@ function CharacterInner() {
 
         {ready && characters.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            <span className="mr-0.5 text-[10px] text-ink-soft/85">点一个人</span>
+            <span className="mr-0.5 text-xs text-ink-soft/85">点一个人</span>
             {characters.map((c) => {
               const on = focusId === c.id
               const solo = c.id != null && !linkedIds.has(c.id)
@@ -130,7 +130,7 @@ function CharacterInner() {
                   type="button"
                   onClick={() => setFocusId(on ? null : (c.id ?? null))}
                   aria-pressed={on}
-                  className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10.5px] transition-[color,background-color,border-color] ${
+                  className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs transition-[color,background-color,border-color] ${
                     on
                       ? 'border-brand/40 bg-brand/10 font-medium text-brand'
                       : solo
@@ -165,7 +165,7 @@ function CharacterInner() {
         }
         actions={
           focusId != null ? (
-            <span className="text-[10.5px] text-ink-soft">
+            <span className="text-xs text-ink-soft">
               只看 <b className="font-medium text-ink">{focusName}</b> 的关系
             </span>
           ) : undefined
@@ -183,7 +183,7 @@ function CharacterInner() {
         desc="按出场章排：谁先上、想要什么、被什么挡住、关系怎么变；没记出场章的排在最后。"
       >
         {arcs.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-[11px] text-ink-soft">
+          <div className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-xs text-ink-soft">
             还没有人物。先在下面建档，这里会按出场章排成一条弧线。
           </div>
         ) : (
@@ -196,19 +196,19 @@ function CharacterInner() {
                   </Badge>
                   <span className="font-medium text-ink">{char.name || '未命名'}</span>
                   <Badge>{char.role || '未定功能位'}</Badge>
-                  {three.filled < 3 && <span className="text-[10px] text-amber-700">三件套缺 {3 - three.filled}</span>}
+                  {three.filled < 3 && <span className="text-xs text-amber-700">三件套缺 {3 - three.filled}</span>}
                 </div>
-                <div className="grid gap-2 text-[11px] sm:grid-cols-3">
+                <div className="grid gap-2 text-xs sm:grid-cols-3">
                   <div>
-                    <div className="text-[10px] text-ink-soft">目标</div>
+                    <div className="text-xs text-ink-soft">目标</div>
                     <div className="text-ink-soft">{char.want || '—'}</div>
                   </div>
                   <div>
-                    <div className="text-[10px] text-ink-soft">障碍</div>
+                    <div className="text-xs text-ink-soft">障碍</div>
                     <div className="text-ink-soft">{char.obstacle || '—'}</div>
                   </div>
                   <div>
-                    <div className="text-[10px] text-ink-soft">弧线走向</div>
+                    <div className="text-xs text-ink-soft">弧线走向</div>
                     <div className="text-ink-soft">{char.relationCurve || '—'}</div>
                   </div>
                 </div>
@@ -265,7 +265,7 @@ function CharacterInner() {
             <span className="inline-flex items-center gap-1.5">
               <Badge>{d.role || '未定功能位'}</Badge>
               {!(d.want ?? '').trim() || !(d.obstacle ?? '').trim() || !(d.relationCurve ?? '').trim() ? (
-                <span className="text-[10px] text-amber-700">三件套没齐</span>
+                <span className="text-xs text-amber-700">三件套没齐</span>
               ) : null}
             </span>
           )}

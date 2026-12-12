@@ -20,6 +20,10 @@ export interface CrossBook {
   dirDone: number
   dirTotal: number
   overdueForeshadows: number
+  /** 是否已写过正文；方向没填完只对写过正文的书报红灯 */
+  hasText: boolean
+  /** 人工标记完结：完结书不进今日红灯 */
+  finished?: boolean
 }
 
 export interface CrossTodo {
@@ -37,6 +41,7 @@ export function crossTodos(books: CrossBook[], now?: number): CrossTodo[] {
   const out: CrossTodo[] = []
 
   for (const b of books) {
+    if (b.finished) continue // 完结书已经写完，不再进今日红灯催更
     const st = todayStatus({
       dailyWords: b.dailyWords,
       todayWords: b.todayWords,
@@ -75,7 +80,8 @@ export function crossTodos(books: CrossBook[], now?: number): CrossTodo[] {
       })
     }
 
-    if (b.dirDone < b.dirTotal) {
+    // 方向没填完对还在立项的筹备/新书是正常状态，不进红灯；只对写过正文的书报
+    if (b.hasText && b.dirDone < b.dirTotal) {
       out.push({
         projectId: b.projectId,
         title: b.title,

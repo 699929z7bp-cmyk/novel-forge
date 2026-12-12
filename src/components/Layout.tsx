@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { projectsByRecent } from '../db/queries'
@@ -11,6 +11,7 @@ import { requestSave } from '../lib/save'
 import { toast } from '../lib/toast'
 import { GROUP_EXTRAS, SHORTCUTS, STAGES } from '../lib/stages'
 import { getStageStatuses } from '../lib/stageStatus'
+import { cloudStatus, type CloudStatus, type CloudTone } from '../lib/syncStatus'
 import { directionProgress } from '../lib/direction'
 import { useAuth } from '../lib/useAuth'
 import { exportBackup } from '../lib/backup'
@@ -41,6 +42,7 @@ const TABS = [
 
 /** 「已存到云端 · 12 秒前」这类人话，别让人盯着一个图标猜 */
 function syncLabel(s: AutoSyncState): { text: string; tone: string } {
+  if (__SINGLE_FILE__) return { text: '离线版：改动只存在这台电脑', tone: 'bg-line' }
   if (s.phase === 'off') return { text: '未登录，登录后写下的每一笔都存到账号里', tone: 'bg-line' }
   if (s.phase === 'syncing') return { text: '正在存到云端…', tone: 'bg-brand animate-pulse' }
   if (s.phase === 'offline') return { text: '暂时离线，改动先攒着，联网后自动补上', tone: 'bg-amber-500' }
@@ -102,7 +104,7 @@ function SidebarContent({
         </span>
         <span className="min-w-0">
           <span className="block truncate text-[13px] font-semibold leading-tight tracking-tight">墨稿</span>
-          <span className="mt-0.5 block truncate text-[10px] leading-none text-ink-soft/85">创作管理系统</span>
+          <span className="mt-0.5 block truncate text-xs leading-none text-ink-soft/85">创作管理系统</span>
         </span>
       </div>
 
@@ -113,13 +115,16 @@ function SidebarContent({
           className="mx-2.5 mb-2.5 block rounded-xl border border-line/70 bg-surface/55 px-3 py-2.5 transition-colors duration-150 hover:border-line hover:bg-surface"
         >
           <div className="truncate text-[13px] font-medium leading-snug text-ink">{projectTitle}</div>
-          {projectMeta && <div className="mt-0.5 truncate text-[10px] text-ink-soft/85">{projectMeta}</div>}
+          {projectMeta && <div className="mt-0.5 truncate text-xs text-ink-soft/85">{projectMeta}</div>}
           <div className="mt-2 h-1 overflow-hidden rounded-full bg-line">
-            <div className="bar-grow h-full min-w-[2px] rounded-full bg-brand" style={{ width: `${Math.max(pct, 0.6)}%` }} />
+            <div
+              className={`bar-grow h-full rounded-full bg-brand ${targetWords > 0 ? 'min-w-[2px]' : ''}`}
+              style={{ width: `${targetWords > 0 ? Math.max(pct, 0.6) : 0}%` }}
+            />
           </div>
-          <div className="mt-1 flex items-center justify-between text-[10px] text-ink-soft/85">
+          <div className="mt-1 flex items-center justify-between text-xs text-ink-soft/85">
             <span>{words.toLocaleString()} 字</span>
-            <span>{pct < 0.1 && words > 0 ? '刚起头' : `${pct.toFixed(1)}%`}</span>
+            <span>{targetWords > 0 ? (pct < 0.1 && words > 0 ? '刚起头' : `${pct.toFixed(1)}%`) : '未设目标'}</span>
           </div>
         </NavLink>
       )}
@@ -134,7 +139,7 @@ function SidebarContent({
             <NavIcon to="/projects" className="w-3.5 h-3.5 shrink-0 text-ink-soft/85" />
             <span>项目库</span>
           </span>
-          <span className="text-[10px] text-ink-soft/85">{projectsCount}</span>
+          <span className="text-xs text-ink-soft/85">{projectsCount}</span>
         </NavLink>
         <button
           type="button"
@@ -167,7 +172,7 @@ function SidebarContent({
       <nav className="flex-1 overflow-y-auto px-2 py-1 thin-scroll">
         {GROUPS.map((g) => (
           <div key={g.label} className="mb-1.5">
-            <div className="flex items-center gap-2 px-3 pb-1 pt-2.5 text-[10px] tracking-[0.14em] text-ink-soft/85">
+            <div className="flex items-center gap-2 px-3 pb-1 pt-2.5 text-xs tracking-[0.14em] text-ink-soft/85">
               <span>{g.label}</span>
               <span className="h-px flex-1 bg-line/70" />
             </div>
@@ -200,15 +205,15 @@ function SidebarContent({
             <NavIcon to="/settings" className="w-3.5 h-3.5 shrink-0 text-ink-soft/85" />
             <span>设置</span>
           </span>
-          <span className={`text-[10px] ${signed ? 'text-brand' : 'text-ink-soft/85'}`}>
-            {signed ? who || '已登录' : '未登录'}
+          <span className={`text-xs ${signed ? 'text-brand' : 'text-ink-soft/85'}`}>
+            {__SINGLE_FILE__ ? '离线版' : signed ? who || '已登录' : '未登录'}
           </span>
         </NavLink>
       </div>
 
       {backup && (
         <div className="mx-2 mb-2 rounded-lg border border-brand/35 bg-brand/[0.06] px-2.5 py-2">
-          <div className="text-[10px] leading-relaxed text-ink">
+          <div className="text-xs leading-relaxed text-ink">
             {backup.days === null ? '这本书还没整库导出过' : `上次整库导出在 ${backup.days} 天前`}
             <span className="text-ink-soft/85"> · 数据只在本机</span>
           </div>
@@ -217,14 +222,14 @@ function SidebarContent({
               type="button"
               onClick={backup.go}
               disabled={backup.busy}
-              className="rounded border border-brand/45 px-1.5 py-0.5 text-[10px] leading-none text-brand transition-colors hover:bg-brand/10 disabled:opacity-60"
+              className="rounded border border-brand/45 px-1.5 py-0.5 text-xs leading-none text-brand transition-colors hover:bg-brand/10 disabled:opacity-60"
             >
               {backup.busy ? '导出中…' : '导出一份'}
             </button>
             <button
               type="button"
               onClick={backup.later}
-              className="rounded px-1 py-0.5 text-[10px] leading-none text-ink-soft/85 hover:text-ink"
+              className="rounded px-1 py-0.5 text-xs leading-none text-ink-soft/85 hover:text-ink"
             >
               七天后再说
             </button>
@@ -233,34 +238,44 @@ function SidebarContent({
       )}
 
       <div className="space-y-2 border-t border-line p-3">
-        <div className="flex items-start gap-1.5 text-[10px] leading-relaxed text-ink-soft/85">
+        <div className="flex items-start gap-1.5 text-xs leading-relaxed text-ink-soft/85">
           <span className={`mt-[3px] h-1.5 w-1.5 shrink-0 rounded-full ${syncTone}`} />
           <span>{syncText}</span>
         </div>
         <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0 truncate text-[10px] leading-none text-ink-soft/85" title={`构建时间 ${__BUILD_TIME__}`}>
+          <div className="min-w-0 truncate text-xs leading-none text-ink-soft/85" title={`构建时间 ${__BUILD_TIME__}`}>
             v0.1 · {__BUILD_ID__}
           </div>
           <button
             type="button"
             onClick={() => window.dispatchEvent(new Event('nf:help'))}
             title="键盘快捷键（按 ? 也能打开）"
-            className="tap shrink-0 rounded border border-line px-1.5 py-0.5 text-[10px] leading-none text-ink-soft/85 transition-[color,background-color,border-color] hover-row"
+            className="tap shrink-0 rounded border border-line px-1.5 py-0.5 text-xs leading-none text-ink-soft/85 transition-[color,background-color,border-color] hover-row"
           >
             ?
           </button>
         </div>
-        <button
-          type="button"
-          onClick={() => syncNow()}
-          className="w-full rounded border border-line px-2 py-1.5 text-[10px] leading-none text-ink-soft/85 transition-[color,background-color,border-color] hover-row"
-          title="不必等自动同步，立刻跟云端对一次"
-        >
-          立即对齐云端
-        </button>
+{!__SINGLE_FILE__ && (
+          <button
+            type="button"
+            onClick={() => syncNow()}
+            className="w-full rounded border border-line px-2 py-1.5 text-xs leading-none text-ink-soft/85 transition-[color,background-color,border-color] hover-row"
+            title="不必等自动同步，立刻跟云端对一次"
+          >
+            立即对齐云端
+          </button>
+        )}
       </div>
     </div>
   )
+}
+
+/** 顶栏状态只借颜色分轻重，不靠红黄绿三盏灯吓人：琥珀点 = 有一批字还压在本机 */
+const CLOUD_TONE: Record<CloudTone, { text: string; dot: string }> = {
+  ok: { text: 'text-brand', dot: 'bg-brand' },
+  warn: { text: 'text-ink', dot: 'bg-amber-500' },
+  muted: { text: 'text-ink-soft/85', dot: 'bg-line' },
+  busy: { text: 'text-brand', dot: 'bg-brand animate-pulse' },
 }
 
 export function Layout() {
@@ -284,7 +299,8 @@ export function Layout() {
         const cur = await db.projects.get(id).catch(() => undefined)
         if (cur || !alive) return
       }
-      const first = await db.projects.orderBy('updatedAt').reverse().first().catch(() => undefined)
+      // 选最近写作的那本，不用 updatedAt：否则改个标签就可能把当前书换掉
+      const first = (await projectsByRecent().catch(() => []))[0]
       if (alive && first?.id != null) setCurrentProject(first.id)
     }
     void pick()
@@ -345,6 +361,22 @@ export function Layout() {
     }
   }, [])
   const sync = useSyncState()
+  /* 全库待推条数：不区分项目 —— 顶栏回答的是「这台机器还有多少字没上去」 */
+  const pendingWrites = useLiveQuery(() => db.outbox.count(), [])
+  // 单文件离线版：没有云端也没有账号，顶栏不摆「本机 / 待推」，直接说清楚数据在哪
+  const cloud: CloudStatus = __SINGLE_FILE__
+    ? {
+        text: '离线版',
+        short: '离线',
+        title: '单文件离线版：所有内容只存在这台电脑的浏览器里，不上云、不用登录；换电脑请用设置页的整库导出',
+        tone: 'muted',
+      }
+    : cloudStatus({
+        phase: sync.phase,
+        error: sync.error,
+        pending: pendingWrites ?? null,
+        online: typeof navigator === 'undefined' ? undefined : navigator.onLine,
+      })
 
   const projects = useLiveQuery(() => projectsByRecent(), [])
   const current = projects?.find((p) => p.id === currentProjectId)
@@ -561,21 +593,21 @@ export function Layout() {
               ☰
             </button>
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="hidden max-w-[170px] truncate text-[11px] text-ink-soft/85 sm:inline">
+              <span className="hidden max-w-[170px] truncate text-xs text-ink-soft/85 sm:inline">
                 {current?.title ?? '未选择项目'}
               </span>
-              <span className="hidden text-[11px] text-ink-soft/85 sm:inline" aria-hidden>
+              <span className="hidden text-xs text-ink-soft/85 sm:inline" aria-hidden>
                 /
               </span>
               <span className="truncate text-[13.5px] font-semibold tracking-tight">{pageLabel}</span>
             </div>
             {current && (
-              <span className="hidden shrink-0 text-[11px] text-ink-soft/85 sm:inline">
-                {current.genreGroup} · {current.subGenres.join(' / ')} · {current.channel}
+              <span className="hidden max-w-[230px] shrink-0 truncate text-xs text-ink-soft/85 min-[1180px]:inline">
+                {current.genreGroup} · {(current.subGenres ?? []).join(' / ')} · {current.channel}
               </span>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-2 text-[11px] text-ink-soft/85">
+          <div className="flex shrink-0 items-center gap-2 text-xs text-ink-soft/85">
             <button
               onClick={openPalette}
               className="tap inline-flex h-7 items-center justify-center gap-1 rounded-md px-1.5 leading-none text-ink-soft/85 transition-[color,background-color] hover-solid hover:text-ink active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
@@ -600,7 +632,23 @@ export function Layout() {
                 <Kbd>K</Kbd>
               </span>
             </button>
-            {current && <span className="hidden sm:inline">目标 {current.targetWords.toLocaleString()} 字</span>}
+            <Link
+              to={__SINGLE_FILE__ ? '/settings' : '/sync'}
+              data-testid="cloud-status"
+              data-tone={cloud.tone}
+              title={cloud.title}
+              aria-label={`云端状态：${cloud.text}。${cloud.title}`}
+              className={`tap inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-1.5 leading-none transition-[color,background-color] hover-solid active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 ${CLOUD_TONE[cloud.tone].text}`}
+            >
+              <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${CLOUD_TONE[cloud.tone].dot}`} aria-hidden />
+              <span className="hidden sm:inline">{cloud.text}</span>
+              <span className="sm:hidden">{cloud.short}</span>
+            </Link>
+            {current && (
+              <span className="hidden min-[960px]:inline">
+                {current.targetWords ? `目标 ${current.targetWords.toLocaleString()} 字` : '目标未设'}
+              </span>
+            )}
 
             <ThemeMenu />
             {/* 协作位：当前单人，协作者列表预留为空；接入邀请 / 在线 / 冲突后由 CollabSlot 出头像 */}
@@ -625,13 +673,13 @@ export function Layout() {
         {/* 新版本提示贴在顶栏下沿、占一行高度。原来是 fixed 在右上角的浮层，
             正好压在封面右上角的统计上，每次部署完还必出现一次。 */}
         {updateReady && (
-          <div className="flex shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] leading-none text-amber-900 sm:px-5">
+          <div className="flex shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-xs leading-none text-amber-900 sm:px-5">
             <span className="min-w-0 flex-1 truncate">
               有新版本了 —— 这一页还是旧的，刷新后才用上新的。
             </span>
             <button
               onClick={() => window.location.reload()}
-              className="shrink-0 rounded-md border border-amber-300 bg-surface px-2 py-1 text-[10px] font-medium text-amber-900 transition-[background-color,border-color,color] hover:bg-amber-100"
+              className="shrink-0 rounded-md border border-amber-300 bg-surface px-2 py-1 text-xs font-medium text-amber-900 transition-[background-color,border-color,color] hover:bg-amber-100"
             >
               刷新
             </button>
@@ -670,7 +718,7 @@ export function Layout() {
             {({ isActive }) => (
               <>
                 <NavIcon to={tab.to} className={`w-4 h-4 ${isActive ? '' : 'opacity-70'}`} />
-                <span className="text-[10px] leading-none">{tab.label}</span>
+                <span className="text-xs leading-none">{tab.label}</span>
               </>
             )}
           </NavLink>
@@ -681,7 +729,7 @@ export function Layout() {
           aria-label="打开全部功能"
         >
           <span className="text-[13px] leading-none opacity-70">☰</span>
-          <span className="text-[10px] leading-none">更多</span>
+          <span className="text-xs leading-none">更多</span>
         </button>
       </nav>
 

@@ -12,7 +12,7 @@ const goChapter = (index: number, hit?: string) =>
 
 /** 空列表时的一句话，各块不同，别让三块都显示「暂无数据」 */
 function Empty({ children }: { children: string }) {
-  return <p className="rounded-lg border border-dashed border-line px-2.5 py-3 text-[11px] leading-relaxed text-ink-soft/85">{children}</p>
+  return <p className="rounded-lg border border-dashed border-line px-2.5 py-3 text-xs leading-relaxed text-ink-soft/85">{children}</p>
 }
 
 /**
@@ -41,8 +41,8 @@ export function StyleReport({ chapters }: { chapters: ChapterRow[] }) {
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="space-y-2 rounded-lg border border-line bg-paper/50 p-3">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-[11px] font-medium">重复句</span>
-            <span className="text-[10px] tabular-nums text-ink-soft">{data.reps.length} 处</span>
+            <span className="text-xs font-medium">重复句</span>
+            <span className="text-xs tabular-nums text-ink-soft">{data.reps.length} 处</span>
           </div>
           {data.reps.length ? (
             <ol className="space-y-1.5">
@@ -50,12 +50,12 @@ export function StyleReport({ chapters }: { chapters: ChapterRow[] }) {
                 <li key={r.text} className="leading-relaxed">
                   <Link
                     to={goChapter(r.chapterIndex, r.text.slice(0, 20))}
-                    className="block text-[11px] text-ink hover:text-brand"
+                    className="block text-xs text-ink hover:text-brand"
                     title={`出现在第 ${r.chapters.join('、')} 章`}
                   >
                     「{clip(r.text)}」
                   </Link>
-                  <div className="text-[10px] text-ink-soft/85">
+                  <div className="text-xs text-ink-soft/85">
                     ×{r.count} · 第 {r.chapters.join('、')} 章
                   </div>
                 </li>
@@ -68,8 +68,8 @@ export function StyleReport({ chapters }: { chapters: ChapterRow[] }) {
 
         <div className="space-y-2 rounded-lg border border-line bg-paper/50 p-3">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-[11px] font-medium">偏密的词</span>
-            <span className="text-[10px] tabular-nums text-ink-soft">每千字</span>
+            <span className="text-xs font-medium">偏密的词</span>
+            <span className="text-xs tabular-nums text-ink-soft">每千字</span>
           </div>
           {data.pets.length ? (
             <ul className="flex flex-wrap gap-1.5">
@@ -78,10 +78,10 @@ export function StyleReport({ chapters }: { chapters: ChapterRow[] }) {
                   <Link
                     to={goChapter(p.chapterIndex, p.word)}
                     title={`第 ${p.chapterIndex} 章起反复出现，共 ${p.count} 次`}
-                    className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-1.5 py-0.5 text-[11px] text-ink transition-[color,background-color,border-color] hover:border-brand/40 hover:text-brand"
+                    className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-1.5 py-0.5 text-xs text-ink transition-[color,background-color,border-color] hover:border-brand/40 hover:text-brand"
                   >
                     {p.word}
-                    <span className="tabular-nums text-[10px] text-ink-soft">{p.per1000}</span>
+                    <span className="tabular-nums text-xs text-ink-soft">{p.per1000}</span>
                   </Link>
                 </li>
               ))}
@@ -89,15 +89,15 @@ export function StyleReport({ chapters }: { chapters: ChapterRow[] }) {
           ) : (
             <Empty>同一串全本至少 3 次、且每千字两次以上才会列。</Empty>
           )}
-          <p className="text-[10px] leading-relaxed text-ink-soft/85">
+          <p className="text-xs leading-relaxed text-ink-soft/85">
             数字是每千字出现次数。人名、地名反复出现通常正常，看的是有没有该换的说法。
           </p>
         </div>
 
         <div className="space-y-2 rounded-lg border border-line bg-paper/50 p-3">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-[11px] font-medium">雷同段首</span>
-            <span className="text-[10px] tabular-nums text-ink-soft">{data.opens.length} 串</span>
+            <span className="text-xs font-medium">雷同段首</span>
+            <span className="text-xs tabular-nums text-ink-soft">{data.opens.length} 串</span>
           </div>
           {data.opens.length ? (
             <ol className="space-y-1.5">
@@ -105,7 +105,7 @@ export function StyleReport({ chapters }: { chapters: ChapterRow[] }) {
                 <li key={`${o.chapterIndex}-${o.opener}-${o.length}`}>
                   <Link
                     to={goChapter(o.chapterIndex, o.opener)}
-                    className="block text-[11px] leading-relaxed text-ink hover:text-brand"
+                    className="block text-xs leading-relaxed text-ink hover:text-brand"
                   >
                     第 {o.chapterIndex} 章 · 连着 {o.length} 段都以「{o.opener}」开头
                   </Link>
@@ -115,7 +115,7 @@ export function StyleReport({ chapters }: { chapters: ChapterRow[] }) {
           ) : (
             <Empty>没有连着三段用同两个字开头。</Empty>
           )}
-          <p className="text-[10px] leading-relaxed text-ink-soft/85">只按段落前两字算，单句成段的不参与。</p>
+          <p className="text-xs leading-relaxed text-ink-soft/85">只按段落前两字算，单句成段的不参与。</p>
         </div>
       </div>
     </Section>

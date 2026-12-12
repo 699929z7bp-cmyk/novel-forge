@@ -27,4 +27,9 @@ export const GROUP_EXTRAS: Record<string, { n: string; label: string }> = {
   '/timeline': { n: '◷', label: '年表' },
   '/materials': { n: '🏷', label: '素材库' },
   '/ai': { n: 'AI', label: 'AI 辅助' },
+  '/universe': { n: '◎', label: '宇宙' },
+  '/contracts': { n: '¥', label: '合同台账' },
+  '/team': { n: '◍', label: '协作权限' },
+  '/license': { n: '◈', label: '套餐席位' },
+  '/compliance': { n: '⚠', label: '合规自查' },
 }

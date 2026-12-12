@@ -25,8 +25,15 @@ export interface Project {
   topicLine?: string
   /** 核心卖点（谁 + 困境 + 手段 + 回报） */
   pitch: string
+  /**
+   * 卖点三条验收线的勾选：存稳定 key，不存文案。
+   * 以前放 localStorage，换设备就丢；跟着项目行走，同步时一起过去。
+   */
+  pitchChecks?: string[]
   /** 频道，决定指标与节奏 */
   channel: string
+  /** 挂到哪个「宇宙 / 系列」下；null = 独立单本 */
+  universeId?: ID | null
   /** 篇幅与更新（3.2 / 3.3） */
   targetWords: number
   chapterWords: number
@@ -49,6 +56,14 @@ export interface Project {
     charGap: number
     wordDeviation: number
   }>
+  /** 软删标记：非空即进回收站，列表统一过滤；只有彻底删除才级联清空 */
+  deletedAt?: number | null
+  /** 人工标记完结：归入「完结」组，不再因久未动笔被打成搁置 */
+  finished?: boolean
+  /** 置顶：在所属分组内排到最前，常用书随手钉住 */
+  pinned?: boolean
+  /** 封面图：压缩后的 dataURL；缺省回退首字色块 */
+  cover?: string
   createdAt: number
   updatedAt: number
 }
@@ -476,4 +491,55 @@ export interface LocalBackupRow {
   /** 整库备份包（与导出 JSON 同构） */
   payload: unknown
   bytes: number
+}
+
+/* -------------- 工作室台账（v16，本机表，暂不入云端同步） ---------------- */
+
+/** 系列 / 宇宙：多本书共享世界观。挂载关系记在 Project.universeId 上，这里只存宇宙本身 */
+export interface UniverseRow {
+  id?: ID
+  name: string
+  /** 共享设定：世界观、力量体系、时间线口径、人物关系，一段话就够 */
+  note: string
+  createdAt: number
+  updatedAt: number
+}
+
+export type MemberRole = '作者' | '编辑' | '运营' | '只读'
+
+/** 协作者与权限：本机台账，真实共享仍靠云端项目授权 */
+export interface MemberRow {
+  id?: ID
+  projectId: ID
+  name: string
+  /** 联系方式只做备注，不参与登录 */
+  contact: string
+  role: MemberRole
+  /** 是否已把这个角色当成本机身份（同一时间只有一个） */
+  active?: boolean
+  createdAt: number
+  updatedAt: number
+}
+
+export type ContractMode = '保底' | '买断' | '分成' | '保底+分成'
+
+/** 合同 / 稿费 / 版权：一本书一条，重新签约再开一条 */
+export interface ContractRow {
+  id?: ID
+  projectId: ID
+  /** 平台 / 甲方 */
+  platform: string
+  mode: ContractMode
+  /** 保底或买断金额（元）；分成合同填 0 */
+  guarantee: number
+  /** 千字稿费（元/千字）；没有就填 0 */
+  perThousand: number
+  /** 分成比例，按百分数存：55 = 55% */
+  sharePercent: number
+  signedAt: string
+  /** 版权 / 授权到期日；空 = 未定期 */
+  copyrightUntil: string
+  note: string
+  createdAt: number
+  updatedAt: number
 }

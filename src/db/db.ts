@@ -30,6 +30,9 @@ import type {
   TimelineRow,
   TrashRow,
   VolumeRow,
+  UniverseRow,
+  MemberRow,
+  ContractRow,
   WorldDimRow,
 } from './types'
 
@@ -63,6 +66,10 @@ export class NovelDB extends Dexie {
   annotations!: Table<AnnotationRow, number>
   outbox!: Table<OutboxRow, number>
   syncMeta!: Table<SyncMetaRow, number>
+  /** v16：工作室台账（本机表，不同步） */
+  universes!: Table<UniverseRow, number>
+  members!: Table<MemberRow, number>
+  contracts!: Table<ContractRow, number>
 
   constructor() {
     super('novel-forge')
@@ -396,6 +403,44 @@ export class NovelDB extends Dexie {
       outbox: '++id, projectId, &[tbl+gid], at',
       syncMeta: 'projectId',
     })
+    /* v16：工作室台账三张表（宇宙 / 协作者 / 合同）。
+       它们先只存本机：挂载关系走 projects.universeId，不参与云端同步，
+       也不进 outbox —— 没有服务端表结构就不同步，免得推上去被 merge 丢掉。 */
+    this.version(16).stores({
+      projects: '++id, &gid, title, updatedAt, universeId',
+      worldDims: '++id, &gid, projectId, order',
+      goldenFingers: '++id, &gid, projectId',
+      characters: '++id, &gid, projectId, role',
+      factions: '++id, &gid, projectId, type',
+      powerSystems: 'projectId, &gid',
+      terms: '++id, &gid, projectId, name',
+      volumes: '++id, &gid, projectId, index',
+      chapters: '++id, &gid, projectId, index',
+      foreshadows: '++id, &gid, projectId, planChapter',
+      constraints: '++id, &gid, projectId',
+      numericFacts: '++id, &gid, projectId',
+      dismissed: '++id, &gid, &[projectId+key]',
+      benchmarks: '++id, &gid, projectId, firstOrder',
+      signals: '++id, &gid, projectId, sampleDate',
+      readers: 'projectId, &gid',
+      retention: '++id, &gid, projectId, chapterNo',
+      opsDaily: '++id, &gid, &[projectId+date]',
+      direction: 'projectId, &gid',
+      trash: '++id, &gid, projectId, deletedAt',
+      relations: '++id, &gid, projectId, fromId, toId',
+      timeline: '++id, &gid, projectId, order',
+      snapshots: '++id, &gid, projectId, chapterId, at',
+      materials: '++id, &gid, projectId, order',
+      localBackups: '++id, createdAt, day',
+      publishPlans: '++id, &gid, projectId, chapterNo, date',
+      annotations: '++id, &gid, projectId, chapterNo',
+      outbox: '++id, projectId, &[tbl+gid], at',
+      syncMeta: 'projectId',
+      universes: '++id, name',
+      members: '++id, projectId, role',
+      contracts: '++id, projectId',
+    })
+
     /* 新建行自动打 gid：24 张表的写入口太多，逐个改调用点既啰嗦又容易漏，
        统一在 Dexie 的 creating 钩子上兜住。已有 gid 的不动。 */
     for (const name of GID_TABLES) {

@@ -120,8 +120,8 @@ function ChoiceRow({
     <div>
       <div className="mb-1.5 flex items-baseline gap-2">
         <span className="text-xs font-medium">{label}</span>
-        {hint && <span className="text-[10px] text-ink-soft/85">{hint}</span>}
-        <span className={`ml-auto text-[10px] ${value ? 'text-brand' : 'text-ink-soft/85'}`}>{value ? '已定' : '未定'}</span>
+        {hint && <span className="text-xs text-ink-soft/85">{hint}</span>}
+        <span className={`ml-auto text-xs ${value ? 'text-brand' : 'text-ink-soft/85'}`}>{value ? '已定' : '未定'}</span>
       </div>
       <div className="flex flex-wrap gap-1.5">
         {options.map((o) => {
@@ -133,20 +133,20 @@ function ChoiceRow({
               key={v}
               onClick={() => onChange(on ? '' : v)}
               title={desc}
-              className={`rounded-lg border px-2.5 py-1.5 text-left text-[11px] transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
+              className={`rounded-lg border px-2.5 py-1.5 text-left text-xs transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
                 on
                   ? 'border-brand bg-brand/8 text-brand ring-1 ring-brand/20'
                   : 'border-line bg-surface text-ink-soft hover:border-ink-soft/40 hover:text-ink'
               }`}
             >
               <span className={on ? 'font-medium' : ''}>{v}</span>
-              {desc && <span className="mt-0.5 block text-[10px] leading-snug text-ink-soft/85">{desc}</span>}
+              {desc && <span className="mt-0.5 block text-xs leading-snug text-ink-soft/85">{desc}</span>}
             </button>
           )
         })}
       </div>
       {means && value && means[value] && (
-        <p className="mt-2 border-l-2 border-brand/30 pl-2 text-[10.5px] leading-relaxed text-ink-soft">
+        <p className="mt-2 border-l-2 border-brand/30 pl-2 text-xs leading-relaxed text-ink-soft">
           选了它意味着：{means[value]}
         </p>
       )}
@@ -293,7 +293,7 @@ function DirectionInner() {
             <div className="h-1.5 w-20 overflow-hidden rounded-full bg-line">
               <div className="h-full rounded-full bg-brand transition-[width] duration-300" style={{ width: `${(progress.done / progress.total) * 100}%` }} />
             </div>
-            <span className="text-[11px] text-ink-soft">
+            <span className="text-xs text-ink-soft">
               {progress.done}/{progress.total}
             </span>
           </div>
@@ -302,20 +302,57 @@ function DirectionInner() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0 space-y-4">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-line/80 bg-surface px-3.5 py-2.5 text-[11px] shadow-[var(--shadow-card)]">
-            <span className="text-[10px] font-medium text-ink-soft/85">当前方向</span>
+          {project && (project.verdict || (project.alternatives ?? []).some((x) => x && x.trim())) && (
+            <div className="rounded-xl border border-line/80 bg-surface px-3.5 py-3 text-xs leading-relaxed shadow-[var(--shadow-card)]">
+              <div className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-ink">
+                ② 验证留下的结论
+                <Badge
+                  tone={
+                    project.verdict === 'doing'
+                      ? 'brand'
+                      : project.verdict === 'not'
+                        ? 'danger'
+                        : project.verdict === 'pivot'
+                          ? 'warn'
+                          : 'muted'
+                  }
+                >
+                  {project.verdict === 'doing'
+                    ? '决定做'
+                    : project.verdict === 'not'
+                      ? '判定不做'
+                      : project.verdict === 'pivot'
+                        ? '换角度'
+                        : '未签'}
+                </Badge>
+              </div>
+              {(project.verdictNote ?? '').trim() && <p className="text-ink-soft">理由：{project.verdictNote}</p>}
+              {(project.alternatives ?? []).filter((x) => x && x.trim()).length > 0 && (
+                <div className="mt-1.5 space-y-1">
+                  <div className="text-ink-soft/85">可选用的差异化备选（验证页留下，定方向时可挑一条落地）：</div>
+                  {(project.alternatives ?? [])
+                    .filter((x) => x && x.trim())
+                    .map((a, i) => (
+                      <div key={i} className="text-ink-soft">· {a}</div>
+                    ))}
+                </div>
+              )}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-line/80 bg-surface px-3.5 py-2.5 text-xs shadow-[var(--shadow-card)]">
+            <span className="text-xs font-medium text-ink-soft/85">当前方向</span>
             {summary.map((s) => (
               <button
                 key={s.key}
                 onClick={() => jumpTo(s.id)}
                 className={s.value ? 'text-ink hover:text-brand' : 'text-ink-soft/85 underline decoration-dotted underline-offset-2 hover:text-ink'}
               >
-                <span className="text-[10px] text-ink-soft/85">{s.key}</span> {s.value || '未定'}
+                <span className="text-xs text-ink-soft/85">{s.key}</span> {s.value || '未定'}
               </button>
             ))}
             <button
               onClick={copyDirection}
-              className="ml-auto rounded-lg border border-line px-2 py-1 text-[10px] text-ink-soft transition hover:border-ink-soft/40 hover:text-ink"
+              className="ml-auto rounded-lg border border-line px-2 py-1 text-xs text-ink-soft transition hover:border-ink-soft/40 hover:text-ink"
             >
               {copied || '复制方向卡'}
             </button>
@@ -328,7 +365,7 @@ function DirectionInner() {
               rows={6}
               autoFocus
               onFocus={(e) => e.currentTarget.select()}
-              className="w-full rounded-xl border border-line bg-paper/60 p-2.5 font-mono text-[10px] leading-relaxed text-ink-soft"
+              className="w-full rounded-xl border border-line bg-paper/60 p-2.5 font-mono text-xs leading-relaxed text-ink-soft"
             />
           )}
 
@@ -336,7 +373,7 @@ function DirectionInner() {
             title="一致性检查"
             desc="机器能查的部分：方向和已经写下的东西对不上，或者几个选择之间互相打架。"
             actions={
-              <span className="text-[10px] text-ink-soft">
+              <span className="text-xs text-ink-soft">
                 {reds.length} 红 · {yellows.length} 黄
               </span>
             }
@@ -352,7 +389,7 @@ function DirectionInner() {
                 {issues.map((i) => (
                   <div
                     key={i.key}
-                    className={`rounded-lg border px-3 py-2 text-[11px] leading-relaxed ${
+                    className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${
                       i.level === 'red' ? 'border-red-200 bg-red-50 text-red-900' : 'border-amber-200 bg-amber-50 text-amber-900'
                     }`}
                   >
@@ -505,8 +542,8 @@ function DirectionInner() {
 
               <div className="mt-4 rounded-lg border border-line bg-paper/60 p-4">
                 <div className="flex items-baseline justify-between gap-2">
-                  <div className="text-[10px] text-ink-soft">一句话定位{dir.oneLine.trim() ? '（手写）' : '（自动拼接）'}</div>
-                  <div className={`text-[10px] ${oneLine && lineLen >= 12 && lineLen <= 70 ? 'text-brand' : 'text-ink-soft/85'}`}>
+                  <div className="text-xs text-ink-soft">一句话定位{dir.oneLine.trim() ? '（手写）' : '（自动拼接）'}</div>
+                  <div className={`text-xs ${oneLine && lineLen >= 12 && lineLen <= 70 ? 'text-brand' : 'text-ink-soft/85'}`}>
                     {oneLine ? `${lineLen} 字 · ` : ''}
                     {lineHint}
                   </div>
@@ -541,7 +578,7 @@ function DirectionInner() {
               <div className="space-y-2">
                 {[0, 1, 2].map((i) => (
                   <div key={i} className="flex items-center gap-2">
-                    <span className="w-5 shrink-0 text-center text-[11px] text-ink-soft/85">{i + 1}</span>
+                    <span className="w-5 shrink-0 text-center text-xs text-ink-soft/85">{i + 1}</span>
                     <Input
                       value={dir.discipline[i] ?? ''}
                       placeholder={
@@ -562,7 +599,7 @@ function DirectionInner() {
               </div>
 
               <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                <span className="text-[10px] text-ink-soft/85">常用：</span>
+                <span className="text-xs text-ink-soft/85">常用：</span>
                 {DISCIPLINE_TEMPLATES.map((t) => {
                   const used = dir.discipline.includes(t)
                   const full = ruleCount >= dir.discipline.length && !used
@@ -572,7 +609,7 @@ function DirectionInner() {
                       onClick={() => fillRule(t)}
                       disabled={used || full}
                       title={used ? '已经写了这一条' : full ? '三条都填满了，先删一条再加' : '点一下填进第一个空位'}
-                      className={`rounded-md border px-2 py-1 text-[10px] transition ${
+                      className={`rounded-md border px-2 py-1 text-xs transition ${
                         used
                           ? 'border-brand/30 bg-brand/8 text-brand/70'
                           : full
@@ -594,7 +631,7 @@ function DirectionInner() {
             </Section>
           </div>
 
-          <div className="rounded-xl border border-line bg-surface p-4 text-[11px] leading-relaxed text-ink-soft">
+          <div className="rounded-xl border border-line bg-surface p-4 text-xs leading-relaxed text-ink-soft">
             <div className="mb-1.5 text-xs font-semibold text-ink">为什么方向要单独一页</div>
             <p>· 它约束后面的三件事：④ 设定该细到什么程度、⑤ 大纲分几卷、⑥ 细纲每章配什么爽点。</p>
             <p>· 它是唯一能被「事后验证」的东西：细纲里爽点分布和这里对不上，就是漂了。</p>
@@ -609,7 +646,7 @@ function DirectionInner() {
                 <button
                   key={s.id}
                   onClick={() => jumpTo(s.id)}
-                  className="rounded-lg border border-line px-2.5 py-1.5 text-[11px] text-ink-soft transition hover:border-ink-soft/40 hover:text-ink"
+                  className="rounded-lg border border-line px-2.5 py-1.5 text-xs text-ink-soft transition hover:border-ink-soft/40 hover:text-ink"
                 >
                   {s.label}
                 </button>
@@ -620,7 +657,7 @@ function DirectionInner() {
           <Section
             title="方向体检"
             desc="十格：六个维度 + 定位一句 + 三条纪律"
-            actions={<span className="text-[10px] text-ink-soft">{progress.done}/{progress.total}</span>}
+            actions={<span className="text-xs text-ink-soft">{progress.done}/{progress.total}</span>}
           >
             <div className="h-1.5 overflow-hidden rounded-full bg-line">
               <div className="h-full rounded-full bg-brand transition-[width] duration-300" style={{ width: `${(progress.done / progress.total) * 100}%` }} />
@@ -630,18 +667,18 @@ function DirectionInner() {
                 <button
                   key={g.label}
                   onClick={() => jumpTo(g.id)}
-                  className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-[11px] hover:bg-paper-deep"
+                  className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-xs hover:bg-paper-deep"
                 >
                   <span className={g.ok ? 'text-brand' : 'text-ink-soft/85'}>{g.ok ? '✓' : '○'}</span>
                   <span className={g.ok ? 'text-ink-soft' : 'text-ink'}>{g.label}</span>
-                  {!g.ok && <span className="ml-auto text-[10px] text-ink-soft/85">去填 →</span>}
+                  {!g.ok && <span className="ml-auto text-xs text-ink-soft/85">去填 →</span>}
                 </button>
               ))}
             </div>
             {openGaps.length > 0 && (
               <button
                 onClick={() => jumpTo(openGaps[0].id)}
-                className="mt-3 w-full rounded-lg bg-brand px-3 py-1.5 text-[11px] font-medium text-paper transition hover:opacity-90"
+                className="mt-3 w-full rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-paper transition hover:opacity-90"
               >
                 去填第一个缺口 · {openGaps[0].label}
               </button>
@@ -650,7 +687,7 @@ function DirectionInner() {
 
           <button
             onClick={() => document.querySelector<HTMLElement>('main')?.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="w-full rounded-lg border border-line bg-surface px-3 py-1.5 text-[11px] text-ink-soft transition hover:border-ink-soft/40 hover:text-ink"
+            className="w-full rounded-lg border border-line bg-surface px-3 py-1.5 text-xs text-ink-soft transition hover:border-ink-soft/40 hover:text-ink"
           >
             回到顶部
           </button>

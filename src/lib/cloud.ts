@@ -10,6 +10,74 @@ import { bytesToBase64, pbkdf2Sha256 } from './pbkdf2'
  *  ② x-client-info: <本应用自己的登录令牌> —— 函数里用它认出「你是谁」，一切读写都按这个身份走
  */
 export const CLOUD_BASE = 'https://yawning-salamander-d4ca250310e92.api.tcloudbasegateway.com'
+/**
+ * 服务器地址可换：默认是 CloudBase 网关。
+ * 自托管（server/ 那套）时在设置页填一个地址，存在 localStorage，桌面版和网页版都生效；
+ * 换回云端就点「恢复默认」。
+ */
+const BASE_KEY = 'nf:cloud-base'
+
+const cleanBase = (u: string) => u.trim().replace(/\/+$/, '')
+
+export function getBaseUrl(): string {
+  try {
+    const v = localStorage.getItem(BASE_KEY)
+    if (v && v.trim()) return cleanBase(v)
+  } catch {
+    /* 隐私模式：退回默认 */
+  }
+  /* 桌面客户端：服务就跑在自己这台机器上，默认直连本机自托管服务（设置页仍可改） */
+  try {
+    if (typeof location !== 'undefined' && /^https?:\/\/tauri\.localhost/.test(location.origin)) {
+      return 'http://localhost:80'
+    }
+  } catch {
+    /* 取不到就按下面的规则走 */
+  }
+  /* 页面本身就是自托管服务发出来的：同源即接口，别人打开你的网址什么都不用填。
+     要排除两种源：桌面版的 http://tauri.localhost（不是真服务），
+     以及线上版所在的 github.io（那里仍然该连云端）。 */
+  try {
+    if (typeof location !== 'undefined') {
+      const o = location.origin
+      if (/^https?:/.test(o) && !/\/\/tauri\.localhost/.test(o) && !o.includes('github.io') && o !== CLOUD_BASE) {
+        return cleanBase(o)
+      }
+    }
+  } catch {
+    /* 取不到就退回默认 */
+  }
+  return CLOUD_BASE
+}
+
+/** 只收 http(s)，填错当场报，别让后面一串请求都变成难懂的错 */
+export function setBaseUrl(url: string): void {
+  const u = cleanBase(url)
+  if (!/^https?:\/\//i.test(u)) throw new CloudError(400, '服务器地址要以 http:// 或 https:// 开头')
+  try {
+    localStorage.setItem(BASE_KEY, u)
+  } catch {
+    throw new CloudError(400, '这个浏览器存不住设置（隐私模式）')
+  }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('nf:base'))
+}
+
+export function resetBaseUrl(): void {
+  try {
+    localStorage.removeItem(BASE_KEY)
+  } catch {
+    /* 同上 */
+  }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('nf:base'))
+}
+
+export function isCustomBase(): boolean {
+  try {
+    return !!localStorage.getItem(BASE_KEY)
+  } catch {
+    return false
+  }
+}
 
 /** CloudBase 的 Publishable Key：设计上就允许放在前端，只放行被显式授权的公开资源 */
 export const CLOUD_KEY = 'eyJhbGciOiJSUzI1NiIsImtpZCI6IjllMWE5Mjg2LWY2NzktNGVhZC1hNTQ0LTQ3ZTM4MDRiMDI3NiJ9.eyJpc3MiOiJodHRwczovL3lhd25pbmctc2FsYW1hbmRlci1kNGNhMjUwMzEwZTkyLmFwLXNoYW5naGFpLnRjYi1hcGkudGVuY2VudGNsb3VkYXBpLmNvbSIsInN1YiI6ImFub24iLCJhdWQiOiJ5YXduaW5nLXNhbGFtYW5kZXItZDRjYTI1MDMxMGU5MiIsImV4cCI6NDA5NzQ2MjMxMiwiaWF0IjoxNzkzNzc5MTEyLCJub25jZSI6Ijh2Tk1qTVJVUmxLY29ST3pQLWpHZkEiLCJhdF9oYXNoIjoiOHZOTWpNUlVSbEtjb1JPelAtakdmQSIsIm5hbWUiOiJBbm9ueW1vdXMiLCJzY29wZSI6ImFub255bW91cyIsInByb2plY3RfaWQiOiJ5YXduaW5nLXNhbGFtYW5kZXItZDRjYTI1MDMxMGU5MiIsIm1ldGEiOnsicGxhdGZvcm0iOiJQdWJsaXNoYWJsZUtleSJ9LCJyb2xlIjoiYW5vbiIsImlzX2Fub255bW91cyI6dHJ1ZSwiYXBwX21ldGFkYXRhIjp7InByb3ZpZGVyIjoiYW5vbnltb3VzIiwicHJvdmlkZXJzIjpbImFub255bW91cyJdfSwidXNlcl9tZXRhZGF0YSI6eyJuYW1lIjoiQW5vbnltb3VzIn0sInVzZXJfdHlwZSI6IiIsImNsaWVudF90eXBlIjoiY2xpZW50X3VzZXIiLCJpc19zeXN0ZW1fYWRtaW4iOmZhbHNlfQ.OzPJGICp9EQTdEzR-8Hk2U78FNnqY1Gub5DXlQxlLiLX3nh_d_LZDr-N7rz55YgWr44zNR180u0A3Ambo-BaHqRy8ClIV8NkDcLZwDxbQMF-lrf0QuCk1m-CsLPUJEINYYvNPKHFZQXw0AK6rI4FNrFv96kRrRwGDNE5a8T2wX7jKWI81y8cYk7RE7Iv3OFVCccjFbeL7zSpdZZuo7Kk1GGW-Dc1hK5vrzqlgKNiu_AHcxp3Ay5eHlaSuipO5WAkeWCbAW30LxtSDuzsAdftbUhcBsFuqqOD36rPiFDgffPVeHAU5q9Qf6Ehq0P5CsW23Ln8V9CgQGI9cGpu0h92qA'
@@ -76,7 +144,7 @@ export async function rpc<T>(fn: string, params: Record<string, unknown>, token?
   // 令牌走 x-client-info：既能过 CloudBase 网关的跨域预检（x-nf-token 不在白名单里），
   // 又能原样落到 PG 的 request.headers 里，函数里靠它认人
   if (token) headers['x-client-info'] = token
-  const url = `${CLOUD_BASE}/v1/rdb/rest/rpc/${fn}`
+  const url = `${getBaseUrl()}/v1/rdb/rest/rpc/${fn}`
   const body = JSON.stringify(params)
   let res: SimpleRes
   try {

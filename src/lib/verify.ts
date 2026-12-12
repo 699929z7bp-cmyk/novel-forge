@@ -59,7 +59,8 @@ export function classifySignal(s: {
     return {
       kind: 'blue',
       label: '蓝海（存疑）',
-      tone: 'danger',
+      // 存疑是「别当机会」的提醒，不是红灯；用 amber，别和 danger 混
+      tone: 'warn',
       reasons,
       advice: '前 50 名几乎没有，九成是没人看，不是机会。先找 3 本同类，确认有读者。',
     }
@@ -90,9 +91,14 @@ export interface BenchmarkStats {
   deadRate: number
   medianWords: number
   medianDaily: number
-  /** 首订中位数 ≥ 300 才算能全职 */
+  /** 首订中位数 ≥ 300 才算能全职；样本不足时这个结论不成立，看 sampleEnough */
   fullTimeSafe: boolean
+  /** 样本 ≥10 本，中位数/第10名/全职判断才成立；不足只做参考，不下结论 */
+  sampleEnough: boolean
 }
+
+/** 全职判断的最小样本量：少于这个数，中位数是噪声，不下全职结论 */
+export const SAMPLE_MIN = 10
 
 export function benchmarkStats(rows: BenchmarkRow[]): BenchmarkStats {
   const orders = rows.map((r) => r.firstOrder).filter((n) => n > 0)
@@ -101,15 +107,19 @@ export function benchmarkStats(rows: BenchmarkRow[]): BenchmarkStats {
   const sortedOrders = [...orders].sort((a, b) => b - a)
   const dead = rows.filter((r) => r.status === '断更').length
   const m = median(orders)
+  const sampleEnough = rows.length >= SAMPLE_MIN
   return {
     count: rows.length,
     medianFirstOrder: m,
     maxFirstOrder: sortedOrders[0] ?? 0,
-    tenthFirstOrder: sortedOrders[9] ?? 0,
+    // 不足 10 本没有「第 10 名」，返回 0 会被文案说成「第10名只有0」，是伪影
+    tenthFirstOrder: sampleEnough ? sortedOrders[9] ?? 0 : 0,
     deadRate: rows.length ? dead / rows.length : 0,
     medianWords: median(words),
     medianDaily: median(daily),
-    fullTimeSafe: m >= 300,
+    // 样本不足不产出全职结论；够样本才比 300
+    fullTimeSafe: sampleEnough && m >= 300,
+    sampleEnough,
   }
 }
 

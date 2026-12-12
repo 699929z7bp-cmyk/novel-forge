@@ -90,8 +90,8 @@ function EntityCard<T extends RowLike>({
         <ConfirmButton
           onConfirm={onDelete}
           title="删除这一条"
-          className="inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-[11px] text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
-          confirmClassName="inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-[11px] font-medium text-red-700 hover:bg-red-100"
+          className="inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-xs text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
+          confirmClassName="inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
         >
           删除
         </ConfirmButton>
@@ -99,7 +99,7 @@ function EntityCard<T extends RowLike>({
       <div className="grid gap-3 p-4 sm:grid-cols-2">
         {fields.map((f) => (
           <div key={f.key} className={f.wide ? 'sm:col-span-2' : undefined}>
-            <span className="mb-1 block text-[11px] font-medium text-ink-soft">{f.label}</span>
+            <span className="mb-1 block text-xs font-medium text-ink-soft">{f.label}</span>
             {renderField(f, (draft as unknown as Record<string, unknown>)[f.key], (v) => patch(f.key, v))}
           </div>
         ))}

@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from '../lib/toast'
 import { db, now } from '../db/db'
 import { chaptersOf, projectById } from '../db/queries'
@@ -31,7 +31,7 @@ const TABS = [
 type TabKey = (typeof TABS)[number]['key']
 
 const cell =
-  'w-full rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[11px] outline-none transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-line focus:border-brand focus:bg-surface'
+  'w-full rounded-md border border-transparent bg-transparent px-1.5 py-1 text-xs outline-none transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-line focus:border-brand focus:bg-surface'
 
 const fmt = (n: number) => n.toLocaleString('zh-CN')
 
@@ -45,9 +45,9 @@ function Stat({ label, value, sub, tone }: { label: string; value: string; sub?:
     tone === 'danger' ? 'text-red-600' : tone === 'warn' ? 'text-amber-700' : tone === 'brand' ? 'text-brand' : 'text-ink'
   return (
     <div className="rounded-xl border border-line bg-surface px-3 py-2.5">
-      <div className="text-[10px] text-ink-soft">{label}</div>
+      <div className="text-xs text-ink-soft">{label}</div>
       <div className={`mt-0.5 text-base font-semibold ${color}`}>{value}</div>
-      {sub && <div className="mt-0.5 text-[10px] text-ink-soft/85">{sub}</div>}
+      {sub && <div className="mt-0.5 text-xs text-ink-soft/85">{sub}</div>}
     </div>
   )
 }
@@ -56,7 +56,10 @@ function OpsInner() {
   const projectId = useApp((s) => s.currentProjectId)!
   const cfg = useApp((s) => s.ops)
   const setOps = useApp((s) => s.setOps)
-  const [tab, setTab] = useState<TabKey>('capacity')
+  const [params] = useSearchParams()
+  const jumpDate = params.get('date')
+  const [tab, setTab] = useState<TabKey>(jumpDate ? 'daily' : 'capacity')
+  const jumpRef = useRef<HTMLTableRowElement | null>(null)
   const [importing, setImporting] = useState<'' | 'retention' | 'daily'>('')
   const [importText, setImportText] = useState('')
   const [deadline, setDeadline] = useState('')
@@ -118,6 +121,10 @@ function OpsInner() {
   )
   const rt = useMemo(() => retentionStats(retentions ?? [], cfg.cliffPct), [retentions, cfg.cliffPct])
   const ops = useMemo(() => opsStats(dailyRows ?? [], proj?.dailyWords ?? 0), [dailyRows, proj?.dailyWords])
+  // 从总览打卡格带 ?date= 跳来：落到更新台账页并滚到当天那一行
+  useEffect(() => {
+    if (jumpDate) jumpRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [jumpDate, dailyRows])
 
   /** 台账里的真实日均：产能测算再准，也得拿现实校验一遍 */
   const actualDaily = ops.days > 0 ? Math.round(ops.avgWords) : 0
@@ -297,9 +304,9 @@ function OpsInner() {
       />
 
       {/* 连载状态：三个页签都看得见，切页不失忆 */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-line/70 bg-surface px-3 py-2 text-[11px] text-ink-soft">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-line/70 bg-surface px-3 py-2 text-xs text-ink-soft">
         <span>
-          已写 <b className="text-ink tabular-nums">{fmt(written)}</b> / {fmt(proj.targetWords)} 字
+          已写 <b className="text-ink tabular-nums">{fmt(written)}</b> 字{proj.targetWords ? ` / ${fmt(proj.targetWords)} 字` : ' · 目标未设'}
         </span>
         <span>
           进度 <b className="text-ink tabular-nums">{(cap.progress * 100).toFixed(2)}%</b>
@@ -332,7 +339,7 @@ function OpsInner() {
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`shrink-0 rounded-lg px-3 py-1.5 text-[11.5px] transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
+            className={`shrink-0 rounded-lg px-3 py-1.5 text-xs transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
               tab === t.key ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover-row'
             }`}
           >
@@ -346,8 +353,8 @@ function OpsInner() {
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Stat
               label="已写 / 目标"
-              value={`${fmt(written)} / ${fmt(proj.targetWords)}`}
-              sub={`完成 ${(cap.progress * 100).toFixed(2)}%`}
+              value={proj.targetWords ? `${fmt(written)} / ${fmt(proj.targetWords)}` : fmt(written)}
+              sub={proj.targetWords ? `完成 ${(cap.progress * 100).toFixed(2)}%` : '目标未设'}
             />
             <Stat label="还差" value={`${fmt(cap.gap)} 字`} sub={`按日更 ${fmt(proj.dailyWords)} 需 ${cap.workDays} 个写作日`} />
             <Stat label="预计完本" value={cap.finishDate} sub={`含每周休 ${proj.restDays ?? 0} 天，共 ${cap.calendarDays} 天`} tone="brand" />
@@ -359,7 +366,7 @@ function OpsInner() {
             />
           </div>
 
-          <div className={`rounded-lg border px-3 py-2 text-[11px] leading-relaxed ${
+          <div className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${
             cap.risk === 'danger'
               ? 'border-red-200 bg-red-50 text-red-800'
               : cap.risk === 'warn'
@@ -374,7 +381,7 @@ function OpsInner() {
           </div>
 
           {capReal && actualDaily > 0 && Math.abs(realDelay) >= 2 && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
               台账实际日均 <b>{fmt(actualDaily)}</b> 字，计划 {fmt(proj.dailyWords)} 字，偏差 {pct(ops.planGapPct)}。按实际产能算，
               完本会推到 <b>{capReal.finishDate}</b>（{realDelay > 0 ? `晚 ${realDelay} 天` : `早 ${-realDelay} 天`}）。
               {realDelay > 0 && ' 差这么多，要么把日更承诺降到真实水平，要么先把日均提上来。'}
@@ -415,9 +422,9 @@ function OpsInner() {
               </Field>
             </div>
             <div className="mt-3">
-              <div className="mb-1 flex justify-between text-[10px] text-ink-soft">
+              <div className="mb-1 flex justify-between text-xs text-ink-soft">
                 <span>{fmt(written)} 字</span>
-                <span>{fmt(proj.targetWords)} 字</span>
+                <span>{proj.targetWords ? `${fmt(proj.targetWords)} 字` : '未设目标'}</span>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-line">
                 <div className="h-full min-w-[2px] rounded-full bg-brand" style={{ width: `${cap.progress * 100}%` }} />
@@ -521,14 +528,14 @@ function OpsInner() {
             desc="横轴章号，纵轴 24 小时追读。红点是被判定为断崖的章。"
             actions={
               <div className="flex items-center gap-2">
-                <span className="whitespace-nowrap text-[10px] text-ink-soft">断崖阈值</span>
+                <span className="whitespace-nowrap text-xs text-ink-soft">断崖阈值</span>
                 <Input
                   type="number"
-                  className="w-16 px-1.5 py-1 text-[11px]"
+                  className="w-16 px-1.5 py-1 text-xs"
                   value={cfg.cliffPct}
                   onChange={(e) => setOps({ cliffPct: Math.max(1, Number(e.target.value) || 1) })}
                 />
-                <span className="text-[10px] text-ink-soft">%</span>
+                <span className="text-xs text-ink-soft">%</span>
               </div>
             }
           >
@@ -537,7 +544,7 @@ function OpsInner() {
             {rt.cliffs.length > 0 && (
               <div className="mt-3 space-y-2">
                 {rt.cliffs.map((c) => (
-                  <div key={c.chapterNo} className="flex flex-wrap items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[11px] text-red-900">
+                  <div key={c.chapterNo} className="flex flex-wrap items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900">
                     <Badge tone="danger">断崖</Badge>
                     <span className="font-medium">第 {c.chapterNo} 章掉了 {(Math.abs(c.changePct ?? 0) * 100).toFixed(0)}%</span>
                     <span className="text-red-800/80">
@@ -548,7 +555,7 @@ function OpsInner() {
                     </a>
                   </div>
                 ))}
-                <p className="text-[10px] leading-relaxed text-ink-soft/85">
+                <p className="text-xs leading-relaxed text-ink-soft/85">
                   断崖通常不是那一章写得差，而是前一章的钩子没接住。先看上一章的章末。
                 </p>
               </div>
@@ -574,7 +581,7 @@ function OpsInner() {
                   value={importText}
                   onChange={(e) => setImportText(e.target.value)}
                   placeholder={'1 1240\n2 1180\n3 1090'}
-                  className="font-mono text-[11px]"
+                  className="font-mono text-xs"
                 />
                 <div className="mt-2 flex justify-end gap-2">
                   <Btn variant="ghost" onClick={() => setImporting('')}>
@@ -628,10 +635,10 @@ function OpsInner() {
                                 }
                               />
                             </td>
-                            <td className={`px-2 text-[11px] ${point?.cliff ? 'text-red-600' : 'text-ink-soft'}`}>
+                            <td className={`px-2 text-xs ${point?.cliff ? 'text-red-600' : 'text-ink-soft'}`}>
                               {pct(point?.changePct ?? null)}
                             </td>
-                            <td className="px-2 text-[11px] tabular-nums">
+                            <td className="px-2 text-xs tabular-nums">
                               {rt.points[0]?.chapterNo === r.chapterNo ? (
                                 <span className="text-ink-soft/85">基准</span>
                               ) : rt.first > 0 ? (
@@ -657,7 +664,7 @@ function OpsInner() {
                             <td className="px-1">
                               <button
                                 onClick={() => db.retention.delete(r.id!)}
-                                className="tap active:bg-red-100 inline-flex h-6 items-center rounded-md px-1.5 text-[11px] text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
+                                className="tap active:bg-red-100 inline-flex h-6 items-center rounded-md px-1.5 text-xs text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
                               >
                                 ×
                               </button>
@@ -688,7 +695,7 @@ function OpsInner() {
 
           {ops.planGapPct !== null && ops.days > 0 && (
             <div
-              className={`rounded-lg border px-3 py-2 text-[11px] leading-relaxed ${
+              className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${
                 ops.planGapPct < -0.2
                   ? 'border-red-200 bg-red-50 text-red-800'
                   : ops.planGapPct > 0.2
@@ -703,7 +710,7 @@ function OpsInner() {
           )}
 
           {ops.planGapPct !== null && ops.days === 0 && (
-            <div className="rounded-lg border border-line bg-paper px-3 py-2 text-[11px] leading-relaxed text-ink-soft">
+            <div className="rounded-lg border border-line bg-paper px-3 py-2 text-xs leading-relaxed text-ink-soft">
               还没有台账记录 —— 记上几天，这里才会告诉你实际日均和计划日更差多少。
             </div>
           )}
@@ -727,7 +734,7 @@ function OpsInner() {
                   value={importText}
                   onChange={(e) => setImportText(e.target.value)}
                   placeholder={'2026-12-01 6000 1240 80 45\n2026-12-02 5800 1190 62 41'}
-                  className="font-mono text-[11px]"
+                  className="font-mono text-xs"
                 />
                 <div className="mt-2 flex justify-end gap-2">
                   <Btn variant="ghost" onClick={() => setImporting('')}>
@@ -741,7 +748,7 @@ function OpsInner() {
             )}
             {dailyRows.length > 0 && (
               <div className="mb-3 rounded-lg border border-line bg-paper/40 p-2.5">
-                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-3 text-[10px] text-ink-soft">
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-3 text-xs text-ink-soft">
                   <span>近 14 天日更</span>
                   <span>
                     绿 = 达标 · 黄 = 欠账 · 灰 = 空 · 虚线 = 计划 {fmt(proj.dailyWords)} 字
@@ -790,7 +797,12 @@ function OpsInner() {
                       .map((r) => {
                         const dev = proj.dailyWords ? r.words / proj.dailyWords - 1 : null
                         return (
-                          <tr key={r.id} className="border-b border-line/50">
+                          <tr
+                            key={r.id}
+                            ref={r.date === jumpDate ? jumpRef : undefined}
+                            data-date={r.date}
+                            className={`border-b border-line/50 ${r.date === jumpDate ? 'bg-brand/10' : ''}`}
+                          >
                             <td className="px-1">
                               <input
                                 type="date"
@@ -834,13 +846,13 @@ function OpsInner() {
                                 onBlur={(e) => db.opsDaily.update(r.id!, { income: Number(e.target.value) || 0, updatedAt: now() })}
                               />
                             </td>
-                            <td className={`px-2 text-[11px] ${dev !== null && dev < -0.2 ? 'text-red-600' : 'text-ink-soft'}`}>
+                            <td className={`px-2 text-xs ${dev !== null && dev < -0.2 ? 'text-red-600' : 'text-ink-soft'}`}>
                               {pct(dev)}
                             </td>
                             <td className="px-1">
                               <button
                                 onClick={() => db.opsDaily.delete(r.id!)}
-                                className="tap active:bg-red-100 inline-flex h-6 items-center rounded-md px-1.5 text-[11px] text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
+                                className="tap active:bg-red-100 inline-flex h-6 items-center rounded-md px-1.5 text-xs text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
                               >
                                 ×
                               </button>
@@ -850,7 +862,7 @@ function OpsInner() {
                       })}
                   </tbody>
                   <tfoot>
-                    <tr className="border-t border-line bg-paper/60 text-[10.5px] text-ink-soft">
+                    <tr className="border-t border-line bg-paper/60 text-xs text-ink-soft">
                       <td className="px-2 py-2">合计 {ops.days} 天</td>
                       <td className="px-2 py-2 font-medium text-ink tabular-nums">{fmt(ops.totalWords)}</td>
                       <td className="px-2 py-2">—</td>
@@ -864,7 +876,7 @@ function OpsInner() {
             )}
           </Section>
 
-          <div className="rounded-xl border border-line bg-surface p-4 text-[11px] leading-relaxed text-ink-soft">
+          <div className="rounded-xl border border-line bg-surface p-4 text-xs leading-relaxed text-ink-soft">
             <div className="mb-1.5 text-xs font-semibold text-ink">这一页能回答的三个问题</div>
             <p>· 断更风险有多大 —— 看连续更新天数和存稿天数，不看决心。</p>
             <p>· 追读在哪一章掉 —— 看曲线红点，且先去读上一章的章末。</p>
@@ -927,7 +939,7 @@ function OpsInner() {
                         <td className="px-1">
                           <button
                             onClick={() => db.publishPlans.delete(r.id!)}
-                            className="tap active:bg-red-100 inline-flex h-6 items-center rounded-md px-1.5 text-[11px] text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
+                            className="tap active:bg-red-100 inline-flex h-6 items-center rounded-md px-1.5 text-xs text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
                           >
                             ×
                           </button>

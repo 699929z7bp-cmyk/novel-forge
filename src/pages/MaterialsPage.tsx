@@ -50,23 +50,23 @@ function MaterialCard({ row, onDeleted }: { row: MaterialRow; onDeleted: () => v
             onDeleted()
           }}
           title="删除这条素材"
-          className="inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-[11px] text-ink-soft/85 transition-colors hover:bg-red-50 hover:text-red-600"
-          confirmClassName="inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-[11px] font-medium text-red-700 hover:bg-red-100"
+          className="inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-xs text-ink-soft/85 transition-colors hover:bg-red-50 hover:text-red-600"
+          confirmClassName="inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
         >
           删除
         </ConfirmButton>
       </div>
       <div className="grid gap-3 p-4 sm:grid-cols-2">
         <label className="sm:col-span-2">
-          <span className="mb-1 block text-[11px] font-medium text-ink-soft">标题</span>
+          <span className="mb-1 block text-xs font-medium text-ink-soft">标题</span>
           <Input value={draft.title} placeholder="一句话说清这条是什么" onChange={(e) => patch('title', e.target.value)} />
         </label>
         <label className="sm:col-span-2">
-          <span className="mb-1 block text-[11px] font-medium text-ink-soft">内容 / 用法</span>
+          <span className="mb-1 block text-xs font-medium text-ink-soft">内容 / 用法</span>
           <Textarea grow rows={2} value={draft.content} placeholder="细节、怎么用、用在哪段冲突里" onChange={(e) => patch('content', e.target.value)} />
         </label>
         <label>
-          <span className="mb-1 block text-[11px] font-medium text-ink-soft">类型</span>
+          <span className="mb-1 block text-xs font-medium text-ink-soft">类型</span>
           <Input value={draft.kind} onChange={(e) => patch('kind', e.target.value)} list="material-kinds" />
           <datalist id="material-kinds">
             {KINDS.map((k) => (
@@ -75,7 +75,7 @@ function MaterialCard({ row, onDeleted }: { row: MaterialRow; onDeleted: () => v
           </datalist>
         </label>
         <label>
-          <span className="mb-1 block text-[11px] font-medium text-ink-soft">引用章（可空）</span>
+          <span className="mb-1 block text-xs font-medium text-ink-soft">引用章（可空）</span>
           <Input
             type="number"
             value={draft.chapterRef == null ? '' : String(draft.chapterRef)}
@@ -84,13 +84,13 @@ function MaterialCard({ row, onDeleted }: { row: MaterialRow; onDeleted: () => v
           />
         </label>
         <label className="sm:col-span-2">
-          <span className="mb-1 block text-[11px] font-medium text-ink-soft">标签</span>
+          <span className="mb-1 block text-xs font-medium text-ink-soft">标签</span>
           <TagInput value={draft.tags} onChange={(v) => patch('tags', v)} />
         </label>
         {draft.chapterRef != null && (
           <Link
             to={`/manuscript?index=${draft.chapterRef}`}
-            className="text-[10.5px] font-medium text-brand underline sm:col-span-2"
+            className="text-xs font-medium text-brand underline sm:col-span-2"
           >
             跳到第 {draft.chapterRef} 章
           </Link>
@@ -156,7 +156,7 @@ function MaterialsInner() {
         <button
           type="button"
           onClick={() => setKind('all')}
-          className={`rounded-lg border px-2.5 py-1 text-[11px] transition-colors ${
+          className={`rounded-lg border px-2.5 py-1 text-xs transition-colors ${
             kind === 'all' ? 'border-brand/35 bg-brand/10 font-medium text-brand' : 'border-line text-ink-soft hover:bg-surface hover:text-ink'
           }`}
         >
@@ -167,7 +167,7 @@ function MaterialsInner() {
             key={k}
             type="button"
             onClick={() => setKind(k)}
-            className={`rounded-lg border px-2.5 py-1 text-[11px] transition-colors ${
+            className={`rounded-lg border px-2.5 py-1 text-xs transition-colors ${
               kind === k ? 'border-brand/35 bg-brand/10 font-medium text-brand' : 'border-line text-ink-soft hover:bg-surface hover:text-ink'
             }`}
           >
@@ -179,7 +179,7 @@ function MaterialsInner() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="搜标题 / 内容 / 标签"
-            className="w-full max-w-[220px] py-1 text-[11px]"
+            className="w-full max-w-[220px] py-1 text-xs"
           />
         )}
       </div>

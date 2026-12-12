@@ -252,7 +252,10 @@ export function todayStatus(i: {
   if (!Number.isFinite(dailyWords) || dailyWords <= 0) return { tone: 'neutral', label: '未设日更', gap: 0 }
   const gap = Math.max(0, Math.round(dailyWords - todayWords))
   if (todayWords >= dailyWords) return { tone: 'brand', label: '今日达标', gap: 0 }
-  const idle = lastWrite ? now - lastWrite : Infinity
+  // 从没动笔过：既不是搁置，也不算差字。lastWrite 缺省不能落到 Infinity，
+  // 否则一本刚建的新书会被报成「搁置 Infinity 天」。
+  if (!lastWrite) return { tone: 'neutral', label: '未动笔', gap: 0 }
+  const idle = now - lastWrite
   if (idle >= IDLE_LIMIT_DAYS * DAY) {
     return { tone: 'danger', label: `搁置 ${Math.floor(idle / DAY)} 天`, gap }
   }

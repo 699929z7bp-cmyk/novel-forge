@@ -1,0 +1,153 @@
+import type { ChapterRow, Project, VolumeRow } from '../../db/types'
+import { pickChapters } from './build'
+import type { BuiltFile } from './types'
+import { zipStore } from './zip'
+
+const enc = new TextEncoder()
+
+/** 文件名安全化：和 build.ts 同一套规则，两处别各写一份 */
+const safe = (s: string): string =>
+  s
+    .replace(/[\\/:*?"<>|\r\n\t]/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60) || '未命名作品'
+
+const stamp = (): string => {
+  const d = new Date()
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`
+}
+
+/** YAML 里双引号字符串要转义反斜杠和引号，否则书名带引号会把 front matter 截断 */
+const yaml = (s: string): string => '"' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'
+
+const words = (s: string): number => s.replace(/\s/g, '').length
+
+/** 章节正文按空行分段：Markdown 里必须留空行，否则 Obsidian 会把整章并成一段 */
+const paragraphs = (text: string): string =>
+  text
+    .replace(/\r\n/g, '\n')
+    .split(/\n+/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .join('\n\n')
+
+const baseName = (c: ChapterRow): string =>
+  `${String(c.index).padStart(3, '0')}${c.title ? ' ' + safe(c.title) : ''}`
+
+/**
+ * Obsidian 分章包：一章一个 .md，带 YAML front matter，外加一份索引。
+ *
+ * 为什么不是「整本一个 .md」：Obsidian 的搜索、大纲、双链都按单文件工作；
+ * 整本塞一个文件，等于把一本书变成一个几万字的笔记，谁也定位不到第 80 章。
+ */
+export function buildObsidianZip(project: Project, chapters: ChapterRow[]): BuiltFile {
+  const picked = pickChapters(chapters)
+  if (!picked.length) throw new Error('还没有正文可导出：先去 ⑦ 正文写一章')
+  const title = project.title || '未命名作品'
+  const folder = safe(title)
+  const rows = [...chapters]
+    .filter((c) => (c.content ?? '').trim().length > 0)
+    .sort((a, b) => a.index - b.index)
+  const tags = ['小说', ...(project.tags ?? []).filter(Boolean)]
+  const total = rows.reduce((n, c) => n + words(c.content), 0)
+
+  const files: { name: string; data: Uint8Array }[] = []
+
+  const index: string[] = [
+    '---',
+    `title: ${yaml(title)}`,
+    'kind: 小说索引',
+    '---',
+    '',
+    `# ${title}`,
+    '',
+    [
+      project.genreGroup && `题材：${[project.genreGroup, ...(project.subGenres ?? [])].filter(Boolean).join(' / ')}`,
+      project.channel && `频道：${project.channel}`,
+      `进度：${rows.length} 章 · ${total.toLocaleString('zh-CN')} 字`,
+    ]
+      .filter(Boolean)
+      .join('　·　'),
+    '',
+  ]
+  if (project.pitch?.trim()) index.push('> ' + project.pitch.trim().replace(/\n+/g, ' '), '')
+  index.push('## 章节', '')
+  for (const c of rows) index.push(`- [[${baseName(c)}]]`)
+
+  files.push({ name: `${folder}/${folder}.md`, data: enc.encode(index.join('\n')) })
+
+  for (const c of rows) {
+    const head = [
+      '---',
+      `title: ${yaml('第 ' + c.index + ' 章' + (c.title ? '　' + c.title : ''))}`,
+      `book: ${yaml(title)}`,
+      `chapter: ${c.index}`,
+      `status: ${c.status === 'done' ? 'done' : 'draft'}`,
+      'tags:',
+      ...tags.map((t) => '  - ' + t),
+      '---',
+      '',
+      `# 第 ${c.index} 章${c.title ? '　' + c.title : ''}`,
+      '',
+      paragraphs(c.content),
+      '',
+    ]
+    files.push({ name: `${folder}/${baseName(c)}.md`, data: enc.encode(head.join('\n')) })
+  }
+
+  return { name: `${folder}-obsidian-${stamp()}.zip`, bytes: zipStore(files), mime: 'application/zip' }
+}
+
+/**
+ * 单本 JSON：给「别的工具」读的结构化导出。
+ *
+ * 和整库备份的区别：备份给自己恢复用（含本地自增 id、outbox 状态）；
+ * 这份给外面用（不含本地 id，章节按 index 排序，字段名稳定）。
+ * 没有正文也能导：选题阶段就该能把结构交给排期表或外部看板。
+ */
+export function buildProjectJson(project: Project, chapters: ChapterRow[], volumes: VolumeRow[]): BuiltFile {
+  const rows = [...chapters].sort((a, b) => a.index - b.index)
+  const total = rows.reduce((n, c) => n + words(c.content ?? ''), 0)
+  const data = {
+    app: '墨稿',
+    schema: 1,
+    exportedAt: new Date().toISOString(),
+    project: {
+      title: project.title || '',
+      genreGroup: project.genreGroup || '',
+      subGenres: project.subGenres ?? [],
+      tags: project.tags ?? [],
+      topicLine: project.topicLine ?? '',
+      pitch: project.pitch ?? '',
+      pitchChecks: project.pitchChecks ?? [],
+      channel: project.channel || '',
+      targetWords: project.targetWords ?? 0,
+      chapterWords: project.chapterWords ?? 0,
+      dailyWords: project.dailyWords ?? 0,
+      stockWords: project.stockWords ?? 0,
+      startDate: project.startDate || '',
+    },
+    volumes: [...volumes]
+      .sort((a, b) => a.index - b.index)
+      .map((v) => ({
+        index: v.index,
+        title: v.title || '',
+        fromChapter: v.fromChapter ?? null,
+        toChapter: v.toChapter ?? null,
+      })),
+    chapters: rows.map((c) => ({
+      index: c.index,
+      title: c.title || '',
+      status: c.status,
+      words: words(c.content ?? ''),
+      storyDay: c.storyDay ?? null,
+      writtenAt: c.writtenAt ?? null,
+      content: c.content ?? '',
+    })),
+    stats: { chapters: rows.length, words: total },
+  }
+  const name = `${safe(project.title || '未命名作品')}-${stamp()}.json`
+  return { name, bytes: enc.encode(JSON.stringify(data, null, 2)), mime: 'application/json;charset=utf-8' }
+}

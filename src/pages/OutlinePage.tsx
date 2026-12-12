@@ -55,7 +55,7 @@ function OutlineInner() {
   const writtenIn = (from: number, to: number) =>
     chapters.filter((c) => c.index >= from && c.index <= to && (c.content ?? '').trim()).length
 
-  const suggest = Math.max(2, Math.min(8, Math.round((project.targetWords || 600000) / 200000)))
+  const suggest = Math.max(2, Math.min(8, Math.round((project.targetWords > 0 ? project.targetWords : 600000) / 200000)))
 
   const seedVolumes = async () => {
     const t0 = now()
@@ -94,12 +94,12 @@ function OutlineInner() {
       <Section
         title="分卷体检"
         desc="机器只查数得出来的事：章范围有没有重叠、空档，卷的字量配比，四件事写全没有。"
-        actions={sorted.length === 0 ? undefined : (<span className="text-[10px] text-ink-soft">{issues.filter((i) => i.level === 'red').length} 红 · {issues.filter((i) => i.level === 'yellow').length} 黄</span>)}
+        actions={sorted.length === 0 ? undefined : (<span className="text-xs text-ink-soft">{issues.filter((i) => i.level === 'red').length} 红 · {issues.filter((i) => i.level === 'yellow').length} 黄</span>)}
       >
         {sorted.length === 0 ? (
           <EmptyHint>还没有卷。先按目标字数把卷数定下来，再往里填四件事。</EmptyHint>
         ) : issues.length === 0 ? (
-          <div className="rounded-lg border border-brand/25 bg-brand/[0.05] px-3 py-2 text-[11px] leading-relaxed text-ink-soft">
+          <div className="rounded-lg border border-brand/25 bg-brand/[0.05] px-3 py-2 text-xs leading-relaxed text-ink-soft">
             没有发现结构问题：章范围接得上，卷的字量在合理区间，四件事也都写了。
           </div>
         ) : (
@@ -107,7 +107,7 @@ function OutlineInner() {
             {issues.map((i) => (
               <div
                 key={i.key}
-                className={`rounded-lg border px-3 py-2 text-[11px] leading-relaxed ${
+                className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${
                   i.level === 'red' ? 'border-red-200 bg-red-50 text-red-900' : 'border-amber-200 bg-amber-50 text-amber-900'
                 }`}
               >
@@ -125,7 +125,7 @@ function OutlineInner() {
       <Section title="分卷大纲" desc="每卷 15–30 万字，卷末必须有大高潮。填了「起始章 / 结束章」之后，导出就能按卷拆文件。">
         {ranged.length > 0 && (
           <div className="mb-3">
-            <div className="mb-1.5 flex items-center justify-between text-[10px] text-ink-soft">
+            <div className="mb-1.5 flex items-center justify-between text-xs text-ink-soft">
               <span>章量配比（按章数等比例）</span>
               <span>合计 {plannedChapters} 章 · 约 {wan(plannedWords)} 字</span>
             </div>
@@ -138,7 +138,7 @@ function OutlineInner() {
                     key={v.id}
                     style={{ flex: `${Math.max(n, 1)} 1 0%` }}
                     title={`第 ${v.index} 卷 · 第 ${v.fromChapter}–${v.toChapter} 章 · ${n} 章 · 已写 ${wrote} 章`}
-                    className="flex min-w-0 flex-col items-center justify-center border-r border-line bg-brand/8 px-1 text-[10px] leading-tight text-ink-soft last:border-r-0 hover:bg-brand/14"
+                    className="flex min-w-0 flex-col items-center justify-center border-r border-line bg-brand/8 px-1 text-xs leading-tight text-ink-soft last:border-r-0 hover:bg-brand/14"
                   >
                     <span className="truncate font-medium text-ink">第 {v.index} 卷</span>
                     <span className="truncate">
@@ -157,12 +157,12 @@ function OutlineInner() {
             className="mb-3 flex w-full items-center justify-between gap-3 rounded-xl border border-dashed border-line bg-surface px-3.5 py-2.5 text-left transition hover:border-brand/45"
           >
             <span className="min-w-0">
-              <span className="block text-[11.5px] font-medium text-ink">按目标字数先建 {suggest} 卷</span>
-              <span className="mt-0.5 block text-[10.5px] text-ink-soft">
+              <span className="block text-xs font-medium text-ink">按目标字数先建 {suggest} 卷</span>
+              <span className="mt-0.5 block text-xs text-ink-soft">
                 目标 {wan(project.targetWords)}字，按每卷 20 万字估；四件事和章范围都空着，慢慢填
               </span>
             </span>
-            <span className="shrink-0 text-[11px] text-brand">建 {suggest} 卷 →</span>
+            <span className="shrink-0 text-xs text-brand">建 {suggest} 卷 →</span>
           </button>
         )}
 
@@ -213,13 +213,13 @@ function OutlineInner() {
             <span className="block text-[13px] font-medium text-ink">
               {openFs ? `${openFs} 条还等着回收` : fs?.length ? '全收干净了' : '还没埋过伏笔'}
             </span>
-            <span className="mt-0.5 block text-[10.5px] leading-relaxed text-ink-soft">
+            <span className="mt-0.5 block text-xs leading-relaxed text-ink-soft">
               {fs?.length
                 ? `共 ${fs.length} 条 · 点开看埋在哪、打算在哪收`
                 : '每 10 万字至少一个转折，每个转折提前埋 3 处'}
             </span>
           </span>
-          <span className="shrink-0 text-[11px] font-medium text-brand">去伏笔簿 →</span>
+          <span className="shrink-0 text-xs font-medium text-brand">去伏笔簿 →</span>
         </Link>
       </Section>
 

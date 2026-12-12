@@ -2,6 +2,7 @@ import './support'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { getStageStatuses } from '../src/lib/stageStatus'
+import { topicStatus } from '../src/lib/topic'
 import type { ChapterRow, Project } from '../src/db/types'
 
 const base = {
@@ -20,16 +21,36 @@ const base = {
 const byTo = (statuses: ReturnType<typeof getStageStatuses>) =>
   Object.fromEntries(statuses.map((s) => [s.to, s]))
 
-test('选题：只有一句话梗概算已起步，卖点和梗概都有才完成', () => {
+test('选题：内容字段动过算起步，体检全过才算完成', () => {
   const onlyTopic = { ...base, project: { pitch: '', topicLine: '少年逆袭' } as Project }
   const a = byTo(getStageStatuses(onlyTopic))
   assert.equal(a['/setup'].started, true)
   assert.equal(a['/setup'].done, false)
 
+  // 只有卖点和梗概、没有大类/子类/标签/频道：起步，但不再算完成
   const both = { ...base, project: { pitch: '卖点', topicLine: '少年逆袭' } as Project }
   const b = byTo(getStageStatuses(both))
   assert.equal(b['/setup'].started, true)
-  assert.equal(b['/setup'].done, true)
+  assert.equal(b['/setup'].done, false)
+
+  // 与选题页体检同一套口径：8 项全过才完成
+  const full = {
+    ...base,
+    project: {
+      genreGroup: '玄幻',
+      subGenres: ['东方玄幻'],
+      tags: ['系统', '重生', '穿越'],
+      channel: '男频免费',
+      pitch: '落魄少年靠一口破钟翻身，每次敲钟都能回到前一天',
+      topicLine: '少年逆袭',
+      targetWords: 600000,
+      chapterWords: 2000,
+      dailyWords: 6000,
+    } as Project,
+  }
+  const c = byTo(getStageStatuses(full))
+  assert.equal(c['/setup'].started, true)
+  assert.equal(c['/setup'].done, true)
 })
 
 test('设定：填了栏就算起步，满 5 类才算完成', () => {
@@ -88,4 +109,31 @@ test('固定输出九阶段，顺序与 STAGES 一致', () => {
     statuses.map((s) => s.to),
     ['/setup', '/verify', '/direction', '/setting', '/outline', '/chapters', '/manuscript', '/ops', '/revision'],
   )
+})
+
+test('选题：新书未设目标时体检 0 分，默认节奏不顶数', () => {
+  const t = topicStatus({ targetWords: 0, chapterWords: 2000, dailyWords: 6000 } as Project)
+  assert.equal(t.passed, 0)
+  assert.equal(t.total, 7)
+  assert.equal(t.level, 'empty')
+})
+test('选题：短篇的日更仍是必填（产品决定保留）', () => {
+  const short = {
+    genreGroup: '悬疑',
+    subGenres: ['规则怪谈'],
+    tags: ['系统', '重生', '穿越'],
+    channel: '短篇',
+    pitch: '一个只能看见未来二十四小时报修单的夜班物业，在整栋怪谈楼里求生',
+    targetWords: 30000,
+    chapterWords: 2000,
+    dailyWords: 0,
+  } as Project
+  const noDaily = topicStatus(short)
+  assert.equal(noDaily.total, 7)
+  assert.equal(noDaily.checks.find((c) => c.key === 'length')?.ok, false)
+  assert.equal(noDaily.passed, 6)
+
+  const withDaily = topicStatus({ ...short, dailyWords: 3000 })
+  assert.equal(withDaily.checks.find((c) => c.key === 'length')?.ok, true)
+  assert.equal(withDaily.passed, 7)
 })

@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import { projectById } from '../db/queries'
-import type { BenchmarkRow } from '../db/types'
+import type { BenchmarkRow, SignalRow } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
 import { TagInput } from '../components/TagInput'
 import { AiCandidates } from '../components/AiCandidates'
@@ -11,8 +11,10 @@ import { PageSkeleton, Badge, Btn, Checkbox, EmptyHint, Field, Input, PageHeader
 import { NextStepBar } from '../components/NextStepBar'
 import { useDraft } from '../hooks/useDraft'
 import { useApp } from '../store/app'
-import { BOOK_STATUS, OPENING_SCENES, PITFALL_POOL, VERDICTS } from '../lib/options'
-import { benchmarkStats, classifySignal, homogeneity, LEVEL_TEXT, LEVEL_TONE } from '../lib/verify'
+import { BOOK_STATUS, CHANNELS, OPENING_SCENES, PITFALL_POOL, VERDICTS } from '../lib/options'
+import { benchmarkStats, classifySignal, homogeneity, LEVEL_TEXT, LEVEL_TONE, SAMPLE_MIN } from '../lib/verify'
+import { verifyChecks } from '../lib/verifyProgress'
+import { toast } from '../lib/toast'
 
 const TABS = [
   { key: 'signal', label: '题材信号' },
@@ -24,8 +26,8 @@ const TABS = [
 type TabKey = (typeof TABS)[number]['key']
 
 const cell =
-  'w-full rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[11px] outline-none transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-line focus:border-brand focus:bg-surface'
-const th = 'whitespace-nowrap px-2 py-2 text-left text-[10px] font-medium text-ink-soft'
+  'w-full rounded-md border border-transparent bg-transparent px-1.5 py-1 text-xs outline-none transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-line focus:border-brand focus:bg-surface'
+const th = 'whitespace-nowrap px-2 py-2 text-left text-xs font-medium text-ink-soft'
 
 const parseTags = (s: string) =>
   s
@@ -33,11 +35,24 @@ const parseTags = (s: string) =>
     .map((t) => t.trim())
     .filter(Boolean)
 
+/** 数字夹取：非法/越界不静默归零，先落到合法区间 */
+const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, Number.isFinite(n) ? n : 0))
+
 function VerifyInner() {
   const projectId = useApp((s) => s.currentProjectId)!
-  const [tab, setTab] = useState<TabKey>('signal')
+  // 页签记忆：切走再回来不丢位置
+  const [tab, setTabRaw] = useState<TabKey>(() => {
+    const t = sessionStorage.getItem('nf:verify-tab')
+    return TABS.some((x) => x.key === t) ? (t as TabKey) : 'signal'
+  })
+  const setTab = (t: TabKey) => {
+    sessionStorage.setItem('nf:verify-tab', t)
+    setTabRaw(t)
+  }
   const [importing, setImporting] = useState(false)
   const [importText, setImportText] = useState('')
+  /** 刚新加的对标行 id：置顶显示，避免 0 首订沉底找不到 */
+  const [pinnedId, setPinnedId] = useState<number | null>(null)
 
   const project = useLiveQuery(() => projectById(projectId), [projectId])
   const signals = useLiveQuery(
@@ -53,16 +68,30 @@ function VerifyInner() {
   const { draft: proj, patch: patchProj } = useDraft(project, (p) =>
     db.projects.update(projectId, { ...p, updatedAt: Date.now() }),
   )
-  const { draft: rd, patch: patchReader } = useDraft(reader, (p) =>
-    db.readers.update(projectId, { ...p, updatedAt: Date.now() }),
-  )
+  // upsert：行还没建时 update 命中 0 行，回退 put，消除「先拖滑条后建行」的竞态
+  const { draft: rd, patch: patchReader } = useDraft(reader, async (p) => {
+    const n = await db.readers.update(projectId, { ...p, updatedAt: Date.now() })
+    if (!n) {
+      await db.readers.put({
+        projectId,
+        malePct: 50,
+        ageRange: '',
+        scene: '',
+        payHabit: '',
+        pitfalls: [],
+        note: '',
+        ...p,
+        updatedAt: Date.now(),
+      })
+    }
+  })
 
   useEffect(() => {
     db.readers.get(projectId).then((r) => {
       if (!r) {
         db.readers.put({
           projectId,
-          malePct: 80,
+          malePct: 50,
           ageRange: '',
           scene: '',
           payHabit: '',
@@ -75,6 +104,8 @@ function VerifyInner() {
   }, [projectId])
 
   const stats = useMemo(() => benchmarkStats(benchmarks ?? []), [benchmarks])
+  /** 当前频道的全职口径：只有首订成立的频道才有线，其余不做全职判断 */
+  const ft = CHANNELS.find((c) => c.value === proj?.channel)?.fullTime
   const homo = useMemo(
     () => (proj ? homogeneity(proj, benchmarks ?? []) : null),
     [proj, benchmarks],
@@ -90,6 +121,14 @@ function VerifyInner() {
   const latest = sortedSignals[0]
   const signal = latest ? classifySignal(latest) : null
   const bench = [...benchmarks].sort((a, b) => b.firstOrder - a.firstOrder)
+  // 刚新加的行置顶，录完立刻看得见
+  if (pinnedId != null) {
+    const i = bench.findIndex((x) => x.id === pinnedId)
+    if (i > 0) {
+      const [row] = bench.splice(i, 1)
+      bench.unshift(row)
+    }
+  }
 
   const verdictLabel = VERDICTS.find((v) => v.value === proj.verdict)?.label ?? '未签'
   /** 首订分档：中位数只给一个数，分布才看得出是「一片 300」还是「两本 3000 撑起来」 */
@@ -99,16 +138,31 @@ function VerifyInner() {
     { label: '300–999', min: 300, max: 1000 },
     { label: '1000–2999', min: 1000, max: 3000 },
     { label: '3000+', min: 3000, max: Number.POSITIVE_INFINITY },
-  ].map((b) => ({ ...b, n: benchmarks.filter((x) => x.firstOrder >= b.min && x.firstOrder < b.max).length }))
+  // firstOrder=0 是「未录」，不是「首订 0–99」，不进任何桶，避免污染分布
+  ].map((b) => ({ ...b, n: benchmarks.filter((x) => x.firstOrder > 0 && x.firstOrder >= b.min && x.firstOrder < b.max).length }))
   const histMax = Math.max(1, ...hist.map((b) => b.n))
   const fieldDone = benchmarks.filter((b) => b.tags.length > 0 && (b.blurb ?? '').trim() && b.opening).length
   const pitchClashBooks = benchmarks.filter((b) => b.pitchClash)
   const openingClashBooks = proj.opening ? benchmarks.filter((b) => b.opening === proj.opening) : []
 
-  const saveBench = (id: number, patch: Partial<BenchmarkRow>) => db.benchmarks.update(id, patch)
+  // 写库包一层：失败有回执，不静默丢一笔；updatedAt 同步刷新，供表格行重挂载回显
+  const saveBench = async (id: number, patch: Partial<BenchmarkRow>) => {
+    try {
+      await db.benchmarks.update(id, { ...patch, updatedAt: now() })
+    } catch {
+      toast('保存失败，请重试', 'error')
+    }
+  }
+  const patchSignal = async (id: number, patch: Partial<SignalRow>) => {
+    try {
+      await db.signals.update(id, { ...patch, updatedAt: now() })
+    } catch {
+      toast('保存失败，请重试', 'error')
+    }
+  }
 
-  const addBench = () =>
-    db.benchmarks.add({
+  const addBench = async () => {
+    const id = await db.benchmarks.add({
       projectId,
       title: '',
       author: '',
@@ -126,6 +180,8 @@ function VerifyInner() {
       createdAt: now(),
       updatedAt: now(),
     })
+    setPinnedId(id)
+  }
 
   const runImport = async () => {
     const lines = importText
@@ -133,30 +189,53 @@ function VerifyInner() {
       .map((l) => l.trim())
       .filter(Boolean)
     if (!lines.length) return
-    const rows: BenchmarkRow[] = lines.map((line) => {
+    const existing = new Set((benchmarks ?? []).map((b) => b.title.trim()))
+    const rows: BenchmarkRow[] = []
+    let dup = 0
+    let bad = 0
+    for (const line of lines) {
       const p = line.split(/\t|\|/).map((s) => s.trim())
-      return {
+      const title = (p[0] ?? '').trim()
+      if (!title) {
+        bad++
+        continue
+      }
+      if (existing.has(title)) {
+        dup++
+        continue
+      }
+      existing.add(title)
+      rows.push({
         projectId,
-        title: p[0] ?? '',
+        title,
         author: p[1] ?? '',
-        words: Number(p[2]) || 0,
+        words: clamp(Number(p[2]), 0, 2000),
         status: (BOOK_STATUS as readonly string[]).includes(p[3] ?? '') ? p[3] : '连载',
-        firstOrder: Number(p[4]) || 0,
-        favorites: Number(p[5]) || 0,
+        firstOrder: clamp(Number(p[4]), 0, 999999),
+        favorites: clamp(Number(p[5]), 0, 9999999),
         tags: parseTags(p[6] ?? ''),
         blurb: p[7] ?? '',
         opening: (OPENING_SCENES as readonly string[]).includes(p[8] ?? '') ? p[8] : '',
-        dailyWords: Number(p[9]) || 0,
-        chapterWords: Number(p[10]) || 0,
-        rating: Number(p[11]) || 0,
+        dailyWords: clamp(Number(p[9]), 0, 99999),
+        chapterWords: clamp(Number(p[10]), 0, 9999),
+        rating: clamp(Number(p[11]), 0, 10),
         pitchClash: false,
         createdAt: now(),
         updatedAt: now(),
-      }
-    })
-    await db.benchmarks.bulkAdd(rows)
+      })
+    }
+    try {
+      if (rows.length) await db.benchmarks.bulkAdd(rows)
+    } catch {
+      toast('导入失败，请重试', 'error')
+      return
+    }
     setImportText('')
     setImporting(false)
+    toast(
+      `导入 ${rows.length} 条${dup ? ` · 重复跳过 ${dup}` : ''}${bad ? ` · 缺书名跳过 ${bad}` : ''}`,
+      rows.length ? 'ok' : 'info',
+    )
   }
 
   return (
@@ -168,7 +247,7 @@ function VerifyInner() {
       />
 
       {/* 四件事一句话讲完：信号、样本、同质化、结论，切页也不丢 */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-line/70 bg-surface px-3 py-2 text-[11px] text-ink-soft">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-line/70 bg-surface px-3 py-2 text-xs text-ink-soft">
         <span className="flex items-center gap-1.5">
           题材信号
           {signal ? <Badge tone={signal.tone}>{signal.label}</Badge> : <b className="text-ink-soft/85">未记录</b>}
@@ -193,7 +272,7 @@ function VerifyInner() {
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`shrink-0 rounded-lg px-3 py-1.5 text-[11.5px] transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
+            className={`shrink-0 rounded-lg px-3 py-1.5 text-xs transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
               tab === t.key ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover-row'
             }`}
           >
@@ -207,9 +286,9 @@ function VerifyInner() {
           {signal ? (
             <div className="rounded-xl border border-line bg-surface p-5">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] text-ink-soft">当前信号</span>
+                <span className="text-xs text-ink-soft">当前信号</span>
                 <Badge tone={signal.tone}>{signal.label}</Badge>
-                <span className="text-[10px] text-ink-soft/85">观测日 {latest.sampleDate || '—'}</span>
+                <span className="text-xs text-ink-soft/85">观测日 {latest.sampleDate || '—'}</span>
               </div>
               <ul className="mt-3 space-y-1">
                 {signal.reasons.map((r) => (
@@ -263,50 +342,72 @@ function VerifyInner() {
                       className="grid items-end gap-2 rounded-lg border border-line p-2 sm:grid-cols-[110px_1fr_1fr_1fr_auto_auto]"
                     >
                       <label className="block">
-                        <span className="mb-0.5 block text-[10px] text-ink-soft">观测日</span>
+                        <span className="mb-0.5 block text-xs text-ink-soft">观测日</span>
                         <Input
                           type="date"
-                          className="px-1.5 py-1 text-[11px]"
+                          className="px-1.5 py-1 text-xs"
                           value={s.sampleDate}
-                          onChange={(e) => db.signals.update(s.id!, { sampleDate: e.target.value })}
+                          onChange={(e) => patchSignal(s.id!, { sampleDate: e.target.value })}
                         />
                       </label>
                       <label className="block">
-                        <span className="mb-0.5 block text-[10px] text-ink-soft">前 50 同题材</span>
+                        <span className="mb-0.5 block text-xs text-ink-soft">前 50 同题材</span>
                         <Input
                           type="number"
-                          className="px-1.5 py-1 text-[11px]"
+                          min={0}
+                          max={50}
+                          className="px-1.5 py-1 text-xs"
                           value={s.sameGenreInTop50}
                           onChange={(e) =>
-                            db.signals.update(s.id!, { sameGenreInTop50: Number(e.target.value) || 0 })
+                            patchSignal(s.id!, { sameGenreInTop50: clamp(Number(e.target.value), 0, 50) })
                           }
                         />
                       </label>
                       <label className="block">
-                        <span className="mb-0.5 block text-[10px] text-ink-soft">头部均字数（万）</span>
+                        <span className="mb-0.5 block text-xs text-ink-soft">头部均字数（万）</span>
                         <Input
                           type="number"
-                          className="px-1.5 py-1 text-[11px]"
+                          min={0}
+                          max={2000}
+                          className="px-1.5 py-1 text-xs"
                           value={s.topAvgWords}
-                          onChange={(e) => db.signals.update(s.id!, { topAvgWords: Number(e.target.value) || 0 })}
+                          onChange={(e) => patchSignal(s.id!, { topAvgWords: clamp(Number(e.target.value), 0, 2000) })}
                         />
                       </label>
                       <label className="block">
-                        <span className="mb-0.5 block text-[10px] text-ink-soft">90 天进榜新书</span>
+                        <span className="mb-0.5 block text-xs text-ink-soft">90 天进榜新书</span>
                         <Input
                           type="number"
-                          className="px-1.5 py-1 text-[11px]"
+                          min={0}
+                          max={100}
+                          className="px-1.5 py-1 text-xs"
                           value={s.newInRank90d}
-                          onChange={(e) => db.signals.update(s.id!, { newInRank90d: Number(e.target.value) || 0 })}
+                          onChange={(e) => patchSignal(s.id!, { newInRank90d: clamp(Number(e.target.value), 0, 100) })}
                         />
                       </label>
                       <Badge tone={k.tone}>{k.label}</Badge>
-                      <button
-                        onClick={() => db.signals.delete(s.id!)}
-                        className="tap active:bg-red-100 inline-flex h-6 items-center rounded-md px-1.5 text-[11px] text-ink-soft/85 hover:bg-red-50 hover:text-red-600"
+                      <ConfirmButton
+                        onConfirm={async () => {
+                          try {
+                            await db.signals.delete(s.id!)
+                          } catch {
+                            toast('删除失败，请重试', 'error')
+                          }
+                        }}
+                        title="删除这条观测记录"
+                        className="tap active:bg-red-100 inline-flex h-6 items-center rounded-md px-1.5 text-xs text-ink-soft/85 hover:bg-red-50 hover:text-red-600"
                       >
                         ×
-                      </button>
+                      </ConfirmButton>
+                      <label className="block sm:col-span-full">
+                        <span className="mb-0.5 block text-xs text-ink-soft">备注（可选）</span>
+                        <Input
+                          className="px-1.5 py-1 text-xs"
+                          placeholder="这次观察到什么：榜单变化、读者反馈、上一轮的判断对不对……"
+                          value={s.note ?? ''}
+                          onChange={(e) => patchSignal(s.id!, { note: e.target.value })}
+                        />
+                      </label>
                     </div>
                   )
                 })}
@@ -314,7 +415,7 @@ function VerifyInner() {
             )}
           </Section>
 
-          <div className="rounded-xl border border-line bg-surface p-5 text-[11px] leading-relaxed text-ink-soft">
+          <div className="rounded-xl border border-line bg-surface p-5 text-xs leading-relaxed text-ink-soft">
             <div className="mb-1.5 text-xs font-semibold text-ink">三个信号怎么读</div>
             <p>· 红海：前 50 名同题材占比 &gt; 50%，且头部字数都过 100 万 → 能进，但必须带变量。</p>
             <p>· 蓝海：前 50 名几乎没有 → 九成是没人看，不是机会。</p>
@@ -335,7 +436,7 @@ function VerifyInner() {
               { label: '字数中位数', value: `${stats.medianWords.toFixed(0)} 万` },
             ].map((s) => (
               <div key={s.label} className="rounded-xl border border-line bg-surface px-3 py-2.5">
-                <div className="text-[10px] text-ink-soft">{s.label}</div>
+                <div className="text-xs text-ink-soft">{s.label}</div>
                 <div className="mt-0.5 text-base font-semibold">{s.value}</div>
               </div>
             ))}
@@ -343,39 +444,56 @@ function VerifyInner() {
 
           {stats.count > 0 && (
             <div className="rounded-xl border border-line bg-surface p-3">
-              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 text-[10px] text-ink-soft">
+              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-ink-soft">
                 <span>首订分布（{stats.count} 本）</span>
                 <span className="tabular-nums">
-                  中位数 {stats.medianFirstOrder.toFixed(0)} · 全职线 300 · 天花板 {stats.maxFirstOrder}
+                  中位数 {stats.medianFirstOrder.toFixed(0)} · 天花板 {stats.maxFirstOrder}
+                  {ft?.metric === 'firstOrder' ? ` · 全职线 ${ft.threshold}` : ''}
                 </span>
               </div>
               <div className="flex items-end gap-2">
                 {hist.map((b) => (
                   <div key={b.label} className="flex-1">
-                    <div className="mb-1 text-center text-[10px] text-ink-soft tabular-nums">{b.n || ''}</div>
+                    <div className="mb-1 text-center text-xs text-ink-soft tabular-nums">{b.n || ''}</div>
                     <div
                       className={`w-full rounded-t ${b.n ? 'bg-brand/55' : 'bg-line'}`}
                       style={{ height: `${Math.max(3, (b.n / histMax) * 56)}px` }}
                     />
-                    <div className="mt-1 text-center text-[10.5px] text-ink-soft/85">{b.label}</div>
+                    <div className="mt-1 text-center text-xs text-ink-soft/85">{b.label}</div>
                   </div>
                 ))}
               </div>
             </div>
           )}
 
-          {stats.count > 0 && (
-            <div
-              className={`rounded-lg border px-3 py-2 text-[11px] leading-relaxed ${
-                stats.fullTimeSafe ? 'border-brand/30 bg-brand/5 text-brand' : 'border-red-200 bg-red-50 text-red-800'
-              }`}
-            >
-              {stats.fullTimeSafe
-                ? `首订中位数 ${stats.medianFirstOrder} ≥ 300，这个题材撑得住全职投入。`
-                : `首订中位数 ${stats.medianFirstOrder} < 300，第 10 名只有 ${stats.tenthFirstOrder || 0}，说明这个题材已经不适合全职投入。`}
-              {stats.deadRate >= 0.3 && ' 断更率超过 30%，说明结构难撑，慎入。'}
-            </div>
-          )}
+          {stats.count > 0 && (() => {
+            const ft = CHANNELS.find((c) => c.value === proj.channel)?.fullTime
+            // 样本不足：中位数是噪声，不下全职结论，只给灰条提示
+            if (!stats.sampleEnough) {
+              return (
+                <div className="rounded-lg border border-line bg-surface px-3 py-2 text-xs leading-relaxed text-ink-soft">
+                  样本 {stats.count} 本，不足 {SAMPLE_MIN} 本，中位数与全职判断不成立——先录够 {SAMPLE_MIN} 本以上再下结论。
+                </div>
+              )
+            }
+            // 非首订频道（免费/女频/短篇）：不拿首订量全职，只给口径说明
+            if (!ft || ft.metric === 'none') {
+              return (
+                <div className="rounded-lg border border-line bg-surface px-3 py-2 text-xs leading-relaxed text-ink-soft">
+                  {ft?.label ?? '本频道不做首订全职线，首订中位数只作参考。'}
+                </div>
+              )
+            }
+            const safe = stats.fullTimeSafe
+            return (
+              <div className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${safe ? 'border-brand/30 bg-brand/5 text-brand' : 'border-red-200 bg-red-50 text-red-800'}`}>
+                {safe
+                  ? `在当前 ${stats.count} 本样本里，首订中位数 ${stats.medianFirstOrder} ≥ ${ft.threshold}，达到本频道全职参考线。是否全职仍由你判断。`
+                  : `在当前 ${stats.count} 本样本里，首订中位数 ${stats.medianFirstOrder} < ${ft.threshold}，第 10 名首订 ${stats.tenthFirstOrder}，低于本频道全职参考线。`}
+                {stats.deadRate >= 0.3 && ' 断更率超过 30%，说明结构难撑，慎入。'}
+              </div>
+            )
+          })()}
 
           <Section
             title="对标表"
@@ -396,7 +514,7 @@ function VerifyInner() {
                   value={importText}
                   onChange={(e) => setImportText(e.target.value)}
                   placeholder="每行一本，| 或 Tab 分隔：书名|作者|字数万|状态|首订|收藏|标签(逗号)|简介|开篇桥段|日更|单章|评分"
-                  className="font-mono text-[11px]"
+                  className="font-mono text-xs"
                 />
                 <div className="mt-2 flex justify-end gap-2">
                   <Btn variant="ghost" onClick={() => setImporting(false)}>
@@ -435,7 +553,7 @@ function VerifyInner() {
                 </table>
               </div>
             )}
-            <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[10px] text-ink-soft/85">
+            <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-ink-soft/85">
               <span>第二行填标签、一句话简介、开篇桥段——这三项决定「同质化」三项评分的准确性。</span>
               <span className="tabular-nums">
                 三项都填 {fieldDone} / {benchmarks.length} 本
@@ -485,7 +603,7 @@ function VerifyInner() {
               </Field>
               <div className="flex items-end">
                 <div
-                  className={`w-full rounded-lg border px-3 py-2 text-[11px] leading-relaxed ${
+                  className={`w-full rounded-lg border px-3 py-2 text-xs leading-relaxed ${
                     homo.worst === 'danger'
                       ? 'border-red-200 bg-red-50 text-red-800'
                       : homo.worst === 'warn'
@@ -507,15 +625,15 @@ function VerifyInner() {
           <Section title="撞了哪几本" desc="只给计数没用，知道撞的是谁，才知道该绕开哪条路。">
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-lg border border-line bg-paper/50 p-3">
-                <div className="text-[10px] text-ink-soft">简介撞车 {pitchClashBooks.length} 本</div>
+                <div className="text-xs text-ink-soft">简介撞车 {pitchClashBooks.length} 本</div>
                 {pitchClashBooks.length === 0 ? (
-                  <p className="mt-1.5 text-[10.5px] leading-relaxed text-ink-soft/85">
+                  <p className="mt-1.5 text-xs leading-relaxed text-ink-soft/85">
                     一对一对标时还没勾过「简介撞车」。
                   </p>
                 ) : (
                   <ul className="mt-1.5 space-y-1">
                     {pitchClashBooks.map((b) => (
-                      <li key={b.id} className="text-[11px] leading-relaxed text-ink">
+                      <li key={b.id} className="text-xs leading-relaxed text-ink">
                         《{b.title || '未命名'}》
                         {b.tags.length > 0 && <span className="text-ink-soft/85"> · {b.tags.join('、')}</span>}
                       </li>
@@ -524,17 +642,17 @@ function VerifyInner() {
                 )}
               </div>
               <div className="rounded-lg border border-line bg-paper/50 p-3">
-                <div className="text-[10px] text-ink-soft">开篇撞车 {openingClashBooks.length} 本</div>
+                <div className="text-xs text-ink-soft">开篇撞车 {openingClashBooks.length} 本</div>
                 {!proj.opening ? (
-                  <p className="mt-1.5 text-[10.5px] leading-relaxed text-ink-soft/85">还没选你的开篇桥段。</p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-ink-soft/85">还没选你的开篇桥段。</p>
                 ) : openingClashBooks.length === 0 ? (
-                  <p className="mt-1.5 text-[10.5px] leading-relaxed text-ink-soft/85">
+                  <p className="mt-1.5 text-xs leading-relaxed text-ink-soft/85">
                     对标表里没有一本用「{proj.opening}」开场，这个位置还空着。
                   </p>
                 ) : (
                   <ul className="mt-1.5 space-y-1">
                     {openingClashBooks.map((b) => (
-                      <li key={b.id} className="text-[11px] leading-relaxed text-ink">
+                      <li key={b.id} className="text-xs leading-relaxed text-ink">
                         《{b.title || '未命名'}》
                       </li>
                     ))}
@@ -544,7 +662,7 @@ function VerifyInner() {
             </div>
           </Section>
 
-          <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-[11px] leading-relaxed text-amber-900">
+          <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-xs leading-relaxed text-amber-900">
             <div className="font-semibold">失败点提醒</div>
             <p className="mt-1.5">
               验证做完只得到「能做」，没得到「怎么做才不一样」，等于白做。
@@ -611,7 +729,7 @@ function VerifyInner() {
               <div className="text-xs font-semibold">雷点核对表（{rd.pitfalls.length} 条）</div>
               <div className="mt-2 space-y-1">
                 {rd.pitfalls.map((p) => (
-                  <div key={p} className="flex items-center gap-2 text-[11px] text-ink-soft">
+                  <div key={p} className="flex items-center gap-2 text-xs text-ink-soft">
                     <span className="text-red-400">✗</span>
                     {p}
                   </div>
@@ -624,21 +742,7 @@ function VerifyInner() {
 
       {tab === 'verdict' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {[
-              { label: '题材信号', value: signal?.label ?? '未记录' },
-              { label: '首订中位数', value: stats.count ? stats.medianFirstOrder.toFixed(0) : '—' },
-              { label: '同质化', value: LEVEL_TEXT[homo.worst] },
-              { label: '对标样本', value: `${stats.count} 本` },
-            ].map((s) => (
-              <div key={s.label} className="rounded-xl border border-line bg-surface px-3 py-2.5">
-                <div className="text-[10px] text-ink-soft">{s.label}</div>
-                <div className="mt-0.5 text-base font-semibold">{s.value}</div>
-              </div>
-            ))}
-          </div>
-
-          <Section title="验证结论" desc="软件只给数据。做不做，你签字。">
+          <Section title="验证结论" desc="软件只给数据。做不做，你签字。顶部摘要条已有信号/中位数/同质化/样本，这里不重复陈列。">
             <div className="grid gap-3 sm:grid-cols-3">
               {VERDICTS.map((v) => {
                 const on = (proj.verdict ?? '') === v.value
@@ -651,7 +755,7 @@ function VerifyInner() {
                     }`}
                   >
                     <div className={`text-sm font-semibold ${on ? 'text-brand' : 'text-ink'}`}>{v.label}</div>
-                    <div className="mt-1 text-[11px] leading-relaxed text-ink-soft">{v.desc}</div>
+                    <div className="mt-1 text-xs leading-relaxed text-ink-soft">{v.desc}</div>
                   </button>
                 )
               })}
@@ -675,7 +779,7 @@ function VerifyInner() {
             <div className="space-y-2">
               {[0, 1, 2].map((i) => (
                 <div key={i} className="flex items-center gap-2">
-                  <span className="w-5 shrink-0 text-center text-[11px] text-ink-soft/85">{i + 1}</span>
+                  <span className="w-5 shrink-0 text-center text-xs text-ink-soft/85">{i + 1}</span>
                   <Input
                     value={proj.alternatives?.[i] ?? ''}
                     placeholder={
@@ -691,12 +795,32 @@ function VerifyInner() {
               ))}
             </div>
 
-            {proj.verdict === 'doing' &&
-              (proj.alternatives ?? []).filter((x) => x && x.trim()).length < 3 && (
-                <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
-                  结论选了「做」，但差异化备选还不满 3 条。这就是典型失败点：验证做完只得到「能做」。
-                </div>
-              )}
+            {(() => {
+              const altCount = (proj.alternatives ?? []).filter((x) => x && x.trim()).length
+              const noteFilled = !!(proj.verdictNote ?? '').trim()
+              if (proj.verdict === 'doing' && altCount < 3) {
+                return (
+                  <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
+                    结论选了「做」，但差异化备选还不满 3 条。这就是典型失败点：验证做完只得到「能做」。
+                  </div>
+                )
+              }
+              if (proj.verdict === 'pivot' && altCount < 1) {
+                return (
+                  <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
+                    结论选了「换角度」，但还没写换成哪个角度。备选至少写 1 条，否则换无可换。
+                  </div>
+                )
+              }
+              if (proj.verdict === 'not' && !noteFilled) {
+                return (
+                  <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
+                    结论选了「不做」，但一句话理由空着。写清为什么否掉，复盘才分得清是题材不行还是这次判断错了。
+                  </div>
+                )
+              }
+              return null
+            })()}
 
             <AiCandidates
               label="出 5 个差异化备选"
@@ -724,7 +848,10 @@ function VerifyInner() {
               onAdopt={(text) => {
                 const next = [...(proj.alternatives ?? ['', '', ''])]
                 const slot = next.findIndex((x) => !x || !x.trim())
-                if (slot === -1) return
+                if (slot === -1) {
+                  toast('3 条备选已满，先删一条再采纳', 'info')
+                  return
+                }
                 next[slot] = text
                 patchProj({ alternatives: next })
               }}
@@ -738,20 +865,18 @@ function VerifyInner() {
         step="② 验证"
         to="/direction"
         nextLabel="③ 方向"
-        items={[
-          { label: '对标表有数据', ok: (benchmarks?.length ?? 0) > 0 },
-          { label: '开篇桥段已选', ok: !!proj.opening },
-          {
-            label: '读者画像已填',
-            ok: !!((rd.ageRange ?? '').trim() || (rd.scene ?? '').trim() || (rd.payHabit ?? '').trim()),
-          },
-          { label: '结论已签', ok: !!proj.verdict },
-          {
-            label: '差异化备选 3 条',
-            ok: (proj.alternatives ?? []).filter((x) => (x ?? '').trim()).length >= 3,
-          },
-        ]}
-        note="对标、开篇、读者、结论都有了。但「做」不等于「知道怎么不一样」—— 三个差异化备选别忘了。"
+        items={verifyChecks({
+          project: proj,
+          signalCount: signals?.length ?? 0,
+          sampleCount: stats.count,
+          readerFilled: !!(
+            (rd.ageRange ?? '').trim() ||
+            (rd.scene ?? '').trim() ||
+            (rd.payHabit ?? '').trim() ||
+            rd.pitfalls.length
+          ),
+        })}
+        note="信号、样本、开篇、读者、结论、备选都对上才算验证完。样本不足先录够，别急着签字。"
       />
     </div>
   )
@@ -783,8 +908,8 @@ function ScoreCard({
       >
         {value}
       </div>
-      <p className="mt-1.5 text-[11px] leading-relaxed text-ink-soft">{desc}</p>
-      <p className="mt-1.5 border-t border-line pt-1.5 text-[10px] leading-relaxed text-ink-soft/85">{hint}</p>
+      <p className="mt-1.5 text-xs leading-relaxed text-ink-soft">{desc}</p>
+      <p className="mt-1.5 border-t border-line pt-1.5 text-xs leading-relaxed text-ink-soft/85">{hint}</p>
     </div>
   )
 }
@@ -794,41 +919,67 @@ function FragmentRow({
   save,
 }: {
   b: BenchmarkRow
-  save: (id: number, patch: Partial<BenchmarkRow>) => Promise<number>
+  save: (id: number, patch: Partial<BenchmarkRow>) => Promise<unknown>
 }) {
+  // 受控草稿：编辑中本地持有，外部更新只在「没在改」时回显，onBlur 提交当前草稿，
+  // 不再拿渲染时的旧值 onBlur 覆盖云端/另一窗口刚改的新值
+  const [draft, setDraft] = useState<BenchmarkRow>(b)
+  const dirty = useRef(false)
+  useEffect(() => {
+    if (!dirty.current) setDraft(b)
+  }, [
+    b.updatedAt, b.title, b.firstOrder, b.words, b.status, b.author,
+    b.dailyWords, b.chapterWords, b.rating, b.tags, b.blurb, b.opening, b.favorites, b.pitchClash,
+  ])
+  const set = (patch: Partial<BenchmarkRow>) => {
+    dirty.current = true
+    setDraft((d) => ({ ...d, ...patch }))
+  }
+  const commit = (patch: Partial<BenchmarkRow>) => {
+    dirty.current = false
+    void save(b.id!, patch)
+  }
+  // 数字夹取：负数/超大不入库
+  const num = (v: string, max: number) => clamp(Number(v), 0, max)
+
   return (
     <>
       <tr className="border-b border-line/50 hover-row">
         <td className="px-1">
           <input
             className={cell}
-            defaultValue={b.title}
+            value={draft.title}
             placeholder="书名"
-            onBlur={(e) => e.target.value !== b.title && save(b.id!, { title: e.target.value })}
+            onChange={(e) => set({ title: e.target.value })}
+            onBlur={(e) => e.target.value !== b.title && commit({ title: e.target.value })}
           />
         </td>
         <td className="px-1">
           <input
             type="number"
+            min={0}
             className={`${cell} font-medium`}
-            defaultValue={b.firstOrder || ''}
+            value={draft.firstOrder || ''}
             placeholder="首订"
-            onBlur={(e) => save(b.id!, { firstOrder: Number(e.target.value) || 0 })}
+            onChange={(e) => set({ firstOrder: num(e.target.value, 999999) })}
+            onBlur={(e) => commit({ firstOrder: num(e.target.value, 999999) })}
           />
         </td>
         <td className="px-1">
           <input
             type="number"
+            min={0}
             className={cell}
-            defaultValue={b.words || ''}
-            onBlur={(e) => save(b.id!, { words: Number(e.target.value) || 0 })}
+            value={draft.words || ''}
+            onChange={(e) => set({ words: num(e.target.value, 2000) })}
+            onBlur={(e) => commit({ words: num(e.target.value, 2000) })}
           />
         </td>
         <td className="px-1">
           <select
             className={`${cell} cursor-pointer`}
-            value={b.status}
-            onChange={(e) => save(b.id!, { status: e.target.value })}
+            value={draft.status}
+            onChange={(e) => commit({ status: e.target.value })}
           >
             {BOOK_STATUS.map((s) => (
               <option key={s} value={s}>
@@ -840,40 +991,54 @@ function FragmentRow({
         <td className="px-1">
           <input
             className={cell}
-            defaultValue={b.author}
-            onBlur={(e) => e.target.value !== b.author && save(b.id!, { author: e.target.value })}
+            value={draft.author}
+            onChange={(e) => set({ author: e.target.value })}
+            onBlur={(e) => e.target.value !== b.author && commit({ author: e.target.value })}
           />
         </td>
         <td className="px-1">
           <input
             type="number"
+            min={0}
             className={cell}
-            defaultValue={b.dailyWords || ''}
-            onBlur={(e) => save(b.id!, { dailyWords: Number(e.target.value) || 0 })}
+            value={draft.dailyWords || ''}
+            onChange={(e) => set({ dailyWords: num(e.target.value, 99999) })}
+            onBlur={(e) => commit({ dailyWords: num(e.target.value, 99999) })}
           />
         </td>
         <td className="px-1">
           <input
             type="number"
+            min={0}
             className={cell}
-            defaultValue={b.chapterWords || ''}
-            onBlur={(e) => save(b.id!, { chapterWords: Number(e.target.value) || 0 })}
+            value={draft.chapterWords || ''}
+            onChange={(e) => set({ chapterWords: num(e.target.value, 9999) })}
+            onBlur={(e) => commit({ chapterWords: num(e.target.value, 9999) })}
           />
         </td>
         <td className="px-1">
           <input
             type="number"
-            className={cell}
+            min={0}
+            max={10}
             step="0.1"
-            defaultValue={b.rating || ''}
-            onBlur={(e) => save(b.id!, { rating: Number(e.target.value) || 0 })}
+            className={cell}
+            value={draft.rating || ''}
+            onChange={(e) => set({ rating: clamp(Number(e.target.value), 0, 10) })}
+            onBlur={(e) => commit({ rating: clamp(Number(e.target.value), 0, 10) })}
           />
         </td>
         <td className="px-1">
           <ConfirmButton
             title={`删除《${b.title || '未命名'}》`}
-            onConfirm={() => db.benchmarks.delete(b.id!)}
-            className="inline-flex h-6 items-center rounded-md px-1.5 text-[11px] text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
+            onConfirm={async () => {
+              try {
+                await db.benchmarks.delete(b.id!)
+              } catch {
+                toast('删除失败，请重试', 'error')
+              }
+            }}
+            className="inline-flex h-6 items-center rounded-md px-1.5 text-xs text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
           />
         </td>
       </tr>
@@ -882,23 +1047,25 @@ function FragmentRow({
           <div className="grid items-center gap-2 sm:grid-cols-[1.1fr_1.8fr_1fr_64px_auto]">
             <input
               className={`${cell} bg-paper/60`}
-              defaultValue={b.tags.join('，')}
+              value={draft.tags.join('，')}
               placeholder="标签，逗号分隔"
+              onChange={(e) => set({ tags: parseTags(e.target.value) })}
               onBlur={(e) => {
                 const next = parseTags(e.target.value)
-                if (next.join() !== b.tags.join()) save(b.id!, { tags: next })
+                if (next.join() !== b.tags.join()) commit({ tags: next })
               }}
             />
             <input
               className={`${cell} bg-paper/60`}
-              defaultValue={b.blurb}
+              value={draft.blurb}
               placeholder="一句话简介（自己压缩）"
-              onBlur={(e) => e.target.value !== b.blurb && save(b.id!, { blurb: e.target.value })}
+              onChange={(e) => set({ blurb: e.target.value })}
+              onBlur={(e) => e.target.value !== b.blurb && commit({ blurb: e.target.value })}
             />
             <select
               className={`${cell} cursor-pointer bg-paper/60`}
-              value={b.opening}
-              onChange={(e) => save(b.id!, { opening: e.target.value })}
+              value={draft.opening}
+              onChange={(e) => commit({ opening: e.target.value })}
             >
               <option value="">开篇桥段未填</option>
               {OPENING_SCENES.map((o) => (
@@ -909,17 +1076,19 @@ function FragmentRow({
             </select>
             <input
               type="number"
+              min={0}
               title="收藏"
               className={`${cell} bg-paper/60 text-right`}
-              defaultValue={b.favorites || ''}
+              value={draft.favorites || ''}
               placeholder="收藏"
-              onBlur={(e) => save(b.id!, { favorites: Number(e.target.value) || 0 })}
+              onChange={(e) => set({ favorites: num(e.target.value, 9999999) })}
+              onBlur={(e) => commit({ favorites: num(e.target.value, 9999999) })}
             />
-            <label className="flex shrink-0 items-center gap-1.5 text-[10px] text-ink-soft">
+            <label className="flex shrink-0 items-center gap-1.5 text-xs text-ink-soft">
               <Checkbox
                 size="sm"
-                checked={b.pitchClash}
-                onChange={(e) => save(b.id!, { pitchClash: e.target.checked })}
+                checked={draft.pitchClash}
+                onChange={(e) => commit({ pitchClash: e.target.checked })}
               />
               简介撞车
             </label>

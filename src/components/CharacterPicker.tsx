@@ -34,7 +34,7 @@ export function CharacterPicker({
           type="button"
           onClick={openUp}
           aria-expanded={open}
-          className={`flex min-h-[30px] w-full items-center gap-1 rounded-md border px-1.5 py-1 text-left text-[11px] transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
+          className={`flex min-h-[30px] w-full items-center gap-1 rounded-md border px-1.5 py-1 text-left text-xs transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
             selected.length
               ? 'border-line bg-surface text-ink'
               : 'border-dashed border-line bg-surface text-ink-soft/85'
@@ -45,12 +45,12 @@ export function CharacterPicker({
           ) : (
             <span className="flex flex-nowrap items-center gap-1 overflow-hidden">
               {selected.slice(0, 2).map((c) => (
-                <span key={c.id} className="whitespace-nowrap rounded-md bg-paper-deep px-1 text-[10px] text-ink-soft">
+                <span key={c.id} className="whitespace-nowrap rounded-md bg-paper-deep px-1 text-xs text-ink-soft">
                   {c.name}
                 </span>
               ))}
               {selected.length > 2 && (
-                <span className="shrink-0 rounded-md bg-paper-deep px-1 text-[10px] text-ink-soft">
+                <span className="shrink-0 rounded-md bg-paper-deep px-1 text-xs text-ink-soft">
                   +{selected.length - 2}
                 </span>
               )}
@@ -62,12 +62,12 @@ export function CharacterPicker({
       {() => (
         <>
           {characters.length === 0 && (
-            <div className="px-2 py-1.5 text-[11px] text-ink-soft">先去「设定 → 人物」建人物</div>
+            <div className="px-2 py-1.5 text-xs text-ink-soft">先去「设定 → 人物」建人物</div>
           )}
           {characters.map((c) => (
             <label
               key={c.id}
-              className="hover-row flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[11px]"
+              className="hover-row flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs"
             >
               <Checkbox
                 size="sm"
@@ -75,7 +75,7 @@ export function CharacterPicker({
                 onChange={() => c.id != null && toggle(c.id)}
               />
               <span className="truncate">{c.name || '未命名'}</span>
-              <span className="ml-auto shrink-0 text-[10px] text-ink-soft/85">{c.role}</span>
+              <span className="ml-auto shrink-0 text-xs text-ink-soft/85">{c.role}</span>
             </label>
           ))}
         </>

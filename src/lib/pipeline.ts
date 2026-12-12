@@ -1,5 +1,6 @@
 import type { ChapterRow, Project } from '../db/types'
 import { countWords } from './rules'
+import { topicStatus } from './topic'
 
 /**
  * 项目库里每本书「现在该做哪一步」。
@@ -15,6 +16,8 @@ export interface StageInput {
   dirDone: number
   dirTotal: number
   opsDays: number
+  /** 最近一次真正写正文的时间戳；识别停更书，把它拉回正文而不是带去运营 */
+  lastWrite?: number
 }
 
 export interface Stage {
@@ -25,6 +28,9 @@ export interface Stage {
   /** 下一章章号，只在正文阶段有 */
   nextChapter?: number
 }
+
+/** 有正文但超过这么多天没动笔，判为停更：主按钮拉回正文，而不是带去排发布 */
+const STALE_DAYS = 7
 
 export function projectStage(i: StageInput): Stage {
   const p = i.project
@@ -38,7 +44,8 @@ export function projectStage(i: StageInput): Stage {
    * 前九步是给新书铺路的，已经上路了就只看下一章。
    */
   if (!hasText) {
-    if (!(p.pitch || p.topicLine)) return { n: '①', label: '选题', to: '/setup', cta: '去①选题' }
+    // 口径与选题页体检一致：体检没全过就还在①，不再「写了卖点就算过了」
+    if (topicStatus(p).level !== 'ready') return { n: '①', label: '选题', to: '/setup', cta: '去①选题' }
     if (!p.verdict) return { n: '②', label: '验证', to: '/verify', cta: '去②验证' }
     if (i.dirDone < i.dirTotal) {
       return { n: '③', label: '方向', to: '/direction', cta: `方向 ${i.dirDone}/${i.dirTotal} · 去填` }
@@ -58,6 +65,9 @@ export function projectStage(i: StageInput): Stage {
       nextChapter: empty.index,
     }
   }
+  // 有正文但很久没动笔：别带去排发布/修订，先把人拉回正文接着写
+  const idleDays = i.lastWrite ? Math.floor((Date.now() - i.lastWrite) / 864e5) : Infinity
+  if (idleDays >= STALE_DAYS) return { n: '⑦', label: '正文', to: '/manuscript', cta: '继续写' }
   if (i.opsDays === 0) return { n: '⑧', label: '运营', to: '/ops', cta: '去排发布' }
   return { n: '⑨', label: '修订', to: '/revision', cta: '去修订' }
 }

@@ -76,7 +76,7 @@ function PowerEditor({ projectId }: { projectId: number }) {
           <div className="space-y-2">
             {tiers.map((t, i) => (
               <div key={i} className="grid items-center gap-2 rounded-lg border border-line p-2 sm:grid-cols-[32px_1fr_1.2fr_1.2fr_auto]">
-                <div className="text-center text-[11px] text-ink-soft/85">{i + 1}</div>
+                <div className="text-center text-xs text-ink-soft/85">{i + 1}</div>
                 <Input
                   placeholder="等级名，如：值守人"
                   value={t.name}
@@ -115,7 +115,7 @@ function PowerEditor({ projectId }: { projectId: number }) {
       </Section>
 
       {tiers.length > 0 && volCount != null && volCount > 0 && tiers.length < volCount && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
           计划 {volCount} 卷，等级表只有 {tiers.length} 级 —— 每卷至少要有一次看得见的级差，否则升级感会在中段消失。补到 {volCount} 级以上，或者减一卷。
         </p>
       )}
@@ -230,14 +230,14 @@ function HealthTile({
       }`}
     >
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-[11px] text-ink-soft">{label}</span>
+        <span className="text-xs text-ink-soft">{label}</span>
         <span className={`font-serif text-[17px] leading-none ${ok ? 'text-brand' : 'text-ink'}`}>
           {value}
-          <span className="text-[10px] text-ink-soft">/{total}</span>
+          <span className="text-xs text-ink-soft">/{total}</span>
         </span>
       </div>
       <ProgressBar value={value} max={total} tone={ok ? 'brand' : 'warn'} className="mt-1.5" />
-      <div className="mt-1.5 text-[10px] leading-relaxed text-ink-soft">{note}</div>
+      <div className="mt-1.5 text-xs leading-relaxed text-ink-soft">{note}</div>
     </button>
   )
 }
@@ -388,7 +388,7 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
       <Section
         title="地基体检"
         desc="只回答「有没有、够不够」，不评价好坏。点一格直接跳过去。"
-        actions={<span className="text-[10px] text-ink-soft">未标释放卷 {unmarked} 条</span>}
+        actions={<span className="text-xs text-ink-soft">未标释放卷 {unmarked} 条</span>}
       >
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <HealthTile
@@ -440,10 +440,10 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
         </div>
 
         <details className="mt-2 rounded-lg border border-line bg-paper/50 px-3 py-2">
-          <summary className="cursor-pointer select-none text-[11px] text-ink-soft">
+          <summary className="cursor-pointer select-none text-xs text-ink-soft">
             卷一释放清单与分卷分布（{volKeys.length ? `${volKeys.length} 个卷次已标` : '还没标'}）
           </summary>
-          <div className="mt-2 space-y-1 text-[11px] leading-relaxed">
+          <div className="mt-2 space-y-1 text-xs leading-relaxed">
             {volKeys.length === 0 && (
               <div className="text-ink-soft">
                 还没有条目标了释放卷 —— 标了才知道卷一卷二各放什么，这一栏才叫「释放量」。
@@ -499,7 +499,7 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
             >
               {x}
               <span
-                className={`text-[10px] tabular-nums ${
+                className={`text-xs tabular-nums ${
                   on ? 'text-brand/70' : n > 0 ? 'text-ink-soft/85' : 'text-ink-soft/85'
                 }`}
               >
@@ -525,12 +525,12 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
               className="flex w-full items-center justify-between gap-3 rounded-xl border border-dashed border-line bg-surface px-3.5 py-2.5 text-left transition hover:border-brand/45"
             >
               <span className="min-w-0">
-                <span className="block text-[11.5px] font-medium text-ink">按六个维度一次建好</span>
-                <span className="mt-0.5 block text-[10.5px] text-ink-soft">
+                <span className="block text-xs font-medium text-ink">按六个维度一次建好</span>
+                <span className="mt-0.5 block text-xs text-ink-soft">
                   地理 / 势力 / 历史 / 规则 / 经济 / 日常质感，内容空着，挑要写的填
                 </span>
               </span>
-              <span className="shrink-0 text-[11px] text-brand">建六条 →</span>
+              <span className="shrink-0 text-xs text-brand">建六条 →</span>
             </button>
           )}          <EntityList
             table={db.worldDims}
@@ -631,8 +631,8 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
         <div className="space-y-4">
           <div className="rounded-xl border border-line/80 bg-surface px-3.5 py-2.5">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-[11px] text-ink-soft">功能位覆盖</span>
-              <span className="text-[10px] text-ink-soft">
+              <span className="text-xs text-ink-soft">功能位覆盖</span>
+              <span className="text-xs text-ink-soft">
                 {roleCovered.length}/{ROLE_SLOTS.length}
               </span>
             </div>
@@ -644,7 +644,7 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
                 return (
                   <span
                     key={r}
-                    className={`rounded-md border px-2 py-1 text-[10.5px] ${
+                    className={`rounded-md border px-2 py-1 text-xs ${
                       state === 'ok'
                         ? 'border-brand/30 bg-brand/8 text-brand'
                         : state === 'slot'
@@ -665,12 +665,12 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
               className="flex w-full items-center justify-between gap-3 rounded-xl border border-dashed border-line bg-surface px-3.5 py-2.5 text-left transition hover:border-brand/45"
             >
               <span className="min-w-0">
-                <span className="block text-[11.5px] font-medium text-ink">按功能位建四个人</span>
-                <span className="mt-0.5 block text-[10.5px] text-ink-soft">
+                <span className="block text-xs font-medium text-ink">按功能位建四个人</span>
+                <span className="mt-0.5 block text-xs text-ink-soft">
                   主角 / 主要对手 / 助力者 / 情感线，先占位，再写小传
                 </span>
               </span>
-              <span className="shrink-0 text-[11px] text-brand">建四条 →</span>
+              <span className="shrink-0 text-xs text-brand">建四条 →</span>
             </button>
           )}
           <Link            to="/characters"
@@ -678,11 +678,11 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
           >
             <span className="min-w-0">
               <span className="block text-[13px] font-medium text-ink">人物关系搬到「人物谱系」了</span>
-              <span className="mt-0.5 block text-[10.5px] leading-relaxed text-ink-soft">
+              <span className="mt-0.5 block text-xs leading-relaxed text-ink-soft">
                 关系图、连边、每个人没连上的提示都在那边，一页看完谁和谁是什么关系。
               </span>
             </span>
-            <span className="shrink-0 text-[11px] font-medium text-brand">去人物谱系 →</span>
+            <span className="shrink-0 text-xs font-medium text-brand">去人物谱系 →</span>
           </Link>
           <EntityList
             table={db.characters}
@@ -751,7 +751,7 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
       {tab === '约束词典' && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3">
-            <p className="max-w-2xl text-[11px] leading-relaxed text-ink-soft">
+            <p className="max-w-2xl text-xs leading-relaxed text-ink-soft">
               一条 = 能力词 + 禁区词。正文某一段里同时出现两者，就报「疑似越界」交你确认 ——
               软件不做语义判断，只做命中。词之间用 <code className="rounded-md bg-paper-deep px-1">|</code>{' '}
               分隔可以写多个。
@@ -856,7 +856,7 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
         note="设定不是越全越好：写下去会用到的那几条才值得写，空着的等用到了再补。"
       />
 
-      <div className="rounded-xl border border-line bg-surface px-4 py-3 text-[11px] text-ink-soft">
+      <div className="rounded-xl border border-line bg-surface px-4 py-3 text-xs text-ink-soft">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span>
             版本 <span className="font-medium text-ink">{APP_VERSION}</span>

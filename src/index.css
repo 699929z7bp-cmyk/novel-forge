@@ -26,7 +26,7 @@
   --text-body--line-height: 1.65;
   --text-small: 12px;
   --text-small--line-height: 1.55;
-  --text-micro: 11px;
+  --text-micro: 12px;
   --text-micro--line-height: 1.45;
 
   /* 圆角收敛成四档：顺手把 Tailwind 的默认刻度改掉，全站的 lg/xl/2xl 一起变 */
@@ -376,7 +376,16 @@ html.dark .head-sticky {
 .tap::after {
   content: '';
   position: absolute;
-  inset: -4px;
+  inset: -6px;
+}
+
+/* 触屏：顶栏图标按钮给足 44×44 的点击区，桌面端不受影响 */
+@media (pointer: coarse) {
+  header button,
+  header [data-testid='cloud-status'] {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 
 /* ============================================================
@@ -669,7 +678,7 @@ html.dark .hero-paper {
 }
 .overview--compact .card-primary p.text-small,
 .overview--compact .card-secondary p.text-small {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -876,8 +885,8 @@ html.dark .ctl-select {
   flex: none;
   display: inline-grid;
   place-content: center;
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   border-radius: 4px;
   /* 空框必须在纸面和白卡上都能看见：比 --ctl-line 再深一档 */
   border: 1px solid color-mix(in srgb, var(--color-ink) 26%, transparent);
@@ -890,8 +899,8 @@ html.dark .ctl-select {
     box-shadow 0.14s var(--ease-paper);
 }
 .cb-sm {
-  width: 13px;
-  height: 13px;
+  width: 16px;
+  height: 16px;
   border-radius: 3px;
 }
 .cb:hover:not(:disabled):not(:checked) {
@@ -1080,7 +1089,7 @@ html.dark .ctl-select {
   background-color: var(--color-surface);
   color: var(--color-ink-soft);
   box-shadow: var(--ctl-face);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.25;
 }
 

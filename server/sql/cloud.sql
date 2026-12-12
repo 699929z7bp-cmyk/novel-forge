@@ -1,3 +1,9 @@
+/* 云上那套 grant 是给 anon 角色的；自托管 PGlite 里没有这个角色，先补一个占位的 */
+do $$ begin
+  if not exists (select 1 from pg_roles where rolname = 'anon') then
+    create role anon;
+  end if;
+end $$;
 /* 云开发直连版 schema（PostgREST + RPC）。对象加 nf_ 前缀，避免和墨稿的 user_data 抢名字。 */
 create table if not exists nf_users (
   id uuid primary key default gen_random_uuid(),
@@ -437,3 +443,18 @@ begin
 end $$;
 
 grant execute on function nf_delete_account() to anon;
+-- 整本删除：前端同步层会调 nf_project_delete(p_gid)。只有所有者能删，
+-- 级联由外键收走成员/实体/正文/墓碑/审计/邀请。
+create or replace function nf_project_delete(p_gid uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare u uuid;
+begin
+  u := nf_need_uid();
+  if not exists (select 1 from nf_members where project_gid = p_gid and user_id = u and role = 'owner') then
+    raise exception 'not owner' using errcode = '42501';
+  end if;
+  delete from nf_projects where gid = p_gid;
+  return jsonb_build_object('ok', true);
+end $$;
+
+grant execute on function nf_project_delete(uuid) to anon;

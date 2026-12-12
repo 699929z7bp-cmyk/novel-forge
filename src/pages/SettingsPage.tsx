@@ -7,8 +7,8 @@ import { BackupPanel } from '../components/BackupPanel'
 import { AppearancePanel } from '../components/settings/AppearancePanel'
 import { AboutPanel } from '../components/settings/AboutPanel'
 import { toast } from '../lib/toast'
-import { deleteAccount, lastUsername, readSettings, signout, wipeLocalData } from '../lib/sync'
-import { CLOUD_BASE } from '../lib/cloud'
+import { clearSettings, deleteAccount, lastUsername, readSettings, signout, wipeLocalData } from '../lib/sync'
+import { getBaseUrl, isCustomBase, resetBaseUrl, setBaseUrl } from '../lib/cloud'
 
 type Tab = 'account' | 'appearance' | 'sync' | 'data' | 'ai' | 'about'
 
@@ -57,6 +57,34 @@ export function SettingsPage() {
       setBusy(false)
     }
   }
+  /* 服务器地址：默认云端网关，也可换成自托管那套（server/） */
+  const [editingBase, setEditingBase] = useState(false)
+  const [baseDraft, setBaseDraft] = useState(() => getBaseUrl())
+  const [custom, setCustom] = useState(() => isCustomBase())
+
+  const saveBase = () => {
+    try {
+      setBaseUrl(baseDraft)
+      /* 旧令牌只对旧服务器有效：换完必须重登，否则每个请求都是 401 */
+      clearSettings()
+      setSigned(false)
+      setCustom(isCustomBase())
+      setEditingBase(false)
+      toast('服务器地址已换，请重新登录一次', 'ok')
+    } catch (e) {
+      toast(e instanceof Error ? e.message : '地址不对', 'error')
+    }
+  }
+
+  const useDefaultBase = () => {
+    resetBaseUrl()
+    clearSettings()
+    setSigned(false)
+    setCustom(false)
+    setBaseDraft(getBaseUrl())
+    toast('已改回默认云端地址，请重新登录', 'ok')
+  }
+
   const [confirmDel, setConfirmDel] = useState(false)
 
   const delAccount = async () => {
@@ -77,12 +105,18 @@ export function SettingsPage() {
     <div className="space-y-4">
       <PageHeader
         title="设置"
-        desc="账号、同步、AI 辅助都在这一页。写作相关的九个阶段不在这里。"
-        actions={<Badge tone={signed ? 'brand' : 'muted'}>{signed ? `已登录 · ${who || '账号'}` : '未登录'}</Badge>}
+        desc={__SINGLE_FILE__ ? '离线单文件版：数据、备份、AI 设置都在这一页，没有账号也没有云端。' : '账号、同步、AI 辅助都在这一页。写作相关的九个阶段不在这里。'}
+        actions={<Badge tone={signed ? 'brand' : 'muted'}>{__SINGLE_FILE__ ? '离线版' : signed ? `已登录 · ${who || '账号'}` : '未登录'}</Badge>}
       />
 
+      {__SINGLE_FILE__ && (
+        <div className="rounded-xl border border-brand/35 bg-brand/[0.06] px-3 py-2.5 text-xs leading-relaxed text-ink">
+          单文件离线版：没有账号、不连云端，所有内容只存在这台电脑的浏览器里。换电脑或把工作台交给别人时，用「数据」里的整库导出，再在新电脑的同一份 html 里导入。
+        </div>
+      )}
+
       <div className="flex flex-wrap gap-1.5 rounded-xl border border-line bg-surface p-1.5">
-        {TABS.map((t) => (
+        {TABS.filter((t) => !__SINGLE_FILE__ || t.key !== 'sync').map((t) => (
           <button
             key={t.key}
             type="button"
@@ -92,22 +126,35 @@ export function SettingsPage() {
             }`}
           >
             <div className="text-[13px] font-medium">{t.label}</div>
-            <div className="mt-0.5 text-[10px] text-ink-soft/85">{t.hint}</div>
+            <div className="mt-0.5 text-xs text-ink-soft/85">{t.hint}</div>
           </button>
         ))}
       </div>
 
-      {tab === 'account' && (
+      {tab === 'account' && (__SINGLE_FILE__ ? (
+        <Section
+          title="不需要账号"
+          desc="这是单文件离线版：没有账号系统，也没有云端服务，双击打开就能写。"
+        >
+          <div className="space-y-2 text-xs leading-relaxed text-ink-soft">
+            <div>书、设定、正文都存在这台电脑的浏览器里；关掉再打开，还是原样。</div>
+            <div>换电脑或把工作台交给别人：到「数据」导出整库 JSON，再在新电脑的同一份 html 里导入。</div>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Btn variant="primary" onClick={() => setTab('data')}>去「数据」导出 / 导入</Btn>
+          </div>
+        </Section>
+        ) : (
         <div className="space-y-4">
           <Section title="当前账号" desc="书都在云端：这台登录上，打开就是你的书库；换一台登录，同一份书库原样跟过去。">
             {signed ? (
               <div className="space-y-3">
                 <div className="flex flex-wrap items-baseline gap-2">
                   <span className="text-[20px] font-semibold">{who || '这个账号'}</span>
-                  <span className="text-[11px] text-ink-soft">云端已连接</span>
+                  <span className="text-xs text-ink-soft">云端已连接</span>
                 </div>
-                <div className="rounded-lg border border-line bg-paper/60 px-3 py-2 text-[11px] leading-relaxed text-ink-soft">
-                  <div>服务器：{CLOUD_BASE.replace('https://', '').replace('.api.tcloudbasegateway.com', '')}</div>
+                <div className="rounded-lg border border-line bg-paper/60 px-3 py-2 text-xs leading-relaxed text-ink-soft">
+                  <div className="break-all">服务器：{getBaseUrl()}</div>
                   <div className="mt-1">登录状态会记住；关掉再开还是登录中，不用重输密码。</div>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -129,8 +176,39 @@ export function SettingsPage() {
             )}
           </Section>
 
+          <Section
+            title="服务器地址"
+            desc="默认连云端网关；要用自己的自托管服务（项目里 server/ 那套），把地址填成它给的网址，登录、同步、协作都走它。"
+          >
+            {editingBase ? (
+              <div className="space-y-2">
+                <input
+                  value={baseDraft}
+                  onChange={(e) => setBaseDraft(e.target.value)}
+                  placeholder="http://localhost:8787 或 https://你的域名"
+                  spellCheck={false}
+                  autoComplete="off"
+                  className="w-full rounded-lg border border-line bg-paper px-3 py-2 text-xs text-ink outline-none focus:border-brand"
+                />
+                <div className="text-xs text-ink-soft">换完要重新登录一次：旧令牌只对旧服务器有效。</div>
+                <div className="flex flex-wrap gap-2">
+                  <Btn variant="primary" onClick={saveBase}>保存并切换</Btn>
+                  <Btn variant="ghost" onClick={() => { setEditingBase(false); setBaseDraft(getBaseUrl()) }}>取消</Btn>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="break-all rounded-lg border border-line bg-paper/60 px-3 py-2 text-xs text-ink-soft">{getBaseUrl()}</div>
+                <div className="flex flex-wrap gap-2">
+                  <Btn variant="outline" onClick={() => { setBaseDraft(getBaseUrl()); setEditingBase(true) }}>改服务器地址</Btn>
+                  {custom && <Btn variant="ghost" onClick={useDefaultBase}>恢复默认云端</Btn>}
+                </div>
+              </div>
+            )}
+          </Section>
+
           <Section title="这个账号能做什么" desc="一句话：一个账号 = 一份云端的书库。">
-            <ul className="space-y-1.5 text-[11px] leading-relaxed text-ink-soft">
+            <ul className="space-y-1.5 text-xs leading-relaxed text-ink-soft">
               <li>· 换电脑：同一个用户名密码登录，书自动落地，正文、细纲、设定都在。</li>
               <li>· 一起写：所有者生成邀请码，对方用自己的账号加入同一本书，按字段留时间戳合并。</li>
               <li>· 删除有墓碑：删掉的章不会因为别人还有旧稿就复活。</li>
@@ -142,7 +220,7 @@ export function SettingsPage() {
             <div className="flex flex-wrap items-center gap-2">
               {confirmDel ? (
                 <>
-                  <span className="text-[11px] text-warn">确认注销？此操作无法撤销。</span>
+                  <span className="text-xs text-warn">确认注销？此操作无法撤销。</span>
                   <Btn variant="outline" onClick={() => void delAccount()} disabled={busy}>
                     {busy ? '注销中…' : '确认注销'}
                   </Btn>
@@ -154,7 +232,7 @@ export function SettingsPage() {
             </div>
           </Section>
 
-          <div className="flex flex-wrap gap-3 text-[11px] text-ink-soft">
+          <div className="flex flex-wrap gap-3 text-xs text-ink-soft">
             <button type="button" className="underline-offset-2 hover:text-brand hover:underline" onClick={() => navigate('/privacy')}>
               隐私政策
             </button>
@@ -163,9 +241,10 @@ export function SettingsPage() {
             </button>
           </div>
         </div>
+        )
       )}
 
-      {tab === 'sync' && <SyncPanel signed={signed} />}
+      {tab === 'sync' && !__SINGLE_FILE__ && <SyncPanel signed={signed} />}
 
       {tab === 'data' && <BackupPanel />}
 
@@ -179,14 +258,14 @@ export function SettingsPage() {
             <AiConfig />
           </Section>
           <Section title="它只做润色，不写正文" desc="这条边界写死在代码里。">
-            <div className="space-y-1.5 text-[11px] leading-relaxed text-ink-soft">
+            <div className="space-y-1.5 text-xs leading-relaxed text-ink-soft">
               <div>· 验证页：只出「3 个差异化备选」，采纳才填进空格。</div>
               <div>· 方向页：只出「哪里不一样」的几种说法。</div>
               <div>· 正文页：选中一段可润色 / 降重 / 降 AI 味，换字换句，不换情节、不续写、不按细纲成章。</div>
               <button
                 type="button"
                 onClick={() => navigate('/ai')}
-                className="mt-1 text-[11px] text-brand underline-offset-2 hover:underline"
+                className="mt-1 text-xs text-brand underline-offset-2 hover:underline"
               >
                 看完整说明 →
               </button>
