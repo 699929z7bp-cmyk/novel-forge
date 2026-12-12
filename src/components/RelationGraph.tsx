@@ -129,7 +129,7 @@ export function RelationGraph({
                   textAnchor="middle"
                   dominantBaseline="middle"
                   className="select-none"
-                  fontSize={9.5}
+                  fontSize={12}
                   fill={look.hot ? 'var(--color-brand)' : 'var(--color-ink-soft)'}
                   stroke="var(--color-surface)"
                   strokeWidth={3}
@@ -178,7 +178,7 @@ export function RelationGraph({
                   x={n.x}
                   y={n.y + n.r + 12}
                   textAnchor="middle"
-                  fontSize={9}
+                  fontSize={12}
                   fill="var(--color-ink-soft)"
                   className="select-none"
                 >
@@ -190,7 +190,7 @@ export function RelationGraph({
         </svg>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[10px] text-ink-soft">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink-soft">
         <span className="tabular-nums">
           关系 {edges.length} 条 · 连上 {cov.linked}/{cov.total} 人
         </span>
@@ -211,7 +211,7 @@ export function RelationGraph({
         )}
       </div>
 
-      <p className="text-[10px] text-ink-soft/85 sm:hidden">图上左右滑，能看到整圈的人</p>
+      <p className="text-xs text-ink-soft/85 sm:hidden">图上左右滑，能看到整圈的人</p>
     </div>
   )
 }

@@ -1,22 +1,90 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { createPortal } from 'react-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import type { Project } from '../db/types'
-import { CHANNELS, GENRE_GROUPS, SUB_GENRES, TAG_POOL } from '../lib/options'
+import { CHANNELS, GENRE_GROUPS, SUB_GENRES, TAG_POOL, type ChannelDef } from '../lib/options'
+import { capacity } from '../lib/ops'
+import { PITCH_GOOD, PITCH_MAX, PITCH_MIN, topicStatus } from '../lib/topic'
+import { registerFlusher } from '../lib/flush'
+import { changedProjectFields, conflictedProjectFields } from '../lib/projectConflict'
+import { toast } from '../lib/toast'
+import { isReadOnly, loadRole } from '../lib/permission'
+import { copyText, topicCardText } from '../lib/topicCard'
+import { examplesFor } from '../lib/pitchExamples'
 import { useApp } from '../store/app'
 import { RequireProject } from '../components/RequireProject'
 import { TagInput } from '../components/TagInput'
 import { NextStepBar } from '../components/NextStepBar'
-import { PageSkeleton, Badge, Btn, Checkbox, Field, Input, PageHeader, ProgressRing, Section, Select, Textarea } from '../components/ui'
+import { PageSkeleton, Badge, Checkbox, Field, Input, PageHeader, ProgressRing, Section, Select, Textarea } from '../components/ui'
 
-function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
+type CheckState = 'ok' | 'bad' | 'empty'
+
+const SETUP_FIELD_CN: Partial<Record<keyof Project, string>> = {
+  title: '书名',
+  genreGroup: '大类',
+  subGenres: '子类',
+  tags: '标签',
+  topicLine: '一句话题材描述',
+  pitch: '核心卖点',
+  pitchChecks: '卖点验收线',
+  channel: '频道',
+  targetWords: '目标总字数',
+  chapterWords: '单章字数',
+  dailyWords: '日更字数',
+  stockWords: '现有存稿字数',
+  startDate: '开更日期',
+}
+
+const fieldNames = (keys: (keyof Project)[]) => {
+  const names = keys.slice(0, 3).map((k) => SETUP_FIELD_CN[k] ?? '其他字段')
+  return `${names.join('、')}${keys.length > 3 ? ` 等 ${keys.length} 项` : ''}`
+}
+
+type SetupConflict = {
+  row: Project
+  /** 对方改过的字段 */
+  fields: (keyof Project)[]
+  /** 两边都在改、继续保存会互相覆盖的字段 */
+  overlap: (keyof Project)[]
+  at: number
+}
+
+/**
+ * 体检项有三种状态，不是两种：
+ * 没填（○ 中性）、填了但不合格（✗ 红）、合格（✓ 绿）。
+ * 以前空表和填错都标红叉，新书一进来就是五个红叉，像被骂了一顿。
+ */
+function Check({
+  state,
+  children,
+  onClick,
+}: {
+  state: CheckState
+  children: ReactNode
+  /** 没过的项可点：滚到对应输入框并聚焦 */
+  onClick?: () => void
+}) {
+  const mark = state === 'ok' ? '✓' : state === 'bad' ? '✗' : '○'
+  const markColor = state === 'ok' ? 'text-brand' : state === 'bad' ? 'text-red-600' : 'text-ink-soft/45'
+  const textColor = state === 'ok' ? 'text-ink-soft' : state === 'bad' ? 'text-red-700' : 'text-ink-soft/85'
+  const inner = (
+    <>
+      <span className={markColor}>{mark}</span>
+      <span className={textColor}>{children}</span>
+    </>
+  )
+  if (!onClick) return <div className="flex items-start gap-2 text-xs leading-relaxed">{inner}</div>
   return (
-    <div className="flex items-start gap-2 text-[11px] leading-relaxed">
-      <span className={ok ? 'text-brand' : 'text-red-500'}>{ok ? '✓' : '✗'}</span>
-      <span className={ok ? 'text-ink-soft' : 'text-red-700'}>{children}</span>
-    </div>
+    <button
+      type="button"
+      onClick={onClick}
+      title="跳到这一项"
+      className="flex w-full items-start gap-2 rounded-md text-left text-xs leading-relaxed transition-colors hover:bg-brand/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/40"
+    >
+      {inner}
+    </button>
   )
 }
 
@@ -29,7 +97,7 @@ function Presets({ list, onPick, suffix }: { list: number[]; onPick: (v: number)
           key={v}
           type="button"
           onClick={() => onPick(v)}
-          className="rounded-md border border-line bg-paper/60 px-2 py-0.5 text-[10px] tabular-nums text-ink-soft transition-[color,background-color,border-color] hover:border-brand/40 hover:text-brand"
+          className="tap min-h-11 rounded-md border border-line bg-paper/60 px-2 py-1 text-xs tabular-nums text-ink-soft transition-[color,background-color,border-color] hover:border-brand/40 hover:text-brand sm:min-h-0 sm:py-0.5"
         >
           {v >= 10000 ? `${v / 10000} 万` : v.toLocaleString()}
           {suffix}
@@ -39,124 +107,568 @@ function Presets({ list, onPick, suffix }: { list: number[]; onPick: (v: number)
   )
 }
 
-/** 卖点三条验收线：软件判不了好坏，但可以记住你勾过哪几条 */
+/**
+ * 卖点三条验收线：软件判不了好坏，但可以记住你勾过哪几条。
+ * 存 key 不存文案：以后改措辞，老勾选不会因为对不上字而全丢。
+ */
 const PITCH_LINES = [
-  '陌生人听完会追问「然后呢」',
-  '这一句能反推出 20 个以上具体冲突',
-  '能和榜单前 20 名指出一处不同',
+  { key: 'why', label: '陌生人听完会追问「然后呢」' },
+  { key: 'conflicts', label: '这一句能反推出 20 个以上具体冲突' },
+  { key: 'different', label: '能和榜单前 20 名指出一处不同' },
+] as const
+
+type PitchKey = (typeof PITCH_LINES)[number]['key']
+const PITCH_KEYS = new Set<string>(PITCH_LINES.map((x) => x.key))
+
+/** 旧版本把勾选存在 localStorage（存的是文案）：只读一次，搬进项目行后删掉 */
+function legacyPitchChecks(projectId: number): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(`novel-forge-pitch-check-${projectId}`) ?? '[]') as unknown
+    if (!Array.isArray(raw)) return []
+    return [
+      ...new Set(
+        raw
+          .map((x) => {
+            if (typeof x !== 'string') return ''
+            if (PITCH_KEYS.has(x)) return x
+            return PITCH_LINES.find((l) => l.label === x)?.key ?? ''
+          })
+          .filter(Boolean),
+      ),
+    ]
+  } catch {
+    return []
+  }
+}
+
+
+/** 数字输入的硬边界：不夹住就会出现「2848 年写完」和 NaN-NaN */
+const MAX_TARGET_WORDS = 20_000_000
+const MAX_CHAPTER_WORDS = 10_000
+const MAX_DAILY_WORDS = 50_000
+
+function toInt(raw: string, max: number): number {
+  const n = Math.floor(Number(raw))
+  if (!Number.isFinite(n) || n <= 0) return 0
+  return Math.min(max, n)
+}
+
+/**
+ * 老库 / 云端同步过来的行可能缺字段（pitch、tags 都没有）。
+ * 直接 .trim() 会把整页炸成白屏，这里先补齐再进表单。
+ */
+function normalizeProject(p: Project): Project {
+  return {
+    ...p,
+    subGenres: Array.isArray(p.subGenres) ? p.subGenres : [],
+    tags: Array.isArray(p.tags) ? p.tags : [],
+    pitch: typeof p.pitch === 'string' ? p.pitch : '',
+    pitchChecks: Array.isArray(p.pitchChecks) ? [...new Set(p.pitchChecks.filter((k) => PITCH_KEYS.has(k)))] : [],
+    topicLine: typeof p.topicLine === 'string' ? p.topicLine : '',
+    targetWords: Number(p.targetWords) || 0,
+    chapterWords: Number(p.chapterWords) || 0,
+    dailyWords: Number(p.dailyWords) || 0,
+    stockWords: Number(p.stockWords) || 0,
+    channel: typeof p.channel === 'string' ? p.channel : '',
+    genreGroup: typeof p.genreGroup === 'string' ? p.genreGroup : '',
+  }
+}
+
+/** 频道指标不是人人都懂：把首订、追订这些词摊开，别让新人靠猜 */
+function ChannelGlossary({ def }: { def: ChannelDef }) {
+  return (
+    <details className="mt-2 border-t border-line/70 pt-2">
+      <summary className="cursor-pointer text-xs text-ink-soft marker:text-ink-soft/60">
+        这些指标什么意思？
+      </summary>
+      <dl className="mt-1.5 space-y-1">
+        {def.glossary.map((g) => (
+          <div key={g.term} className="text-xs leading-relaxed">
+            <dt className="inline font-medium text-ink">{g.term}</dt>
+            <dd className="inline text-ink-soft">：{g.note}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  )
+}
+
+/** 常用词一次说清：这些词后面每一步都会反复出现，第一次遇到不该靠猜 */
+const TERMS = [
+  { term: '频道', note: '书发在哪个分区，决定指标和节奏；同一题材在不同频道写法不一样' },
+  { term: '金手指', note: '主角比别人多出来的那一点优势，必须能持续制造麻烦和机会' },
+  { term: '爽点', note: '读者明知会发生、仍然愿意等着看的那一下兑现' },
+  { term: '钩子', note: '一章结尾让人非点下一章不可的东西：悬念、危机、新信息都算' },
+  { term: '对标', note: '同题材里已经跑通的作品，用来校准节奏和读者预期，不是照着抄' },
 ]
 
+function TermBook() {
+  return (
+    <details className="rounded-xl border border-line bg-surface p-4">
+      <summary className="cursor-pointer text-xs font-semibold text-ink">这些词什么意思？</summary>
+      <dl className="mt-2 space-y-1.5">
+        {TERMS.map((t) => (
+          <div key={t.term} className="text-xs leading-relaxed">
+            <dt className="inline font-medium text-ink">{t.term}</dt>
+            <dd className="inline text-ink-soft">：{t.note}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  )
+}
 
 function SetupInner() {
   const id = useApp((s) => s.currentProjectId)!
   const project = useLiveQuery(() => db.projects.get(id), [id])
 
   const [draft, setDraft] = useState<Project | null>(null)
-  const [saved, setSaved] = useState(false)
-  const navigate = useNavigate()
-  /** 三条验收线存本机：换设备不跟走，但它本来就是个提醒，不是数据 */
-  const pitchKey = `novel-forge-pitch-check-${id}`
-  const [pitchOk, setPitchOk] = useState<string[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(pitchKey) ?? '[]') as string[]
-    } catch {
-      return []
-    }
-  })
-  const togglePitch = (label: string) => {
-    const next = pitchOk.includes(label) ? pitchOk.filter((x) => x !== label) : [...pitchOk, label]
-    setPitchOk(next)
-    localStorage.setItem(pitchKey, JSON.stringify(next))
-  }
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+
   const dirty = useRef(false)
   const pending = useRef<Partial<Project>>({})
   const timer = useRef<number | undefined>(undefined)
   const savedTimer = useRef<number | undefined>(undefined)
+  const alive = useRef(true)
+  const errored = useRef(false)
+  /** 记住每个大类上次选的子类：玄幻→都市→玄幻，切回来还能接上 */
+  const subCache = useRef<Record<string, string[]>>({})
+  const readonlyWarned = useRef(false)
+  /** 上一次看到的库版本：用来算「别人改了哪些字段」 */
+  const baseRef = useRef<Project | null>(null)
+  /** 自己刚写进去的 updatedAt：不能把自己的写当成「别人改的」 */
+  const ownStamps = useRef<Set<number>>(new Set())
+  /** 自己写入的时间戳必须单调：同一毫秒连写、时钟回拨都不会撞号 */
+  const lastStamp = useRef(0)
+  const nextStamp = () => {
+    const s = Math.max(Date.now(), lastStamp.current + 1)
+    lastStamp.current = s
+    return s
+  }
+  const conflictRef = useRef(false)
+  const [conflict, setConflict] = useState<SetupConflict | null>(null)
+  /** 复制选题卡刚成功：按钮文字短暂变成「已复制」 */
+  const [copied, setCopied] = useState(false)
+  /** 卖点示例抽屉 */
+  const [examplesOpen, setExamplesOpen] = useState(false)
 
+  /**
+   * 另一个窗口 / 另一台设备改了同一本书。
+   *
+   * 不能像以前那样「正在打字就整个忽略」：对方改的是另一个字段时，应该悄悄并进来；
+   * 改的是同一个字段时，停下来让人选，而不是等 350ms 后互相覆盖。
+   */
   useEffect(() => {
-    if (project && !dirty.current) setDraft(project)
+    if (!project) return
+    const prev = baseRef.current
+    baseRef.current = project
+    if (!prev) {
+      // 老版本把三条验收线放在 localStorage：第一次打开时搬进项目行，成功后再删旧键
+      const legacy = Array.isArray(project.pitchChecks) ? [] : legacyPitchChecks(project.id!)
+      if (legacy.length) {
+        const stamp = nextStamp()
+        ownStamps.current.add(stamp)
+        const key = `novel-forge-pitch-check-${project.id}`
+        void db.projects
+          .update(project.id!, { pitchChecks: legacy, updatedAt: stamp })
+          .then(() => localStorage.removeItem(key))
+          .catch(() => undefined)
+        if (!dirty.current) setDraft(normalizeProject({ ...project, pitchChecks: legacy }))
+        return
+      }
+      if (!dirty.current) setDraft(normalizeProject(project))
+      return
+    }
+
+    const at = project.updatedAt ?? 0
+    if (ownStamps.current.has(at)) {
+      // liveQuery 可能合并多次写，只留最新一条会攒下旧记号；顺手清掉 <= 这一版的
+      for (const s of ownStamps.current) if (s <= at) ownStamps.current.delete(s)
+      // 自己的写回来了：没新改动就跟上（normalize 会补默认值），还在打就保持手里的稿
+      if (!dirty.current && !Object.keys(pending.current).length) setDraft(normalizeProject(project))
+      return
+    }
+    if (at <= (prev.updatedAt ?? 0)) return
+
+    const changed = changedProjectFields(prev, project)
+    if (!changed.length) return
+
+    const localKeys = Object.keys(pending.current) as (keyof Project)[]
+    if (!dirty.current || !localKeys.length) {
+      setDraft(normalizeProject(project))
+      if (conflictRef.current) {
+        conflictRef.current = false
+        setConflict(null)
+      }
+      return
+    }
+
+    // 对方改的和你手里改的不重叠：并进来，不用打扰。
+    // 大类/子类算一组：只改其中一个也算撞车，否则会拼出「玄幻 + 都市异能」这种非法组合。
+    const overlap = conflictedProjectFields(changed, localKeys)
+    if (!overlap.length) {
+      const incoming = Object.fromEntries(changed.map((k) => [k, project[k]])) as Partial<Project>
+      setDraft((d) => (d ? { ...d, ...incoming } : normalizeProject(project)))
+      return
+    }
+
+    // 真冲突：停掉自动保存，把「改了哪些字段」摆到桌面上
+    window.clearTimeout(timer.current)
+    conflictRef.current = true
+    setSaveState('idle')
+    setConflict((c) => ({
+      row: project,
+      fields: [...new Set([...(c?.fields ?? []), ...changed])],
+      overlap: [...new Set([...(c?.overlap ?? []), ...overlap])],
+      at: project.updatedAt,
+    }))
   }, [project])
 
-  useEffect(
-    () => () => {
+  /**
+   * 把攒着的改动立刻写库。三个地方会调它：350ms 防抖到点、卸载、关页钩子。
+   * 失败不抛给调用方，而是把改动放回 pending，并让 Hero 显示「保存失败 · 重试」。
+   */
+  const flush = useCallback(async (force = false) => {
+    window.clearTimeout(timer.current)
+    // 冲突没解决时不自动写：先让人选「用谁的」，别 350ms 后悄悄盖掉对方
+    if (conflictRef.current && !force) return
+    const changes = { ...pending.current }
+    if (!Object.keys(changes).length) return
+    pending.current = {}
+    const stamp = nextStamp()
+    ownStamps.current.add(stamp)
+    try {
+      const n = await db.projects.update(id, { ...changes, updatedAt: stamp })
+      if (!n) throw new Error('project-missing')
+      dirty.current = false
+      errored.current = false
+      if (alive.current) {
+        setSaveState('saved')
+        window.clearTimeout(savedTimer.current)
+        savedTimer.current = window.setTimeout(() => {
+          if (alive.current) setSaveState('idle')
+        }, 4000)
+      }
+    } catch {
+      ownStamps.current.delete(stamp)
+      // 写失败也要把这一笔留住，下一次输入、点重试、关页都还会再写
+      pending.current = { ...changes, ...pending.current }
+      if (alive.current) setSaveState('error')
+      if (!errored.current) {
+        errored.current = true
+        toast('保存失败：改动还留在本地，点「重试」再写一次', 'error')
+      }
+    }
+  }, [id])
+
+  useEffect(() => {
+    alive.current = true
+    const off = registerFlusher(() => flush())
+    return () => {
+      alive.current = false
+      off()
       window.clearTimeout(timer.current)
       window.clearTimeout(savedTimer.current)
-    },
-    [],
-  )
+      // 只 clearTimeout 会把最后 350ms 内的输入直接吞掉：卸载前必须落库
+      void flush()
+    }
+  }, [flush])
+  // Ctrl/⌘+Z 只在「焦点不在输入框」时接管：在 textarea 里它必须留给浏览器自己的撤销
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey) return
+      if (e.key.toLowerCase() !== 'z') return
+      const t = e.target as HTMLElement | null
+      const tag = t?.tagName?.toLowerCase()
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || t?.isContentEditable) return
+      if (!undoRef.current) return
+      e.preventDefault()
+      restoreRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  // 示例抽屉：打开时焦点进来，Tab 圈在抽屉里，Esc 关掉后焦点回到触发按钮
+  useEffect(() => {
+    if (!examplesOpen) return
+    const panel = sheetRef.current
+    const prev = document.activeElement as HTMLElement | null
+    const focusables = () =>
+      Array.from(
+        panel?.querySelectorAll<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      ).filter((el) => !el.hasAttribute('disabled'))
+    focusables()[0]?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setExamplesOpen(false)
+        return
+      }
+      if (e.key !== 'Tab') return
+      const list = focusables()
+      if (!list.length) return
+      const first = list[0]
+      const last = list[list.length - 1]
+      const active = document.activeElement
+      if (e.shiftKey && (active === first || !panel?.contains(active as Node))) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && (active === last || !panel?.contains(active as Node))) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      prev?.focus?.()
+    }
+  }, [examplesOpen])
 
+  /** 只读身份：一行都不许写。拦在写入口，不靠在每个控件上撒 disabled —— 漏一个就是静默丢稿 */
+  const readOnly = isReadOnly(loadRole())
   const patch = (p: Partial<Project>) => {
+    if (readOnly) {
+      if (!readonlyWarned.current) {
+        readonlyWarned.current = true
+        toast('当前身份是只读，改动没有保存。要改稿请去「协作权限」切成作者。', 'error')
+      }
+      return
+    }
     setDraft((d) => (d ? { ...d, ...p } : d))
     pending.current = { ...pending.current, ...p }
     dirty.current = true
+    setSaveState('saving')
     window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(async () => {
-      const changes = { ...pending.current, updatedAt: Date.now() }
-      pending.current = {}
-      await db.projects.update(id, changes)
-      dirty.current = false
-      // 停手 350ms 才写库，不给个回执，人不知道到底存没存
-      setSaved(true)
-      window.clearTimeout(savedTimer.current)
-      savedTimer.current = window.setTimeout(() => setSaved(false), 2600)
+    // 冲突未解决时只改手里的稿，不再排自动保存；人一选就立刻写
+    if (conflictRef.current) {
+      setSaveState('idle')
+      return
+    }
+    timer.current = window.setTimeout(() => {
+      void flush()
     }, 350)
+  }
+  /**
+   * 撤销：只对「结构性变更」生效（换大类丢子类、插骨架动卖点）。
+   * 快照整份表单，撤销时原样 patch 回去 —— 走同一条防抖与保存链路，不另开写入口。
+   * 期限由 toast 决定（6 秒），过期就没得撤，避免撤到几步之前。
+   */
+  const undoRef = useRef<{ snapshot: Project; label: string } | null>(null)
+  const restoreRef = useRef<() => void>(() => {})
+  const sheetRef = useRef<HTMLDivElement>(null)
+  restoreRef.current = () => {
+    const u = undoRef.current
+    if (!u) return
+    undoRef.current = null
+    patch(u.snapshot)
+    toast('已撤销：' + u.label, 'ok')
+  }
+
+  /** 先记账再动：变更后 6 秒内，toast 上有「撤销」，非输入框里 Ctrl+Z 也能撤 */
+  const changeWithUndo = (label: string, run: () => void) => {
+    const snapshot = { ...draft! }
+    run()
+    undoRef.current = { snapshot, label }
+    toast(label, 'info', { label: '撤销', run: () => restoreRef.current() })
+  }
+
+  /** 用我这版：把手里攒的改动立刻写进去，覆盖同名字段 */
+  const keepMine = () => {
+    conflictRef.current = false
+    setConflict(null)
+    setSaveState('saving')
+    void flush(true)
+  }
+
+  /** 改用对方的：丢掉这边未保存的改动，整页换成对方那一版 */
+  const takeLatest = () => {
+    if (!conflict) return
+    window.clearTimeout(timer.current)
+    pending.current = {}
+    dirty.current = false
+    conflictRef.current = false
+    setConflict(null)
+    setDraft(normalizeProject(conflict.row))
+    setSaveState('idle')
+    toast('已载入另一个窗口的版本；你这边未保存的改动没有写进去', 'info')
   }
 
   if (!draft) return <PageSkeleton main="h-64" rows={2} />
 
   const subs = draft.subGenres
-  const tagsOk = draft.tags.length >= 3 && draft.tags.length <= 5
-  const subOk = subs.length >= 1 && subs.length <= 2
   const channelDef = CHANNELS.find((c) => c.value === draft.channel)
+  const pitchLen = draft.pitch.trim().length
+  /** 三条验收线跟着项目行：换设备、换窗口都在；不再写 localStorage */
+  const pitchOk = draft.pitchChecks ?? []
+  const togglePitch = (key: PitchKey) => {
+    const next = pitchOk.includes(key) ? pitchOk.filter((x) => x !== key) : [...pitchOk, key]
+    patch({ pitchChecks: next })
+  }
 
   /**
-   * 体检结果只在一处算（项数随频道口径浮动，别再写死「六项」）：右侧面板逐条显示，顶部卡只取通过数画环，
-   * 免得两处口径慢慢走偏（改了一条忘了另一条）。
+   * 体检项统一从 lib/topic 取：选题页、项目库徽章、九阶段、下一步路由共用一套口径。
+   * 以前这里自己算一套，别处再算一套，同一本书四处四个状态。
    */
-  const checks = [
-    { ok: !!draft.genreGroup, label: '大类已选（只选 1 个）' },
-    { ok: subOk, label: `子类 1–2 个（当前 ${subs.length}）` },
-    { ok: tagsOk, label: `标签 3–5 个（当前 ${draft.tags.length}）` },
-    { ok: !!draft.channel, label: '频道已选' },
-    { ok: draft.pitch.trim().length >= 20, label: '卖点写够一句话' },
-    { ok: draft.chapterWords > 0 && draft.dailyWords > 0, label: '单章字数 / 日更已填' },
-    // 频道口径里的「单章 2000 字左右」原来只印一行字、不参与判定；这里落成第 7 项
-    ...(channelDef?.chapterWordsMax
-      ? [
-          {
-            ok: draft.chapterWords > 0 && draft.chapterWords <= channelDef.chapterWordsMax,
-            label: `单章 ≤ ${channelDef.chapterWordsMax} 字（${channelDef.value}口径，当前 ${draft.chapterWords}）`,
-          },
-        ]
-      : []),
-  ]
-  const passed = checks.filter((c) => c.ok).length
+  const topic = topicStatus(draft)
+  const checks = topic.checks
+  const passed = topic.passed
+  /** 三步引导只在「一个字都还没填」时出现；选了大类或写了卖点就自动收起 */
+  const blank = !draft.genreGroup && !draft.pitch.trim() && draft.tags.length === 0
 
-  /** 篇幅倒推：这几个数在三个地方要用（顶部卡、统计条、校验），一次算清 */
-  const chapters = Math.ceil(draft.targetWords / Math.max(1, draft.chapterWords))
-  const writeDays = Math.ceil(draft.targetWords / Math.max(1, draft.dailyWords))
-  const stockDays = Math.floor(draft.stockWords / Math.max(1, draft.dailyWords))
-  const endMonth = (() => {
-    if (!draft.targetWords || !draft.dailyWords) return ''
-    const d = new Date(Date.now() + writeDays * 86400000)
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-  })()
+  /** 目标字数：按频道给量级参考，不设门禁 —— 写超长是作者的选择，软件只负责让人知道常见量级 */
+  const wan = (n: number) => (Number.isInteger(n / 10000) ? String(n / 10000) : (n / 10000).toFixed(1))
+  const targetRangeHint = channelDef?.targetRange
+    ? '本频道常见 ' + wan(channelDef.targetRange[0]) + '–' + wan(channelDef.targetRange[1]) + ' 万字，只作参考。'
+    : '选频道后给参考区间。'
+  const targetOutside =
+    channelDef?.targetRange && draft.targetWords > 0
+      ? draft.targetWords < channelDef.targetRange[0]
+        ? '比本频道常见区间低（' + wan(channelDef.targetRange[0]) + ' 万起），确认是有意写短篇量级。'
+        : draft.targetWords > channelDef.targetRange[1]
+          ? '比本频道常见区间高（到 ' + wan(channelDef.targetRange[1]) + ' 万），确认是有意写长。'
+          : ''
+      : ''
+
+  /** 复制选题卡：失败要出声，不能按钮点下去没反应 */
+  const copyTopicCard = async () => {
+    const text = topicCardText({ ...draft, passed, total: checks.length })
+    const ok = await copyText(text)
+    if (!ok) {
+      toast('复制没成功：浏览器不允许写剪贴板，可以手动选中文本复制', 'error')
+      return
+    }
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 2000)
+    toast('已复制选题卡，可以直接发给编辑', 'ok')
+  }
+
+  /** 篇幅倒推：统一走 ops.capacity，存稿、休息日、已写字数才算得进去 */
+  const chapters =
+    draft.targetWords > 0 && draft.chapterWords > 0
+      ? Math.ceil(draft.targetWords / Math.max(1, draft.chapterWords))
+      : 0
+  const cap = capacity({
+    targetWords: draft.targetWords,
+    dailyWords: draft.dailyWords,
+    written: draft.stockWords,
+    stockWords: draft.stockWords,
+    restDays: draft.restDays ?? 0,
+    bufferDays: 7,
+  })
+  const stockCovers = draft.targetWords > 0 && draft.stockWords >= draft.targetWords
+  const finishMonth = cap && draft.targetWords > 0 && !stockCovers ? cap.finishDate.slice(0, 7) : ''
+  const writeDays = cap?.workDays ?? 0
+  const stockDays = cap?.stockDays ?? 0
+  const chaptersTooMany = chapters > 1200
+  /** 右栏提醒不再写死：按当前缺哪几项给下一步，全过了就指向② */
+  const openChecks = checks.filter((x) => !x.ok)
+  const openLabels = openChecks
+    .slice(0, 2)
+    .map((x) => x.label.replace(/（[^）]*）/g, ''))
+    .join('、')
+
+  /** 体检项 → 输入框：点一下没过的项，直接滚过去并聚焦 */
+  const FIELD_OF_CHECK: Record<string, string> = {
+    genre: 'field-genre',
+    sub: 'field-sub',
+    tags: 'field-tags',
+    channel: 'field-channel',
+    pitch: 'field-pitch',
+    target: 'field-target',
+    channelMax: 'field-chapter',
+  }
+  const focusCheck = (key: string) => {
+    const fieldId =
+      key === 'length'
+        ? draft.targetWords <= 0
+          ? 'field-target'
+          : draft.chapterWords <= 0
+            ? 'field-chapter'
+            : 'field-daily'
+        : FIELD_OF_CHECK[key]
+    if (!fieldId) return
+    const box = document.getElementById(fieldId)
+    if (!box) return
+    const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    box.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
+    window.setTimeout(() => {
+      box.querySelector<HTMLElement>('input:not([type="hidden"]), select, textarea, button')?.focus({ preventScroll: true })
+    }, reduce ? 0 : 260)
+  }
+
+  /** 只在「填了但不合格」时红，不把空表单一进来就染红 */
+  const failed = (key: string) => checks.find((c) => c.key === key && !c.ok && !c.empty)
+  const subError = draft.genreGroup && subs.length === 0 ? '至少选 1 个子类' : undefined
+  const tagsError =
+    draft.tags.length > 0 && draft.tags.length < 3 ? `还差 ${3 - draft.tags.length} 个标签` : undefined
+  const pitchError = pitchLen > 0 && pitchLen < PITCH_MIN ? `还差 ${PITCH_MIN - pitchLen} 字；写到 20 字才算一句能用的卖点` : undefined
+  const targetError = failed('target') ? '至少 1 万字；先填个大概，后面还能改' : undefined
+  const chapterError =
+    failed('channelMax') && channelDef?.chapterWordsMax
+      ? `本频道单章不超过 ${channelDef.chapterWordsMax} 字`
+      : failed('length') && draft.targetWords > 0 && draft.chapterWords <= 0
+        ? '填一个单章字数；先填 2000 也行'
+        : undefined
+  const dailyError = failed('length') && draft.chapterWords > 0 ? '日更不能为 0；哪怕先写 3000' : undefined
+  const nextTip = !draft.genreGroup
+    ? '先把大类定下来。大类决定读者池，子类才有意义。'
+    : subs.length === 0
+      ? '大类只是池子，落到 1–2 个具体子类，才算选题成立。'
+      : openChecks.length > 0
+        ? `还剩 ${openChecks.length} 项没成立：${openLabels}${openChecks.length > 2 ? ' 等' : ''}。先把最短的那块补上。`
+        : '体检都过了。下一步去②验证：先看榜单前 20 名，再回来改卖点。'
+
   // 日更写不满一章，等于永远断在半章上，节奏会散 —— 这是真实约束，不是评分
   const shortChapter =
     draft.chapterWords > 0 && draft.dailyWords > 0 && draft.dailyWords < draft.chapterWords
 
-  /** 卖点字数：只提示长度，不评价写得好不好 */
-  const pitchLen = draft.pitch.trim().length
+  /** 卖点字数：只提示长度，不评价写得好不好；阈值与体检共用 */
   const pitchHint =
     pitchLen === 0
       ? ''
-      : pitchLen < 40
-        ? '偏短 —— 可能只写了类型，没写冲突'
-        : pitchLen > 200
-          ? '偏长 —— 一句话念不完，砍掉形容词'
-          : '长度合适'
-  /** 章数过多：单本追到一千章以上的人很少，提醒一下不算评判 */
-  const tooManyChapters = chapters > 1200
+      : pitchLen < PITCH_MIN
+        ? `还差 ${PITCH_MIN - pitchLen} 字到最低线 —— 把困境和手段写出来`
+        : pitchLen < PITCH_GOOD
+          ? `达标 —— 最低线过了；写到 ${PITCH_GOOD} 字更容易反推冲突`
+          : pitchLen > PITCH_MAX
+            ? '偏长 —— 一句话念不完，砍掉形容词'
+            : '长度合适'
+
+  /** Hero 不能空着：没写一句话题材，就先摘卖点第一句顶上 */
+  /** 四要素骨架只该插一次：再点一次会叠成两份「谁：」，反而要手工删 */
+  const hasSkeleton = ['谁：', '困境：', '手段：', '回报：'].every((k) => draft.pitch.includes(k))
+  const heroLine = draft.topicLine?.trim() ?? ''
+  const pitchFirstLine =
+    draft.pitch
+      .trim()
+      .split(/[。；\n]/)
+      .map((s) => s.trim())
+      .filter(Boolean)[0]
+      ?.slice(0, 60) ?? ''
+
+  const changeGenre = (nextGenre: string) => {
+    const oldGenre = draft.genreGroup
+    if (oldGenre) subCache.current[oldGenre] = subs
+    // 选回「请选择」是主动清空，不该弹「原子类不属于空字符串」这种像报错的话
+    if (!nextGenre) {
+      if (oldGenre || subs.length) changeWithUndo('已清空大类与子类', () => patch({ genreGroup: '', subGenres: [] }))
+      else patch({ genreGroup: '', subGenres: [] })
+      return
+    }
+    const valid = SUB_GENRES[nextGenre] ?? []
+    const restored = (subCache.current[nextGenre] ?? []).filter((s) => valid.includes(s)).slice(0, 2)
+    const dropped = subs.some((s) => !valid.includes(s))
+    const apply = () => patch({ genreGroup: nextGenre, subGenres: restored })
+    // 只有「真的会动到子类」时才给撤销：单纯换大类不打断人
+    if (dropped) {
+      changeWithUndo(
+        '已换大类到「' + nextGenre + '」，子类重置为' + (restored.length ? restored.join('、') : '空'),
+        apply,
+      )
+    } else apply()
+  }
 
   const toggleSub = (s: string) => {
     if (subs.includes(s)) patch({ subGenres: subs.filter((x) => x !== s) })
@@ -168,8 +680,67 @@ function SetupInner() {
       <PageHeader
         step="①"
         title="选题"
-        desc="软件在这里只做三件事：把选择结构化、卡住明显不成立的选择、把你自己的判断记下来。卖点、差异化这些不生成 —— 生成出来的几乎都是套路合集。"
+        desc="软件把选择结构化、卡住明显不成立的选择、把篇幅倒推进度，也把你自己的判断记下来。卖点、差异化不生成 —— 生成出来的几乎都是套路合集。"
       />
+
+      {readOnly && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-900" role="status">
+          当前身份是「只读」：本页改动不会保存。要给意见请用批注，要改稿请去「协作权限」切换身份。
+        </div>
+      )}
+
+      {/* 保存状态单独一行：放在卡片外，才有固定位置、不会被徽标挤走，也不会在按钮里套按钮 */}
+      <div className="flex min-h-5 items-center justify-end gap-2 text-xs" aria-live="polite">
+        {conflict && <span className="text-amber-700">已暂停自动保存</span>}
+        {saveState === 'saving' && <span className="text-ink-soft/70">保存中…</span>}
+        {/* 成功态不在这儿重复：顶栏已经有「本机 / 待推 / 已上云」。这里只负责「还没落地」和「落地失败」 */}
+        {saveState === 'error' && (
+          <>
+            <span className="text-red-700">保存失败，改动还在本机</span>
+            <button
+              type="button"
+              onClick={() => void flush()}
+              className="rounded-md border border-red-300 bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 hover:bg-red-100"
+            >
+              重试
+            </button>
+          </>
+        )}
+      </div>
+
+      {conflict &&
+        createPortal(
+          <div
+            role="alert"
+            data-testid="setup-conflict"
+            className="fixed left-1/2 top-[4.5rem] z-40 max-h-[70vh] w-[calc(100%-1.5rem)] max-w-[680px] -translate-x-1/2 overflow-auto rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-3 text-xs leading-relaxed text-amber-950 shadow-[var(--elev-3)]"
+          >
+          <div className="text-[13px] font-medium">另一个窗口刚改过这本书，自动保存已暂停</div>
+          <div className="mt-1">
+            对方改了：<b>{fieldNames(conflict.fields)}</b>。其中「{fieldNames(conflict.overlap)}」你这边也在改，两边保存会互相覆盖。
+          </div>
+          <div className="mt-1 text-amber-900/75">
+            「用我这版」会立刻把你这边的改动写进去；「改用对方的」会丢掉你这边未保存的改动。直接离开本页会按你这边保存。
+          </div>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={keepMine}
+              className="min-h-11 rounded-md border border-amber-400 bg-surface px-2.5 py-1 text-xs font-medium text-amber-950 transition-colors hover:bg-amber-100 sm:min-h-0"
+            >
+              用我这版
+            </button>
+            <button
+              type="button"
+              onClick={takeLatest}
+              className="min-h-11 rounded-md px-2 py-1 text-xs text-amber-900 transition-colors hover:bg-amber-100 sm:min-h-0"
+            >
+              改用对方的
+            </button>
+          </div>
+          </div>,
+          document.body,
+        )}
 
       {/* 选题卡：四段表单填完，得有个地方能一眼看到「这本书现在是什么样」 */}
       <section className="relative overflow-hidden rounded-2xl border border-line/70 bg-surface">
@@ -178,15 +749,29 @@ function SetupInner() {
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_0%_-60%,var(--paper-glow)_0%,transparent_65%)]"
         />
         <div className="relative flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:p-5">
-          <div
-            className="min-w-0 cursor-pointer"
-            title="点了跳到下面填这一句的地方"
-            onClick={() => document.getElementById('sec-genre')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          <button
+            type="button"
+            className="min-w-0 cursor-pointer text-left"
+            title={heroLine ? '点了跳到下面填这一句的地方' : '还没写一句话题材，点了去卖点区'}
+            onClick={() =>
+              document
+                .getElementById(heroLine ? 'sec-genre' : 'sec-pitch')
+                ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }
           >
-            <div className="truncate text-[17px] font-semibold leading-snug text-ink">
-              {draft.topicLine?.trim() || (
+            <div className="break-words text-[17px] font-semibold leading-snug text-ink">
+              {heroLine ? (
+                heroLine
+              ) : (
                 <span className="text-[13px] font-normal text-ink-soft/85">
-                  还没写一句话题材 —— 下面填完，这里就是这本书的门面
+                  {pitchFirstLine ? (
+                    <>
+                      <span className="text-ink-soft/60">卖点摘句 · </span>
+                      {pitchFirstLine}
+                    </>
+                  ) : (
+                    '还没写一句话题材 —— 下面填完，这里就是这本书的门面'
+                  )}
                 </span>
               )}
             </div>
@@ -197,13 +782,13 @@ function SetupInner() {
               ))}
               {draft.channel && <Badge tone="muted">{draft.channel}</Badge>}
               {draft.tags.map((t) => (
-                <span key={t} className="rounded-md bg-paper-deep px-1.5 py-0.5 text-[11px] text-ink-soft">
+                <span key={t} className="max-w-[12rem] truncate rounded-md bg-paper-deep px-1.5 py-0.5 text-xs text-ink-soft">
                   #{t}
                 </span>
               ))}
-              {saved && <span className="text-[10px] text-brand/60">已自动保存</span>}
+
             </div>
-          </div>
+          </button>
 
           <div className="flex shrink-0 items-center gap-4 sm:gap-6">
             <div className="flex items-center gap-4 text-center sm:gap-5">
@@ -211,40 +796,94 @@ function SetupInner() {
                 <div className="font-serif text-[16px] leading-none text-ink">
                   {draft.targetWords ? (draft.targetWords / 10000).toFixed(0) : '—'}
                 </div>
-                <div className="mt-1 text-[10px] text-ink-soft/85">万字</div>
+                <div className="mt-1 text-xs text-ink-soft/85">万字</div>
               </div>
               <div>
-                <div className="font-serif text-[16px] leading-none text-ink">
-                  {draft.chapterWords ? chapters : '—'}
+                <div className="font-serif text-[16px] leading-none text-ink">{chapters ? chapters : '—'}</div>
+                <div className="mt-1 text-xs text-ink-soft/85">章</div>
+              </div>
+              <div>
+                <div className="whitespace-nowrap font-serif text-[16px] leading-none text-ink">
+                  {stockCovers ? '已够' : finishMonth || '—'}
                 </div>
-                <div className="mt-1 text-[10px] text-ink-soft/85">章</div>
-              </div>
-              <div>
-                <div className="whitespace-nowrap font-serif text-[16px] leading-none text-ink">{endMonth || '—'}</div>
-                <div className="mt-1 text-[10px] text-ink-soft/85">写完</div>
+                <div className="mt-1 text-xs text-ink-soft/85">写完</div>
               </div>
             </div>
 
             <ProgressRing pct={(passed / checks.length) * 100} size={62} stroke={6}>
               <span className="font-serif text-[13px] leading-none text-ink">
                 {passed}
-                <span className="text-[10px] text-ink-soft">/{checks.length}</span>
+                <span className="text-xs text-ink-soft">/{checks.length}</span>
               </span>
             </ProgressRing>
           </div>
         </div>
+
+
       </section>
 
+      {/* 门面下面两个高频动作：复制给编辑看、看别人怎么写。都不占常驻空间 */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+        <button
+          type="button"
+          onClick={() => void copyTopicCard()}
+          className="min-h-11 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-brand/40 hover:text-brand sm:min-h-0 sm:py-1"
+        >
+          {copied ? '已复制' : '复制选题卡'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setExamplesOpen(true)}
+          className="min-h-11 rounded-md px-3 py-1.5 text-xs text-ink-soft transition-colors hover:bg-brand/[0.05] hover:text-brand sm:min-h-0 sm:py-1"
+        >
+          看 5 个卖点示例
+        </button>
+        <span className="w-full text-xs leading-relaxed text-ink-soft/70 sm:w-auto">
+          一段话讲清这本书，直接发给编辑或朋友
+        </span>
+      </div>
+
+      {blank && (
+        <div className="rounded-xl border border-brand/25 bg-brand/[0.04] px-3 py-2.5">
+          <div className="text-xs font-medium text-ink">从这三步开始，不用一次填完</div>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => focusCheck('genre')}
+              className="min-h-11 rounded-md border border-line bg-surface px-2.5 py-1 text-xs text-ink-soft transition-colors hover:border-brand/40 hover:text-brand sm:min-h-0"
+            >
+              ① 选大类 + 频道
+            </button>
+            <button
+              type="button"
+              onClick={() => focusCheck('pitch')}
+              className="min-h-11 rounded-md border border-line bg-surface px-2.5 py-1 text-xs text-ink-soft transition-colors hover:border-brand/40 hover:text-brand sm:min-h-0"
+            >
+              ② 写一句卖点
+            </button>
+            <button
+              type="button"
+              onClick={() => focusCheck('tags')}
+              className="min-h-11 rounded-md border border-line bg-surface px-2.5 py-1 text-xs text-ink-soft transition-colors hover:border-brand/40 hover:text-brand sm:min-h-0"
+            >
+              ③ 补标签和字数
+            </button>
+          </div>
+          <p className="mt-1.5 text-xs leading-relaxed text-ink-soft/85">
+            顺序点一遍就好：左边填，右边体检会实时告诉你还差哪几项。
+          </p>
+        </div>
+      )}
+
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
+
+
         <div className="space-y-5">
           <div id="sec-genre" className="scroll-mt-24">
           <Section title="题材（三层组合）" desc="大类定读者池，子类定竞争密度，标签定点击率。">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="大类（只选 1 个）" required>
-                <Select
-                  value={draft.genreGroup}
-                  onChange={(e) => patch({ genreGroup: e.target.value, subGenres: [] })}
-                >
+              <Field id="field-genre" label="大类（只选 1 个）" required>
+                <Select value={draft.genreGroup} onChange={(e) => changeGenre(e.target.value)}>
                   <option value="">请选择</option>
                   {GENRE_GROUPS.map((g) => (
                     <option key={g} value={g}>
@@ -253,7 +892,7 @@ function SetupInner() {
                   ))}
                 </Select>
               </Field>
-              <Field label="频道（决定指标与节奏）" required>
+              <Field id="field-channel" label="频道（决定指标与节奏）" required>
                 <Select value={draft.channel} onChange={(e) => patch({ channel: e.target.value })}>
                   <option value="">请选择</option>
                   {CHANNELS.map((c) => (
@@ -262,18 +901,19 @@ function SetupInner() {
                     </option>
                   ))}
                 </Select>
+
               </Field>
             </div>
 
-            <div className="mt-4">
+            <div id="field-sub" className="mt-4 scroll-mt-28">
               <div className="mb-1.5 flex items-baseline justify-between">
-                <span className="text-xs font-medium text-ink-soft">
-                  子类（1–2 个）<span className="ml-1 text-[10px] font-normal">选三个以上说明没想清楚</span>
+                <span id="sub-label" className="text-xs font-medium text-ink-soft">
+                  子类（1–2 个）<span className="ml-1 text-xs font-normal">选三个以上说明没想清楚</span>
                 </span>
-                <span className="text-[10px] text-ink-soft/85">{subs.length} / 2</span>
+                <span className="text-xs text-ink-soft/85">{subs.length} / 2</span>
               </div>
               {draft.genreGroup ? (
-                <div className="flex flex-wrap gap-1.5">
+                <div role="group" aria-labelledby="sub-label" aria-describedby={subError ? 'sub-error' : undefined} aria-invalid={!!subError} className="flex flex-wrap gap-1.5">
                   {(SUB_GENRES[draft.genreGroup] ?? []).map((s) => {
                     const on = subs.includes(s)
                     const disabled = !on && subs.length >= 2
@@ -283,7 +923,7 @@ function SetupInner() {
                         type="button"
                         disabled={disabled}
                         onClick={() => toggleSub(s)}
-                        className={`rounded-lg border px-2.5 py-1.5 text-[11px] transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
+                        className={`tap min-h-11 rounded-lg border px-3 py-2 text-xs transition-[color,background-color,border-color,box-shadow,transform,opacity] sm:min-h-0 sm:px-2.5 sm:py-1.5 ${
                           on
                             ? 'border-brand bg-brand/10 font-medium text-brand'
                             : disabled
@@ -297,12 +937,13 @@ function SetupInner() {
                   })}
                 </div>
               ) : (
-                <p className="text-[11px] text-ink-soft/85">先选大类</p>
+                <p className="text-xs text-ink-soft/85">先选大类</p>
               )}
+              {subError && <p id="sub-error" className="mt-1 text-micro leading-relaxed text-red-600">{subError}</p>}
             </div>
 
             <div className="mt-4">
-              <Field label="标签（3–5 个）" required>
+              <Field id="field-tags" label="标签（3–5 个）" required error={tagsError}>
                 <TagInput
                   value={draft.tags}
                   onChange={(tags) => patch({ tags })}
@@ -314,9 +955,13 @@ function SetupInner() {
             </div>
 
             <div className="mt-4">
-              <Field label="一句话题材描述" hint="不要求是卖点，只要能让别人一秒知道这是什么书。">
+              <Field
+                label="一句话题材描述"
+                hint={`不要求是卖点，只要能让别人一秒知道这是什么书。最多 40 字（${(draft.topicLine ?? '').length}/40）。`}
+              >
                 <Input
                   value={draft.topicLine ?? ''}
+                  maxLength={40}
                   placeholder="一个只能看见未来 24 小时报修单的夜班物业……"
                   onChange={(e) => patch({ topicLine: e.target.value })}
                 />
@@ -330,59 +975,67 @@ function SetupInner() {
             title="核心卖点一句话"
             desc="公式：谁 + 什么困境 + 什么独特手段 + 什么情绪回报。这一句要能反推出 20 个具体冲突。"
           >
-            <Textarea
-              rows={4}
-              value={draft.pitch}
-              placeholder="谁：被业主投诉到想辞职的夜班物业；困境：整栋楼变成怪谈；手段：一张只能看见未来 24 小时报修单的值班表；回报：从想跑路到把业主满意度做到 4.9。"
-              onChange={(e) => patch({ pitch: e.target.value })}
-            />
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[10px] text-ink-soft/85">
-              <span className="tabular-nums">{pitchLen} 字</span>
+            <div id="field-pitch" className={`scroll-mt-28 ${pitchError ? 'is-invalid' : ''}`}>
+              <Textarea
+                rows={4}
+                value={draft.pitch}
+                maxLength={300}
+                aria-invalid={!!pitchError}
+                aria-describedby={pitchError ? 'pitch-error' : undefined}
+                placeholder="谁：被业主投诉到想辞职的夜班物业；困境：整栋楼变成怪谈；手段：一张只能看见未来 24 小时报修单的值班表；回报：从想跑路到把业主满意度做到 4.9。"
+                onChange={(e) => patch({ pitch: e.target.value })}
+              />
+              {pitchError && (
+                <p id="pitch-error" className="mt-1 text-micro leading-relaxed text-red-600">
+                  {pitchError}
+                </p>
+              )}
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink-soft/85">
+              <span className="tabular-nums">
+                {pitchLen} / 300 字
+              </span>
               {pitchHint && <span>{pitchHint}</span>}
               <button
                 type="button"
-                title="把四要素拆成四行照着填；不想用可以删掉"
-                onClick={() =>
-                  patch({
-                    pitch: (draft.pitch.trim() ? draft.pitch.trimEnd() + '\n\n' : '') + '谁：\n困境：\n手段：\n回报：',
-                  })
+                disabled={hasSkeleton}
+                title={
+                  hasSkeleton
+                    ? '四要素已经在稿子里了；要重填先删掉原来那四行'
+                    : '把四要素拆成四行照着填；不想用可以删掉'
                 }
-                className="rounded-md border border-line bg-paper/60 px-2 py-0.5 text-[10px] text-ink-soft transition-[color,background-color,border-color] hover:border-brand/40 hover:text-brand"
+                onClick={() => {
+                  if (hasSkeleton) return
+                  changeWithUndo('已插入四要素骨架', () =>
+                    patch({
+                      pitch: (draft.pitch.trim() ? draft.pitch.trimEnd() + '\n\n' : '') + '谁：\n困境：\n手段：\n回报：',
+                    }),
+                  )
+                }}
+                className="min-h-11 rounded-md border border-line bg-paper/60 px-2 py-1 text-xs text-ink-soft transition-[color,background-color,border-color] hover:border-brand/40 hover:text-brand disabled:cursor-not-allowed disabled:border-line/60 disabled:text-ink-soft/45 disabled:hover:border-line/60 disabled:hover:text-ink-soft/45 sm:min-h-0"
               >
-                插入四要素骨架
+                {hasSkeleton ? '骨架已插入' : '插入四要素骨架'}
               </button>
             </div>
-            <div className="mt-3 grid gap-3 sm:grid-cols-3">
-              {[
-                { t: '设定卖点', d: '金手指本身新奇', e: '能看见他人寿元，在修仙界做寿命买卖' },
-                { t: '关系卖点', d: '人物搭配反常识', e: '退休杀手给仇人的女儿当保姆' },
-                { t: '情绪卖点', d: '情绪承诺明确', e: '被当提款机的长姐重生后先撕户口本' },
-              ].map((m) => (
-                <div key={m.t} className="rounded-lg border border-line bg-paper/60 p-3">
-                  <div className="text-[11px] font-medium">{m.t}</div>
-                  <div className="mt-0.5 text-[10px] text-ink-soft/85">{m.d}</div>
-                  <div className="mt-1.5 text-[10px] leading-relaxed text-ink-soft">「{m.e}」</div>
-                </div>
-              ))}
-            </div>
+
             <div className="mt-3 rounded-lg border border-line bg-paper/50 p-3">
               <div className="flex items-baseline justify-between">
-                <span className="text-[11px] font-medium">三条验收线（自己勾，软件不评分）</span>
-                <span className="text-[10px] tabular-nums text-ink-soft">{pitchOk.length} / 3</span>
+                <span className="text-xs font-medium">三条验收线（自己勾，软件不评分）</span>
+                <span className="text-xs tabular-nums text-ink-soft">{pitchOk.length} / 3</span>
               </div>
               <div className="mt-1.5 space-y-1">
                 {PITCH_LINES.map((line) => {
-                  const on = pitchOk.includes(line)
+                  const on = pitchOk.includes(line.key)
                   return (
-                    <label key={line} className="flex cursor-pointer items-start gap-2 text-[11px] leading-relaxed">
-                      <Checkbox size="sm" className="mt-0.5" checked={on} onChange={() => togglePitch(line)} />
-                      <span className={on ? 'text-ink-soft/85 line-through' : 'text-ink'}>{line}</span>
+                    <label key={line.key} className="flex cursor-pointer items-start gap-2 text-xs leading-relaxed">
+                      <Checkbox size="sm" className="mt-0.5" checked={on} onChange={() => togglePitch(line.key)} />
+                      <span className={on ? 'text-ink-soft/85 line-through' : 'text-ink'}>{line.label}</span>
                     </label>
                   )
                 })}
               </div>
-              <p className="mt-2 text-[10px] leading-relaxed text-ink-soft/85">
-                这三条只能人来判。填完自己念一遍 —— 勾上是给自己留个记号，不参与评分。
+              <p className="mt-2 text-xs leading-relaxed text-ink-soft/85">
+                这三条只能人来判。填完自己念一遍 —— 勾上是给自己留个记号，不参与评分。勾选跟着这本书走，换设备也在。
               </p>
             </div>
           </Section>
@@ -391,76 +1044,99 @@ function SetupInner() {
           <div id="sec-length" className="scroll-mt-24">
           <Section title="篇幅与更新（倒推产能）" desc="先把字数与节奏定死，再决定日更能不能撑住。">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="目标总字数">
+              <Field id="field-target" label="目标总字数" error={targetError} hint={targetRangeHint}>
                 <Input
                   type="number"
+                  min={0}
+                  max={MAX_TARGET_WORDS}
+                  inputMode="numeric"
                   value={draft.targetWords || ''}
-                  onChange={(e) => patch({ targetWords: Number(e.target.value) || 0 })}
+                  onChange={(e) => patch({ targetWords: toInt(e.target.value, MAX_TARGET_WORDS) })}
                 />
-                <Presets list={[300000, 600000, 1000000, 2000000]} onPick={(v) => patch({ targetWords: v })} />
+                <Presets
+                  list={channelDef?.targetPresets ?? [300000, 600000, 1000000, 2000000]}
+                  onPick={(v) => patch({ targetWords: v })}
+                />
+                {targetOutside && (
+                  <p className="mt-1 text-xs leading-relaxed text-ink-soft">{targetOutside}</p>
+                )}
               </Field>
-              <Field label="单章字数" hint={`当前频道建议：${draft.channel === '男频免费' ? '1800–2200' : draft.channel === '男频付费' ? '2500–3500' : '按频道习惯'}`}>
+              <Field
+                id="field-chapter"
+                label="单章字数"
+                error={chapterError}
+                hint={channelDef ? `当前频道常见：${channelDef.chapterHint}，只作参考。` : '选频道后给参考区间。'}
+              >
                 <Input
                   type="number"
+                  min={0}
+                  max={MAX_CHAPTER_WORDS}
+                  inputMode="numeric"
                   value={draft.chapterWords || ''}
-                  onChange={(e) => patch({ chapterWords: Number(e.target.value) || 0 })}
+                  onChange={(e) => patch({ chapterWords: toInt(e.target.value, MAX_CHAPTER_WORDS) })}
                 />
                 <Presets list={[1500, 2000, 3000]} suffix=" 字" onPick={(v) => patch({ chapterWords: v })} />
               </Field>
-              <Field label="日更字数">
+              <Field id="field-daily" label="日更字数" error={dailyError}>
                 <Input
                   type="number"
+                  min={0}
+                  max={MAX_DAILY_WORDS}
+                  inputMode="numeric"
                   value={draft.dailyWords || ''}
-                  onChange={(e) => patch({ dailyWords: Number(e.target.value) || 0 })}
+                  onChange={(e) => patch({ dailyWords: toInt(e.target.value, MAX_DAILY_WORDS) })}
                 />
                 <Presets list={[3000, 6000, 9000]} suffix=" 字" onPick={(v) => patch({ dailyWords: v })} />
+                {channelDef?.dailyHint && (
+                  <p className="mt-1 text-xs leading-relaxed text-ink-soft/85">{channelDef.dailyHint}</p>
+                )}
               </Field>
               <Field label="现有存稿字数">
                 <Input
                   type="number"
+                  min={0}
+                  max={MAX_TARGET_WORDS}
+                  inputMode="numeric"
                   value={draft.stockWords || ''}
-                  onChange={(e) => patch({ stockWords: Number(e.target.value) || 0 })}
+                  onChange={(e) => patch({ stockWords: toInt(e.target.value, MAX_TARGET_WORDS) })}
                 />
               </Field>
             </div>
             <div className="mt-4 grid grid-cols-3 gap-2">
               <div className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2">
-                <div className="text-[10px] text-ink-soft/85">预计章节</div>
+                <div className="text-xs text-ink-soft/85">存稿覆盖</div>
                 <div className="mt-1 font-serif text-[15px] leading-none text-ink">
-                  {draft.targetWords && draft.chapterWords ? `${chapters} 章` : '—'}
+                  {draft.targetWords > 0 && draft.stockWords > 0
+                    ? Math.min(100, Math.round((cap?.progress ?? 0) * 100)) + '%'
+                    : '—'}
                 </div>
               </div>
               <div className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2">
-                <div className="text-[10px] text-ink-soft/85">纯写天数</div>
+                <div className="text-xs text-ink-soft/85">纯写天数</div>
                 <div className="mt-1 font-serif text-[15px] leading-none text-ink">
                   {draft.targetWords && draft.dailyWords ? `${writeDays} 天` : '—'}
                 </div>
               </div>
               <div className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2">
-                <div className="text-[10px] text-ink-soft/85">存稿能顶</div>
+                <div className="text-xs text-ink-soft/85">存稿能顶</div>
                 <div className="mt-1 font-serif text-[15px] leading-none text-ink">
                   {draft.dailyWords ? `${stockDays} 天` : '—'}
                 </div>
               </div>
             </div>
 
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-soft">
-              {endMonth && <span>按当前日更，{endMonth} 写完</span>}
-              {draft.targetWords > 0 && draft.stockWords > 0 && (
-                <span>存稿覆盖 {Math.min(100, Math.round((draft.stockWords / draft.targetWords) * 100))}%</span>
-              )}
-            </div>
+
 
             {shortChapter && (
-              <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
+              <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs leading-relaxed text-amber-900">
                 日更 {draft.dailyWords} 字写不满单章 {draft.chapterWords} 字 —— 每天都在半章上断，节奏会散。要么把单章压到{' '}
                 {Math.max(500, Math.floor(draft.dailyWords / 500) * 500)} 字，要么把日更提到{' '}
                 {Math.ceil(draft.chapterWords / 100) * 100} 字。
               </div>
             )}
 
-            {tooManyChapters && (
-              <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
+            {chaptersTooMany && (
+              <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs leading-relaxed text-amber-900">
                 按这个字数与单章，要写 {chapters.toLocaleString()} 章 —— 单本很少有人在平台上追到一千章以上。
                 要么压目标字数，要么把单章加长。
               </div>
@@ -469,27 +1145,7 @@ function SetupInner() {
           </div>
         </div>
 
-        <div className="space-y-4 lg:sticky lg:top-4 lg:self-start">
-          <div className="rounded-xl border border-line bg-surface p-4">
-            <div className="text-xs font-semibold">本页</div>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {[
-                { id: 'sec-genre', label: '题材' },
-                { id: 'sec-pitch', label: '卖点' },
-                { id: 'sec-length', label: '篇幅' },
-              ].map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => document.getElementById(s.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                  className="rounded-md border border-line bg-paper/60 px-2 py-1 text-[11px] text-ink-soft transition-[color,background-color,border-color] hover:border-brand/40 hover:text-brand"
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
+        <div className="space-y-4 lg:sticky lg:top-[4.5rem] lg:self-start">
           <div
             className={`rounded-xl border p-4 transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
               passed === checks.length ? 'border-brand/40 bg-brand/[0.04]' : 'border-line bg-surface'
@@ -497,10 +1153,15 @@ function SetupInner() {
           >
             <div className="flex items-baseline justify-between">
               <span className="text-xs font-semibold">选题体检</span>
-              <span className={`text-[10px] ${passed === checks.length ? 'text-brand' : 'text-ink-soft/85'}`}>
+              <span className={`text-xs ${passed === checks.length ? 'text-brand' : 'text-ink-soft/85'}`}>
                 {passed}/{checks.length}
               </span>
             </div>
+            {checks.length > 7 && (
+              <p className="mt-1 text-xs leading-relaxed text-ink-soft/85">
+                通用 7 项 + 本频道 {checks.length - 7} 项硬口径，所以总数是 {checks.length} 项。
+              </p>
+            )}
             <div className="mt-2 h-1 overflow-hidden rounded-full bg-line">
               <div
                 className="h-full min-w-[2px] rounded-full bg-brand transition-[width] duration-500"
@@ -509,24 +1170,29 @@ function SetupInner() {
             </div>
             <div className="mt-3 space-y-2">
               {checks.map((c) => (
-                <Check key={c.label} ok={c.ok}>
+                <Check
+                  key={c.key}
+                  state={c.ok ? 'ok' : c.empty ? 'empty' : 'bad'}
+                  onClick={c.ok ? undefined : () => focusCheck(c.key)}
+                >
                   {c.label}
                 </Check>
               ))}
-            </div>
-            <div className="mt-3 border-t border-line pt-3">
-              <p className="text-[10px] leading-relaxed text-ink-soft/85">
-                {passed === checks.length
-                  ? `${checks.length} 项都过了。这只是最低门槛，不等于选题好 —— 往②走之前，自己把卖点念一遍。`
-                  : '这里只检查「有没有想清楚」，不检查「好不好」。第 2、3 项超限时输入控件会直接拦住。'}
-              </p>
-              {passed === checks.length && (
-                <Btn variant="primary" className="mt-2 w-full" onClick={() => navigate('/verify')}>
-                  去②验证 →
-                </Btn>
+              {openChecks.length > 0 && (
+                <p className="text-micro leading-relaxed text-ink-soft/85">点一下没过的项，直接跳到对应输入框。</p>
               )}
             </div>
+            <div className="mt-3 border-t border-line pt-3">
+              <p className="text-xs leading-relaxed text-ink-soft/85">
+                {passed === checks.length
+                  ? `${checks.length} 项都过了。这只是最低门槛，不等于选题好 —— 往②走之前，自己把卖点念一遍。`
+                  : '这里只检查「有没有想清楚」，不检查「好不好」。○ 是还没填，✗ 才是填了但不成立。'}
+              </p>
+
+            </div>
           </div>
+
+          <TermBook />
 
           {channelDef && (
             <div className="rounded-xl border border-line bg-surface p-4">
@@ -534,7 +1200,7 @@ function SetupInner() {
                 <span className="text-xs font-semibold">频道硬约束</span>
                 <Badge tone="brand">{channelDef.value}</Badge>
               </div>
-              <div className="mt-2 space-y-1.5 text-[11px] leading-relaxed">
+              <div className="mt-2 space-y-1.5 text-xs leading-relaxed">
                 <div className="text-ink-soft">
                   核心指标：<span className="text-ink">{channelDef.metrics}</span>
                 </div>
@@ -542,27 +1208,88 @@ function SetupInner() {
                   硬约束：<span className="text-ink">{channelDef.constraint}</span>
                 </div>
               </div>
+              <ChannelGlossary def={channelDef} />
             </div>
           )}
 
-          <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-[11px] leading-relaxed text-amber-900">
-            <div className="font-semibold">选题小提醒</div>
-            <p className="mt-1.5">只点大类（「我写玄幻」）还不算选题成立：得落到 1–2 个具体子类。子类贪多容易写散，聚焦一两个才立得住。</p>
+          <div
+            className={`rounded-xl border p-4 text-xs leading-relaxed ${
+              passed === checks.length
+                ? 'border-brand/30 bg-brand/[0.05] text-ink'
+                : 'border-amber-200 bg-amber-50/60 text-amber-900'
+            }`}
+          >
+            <div className="font-semibold">下一步建议</div>
+            <p className="mt-1.5">{nextTip}</p>
           </div>
 
-          <Btn
-            variant="ghost"
-            className="w-full"
-            onClick={() => document.querySelector<HTMLElement>('main')?.scrollTo({ top: 0, behavior: 'smooth' })}
-          >
-            回到顶部
-          </Btn>
+
         </div>
       </div>
 
+      {examplesOpen &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 sm:items-center sm:p-4"
+            onClick={() => setExamplesOpen(false)}
+          >
+            <div
+              ref={sheetRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="pitch-examples-title"
+              data-testid="pitch-examples"
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[85vh] w-full max-w-[660px] flex-col rounded-t-2xl bg-surface p-4 shadow-[var(--elev-3)] sm:rounded-2xl"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div id="pitch-examples-title" className="text-sm font-semibold text-ink">
+                    卖点长什么样
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-ink-soft">
+                    不是模板，是结构：谁 + 什么困境 + 什么独特手段 + 什么情绪回报。挑一条拆开看，别整句照抄。
+                    {draft.genreGroup ? `（同「${draft.genreGroup}」的排前面）` : ''}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setExamplesOpen(false)}
+                  aria-label="关闭示例"
+                  className="tap -mr-1 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-soft transition-colors hover:bg-paper-deep hover:text-ink"
+                >
+                  ×
+                </button>
+              </div>
+              <div className="mt-3 min-h-0 flex-1 space-y-2 overflow-auto pr-1">
+                {examplesFor(draft.genreGroup).map((x) => (
+                  <div key={x.line} className="rounded-lg border border-line bg-paper/50 p-3">
+                    <div className="flex items-baseline gap-2">
+                      <Badge tone={x.genre === draft.genreGroup ? 'brand' : 'muted'}>{x.genre || '通用'}</Badge>
+                      <span className="text-xs text-ink-soft/70">结构示例</span>
+                    </div>
+                    <p className="mt-1.5 text-xs leading-relaxed text-ink">{x.line}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-ink-soft/85">它为什么成立：{x.note}</p>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-3">
+                <span className="text-xs text-ink-soft/85">看完回来写自己的那一句，不用像示例那么长。</span>
+                <button
+                  type="button"
+                  onClick={() => setExamplesOpen(false)}
+                  className="min-h-11 shrink-0 rounded-md border border-line bg-surface px-3 py-1 text-xs font-medium text-ink transition-colors hover:border-brand/40 hover:text-brand sm:min-h-0"
+                >
+                  知道了
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
       <NextStepBar
         step="① 选题"
-        items={checks}
+        items={checks.map(({ label, ok }) => ({ label, ok }))}
         hard
         to="/verify"
         nextLabel="② 验证"

@@ -12,13 +12,13 @@
 import { db } from '../db/db'
 import { GID_TABLES, newGid, type GidTable } from '../db/gid'
 import { ackOutbox, flushOutbox, pauseOutbox } from './outbox'
-import { hashPassword, CloudError, CLOUD_BASE, rpc } from './cloud'
+import { hashPassword, CloudError, getBaseUrl, rpc } from './cloud'
 import type { ID, OutboxRow, Project, SyncMetaRow } from '../db/types'
 import { snapshotChapter } from './snapshots'
 
 /** 云端地址固定：这台 CloudBase 环境的网关，用户不用填也不用记 */
 export function defaultBaseUrl(): string {
-  return CLOUD_BASE
+  return getBaseUrl()
 }
 
 const TOKEN_KEY = 'nf:sync-token'
@@ -47,7 +47,7 @@ export function readSettings(): SyncSettings | null {
   try {
     const token = localStorage.getItem(TOKEN_KEY) ?? safeSession()?.getItem(TOKEN_KEY) ?? memToken
     if (!token) return null
-    return { baseUrl: CLOUD_BASE, token }
+    return { baseUrl: getBaseUrl(), token }
   } catch {
     return null
   }
@@ -233,13 +233,71 @@ export async function pushPendingDeletes(): Promise<number> {
   return done
 }
 
+/**
+ * 老书第一次登记到云端时用：outbox 只记「改动」，本来就在本机的老书一条改动都没有，
+ * 于是云端会出现「有条目、内容是空的」，换台设备登录只看到空壳。
+ * 这里把这本书现有的行整批入队，交给正常的 push 流程推上去；
+ * 已经在队列里的行（唯一索引 tbl+gid 冲突）直接跳过，可重复调用。
+ */
+const SEED_KEY = 'nf:seeded:'
+const seededMark = (gid: string): boolean => {
+  try {
+    return localStorage.getItem(SEED_KEY + gid) !== null
+  } catch {
+    return true
+  }
+}
+const setSeededMark = (gid: string, n: number): void => {
+  try {
+    localStorage.setItem(SEED_KEY + gid, String(n))
+  } catch {
+    /* 隐私模式写不了就算了，下次再补一遍也无害（opId 幂等） */
+  }
+}
+
+export async function seedOutbox(projectId: ID): Promise<number> {
+  let n = 0
+  const add = async (tbl: string, gid: string, at: number) => {
+    try {
+      await db.outbox.add({ projectId, tbl, gid, op: 'upsert', at, tries: 0 } as OutboxRow)
+      n += 1
+    } catch {
+      /* 已在队列里，跳过 */
+    }
+  }
+  const p = await db.projects.get(projectId)
+  if (p?.gid) await add('projects', p.gid, p.updatedAt ?? Date.now())
+  for (const tbl of GID_TABLES) {
+    if (tbl === 'projects') continue
+    const rows = (await db
+      .table(tbl)
+      .filter((r) => (r as { projectId?: ID }).projectId === projectId)
+      .toArray()) as Array<{ gid?: string; updatedAt?: number }>
+    for (const row of rows) {
+      if (!row.gid) continue
+      await add(tbl, row.gid, row.updatedAt ?? Date.now())
+    }
+  }
+  return n
+}
+
 export async function pushProject(projectId: ID): Promise<PushResult> {
   const s = mustSettings()
   const p = await db.projects.get(projectId)
   if (!p?.gid) throw new CloudError(0, '项目还没登记到云端')
 
   await flushOutbox()
-  const queued = (await db.outbox.where('projectId').equals(projectId).limit(OP_BATCH).toArray()) as OutboxRow[]
+  let queued = (await db.outbox.where('projectId').equals(projectId).limit(OP_BATCH).toArray()) as OutboxRow[]
+  /* 这本书在本机还是「一条改动都没推过」的状态（老书、换账号、换设备都会这样）：
+   * 先把它现有的行整批入队再推，否则云端只有条目、内容是空的。
+   * 每本书只补一次，标记落在本项目 gid 上，之后照常走增量。 */
+  if (!queued.length && !seededMark(p.gid)) {
+    const seeded = await seedOutbox(projectId)
+    setSeededMark(p.gid, seeded)
+    if (seeded) {
+      queued = (await db.outbox.where('projectId').equals(projectId).limit(OP_BATCH).toArray()) as OutboxRow[]
+    }
+  }
   if (!queued.length) return { pushed: 0, merged: 0, merges: [], blocked: 0, rev: (await metaOf(projectId)).lastRev }
 
   const ops = await buildOps(queued)
@@ -450,7 +508,7 @@ async function authCall(
     throw e
   }
   if (!r?.token) throw new CloudError(500, '云端没有返回登录令牌')
-  const s = { baseUrl: CLOUD_BASE, token: r.token }
+  const s = { baseUrl: getBaseUrl(), token: r.token }
   writeSettings(s)
   // 登录态变了：通知所有 useAuth 实例刷新侧栏 / 顶栏显示
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('nf:auth'))

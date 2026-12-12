@@ -48,7 +48,7 @@ export function UpdateBanner() {
   }
 
   return (
-    <div className="flex shrink-0 items-center gap-2 border-b border-brand/20 bg-brand/5 px-3 py-1.5 text-[11px] leading-none text-ink sm:px-5">
+    <div className="flex shrink-0 items-center gap-2 border-b border-brand/20 bg-brand/5 px-3 py-1.5 text-xs leading-none text-ink sm:px-5">
       <span className="min-w-0 flex-1 truncate">
         发现新版本 <span className="font-semibold">{info?.version}</span>
         {info?.notes ? ` — ${info.notes}` : ''}
@@ -58,7 +58,7 @@ export function UpdateBanner() {
       ) : (
         <button
           onClick={onApply}
-          className="shrink-0 rounded-md border border-brand/30 bg-surface px-2 py-1 text-[10px] font-medium text-brand hover:bg-brand/10"
+          className="shrink-0 rounded-md border border-brand/30 bg-surface px-2 py-1 text-xs font-medium text-brand hover:bg-brand/10"
         >
           立即更新
         </button>

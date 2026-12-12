@@ -54,7 +54,7 @@ function Row({ row, characters }: { row: RelationRow; characters: CharacterRow[]
       <div className="sm:col-span-2 sm:justify-self-end">
         <ConfirmButton
           onConfirm={() => db.relations.delete(row.id!)}
-          className="text-[11px] text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:text-red-600"
+          className="text-xs text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:text-red-600"
         >
           删除
         </ConfirmButton>
@@ -113,10 +113,10 @@ export function RelationEditor({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-2xl text-[11px] leading-relaxed text-ink-soft">
+        <p className="max-w-2xl text-xs leading-relaxed text-ink-soft">
           关系是无向的，存一次就行；「第几章」记这条关系在哪一章建立或揭开，画图时会标在连线上。
         </p>
-        <Btn onClick={add} disabled={characters.length < 2} className="px-2.5 py-1 text-[11px]">
+        <Btn onClick={add} disabled={characters.length < 2} className="px-2.5 py-1 text-xs">
           + 连一条关系
         </Btn>
       </div>
@@ -134,7 +134,7 @@ export function RelationEditor({
       )}
 
       {broken.length > 0 && (
-        <p className="text-[11px] text-amber-700">
+        <p className="text-xs text-amber-700">
           有 {broken.length} 条关系指向已删除的人物，画图时会自动跳过；删掉它们更干净。
         </p>
       )}

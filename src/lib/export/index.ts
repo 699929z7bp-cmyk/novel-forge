@@ -1,9 +1,11 @@
 import { db } from '../../db/db'
 import type { ChapterRow, Project, VolumeRow } from '../../db/types'
 import { buildExport, buildVolumeZip, pickChapters } from './build'
+import { buildObsidianZip, buildProjectJson } from './interop'
 import type { BuiltFile, ExportFormat } from './types'
 
-export { buildExport, pickChapters } from './build'
+export { buildExport, buildVolumeZip, pickChapters } from './build'
+export { buildObsidianZip, buildProjectJson } from './interop'
 export { precheckExport } from './precheck'
 export type { PrecheckIssue, PrecheckCode, PrecheckLevel } from './precheck'
 export { verifyEpub } from './epub'
@@ -30,6 +32,20 @@ export function exportManuscript(project: Project, chapters: ChapterRow[], forma
 /** 按卷打包：每卷一个 txt，最后一个 zip 收走 */
 export function exportVolumeZip(project: Project, chapters: ChapterRow[], volumes: VolumeRow[]): BuiltFile {
   const file = buildVolumeZip(project, chapters, volumes)
+  downloadFile(file)
+  return file
+}
+
+/** Obsidian 分章包：一章一个 .md + 索引，一个 zip 收走 */
+export function exportObsidianZip(project: Project, chapters: ChapterRow[]): BuiltFile {
+  const file = buildObsidianZip(project, chapters)
+  downloadFile(file)
+  return file
+}
+
+/** 单本 JSON：不含本地 id，给外部工具读 */
+export function exportProjectJson(project: Project, chapters: ChapterRow[], volumes: VolumeRow[]): BuiltFile {
+  const file = buildProjectJson(project, chapters, volumes)
   downloadFile(file)
   return file
 }

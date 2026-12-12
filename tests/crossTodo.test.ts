@@ -13,11 +13,20 @@ const base = {
   dirDone: 10,
   dirTotal: 10,
   overdueForeshadows: 0,
+  hasText: true,
 }
 
 test('达标且方向定完、无逾期伏笔的书不进红灯清单', () => {
   const list = crossTodos(
     [{ ...base, projectId: 1, title: '干净的书', todayWords: 6000 }],
+    NOW,
+  )
+  assert.deepEqual(list, [])
+})
+
+test('没写过正文的筹备/新书：方向没填完不进红灯，也不报搁置', () => {
+  const list = crossTodos(
+    [{ ...base, projectId: 1, title: '筹备书', hasText: false, lastWrite: 0, todayWords: 0, dirDone: 0, dirTotal: 10 }],
     NOW,
   )
   assert.deepEqual(list, [])
@@ -71,4 +80,15 @@ test('多条目按 danger 优先于 warn 排序，同一本书可同时有多条
   assert.deepEqual(list.map((x) => x.kind), ['stalled', 'foreshadow', 'direction'])
   assert.equal(list[0].tone, 'danger')
   assert.ok(list.slice(1).every((x) => x.tone === 'warn'))
+})
+
+test('完结书即使久未动笔也不进红灯', () => {
+  const list = crossTodos(
+    [
+      { ...base, projectId: 1, title: '完结书', lastWrite: NOW - 60 * DAY, finished: true },
+      { ...base, projectId: 2, title: '干净书', todayWords: 6000 },
+    ],
+    NOW,
+  )
+  assert.deepEqual(list, [])
 })

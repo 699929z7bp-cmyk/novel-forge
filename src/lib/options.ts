@@ -51,8 +51,31 @@ export interface ChannelDef {
   value: string
   metrics: string
   constraint: string
+  /** 频道常见的单章字数区间：只作建议，不参与体检，避免女频只剩一句「按频道习惯」 */
+  chapterHint: string
+  /** 后台指标的人话解释：第一次写网文的人分不清首订、追订、均订 */
+  glossary: { term: string; note: string }[]
   /** 频道口径里的单章字数上限；没有硬口径的频道不填，体检就不出这一项 */
   chapterWordsMax?: number
+  /** 某个频道对日更的特殊说明；填了才在「日更字数」下面出现 */
+  dailyHint?: string
+  /**
+   * 目标总字数的常见区间（字）。只作参考，不做门禁：
+   * 写超长或写超短都是作者的选择，软件只需要让人知道「同频道的人大致在哪个量级」。
+   */
+  targetRange?: [number, number]
+  /** 目标字数的三个预设：跟频道走，短篇不该出现「200 万字」 */
+  targetPresets?: number[]
+  /**
+   * 全职判断口径：只有首订成立的频道（男频付费）才做首订中位数线；
+   * 免费/女频/短篇的生死指标不是首订，给 none 就不出全职红绿条，别拿 300 量所有频道。
+   */
+  fullTime?: {
+    metric: 'firstOrder' | 'none'
+    /** metric=firstOrder 时的中位数阈值 */
+    threshold: number
+    label: string
+  }
 }
 
 export const CHANNELS: ChannelDef[] = [
@@ -60,11 +83,28 @@ export const CHANNELS: ChannelDef[] = [
     value: '男频付费',
     metrics: '首订 / 追订 / 均订',
     constraint: '前 3 万字完成第一个大爽点，节奏可缓',
+    chapterHint: '2500–3500 字/章',
+    targetRange: [600000, 1500000],
+    targetPresets: [600000, 1000000, 1500000],
+    fullTime: { metric: 'firstOrder', threshold: 300, label: '首订中位数 ≥ 300' },
+    glossary: [
+      { term: '首订', note: '上架第一章 24 小时内的订阅人数，决定编辑给不给后续推荐' },
+      { term: '追订', note: '最新一章的订阅人数；掉得慢才说明读者没跑' },
+      { term: '均订', note: '所有已上架章节的平均订阅，看整本书的稳定收入' },
+    ],
   },
   {
     value: '男频免费',
     metrics: '完读率 / 推荐流转化',
     constraint: '前 3 章爆点，单章 2000 字左右，日更 6000+',
+    chapterHint: '1800–2200 字/章',
+    targetRange: [800000, 2000000],
+    targetPresets: [800000, 1200000, 2000000],
+    fullTime: { metric: 'none', threshold: 0, label: '免费站看完成读率与推荐流转化，不做首订全职线' },
+    glossary: [
+      { term: '完读率', note: '读完最后一章的人数 ÷ 开始读第一章的人数' },
+      { term: '推荐流转化', note: '信息流曝光后点进来、并继续读下一章的比例' },
+    ],
     // 「2000 字左右」按上下 25% 取上限，超出就不是「左右」了
     chapterWordsMax: 2500,
   },
@@ -72,16 +112,42 @@ export const CHANNELS: ChannelDef[] = [
     value: '女频付费',
     metrics: '收藏 / 营养液 / 订阅',
     constraint: '人物关系与情绪张力优先，文笔权重高',
+    chapterHint: '2000–3000 字/章',
+    targetRange: [200000, 400000],
+    targetPresets: [200000, 300000, 400000],
+    fullTime: { metric: 'none', threshold: 0, label: '女频付费看收藏/营养液/长期追订，不做首订全职线' },
+    glossary: [
+      { term: '收藏', note: '把书加进书架的人数，是女频最直观的追读意愿' },
+      { term: '营养液', note: '读者给连载中的书投的月票类道具，榜单与曝光都看它' },
+      { term: '订阅', note: '按章付费的购买人数；女频付费更看长期追订' },
+    ],
   },
   {
     value: '女频免费',
     metrics: '完读率 / 追读',
     constraint: '开篇 500 字进冲突',
+    chapterHint: '1500–2500 字/章',
+    targetRange: [300000, 600000],
+    targetPresets: [300000, 450000, 600000],
+    fullTime: { metric: 'none', threshold: 0, label: '女频免费看完读率/追读，不做首订全职线' },
+    glossary: [
+      { term: '完读率', note: '读完最后一章的人数 ÷ 开始读第一章的人数' },
+      { term: '追读', note: '看完最新章节的人数；免费站用它判断要不要继续给量' },
+    ],
   },
   {
     value: '短篇',
     metrics: '前三行留存 / 付费转化',
-    constraint: '1–3 万字完结，首句即钩子',
+    constraint: '1–3 万字完结，首句即钩子；按日更排期推进',
+    dailyHint: '短篇也按日更排期管理：哪怕一周写完，也填计划每天写多少（例如 3000）。',
+    chapterHint: '1500–2500 字/章',
+    targetRange: [10000, 30000],
+    targetPresets: [10000, 20000, 30000],
+    fullTime: { metric: 'none', threshold: 0, label: '短篇看前三行留存/付费转化，不做全职线' },
+    glossary: [
+      { term: '前三行留存', note: '读到第三行还没划走的人；短篇的生死线' },
+      { term: '付费转化', note: '读到最后并愿意付费解锁的比例' },
+    ],
   },
 ]
 

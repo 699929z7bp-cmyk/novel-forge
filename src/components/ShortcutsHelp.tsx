@@ -49,7 +49,7 @@ export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
       >
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <span className="text-xs font-semibold">键盘速查</span>
-          <button onClick={onClose} className="tap text-[11px] text-ink-soft/85 hover:text-ink" aria-label="关闭">
+          <button onClick={onClose} className="tap text-xs text-ink-soft/85 hover:text-ink" aria-label="关闭">
             Esc
           </button>
         </div>
@@ -57,10 +57,10 @@ export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
         <div className="max-h-[60vh] space-y-4 overflow-y-auto px-4 py-4 thin-scroll">
           {GROUPS.map((g) => (
             <div key={g.label}>
-              <div className="mb-1.5 text-[10px] font-medium tracking-[0.1em] text-ink-soft/85">{g.label}</div>
+              <div className="mb-1.5 text-xs font-medium tracking-[0.1em] text-ink-soft/85">{g.label}</div>
               <ul className="space-y-1.5">
                 {g.items.map((it) => (
-                  <li key={it.desc} className="flex items-center justify-between gap-3 text-[11.5px]">
+                  <li key={it.desc} className="flex items-center justify-between gap-3 text-xs">
                     <span className="text-ink-soft">{it.desc}</span>
                     <span className="flex shrink-0 items-center gap-1">
                       {it.keys.map((k) => (
@@ -74,7 +74,7 @@ export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
           ))}
         </div>
 
-        <div className="border-t border-line px-4 py-2 text-[10px] text-ink-soft/85">
+        <div className="border-t border-line px-4 py-2 text-xs text-ink-soft/85">
           输入框里打字时，单键快捷键不触发，不会打断你。
         </div>
       </div>

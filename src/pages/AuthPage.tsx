@@ -7,6 +7,7 @@ import { useApp } from '../store/app'
 import { syncNow } from '../lib/autosync'
 import { exportBackup } from '../lib/backup'
 import { clearLibrary, db } from '../db/db'
+import { projectsByRecent } from '../db/queries'
 
 type Mode = 'signin' | 'signup'
 
@@ -108,7 +109,7 @@ export function AuthPage() {
       await bringBack()
       // 刚登录：让自动同步立刻开始盯本机遗留的书和后续改动
       syncNow()
-      const first = await db.projects.orderBy('updatedAt').reverse().first()
+      const first = (await projectsByRecent())[0]
       setCurrentProject(first?.id ?? null)
       setSwitchTo(null)
       navigate('/overview')
@@ -137,7 +138,7 @@ export function AuthPage() {
     if (e.key === 'Enter' && !e.nativeEvent.isComposing) void submit()
   }
 
-  const label = 'mb-1.5 block text-[11px] font-medium tracking-wide text-ink-soft'
+  const label = 'mb-1.5 block text-xs font-medium tracking-wide text-ink-soft'
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-paper text-ink">
@@ -180,21 +181,21 @@ export function AuthPage() {
             </span>
             <div>
               <div className="text-[16px] font-semibold leading-tight">墨稿</div>
-              <div className="mt-0.5 text-[11px] text-ink-soft/85">长篇小说的写作台</div>
+              <div className="mt-0.5 text-xs text-ink-soft/85">长篇小说的写作台</div>
             </div>
           </div>
 
           <div className="overflow-hidden rounded-[22px] border border-line bg-surface shadow-[0_18px_50px_-30px_rgba(31,29,26,0.45)]">
             {signed ? (
               <div className="p-7">
-                <div className="text-[11px] tracking-[0.18em] text-ink-soft/80">已登录</div>
+                <div className="text-xs tracking-[0.18em] text-ink-soft/80">已登录</div>
                 <div className="mt-4 flex items-center gap-3">
                   <span className="grid h-11 w-11 place-items-center rounded-full bg-brand/12 text-[15px] font-semibold text-brand">
                     {(who || '墨').slice(0, 1)}
                   </span>
                   <div className="min-w-0">
                     <div className="truncate text-[17px] font-semibold">{who || '这个账号'}</div>
-                    <div className="mt-0.5 text-[11px] text-ink-soft/85">云端已连接</div>
+                    <div className="mt-0.5 text-xs text-ink-soft/85">云端已连接</div>
                   </div>
                 </div>
 
@@ -216,7 +217,7 @@ export function AuthPage() {
                   </button>
                 </div>
 
-                <div className="mt-6 border-t border-line pt-4 text-[11px] leading-relaxed text-ink-soft/85">
+                <div className="mt-6 border-t border-line pt-4 text-xs leading-relaxed text-ink-soft/85">
                   想换账号：先退出，再用另一个用户名登录。换过去看到的，是那个账号云端自己的书。
                 </div>
               </div>
@@ -262,13 +263,13 @@ export function AuthPage() {
 
                 <div className="mt-4">
                   <div className="mb-1.5 flex items-baseline justify-between">
-                    <label className="text-[11px] font-medium tracking-wide text-ink-soft" htmlFor="nf-pass">
+                    <label className="text-xs font-medium tracking-wide text-ink-soft" htmlFor="nf-pass">
                       密码
                     </label>
                     <button
                       type="button"
                       onClick={() => setShow((v) => !v)}
-                      className="text-[10px] text-ink-soft/70 transition-colors hover:text-brand"
+                      className="text-xs text-ink-soft/70 transition-colors hover:text-brand"
                     >
                       {show ? '隐藏' : '显示'}
                     </button>
@@ -304,7 +305,7 @@ export function AuthPage() {
                 )}
 
                 {err && (
-                  <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[11px] leading-relaxed text-red-700">
+                  <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs leading-relaxed text-red-700">
                     {err}
                   </div>
                 )}
@@ -318,7 +319,7 @@ export function AuthPage() {
                   {busy ? (mode === 'signup' ? '正在建账号…' : '正在登录…') : mode === 'signup' ? '注册并进入' : '登录'}
                 </button>
 
-                <div className="mt-5 flex justify-center gap-4 text-[10px] text-ink-soft/85">
+                <div className="mt-5 flex justify-center gap-4 text-xs text-ink-soft/85">
                   <button type="button" className="underline-offset-2 hover:text-brand hover:underline" onClick={() => navigate('/privacy')}>
                     隐私政策
                   </button>
@@ -336,7 +337,7 @@ export function AuthPage() {
         <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4">
           <div className="w-full max-w-[440px] rounded-2xl border border-line bg-surface p-5 shadow-xl">
             <div className="text-sm font-semibold">这台设备上还留着别的账号的书</div>
-            <p className="mt-2 text-[11px] leading-relaxed text-ink-soft">
+            <p className="mt-2 text-xs leading-relaxed text-ink-soft">
               缓存里是「{switchTo.prev}」的 {switchTo.count} 本书。你要登录的「{switchTo.who}」
               只显示自己云端的书：清掉本机缓存最干净，云端那份不受影响（清之前会自动下载一份 JSON 备用）。
             </p>

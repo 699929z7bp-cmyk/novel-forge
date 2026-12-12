@@ -165,7 +165,7 @@ export function BackupPanel() {
                     <div className="text-xs font-medium">
                       {new Date(row.createdAt).toLocaleString('zh-CN', { hour12: false })}
                     </div>
-                    <div className="text-[10px] text-ink-soft/85">
+                    <div className="text-xs text-ink-soft/85">
                       {fmt(st.projects)} 本 · {fmt(st.chapters)} 章 · {fmt(st.words)} 字 · {(row.bytes / 1024).toFixed(0)} KB
                     </div>
                   </div>
@@ -201,7 +201,7 @@ export function BackupPanel() {
         </Btn>
 
         {pending && (
-          <div className="mt-3 space-y-2 rounded-lg border border-line bg-paper/60 px-3 py-2 text-[11px] leading-relaxed">
+          <div className="mt-3 space-y-2 rounded-lg border border-line bg-paper/60 px-3 py-2 text-xs leading-relaxed">
             <div className="font-medium text-ink">{pending.name}</div>
             <div className="text-ink-soft">
               将导入 {fmt(pending.stats.projects)} 个项目 · {fmt(pending.stats.chapters)} 章 ·{' '}

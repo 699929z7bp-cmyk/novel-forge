@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { mountRpc } from './rpc.ts'
 import { cors } from 'hono/cors'
 import { backend, q } from './db.ts'
 import { mergePayload } from './merge.ts'
@@ -21,12 +22,15 @@ const ORIGINS = (process.env.CORS_ORIGINS ?? 'http://localhost:4173,http://127.0
 app.use(
   '*',
   cors({
-    origin: (o) => (ORIGINS.includes(o) || ORIGINS.includes('*') ? o : null),
-    allowHeaders: ['Authorization', 'Content-Type'],
+    origin: (o) => (!process.env.CORS_ORIGINS || ORIGINS.includes('*') ? (o || '*') : ORIGINS.includes(o) ? o : null),
+    allowHeaders: ['Authorization', 'Content-Type', 'x-client-info', 'x-nf-token'],
     allowMethods: ['GET', 'POST', 'OPTIONS'],
     maxAge: 600,
   }),
 )
+/* 前端调的 11 个 nf_* 全落在这个入口（CloudBase 网关的替身）；必须在 /* 静态路由之前注册 */
+mountRpc(app)
+
 const bad = (c: any, msg: string, status = 400) => c.json({ error: msg }, status)
 
 /* ---------------- 健康检查 ---------------- */

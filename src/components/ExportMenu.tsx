@@ -4,6 +4,8 @@ import { db } from '../db/db'
 import type { ChapterRow, Project } from '../db/types'
 import {
   exportManuscript,
+  exportObsidianZip,
+  exportProjectJson,
   exportVolumeZip,
   pickChapters,
   precheckExport,
@@ -22,13 +24,19 @@ const FORMATS: { key: ExportFormat; label: string; desc: string }[] = [
   { key: 'html', label: 'HTML 单页', desc: '一个文件双击就能读，也能直接发人' },
 ]
 
-type Pending = { kind: 'format'; fmt: ExportFormat } | { kind: 'zip' }
+type Pending = { kind: 'format'; fmt: ExportFormat } | { kind: 'zip' } | { kind: 'obsidian' }
 
 /**
  * 全书导出。只导出有正文的章节，空章跳过但章号不错位。
  * 导出前先跑一遍体检：空章、缺号、卷区间问题摆出来，人看完可以硬导，也可以回去改。
  * 菜单的关闭交给 Popover（pointerdown + Esc），不用再铺一层全屏透明按钮挡点击。
  */
+/** 导出失败不能只甩一句英文异常：说清是哪一步没成，再把真实原因带上 */
+function exportFailure(e: unknown, step: string): string {
+  const why = e instanceof Error ? e.message.trim() : ''
+  return why ? `${step}：${why}` : `${step}，请重试`
+}
+
 export function ExportMenu({ project, chapters }: { project: Project; chapters: ChapterRow[] }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   /** 导出要先等正文页把最后一句刷进库，这期间按钮禁用，免得连点两份 */
@@ -51,7 +59,8 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
 
   useEffect(() => {
     if (!msg) return
-    const t = window.setTimeout(() => setMsg(null), 5000)
+    // 成功提示 4 秒够了；失败要留久一点，够人看清是哪一步、什么原因
+    const t = window.setTimeout(() => setMsg(null), msg.ok ? 4000 : 12000)
     return () => window.clearTimeout(t)
   }, [msg])
 
@@ -75,7 +84,7 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
       const file = exportManuscript(project, rows, fmt)
       setMsg({ ok: true, text: `已导出 ${file.name}（${n} 章）` })
     } catch (e) {
-      setMsg({ ok: false, text: (e as Error).message })
+      setMsg({ ok: false, text: exportFailure(e, '导出没成功') })
     } finally {
       setBusy(false)
     }
@@ -92,7 +101,40 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
       const file = exportVolumeZip(project, rows, volumes)
       setMsg({ ok: true, text: `已导出 ${file.name}` })
     } catch (e) {
-      setMsg({ ok: false, text: (e as Error).message })
+      setMsg({ ok: false, text: exportFailure(e, '打包没成功') })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const performObsidian = async () => {
+    setBusy(true)
+    try {
+      const rows = await freshRows()
+      if (!pickChapters(rows).length) {
+        setMsg({ ok: false, text: '还没有正文，先写一章' })
+        return
+      }
+      const file = exportObsidianZip(project, rows)
+      setMsg({ ok: true, text: `已导出 ${file.name}（一章一个 .md）` })
+    } catch (e) {
+      setMsg({ ok: false, text: exportFailure(e, '打包没成功') })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** JSON 不做正文体检：选题阶段就能导，哪怕一章没写 */
+  const performJson = async () => {
+    setBusy(true)
+    try {
+      await flushAllWrites()
+      const rows = await db.chapters.where('projectId').equals(project.id!).toArray()
+      const vols = await db.volumes.where('projectId').equals(project.id!).toArray()
+      const file = exportProjectJson(project, rows, vols)
+      setMsg({ ok: true, text: `已导出 ${file.name}` })
+    } catch (e) {
+      setMsg({ ok: false, text: exportFailure(e, '导出没成功') })
     } finally {
       setBusy(false)
     }
@@ -101,15 +143,24 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
   /** 先体检再决定：有告警就摆出来，确认后才真落盘；没问题直接导 */
   const guard = async (next: Pending) => {
     if (busy) return
-    const rows = await freshRows()
-    const found = precheckExport(rows, volumes)
-    if (found.length) {
-      setIssues(found)
-      setPending(next)
-      return
+    setBusy(true)
+    try {
+      const rows = await freshRows()
+      const found = precheckExport(rows, volumes)
+      if (found.length) {
+        setIssues(found)
+        setPending(next)
+        return
+      }
+      if (next.kind === 'format') await performFormat(next.fmt)
+      else if (next.kind === 'obsidian') await performObsidian()
+      else await performZip()
+    } catch (e) {
+      // freshRows 会先等正文落库，这一步也可能失败；以前没接住，点导出什么都不发生
+      setMsg({ ok: false, text: exportFailure(e, '导出前检查没走通') })
+    } finally {
+      setBusy(false)
     }
-    if (next.kind === 'format') void performFormat(next.fmt)
-    else void performZip()
   }
 
   const confirmExport = () => {
@@ -118,6 +169,7 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
     setPending(null)
     if (!next) return
     if (next.kind === 'format') void performFormat(next.fmt)
+    else if (next.kind === 'obsidian') void performObsidian()
     else void performZip()
   }
 
@@ -137,7 +189,7 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
             onClick={toggle}
             aria-haspopup="menu"
             aria-expanded={open}
-            className="tap active:bg-paper-deep inline-flex h-7 items-center justify-center rounded-md border border-line bg-surface px-2 text-[11px] text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-ink-soft/50 hover:text-ink"
+            className="tap active:bg-paper-deep inline-flex h-7 items-center justify-center rounded-md border border-line bg-surface px-2 text-xs text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-ink-soft/50 hover:text-ink"
           >
             导出
           </button>
@@ -149,14 +201,14 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
               type="button"
               onClick={() => setOnlyDone((v) => !v)}
               aria-pressed={onlyDone}
-              className={`mb-1 flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-[10.5px] transition-[color,background-color] ${
+              className={`mb-1 flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs transition-[color,background-color] ${
                 onlyDone ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover:bg-paper'
               }`}
             >
               <span>{onlyDone ? '只导定稿章' : '全部有正文的章'}</span>
               <span className="tabular-nums">{onlyDone ? `${doneCount} 章` : `共 ${chapters.filter((c) => (c.content ?? '').trim()).length} 章`}</span>
             </button>
-            <div className="px-2 py-1.5 text-[10px] text-ink-soft">
+            <div className="px-2 py-1.5 text-xs text-ink-soft">
               {busy ? '导出中…' : ready ? `导出 ${ready} 章` : onlyDone ? '还没有定稿章，先写一章再标定稿' : '还没有正文，先写一章'}
             </div>
             {FORMATS.map((f) => (
@@ -170,8 +222,8 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
                 }}
                 className="block w-full rounded-lg px-2 py-1.5 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] hover-solid disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <div className="text-[11px] font-medium">{f.label}</div>
-                <div className="mt-0.5 text-[10px] text-ink-soft">{f.desc}</div>
+                <div className="text-xs font-medium">{f.label}</div>
+                <div className="mt-0.5 text-xs text-ink-soft">{f.desc}</div>
               </button>
             ))}
             {ranged.length > 0 && (
@@ -185,14 +237,41 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
                   }}
                   className="block w-full rounded-lg px-2 py-1.5 text-left transition-[color,background-color] hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  <div className="text-[11px] font-medium">按卷打包（ZIP）</div>
-                  <div className="mt-0.5 text-[10px] text-ink-soft">
+                  <div className="text-xs font-medium">按卷打包（ZIP）</div>
+                  <div className="mt-0.5 text-xs text-ink-soft">
                     {ranged.length} 卷 + 未分卷 · 一卷一个 TXT
                   </div>
                 </button>
               </div>
             )}
-            <div className="mt-1 border-t border-line px-2 pb-1 pt-1.5 text-[10px] leading-relaxed text-ink-soft/85">
+            <div className="mt-1 border-t border-line pt-1">
+              <div className="px-2 pb-0.5 text-xs text-ink-soft/70">给别的工具</div>
+              <button
+                type="button"
+                disabled={!ready || busy}
+                onClick={() => {
+                  close()
+                  void guard({ kind: 'obsidian' })
+                }}
+                className="block w-full rounded-lg px-2 py-1.5 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <div className="text-xs font-medium">Obsidian 分章包（ZIP）</div>
+                <div className="mt-0.5 text-xs text-ink-soft">一章一个 .md，带 front matter 和目录页</div>
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  close()
+                  void performJson()
+                }}
+                className="block w-full rounded-lg px-2 py-1.5 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <div className="text-xs font-medium">JSON 结构化（选题 + 卷 + 章）</div>
+                <div className="mt-0.5 text-xs text-ink-soft">字段固定，给看板、脚本或别的软件读</div>
+              </button>
+            </div>
+            <div className="mt-1 border-t border-line px-2 pb-1 pt-1.5 text-xs leading-relaxed text-ink-soft/85">
               空章不导出，章号保持原编号，不会把第 6 章写成第 5 章。
             </div>
           </>
@@ -202,14 +281,14 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
       {issues && (
         <Dialog label="导出前体检" onClose={closeReview} panelClassName="w-full max-w-md rounded-2xl border border-line bg-surface p-4 shadow-2xl">
           <div className="text-[13px] font-medium">导出前体检</div>
-          <p className="mt-1 text-[11px] leading-relaxed text-ink-soft/85">
+          <p className="mt-1 text-xs leading-relaxed text-ink-soft/85">
             下面这些不拦导出，但交稿前值得看一眼。
           </p>
           <ul className="mt-3 space-y-2">
             {issues.map((it, i) => (
               <li
                 key={i}
-                className={`flex gap-2 rounded-lg border px-2.5 py-2 text-[11px] leading-relaxed ${
+                className={`flex gap-2 rounded-lg border px-2.5 py-2 text-xs leading-relaxed ${
                   it.level === 'error'
                     ? 'border-red-200 bg-red-50 text-red-900'
                     : 'border-amber-200 bg-amber-50 text-amber-900'
@@ -224,14 +303,14 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
             <button
               type="button"
               onClick={closeReview}
-              className="rounded-md border border-line/70 px-2.5 py-1.5 text-[11px] text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+              className="rounded-md border border-line/70 px-2.5 py-1.5 text-xs text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
             >
               回去改
             </button>
             <button
               type="button"
               onClick={confirmExport}
-              className="rounded-md bg-brand px-2.5 py-1.5 text-[11px] font-medium text-surface transition-colors hover:bg-brand/90"
+              className="rounded-md bg-brand px-2.5 py-1.5 text-xs font-medium text-surface transition-colors hover:bg-brand/90"
             >
               仍要导出
             </button>
@@ -241,7 +320,8 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
 
       {msg && (
         <div
-          className={`fixed bottom-5 right-6 z-40 w-64 rounded-lg px-3 py-2 text-[10px] leading-relaxed shadow-lg ${
+          role={msg.ok ? 'status' : 'alert'}
+          className={`fixed bottom-5 right-6 z-40 w-64 rounded-lg px-3 py-2 text-xs leading-relaxed shadow-lg ${
             msg.ok ? 'bg-ink text-paper' : 'bg-red-600 text-white'
           }`}
         >

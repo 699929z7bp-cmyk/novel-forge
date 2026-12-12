@@ -19,12 +19,13 @@ export function wordsByProject(chapters: ReadonlyArray<{ projectId: number; cont
 
 /* ---------------- 跨书分组与产能 ---------------- */
 
-export type ProjectGroup = 'writing' | 'prep' | 'stalled'
+export type ProjectGroup = 'writing' | 'prep' | 'stalled' | 'done'
 
 export const GROUP_LABEL: Record<ProjectGroup, string> = {
   writing: '在写',
   prep: '筹备',
   stalled: '搁置',
+  done: '完结',
 }
 
 /** 多久没动笔算搁置：默认 14 天 */
@@ -40,12 +41,15 @@ export function projectGroup(input: {
   hasContent: boolean
   lastWrite: number
   verdict?: string
+  finished?: boolean
   now?: number
   stallDays?: number
 }): ProjectGroup {
-  const { hasContent, lastWrite, verdict } = input
+  const { hasContent, lastWrite, verdict, finished } = input
   const now = input.now ?? Date.now()
   const stallDays = input.stallDays ?? STALL_DAYS
+  // 人工标记完结优先于一切：写完的书不该被 14 天没动笔打成「搁置」和烂尾混
+  if (finished) return 'done'
   if (verdict === 'not') return 'stalled'
   if (!hasContent) return 'prep'
   const days = lastWrite > 0 ? Math.floor((now - lastWrite) / 864e5) : Infinity

@@ -34,7 +34,7 @@ export function ThemeMenu() {
             setTheme(readTheme())
             toggle()
           }}
-          className="tap inline-flex h-7 items-center gap-1.5 rounded-md px-1.5 text-[11px] leading-none text-ink-soft transition-colors hover:text-ink hover-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
+          className="tap inline-flex h-7 items-center gap-1.5 rounded-md px-1.5 text-xs leading-none text-ink-soft transition-colors hover:text-ink hover-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
           aria-haspopup="menu"
           aria-expanded={open}
           title={`主题：${current.name}（点开切换）`}
@@ -50,7 +50,7 @@ export function ThemeMenu() {
     >
       {() => (
         <>
-          <div className="px-2 pb-1 pt-1.5 text-[10px] tracking-[0.12em] text-ink-soft/85">主题</div>
+          <div className="px-2 pb-1 pt-1.5 text-xs tracking-[0.12em] text-ink-soft/85">主题</div>
           {PALETTES.map((p) => {
             const c = theme === 'dark' ? p.dark : p.light
             const on = p.id === palette
@@ -69,13 +69,13 @@ export function ThemeMenu() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className={`block text-[13px] leading-tight ${on ? 'font-medium' : ''}`}>{p.name}</span>
-                  <span className="block text-[10px] leading-tight text-ink-soft/85">{p.note}</span>
+                  <span className="block text-xs leading-tight text-ink-soft/85">{p.note}</span>
                 </span>
-                {on && <span className="text-[11px] text-brand">✓</span>}
+                {on && <span className="text-xs text-brand">✓</span>}
               </button>
             )
           })}
-          <div className="mt-1 border-t border-line px-2 py-1.5 text-[10px] leading-relaxed text-ink-soft/85">
+          <div className="mt-1 border-t border-line px-2 py-1.5 text-xs leading-relaxed text-ink-soft/85">
             明暗在右边那个 ☾ 切，两件事分开记。
           </div>
         </>

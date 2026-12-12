@@ -12,6 +12,15 @@ test('未设日更：不判缺口，标记中性', () => {
   assert.equal(r.gap, 0)
 })
 
+test('从没动笔（lastWrite 缺省/0）：neutral 未动笔，不判搁置也不报差字', () => {
+  const r = todayStatus({ dailyWords: 6000, todayWords: 0, lastWrite: 0, now: NOW })
+  assert.equal(r.tone, 'neutral')
+  assert.match(r.label, /未动笔/)
+  assert.equal(r.gap, 0)
+  const r2 = todayStatus({ dailyWords: 6000, todayWords: 0, lastWrite: null, now: NOW })
+  assert.equal(r2.tone, 'neutral')
+})
+
 test('今日达标：brand，缺口为 0', () => {
   const r = todayStatus({ dailyWords: 6000, todayWords: 6000, lastWrite: NOW - DAY, now: NOW })
   assert.equal(r.tone, 'brand')

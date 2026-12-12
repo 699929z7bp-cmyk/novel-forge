@@ -60,7 +60,7 @@ function Checklist({ done, onToggle }: { done: string[]; onToggle: (label: strin
           </label>
         )
       })}
-      <div className="px-2 pt-1 text-[10px] text-ink-soft/85">
+      <div className="px-2 pt-1 text-xs text-ink-soft/85">
         已勾选 {done.length} / {CHECKLIST.length}
         {done.length === CHECKLIST.length && ' · 这一版可以发了'}
       </div>
@@ -96,21 +96,21 @@ function IssueCard({
             <Badge tone={issue.level === 'red' ? 'danger' : 'warn'}>{TYPE_LABEL[issue.type]}</Badge>
             <span className="text-xs font-medium text-ink">{issue.title}</span>
           </div>
-          <p className="mt-1 text-[11px] leading-relaxed text-ink-soft">{issue.detail}</p>
+          <p className="mt-1 text-xs leading-relaxed text-ink-soft">{issue.detail}</p>
           {issue.snippet && (
-            <p className="mt-1.5 rounded-md border border-line/70 bg-surface/70 px-2 py-1.5 text-[11px] leading-relaxed text-ink-soft">
+            <p className="mt-1.5 rounded-md border border-line/70 bg-surface/70 px-2 py-1.5 text-xs leading-relaxed text-ink-soft">
               …<Highlight text={issue.snippet} hits={issue.hits} />…
             </p>
           )}
         </div>
         <div className="flex shrink-0 flex-row items-center gap-1 self-start sm:flex-col sm:items-end sm:self-auto">
           {onGo && (
-            <button onClick={onGo} className="tap active:bg-paper-deep inline-flex h-6 items-center rounded-md px-1.5 text-[10px] text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-surface hover:text-ink">
+            <button onClick={onGo} className="tap active:bg-paper-deep inline-flex h-6 items-center rounded-md px-1.5 text-xs text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-surface hover:text-ink">
               去第 {issue.chapterIndex} 章 →
             </button>
           )}
           {onIgnore && (
-            <button onClick={onIgnore} className="tap active:bg-paper-deep inline-flex h-6 items-center rounded-md px-1.5 text-[10px] text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-surface hover:text-ink">
+            <button onClick={onIgnore} className="tap active:bg-paper-deep inline-flex h-6 items-center rounded-md px-1.5 text-xs text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-surface hover:text-ink">
               忽略
             </button>
           )}
@@ -253,7 +253,7 @@ function RevisionInner() {
         title="修订 · 一致性校验"
         desc="四类规则化校验：设定越界、称谓混用、时间线倒序、数值冲突。机器只负责「找出来并定位到章」，是不是错由你判断 —— 判断完可以标忽略，不会再反复冒出来。"
         actions={
-          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-[11px] text-ink-soft">
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-xs text-ink-soft">
             <span>
               待处理 <span className="font-semibold text-ink tabular-nums">{active.length}</span>
             </span>
@@ -282,7 +282,7 @@ function RevisionInner() {
               tab === k ? 'border-brand bg-brand/5' : 'border-line bg-surface hover:border-ink-soft/30'
             }`}
           >
-            <div className="text-[10px] text-ink-soft">{TYPE_LABEL[k]}</div>
+            <div className="text-xs text-ink-soft">{TYPE_LABEL[k]}</div>
             <div className={`mt-0.5 text-lg font-semibold ${counts[k] ? 'text-ink' : 'text-ink-soft/85'}`}>
               {counts[k]}
             </div>
@@ -292,7 +292,7 @@ function RevisionInner() {
 
       {issues.length > 0 && (
         <div className="rounded-xl border border-line/70 bg-surface px-3 py-2">
-          <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3 text-[10px] text-ink-soft">
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3 text-xs text-ink-soft">
             <span>
               机器共找出 <b className="text-ink tabular-nums">{issues.length}</b> 条 · 你已标掉{' '}
               <b className="text-ink tabular-nums">{ignoredIssues.length}</b> 条
@@ -336,7 +336,7 @@ function RevisionInner() {
                 key={k}
                 onClick={() => setLevel(k)}
                 aria-pressed={level === k}
-                className={`rounded-md px-2 py-0.5 text-[10px] tabular-nums transition-colors ${
+                className={`rounded-md px-2 py-0.5 text-xs tabular-nums transition-colors ${
                   level === k ? 'bg-paper-deep font-medium text-ink' : 'text-ink-soft/85 hover:text-ink'
                 }`}
               >
@@ -358,17 +358,17 @@ function RevisionInner() {
             groupByChapter(shown).map(([chapterIndex, items]) => (
               <div key={chapterIndex} className="space-y-2">
                 <div className="flex items-center justify-between gap-2 border-b border-line/70 pb-1">
-                  <div className="flex flex-wrap items-baseline gap-x-1.5 text-[11px] font-medium text-ink-soft">
+                  <div className="flex flex-wrap items-baseline gap-x-1.5 text-xs font-medium text-ink-soft">
                     <span>
                       第 {chapterIndex} 章 · {items.length} 条
                     </span>
                     {items.filter((x) => x.level === 'red').length > 0 && (
-                      <span className="text-[10px] text-red-600 tabular-nums">
+                      <span className="text-xs text-red-600 tabular-nums">
                         红 {items.filter((x) => x.level === 'red').length}
                       </span>
                     )}
                     {items.filter((x) => x.level !== 'red').length > 0 && (
-                      <span className="text-[10px] text-amber-700 tabular-nums">
+                      <span className="text-xs text-amber-700 tabular-nums">
                         黄 {items.filter((x) => x.level !== 'red').length}
                       </span>
                     )}
@@ -378,14 +378,14 @@ function RevisionInner() {
                       <button
                         onClick={() => ignoreMany(items)}
                         title={`这一章 ${items.length} 条一起忽略，之后在「已忽略」里能恢复`}
-                        className="text-[10px] text-ink-soft/85 underline decoration-line underline-offset-2 hover:text-ink"
+                        className="text-xs text-ink-soft/85 underline decoration-line underline-offset-2 hover:text-ink"
                       >
                         全部忽略
                       </button>
                     )}
                     <Link
                       to={`/manuscript?index=${chapterIndex}`}
-                      className="text-[10px] text-brand underline decoration-brand/30 underline-offset-2"
+                      className="text-xs text-brand underline decoration-brand/30 underline-offset-2"
                     >
                       打开这一章
                     </Link>
@@ -407,11 +407,11 @@ function RevisionInner() {
         {showIgnored && ignoredIssues.length > 0 && (
           <div className="mt-4 space-y-2 border-t border-line pt-3">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-[11px] font-medium text-ink-soft">已忽略（可以恢复）</div>
+              <div className="text-xs font-medium text-ink-soft">已忽略（可以恢复）</div>
               <ConfirmButton
                 onConfirm={restoreAll}
                 confirmText="再点一次全部恢复"
-                className="text-[10px] text-ink-soft/85 underline decoration-line underline-offset-2 hover:text-ink"
+                className="text-xs text-ink-soft/85 underline decoration-line underline-offset-2 hover:text-ink"
               >
                 全部恢复
               </ConfirmButton>
@@ -434,67 +434,67 @@ function RevisionInner() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5 rounded-lg border border-line bg-paper/50 p-3">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-medium">设定越界</span>
+              <span className="text-xs font-medium">设定越界</span>
               <Badge tone={activeConstraints.length ? 'brand' : 'warn'}>
                 {activeConstraints.length} 条约束生效
               </Badge>
             </div>
-            <p className="text-[10px] leading-relaxed text-ink-soft">
+            <p className="text-xs leading-relaxed text-ink-soft">
               约束词典里 {constraints.length} 条，其中 {activeConstraints.length} 条填全了关键词才参与校验。
             </p>
-            <Link to="/setting" className="text-[10px] font-medium text-brand underline">
+            <Link to="/setting" className="text-xs font-medium text-brand underline">
               去④设定 → 约束词典
             </Link>
           </div>
 
           <div className="space-y-1.5 rounded-lg border border-line bg-paper/50 p-3">
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-              <span className="text-[11px] font-medium">称谓</span>
+              <span className="text-xs font-medium">称谓</span>
               <div className="flex items-center gap-1.5">
-                <span className="text-[10px] whitespace-nowrap text-ink-soft">同章超过</span>
+                <span className="text-xs whitespace-nowrap text-ink-soft">同章超过</span>
                 <Input
                   type="number"
-                  className="w-12 px-1.5 py-0.5 text-[11px]"
+                  className="w-12 px-1.5 py-0.5 text-xs"
                   value={checksCfg.aliasForms}
                   onChange={(e) => setChecks({ aliasForms: Number(e.target.value) || 1 })}
                 />
-                <span className="text-[10px] whitespace-nowrap text-ink-soft">种称呼报警</span>
+                <span className="text-xs whitespace-nowrap text-ink-soft">种称呼报警</span>
               </div>
             </div>
-            <p className="text-[10px] leading-relaxed text-ink-soft">
+            <p className="text-xs leading-relaxed text-ink-soft">
               依赖人物库里的「别名 / 称呼」字段，读的是 {characters.length} 个人物。
             </p>
-            <Link to="/setting" className="text-[10px] font-medium text-brand underline">
+            <Link to="/setting" className="text-xs font-medium text-brand underline">
               去④设定 → 人物
             </Link>
           </div>
 
           <div className="space-y-1.5 rounded-lg border border-line bg-paper/50 p-3">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-medium">时间线</span>
+              <span className="text-xs font-medium">时间线</span>
               <Badge tone={noDay < chapters.length ? 'brand' : 'warn'}>
                 {chapters.length - noDay} / {chapters.length} 章已标天数
               </Badge>
             </div>
-            <p className="text-[10px] leading-relaxed text-ink-soft">
+            <p className="text-xs leading-relaxed text-ink-soft">
               {noDay
                 ? `还有 ${noDay} 章没填「故事天」，这些章不参与时间线校验。`
                 : '每章都标了故事天数，倒序会被抓出来。'}
             </p>
-            <Link to="/chapters" className="text-[10px] font-medium text-brand underline">
+            <Link to="/chapters" className="text-xs font-medium text-brand underline">
               去⑥细纲 → 故事天列
             </Link>
           </div>
 
           <div className="space-y-1.5 rounded-lg border border-line bg-paper/50 p-3">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-medium">数值</span>
+              <span className="text-xs font-medium">数值</span>
               <Badge tone={numericFacts.length ? 'brand' : 'warn'}>{numericFacts.length} 条登记</Badge>
             </div>
-            <p className="text-[10px] leading-relaxed text-ink-soft">
+            <p className="text-xs leading-relaxed text-ink-soft">
               只比对登记过的名词附近的数字，不做全书乱抓，避免噪音。
             </p>
-            <Link to="/setting" className="text-[10px] font-medium text-brand underline">
+            <Link to="/setting" className="text-xs font-medium text-brand underline">
               去④设定 → 数值表
             </Link>
           </div>

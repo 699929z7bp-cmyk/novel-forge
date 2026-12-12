@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Btn, Field, Section, Select } from '../components/ui'
 import { Input } from '../components/ui'
+import { db } from '../db/db'
 import { projectsByRecent } from '../db/queries'
 import { toast } from '../lib/toast'
 import { useApp } from '../store/app'
@@ -71,6 +72,18 @@ export function SyncPanel({ signed }: { signed: boolean }) {
   const [inviteCode, setInviteCode] = useState('')
   const [joinCode, setJoinCode] = useState('')
 
+  /** 还没推上去的改动按表分组：失败时不能只说「同步出错」，得说清是哪几类数据卡住了 */
+  const waiting = useLiveQuery(async () => {
+    if (target == null) return [] as { tbl: string; n: number }[]
+    const rows = await db.outbox.where('projectId').equals(target).toArray()
+    const byTbl = new Map<string, number>()
+    for (const r of rows) byTbl.set(r.tbl, (byTbl.get(r.tbl) ?? 0) + 1)
+    return [...byTbl.entries()]
+      .map(([tbl, n]) => ({ tbl, n }))
+      .sort((a, b) => b.n - a.n)
+  }, [target])
+  const waitingTotal = (waiting ?? []).reduce((sum, x) => sum + x.n, 0)
+
   useEffect(() => {
     if (target == null && currentProjectId != null) setTarget(currentProjectId)
   }, [currentProjectId, target])
@@ -81,7 +94,10 @@ export function SyncPanel({ signed }: { signed: boolean }) {
     try {
       await fn()
     } catch (e) {
-      const text = e instanceof Error ? e.message : '出错了'
+      const why = e instanceof Error && e.message ? e.message : '没有返回具体原因'
+      const step = kind === 'sync' ? '同步没走通' : kind === 'join' ? '加入没成功' : '生成邀请码没成功'
+      // 同步失败时改动并没有丢，只是还压在 outbox 里；这句话能省掉一次「我的稿呢」的惊吓
+      const text = `${step}：${why}${kind === 'sync' ? '；改动仍在本机队列，没丢' : ''}`
       setMsg({ tone: 'err', text })
       toast(text, 'error')
     } finally {
@@ -183,6 +199,18 @@ export function SyncPanel({ signed }: { signed: boolean }) {
         </div>
       )}
 
+      {waitingTotal > 0 && (
+        <div className="rounded-xl border border-warn/40 bg-warn/5 px-4 py-3 text-xs leading-relaxed">
+          <div className="font-medium text-ink">这台电脑还有 {waitingTotal} 条改动没推上去</div>
+          <div className="mt-1 text-ink-soft">
+            {(waiting ?? []).map((x) => `${cn(x.tbl)} ${x.n} 条`).join(' · ')}
+          </div>
+          <div className="mt-1 text-ink-soft/85">
+            网络恢复后会自动重试，原稿一直留在本机；也可以点下面「只上传」立刻推一次。
+          </div>
+        </div>
+      )}
+
       {signed && (projects ?? []).length === 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/30 bg-brand/5 px-4 py-3 text-[12px] text-ink">
           <span>项目库里还没有书。这个账号云端的书可以一次载入，载完就能接着写。</span>
@@ -252,7 +280,7 @@ export function SyncPanel({ signed }: { signed: boolean }) {
                 </code>
               )}
             </div>
-            <div className="mt-2 text-[11px] leading-relaxed text-ink-soft">
+            <div className="mt-2 text-xs leading-relaxed text-ink-soft">
               7 天有效、只能用一次。给谁就把码发给谁，对方在右边输入即可。
             </div>
           </div>
@@ -269,7 +297,7 @@ export function SyncPanel({ signed }: { signed: boolean }) {
                 {busy === 'join' ? '加入中…' : '加入'}
               </Btn>
             </div>
-            <div className="mt-2 text-[11px] leading-relaxed text-ink-soft">
+            <div className="mt-2 text-xs leading-relaxed text-ink-soft">
               加入后这本书会出现在项目库里，是单独建的一本，不会覆盖你现有的书。
             </div>
           </div>

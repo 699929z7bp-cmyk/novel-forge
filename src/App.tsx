@@ -4,6 +4,7 @@ import { Layout } from './components/Layout'
 import { ToastHost } from './components/ToastHost'
 import { FestivalOverlay } from './components/FestivalOverlay'
 import { purgeExpiredTrash } from './lib/trash'
+import { purgeExpiredProjects } from './lib/projects'
 // 首屏那一个同步加载，其余按需加载：
 // 以前 14 个页面一起解析，冷启动要先吃掉整包 JS 才画得出第一屏
 import { readSettings } from './lib/sync'
@@ -33,6 +34,11 @@ const OpsPage = page('OpsPage', () => import('./pages/OpsPage'))
 const AiPage = page('AiPage', () => import('./pages/AiPage'))
 const AuthPage = page('AuthPage', () => import('./pages/AuthPage'))
 const SettingsPage = page('SettingsPage', () => import('./pages/SettingsPage'))
+const UniversePage = page('UniversePage', () => import('./pages/UniversePage'))
+const ContractsPage = page('ContractsPage', () => import('./pages/ContractsPage'))
+const TeamPage = page('TeamPage', () => import('./pages/TeamPage'))
+const LicensePage = page('LicensePage', () => import('./pages/LicensePage'))
+const CompliancePage = page('CompliancePage', () => import('./pages/CompliancePage'))
 const PrivacyPage = page('PrivacyPage', () => import('./pages/PrivacyPage'))
 const TermsPage = page('TermsPage', () => import('./pages/TermsPage'))
 
@@ -56,11 +62,12 @@ function PageFallback() {
  * 只有「没令牌 且 一本书都没有」才拉去登录页。
  */
 function FirstRunGate({ children }: { children: React.ReactNode }) {
+  const single = __SINGLE_FILE__
   const signed = !!readSettings()
   const [localBooks, setLocalBooks] = useState<number | null>(null)
 
   useEffect(() => {
-    if (signed) return
+    if (signed || single) return
     let alive = true
     db.projects
       .count()
@@ -73,9 +80,9 @@ function FirstRunGate({ children }: { children: React.ReactNode }) {
     return () => {
       alive = false
     }
-  }, [signed])
+  }, [signed, single])
 
-  if (signed) return <>{children}</>
+  if (single || signed) return <>{children}</>
   if (localBooks === null) return <PageFallback />
   if (localBooks === 0) return <Navigate to="/login" replace />
   return <>{children}</>
@@ -95,6 +102,7 @@ export default function App() {
   useEffect(() => {
     // 启动时清一次 7 天前的回收站；失败也不影响使用
     void purgeExpiredTrash()
+    void purgeExpiredProjects()
     // 每天第一份本机快照：出事了在设置页能往回找
     // 云端为准：一进来就把账号里的书拉全，之后改动自动推
     startAutoSync()
@@ -129,6 +137,11 @@ export default function App() {
             <Route path="revision" element={<RevisionPage />} />
             <Route path="ai" element={<AiPage />} />
             <Route path="settings" element={<SettingsPage />} />
+        <Route path="universe" element={<UniversePage />} />
+        <Route path="contracts" element={<ContractsPage />} />
+        <Route path="team" element={<TeamPage />} />
+        <Route path="license" element={<LicensePage />} />
+        <Route path="compliance" element={<CompliancePage />} />
             <Route path="sync" element={<Navigate to="/settings?tab=sync" replace />} />
             <Route path="*" element={<Navigate to="/overview" replace />} />
           </Route>

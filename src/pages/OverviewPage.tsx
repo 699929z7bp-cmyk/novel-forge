@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { chaptersOf, projectById } from '../db/queries'
-import type { ChapterRow, CharacterRow, ForeshadowRow } from '../db/types'
+import type { ChapterRow, CharacterRow, ForeshadowRow, Project } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
 import { RelationGraph } from '../components/RelationGraph'
 import { PageSkeleton, Badge, Btn, Card, EmptyHint, ProgressBar, ProgressRing, StatCard } from '../components/ui'
@@ -16,7 +16,7 @@ import { getStageStatuses } from '../lib/stageStatus'
 import { relationCoverage } from '../lib/relations'
 import { chapterVolume } from '../lib/volumes'
 import { getSyncState, subscribeSync, type AutoSyncState } from '../lib/autosync'
-import { wordsOf, milestones, nextMilestone, type Milestone } from '../lib/stats'
+import { wordsOf, wordsByProject, projectGroup, GROUP_LABEL, milestones, nextMilestone, type Milestone, type ProjectGroup } from '../lib/stats'
 import { aiHealth } from '../lib/ai'
 import { checkinGrid } from '../lib/checkin'
 import { aiSuggestions } from '../lib/aiSuggest'
@@ -27,6 +27,15 @@ import { Popover } from '../components/Popover'
 const DAY = 86400000
 /** 打卡格子四档深浅：0 未记，1–4 由低到高 */
 const CHECKIN_CELL = ['bg-line/40', 'bg-brand/25', 'bg-brand/45', 'bg-brand/70', 'bg-brand']
+
+/** 封面首字兜底色板：与项目库卡片同一套，无封面图时按书的身份取一色 */
+const STRIP = ['#0f6b62', '#b4791f', '#3f6b9c', '#8a5a86', '#a8562f']
+const stripOf = (key: string | number) => {
+  const s = String(key)
+  let h = 0
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 9973
+  return STRIP[h % STRIP.length]
+}
 
 /** 「3 分钟前」比时间戳好读：总览上要的是「我还记得刚才在干嘛」 */
 function agoOf(t: number): string {
@@ -44,6 +53,136 @@ function agoOf(t: number): string {
  * 顺序按「作者每天真正会看的顺序」：这本书走到哪一步 → 总量 → 这周该写什么 →
  * 会被这些数字影响的东西（人物、伏笔、年表）→ 机器挑出来的毛病 → 排期与出入口。
  */
+type BookRow = { project: Project; words: number; lastWrite: number; group: ProjectGroup }
+
+/**
+ * 全部作品面板：单本总览里的跨书一览，按「在写 / 筹备 / 搁置 / 完结」分组，
+ * 点一本即切为当前书；只有一本时不占地方。分组口径与项目库同一套（lib/stats）。
+ */
+function AllBooksPanel({ currentId }: { currentId: number }) {
+  const setCurrentProject = useApp((s) => s.setCurrentProject)
+  const [open, setOpen] = useState(false)
+  const rows = useLiveQuery(async (): Promise<BookRow[]> => {
+    const [projects, chapters] = await Promise.all([db.projects.toArray(), db.chapters.toArray()])
+    const alive = projects.filter((p) => !p.deletedAt)
+    const words = wordsByProject(chapters)
+    const lastWrite = new Map<number, number>()
+    for (const c of chapters) {
+      const w = c.writtenAt ?? 0
+      if (w > (lastWrite.get(c.projectId) ?? 0)) lastWrite.set(c.projectId, w)
+    }
+    return alive.map((p) => {
+      const pid = p.id!
+      const w = words.get(pid) ?? 0
+      const lw = lastWrite.get(pid) ?? 0
+      return {
+        project: p,
+        words: w,
+        lastWrite: lw,
+        group: projectGroup({ hasContent: w > 0, lastWrite: lw, verdict: p.verdict, finished: p.finished }),
+      }
+    })
+  })
+
+  const groups = useMemo(() => {
+    const out: Record<ProjectGroup, BookRow[]> = { writing: [], prep: [], stalled: [], done: [] }
+    for (const r of rows ?? []) out[r.group].push(r)
+    for (const g of Object.keys(out) as ProjectGroup[]) {
+      out[g].sort(
+        (a, b) =>
+          Number(b.project.pinned ?? false) - Number(a.project.pinned ?? false) ||
+          Math.max(b.lastWrite, b.project.createdAt) - Math.max(a.lastWrite, a.project.createdAt),
+      )
+    }
+    return out
+  }, [rows])
+
+  const list = rows ?? []
+  if (list.length <= 1) return null
+  const totalWords = list.reduce((n, r) => n + r.words, 0)
+  const countOf = (g: ProjectGroup) => groups[g].length
+  const pick = (pid: number) => {
+    if (pid !== currentId) setCurrentProject(pid)
+    setOpen(false)
+  }
+
+  const ORDER = ['writing', 'prep', 'stalled', 'done'] as const
+  return (
+    <Card level="secondary" title="全部作品" desc="跨书一览：点一本即切到它的总览。">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center gap-2 text-left text-small text-ink-soft hover:text-ink"
+        aria-expanded={open}
+      >
+        <span className="font-medium text-ink">{list.length} 本</span>
+        <span className="text-xs">
+          在写 {countOf('writing')} · 筹备 {countOf('prep')} · 搁置 {countOf('stalled')} · 完结 {countOf('done')}
+        </span>
+        <span className="ml-auto text-xs tabular-nums text-ink-soft/85">累计 {totalWords.toLocaleString()} 字</span>
+        <span aria-hidden className="text-ink-soft/70">{open ? '▾' : '▸'}</span>
+      </button>
+      {open && (
+        <div className="mt-3 space-y-3">
+          {ORDER.map((g) => {
+            const items = groups[g]
+            if (!items.length) return null
+            return (
+              <div key={g}>
+                <div className="mb-1 text-xs text-ink-soft/85">
+                  {GROUP_LABEL[g]} · {items.length} 本
+                </div>
+                <div className="space-y-1.5">
+                  {items.map(({ project: p, words, lastWrite }) => {
+                    const active = p.id === currentId
+                    const pct = p.targetWords ? Math.min(100, (words / p.targetWords) * 100) : 0
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => pick(p.id!)}
+                        className={`flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-left transition-colors ${active ? 'border-brand/40 bg-brand/5' : 'border-line/70 hover:border-brand/30'}`}
+                      >
+                        {p.cover ? (
+                          <img src={p.cover} alt="" className="h-9 w-7 shrink-0 rounded object-cover ring-1 ring-line" />
+                        ) : (
+                          <span
+                            aria-hidden
+                            className="flex h-9 w-7 shrink-0 items-center justify-center rounded font-semibold text-white"
+                            style={{ background: stripOf(p.id!) }}
+                          >
+                            {p.title.trim().slice(0, 1) || '?'}
+                          </span>
+                        )}
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-1.5">
+                            <span className="truncate text-small font-medium">{p.title}</span>
+                            {active && <Badge tone="brand">当前</Badge>}
+                            {p.finished && <Badge tone="brand">完结</Badge>}
+                          </span>
+                          <span className="mt-0.5 block text-xs text-ink-soft/85">
+                            {lastWrite ? `上次动笔 ${agoOf(lastWrite)}` : '还没动笔'} · {words.toLocaleString()} 字
+                            {p.targetWords ? ` / ${p.targetWords.toLocaleString()}` : ''}
+                          </span>
+                          {p.targetWords > 0 && (
+                            <span className="mt-1 block h-1 overflow-hidden rounded-full bg-line/40">
+                              <span className="block h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </Card>
+  )
+}
+
 function OverviewInner() {
   const projectId = useApp((s) => s.currentProjectId)!
   const checksCfg = useApp((s) => s.checks)
@@ -188,11 +327,12 @@ function OverviewInner() {
     const ops = opsStats(data.opsDaily, project.dailyWords)
     const rt = retentionStats(data.retention, opsCfg.cliffPct)
 
-    const maxIndex = sorted.length ? sorted[sorted.length - 1].index : 0
+    // 逾期基准是「当前写到的章号」，不是细纲排到的最大章号：细纲超前时不该把还没写到的伏笔提前判逾期
+    const writtenMax = withText.length ? withText[withText.length - 1].index : 0
     const openForeshadows: ForeshadowRow[] = foreshadows
       .filter((f) => !f.resolved)
       .sort((a, b) => (a.planChapter ?? 9999) - (b.planChapter ?? 9999))
-    const overdue = openForeshadows.filter((f) => f.planChapter != null && f.planChapter <= maxIndex)
+    const overdue = openForeshadows.filter((f) => f.planChapter != null && f.planChapter <= writtenMax)
 
     const nextChapter: ChapterRow | undefined =
       withText.length === sorted.length ? undefined : sorted.find((c) => countWords(c.content) === 0)
@@ -308,8 +448,8 @@ function OverviewInner() {
     if (overdue.length) {
       todos.push({ text: `${overdue.length} 条伏笔已经过了回收章`, to: '/foreshadows', tone: 'warn' })
     }
-    if (dir.done < dir.total || dirIssues.length) {
-      todos.push({ text: `创作方向 ${dir.done}/${dir.total}，先定死视角和爽点`, to: '/direction', tone: 'warn' })
+    if (dirIssues.length) {
+      todos.push({ text: '创作方向还有待补项，先定死视角和爽点', to: '/direction', tone: 'warn' })
     }
     if (!sorted.length) {
       todos.push({ text: '还没有细纲，先排前 10 章', to: '/chapters', tone: 'neutral' })
@@ -427,7 +567,7 @@ function OverviewInner() {
   const aiStatusText = aiHealthState.ok ? '已开启' : ai.enabled ? '已开启但没配全' : '已关闭'
   const syncText =
     sync.phase === 'off'
-      ? '未登录，稿子只在本机'
+      ? (__SINGLE_FILE__ ? '离线版，稿子只在这台电脑' : '未登录，稿子只在本机')
       : sync.phase === 'syncing'
       ? '正在存到云端…'
       : sync.phase === 'offline'
@@ -449,7 +589,7 @@ function OverviewInner() {
   type HealthTone = 'brand' | 'warn' | 'neutral'
   const healthItems: { label: string; value: string; tone: HealthTone; sub?: string }[] = [
     {
-      label: '云端同步',
+      label: __SINGLE_FILE__ ? '数据位置' : '云端同步',
       value: syncText,
       tone: syncWarn ? 'warn' : sync.phase === 'syncing' ? 'brand' : 'neutral',
     },
@@ -464,7 +604,13 @@ function OverviewInner() {
     {
       label: '整库导出',
       value: lastExportAt ? `上次导出 ${agoOf(lastExportAt)}` : '还没整库导出',
-      tone: exportDays == null || exportDays >= 7 ? 'warn' : 'brand',
+      tone: lastExportAt
+        ? (exportDays ?? 0) >= 7
+          ? 'warn'
+          : 'brand'
+        : Date.now() - project.createdAt >= 7 * DAY
+          ? 'warn'
+          : 'neutral',
     },
   ]
   const healthDot: Record<HealthTone, string> = { brand: 'bg-brand', warn: 'bg-amber-500', neutral: 'bg-ink-soft/40' }
@@ -481,14 +627,16 @@ function OverviewInner() {
               {reachedMilestones.map((m) => (
                 <span
                   key={m.key}
-                  className="inline-flex items-center rounded-full border border-brand/30 bg-brand/10 px-2.5 py-1 text-[11px] font-medium text-brand"
+                  className="inline-flex items-center rounded-full border border-brand/30 bg-brand/10 px-2.5 py-1 text-xs font-medium text-brand"
                 >
                   {m.label}
                 </span>
               ))}
             </div>
           ) : (
-            <p className="text-[12px] text-ink-soft">还没有达成的里程碑，从今天的第一段正文开始积累。</p>
+            <Link to="/manuscript" className="block text-[12px] text-ink-soft underline decoration-brand/30 hover:text-ink">
+              还没有达成的里程碑，从今天的第一段正文开始积累。→
+            </Link>
           )}
           {nextMilestoneItem ? (
             <div className="mt-4">
@@ -527,17 +675,26 @@ function OverviewInner() {
               >
                 {Array.from({ length: Math.ceil(checkin.days.length / 7) }, (_, w) => (
                   <div key={w} className="flex flex-col gap-[3px]">
-                    {checkin.days.slice(w * 7, w * 7 + 7).map((d) => (
-                      <span
-                        key={d.date}
-                        title={`${d.date} · ${d.words.toLocaleString()} 字`}
-                        className={`h-3 w-3 rounded-[3px] ${CHECKIN_CELL[d.level]}`}
-                      />
-                    ))}
+                    {checkin.days.slice(w * 7, w * 7 + 7).map((d) =>
+                      d.filled ? (
+                        <Link
+                          key={d.date}
+                          to={`/ops?date=${d.date}`}
+                          title={`${d.date} · ${d.words.toLocaleString()} 字 · 点去台账`}
+                          className={`h-3 w-3 rounded-[3px] transition-shadow hover:ring-1 hover:ring-brand ${CHECKIN_CELL[d.level]}`}
+                        />
+                      ) : (
+                        <span
+                          key={d.date}
+                          title={`${d.date} · 没记字`}
+                          className={`h-3 w-3 rounded-[3px] ${CHECKIN_CELL[d.level]}`}
+                        />
+                      ),
+                    )}
                   </div>
                 ))}
               </div>
-              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-soft">
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-soft">
                 <span>活跃 {checkin.activeDays} 天</span>
                 <span>最长连更 {checkin.bestStreak} 天</span>
                 <span>当前连更 {view.ops.streak} 天</span>
@@ -563,23 +720,25 @@ function OverviewInner() {
           desc="按当前书的阶段给出可以让 AI 打下手的位置；AI 只在对应页出候选，采纳才进字段。"
           actions={<Badge tone={aiStatusTone}>{aiStatusText}</Badge>}
         >
-          <ul className="space-y-2">
-            {aiSuggestionList.map((s) => (
-              <li
-                key={s.kind}
-                className="flex items-start gap-2 rounded-lg border border-line bg-surface px-3 py-2"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="text-[12px] font-medium">{s.label}</div>
-                  <div className="mt-0.5 text-[11px] leading-relaxed text-ink-soft">{s.desc}</div>
-                </div>
-                <Link to={s.route} className="shrink-0 self-center text-[11px] text-brand underline decoration-brand/30">
-                  去处理 →
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[10px] leading-relaxed text-ink-soft/85">
+          {ai.enabled && (
+            <ul className="space-y-2">
+              {aiSuggestionList.map((s) => (
+                <li
+                  key={s.kind}
+                  className="flex items-start gap-2 rounded-lg border border-line bg-surface px-3 py-2"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[12px] font-medium">{s.label}</div>
+                    <div className="mt-0.5 text-xs leading-relaxed text-ink-soft">{s.desc}</div>
+                  </div>
+                  <Link to={s.route} className="shrink-0 self-center text-xs text-brand underline decoration-brand/30">
+                    去处理 →
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs leading-relaxed text-ink-soft/85">
             {aiHealthState.ok ? (
               <span>候选由模型生成，参考着改；判断和动笔始终是你。</span>
             ) : (
@@ -604,7 +763,7 @@ function OverviewInner() {
           desc="按发生顺序排的历史节点。每条的重点是最后那栏「波及到现在什么」。"
           actions={
             <Link to="/setting?tab=年表">
-              <Btn className="px-2.5 py-1 text-[11px]">打开年表</Btn>
+              <Btn className="px-2.5 py-1 text-xs">打开年表</Btn>
             </Link>
           }
         >
@@ -624,9 +783,9 @@ function OverviewInner() {
                     key={t.id}
                     className="min-w-[176px] max-w-[248px] flex-1 rounded-xl border border-line/80 bg-paper/70 px-3 py-2"
                   >
-                    <div className="text-[10px] tabular-nums text-ink-soft/85">{t.when || `第 ${t.order} 条`}</div>
+                    <div className="text-xs tabular-nums text-ink-soft/85">{t.when || `第 ${t.order} 条`}</div>
                     <div className="mt-0.5 truncate text-[13px] font-medium">{t.name || '未命名'}</div>
-                    <p className="mt-1 line-clamp-2 text-[10.5px] leading-relaxed text-ink-soft">
+                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-soft">
                       {t.effect || t.detail || '还没写波及到现在什么'}
                     </p>
                   </li>
@@ -645,14 +804,14 @@ function OverviewInner() {
           <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
             {healthItems.map((it) => (
               <div key={it.label} className="rounded-lg border border-line/70 bg-paper/40 px-2.5 py-2">
-                <dt className="flex items-center gap-1.5 text-[10px] text-ink-soft/85">
+                <dt className="flex items-center gap-1.5 text-xs text-ink-soft/85">
                   <span className={`h-1.5 w-1.5 rounded-full ${healthDot[it.tone]}`} aria-hidden />
                   {it.label}
                 </dt>
                 <dd className="mt-1 truncate text-[12px] font-medium text-ink" title={it.value}>
                   {it.value}
                 </dd>
-                {it.sub && <dd className="mt-0.5 text-[10px] text-ink-soft/85">{it.sub}</dd>}
+                {it.sub && <dd className="mt-0.5 text-xs text-ink-soft/85">{it.sub}</dd>}
               </div>
             ))}
           </dl>
@@ -669,13 +828,14 @@ function OverviewInner() {
           desc="追读、完读率、断崖与收藏收入的概览；完整曲线和台账在运营页。"
           actions={
             <Link to="/ops">
-              <Btn className="px-2.5 py-1 text-[11px]">打开运营页</Btn>
+              <Btn className="px-2.5 py-1 text-xs">打开运营页</Btn>
             </Link>
           }
         >
           {rt.count === 0 && view.ops.days === 0 ? (
             <EmptyHint>还没有追读或台账数据；录入后这里出读者侧概览。</EmptyHint>
           ) : (
+            <>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
               <StatCard
                 label="追读章节"
@@ -711,6 +871,46 @@ function OverviewInner() {
                 tone="neutral"
               />
             </div>
+            {rt.points.length >= 2 &&
+              (() => {
+                const W = 300
+                const H = 56
+                const pad = 4
+                const reads = rt.points.map((p) => p.reads)
+                const max = Math.max(...reads, 1)
+                const min = Math.min(...reads, 0)
+                const span = max - min || 1
+                const step = (W - pad * 2) / (rt.points.length - 1)
+                const pts = rt.points.map((p, i) => {
+                  const x = pad + i * step
+                  const y = H - pad - ((p.reads - min) / span) * (H - pad * 2)
+                  return [x, y] as const
+                })
+                const line = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
+                return (
+                  <div className="mt-3">
+                    <div className="mb-1 flex items-center justify-between text-xs text-ink-soft/85">
+                      <span>追读曲线（近 {rt.points.length} 章）</span>
+                      <span>
+                        首 {rt.first.toLocaleString()} → 末 {rt.last.toLocaleString()}
+                      </span>
+                    </div>
+                    <svg
+                      viewBox={`0 0 ${W} ${H}`}
+                      className="h-14 w-full"
+                      preserveAspectRatio="none"
+                      role="img"
+                      aria-label="追读人数折线，红点为断崖章"
+                    >
+                      <polyline points={line} fill="none" stroke="#0f6b62" strokeWidth="1.5" strokeLinejoin="round" />
+                      {rt.points.map((p, i) =>
+                        p.cliff ? <circle key={i} cx={pts[i][0]} cy={pts[i][1]} r="2.5" fill="#dc2626" /> : null,
+                      )}
+                    </svg>
+                  </div>
+                )
+              })()}
+            </>
           )}
         </Card>
       ),
@@ -734,7 +934,23 @@ function OverviewInner() {
           </span>
         </div>
 
-        <div className="relative min-w-0 sm:pr-28">
+        <div className="relative flex gap-4 min-w-0 sm:pr-28">
+          {project.cover ? (
+            <img
+              src={project.cover}
+              alt={`${project.title || '作品'} 封面`}
+              className="h-20 w-14 shrink-0 rounded-lg object-cover ring-1 ring-line"
+            />
+          ) : (
+            <span
+              aria-hidden
+              className="flex h-20 w-14 shrink-0 items-center justify-center rounded-lg font-serif text-2xl font-semibold text-white"
+              style={{ background: stripOf(project.id ?? (project.title || '?')) }}
+            >
+              {(project.title || '?').trim().slice(0, 1)}
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
           <div className="text-micro tracking-[0.2em] text-ink-soft">创作工作台</div>
           <h1 className="letterpress mt-1.5 font-serif text-display leading-[1.14] tracking-tight text-ink">
             {project.title || '未命名作品'}
@@ -743,7 +959,7 @@ function OverviewInner() {
             {project.pitch || project.topicLine || '还没写卖点。① 选题里那句「谁 + 困境 + 手段 + 回报」值得先写出来。'}
           </p>
           <div className="mt-3 flex flex-wrap gap-1.5">
-            {[project.genreGroup, ...project.subGenres, project.channel, ...project.tags].filter(Boolean).map((t) => (
+            {[project.genreGroup, ...(project.subGenres ?? []), project.channel, ...(project.tags ?? [])].filter(Boolean).map((t) => (
               <span
                 key={t}
                 className="chip"
@@ -776,6 +992,7 @@ function OverviewInner() {
                   : '还没写过正文'}
             </span>
           </div>
+          </div>
         </div>
 
         {/* 云端是唯一存档：状态必须一直在眼前，但只是句小字 */}
@@ -790,6 +1007,9 @@ function OverviewInner() {
               {project.dailyWords > 0 && view.todayWords >= project.dailyWords && (
                 <Badge tone="accent">今日达标</Badge>
               )}
+              <Link to="/ops" className="shrink-0 text-brand underline decoration-brand/30 hover:decoration-brand">
+                记一笔
+              </Link>
             </span>
             <span className="tabular-nums">
               细纲 {view.sorted.length} 章 · {project.chapterWords ? `按字数约 ${view.planned} 章` : '未设章均字数'} · {view.volumes.length} 卷
@@ -802,8 +1022,11 @@ function OverviewInner() {
         </div>
       </section>
 
+      {/* 跨书一览：多于一本时出现，点书切换当前 */}
+      <AllBooksPanel currentId={projectId} />
+
       {/* 首页定制：密度切换 + 非核心卡片显隐，偏好持久化在 store */}
-      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+      <div className="flex flex-wrap items-center gap-2 text-xs">
         <div className="flex items-center gap-1 rounded-lg border border-line bg-surface p-0.5">
           <button
             type="button"
@@ -890,7 +1113,7 @@ function OverviewInner() {
                     }`}
                   >
                     <span
-                      className={`grid h-4 w-4 shrink-0 place-items-center rounded-full text-[10px] ${
+                      className={`grid h-4 w-4 shrink-0 place-items-center rounded-full text-xs ${
                         s.done ? 'bg-brand text-surface' : active ? 'bg-brand/15 text-brand' : 'bg-line text-ink-soft/80'
                       }`}
                       aria-hidden
@@ -898,8 +1121,8 @@ function OverviewInner() {
                       {s.done ? '✓' : i + 1}
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-[11.5px] font-medium">{s.label}</span>
-                      <span className="block text-[10px] text-ink-soft/85">{s.desc}</span>
+                      <span className="block text-xs font-medium">{s.label}</span>
+                      <span className="block text-xs text-ink-soft/85">{s.desc}</span>
                     </span>
                   </Link>
                   {i < view.steps.length - 1 && <span aria-hidden className="text-ink-soft/50">→</span>}
@@ -915,7 +1138,7 @@ function OverviewInner() {
         title="九阶段流水线"
         desc="机器只记录，判断留给你。点哪一步就进哪一页。"
         actions={
-          <span className="text-[10.5px] tabular-nums text-ink-soft">
+          <span className="text-xs tabular-nums text-ink-soft">
             已完成 {stageDone}/9
             {currentStage && ` · 下一步 ${currentStage.n}`}
           </span>
@@ -938,15 +1161,15 @@ function OverviewInner() {
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span className={`text-[10px] ${s.done ? 'text-brand' : 'text-ink-soft/85'}`}>{s.n}</span>
-                    <span aria-hidden className={`text-[10px] ${s.done ? 'text-brand' : active ? 'text-brand/70' : 'text-ink-soft/85'}`}>
+                    <span className={`text-xs ${s.done ? 'text-brand' : 'text-ink-soft/85'}`}>{s.n}</span>
+                    <span aria-hidden className={`text-xs ${s.done ? 'text-brand' : active ? 'text-brand/70' : 'text-ink-soft/85'}`}>
                       {s.done ? '✓' : active ? '●' : '○'}
                     </span>
                   </div>
-                  <div className={`text-[11.5px] font-medium ${s.done || active ? 'text-ink' : 'text-ink-soft/85'}`}>
+                  <div className={`text-xs font-medium ${s.done || active ? 'text-ink' : 'text-ink-soft/85'}`}>
                     {s.label}
                   </div>
-                  <div className="truncate text-[10px] tabular-nums text-ink-soft/85">{s.val}</div>
+                  <div className="truncate text-xs tabular-nums text-ink-soft/85">{s.val}</div>
                 </Link>
               </li>
             )
@@ -962,7 +1185,7 @@ function OverviewInner() {
             label="累计正文"
             value={view.written.toLocaleString()}
             unit="字"
-            hint={`目标 ${project.targetWords.toLocaleString()} 字 · 已完成 ${((view.cap?.progress ?? 0) * 100).toFixed(2)}%`}
+            hint={project.targetWords > 0 ? `目标 ${project.targetWords.toLocaleString()} 字 · 已完成 ${((view.cap?.progress ?? 0) * 100).toFixed(2)}%` : '还没设目标字数'}
           />
         </div>
         <StatCard
@@ -1002,7 +1225,7 @@ function OverviewInner() {
             <ProgressRing pct={ringPct} ariaLabel="章节完成进度环：有正文章数占细纲章数的百分比">
               <div className="text-center">
                 <div className="font-serif text-[17px] leading-none text-ink">{Math.round(ringPct)}%</div>
-                <div className="mt-0.5 text-[10px] text-ink-soft">章节进度</div>
+                <div className="mt-0.5 text-xs text-ink-soft">章节进度</div>
               </div>
             </ProgressRing>
             <div className="min-w-0 flex-1">
@@ -1011,14 +1234,14 @@ function OverviewInner() {
                   ? `${view.withText.length} 章已有正文，还差 ${view.sorted.length - view.withText.length} 章`
                   : '正文还没开始'}
               </div>
-              <p className="mt-1 text-[11px] leading-relaxed text-ink-soft">
-                全书 {view.written.toLocaleString()} / {project.targetWords.toLocaleString()} 字 · 按日更{' '}
+              <p className="mt-1 text-xs leading-relaxed text-ink-soft">
+                全书 {view.written.toLocaleString()} / {project.targetWords ? project.targetWords.toLocaleString() : '未设'} 字 · 按日更{' '}
                  {project.dailyWords > 0
                    ? `${project.dailyWords.toLocaleString()} 字，预计 ${view.cap?.finishDate} 完本`
                    : '还没设日更，算不出完本日期'}
               </p>
               <div className="mt-3">
-                <div className="mb-1 text-[10px] text-ink-soft/85">字数进度</div>
+                <div className="mb-1 text-xs text-ink-soft/85">字数进度</div>
                 <div className="h-1.5 overflow-hidden rounded-full bg-line">
                   <div
                     className="bar-grow h-full min-w-[2px] rounded-full bg-brand"
@@ -1026,7 +1249,7 @@ function OverviewInner() {
                   />
                 </div>
               </div>
-              <div className="mt-1 flex justify-between text-[10px] text-ink-soft/85">
+              <div className="mt-1 flex justify-between text-xs text-ink-soft/85">
                  <span>全书字数 {((view.cap?.progress ?? 0) * 100).toFixed(2)}%</span>
                  <span>缺口 {view.cap?.gap.toLocaleString() ?? '—'} 字</span>
               </div>
@@ -1035,7 +1258,7 @@ function OverviewInner() {
 
           {/* 14 天节奏：柱子只按台账，没记的天用虚线占位，不猜字数 */}
           <div className="mt-4 border-t border-line pt-3">
-            <div className="mb-1.5 flex items-baseline justify-between text-[10px] text-ink-soft/85">
+            <div className="mb-1.5 flex items-baseline justify-between text-xs text-ink-soft/85">
               <span>近 14 天</span>
               <span className="tabular-nums">
                 本周 {view.weekThis.toLocaleString()} 字
@@ -1063,7 +1286,7 @@ function OverviewInner() {
                     )}
                   </div>
                   <span
-                    className={`text-[10.5px] tabular-nums ${
+                    className={`text-xs tabular-nums ${
                       d.date === view.today ? 'font-medium text-brand' : 'text-ink-soft/85'
                     }`}
                   >
@@ -1077,11 +1300,11 @@ function OverviewInner() {
           <div className="mt-3 grid grid-cols-3 gap-2 border-t border-line pt-3 text-center">
             <div>
               <div className="font-serif text-base">{Math.round(view.ops.last7AvgWords).toLocaleString()}</div>
-              <div className="text-[10px] text-ink-soft">近 7 日日均字</div>
+              <div className="text-xs text-ink-soft">近 7 日日均字</div>
             </div>
             <div>
               <div className="font-serif text-base">{view.cap ? view.cap.stockDays : '—'}</div>
-              <div className="text-[10px] text-ink-soft">存稿能撑天数</div>
+              <div className="text-xs text-ink-soft">存稿能撑天数</div>
             </div>
             <div>
               <div
@@ -1089,7 +1312,7 @@ function OverviewInner() {
               >
                 {view.ops.planGapPct == null ? '—' : `${view.ops.planGapPct > 0 ? '+' : ''}${Math.round(view.ops.planGapPct)}%`}
               </div>
-              <div className="text-[10px] text-ink-soft">实际 vs 计划日更</div>
+              <div className="text-xs text-ink-soft">实际 vs 计划日更</div>
             </div>
           </div>
         </Card>
@@ -1103,7 +1326,7 @@ function OverviewInner() {
           actions={
             view.nextChapter ? (
               <Link to={`/manuscript?index=${view.nextChapter.index}`}>
-                <Btn variant="primary" className="px-2.5 py-1 text-[11px]">
+                <Btn variant="primary" className="px-2.5 py-1 text-xs">
                   去写第 {view.nextChapter.index} 章
                 </Btn>
               </Link>
@@ -1116,7 +1339,7 @@ function OverviewInner() {
                 <Link
                   to={t.to}
                   /* 第一条就是「现在该干的那一件事」：给它边框和箭头，别让人自己在一堆灰字里挑 */
-                  className={`flex items-start gap-2 rounded-lg px-2 py-1.5 text-[11.5px] leading-relaxed transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
+                  className={`flex items-start gap-2 rounded-lg px-2 py-1.5 text-xs leading-relaxed transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
                     i === 0
                       ? 'border border-line/70 bg-paper/70 font-medium text-ink hover:border-brand/40'
                       : 'hover-row'
@@ -1129,7 +1352,7 @@ function OverviewInner() {
                     }`}
                   />
                   <span className={`min-w-0 flex-1 ${i === 0 ? 'text-ink' : 'text-ink-soft'}`}>{t.text}</span>
-                  {i === 0 && <span className="shrink-0 text-[10.5px] text-brand">去 →</span>}
+                  {i === 0 && <span className="shrink-0 text-xs text-brand">去 →</span>}
                 </Link>
               </li>
             ))}
@@ -1137,14 +1360,14 @@ function OverviewInner() {
           {todos.length > 4 && (
             <button
               onClick={() => setTodoOpen((v) => !v)}
-              className="mt-1.5 flex w-full items-center justify-between rounded-lg px-2 py-1 text-[10.5px] text-ink-soft transition-colors hover:bg-paper-deep/60 hover:text-ink"
+              className="mt-1.5 flex w-full items-center justify-between rounded-lg px-2 py-1 text-xs text-ink-soft transition-colors hover:bg-paper-deep/60 hover:text-ink"
             >
               <span>{todoOpen ? '收起' : `还有 ${todos.length - 4} 条没排进来`}</span>
-              <span className="text-[11px]">{todoOpen ? '−' : '+'}</span>
+              <span className="text-xs">{todoOpen ? '−' : '+'}</span>
             </button>
           )}
           {/* 只留这里独有的佐证；定稿数、偏短章、未出场人物已分别在统计卡、最近动过卡、人物谱系卡展示，不重复 */}
-          <div className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3 text-[10.5px] text-ink-soft">
+          <div className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3 text-xs text-ink-soft">
             <div>方向完成度 {view.dir.done}/{view.dir.total}</div>
             <div>人物连线 {view.cov.linked}/{view.cov.total}</div>
             <div>追读记录 {view.retentionCount} 章</div>
@@ -1162,7 +1385,7 @@ function OverviewInner() {
           className="lg:col-span-7"
           actions={
             <Link to="/characters">
-              <Btn className="px-2.5 py-1 text-[11px]">打开人物谱系</Btn>
+              <Btn className="px-2.5 py-1 text-xs">打开人物谱系</Btn>
             </Link>
           }
         >
@@ -1172,7 +1395,7 @@ function OverviewInner() {
             relations={data!.relations}
             height={data!.characters.length > 2 && data!.relations.length ? 300 : 170}
           />
-          <div className="mt-2 flex flex-wrap items-baseline gap-1.5 border-t border-line pt-2.5 text-[10.5px] text-ink-soft">
+          <div className="mt-2 flex flex-wrap items-baseline gap-1.5 border-t border-line pt-2.5 text-xs text-ink-soft">
             <span className="shrink-0 text-ink-soft/85">还没出场：</span>
             {view.missingChars.length === 0 ? (
               <span className="text-brand">{view.cov.total ? '登记过的人都在正文里出现过' : '还没有登记人物'}</span>
@@ -1196,7 +1419,7 @@ function OverviewInner() {
           accent={view.overdue.length ? 'warn' : 'brand'}
           actions={
             <Link to="/foreshadows">
-              <Btn className="px-2.5 py-1 text-[11px]">打开伏笔簿</Btn>
+              <Btn className="px-2.5 py-1 text-xs">打开伏笔簿</Btn>
             </Link>
           }
         >
@@ -1205,12 +1428,12 @@ function OverviewInner() {
           ) : (
             <ol className="space-y-2">
               {view.openForeshadows.slice(0, 6).map((f) => {
-                const late = f.planChapter != null && f.planChapter <= (view.sorted.at(-1)?.index ?? 0)
+                const late = f.planChapter != null && f.planChapter <= (view.withText.at(-1)?.index ?? 0)
                 return (
-                  <li key={f.id} className="flex items-start gap-2 text-[11.5px] leading-relaxed">
+                  <li key={f.id} className="flex items-start gap-2 text-xs leading-relaxed">
                     <span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${late ? 'bg-red-500' : 'bg-brand/60'}`} />
                     <span className="min-w-0 flex-1 text-ink-soft">{f.content || '未填写内容'}</span>
-                    <span className={`shrink-0 text-[10px] ${late ? 'text-red-600' : 'text-ink-soft/85'}`}>
+                    <span className={`shrink-0 text-xs ${late ? 'text-red-600' : 'text-ink-soft/85'}`}>
                       {f.planChapter != null ? `第 ${f.planChapter} 章` : '未定'}
                     </span>
                   </li>
@@ -1218,7 +1441,7 @@ function OverviewInner() {
               })}
             </ol>
           )}
-          <div className="mt-2.5 flex items-center justify-between border-t border-line pt-2.5 text-[10px] text-ink-soft/85">
+          <div className="mt-2.5 flex items-center justify-between border-t border-line pt-2.5 text-xs text-ink-soft/85">
             <span>共 {view.openForeshadows.length} 条待回收</span>
             <span>{view.openForeshadows.filter((f) => f.planChapter == null).length} 条没定回收章</span>
           </div>
@@ -1238,7 +1461,7 @@ function OverviewInner() {
           accent={view.settingFilled >= 6 ? 'brand' : 'neutral'}
           actions={
             <Link to="/setting">
-              <Btn className="px-2.5 py-1 text-[11px]">打开设定</Btn>
+              <Btn className="px-2.5 py-1 text-xs">打开设定</Btn>
             </Link>
           }
         >
@@ -1247,14 +1470,14 @@ function OverviewInner() {
               <Link
                 key={g.tab}
                 to={`/setting?tab=${g.tab}`}
-                className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] transition-colors ${
+                className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
                   g.n
                     ? 'border-line/80 bg-paper/50 text-ink hover:border-brand/40'
                     : 'border-dashed border-line/80 text-ink-soft/85 hover:border-ink-soft/40'
                 }`}
               >
                 <span className="min-w-0 truncate">{g.tab}</span>
-                <span className={`shrink-0 tabular-nums text-[10px] ${g.n ? 'text-brand' : 'text-ink-soft/85'}`}>
+                <span className={`shrink-0 tabular-nums text-xs ${g.n ? 'text-brand' : 'text-ink-soft/85'}`}>
                   {g.n || '空'}
                 </span>
               </Link>
@@ -1274,7 +1497,7 @@ function OverviewInner() {
           className="lg:col-span-7"
           actions={
             <Link to="/manuscript">
-              <Btn className="px-2.5 py-1 text-[11px]">打开正文</Btn>
+              <Btn className="px-2.5 py-1 text-xs">打开正文</Btn>
             </Link>
           }
         >
@@ -1282,10 +1505,11 @@ function OverviewInner() {
             <EmptyHint>还没有章节。⑥ 细纲里先排十章，正文才有地方落。</EmptyHint>
           ) : (
             <ol className="divide-y divide-line/60">
-              {[...view.sorted]
-                .sort((a, b) => b.updatedAt - a.updatedAt)
-                .slice(0, 5)
-                .map((c) => {
+              {(() => {
+                const written = [...view.withText].sort((a, b) => b.updatedAt - a.updatedAt)
+                const blanks = view.sorted.filter((c) => !view.withText.includes(c))
+                return [...written, ...blanks].slice(0, 5)
+              })().map((c) => {
                   const w = countWords(c.content)
                   const target = c.wordTarget || project.chapterWords
                   const short = w > 0 && target > 0 && w < target * 0.6
@@ -1295,12 +1519,12 @@ function OverviewInner() {
                         to={`/manuscript?index=${c.index}`}
                         className="flex items-center gap-2 rounded-lg px-2 py-2 transition-colors hover-row"
                       >
-                        <span className="w-11 shrink-0 text-[10px] tabular-nums text-ink-soft/85">第 {c.index} 章</span>
-                        <span className="min-w-0 flex-1 truncate text-[11.5px]">{c.title || '未命名'}</span>
-                        <span className={`shrink-0 text-[10px] tabular-nums ${short ? 'text-amber-700' : 'text-ink-soft/85'}`}>
+                        <span className="w-11 shrink-0 text-xs tabular-nums text-ink-soft/85">第 {c.index} 章</span>
+                        <span className="min-w-0 flex-1 truncate text-xs">{c.title || '未命名'}</span>
+                        <span className={`shrink-0 text-xs tabular-nums ${short ? 'text-amber-700' : 'text-ink-soft/85'}`}>
                           {w ? `${w.toLocaleString()} 字` : '空'}
                         </span>
-                        <span className="hidden w-14 shrink-0 text-right text-[10px] text-ink-soft/85 sm:inline">
+                        <span className="hidden w-14 shrink-0 text-right text-xs text-ink-soft/85 sm:inline">
                           {agoOf(c.updatedAt)}
                         </span>
                         <Badge tone={c.status === 'done' ? 'brand' : 'neutral'}>{c.status === 'done' ? '定稿' : '草稿'}</Badge>
@@ -1310,7 +1534,7 @@ function OverviewInner() {
                 })}
             </ol>
           )}
-          <div className="mt-2.5 flex items-center justify-between border-t border-line pt-2.5 text-[10px] text-ink-soft/85">
+          <div className="mt-2.5 flex items-center justify-between border-t border-line pt-2.5 text-xs text-ink-soft/85">
             <span>
               全书 {view.sorted.length} 章 · 平均{' '}
               {view.withText.length ? Math.round(view.written / view.withText.length).toLocaleString() : 0} 字/章
@@ -1334,7 +1558,7 @@ function OverviewInner() {
           className="lg:col-span-7"
           actions={
             <Link to="/revision">
-              <Btn className="px-2.5 py-1 text-[11px]">打开校验</Btn>
+              <Btn className="px-2.5 py-1 text-xs">打开校验</Btn>
             </Link>
           }
         >
@@ -1346,18 +1570,18 @@ function OverviewInner() {
                 <li key={type}>
                   <Link
                     to={`/revision?type=${type}`}
-                    className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[11.5px] transition-[color,background-color,border-color] hover-row"
+                    className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition-[color,background-color,border-color] hover-row"
                   >
                     <span
                       aria-hidden
                       className={`grid h-4 w-4 shrink-0 place-items-center rounded-md ${
                         n ? 'bg-amber-100 text-amber-700' : 'bg-brand/10 text-brand'
-                      } text-[10px]`}
+                      } text-xs`}
                     >
                       {n ? '!' : '✓'}
                     </span>
                     <span className="flex-1 text-ink-soft">{label}</span>
-                    <span className={`text-[10px] ${n ? 'text-amber-700' : 'text-ink-soft/85'}`}>
+                    <span className={`text-xs ${n ? 'text-amber-700' : 'text-ink-soft/85'}`}>
                       {n ? `${n} 条待确认` : '干净'}
                     </span>
                   </Link>
@@ -1365,7 +1589,7 @@ function OverviewInner() {
               )
             })}
           </ul>
-          <p className="mt-3 border-t border-line pt-2.5 text-[10.5px] leading-relaxed text-ink-soft/85">
+          <p className="mt-3 border-t border-line pt-2.5 text-xs leading-relaxed text-ink-soft/85">
             已忽略的问题不会重复冒头；忽略记录跟着备份一起走。
           </p>
         </Card>
@@ -1380,17 +1604,17 @@ function OverviewInner() {
           bodyClassName="flex flex-1 flex-col"
         >
           <div className="rounded-xl bg-paper px-3.5 py-3">
-            <div className="text-[10.5px] text-ink-soft">下一章</div>
+            <div className="text-xs text-ink-soft">下一章</div>
             <div className="mt-0.5 font-serif text-[17px] leading-snug">
               {view.nextChapter
                 ? `第 ${view.nextChapter.index} 章 · ${view.nextChapter.title || '未命名'}`
                 : '细纲里的章都写完了'}
             </div>
             {view.nextChapter?.goal ? (
-              <p className="mt-1 line-clamp-2 text-[10.5px] leading-relaxed text-ink-soft">{view.nextChapter.goal}</p>
+              <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-soft">{view.nextChapter.goal}</p>
             ) : null}
           </div>
-          <dl className="mt-3 space-y-1.5 text-[11px]">
+          <dl className="mt-3 space-y-1.5 text-xs">
             <div className="flex justify-between">
               <dt className="text-ink-soft">预计完本</dt>
               <dd className="font-medium">{view.cap?.finishDate ?? '未设置'}</dd>
@@ -1413,7 +1637,7 @@ function OverviewInner() {
             </div>
           </dl>
           <Link to="/ops" className="mt-auto block pt-3">
-            <Btn className="w-full px-2 py-1.5 text-[11px]">去运营页看曲线和台账</Btn>
+            <Btn className="w-full px-2 py-1.5 text-xs">去运营页看曲线和台账</Btn>
           </Link>
         </Card>
         )}

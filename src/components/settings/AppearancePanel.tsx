@@ -116,7 +116,7 @@ export function AppearancePanel() {
               />
               <span className="min-w-0">
                 <span className="block text-xs font-medium">{p.name}</span>
-                <span className="mt-0.5 block text-[10px] text-ink-soft/85">{p.note}</span>
+                <span className="mt-0.5 block text-xs text-ink-soft/85">{p.note}</span>
               </span>
             </button>
           ))}
@@ -135,7 +135,7 @@ export function AppearancePanel() {
             {festOn ? '氛围已开启' : '氛围已关闭'}
           </button>
         </div>
-        <p className="mt-2 text-[11px] leading-relaxed text-ink-soft/85">
+        <p className="mt-2 text-xs leading-relaxed text-ink-soft/85">
           {!festOn
             ? '氛围已关闭；重新开启后按日期自动换装。'
             : todayMeta

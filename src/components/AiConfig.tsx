@@ -42,7 +42,7 @@ export function AiConfig() {
           <Switch checked={ai.enabled} onChange={(next) => setAi({ enabled: next })} label="开启 AI 辅助" />
           <span className="text-small font-medium">开启 AI 辅助</span>
         </div>
-        <span className="mt-1 block text-[10px] text-ink-soft/85">关掉后所有「AI 出候选」按钮变灰</span>
+        <span className="mt-1 block text-xs text-ink-soft/85">关掉后所有「AI 出候选」按钮变灰</span>
       </div>
 
       <div className="flex flex-wrap gap-1.5">
@@ -51,7 +51,7 @@ export function AiConfig() {
             key={p.label}
             type="button"
             onClick={() => setAi({ baseUrl: p.baseUrl, model: p.model })}
-            className={`rounded-md border px-2 py-1 text-[10px] transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
+            className={`rounded-md border px-2 py-1 text-xs transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
               ai.baseUrl === p.baseUrl ? 'border-brand bg-brand/8 text-brand' : 'border-line bg-surface text-ink-soft hover:text-ink'
             }`}
           >
@@ -93,9 +93,9 @@ export function AiConfig() {
         <Btn variant="primary" disabled={!health.ok || testing} onClick={test}>
           {testing ? '测试中…' : '测试连接'}
         </Btn>
-        {!health.ok && <span className="text-[10px] text-ink-soft/85">{health.why}</span>}
+        {!health.ok && <span className="text-xs text-ink-soft/85">{health.why}</span>}
         {result && (
-          <span className={`text-[11px] ${result.ok ? 'text-brand' : 'text-red-600'}`}>
+          <span className={`text-xs ${result.ok ? 'text-brand' : 'text-red-600'}`}>
             {result.ok ? `通了：${result.text}` : result.text}
           </span>
         )}

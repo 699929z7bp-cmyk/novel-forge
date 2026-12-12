@@ -74,7 +74,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
             </Btn>
           </div>
 
-          <pre className="mt-4 max-h-56 overflow-auto whitespace-pre-wrap rounded-lg bg-paper-deep p-3 text-[10px] leading-relaxed text-ink-soft">
+          <pre className="mt-4 max-h-56 overflow-auto whitespace-pre-wrap rounded-lg bg-paper-deep p-3 text-xs leading-relaxed text-ink-soft">
             {error.message}
             {info ? `\n${info}` : ''}
           </pre>

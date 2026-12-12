@@ -28,3 +28,7 @@ tools/audit/results
 
 # 审查与实测的临时产物（脚本、截图、事实 JSON），不进仓库
 .tmp-review/
+
+# 审查截图与单文件构建产物，不进仓库
+.review-shots/
+dist-single/

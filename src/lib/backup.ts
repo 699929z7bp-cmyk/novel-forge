@@ -29,6 +29,9 @@ const TABLES = [
   'materials',
   'publishPlans',
   'annotations',
+  'universes',
+  'members',
+  'contracts',
 ] as const
 
 type TableName = (typeof TABLES)[number]

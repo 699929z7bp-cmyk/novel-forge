@@ -41,27 +41,27 @@ export function AccountMenu() {
           onClick={toggle}
           aria-haspopup="menu"
           aria-expanded={open}
-          title={signed ? `账号：${display}` : '未登录，当前只在本机'}
-          className="tap inline-flex h-7 items-center gap-1.5 rounded-md px-1 text-[11px] leading-none text-ink-soft transition-colors hover:text-ink hover-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
+          title={signed ? `账号：${display}` : (__SINGLE_FILE__ ? '离线单文件版：数据只在这台电脑' : '未登录，当前只在本机')}
+          className="tap inline-flex h-7 items-center gap-1.5 rounded-md px-1 text-xs leading-none text-ink-soft transition-colors hover:text-ink hover-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
         >
           <span
-            className={`grid h-5 w-5 place-items-center rounded-full text-[10px] font-semibold ${
+            className={`grid h-5 w-5 place-items-center rounded-full text-xs font-semibold ${
               signed ? 'bg-brand text-surface' : 'bg-line text-ink-soft/85'
             }`}
             aria-hidden
           >
             {signed ? initial : '·'}
           </span>
-          <span className="hidden max-w-[88px] truncate sm:inline">{signed ? display : '本机'}</span>
+          <span className="hidden max-w-[88px] truncate sm:inline">{signed ? display : __SINGLE_FILE__ ? '离线' : '本机'}</span>
         </button>
       )}
     >
       {(close) => (
         <>
           <div className="px-2 pb-1 pt-1.5">
-            <div className="text-[10px] tracking-[0.12em] text-ink-soft/85">{signed ? '已登录' : '未登录'}</div>
+            <div className="text-xs tracking-[0.12em] text-ink-soft/85">{signed ? '已登录' : __SINGLE_FILE__ ? '离线单文件' : '未登录'}</div>
             <div className="mt-0.5 truncate text-[13px] font-medium">
-              {signed ? display : '改动只保存在这台设备'}
+              {signed ? display : __SINGLE_FILE__ ? '数据只在这台电脑的浏览器里' : '改动只保存在这台设备'}
             </div>
           </div>
           <div className="mt-1 space-y-0.5">
@@ -85,6 +85,10 @@ export function AccountMenu() {
                   {busy ? '退出中…' : '退出登录'}
                 </button>
               </>
+            ) : __SINGLE_FILE__ ? (
+              <span className="px-2 py-1.5 text-xs leading-relaxed text-ink-soft/85">
+                离线版不连云端；换电脑时用设置页的整库导出
+              </span>
             ) : (
               <Link
                 to="/login"

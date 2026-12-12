@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { Children, cloneElement, isValidElement, useId, useLayoutEffect, useRef, useState } from 'react'
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
@@ -14,7 +14,7 @@ const cls = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).
 
 /* ---------- 表单控件 ---------- */
 
-const controlBase = 'ctl w-full rounded-lg px-3 py-2 text-body text-ink outline-none placeholder:text-ink-soft/85'
+const controlBase = 'ctl min-h-11 w-full rounded-lg px-3 py-2 text-body text-ink outline-none placeholder:text-ink-soft/85 sm:min-h-0'
 
 export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...rest} className={cls(controlBase, className)} />
@@ -76,6 +76,7 @@ export function Select({ className, children, ...rest }: SelectHTMLAttributes<HT
 }
 
 export function Field({
+  id,
   label,
   hint,
   required,
@@ -84,6 +85,8 @@ export function Field({
   error,
   ok,
 }: {
+  /** 给体检结果一个落点：点「还差哪项」时按 id 滚过去并聚焦 */
+  id?: string
   label: string
   hint?: ReactNode
   required?: boolean
@@ -94,20 +97,36 @@ export function Field({
   /** 填对了给一个极小对勾，不占位、不喊话 */
   ok?: boolean
 }) {
+  const uid = useId()
+  /*
+   * 不用 <label> 把标题、控件、提示整段包住：
+   * 一旦 Field 里放了两个可交互控件（复选组、输入 + 按钮），点提示文字会误触第一个控件，
+   * 读屏也会把整段说明当成控件的名字念一遍。
+   * 改成标题单独一个节点，用 aria-labelledby 指给第一个控件；控件本身仍是原生 input/select。
+   */
+  const items = Children.toArray(children)
+  const first = items[0]
+  const errId = error ? `${uid}-err` : undefined
+  const control = isValidElement<Record<string, unknown>>(first)
+    ? cloneElement(first, {
+        'aria-labelledby': uid,
+        ...(error ? { 'aria-invalid': true, 'aria-describedby': errId } : {}),
+      })
+    : first
   return (
-    <label className={cls('block', className, error ? 'is-invalid' : undefined)}>
-      <span className="mb-1.5 flex items-baseline gap-1 text-small font-medium tracking-[0.02em] text-ink-soft">
+    <div id={id} className={cls('block scroll-mt-28', className, error ? 'is-invalid' : undefined)}>
+      <span id={uid} className="mb-1.5 flex items-baseline gap-1 text-small font-medium tracking-[0.02em] text-ink-soft">
         {label}
         {required && <span className="text-red-500">*</span>}
         {ok && !error && <span className="ml-auto text-micro font-normal text-brand">✓</span>}
       </span>
-      {children}
+      {items.map((item, i) => (i === 0 ? control : item))}
       {error ? (
-        <span className="mt-1 block text-micro leading-relaxed text-red-600">{error}</span>
+        <span id={errId} className="mt-1 block text-micro leading-relaxed text-red-600">{error}</span>
       ) : hint ? (
         <span className="mt-1 block text-micro leading-relaxed text-ink-soft/85">{hint}</span>
       ) : null}
-    </label>
+    </div>
   )
 }
 
@@ -121,8 +140,8 @@ type Size = 'xs' | 'sm' | 'md'
  * xs 专给表格行内、徽标旁的小操作；md 是默认档。
  */
 const sizes: Record<Size, string> = {
-  xs: 'h-6 gap-1 rounded-md px-1.5 text-[11px]',
-  sm: 'h-7 gap-1 rounded-md px-2 text-[11px]',
+  xs: 'h-6 gap-1 rounded-md px-1.5 text-xs',
+  sm: 'h-7 gap-1 rounded-md px-2 text-xs',
   md: 'h-8 gap-1.5 rounded-lg px-3 text-xs',
 }
 
@@ -440,7 +459,7 @@ export function Badge({
   return (
     <span
       className={cls(
-        'inline-flex items-center gap-1 rounded-[6px] px-1.5 py-0.5 text-micro font-medium tracking-[0.06em]',
+        'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[6px] px-1.5 py-0.5 text-micro font-medium tracking-[0.06em]',
         tones[tone],
       )}
     >
@@ -740,7 +759,7 @@ export function Th({
     <th
       {...rest}
       className={cls(
-        'whitespace-nowrap px-2 py-2 text-left text-[10.5px] font-medium tracking-[0.04em] text-ink-soft',
+        'whitespace-nowrap px-2 py-2 text-left text-xs font-medium tracking-[0.04em] text-ink-soft',
         className,
       )}
     >
