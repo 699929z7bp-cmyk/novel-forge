@@ -26,17 +26,11 @@ export function getBaseUrl(): string {
   } catch {
     /* 隐私模式：退回默认 */
   }
-  /* 桌面客户端：服务就跑在自己这台机器上，默认直连本机自托管服务（设置页仍可改） */
-  try {
-    if (typeof location !== 'undefined' && /^https?:\/\/tauri\.localhost/.test(location.origin)) {
-      return 'http://localhost:80'
-    }
-  } catch {
-    /* 取不到就按下面的规则走 */
-  }
   /* 页面本身就是自托管服务发出来的：同源即接口，别人打开你的网址什么都不用填。
-     要排除两种源：桌面版的 http://tauri.localhost（不是真服务），
-     以及线上版所在的 github.io（那里仍然该连云端）。 */
+     要排除两种源：桌面版的 http://tauri.localhost（不是真服务，直接走云端网关），
+     以及线上版所在的 github.io（那里仍然该连云端）。
+     桌面版默认就连云端网关：Rust 的 cloud_post 不带 Origin，网关按普通请求放行，
+     不必在安全域名里登记 tauri.localhost；要连本机自托管，在设置页填地址即可。 */
   try {
     if (typeof location !== 'undefined') {
       const o = location.origin
