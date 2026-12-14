@@ -17,10 +17,12 @@ export function AboutPanel() {
   const [applying, setApplying] = useState(false)
   const [dl, setDl] = useState(0)
   const [dlTotal, setDlTotal] = useState(0)
+  const [err, setErr] = useState('')
 
   const onCheck = async () => {
     setState('checking')
     setBusy(true)
+    setErr('')
     try {
       const next = await checkForUpdate()
       if (next) {
@@ -29,7 +31,8 @@ export function AboutPanel() {
       } else {
         setState('uptodate')
       }
-    } catch {
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : '检查失败，请稍后再试')
       setState('error')
     } finally {
       setBusy(false)
@@ -75,7 +78,7 @@ export function AboutPanel() {
             {state === 'checking' && !applying ? '检查中…' : '检查更新'}
           </Btn>
           {state === 'uptodate' && <Badge tone="brand">已是最新版本</Badge>}
-          {state === 'error' && <span className="text-xs text-red-600">检查失败，请稍后再试</span>}
+          {state === 'error' && <span className="text-xs text-red-600">{err || '检查失败，请稍后再试'}</span>}
         </div>
         {state === 'available' && info && (
           <div className="mt-3 space-y-2 rounded-lg border border-brand/20 bg-brand/5 px-3 py-2">

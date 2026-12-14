@@ -3,6 +3,31 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::OnceLock;
 use tauri::{Emitter, Manager};
 
+/// 更新清单托管在 GitHub Releases：latest 会重定向到当前最新 tag 的资产。
+/// 检查与下载都在 Rust 侧发请求，绕开 WebView2 的 tauri.localhost 来源限制。
+const MANIFEST_URL: &str = "https://github.com/699929z7bp-cmyk/novel-forge/releases/latest/download/latest.json";
+
+/// 拉到的更新清单，序列化为前端 UpdateInfo（pubDate 对齐前端字段名）。
+#[derive(serde::Serialize)]
+struct UpdateManifest {
+    version: String,
+    notes: Option<String>,
+    #[serde(rename = "pubDate")]
+    pub_date: Option<String>,
+    url: Option<String>,
+    sha256: Option<String>,
+    size: Option<u64>,
+}
+
+/// 解析主.次.补丁三段整数；忽略 v 前缀与非数字尾巴，缺段补 0。
+fn parse_ver(v: &str) -> (u64, u64, u64) {
+    let mut it = v.trim().trim_start_matches('v').split('.');
+    let a = it.next().and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+    let b = it.next().and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+    let c = it.next().and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+    (a, b, c)
+}
+
 /// 桌面版专用的 HTTP 出口。
 ///
 /// 为什么不直接在页面里 fetch：Tauri 在 Windows 上的页面来源是 http://tauri.localhost，
@@ -51,6 +76,46 @@ async fn cloud_get(
     let status = res.status().as_u16();
     let text = res.text().await.map_err(|e| e.to_string())?;
     Ok((status, text))
+}
+
+/// 检查更新：Rust 直接拉清单、解析、比对版本。
+/// 返回 Some(清单) 表示有新版本，None 表示已是最新；网络 / 格式错误返回 Err，
+/// 错误信息带具体原因，前端直接展示，不再笼统报「检查失败」。
+#[tauri::command]
+async fn check_update(current: String) -> Result<Option<UpdateManifest>, String> {
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(30))
+        .user_agent("novel-forge-updater/1.0")
+        .build()
+        .map_err(|e| format!("初始化网络失败：{e}"))?;
+    let resp = client
+        .get(MANIFEST_URL)
+        .send()
+        .await
+        .map_err(|e| format!("连不上更新服务器：{e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!("更新清单返回 HTTP {}", resp.status()));
+    }
+    let text = resp.text().await.map_err(|e| format!("读取清单失败：{e}"))?;
+    let json: serde_json::Value =
+        serde_json::from_str(&text).map_err(|_| "更新清单格式错误".to_string())?;
+    let remote = json
+        .get("version")
+        .and_then(|v| v.as_str())
+        .ok_or("清单缺少 version 字段")?;
+    let (ca, cb, cc) = parse_ver(&current);
+    let (ra, rb, rc) = parse_ver(remote);
+    if (ra, rb, rc) <= (ca, cb, cc) {
+        return Ok(None);
+    }
+    Ok(Some(UpdateManifest {
+        version: remote.to_string(),
+        notes: json.get("notes").and_then(|v| v.as_str()).map(String::from),
+        pub_date: json.get("pub_date").and_then(|v| v.as_str()).map(String::from),
+        url: json.get("url").and_then(|v| v.as_str()).map(String::from),
+        sha256: json.get("sha256").and_then(|v| v.as_str()).map(String::from),
+        size: json.get("size").and_then(|v| v.as_u64()),
+    }))
 }
 
 /// 下载更新包到临时目录，边下边算 sha256，分块经 `update:progress` 回报进度。
@@ -171,7 +236,7 @@ pub fn run() {
             serve_wakeup(app.handle());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![cloud_post, cloud_get, download_update, launch_installer])
+        .invoke_handler(tauri::generate_handler![cloud_post, cloud_get, check_update, download_update, launch_installer])
         .run(tauri::generate_context!())
         .expect("启动失败：无法创建窗口");
 }
