@@ -7,8 +7,8 @@ type CheckState = 'idle' | 'checking' | 'uptodate' | 'available' | 'error'
 
 /**
  * 关于分区：版本 / 构建信息、手动检查更新与应用更新、更新机制与数据隐私说明。
- * 真实下载、验签、安装依赖 Rust 侧 updater 插件与托管清单；当前清单地址未配置时
- * checkForUpdate 返回 null，表现为「已是最新」，不会打断使用。
+ * 桌面端清单经 Rust cloud_get 转发拉取；拉到清单且版本不更新 →「已是最新版本」，
+ * 只有网络 / 请求失败才显示「检查失败」。下载、校验、静默安装由 Rust 侧命令完成。
  */
 export function AboutPanel() {
   const [state, setState] = useState<CheckState>('idle')

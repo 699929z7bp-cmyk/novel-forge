@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import { projectsByRecent } from '../db/queries'
-import { seedDemo } from '../db/seed'
 import { buildTopicCsv } from '../lib/export/topicCsv'
 import { downloadFile } from '../lib/export'
 import { parseProjectJson } from '../lib/import/projectJson'
@@ -110,7 +109,6 @@ export function ProjectsPage() {
   const [targetWords, setTargetWords] = useState(0)
   const [dailyWords, setDailyWords] = useState(0)
   const [chapterWords, setChapterWords] = useState(0)
-  const [busy, setBusy] = useState(false)
 
   const [q, setQ] = useState('')
   const [sort, setSort] = useState<SortKey>('updated')
@@ -379,16 +377,6 @@ export function ProjectsPage() {
     navigate('/setup')
   }
 
-  const seed = async () => {
-    setBusy(true)
-    try {
-      const id = await seedDemo()
-      setCurrentProject(id)
-      navigate('/chapters')
-    } finally {
-      setBusy(false)
-    }
-  }
 
 
   const openEdit = (p: Project) => {
@@ -526,9 +514,6 @@ export function ProjectsPage() {
         desc="一个项目 = 一本书。所有设定、大纲、细纲、正文都挂在项目下，互不串味。"
         actions={
           <>
-            <Btn onClick={seed} disabled={busy}>
-              {busy ? '载入中…' : '载入示例数据'}
-            </Btn>
             {hasProjects && (
               <Btn variant={batchMode ? 'primary' : 'ghost'} onClick={() => (batchMode ? exitBatch() : setBatchMode(true))}>
                 {batchMode ? '退出批量' : '批量'}
@@ -858,16 +843,12 @@ export function ProjectsPage() {
             <div className="text-sm font-semibold text-ink">还没有项目</div>
             <ol className="mt-3 space-y-2 text-left text-xs leading-relaxed text-ink-soft">
               <li>1. 点右上角「+ 新建项目」，书名先随便写，后面在 ① 选题再定。</li>
-              <li>2. 不确定每一步该填什么，就点「载入示例数据」看一遍完整的一本书，看完直接删掉。</li>
-              <li>{__SINGLE_FILE__ ? '3. 建好书就自动存在这台电脑上，双击就能接着写。' : '3. 建好就自动存到云端，换一台电脑用同一个账号登录，书还在。'}</li>
+              <li>{__SINGLE_FILE__ ? '2. 建好书就自动存在这台电脑上，双击就能接着写。' : '2. 建好就自动存到云端，换一台电脑用同一个账号登录，书还在。'}</li>
             </ol>
           </EmptyHint>
           <div className="flex flex-wrap gap-2">
             <Btn variant="primary" onClick={() => setCreating(true)}>
               + 新建第一本
-            </Btn>
-            <Btn variant="ghost" onClick={seed} disabled={busy}>
-              载入示例数据
             </Btn>
           </div>
           <p className="text-xs leading-relaxed text-ink-soft/85">

@@ -45,12 +45,9 @@ function inDesktop(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
 }
 
-/** 拉取版本清单；非桌面端返回 null（当前环境不检查） */
-async function fetchManifest(): Promise<UpdateInfo | null> {
-  if (!inDesktop()) return null
-  const res = await fetch(MANIFEST_URL, { cache: 'no-store' })
-  if (!res.ok) throw new Error(`清单请求失败：${res.status}`)
-  const json = (await res.json()) as {
+/** 把清单文本解析成 UpdateInfo；缺 version 或格式不对当场抛错 */
+function parseManifest(text: string): UpdateInfo {
+  const json = JSON.parse(text) as {
     version?: string
     notes?: string
     pub_date?: string
@@ -67,6 +64,26 @@ async function fetchManifest(): Promise<UpdateInfo | null> {
     sha256: json.sha256,
     size: json.size,
   }
+}
+
+/**
+ * 拉取版本清单；非桌面端返回 null（当前环境不检查）。
+ * 桌面端页面来源是 http://tauri.localhost，直连 GitHub 会被跨域判定拦住，
+ * 交 Rust 的 cloud_get 转发（不带 Origin），与 cloud.ts / daosearch.ts 同一做法。
+ */
+async function fetchManifest(): Promise<UpdateInfo | null> {
+  if (!inDesktop()) {
+    const res = await fetch(MANIFEST_URL, { cache: 'no-store' })
+    if (!res.ok) throw new Error(`清单请求失败：${res.status}`)
+    return parseManifest(await res.text())
+  }
+  const { invoke } = await import('@tauri-apps/api/core')
+  const [status, text] = await invoke<[number, string]>('cloud_get', {
+    url: MANIFEST_URL,
+    headers: { Accept: 'application/json', 'User-Agent': 'novel-forge-updater/1.0' },
+  })
+  if (status < 200 || status >= 300) throw new Error(`清单请求失败：${status}`)
+  return parseManifest(text)
 }
 
 /** 检查是否有新版本；返回 null 表示当前环境不检查（网页版） */
