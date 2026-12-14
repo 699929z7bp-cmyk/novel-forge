@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { ToastHost } from './components/ToastHost'
@@ -10,7 +10,6 @@ import { purgeExpiredProjects } from './lib/projects'
 import { readSettings } from './lib/sync'
 import { startAutoSync } from './lib/autosync'
 import { ensureDailyBackup } from './lib/localBackup'
-import { db } from './db/db'
 
 /** 页面都是具名导出，转成 lazy 要的 default */
 const page = <K extends string>(name: K, load: () => Promise<Record<K, React.ComponentType>>) =>
@@ -57,35 +56,12 @@ function PageFallback() {
 }
 
 /**
- * 门：先看令牌，再看本机有没有书。
- * 有令牌 → 直接进；没令牌但有本机书 → 也放行（离线/云端不可用时仍能写自己已有的稿）。
- * 只有「没令牌 且 一本书都没有」才拉去登录页。
+ * 门：强制登录。离线单文件版（__SINGLE_FILE__）豁免；
+ * 其余有令牌直接进，没令牌一律回登录页，不再因本机有稿放行。
  */
 function FirstRunGate({ children }: { children: React.ReactNode }) {
-  const single = __SINGLE_FILE__
-  const signed = !!readSettings()
-  const [localBooks, setLocalBooks] = useState<number | null>(null)
-
-  useEffect(() => {
-    if (signed || single) return
-    let alive = true
-    db.projects
-      .count()
-      .then((n) => {
-        if (alive) setLocalBooks(n)
-      })
-      .catch(() => {
-        if (alive) setLocalBooks(0)
-      })
-    return () => {
-      alive = false
-    }
-  }, [signed, single])
-
-  if (single || signed) return <>{children}</>
-  if (localBooks === null) return <PageFallback />
-  if (localBooks === 0) return <Navigate to="/login" replace />
-  return <>{children}</>
+  if (__SINGLE_FILE__ || !!readSettings()) return <>{children}</>
+  return <Navigate to="/login" replace />
 }
 
 

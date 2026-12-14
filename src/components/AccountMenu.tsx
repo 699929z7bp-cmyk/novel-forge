@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { signout } from '../lib/sync'
 import { toast } from '../lib/toast'
 import { notifyAuthChanged, useAuth } from '../lib/useAuth'
@@ -11,6 +11,7 @@ import { Popover } from './Popover'
  */
 export function AccountMenu() {
   const { signed, who } = useAuth()
+  const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
   const display = who || '账号'
 
@@ -20,6 +21,8 @@ export function AccountMenu() {
       await signout()
       notifyAuthChanged()
       toast('已退出登录；账号里的书都在云端', 'ok')
+      // 退出即回登录页：本机虽有稿，未登录不再留在工作台
+      navigate('/login')
     } catch (e) {
       toast(e instanceof Error ? e.message : '退出失败', 'error')
     } finally {
