@@ -59,6 +59,17 @@ test('firstOrder=0（未录）不进中位数，也不污染第10名', () => {
   assert.equal(s.sampleEnough, false)
 })
 
+test('一本首订都没填：hasFirstOrder=false（没采到，不是首订低）', () => {
+  const s = benchmarkStats(Array.from({ length: 10 }, () => row({ firstOrder: 0 })))
+  assert.equal(s.hasFirstOrder, false)
+  assert.equal(s.fullTimeSafe, false)
+})
+
+test('有任一本填首订：hasFirstOrder=true', () => {
+  const s = benchmarkStats([row({ firstOrder: 500 }), row({ firstOrder: 0 })])
+  assert.equal(s.hasFirstOrder, true)
+})
+
 /* ---------- homogeneity ---------- */
 
 test('同质化：卖点撞车计数与开篇撞车计数分别统计', () => {

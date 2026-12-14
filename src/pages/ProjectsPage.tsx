@@ -106,8 +106,10 @@ export function ProjectsPage() {
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [batchConfirm, setBatchConfirm] = useState(false)
   const [title, setTitle] = useState('')
+  // 产能目标（可选预填）：新建时一次填好，之后在①选题页查看/调整；项目库编辑不再改写
   const [targetWords, setTargetWords] = useState(0)
-  const [dailyWords, setDailyWords] = useState(6000)
+  const [dailyWords, setDailyWords] = useState(0)
+  const [chapterWords, setChapterWords] = useState(0)
   const [busy, setBusy] = useState(false)
 
   const [q, setQ] = useState('')
@@ -306,9 +308,10 @@ export function ProjectsPage() {
       tags: [],
       pitch: '',
       channel: '',
+      // 产能目标新建时可选预填，留 0 表示未定，到①选题页再补/改；项目库编辑不改写
       targetWords: Math.max(0, Math.round(targetWords) || 0),
-      chapterWords: 2000,
-      dailyWords: Math.max(0, Math.round(dailyWords) || 6000),
+      chapterWords: Math.max(0, Math.round(chapterWords)) || 2000,
+      dailyWords: Math.max(0, Math.round(dailyWords) || 0),
       stockWords: 0,
       startDate: new Date().toISOString().slice(0, 10),
       createdAt: t,
@@ -318,6 +321,9 @@ export function ProjectsPage() {
     setCurrentProject(id)
     setCreating(false)
     setTitle('')
+    setTargetWords(0)
+    setDailyWords(0)
+    setChapterWords(0)
     navigate('/setup')
   }
 
@@ -411,14 +417,10 @@ export function ProjectsPage() {
       return
     }
     await db.projects.update(p.id!, {
+      // 产能计划（目标字数/日更/单章/存稿/休息）统一在①选题页维护，这里不改写，避免两处口径分叉
       title: name,
       pitch: form.pitch.trim(),
       channel: form.channel.trim(),
-      targetWords: Math.max(0, Math.round(form.targetWords) || 0),
-      chapterWords: Math.max(0, Math.round(form.chapterWords)) || p.chapterWords || 2000,
-      dailyWords: Math.max(0, Math.round(form.dailyWords)),
-      stockWords: Math.max(0, Math.round(form.stockWords) || 0),
-      restDays: Math.min(6, Math.max(0, Math.round(form.restDays) || 0)),
       finished: form.finished,
       pinned: form.pinned,
       cover: form.cover,
@@ -778,7 +780,7 @@ export function ProjectsPage() {
           panelClassName="w-full max-w-lg rounded-2xl border border-line bg-surface p-5 shadow-2xl"
         >
           <div className="text-sm font-semibold">新建项目</div>
-          <div className="mt-3 grid gap-4 sm:grid-cols-3">
+          <div className="mt-3 space-y-4">
             <Field label="书名（可先随便写，后面在①选题再定）" required>
               <Input
                 autoFocus
@@ -792,39 +794,42 @@ export function ProjectsPage() {
                 onKeyDown={(e) => e.key === 'Enter' && void create()}
               />
             </Field>
-            <Field label="目标字数" hint="决定进度条和「按字数约几章」">
-              <Input
-                type="number"
-                step={10000}
-                value={targetWords || ''}
-                placeholder="可稍后填"
-                min={0}
-                onChange={(e) => setTargetWords(Number(e.target.value))}
-              />
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {[100000, 300000, 500000, 1000000].map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => setTargetWords(n)}
-                    className={`inline-flex min-h-11 items-center justify-center rounded-full border px-2 py-1 text-xs sm:min-h-0 ${
-                      targetWords === n ? 'border-brand bg-brand/10 text-brand' : 'border-line text-ink-soft'
-                    }`}
-                  >
-                    {n / 10000}万
-                  </button>
-                ))}
-              </div>
-            </Field>
-            <Field label="每天写多少字" hint="只用于产能测算，随时能改">
-              <Input
-                type="number"
-                step={500}
-                value={dailyWords}
-                onChange={(e) => setDailyWords(Number(e.target.value))}
-              />
-            </Field>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="目标字数（可选）" hint="决定进度条，留空稍后填">
+                <Input
+                  type="number"
+                  step={10000}
+                  min={0}
+                  value={targetWords || ''}
+                  placeholder="可稍后填"
+                  onChange={(e) => setTargetWords(Number(e.target.value))}
+                />
+              </Field>
+              <Field label="日更字数（可选）" hint="只用于产能测算">
+                <Input
+                  type="number"
+                  step={500}
+                  min={0}
+                  value={dailyWords || ''}
+                  placeholder="可稍后填"
+                  onChange={(e) => setDailyWords(Number(e.target.value))}
+                />
+              </Field>
+              <Field label="单章字数（可选）" hint="不填默认 2000">
+                <Input
+                  type="number"
+                  step={500}
+                  min={0}
+                  value={chapterWords || ''}
+                  placeholder="默认 2000"
+                  onChange={(e) => setChapterWords(Number(e.target.value))}
+                />
+              </Field>
+            </div>
           </div>
+          <p className="mt-2 text-xs leading-relaxed text-ink-soft/85">
+            这三项都可留空，建好书后在 ① 选题里补；之后也只在 ① 选题改，项目库这里不重复编辑。
+          </p>
           {dupAsk && (
             <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
               已经有一本叫《{dupAsk}》了，两本同名在看板和顶部切换器里分不出来。
@@ -1049,50 +1054,6 @@ export function ProjectsPage() {
                           />
                         </Field>
                         <div className="grid gap-3 sm:grid-cols-2">
-                          <Field label="目标字数">
-                            <Input
-                              type="number"
-                              step={10000}
-                              value={form.targetWords || ''}
-                              placeholder="未设"
-                              min={0}
-                              onChange={(e) => setForm({ ...form, targetWords: Number(e.target.value) })}
-                            />
-                          </Field>
-                          <Field label="每天写多少字">
-                            <Input
-                              type="number"
-                              step={500}
-                              value={form.dailyWords}
-                              onChange={(e) => setForm({ ...form, dailyWords: Number(e.target.value) })}
-                            />
-                          </Field>
-                          <Field label="单章字数" hint="按字数估算章节数">
-                            <Input
-                              type="number"
-                              step={500}
-                              value={form.chapterWords}
-                              onChange={(e) => setForm({ ...form, chapterWords: Number(e.target.value) })}
-                            />
-                          </Field>
-                          <Field label="存稿字数" hint="已写完未发的章，用于缓冲测算">
-                            <Input
-                              type="number"
-                              step={1000}
-                              value={form.stockWords}
-                              onChange={(e) => setForm({ ...form, stockWords: Number(e.target.value) })}
-                            />
-                          </Field>
-                          <Field label="每周休息几天" hint="0–6，产能测算用">
-                            <Input
-                              type="number"
-                              min={0}
-                              max={6}
-                              step={1}
-                              value={form.restDays}
-                              onChange={(e) => setForm({ ...form, restDays: Number(e.target.value) })}
-                            />
-                          </Field>
                           <Field label="频道" hint="如男频免费 / 女频付费，可留空">
                             <Input
                               value={form.channel}
@@ -1119,11 +1080,11 @@ export function ProjectsPage() {
                           本书已完结，移入「完结」组，不再按搁置提醒
                         </label>
                         <div className="text-xs text-ink-soft/85">
-                          题材大类、子类、标签和选题结论在
+                          题材分类、选题结论，以及目标字数 / 日更 / 单章 / 存稿等产能计划都在
                           <button className="mx-1 underline" onClick={() => go(p, '/setup')}>
                             ① 选题页
                           </button>
-                          维护，这里只改写作参数。
+                          维护；这里只改书名、卖点、频道、封面和置顶 / 定稿。
                         </div>
                         <div className="flex justify-end gap-2">
                           <Btn variant="ghost" onClick={() => setEditId(null)}>
@@ -1237,6 +1198,9 @@ export function ProjectsPage() {
 
                         <div className="mt-2 flex flex-wrap items-center gap-1">
                           {p.genreGroup ? <Badge tone="brand">{p.genreGroup}</Badge> : <Badge tone="danger">未选题</Badge>}
+                          {p.verdict === 'doing' && <Badge tone="brand">决定做</Badge>}
+                          {p.verdict === 'pivot' && <Badge tone="warn">换角度</Badge>}
+                          {p.verdict === 'not' && <Badge tone="danger">不做</Badge>}
                           {topic.level === 'partial' && <Badge tone="muted">选题 {topic.passed}/{topic.total}</Badge>}
                           {p.subGenres.map((x) => (
                             <Badge key={x}>{x}</Badge>

@@ -46,7 +46,6 @@ export function projectStage(i: StageInput): Stage {
   if (!hasText) {
     // 口径与选题页体检一致：体检没全过就还在①，不再「写了卖点就算过了」
     if (topicStatus(p).level !== 'ready') return { n: '①', label: '选题', to: '/setup', cta: '去①选题' }
-    if (!p.verdict) return { n: '②', label: '验证', to: '/verify', cta: '去②验证' }
     if (i.dirDone < i.dirTotal) {
       return { n: '③', label: '方向', to: '/direction', cta: `方向 ${i.dirDone}/${i.dirTotal} · 去填` }
     }

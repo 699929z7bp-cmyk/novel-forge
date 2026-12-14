@@ -3,12 +3,14 @@ import { applyUpdate, checkForUpdate, type UpdateInfo, type UpdateStatus } from 
 
 /**
  * 桌面端自更新提示条：启动检查一次，之后定时复查。有新版显示版本号与更新说明，
- * 点「立即更新」走 Rust 插件下载、验签、安装并重启；检查失败静默，不打断写作。
- * 网页版 / 未配置清单地址时 checkForUpdate 返回 null，本条不渲染。
+ * 点「立即更新」后流式下载（带进度条）、sha256 校验、静默安装并退出；检查失败静默。
+ * 网页版 checkForUpdate 返回 null，本条不渲染。
  */
 export function UpdateBanner() {
   const [info, setInfo] = useState<UpdateInfo | null>(null)
   const [status, setStatus] = useState<UpdateStatus>('idle')
+  const [downloaded, setDownloaded] = useState(0)
+  const [total, setTotal] = useState(0)
 
   useEffect(() => {
     let alive = true
@@ -40,21 +42,49 @@ export function UpdateBanner() {
 
   const onApply = async () => {
     setStatus('updating')
+    setDownloaded(0)
+    setTotal(0)
     try {
-      await applyUpdate()
+      await applyUpdate((d, t) => {
+        setDownloaded(d)
+        setTotal(t)
+      })
     } catch {
       setStatus('available')
     }
   }
 
+  const pct = total > 0 ? Math.min(100, Math.round((downloaded / total) * 100)) : 0
+  const mb = (n: number) => `${(n / 1048576).toFixed(1)}MB`
+
   return (
     <div className="flex shrink-0 items-center gap-2 border-b border-brand/20 bg-brand/5 px-3 py-1.5 text-xs leading-none text-ink sm:px-5">
       <span className="min-w-0 flex-1 truncate">
-        发现新版本 <span className="font-semibold">{info?.version}</span>
-        {info?.notes ? ` — ${info.notes}` : ''}
+        {status === 'updating' ? (
+          total > 0 ? (
+            <>
+              正在下载更新 {pct}%（{mb(downloaded)} / {mb(total)}）
+            </>
+          ) : (
+            '正在准备更新…'
+          )
+        ) : (
+          <>
+            发现新版本 <span className="font-semibold">{info?.version}</span>
+            {info?.notes ? ` — ${info.notes}` : ''}
+          </>
+        )}
       </span>
       {status === 'updating' ? (
-        <span className="shrink-0 text-ink-soft">正在下载并安装…</span>
+        <span className="flex w-32 shrink-0 items-center gap-2">
+          <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
+            <span
+              className="block h-full rounded-full bg-brand transition-[width] duration-200"
+              style={{ width: `${pct}%` }}
+            />
+          </span>
+          <span className="w-9 text-right tabular-nums text-ink-soft">{pct}%</span>
+        </span>
       ) : (
         <button
           onClick={onApply}
@@ -63,14 +93,16 @@ export function UpdateBanner() {
           立即更新
         </button>
       )}
-      <button
-        onClick={() => setStatus('idle')}
-        aria-label="稍后提醒"
-        title="稍后提醒"
-        className="shrink-0 rounded-md px-1 text-[13px] leading-none text-ink-soft/60 hover:text-ink"
-      >
-        ×
-      </button>
+      {status !== 'updating' && (
+        <button
+          onClick={() => setStatus('idle')}
+          aria-label="稍后提醒"
+          title="稍后提醒"
+          className="shrink-0 rounded-md px-1 text-[13px] leading-none text-ink-soft/60 hover:text-ink"
+        >
+          ×
+        </button>
+      )}
     </div>
   )
 }

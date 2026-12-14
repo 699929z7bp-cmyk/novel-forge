@@ -102,12 +102,12 @@ test('修订：占位阶段不产生圆点，也不标完成', () => {
   assert.equal(r.done, false)
 })
 
-test('固定输出九阶段，顺序与 STAGES 一致', () => {
+test('固定输出阶段，顺序与 STAGES 一致（验证为可选调研，不占必经序列）', () => {
   const statuses = getStageStatuses(base)
-  assert.equal(statuses.length, 9)
+  assert.equal(statuses.length, 8)
   assert.deepEqual(
     statuses.map((s) => s.to),
-    ['/setup', '/verify', '/direction', '/setting', '/outline', '/chapters', '/manuscript', '/ops', '/revision'],
+    ['/setup', '/direction', '/setting', '/outline', '/chapters', '/manuscript', '/ops', '/revision'],
   )
 })
 

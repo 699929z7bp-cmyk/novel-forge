@@ -14,6 +14,9 @@ export function AboutPanel() {
   const [state, setState] = useState<CheckState>('idle')
   const [info, setInfo] = useState<UpdateInfo | null>(null)
   const [busy, setBusy] = useState(false)
+  const [applying, setApplying] = useState(false)
+  const [dl, setDl] = useState(0)
+  const [dlTotal, setDlTotal] = useState(0)
 
   const onCheck = async () => {
     setState('checking')
@@ -34,13 +37,21 @@ export function AboutPanel() {
   }
 
   const onApply = async () => {
-    setState('checking')
+    setApplying(true)
+    setDl(0)
+    setDlTotal(0)
     try {
-      await applyUpdate()
+      await applyUpdate((d, t) => {
+        setDl(d)
+        setDlTotal(t)
+      })
     } catch {
+      setApplying(false)
       setState('available')
     }
   }
+
+  const pct = dlTotal > 0 ? Math.min(100, Math.round((dl / dlTotal) * 100)) : 0
 
   return (
     <div className="space-y-4">
@@ -58,10 +69,10 @@ export function AboutPanel() {
         </div>
       </Section>
 
-      <Section title="检查更新" desc="桌面安装包会后台下载更新包，验签后安装并重启；本机书稿数据不会动。">
+      <Section title="检查更新" desc="桌面版点「立即更新」后下载安装包（有进度条）、校验并静默安装，重启即生效；本机书稿数据不会动。">
         <div className="flex flex-wrap items-center gap-2">
-          <Btn variant="primary" onClick={() => void onCheck()} disabled={busy}>
-            {state === 'checking' ? '检查中…' : '检查更新'}
+          <Btn variant="primary" onClick={() => void onCheck()} disabled={busy || applying}>
+            {state === 'checking' && !applying ? '检查中…' : '检查更新'}
           </Btn>
           {state === 'uptodate' && <Badge tone="brand">已是最新版本</Badge>}
           {state === 'error' && <span className="text-xs text-red-600">检查失败，请稍后再试</span>}
@@ -70,18 +81,29 @@ export function AboutPanel() {
           <div className="mt-3 space-y-2 rounded-lg border border-brand/20 bg-brand/5 px-3 py-2">
             <div className="text-xs font-medium">发现新版本 {info.version}</div>
             {info.notes && <div className="text-xs leading-relaxed text-ink-soft">{info.notes}</div>}
-            <div className="flex gap-2 pt-1">
-              <Btn variant="outline" size="sm" onClick={() => void onApply()}>
-                立即更新
-              </Btn>
-            </div>
+            {applying ? (
+              <div className="space-y-1.5 pt-1">
+                <div className="text-xs text-ink-soft">
+                  {dlTotal > 0 ? `正在下载 ${pct}%（${(dl / 1048576).toFixed(1)}MB / ${(dlTotal / 1048576).toFixed(1)}MB），安装完成后会自动重启` : '正在准备更新…'}
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-line">
+                  <div className="h-full rounded-full bg-brand transition-[width] duration-200" style={{ width: `${pct}%` }} />
+                </div>
+              </div>
+            ) : (
+              <div className="flex gap-2 pt-1">
+                <Btn variant="outline" size="sm" onClick={() => void onApply()}>
+                  立即更新
+                </Btn>
+              </div>
+            )}
           </div>
         )}
       </Section>
 
       <Section title="更新与数据说明">
         <ul className="space-y-1.5 text-xs leading-relaxed text-ink-soft">
-          <li>· 桌面版：优先下载相对上一版的改动部分；跨多个版本或首装时下载完整安装包。更新完成后重启一次生效，不用重新登录。</li>
+          <li>· 桌面版：点「立即更新」后下载完整安装包、校验完整性，静默安装并自动重启，不用重新登录。首次从 0.1.2 升级需手动装一次，之后即可应用内更新。</li>
           <li>· 网页版：页面刷新即拿到新前端；新 Service Worker 就绪后顶栏会提示刷新。</li>
           <li>· 书稿只存在本机浏览器数据库；换电脑靠「数据」分区导出整库 JSON，或登录账号云端同步。</li>
           <li>· AI 接口密钥只保存在本机会话，不随书上云，也不写进备份文件。</li>

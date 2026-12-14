@@ -1,10 +1,9 @@
 /**
- * 九个阶段的单一真源。
+ * 必经写作阶段的单一真源（市场验证为可选调研，挂在 GROUP_EXTRAS，不在此列）。
  * 侧栏、命令面板都从这里读 —— 以前只在 Layout 里写一份，加一个入口就得改两处，容易漂。
  */
 export const STAGES = [
   { to: '/setup', n: '①', label: '选题' },
-  { to: '/verify', n: '②', label: '验证' },
   { to: '/direction', n: '③', label: '方向' },
   { to: '/setting', n: '④', label: '设定' },
   { to: '/outline', n: '⑤', label: '大纲' },
@@ -22,6 +21,8 @@ export const SHORTCUTS = [
 
 /** 不占九阶段编号、但挂在侧栏某一组里的入口 */
 export const GROUP_EXTRAS: Record<string, { n: string; label: string }> = {
+  // 市场验证是可选的立项调研，不占九步必经：签个做/换/不做即可，对标/信号/画像按需打开
+  '/verify': { n: '②', label: '验证' },
   '/characters': { n: '❖', label: '人物谱系' },
   '/foreshadows': { n: '✦', label: '伏笔簿' },
   '/timeline': { n: '◷', label: '年表' },

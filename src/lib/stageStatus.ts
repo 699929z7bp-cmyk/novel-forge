@@ -2,7 +2,6 @@ import type { ChapterRow, Project } from '../db/types'
 import { countWords } from './rules'
 import { STAGES } from './stages'
 import { topicStatus } from './topic'
-import { verifyDone } from './verifyProgress'
 
 /**
  * 九阶段「做到哪一步」的唯一真源。
@@ -54,7 +53,6 @@ export function getStageStatuses(i: StageStatusInput): StageStatus[] {
 
   // 选题是否起步/完成，统一由 lib/topic 判：不再用「pitch && topicLine」这种两字段口径
   const topic = topicStatus(p)
-  const verdict = p?.verdict || ''
   const opsStarted = i.opsDays > 0 || i.retentionCount > 0
 
   return [
@@ -65,15 +63,6 @@ export function getStageStatuses(i: StageStatusInput): StageStatus[] {
       started: topic.level !== 'empty',
       done: topic.level === 'ready',
       val: [p?.genreGroup, p?.channel].filter(Boolean).join(' · ') || '未选题',
-    },
-    {
-      to: '/verify',
-      n: meta('/verify').n,
-      label: meta('/verify').label,
-      started: !!verdict,
-      // 不只看签字：做要 3 备选、换角度要 1 备选、不要写理由，口径与页内底栏一致
-      done: p ? verifyDone(p) : false,
-      val: verdict ? VERDICT_TEXT[verdict] ?? '已验证' : '未下结论',
     },
     {
       to: '/direction',

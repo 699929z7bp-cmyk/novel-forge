@@ -27,9 +27,11 @@ import { NavIcon } from './icons'
 
 /** 侧栏按「这件事在什么阶段」分组，比九个数排成一条更像工作流 */
 const GROUPS: { label: string; items: string[] }[] = [
-  { label: '立项', items: ['/setup', '/verify', '/direction'] },
+  { label: '立项', items: ['/setup', '/direction'] },
   { label: '成书', items: ['/setting', '/characters', '/outline', '/foreshadows', '/timeline', '/materials', '/chapters'] },
   { label: '成稿', items: ['/manuscript', '/ops', '/revision', '/ai'] },
+  // 市场验证是可选调研，不占立项主流程，沉到末尾「可选」；平时从方向页轻决策卡或 Ctrl+K 进入
+  { label: '可选', items: ['/verify'] },
 ]
 
 /** 窄屏底部 4 个高频入口 + 「更多」开抽屉：手机上拇指够得着的地方只放真正每天用的 */

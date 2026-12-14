@@ -14,6 +14,7 @@ import { useApp } from '../store/app'
 import { BOOK_STATUS, CHANNELS, OPENING_SCENES, PITFALL_POOL, VERDICTS } from '../lib/options'
 import { benchmarkStats, classifySignal, homogeneity, LEVEL_TEXT, LEVEL_TONE, SAMPLE_MIN } from '../lib/verify'
 import { verifyChecks } from '../lib/verifyProgress'
+import { DsImportPanel } from '../components/DsImportPanel'
 import { toast } from '../lib/toast'
 
 const TABS = [
@@ -51,6 +52,8 @@ function VerifyInner() {
   }
   const [importing, setImporting] = useState(false)
   const [importText, setImportText] = useState('')
+  /** 联网榜单面板（DaoSearch）是否展开 */
+  const [dsOpen, setDsOpen] = useState(false)
   /** 刚新加的对标行 id：置顶显示，避免 0 首订沉底找不到 */
   const [pinnedId, setPinnedId] = useState<number | null>(null)
 
@@ -103,6 +106,11 @@ function VerifyInner() {
     })
   }, [projectId])
 
+  /** 已有书名（去空格小写），联网导入时去重 */
+  const existingTitles = useMemo(
+    () => new Set((benchmarks ?? []).map((b) => b.title.replace(/\s+/g, '').toLowerCase())),
+    [benchmarks],
+  )
   const stats = useMemo(() => benchmarkStats(benchmarks ?? []), [benchmarks])
   /** 当前频道的全职口径：只有首订成立的频道才有线，其余不做全职判断 */
   const ft = CHANNELS.find((c) => c.value === proj?.channel)?.fullTime
@@ -303,7 +311,7 @@ function VerifyInner() {
             </div>
           ) : (
             <EmptyHint>
-              还没有观测记录。查三样东西填进来：分类页前 50 的同题材占比、头部作品字数、近 90 天新书榜跑出来的同题材本数。
+              还没有观测记录。这三项（分类页前 50 同题材占比、头部均字数、近 90 天新书榜同题材本数）要自己去平台分类榜或公开榜单查；「联网榜单」只给对标表取热度，不含这些信号。拿不到也能开写，跳过即可。
             </EmptyHint>
           )}
 
@@ -484,6 +492,14 @@ function VerifyInner() {
                 </div>
               )
             }
+            // 一本首订都没填：是「没采到」，不是「首订低」，不出红条
+            if (!stats.hasFirstOrder) {
+              return (
+                <div className="rounded-lg border border-line bg-surface px-3 py-2 text-xs leading-relaxed text-ink-soft">
+                  这批样本没有一本填首订（联网热度榜不含首订），首订中位数与全职判断不成立——首订需自己另查后再下结论。
+                </div>
+              )
+            }
             const safe = stats.fullTimeSafe
             return (
               <div className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${safe ? 'border-brand/30 bg-brand/5 text-brand' : 'border-red-200 bg-red-50 text-red-800'}`}>
@@ -497,10 +513,11 @@ function VerifyInner() {
 
           <Section
             title="对标表"
-            desc="选 20 本。首订分布告诉你这个题材的天花板和中位数——比任何主观判断都硬。"
+            desc="可选调研。首订等数据平台不公开展示、拿不到；可点「联网榜单」从 DaoSearch 取公开热度榜（月票/读者数，无首订），或自行粘贴；拿不到就跳过，不影响开写。"
             actions={
               <div className="flex gap-2">
                 <Btn onClick={() => setImporting((v) => !v)}>批量粘贴</Btn>
+                <Btn onClick={() => setDsOpen((v) => !v)}>联网榜单</Btn>
                 <Btn variant="primary" onClick={addBench}>
                   + 加一本
                 </Btn>
@@ -527,8 +544,14 @@ function VerifyInner() {
               </div>
             )}
 
+            {dsOpen && (
+              <DsImportPanel projectId={projectId} existingTitles={existingTitles} onImported={() => {}} />
+            )}
+
             {benchmarks.length === 0 ? (
-              <EmptyHint>还没有对标书。至少先录 10 本，中位数才有意义。</EmptyHint>
+              <EmptyHint>
+                还没有对标书。这是可选调研，拿不到公开数据就跳过。两条录法：右上角「联网榜单」从 DaoSearch 拉公开热度榜（无首订）；或「批量粘贴」，每行一本，书名|作者|字数万|状态|首订|收藏|标签(逗号)|简介|开篇桥段|日更|单章|评分。
+              </EmptyHint>
             ) : (
               <div className="overflow-x-auto thin-scroll">
                 <table className="w-full min-w-[700px] border-collapse">
@@ -674,7 +697,7 @@ function VerifyInner() {
 
       {tab === 'reader' && (
         <div className="space-y-4">
-          <Section title="读者画像" desc="雷点比爽点更重要——爽点没给到只是平庸，雷点踩了直接掉收藏。">
+          <Section title="读者画像" desc="可选，凭经验估即可。雷点比爽点更重要——爽点没给到只是平庸，雷点踩了直接掉收藏；拿不准就留空，不影响开写。">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={`性别比例（男 ${rd.malePct}% / 女 ${100 - rd.malePct}%）`}>
                 <input
@@ -710,7 +733,7 @@ function VerifyInner() {
                   onChange={(e) => patchReader({ payHabit: e.target.value })}
                 />
               </Field>
-              <Field label="雷点清单" className="sm:col-span-2" hint="这个题材读者明确不能接受的。每条都会在后面写正文时被反复核对。">
+              <Field label="雷点清单" className="sm:col-span-2" hint="这个题材读者明确不能接受的，记下来写正文时自己提醒自己；软件不自动逐条核对。">
                 <TagInput
                   value={rd.pitfalls}
                   onChange={(pitfalls) => patchReader({ pitfalls })}
@@ -876,7 +899,7 @@ function VerifyInner() {
             rd.pitfalls.length
           ),
         })}
-        note="信号、样本、开篇、读者、结论、备选都对上才算验证完。样本不足先录够，别急着签字。"
+        note="这一页是可选的市场调研：签个做 / 换角度 / 不做，只是给自己一个决定。对标、信号、画像按需填，不凑齐也能去写。"
       />
     </div>
   )

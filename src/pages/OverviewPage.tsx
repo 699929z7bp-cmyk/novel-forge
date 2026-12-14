@@ -1133,13 +1133,13 @@ function OverviewInner() {
         </Card>
       )}
 
-      {/* 九阶段：总览先说清「这本书走到哪一步了」 */}
+      {/* 写作流水线：总览先说清「这本书走到哪一步了」（市场验证为可选调研，不计入必经序列） */}
       <Card
-        title="九阶段流水线"
+        title="写作流水线"
         desc="机器只记录，判断留给你。点哪一步就进哪一页。"
         actions={
           <span className="text-xs tabular-nums text-ink-soft">
-            已完成 {stageDone}/9
+            已完成 {stageDone}/{stageList.length}
             {currentStage && ` · 下一步 ${currentStage.n}`}
           </span>
         }
