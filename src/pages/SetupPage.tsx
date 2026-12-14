@@ -618,7 +618,7 @@ function SetupInner() {
       ? '大类只是池子，落到 1–2 个具体子类，才算选题成立。'
       : openChecks.length > 0
         ? `还剩 ${openChecks.length} 项没成立：${openLabels}${openChecks.length > 2 ? ' 等' : ''}。先把最短的那块补上。`
-        : '体检都过了。下一步去②验证：先看榜单前 20 名，再回来改卖点。'
+        : '体检都过了。想做市场调研可打开②验证；不急着调研，就直接去③把方向定下来。'
 
   // 日更写不满一章，等于永远断在半章上，节奏会散 —— 这是真实约束，不是评分
   const shortChapter =
@@ -1018,11 +1018,11 @@ function SetupInner() {
               </button>
             </div>
 
-            <div className="mt-3 rounded-lg border border-line bg-paper/50 p-3">
-              <div className="flex items-baseline justify-between">
-                <span className="text-xs font-medium">三条验收线（自己勾，软件不评分）</span>
-                <span className="text-xs tabular-nums text-ink-soft">{pitchOk.length} / 3</span>
-              </div>
+            <details className="mt-3 rounded-lg border border-line bg-paper/50 p-3 group">
+              <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-medium">
+                <span>自查：三条验收线（可选，自己勾，软件不评分）</span>
+                <span className="text-ink-soft/70 transition-transform group-open:rotate-90">▸</span>
+              </summary>
               <div className="mt-1.5 space-y-1">
                 {PITCH_LINES.map((line) => {
                   const on = pitchOk.includes(line.key)
@@ -1037,7 +1037,7 @@ function SetupInner() {
               <p className="mt-2 text-xs leading-relaxed text-ink-soft/85">
                 这三条只能人来判。填完自己念一遍 —— 勾上是给自己留个记号，不参与评分。勾选跟着这本书走，换设备也在。
               </p>
-            </div>
+            </details>
           </Section>
           </div>
 
@@ -1290,10 +1290,9 @@ function SetupInner() {
       <NextStepBar
         step="① 选题"
         items={checks.map(({ label, ok }) => ({ label, ok }))}
-        hard
-        to="/verify"
-        nextLabel="② 验证"
-        note="选题能往下走了。②要做的第一件事是对标，不是继续想 —— 去想之前先看榜单前 20 名。"
+        to="/direction"
+        nextLabel="③ 方向"
+        note="选题能往下走了。想做市场调研可以随时打开②验证；不急着调研，就先去③把视角、爽点、主线定下来。"
       />
     </div>
   )

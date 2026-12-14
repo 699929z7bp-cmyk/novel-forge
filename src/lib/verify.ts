@@ -91,6 +91,8 @@ export interface BenchmarkStats {
   deadRate: number
   medianWords: number
   medianDaily: number
+  /** 是否有任何一本填了首订。全 0 是「没采到首订」，不是「首订低」，不做全职判断 */
+  hasFirstOrder: boolean
   /** 首订中位数 ≥ 300 才算能全职；样本不足时这个结论不成立，看 sampleEnough */
   fullTimeSafe: boolean
   /** 样本 ≥10 本，中位数/第10名/全职判断才成立；不足只做参考，不下结论 */
@@ -117,6 +119,7 @@ export function benchmarkStats(rows: BenchmarkRow[]): BenchmarkStats {
     deadRate: rows.length ? dead / rows.length : 0,
     medianWords: median(words),
     medianDaily: median(daily),
+    hasFirstOrder: orders.length > 0,
     // 样本不足不产出全职结论；够样本才比 300
     fullTimeSafe: sampleEnough && m >= 300,
     sampleEnough,

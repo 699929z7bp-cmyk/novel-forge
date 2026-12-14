@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import { chaptersOf, projectById } from '../db/queries'
@@ -169,6 +170,11 @@ function DirectionInner() {
   const [copied, setCopied] = useState('')
   const [copyFallback, setCopyFallback] = useState('')
 
+  /** 轻决策：在方向页就能签做 / 换角度 / 不做，不必先打开②验证；理由与备选仍在验证页补 */
+  const saveVerdict = async (verdict: 'doing' | 'pivot' | 'not') => {
+    await db.projects.update(projectId, { verdict, updatedAt: now() })
+  }
+
   useEffect(() => {
     db.direction.get(projectId).then((d) => {
       if (!d) {
@@ -302,40 +308,78 @@ function DirectionInner() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0 space-y-4">
-          {project && (project.verdict || (project.alternatives ?? []).some((x) => x && x.trim())) && (
+          {project && (
             <div className="rounded-xl border border-line/80 bg-surface px-3.5 py-3 text-xs leading-relaxed shadow-[var(--shadow-card)]">
               <div className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-ink">
-                ② 验证留下的结论
-                <Badge
-                  tone={
-                    project.verdict === 'doing'
-                      ? 'brand'
+                市场决定（可选）
+                {project.verdict && (
+                  <Badge
+                    tone={
+                      project.verdict === 'doing'
+                        ? 'brand'
+                        : project.verdict === 'not'
+                          ? 'danger'
+                          : project.verdict === 'pivot'
+                            ? 'warn'
+                            : 'muted'
+                    }
+                  >
+                    {project.verdict === 'doing'
+                      ? '决定做'
                       : project.verdict === 'not'
-                        ? 'danger'
+                        ? '判定不做'
                         : project.verdict === 'pivot'
-                          ? 'warn'
-                          : 'muted'
-                  }
-                >
-                  {project.verdict === 'doing'
-                    ? '决定做'
-                    : project.verdict === 'not'
-                      ? '判定不做'
-                      : project.verdict === 'pivot'
-                        ? '换角度'
-                        : '未签'}
-                </Badge>
+                          ? '换角度'
+                          : '未签'}
+                  </Badge>
+                )}
               </div>
-              {(project.verdictNote ?? '').trim() && <p className="text-ink-soft">理由：{project.verdictNote}</p>}
-              {(project.alternatives ?? []).filter((x) => x && x.trim()).length > 0 && (
-                <div className="mt-1.5 space-y-1">
-                  <div className="text-ink-soft/85">可选用的差异化备选（验证页留下，定方向时可挑一条落地）：</div>
-                  {(project.alternatives ?? [])
-                    .filter((x) => x && x.trim())
-                    .map((a, i) => (
-                      <div key={i} className="text-ink-soft">· {a}</div>
-                    ))}
-                </div>
+
+              {project.verdict ? (
+                <>
+                  {(project.verdictNote ?? '').trim() && <p className="text-ink-soft">理由：{project.verdictNote}</p>}
+                  {(project.alternatives ?? []).filter((x) => x && x.trim()).length > 0 && (
+                    <div className="mt-1.5 space-y-1">
+                      <div className="text-ink-soft/85">可选用的差异化备选（定方向时可挑一条落地）：</div>
+                      {(project.alternatives ?? [])
+                        .filter((x) => x && x.trim())
+                        .map((a, i) => (
+                          <div key={i} className="text-ink-soft">· {a}</div>
+                        ))}
+                    </div>
+                  )}
+                  <Link to="/verify" className="mt-1.5 inline-block text-ink-soft underline">
+                    去②验证页补理由 / 备选
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <p className="text-ink-soft">还没做决定。想清楚这本书做不做，可直接在这里签一个，不必先打开验证页：</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void saveVerdict('doing')}
+                      className="rounded-full border border-line px-2.5 py-1 text-xs text-ink hover:border-brand hover:text-brand"
+                    >
+                      决定做
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void saveVerdict('pivot')}
+                      className="rounded-full border border-line px-2.5 py-1 text-xs text-ink hover:border-amber-500 hover:text-amber-600"
+                    >
+                      换角度
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void saveVerdict('not')}
+                      className="rounded-full border border-line px-2.5 py-1 text-xs text-ink hover:border-danger hover:text-danger"
+                    >
+                      不做
+                    </button>
+                  </div>
+                  <p className="mt-1.5 text-ink-soft/85">理由和 3 条差异化备选，到②验证页补。</p>
+                </>
               )}
             </div>
           )}
