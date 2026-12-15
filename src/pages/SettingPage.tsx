@@ -9,10 +9,10 @@ import type { FieldDef } from '../components/EntityList'
 import { EntityList, RevealBadge } from '../components/EntityList'
 import { RequireProject } from '../components/RequireProject'
 import { GoldenCostAi, WorldContentAi } from '../components/SettingAssist'
+import { DirectionRuler } from '../components/DirectionRuler'
 import { PageSkeleton, Badge, Btn, Field, Input, PageHeader, ProgressBar, Section, Textarea, useSegThumb } from '../components/ui'
 import { NextStepBar } from '../components/NextStepBar'
 import { useApp } from '../store/app'
-import { charFields } from '../lib/charFields'
 import { FACTION_TYPES, TERM_STATUS, TERM_TYPES, WORLD_DIMENSIONS } from '../lib/options'
 
 const TABS = ['世界观', '势力', '金手指', '人物', '力量体系', '名词表', '约束词典', '数值表'] as const
@@ -231,7 +231,7 @@ function HealthTile({
     >
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-xs text-ink-soft">{label}</span>
-        <span className={`font-serif text-[17px] leading-none ${ok ? 'text-brand' : 'text-ink'}`}>
+        <span className={`font-serif text-stat leading-none ${ok ? 'text-brand' : 'text-ink'}`}>
           {value}
           <span className="text-xs text-ink-soft">/{total}</span>
         </span>
@@ -349,24 +349,6 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
     toast('六个维度建好了，挑要写的填 —— 卷一至少放地理、势力、规则、经济')
   }
 
-  const seedChars = async () => {
-    const t0 = now()
-    await db.characters.bulkAdd(
-      ['主角', '主要对手', '助力者', '情感线'].map((role) => ({
-        projectId,
-        name: '',
-        aliases: [],
-        role,
-        want: '',
-        obstacle: '',
-        relationCurve: '',
-        firstChapter: null,
-        createdAt: t0,
-        updatedAt: t0,
-      })),
-    )
-    toast('四个功能位建好了，先填名字；终极对手和对照组等用得上再加')
-  }
 
   const tabRef = useRef<HTMLDivElement>(null)
   // 八个 tab 的选中项是一块滑片：量它的位置，切的时候滑过去
@@ -380,10 +362,13 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
   return (
     <div className="space-y-4">
       <PageHeader
-        step="④"
+        step="③"
         title="设定"
         desc="设定库是全书的地基：人名、境界、名词、时间线写在这里，后面才查得动、校得出来。每条设定都要标「第几卷释放」—— 设定量必须和释放量匹配。"
       />
+
+      {/* 设定不是自由发挥：视角、基调、文风是方向页定的，这里先摆出来 */}
+      <DirectionRuler projectId={projectId} note="设定要跟视角、基调对得上" />
 
       <Section
         title="地基体检"
@@ -631,10 +616,8 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
         <div className="space-y-4">
           <div className="rounded-xl border border-line/80 bg-surface px-3.5 py-2.5">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs text-ink-soft">功能位覆盖</span>
-              <span className="text-xs text-ink-soft">
-                {roleCovered.length}/{ROLE_SLOTS.length}
-              </span>
+              <span className="text-xs text-ink-soft">功能位覆盖（只读概览）</span>
+              <span className="text-xs text-ink-soft">{roleCovered.length}/{ROLE_SLOTS.length}</span>
             </div>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {ROLE_SLOTS.map((r) => {
@@ -659,62 +642,18 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
               })}
             </div>
           </div>
-          {lists && lists.chars.length === 0 && (
-            <button
-              onClick={seedChars}
-              className="flex w-full items-center justify-between gap-3 rounded-xl border border-dashed border-line bg-surface px-3.5 py-2.5 text-left transition hover:border-brand/45"
-            >
-              <span className="min-w-0">
-                <span className="block text-xs font-medium text-ink">按功能位建四个人</span>
-                <span className="mt-0.5 block text-xs text-ink-soft">
-                  主角 / 主要对手 / 助力者 / 情感线，先占位，再写小传
-                </span>
-              </span>
-              <span className="shrink-0 text-xs text-brand">建四条 →</span>
-            </button>
-          )}
-          <Link            to="/characters"
+          <Link
+            to="/characters"
             className="flex items-center justify-between gap-3 rounded-xl border border-line/80 bg-surface px-3.5 py-3 transition-[border-color,background-color] hover:border-brand/45 hover:bg-paper/60"
           >
             <span className="min-w-0">
-              <span className="block text-[13px] font-medium text-ink">人物关系搬到「人物谱系」了</span>
+              <span className="block text-body font-medium text-ink">人物档案、小传、关系图都在「人物谱系」页</span>
               <span className="mt-0.5 block text-xs leading-relaxed text-ink-soft">
-                关系图、连边、每个人没连上的提示都在那边，一页看完谁和谁是什么关系。
+                这里只看功能位覆盖，不再重复建档；要加人、写小传、连关系，去人物谱系一页做完。
               </span>
             </span>
             <span className="shrink-0 text-xs font-medium text-brand">去人物谱系 →</span>
           </Link>
-          <EntityList
-            table={db.characters}
-            projectId={projectId}
-            fields={charFields}
-            titleKey="name"
-            addLabel="加一个人物"
-            searchable
-            filter={{ key: 'role', label: '功能位', options: ROLE_SLOTS }}
-            makeDefault={() => ({
-              projectId,
-              name: '',
-              aliases: [],
-              role: '助力者',
-              appearance: '',
-              personality: '',
-              want: '',
-              obstacle: '',
-              background: '',
-              relationCurve: '',
-              catchphrase: '',
-              keepsake: '',
-              faction: '',
-              arc: '',
-              firstChapter: null,
-              createdAt: t,
-              updatedAt: t,
-            })}
-            badge={(d) => <Badge>{d.role || '未定功能位'}</Badge>}
-            empty="先建功能位，再写小传：主角 1 / 每卷主要对手 1 / 终极对手 1 / 助力者 2–3 / 情感线 1–2 / 对照组 1–2。"
-            hint="每个人物只填三项：想要什么、阻碍是什么、和主角的关系变化曲线。这三项写不出，这个人物就是废的。"
-          />
         </div>
       )}
 
@@ -844,7 +783,7 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
       )}
 
       <NextStepBar
-        step="④ 设定"
+        step="③ 设定"
         items={[
           { label: '世界观', ok: (lists?.world.length ?? 0) > 0 },
           { label: '人物功能位', ok: roleCovered.length >= 4 },
@@ -852,7 +791,7 @@ function SettingInner() {  const projectId = useApp((s) => s.currentProjectId)!
           { label: '力量体系', ok: tiersOk },
         ]}
         to="/outline"
-        nextLabel="⑤ 大纲"
+        nextLabel="④ 大纲"
         note="设定不是越全越好：写下去会用到的那几条才值得写，空着的等用到了再补。"
       />
 
@@ -880,3 +819,4 @@ export function SettingPage() {
     </RequireProject>
   )
 }
+

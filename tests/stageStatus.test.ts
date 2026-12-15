@@ -53,6 +53,17 @@ test('选题：内容字段动过算起步，体检全过才算完成', () => {
   assert.equal(c['/setup'].done, true)
 })
 
+test('方向：填满但有红线时不算完成，和方向页同一个定义', () => {
+  const clean = byTo(getStageStatuses({ ...base, dirDone: 10, dirTotal: 10 }))
+  assert.equal(clean['/direction'].done, true)
+  assert.equal(clean['/direction'].started, true)
+
+  const red = byTo(getStageStatuses({ ...base, dirDone: 10, dirTotal: 10, dirBlocking: 1 }))
+  assert.equal(red['/direction'].done, false)
+  assert.equal(red['/direction'].started, true)
+  assert.match(red['/direction'].val, /1 处红线/)
+})
+
 test('设定：填了栏就算起步，满 5 类才算完成', () => {
   const empty = byTo(getStageStatuses({ ...base, settingFilled: 0 }))
   assert.equal(empty['/setting'].started, false)

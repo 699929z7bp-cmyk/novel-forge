@@ -63,7 +63,7 @@ export function AccountMenu() {
         <>
           <div className="px-2 pb-1 pt-1.5">
             <div className="text-xs tracking-[0.12em] text-ink-soft/85">{signed ? '已登录' : __SINGLE_FILE__ ? '离线单文件' : '未登录'}</div>
-            <div className="mt-0.5 truncate text-[13px] font-medium">
+            <div className="mt-0.5 truncate text-body font-medium">
               {signed ? display : __SINGLE_FILE__ ? '数据只在这台电脑的浏览器里' : '改动只保存在这台设备'}
             </div>
           </div>

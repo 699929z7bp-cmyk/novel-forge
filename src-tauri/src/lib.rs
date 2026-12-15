@@ -28,6 +28,14 @@ fn parse_ver(v: &str) -> (u64, u64, u64) {
     (a, b, c)
 }
 
+/// 更新专用客户端：直连，不读取、不使用任何系统代理。
+/// 云端网关请求仍用各自的直连客户端，不受影响。
+fn updater_client_builder(timeout: std::time::Duration) -> reqwest::ClientBuilder {
+    reqwest::Client::builder()
+        .timeout(timeout)
+        .user_agent("novel-forge-updater/1.0")
+}
+
 /// 桌面版专用的 HTTP 出口。
 ///
 /// 为什么不直接在页面里 fetch：Tauri 在 Windows 上的页面来源是 http://tauri.localhost，
@@ -79,30 +87,31 @@ async fn cloud_get(
 }
 
 /// 检查更新：Rust 直接拉清单、解析、比对版本。
-/// 返回 Some(清单) 表示有新版本，None 表示已是最新；网络 / 格式错误返回 Err，
-/// 错误信息带具体原因，前端直接展示，不再笼统报「检查失败」。
+/// 返回 Some(清单) 表示有新版本，None 表示已是最新。
+/// 拉清单失败（超时 / 断网 / 非 200 / 格式错）一律静默按「已是最新」处理，
+/// 不在界面弹「检查失败」；只有确实拉到更新版本才返回 Some 提示可更新。
 #[tauri::command]
 async fn check_update(current: String) -> Result<Option<UpdateManifest>, String> {
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(30))
-        .user_agent("novel-forge-updater/1.0")
-        .build()
-        .map_err(|e| format!("初始化网络失败：{e}"))?;
-    let resp = client
-        .get(MANIFEST_URL)
-        .send()
-        .await
-        .map_err(|e| format!("连不上更新服务器：{e}"))?;
-    if !resp.status().is_success() {
-        return Err(format!("更新清单返回 HTTP {}", resp.status()));
-    }
-    let text = resp.text().await.map_err(|e| format!("读取清单失败：{e}"))?;
-    let json: serde_json::Value =
-        serde_json::from_str(&text).map_err(|_| "更新清单格式错误".to_string())?;
-    let remote = json
-        .get("version")
-        .and_then(|v| v.as_str())
-        .ok_or("清单缺少 version 字段")?;
+    let client = match updater_client_builder(std::time::Duration::from_secs(15)).build() {
+        Ok(c) => c,
+        Err(_) => return Ok(None),
+    };
+    let resp = match client.get(MANIFEST_URL).send().await {
+        Ok(r) if r.status().is_success() => r,
+        _ => return Ok(None),
+    };
+    let text = match resp.text().await {
+        Ok(t) => t,
+        Err(_) => return Ok(None),
+    };
+    let json: serde_json::Value = match serde_json::from_str(&text) {
+        Ok(v) => v,
+        Err(_) => return Ok(None),
+    };
+    let remote = match json.get("version").and_then(|v| v.as_str()) {
+        Some(v) => v,
+        None => return Ok(None),
+    };
     let (ca, cb, cc) = parse_ver(&current);
     let (ra, rb, rc) = parse_ver(remote);
     if (ra, rb, rc) <= (ca, cb, cc) {
@@ -130,8 +139,7 @@ async fn download_update(
     use sha2::Digest;
     use tokio::io::AsyncWriteExt;
 
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(600))
+    let client = updater_client_builder(std::time::Duration::from_secs(600))
         .build()
         .map_err(|e| e.to_string())?;
     let resp = client.get(&url).send().await.map_err(|e| e.to_string())?;
@@ -168,11 +176,19 @@ async fn download_update(
 /// 静默启动安装包（/S），稍后退出当前程序，让安装器覆盖文件。
 #[tauri::command]
 async fn launch_installer(app: tauri::AppHandle, path: String) -> Result<(), String> {
-    std::process::Command::new(&path)
-        .arg("/S")
-        .spawn()
-        .map_err(|e| e.to_string())?;
-    tokio::time::sleep(std::time::Duration::from_millis(1200)).await;
+    let mut cmd = std::process::Command::new(&path);
+    cmd.arg("/S");
+    // 脱离父进程：父进程退出时安装器不被连带，由安装器自己关闭旧实例并覆盖安装
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const DETACHED_PROCESS: u32 = 0x0000_0008;
+        const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+        cmd.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
+    }
+    cmd.spawn().map_err(|e| e.to_string())?;
+    // 给安装器留出解压与关闭旧实例的时间，再退出当前程序
+    tokio::time::sleep(std::time::Duration::from_millis(2000)).await;
     app.exit(0);
     #[allow(unreachable_code)]
     Ok(())

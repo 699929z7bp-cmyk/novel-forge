@@ -14,6 +14,15 @@ registerFlusher(() => flushOutbox())
 // 单文件离线版永远推不上云，就别攒待推队列了（越写越长，毫无用处）
 if (__SINGLE_FILE__) pauseOutbox()
 
+// 桌面-only 收口：旧版「移动端折叠记忆」已整段删除，启动时顺手清掉残留键
+try {
+  for (const k of Object.keys(localStorage)) {
+    if (k.startsWith('nf:dir-fold:')) localStorage.removeItem(k)
+  }
+} catch {
+  /* 隐私模式读不到也不影响页面 */
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>

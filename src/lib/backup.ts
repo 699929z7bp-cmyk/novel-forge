@@ -37,11 +37,12 @@ const TABLES = [
 type TableName = (typeof TABLES)[number]
 
 /**
- * 只存本机、不进备份的两张表（P1-B 护栏依然有效：加表必须落在 TABLES 或这里）。
+ * 只存本机、不进备份的四张表（P1-B 护栏依然有效：加表必须落在 TABLES 或这里）。
  * outbox 是这台机器还没发出去的动作，syncMeta 是这台机器拉到哪了——
  * 把水位搬到另一台机器会让它少拉一段，宁可从 0 重拉。
+ * chapterMeta 是从正文派生的投影，换台机器会按那边的章重建，不进备份。
  */
-export const LOCAL_ONLY = ['outbox', 'syncMeta', 'localBackups'] as const
+export const LOCAL_ONLY = ['outbox', 'syncMeta', 'localBackups', 'chapterMeta'] as const
 
 export const BACKUP_APP = 'novel-forge'
 

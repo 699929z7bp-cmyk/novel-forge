@@ -33,23 +33,25 @@ export function AiPage() {
       <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-xs leading-relaxed text-amber-900">
         <div className="font-semibold">它的边界（写死在代码里，不是建议）</div>
         <p className="mt-1.5">
-          ① 只出候选，输出落在候选区；② 你点「采纳」才进字段，不采纳就丢；③ 正文页不接 ——
-          正文只能你写。方向、卖点、转折这些判断，软件一个都不代填。
+          ① AI 只出草稿或候选；② 套用 / 采纳必须你点，不点就丢；③ 正文页只改写你选中的段落，不接「生成正文」。
+          方向可以整页起草，但逐项改、套用、撤销都在你手里；卖点、转折仍不代填。
         </p>
       </div>
 
-      <Section title="现在能在哪用" desc="只有三处。共同点：AI 只出短句或改写法，判断和动笔都是你。">
+      <Section title="现在能在哪用" desc="三处。共同点：AI 只出草稿或候选，套用与动笔都是你。">
         <div className="space-y-2 text-xs leading-relaxed">
           <div className="flex items-start gap-2">
-            <Badge tone="brand">② 验证</Badge>
-            <span className="text-ink-soft">结论页的「3 个差异化备选」，出 5 条，采纳填进空格。</span>
+            <Badge tone="brand">② 方向</Badge>
+            <span className="text-ink-soft">
+              整页方向草稿：六维从真实选项里选，定位和三条纪律一起给；默认只补空白，套用前逐项可看，套用后可撤销。
+            </span>
           </div>
           <div className="flex items-start gap-2">
-            <Badge tone="brand">③ 方向</Badge>
-            <span className="text-ink-soft">定位公式的「哪里不一样」，出 4 条，采纳覆盖这一格。</span>
+            <Badge tone="brand">② 方向</Badge>
+            <span className="text-ink-soft">定位公式的「哪里不一样」仍可单独出 4 条候选，采纳只覆盖这一格。</span>
           </div>
           <div className="flex items-start gap-2">
-            <Badge tone="brand">⑦ 正文</Badge>
+            <Badge tone="brand">⑥ 正文</Badge>
             <span className="text-ink-soft">
               选中一段，可以润色 / 降重 / 降 AI 味：只改写法，不改情节，也不续写；结果先给你看，替换要你点，点完还能撤一步。
               这一页没有「生成正文」「按细纲成章」这类入口，以后也不加。
@@ -62,10 +64,12 @@ export function AiPage() {
         <div className="mb-1.5 text-xs font-semibold text-ink">为什么只做这么点</div>
         <p>
           AI 在这里最容易犯的错不是写不好，而是「替你判断」。方向、卖点、转折是这本书能不能立住的原因，
-          一旦交给模型，产出的就是一本像所有书的东西。所以它只在一句话的位置上打下手：你决定要什么，它给几个说法让你挑。
-          正文那边也一样——它只在你选中的那一段里换字换句，情节、人物、顺序一律不碰，写什么始终是你的事。
+          一旦整页交给模型、人不再改，产出的就是一本像所有书的东西。所以它只在草稿和候选的位置上打下手：
+          你决定要什么，它给一版可改的说法；套用之后仍要逐项审，正文那边也只在你选中的那一段里换字换句，
+          情节、人物、顺序一律不碰，写什么始终是你的事。
         </p>
       </div>
     </div>
   )
 }
+

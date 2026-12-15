@@ -19,6 +19,8 @@ export interface CrossBook {
   lastWrite: number
   dirDone: number
   dirTotal: number
+  /** 方向红线数：填满但自相矛盾，照样要报红灯 */
+  dirBlocked?: number
   overdueForeshadows: number
   /** 是否已写过正文；方向没填完只对写过正文的书报红灯 */
   hasText: boolean
@@ -81,14 +83,16 @@ export function crossTodos(books: CrossBook[], now?: number): CrossTodo[] {
     }
 
     // 方向没填完对还在立项的筹备/新书是正常状态，不进红灯；只对写过正文的书报
-    if (b.hasText && b.dirDone < b.dirTotal) {
+    // 口径与方向页一致：填满但有红线也算「没定好」
+    const dirBlocked = b.dirBlocked ?? 0
+    if (b.hasText && (b.dirDone < b.dirTotal || dirBlocked > 0)) {
       out.push({
         projectId: b.projectId,
         title: b.title,
         kind: 'direction',
         tone: 'warn',
         route: '/direction',
-        text: `方向 ${b.dirDone}/${b.dirTotal} 还没定完`,
+        text: dirBlocked > 0 ? `方向有 ${dirBlocked} 处红线要改` : `方向 ${b.dirDone}/${b.dirTotal} 还没定完`,
       })
     }
   }

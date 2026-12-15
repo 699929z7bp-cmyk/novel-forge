@@ -22,6 +22,18 @@ test('三种模式的指令互不相同', () => {
   assert.equal(new Set(tasks).size, 3)
 })
 
+test('带方向改写：提示词里出现方向行，但仍禁止改情节', () => {
+  const withDir = reviseMessages('polish', SAMPLE, ['视角：第三人称限知', '文风：白描快节奏'])
+  const all = withDir.map((m) => m.content).join('\n')
+  assert.ok(all.includes('视角：第三人称限知'))
+  assert.ok(all.includes('文风：白描快节奏'))
+  assert.ok(/不改剧情/.test(all))
+  assert.ok(/不要续写/.test(all))
+  // 不传方向的老调用方，提示词一个字都不多
+  const plain = reviseMessages('polish', SAMPLE).map((m) => m.content).join('\n')
+  assert.ok(!plain.includes('写作方向'))
+})
+
 test('未知模式直接报错，不发请求', () => {
   assert.throws(() => reviseMessages('rewrite' as never, SAMPLE), /未知的改写类型/)
 })

@@ -11,6 +11,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
+import { enterWorkbench } from './enter.mjs'
 
 const root = path.resolve(import.meta.dirname, '..')
 const PORT = Number(process.env.NF_E2E_PORT ?? 4174)
@@ -162,6 +163,8 @@ try {
     db.close()
   })
   await A.reload({ waitUntil: 'domcontentloaded' })
+  await enterWorkbench(A)
+  await A.goto(`${BASE}/#/projects`, { waitUntil: 'domcontentloaded' })
   await A.waitForSelector('article')
   await A.locator('article').first().click()
   await A.waitForTimeout(800)

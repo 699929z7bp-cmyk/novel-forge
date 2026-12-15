@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router-dom'
 import { db, now } from '../db/db'
-import type { MemberRole, MemberRow } from '../db/types'
+import type { AnnotationRow, MemberRole, MemberRow } from '../db/types'
 import { Badge, Btn, EmptyHint, Field, Input, PageHeader, Section, Select } from '../components/ui'
 import { CAP_CN, ROLE_HINT, can, loadRole, saveRole, type Capability } from '../lib/permission'
+import { authorLabel, reviewQueue } from '../lib/review'
 import { loadPlan, planOf, seatRoom } from '../lib/license'
 import { useApp } from '../store/app'
 import { acceptInvite, createInvite, linkProject, readSettings } from '../lib/sync'
@@ -25,6 +26,13 @@ export function TeamPage() {
   const [contact, setContact] = useState('')
   const [role, setRole] = useState<MemberRole>('编辑')
   const [me, setMe] = useState<MemberRole>(loadRole)
+  /** 评审收件箱：全书未处理的批注，按章号排，直接从这里进正文 */
+  const annotations: AnnotationRow[] =
+    useLiveQuery(
+      async () => (currentProjectId ? await db.annotations.where('projectId').equals(currentProjectId).toArray() : []),
+      [currentProjectId],
+    ) ?? []
+  const queue = reviewQueue(annotations)
   const plan = loadPlan()
   const project = useLiveQuery(async () => (currentProjectId ? await db.projects.get(currentProjectId) : undefined), [currentProjectId])
   const signed = !!readSettings()?.token
@@ -100,6 +108,15 @@ export function TeamPage() {
     })
     setName('')
     setContact('')
+  }
+
+  const resolve = async (a: AnnotationRow) => {
+    if (!can(me, 'plan')) {
+      toast(`当前身份「${me}」不能处理评审意见`, 'error')
+      return
+    }
+    await db.annotations.update(a.id!, { status: 'resolved', resolvedAt: now(), updatedAt: now() })
+    toast('已标记处理', 'ok')
   }
 
   return (
@@ -203,6 +220,51 @@ export function TeamPage() {
               ))}
             </div>
           </>
+        )}
+      </Section>
+
+      <Section
+        title="评审收件箱"
+        desc="批注是评审意见，不是装饰。这里只列未处理的，按章号排；点「去处理」会直接打开那一章的批注抽屉。"
+        actions={<Badge tone={queue.length ? 'warn' : 'muted'}>{queue.length} 条待处理</Badge>}
+      >
+        {queue.length === 0 ? (
+          <EmptyHint>没有待处理的批注。编辑在正文里圈段写的意见会出现在这里。</EmptyHint>
+        ) : (
+          <ul className="divide-y divide-line/60">
+            {queue.slice(0, 20).map((a) => (
+              <li key={a.id} className="flex flex-wrap items-start justify-between gap-3 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline gap-2 text-xs">
+                    <span className="font-medium text-ink">第 {a.chapterNo} 章</span>
+                    <span className="text-ink-soft/85">{authorLabel(a)}</span>
+                    <span className="text-ink-soft/70">「{a.anchor.slice(0, 16)}」</span>
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-ink">{a.body}</p>
+                  {a.reply && (
+                    <p className="mt-1 text-xs leading-relaxed text-ink-soft">
+                      {a.replyBy || '本机'} 回复：{a.reply}
+                    </p>
+                  )}
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void resolve(a)}
+                    className="rounded-md border border-line/70 px-2 py-1 text-xs text-ink-soft hover:border-brand/40 hover:text-brand"
+                  >
+                    标为已处理
+                  </button>
+                  <Link
+                    to={`/manuscript?index=${a.chapterNo}&ann=${a.id}`}
+                    className="rounded-md bg-brand px-2.5 py-1 text-xs font-medium text-paper"
+                  >
+                    去处理
+                  </Link>
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
       </Section>
 

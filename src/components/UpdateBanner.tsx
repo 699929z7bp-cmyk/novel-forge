@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { applyUpdate, checkForUpdate, type UpdateInfo, type UpdateStatus } from '../lib/updater'
 
 /**
  * 桌面端自更新提示条：启动检查一次，之后定时复查。有新版显示版本号与更新说明，
- * 点「立即更新」后流式下载（带进度条）、sha256 校验、静默安装并退出；检查失败静默。
+ * 点「立即更新」后流式下载（带进度条）、sha256 校验、静默安装并退出。
+ * 检查失败不再静默：显示一条低调错误条，可重试或关闭，避免被误当成「已是最新」。
  * 网页版 checkForUpdate 返回 null，本条不渲染。
  */
 export function UpdateBanner() {
@@ -11,34 +12,31 @@ export function UpdateBanner() {
   const [status, setStatus] = useState<UpdateStatus>('idle')
   const [downloaded, setDownloaded] = useState(0)
   const [total, setTotal] = useState(0)
+  const [errMsg, setErrMsg] = useState('')
 
-  useEffect(() => {
-    let alive = true
-    const run = async () => {
-      setStatus('checking')
-      try {
-        const next = await checkForUpdate()
-        if (!alive) return
-        if (next) {
-          setInfo(next)
-          setStatus('available')
-        } else {
-          setStatus('uptodate')
-        }
-      } catch {
-        if (!alive) return
-        setStatus('error')
+  const run = useCallback(async () => {
+    setStatus('checking')
+    try {
+      const next = await checkForUpdate()
+      if (next) {
+        setInfo(next)
+        setStatus('available')
+      } else {
+        setStatus('uptodate')
       }
-    }
-    void run()
-    const timer = window.setInterval(run, 30 * 60 * 1000)
-    return () => {
-      alive = false
-      window.clearInterval(timer)
+    } catch (e) {
+      setErrMsg(e instanceof Error ? e.message : '检查失败，请稍后再试')
+      setStatus('error')
     }
   }, [])
 
-  if (status !== 'available' && status !== 'updating') return null
+  useEffect(() => {
+    void run()
+    const timer = window.setInterval(run, 30 * 60 * 1000)
+    return () => window.clearInterval(timer)
+  }, [run])
+
+  if (status !== 'available' && status !== 'updating' && status !== 'error') return null
 
   const onApply = async () => {
     setStatus('updating')
@@ -56,6 +54,28 @@ export function UpdateBanner() {
 
   const pct = total > 0 ? Math.min(100, Math.round((downloaded / total) * 100)) : 0
   const mb = (n: number) => `${(n / 1048576).toFixed(1)}MB`
+
+  if (status === 'error') {
+    return (
+      <div className="flex shrink-0 items-center gap-2 border-b border-line bg-surface px-3 py-1.5 text-xs leading-none text-ink-soft sm:px-5">
+        <span className="min-w-0 flex-1 truncate">检查更新失败：{errMsg || '请检查网络或代理后重试'}</span>
+        <button
+          onClick={() => void run()}
+          className="shrink-0 rounded-md border border-line bg-surface px-2 py-1 text-xs font-medium text-ink-soft hover:bg-line/40"
+        >
+          重试
+        </button>
+        <button
+          onClick={() => setStatus('idle')}
+          aria-label="关闭"
+          title="关闭"
+          className="shrink-0 rounded-md px-1 text-[13px] leading-none text-ink-soft/60 hover:text-ink"
+        >
+          ×
+        </button>
+      </div>
+    )
+  }
 
   return (
     <div className="flex shrink-0 items-center gap-2 border-b border-brand/20 bg-brand/5 px-3 py-1.5 text-xs leading-none text-ink sm:px-5">

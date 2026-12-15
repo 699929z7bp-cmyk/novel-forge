@@ -8,6 +8,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
+import { enterWorkbench } from './enter.mjs'
 
 const root = path.resolve(import.meta.dirname, '..')
 const PORT = Number(process.env.NF_E2E_PORT ?? 4177)
@@ -92,6 +93,7 @@ try {
     }
   }))
   await page.reload({ waitUntil: 'domcontentloaded' })
+  await enterWorkbench(page)
 
   // ── 1. 势力分区 ───────────────────────────────────────────────────
   await page.goto(`${BASE}/#/setting?tab=势力`, { waitUntil: 'domcontentloaded' })
@@ -110,8 +112,14 @@ try {
   await search.fill('')
   await sleep(200)
 
-  // ── 2. 人物档案新字段 ─────────────────────────────────────────────
+  // ── 2. 人物档案：设定页只留入口，字段在人物谱系 ─────────────────
   await page.goto(`${BASE}/#/setting?tab=人物`, { waitUntil: 'domcontentloaded' })
+  await page.getByRole('tab', { name: /^人物/ }).click()
+  await page.waitForTimeout(400)
+  const settingPerson = await page.locator('main').first().innerText()
+  check('设定页人物区不再重复建档，给出人物谱系入口', settingPerson.includes('去人物谱系'), true)
+
+  await page.goto(`${BASE}/#/characters`, { waitUntil: 'domcontentloaded' })
   await page.locator('text=李剑').first().waitFor({ timeout: 10000 })
   const charBody = await page.locator('main').first().innerText()
   for (const label of ['外貌形象', '性格', '口头禅 / 语言习惯', '信物 / 随身物', '所属阵营 / 势力', '人物弧光']) {

@@ -1,6 +1,6 @@
 [package]
 name = "novel-forge"
-version = "0.1.6"
+version = "0.1.13"
 description = "小说工坊 桌面版"
 authors = ["novel-forge"]
 edition = "2021"
@@ -21,6 +21,7 @@ reqwest = { version = "0.12", default-features = false, features = ["native-tls"
 tokio = { version = "1", features = ["fs", "io-util", "macros", "rt-multi-thread", "time"] }
 futures-util = "0.3"
 sha2 = "0.10"
+
 
 [profile.release]
 codegen-units = 1

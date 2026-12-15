@@ -13,6 +13,7 @@ import { db } from '../db/db'
 import { GID_TABLES, newGid, type GidTable } from '../db/gid'
 import { ackOutbox, flushOutbox, pauseOutbox } from './outbox'
 import { hashPassword, CloudError, getBaseUrl, rpc } from './cloud'
+import { mergeFields, stampMap } from './fieldMerge'
 import type { ID, OutboxRow, Project, SyncMetaRow } from '../db/types'
 import { snapshotChapter } from './snapshots'
 
@@ -71,6 +72,25 @@ export function clearSettings(): void {
     safeSession()?.removeItem(TOKEN_KEY)
   } catch {
     /* 同上 */
+  }
+}
+
+const APPVER_KEY = 'nf:app-version'
+
+/**
+ * 升级 / 重装后强制回到登录页：版本号与上次启动不一致时，清掉本机记住的登录令牌与用户名，
+ * 但不动 IndexedDB 里的书稿。同版本重复打开不清，保留日常登录态。
+ * 必须在路由门禁读取 readSettings() 之前同步执行。
+ */
+export function clearLoginOnVersionUpgrade(current: string): void {
+  try {
+    const last = localStorage.getItem(APPVER_KEY)
+    if (last === current) return
+    clearSettings()
+    localStorage.removeItem(USER_KEY)
+    localStorage.setItem(APPVER_KEY, current)
+  } catch {
+    /* 存不住无妨 */
   }
 }
 
@@ -135,6 +155,34 @@ export async function linkProject(projectId: ID): Promise<{ gid: string; created
   }
 }
 
+/**
+ * 重新登记到当前账号：这本书的云端条目挂在别的账号名下（推送回 403 not owner），
+ * 这里换一个新 gid、在当前账号名下新建云端条目，清空旧队列后由正常推送整批上去。
+ * 旧账号名下那份不会被改动，本机此后只认新条目。
+ */
+export async function relinkProject(projectId: ID): Promise<{ gid: string; created: boolean }> {
+  const s = mustSettings()
+  const p = await db.projects.get(projectId)
+  if (!p) throw new CloudError(0, '项目不在本机')
+  const gid = newGid()
+  const oldGid = p.gid
+  // 换新身份，清掉旧队列，避免往旧条目残留推送
+  await db.projects.update(projectId, { gid })
+  await db.outbox.where('projectId').equals(projectId).delete()
+  // 新云端条目从 rev 0 开始拉，旧水位不能沿用
+  await db.syncMeta.delete(projectId)
+  if (oldGid) {
+    try { localStorage.removeItem(`${SEED_KEY}${oldGid}`) } catch { /* 存不住无妨 */ }
+  }
+  try {
+    await call<{ gid: string; title: string }>('nf_project_create', { p_title: p.title, p_gid: gid }, s.token)
+    return { gid, created: true }
+  } catch (e) {
+    if (e instanceof CloudError && e.status === 409) return { gid, created: false }
+    throw e
+  }
+}
+
 const opIdOf = (row: OutboxRow): string => `${deviceId()}:${row.tbl}:${row.gid}:${row.at}`
 
 const OP_BATCH = 200
@@ -144,6 +192,8 @@ export interface MergeNote {
   gid: string
   /** 被远端新值顶掉的字段名（比如 goal、title） */
   sections: string[]
+  /** 本机想推、但没赢的那几段旧值；界面拿它做「保留本机」 */
+  local?: Record<string, unknown>
 }
 
 export interface PushResult {
@@ -178,8 +228,21 @@ async function buildOps(queued: OutboxRow[]): Promise<OutOp[]> {
       ops.push({ opId: opIdOf(q), tbl: q.tbl, gid: q.gid, op: 'delete' })
       continue
     }
-    const { id: _id, ...rest } = row
-    ops.push({ opId: opIdOf(q), tbl: q.tbl, gid: q.gid, op: 'upsert', payload: { ...rest, __updatedAt: row.updatedAt } })
+    const { id: _id, fieldAt, ...rest } = row
+    const fieldStamps = stampMap(fieldAt)
+    ops.push({
+      opId: opIdOf(q),
+      tbl: q.tbl,
+      gid: q.gid,
+      op: 'upsert',
+      // __at 是字段级时间戳：服务端 nf_merge 按它逐字段裁决；
+      // 没有 fieldAt 的老表仍只带 __updatedAt，行为不变。
+      payload: {
+        ...rest,
+        __updatedAt: row.updatedAt,
+        ...(Object.keys(fieldStamps).length ? { __at: fieldStamps } : {}),
+      },
+    })
   }
   return ops
 }
@@ -222,7 +285,17 @@ export async function pushPendingDeletes(): Promise<number> {
   for (const key of ids) {
     const gid = all[key]
     const projectId = Number(key)
-    await call('nf_project_delete', { p_gid: gid }, s.token)
+    try {
+      await call('nf_project_delete', { p_gid: gid }, s.token)
+    } catch (e) {
+      // 这条墓碑对应的书不属于当前账号（换号 / 旧设备）：删不掉就别反复撞，移出名单
+      if (e instanceof CloudError && (e.status === 403 || /owner/i.test(e.message))) {
+        delete all[key]
+        localStorage.setItem(PD_KEY, JSON.stringify(all))
+        continue
+      }
+      throw e
+    }
     // 云端已经整本没了，本机攒的那些行级墓碑也就没有意义了
     await db.outbox.where('projectId').equals(projectId).delete()
     await db.syncMeta.delete(projectId)
@@ -290,8 +363,10 @@ export async function pushProject(projectId: ID): Promise<PushResult> {
   let queued = (await db.outbox.where('projectId').equals(projectId).limit(OP_BATCH).toArray()) as OutboxRow[]
   /* 这本书在本机还是「一条改动都没推过」的状态（老书、换账号、换设备都会这样）：
    * 先把它现有的行整批入队再推，否则云端只有条目、内容是空的。
+   * 队列里已经有改动的行不要跳过这一步：seedOutbox 按 tbl+gid 幂等，
+   * 只补没进队列的行，并把「已补过」的标记落下来，否则下一次空队列会再补一遍。
    * 每本书只补一次，标记落在本项目 gid 上，之后照常走增量。 */
-  if (!queued.length && !seededMark(p.gid)) {
+  if (!seededMark(p.gid)) {
     const seeded = await seedOutbox(projectId)
     setSeededMark(p.gid, seeded)
     if (seeded) {
@@ -313,7 +388,12 @@ export async function pushProject(projectId: ID): Promise<PushResult> {
   const byOp = new Map(ops.map((o) => [o.opId, o]))
   const merges: MergeNote[] = (res.merges ?? []).map((m) => {
     const o = byOp.get(m.opId)
-    return { tbl: o?.tbl ?? '?', gid: o?.gid ?? '', sections: m.sections }
+    const payload = (o?.payload ?? {}) as Record<string, unknown>
+    const local: Record<string, unknown> = {}
+    for (const key of m.sections) {
+      if (Object.prototype.hasOwnProperty.call(payload, key)) local[key] = payload[key]
+    }
+    return { tbl: o?.tbl ?? '?', gid: o?.gid ?? '', sections: m.sections, local }
   })
   return { pushed: ops.length, merged: merges.length, merges, blocked: (res.blocked ?? []).length, rev: res.rev }
 }
@@ -360,10 +440,13 @@ async function applyTombs(tombs: TombRow[] | undefined): Promise<number> {
     for (const t of tombs) {
       if (!(GID_TABLES as readonly string[]).includes(t.tbl)) continue
       const table = db.table(t.tbl as GidTable)
-      const local = (await table.where('gid').equals(t.gid).first()) as { id?: number; updatedAt?: number } | undefined
-      if (local?.id == null) continue
+      const local = (await table.where('gid').equals(t.gid).first()) as { id?: number; projectId?: ID; updatedAt?: number } | undefined
+      if (!local) continue
       if (Number(local.updatedAt ?? 0) > Number(t.at)) continue
-      await table.delete(local.id)
+      // 有的表主键是 projectId（方向、读者画像、力量体系），没有自增 id；按真实主键删
+      const key = local.id ?? local.projectId
+      if (key == null) continue
+      await table.delete(key)
       removed += 1
     }
   } finally {
@@ -396,30 +479,65 @@ async function applyRows(
       }
       const payload = { ...(r.payload ?? {}) }
       const remoteAt = Number(payload.__updatedAt ?? 0)
+      const remoteFieldAt = stampMap(payload.__at)
       delete payload.__updatedAt
       delete payload.__at
       // 云端那行的 projectId 是「推它那台机器」的本地自增号，换机器后对不上；
       // 落地一律改成本机这本书的 id，否则行在库里、页面按 projectId 查却查不到。
       payload.projectId = projectId
-      if (local?.id != null) {
-        // 本地这行比云端还新：多半是本机改完还没推上去，跳过，别让旧稿盖掉新稿。
-        // 老客户端推上来的行没有 __updatedAt，remoteAt 为 0，照旧应用（不改变既有行为）。
-        const localAt = Number((local as { updatedAt?: number }).updatedAt ?? 0)
-        if (remoteAt > 0 && localAt > remoteAt) {
+      if (local) {
+        const localRow = local as { id?: number; updatedAt?: number; fieldAt?: Record<string, number>; content?: string }
+        const localAt = Number(localRow.updatedAt ?? 0)
+        const localFieldAt = stampMap(localRow.fieldAt)
+        const hasFieldStamps = Object.keys(localFieldAt).length > 0 || Object.keys(remoteFieldAt).length > 0
+        // 老数据没有字段时间戳：仍按整行时间比，本地新就不让旧稿覆盖
+        if (!hasFieldStamps && remoteAt > 0 && localAt > remoteAt) {
           skipped += 1
           continue
         }
+
+        let nextPayload: Record<string, unknown> = payload
+        let nextFieldAt: Record<string, number> = remoteFieldAt
+        let contentFromRemote = true
+        if (hasFieldStamps) {
+          // 两边都带 fieldAt / __at：逐字段合并，而不是「本地整行新就整行跳过」。
+          // 这样另一台设备改的「基调」能落下来，本机没推的「结构」也不会被顶掉。
+          const merged = mergeFields({ ...localRow }, { ...payload, __at: remoteFieldAt }, localAt, remoteAt)
+          if (!merged.remoteWins.length) {
+            skipped += 1
+            continue
+          }
+          nextPayload = merged.payload
+          nextFieldAt = merged.fieldAt
+          contentFromRemote = merged.remoteWins.includes('content')
+        }
+
         // 远端要盖本地这一章：本地正文非空就先留一份后悔药，原稿在历史版本里还找得回
-        if (r.tbl === 'chapters') {
+        if (r.tbl === 'chapters' && contentFromRemote) {
           const localCh = local as { id: number; projectId: ID; index: number; content?: string }
           if (localCh.content && localCh.content.trim()) {
             await snapshotChapter(localCh, localCh.content, '云端覆盖前自动留档')
             archived += 1
           }
         }
-        await table.put({ ...payload, id: local.id, gid: r.gid })
-      } else await table.put({ ...payload, gid: r.gid })
-      applied += 1
+        const written: Record<string, unknown> = {
+          ...nextPayload,
+          projectId,
+          gid: r.gid,
+          ...(Object.keys(nextFieldAt).length ? { fieldAt: nextFieldAt } : {}),
+        }
+        // 自增 id 的表要保住本地 id；projectId 主键的表本来就没有 id，不能塞一个 undefined
+        if (localRow.id != null) written.id = localRow.id
+        await table.put(written)
+        applied += 1
+      } else {
+        await table.put({
+          ...payload,
+          gid: r.gid,
+          ...(Object.keys(remoteFieldAt).length ? { fieldAt: remoteFieldAt } : {}),
+        })
+        applied += 1
+      }
     }
   } finally {
     resume()
@@ -575,8 +693,15 @@ export interface InviteInfo {
 /** 生成一次性邀请码（只有所有者能生成；不是所有者时云端回 403） */
 export async function createInvite(projectGid: string, role: 'editor' | 'reader'): Promise<InviteInfo> {
   const s = mustSettings()
-  const r = await call<{ code: string; role: string }>('nf_invite', { p_gid: projectGid, p_role: role }, s.token)
-  return { code: r.code, role: r.role, expiresInDays: 7 }
+  try {
+    const r = await call<{ code: string; role: string }>('nf_invite', { p_gid: projectGid, p_role: role }, s.token)
+    return { code: r.code, role: r.role, expiresInDays: 7 }
+  } catch (e) {
+    if (e instanceof CloudError && e.status === 403) {
+      throw new CloudError(403, '只有这本书的所有者能生成邀请码；你当前不是所有者，无法邀请。')
+    }
+    throw e
+  }
 }
 
 /** 加入者的本地库里还没有这本书：先用云端那份 payload 建一行，再拉全量 */

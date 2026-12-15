@@ -125,7 +125,7 @@ export function SettingsPage() {
               tab === t.key ? 'bg-brand/10 text-ink' : 'text-ink-soft hover:text-ink'
             }`}
           >
-            <div className="text-[13px] font-medium">{t.label}</div>
+            <div className="text-body font-medium">{t.label}</div>
             <div className="mt-0.5 text-xs text-ink-soft/85">{t.hint}</div>
           </button>
         ))}
@@ -150,7 +150,7 @@ export function SettingsPage() {
             {signed ? (
               <div className="space-y-3">
                 <div className="flex flex-wrap items-baseline gap-2">
-                  <span className="text-[20px] font-semibold">{who || '这个账号'}</span>
+                  <span className="text-body font-semibold">{who || '这个账号'}</span>
                   <span className="text-xs text-ink-soft">云端已连接</span>
                 </div>
                 <div className="rounded-lg border border-line bg-paper/60 px-3 py-2 text-xs leading-relaxed text-ink-soft">
@@ -232,6 +232,17 @@ export function SettingsPage() {
             </div>
           </Section>
 
+          <Section title="工作室与工具" desc="跨书管理页，不在写作主流程里，从这里进。">
+            <div className="flex flex-wrap gap-2">
+              <Btn variant="ghost" className="px-2.5 py-1 text-xs" onClick={() => navigate("/universe")}>宇宙 / 系列</Btn>
+              <Btn variant="ghost" className="px-2.5 py-1 text-xs" onClick={() => navigate("/contracts")}>合同台账</Btn>
+              <Btn variant="ghost" className="px-2.5 py-1 text-xs" onClick={() => navigate("/team")}>协作权限</Btn>
+              <Btn variant="ghost" className="px-2.5 py-1 text-xs" onClick={() => navigate("/license")}>套餐席位</Btn>
+              <Btn variant="ghost" className="px-2.5 py-1 text-xs" onClick={() => navigate("/compliance")}>合规自查</Btn>
+              <Btn variant="ghost" className="px-2.5 py-1 text-xs" onClick={() => navigate("/verify")}>对标榜单</Btn>
+            </div>
+          </Section>
+
           <div className="flex flex-wrap gap-3 text-xs text-ink-soft">
             <button type="button" className="underline-offset-2 hover:text-brand hover:underline" onClick={() => navigate('/privacy')}>
               隐私政策
@@ -259,7 +270,6 @@ export function SettingsPage() {
           </Section>
           <Section title="它只做润色，不写正文" desc="这条边界写死在代码里。">
             <div className="space-y-1.5 text-xs leading-relaxed text-ink-soft">
-              <div>· 验证页：只出「3 个差异化备选」，采纳才填进空格。</div>
               <div>· 方向页：只出「哪里不一样」的几种说法。</div>
               <div>· 正文页：选中一段可润色 / 降重 / 降 AI 味，换字换句，不换情节、不续写、不按细纲成章。</div>
               <button

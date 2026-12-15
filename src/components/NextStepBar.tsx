@@ -6,11 +6,12 @@ import { Link } from 'react-router-dom'
  * 之前每页填完都得回左侧栏点下一步，九步像是九个互不相干的表单。
  *
  * 完成度有两种传法：
- * - items：页面自己知道缺口是什么（选题、验证），顺手把「还差哪几项」说出来
+ * - items：页面自己知道缺口是什么（选题、方向），顺手把「还差哪几项」说出来
  * - done/total：复用页面已有的算法（方向页的 directionProgress），不另起一套口径
  *
  * hard：硬门禁。未全部通过时主操作禁用，必须显式点「仍要继续」才允许越过。
- * minRatio：比例门禁。完成度低于该比例（如 0.6）时锁住，同样可显式豁免。
+ * minRatio：比例门禁。完成度低于该比例时锁住，同样可显式豁免。
+ * blocking：红线数。>0 时即使格子填满也不能前进——「填了」不等于「对」。
  */
 export function NextStepBar({
   step,
@@ -22,6 +23,8 @@ export function NextStepBar({
   note,
   hard = false,
   minRatio,
+  blocking,
+  hideCount = false,
 }: {
   /** 本步的名字，如「① 选题」 */
   step: string
@@ -29,7 +32,7 @@ export function NextStepBar({
   done?: number
   total?: number
   to: string
-  /** 下一步的名字，如「② 验证」 */
+  /** 下一步的名字，如「② 方向」 */
   nextLabel: string
   /** 全部通过时显示的一句，默认一句通用的话 */
   note?: ReactNode
@@ -37,23 +40,32 @@ export function NextStepBar({
   hard?: boolean
   /** 完成度低于该比例时禁用前进，需显式豁免（0–1） */
   minRatio?: number
+  /** 红线数：填满也挡住，豁免后仍显示「已知有红线」 */
+  blocking?: number
+  /** 页头/右栏已经有主进度时，底部不再重复「N/M」；门禁仍按同一组数算 */
+  hideCount?: boolean
 }) {
   const passed = items ? items.filter((i) => i.ok).length : (done ?? 0)
   const all = items ? items.length : (total ?? 0)
-  // 不传计数就是「纯导航」模式：④–⑨ 那种页面「有内容」不等于「写完了」，不装完成度
+  // 不传计数就是「纯导航」模式：③–⑧ 那种页面「有内容」不等于「写完了」，不装完成度
   const hasCount = !!items || typeof total === 'number'
-  const complete = hasCount && all > 0 && passed === all
+  const filled = hasCount && all > 0 && passed === all
+  const blockingCount = blocking ?? 0
+  const blockedByIssues = blockingCount > 0
+  const complete = filled && !blockedByIssues
   const missing = items ? items.filter((i) => !i.ok).map((i) => i.label) : []
   const [override, setOverride] = useState(false)
 
   const ratio = all > 0 ? passed / all : 1
   const belowRatio = minRatio != null && all > 0 && ratio < minRatio
-  // 硬门禁：全过要求未满足，或比例未到门槛，且没显式豁免时锁住
+  // 硬门禁：红线、全过要求、比例门槛，任一不满足且没显式豁免时锁住
   // 以前 hard 分支不看 override，点了「仍要继续」也不解锁，是个死按钮。
-  const locked = (hard && !complete && !override) || (belowRatio && !override)
-  const lockReason = belowRatio
-    ? `完成度 ${Math.round(ratio * 100)}% · 未到 ${Math.round((minRatio ?? 0) * 100)}% 门槛`
-    : `还差 ${all - passed} 项 · 不能前进`
+  const locked = ((blockedByIssues || (hard && !filled) || belowRatio) && !override)
+  const lockReason = blockedByIssues
+    ? `先处理 ${blockingCount} 处红线 · 不能前进`
+    : belowRatio
+      ? `完成度 ${Math.round(ratio * 100)}% · 未到 ${Math.round((minRatio ?? 0) * 100)}% 门槛`
+      : `还差 ${all - passed} 项 · 不能前进`
 
   return (
     <div
@@ -66,7 +78,7 @@ export function NextStepBar({
           <div className="flex items-center gap-1.5 text-xs font-medium">
             <span className={complete ? 'text-brand' : 'text-ink-soft/85'}>{complete ? '✓' : '○'}</span>
             <span className={complete ? 'text-brand' : 'text-ink'}>{step}</span>
-            {hasCount && (
+            {hasCount && !hideCount && (
               <span className="text-xs font-normal text-ink-soft/85">
                 {passed}/{all}
               </span>
@@ -75,11 +87,13 @@ export function NextStepBar({
           <div className="mt-1 text-xs leading-relaxed text-ink-soft">
             {complete
               ? (note ?? '这一步该定的都定了，可以往下走。')
-              : missing.length > 0
-                ? `还差：${missing.slice(0, 3).join('、')}${missing.length > 3 ? ` 等 ${missing.length} 项` : ''}`
-                : hasCount
-                  ? `还有 ${all - passed} 项没填完，先往下走也行，回头补。`
-                  : (note ?? '先往下走也行，回头补。')}
+              : filled && blockedByIssues
+                ? `${all} 项都填满了，但还有 ${blockingCount} 处红线要改——填了不等于对。`
+                : missing.length > 0
+                  ? `还差：${missing.slice(0, 3).join('、')}${missing.length > 3 ? ` 等 ${missing.length} 项` : ''}`
+                  : hasCount
+                    ? `还有 ${all - passed} 项没填完，先往下走也行，回头补。`
+                    : (note ?? '先往下走也行，回头补。')}
           </div>
           {locked && (
             <button
@@ -87,11 +101,13 @@ export function NextStepBar({
               onClick={() => setOverride(true)}
               className="mt-1.5 inline-flex min-h-11 items-center text-xs text-ink-soft underline decoration-line underline-offset-2 hover:text-ink"
             >
-              我知道没填全，仍要继续
+              {blockedByIssues ? '我知道有红线，仍要继续' : '我知道没填全，仍要继续'}
             </button>
           )}
           {!locked && override && !complete && (
-            <div className="mt-1 text-xs text-brand">已豁免门禁：可以前进，缺口仍记在体检里。</div>
+            <div className="mt-1 text-xs text-brand">
+              {blockedByIssues ? '已豁免：红线还没处理，缺口与矛盾都记在体检里。' : '已豁免门禁：可以前进，缺口仍记在体检里。'}
+            </div>
           )}
         </div>
 

@@ -444,3 +444,80 @@ test('拉取：远端覆盖本地正文章节前，自动留一份快照后悔�
   const after = (await db.chapters.get(ch))!
   assert.equal(after.content, '远端新正文')
 })
+
+test('方向字段级：推送把 fieldAt 翻成 __at，字段名不进 payload', async () => {
+  writeSettings({ baseUrl: 'http://sync.test', token: 'tok-1' })
+  const projectId = (await db.projects.add(makeProject({ title: '字段级推送书' }))) as number
+  const directionId = (await db.direction.add({
+    projectId,
+    pov: '第三人称限知',
+    structure: '单线推进',
+    tone: '悬疑压迫',
+    style: '白描快节奏',
+    mainPleasure: '身份反转',
+    mainHook: '悬念',
+    likeWhat: '《诡秘之主》',
+    different: '主角是物业',
+    oneLine: '',
+    discipline: [],
+    note: '',
+    updatedAt: 300,
+    fieldAt: { pov: 250, tone: 180 },
+  } as never)) as number
+  const gid = (await db.direction.get(directionId))!.gid!
+  const r = await pushProject(projectId)
+  assert.ok(r.pushed >= 1, `至少要推方向，实际 ${r.pushed}`)
+  const row = server.rows.get(`direction\u0000${gid}`)
+  assert.ok(row, '方向行必须上云')
+  const payload = row!.payload as Record<string, unknown>
+  assert.deepEqual(payload.__at, { pov: 250, tone: 180 })
+  assert.equal(payload.fieldAt, undefined, 'fieldAt 是本地结构，不许原样推上去')
+  assert.equal(payload.id, undefined, '本地 id 不许出门')
+})
+
+test('方向字段级：本地整行更新，也接收云端更晚的另一个字段', async () => {
+  writeSettings({ baseUrl: 'http://sync.test', token: 'tok-1' })
+  const projectId = (await db.projects.add(makeProject({ title: '字段级拉取书' }))) as number
+  const directionId = (await db.direction.add({
+    projectId,
+    pov: '第三人称限知',
+    structure: '单线推进',
+    tone: '悬疑压迫',
+    style: '白描快节奏',
+    mainPleasure: '身份反转',
+    mainHook: '悬念',
+    likeWhat: '',
+    different: '',
+    oneLine: '',
+    discipline: [],
+    note: '',
+    updatedAt: 300,
+    fieldAt: { pov: 250, tone: 100 },
+  } as never)) as number
+  const local = (await db.direction.get(directionId))!
+  await db.outbox.clear()
+
+  server.rev += 1
+  server.rows.set(`direction\u0000${local.gid}`, {
+    tbl: 'direction',
+    gid: local.gid!,
+    projectGid: (await db.projects.get(projectId))!.gid,
+    payload: {
+      pov: '第一人称',
+      tone: '轻松日常',
+      __updatedAt: 200,
+      __at: { pov: 100, tone: 180 },
+    },
+    rev: server.rev,
+    deleted_at: null,
+  })
+
+  const r = await pullProject(projectId)
+  assert.ok(r.applied >= 1, '应至少应用 1 行')
+  const after = (await db.direction.get(directionId))!
+  assert.equal(after.pov, '第三人称限知', '本机 250 改的视角不能被云端 100 顶掉')
+  assert.equal(after.tone, '轻松日常', '云端 180 改的基调要落下来')
+  assert.equal(after.fieldAt?.pov, 250)
+  assert.equal(after.fieldAt?.tone, 180)
+  assert.equal(await db.outbox.count(), 0, '拉下来的字段合并不能自己喂回队列')
+})

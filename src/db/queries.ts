@@ -1,4 +1,6 @@
-import { db } from './db'
+import { db, chapterMetaDirtyToken, clearChapterMetaDirty } from './db'
+import type { ChapterMeta, ChapterMetaRow } from './types'
+import { chapterSignals } from '../lib/textSignals'
 
 /**
  * 数据访问的第一层：页面不再各自拼 db.x.where(...)。
@@ -11,6 +13,84 @@ export const projectById = (projectId: number) => db.projects.get(projectId)
 
 /** 一本书的全部章节：顺序交给页面自己按 index 排 */
 export const chaptersOf = (projectId: number) => db.chapters.where('projectId').equals(projectId).toArray()
+
+const metaOfRow = (r: ChapterMetaRow): ChapterMeta => ({
+  index: r.index,
+  pleasureType: r.pleasureType,
+  hookType: r.hookType,
+  signals: r.signals,
+})
+
+const metaRowsOf = (chapters: ChapterMetaRow[]): ChapterMeta[] =>
+  chapters.sort((a, b) => a.index - b.index).map(metaOfRow)
+
+const scanChapterMeta = async (projectId: number): Promise<ChapterMetaRow[]> => {
+  const rows: ChapterMetaRow[] = []
+  await db.chapters
+    .where('projectId')
+    .equals(projectId)
+    .each((c) => {
+      rows.push({
+        projectId,
+        chapterId: c.id ?? 0,
+        index: c.index,
+        pleasureType: c.pleasureType,
+        hookType: c.hookType,
+        signals: chapterSignals(c.content ?? ''),
+        updatedAt: c.updatedAt ?? Date.now(),
+      })
+    })
+  return rows.sort((a, b) => a.index - b.index)
+}
+
+/**
+ * 整本重建投影：只有章改动后的第一次查询才会走到这里。
+ * 读 chapters 一次、把正文取样成 6 个数字、写回 chapterMeta，之后方向统计只读投影。
+ */
+export async function rebuildChapterMeta(projectId: number): Promise<ChapterMeta[]> {
+  const token = chapterMetaDirtyToken(projectId)
+  const rows = await scanChapterMeta(projectId)
+  await db.transaction('rw', db.chapterMeta, async () => {
+    await db.chapterMeta.where('projectId').equals(projectId).delete()
+    if (rows.length) await db.chapterMeta.bulkPut(rows)
+  })
+  clearChapterMetaDirty(projectId, token)
+  return rows.map(metaOfRow)
+}
+
+/* liveQuery 里不能开写事务：缓存脏时先用正文现算一次返回，
+   再把重建推到定时器里（此时读事务已结束）。同一本书同一时间只排一次。 */
+const pendingRebuild = new Set<number>()
+
+const scheduleRebuild = (projectId: number): void => {
+  if (pendingRebuild.has(projectId)) return
+  pendingRebuild.add(projectId)
+  setTimeout(() => {
+    pendingRebuild.delete(projectId)
+    void rebuildChapterMeta(projectId).catch(() => {
+      /* 写失败不影响这次读数；下次查询会再算一遍 */
+    })
+  }, 0)
+}
+
+/**
+ * 一本书的「章节元数据」：index / 爽点 / 钩子 + 正文取样数。
+ *
+ * 先读 chapterMeta 投影；章一改就由 db 的 chapters hook 标脏。
+ * 稳定态只读 500 × 6 个数字，不再反复搬 150 万字符；
+ * 脏的时候只在内存里现算一次，重建放到事务外，避免 liveQuery 写库报错。
+ */
+export const chapterMetaOf = async (projectId: number): Promise<ChapterMeta[]> => {
+  const token = chapterMetaDirtyToken(projectId)
+  if (token === null) {
+    const cached = (await db.chapterMeta.where('projectId').equals(projectId).toArray()) as ChapterMetaRow[]
+    if (cached.length) return metaRowsOf(cached)
+  }
+  const fresh = await scanChapterMeta(projectId)
+  if (fresh.length) scheduleRebuild(projectId)
+  else clearChapterMetaDirty(projectId, token)
+  return fresh.map(metaOfRow)
+}
 
 /**
  * 项目列表：最近写作的在前；软删（进回收站）的统一不在这里露面。
