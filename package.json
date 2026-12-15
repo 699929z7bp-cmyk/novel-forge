@@ -2,7 +2,7 @@
   "name": "novel-forge",
   "private": true,
   "license": "UNLICENSED",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "type": "module",
   "scripts": {
     "dev": "vite",
