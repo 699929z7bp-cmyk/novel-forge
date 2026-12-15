@@ -134,14 +134,14 @@ export function DsImportPanel({ projectId, existingTitles, onImported }: Props) 
     onImported(payload.length)
     setEntries([])
     setPicked(new Set())
-    setMsg(`已导入 ${payload.length} 本。热度榜无首订，首订列留空，全职判断仍需自查。`)
+    setMsg(`已导入 ${payload.length} 本。热度榜只反映当下人气，首订、均订需自己另查。`)
     toast(`从榜单导入 ${payload.length} 本`, 'ok')
   }
 
   return (
-    <div className="mb-3 space-y-3 rounded-lg border border-line bg-surface/60 p-3">
-      <div className="text-xs leading-relaxed text-ink-soft">
-        从 DaoSearch 拉公开热度榜（月票 / 读者数等）。<span className="text-amber-700">首订、均订平台不公开，这里拉不到，导入后首订列为 0。</span>
+    <div className="space-y-3">
+      <div className="rounded-md border border-amber-200/70 bg-amber-50/60 px-3 py-2 text-xs leading-relaxed text-amber-900">
+        只取月票 / 读者数 / 收藏等公开热度；首订、均订平台不公开，这里拉不到。
       </div>
 
       {!key ? (
@@ -202,9 +202,11 @@ export function DsImportPanel({ projectId, existingTitles, onImported }: Props) 
                 <thead className="sticky top-0 bg-paper/90">
                   <tr>
                     <th className="w-8 px-2 py-1.5"></th>
+                    <th className="w-10 px-2 py-1.5 text-right font-medium text-ink-soft">#</th>
                     <th className="px-2 py-1.5 text-left font-medium text-ink-soft">书名</th>
                     <th className="px-2 py-1.5 text-left font-medium text-ink-soft">作者</th>
                     <th className="w-16 px-2 py-1.5 text-right font-medium text-ink-soft">万字</th>
+                    <th className="w-14 px-2 py-1.5 text-left font-medium text-ink-soft">状态</th>
                     <th className="w-24 px-2 py-1.5 text-left font-medium text-ink-soft">热度</th>
                   </tr>
                 </thead>
@@ -212,7 +214,7 @@ export function DsImportPanel({ projectId, existingTitles, onImported }: Props) 
                   {entries.map((b) => {
                     const dup = existingTitles.has(b.title.replace(/\s+/g, '').toLowerCase())
                     return (
-                      <tr key={b.sourceBookId || b.title} className="border-t border-line/60">
+                      <tr key={b.sourceBookId || b.title} className={`border-t border-line/60${dup ? " opacity-50" : ""}`}>
                         <td className="px-2 py-1.5">
                           <Checkbox
                             size="sm"
@@ -221,12 +223,18 @@ export function DsImportPanel({ projectId, existingTitles, onImported }: Props) 
                             onChange={() => toggle(b.sourceBookId)}
                           />
                         </td>
+                        <td className="px-2 py-1.5 text-right tabular-nums text-ink-soft/85">
+                          {b.position ? (
+                            <span className={b.position <= 3 ? "font-semibold text-accent" : ""}>#{b.position}</span>
+                          ) : "—"}
+                        </td>
                         <td className="px-2 py-1.5">
                           {b.title}
                           {dup && <span className="ml-1 text-ink-soft/70">（已在库）</span>}
                         </td>
                         <td className="px-2 py-1.5 text-ink-soft">{b.author}</td>
                         <td className="px-2 py-1.5 text-right tabular-nums">{b.words || '—'}</td>
+                        <td className="px-2 py-1.5 text-ink-soft">{b.status === 'completed' ? '完结' : '连载'}</td>
                         <td className="px-2 py-1.5 text-ink-soft">{b.hot || '—'}</td>
                       </tr>
                     )
@@ -241,7 +249,7 @@ export function DsImportPanel({ projectId, existingTitles, onImported }: Props) 
               <Btn variant="primary" onClick={importRows} disabled={!rows.length || busy}>
                 导入选中（{rows.length}）
               </Btn>
-              <span className="text-xs text-ink-soft/85">已在库里的自动跳过；首订列为 0，不参与全职判断。</span>
+              <span className="text-xs text-ink-soft/85">已在库里的自动跳过，不会重复导入。</span>
             </div>
           )}
         </>

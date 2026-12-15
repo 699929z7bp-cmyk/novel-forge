@@ -53,12 +53,49 @@ export function Dialog({
   useEffect(() => {
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    // 焦点进面板，但别抢面板里已经有主的输入框（命令面板的搜索框）
-    const cur = document.activeElement
-    if (!cur || cur === document.body) panel.current?.focus({ preventScroll: true })
+    // 打开时焦点必须进面板：否则读屏还在念背后的页面，Tab 也会先跳到弹层外的控件
+    const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const el = panel.current
+    const auto = el?.querySelector<HTMLElement>('[autofocus]')
+    ;(auto ?? el)?.focus({ preventScroll: true })
     return () => {
       document.body.style.overflow = prev
+      // 关掉后把焦点还给打开它的按钮，键盘用户不至于迷路
+      if (prevFocus?.isConnected) prevFocus.focus({ preventScroll: true })
     }
+  }, [])
+
+  // Tab 只在面板内循环；弹层外面还有一整页控件，不该被键盘走进去
+  useEffect(() => {
+    const el = panel.current
+    if (!el) return
+    const focusables = () =>
+      Array.from(
+        el.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((x) => x.offsetParent !== null)
+    const onTab = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return
+      const list = focusables()
+      if (!list.length) {
+        e.preventDefault()
+        el.focus()
+        return
+      }
+      const first = list[0]
+      const last = list[list.length - 1]
+      const cur = document.activeElement
+      if (e.shiftKey && (cur === first || !el.contains(cur))) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && (cur === last || !el.contains(cur))) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+    window.addEventListener('keydown', onTab)
+    return () => window.removeEventListener('keydown', onTab)
   }, [])
 
   useEffect(() => {

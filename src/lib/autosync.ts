@@ -147,7 +147,7 @@ async function runOnce(pullAll: boolean): Promise<void> {
         if (pullAll) await pullProject(id)
       } catch (e) {
         // 这本书在云端属于别人：记下来别再撞，别让它一条 403 拖垮整轮同步
-        if (e instanceof CloudError && e.status === 403 && p.gid) {
+        if (e instanceof CloudError && p.gid && (e.status === 403 || /owner/i.test(e.message))) {
           denied.add(p.gid)
           continue
         }
@@ -163,6 +163,9 @@ async function runOnce(pullAll: boolean): Promise<void> {
       set({ phase: 'off', error: '登录已过期，重新登录一次', ...clear })
     } else if (e instanceof CloudError && e.status === 0) {
       set({ phase: 'offline', error: e.message, ...clear })
+    } else if (e instanceof CloudError && (e.status === 403 || /owner/i.test(e.message))) {
+      // 这本书在云端属于别人：静默跳过，不在常驻状态条甩英文
+      set({ phase: 'idle', error: undefined, ...clear })
     } else {
       set({ phase: 'idle', error: e instanceof Error ? e.message : '同步失败', ...clear })
     }

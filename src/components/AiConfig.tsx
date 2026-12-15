@@ -12,7 +12,7 @@ const PRESETS = [
 
 /**
  * AI 接口配置：开关、厂商预设、Base URL、模型、Key、温度、测试连接。
- * 只负责「配」，不管「用」—— 真正出候选的地方在验证 / 方向 / 正文三页。
+ * 只负责「配」，不管「用」—— 真正出候选的地方在方向 / 正文两页。
  */
 export function AiConfig() {
   const ai = useApp((s) => s.ai)
@@ -42,7 +42,7 @@ export function AiConfig() {
           <Switch checked={ai.enabled} onChange={(next) => setAi({ enabled: next })} label="开启 AI 辅助" />
           <span className="text-small font-medium">开启 AI 辅助</span>
         </div>
-        <span className="mt-1 block text-xs text-ink-soft/85">关掉后所有「AI 出候选」按钮变灰</span>
+        <span className="mt-1 block text-xs text-ink-soft/85">关掉后，各页的 AI 候选区会提示先回来配置</span>
       </div>
 
       <div className="flex flex-wrap gap-1.5">

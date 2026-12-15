@@ -42,7 +42,7 @@ export interface Project {
   startDate: string
   /** 本项目开篇桥段（用于同质化比对） */
   opening?: string
-  /** 验证结论：做 / 不做 / 换角度 */
+  /** 历史决定：做 / 不做 / 换角度；只作记录，不参与分组与一致性检查 */
   verdict?: '' | 'doing' | 'not' | 'pivot'
   verdictNote?: string
   /** 3 个差异化备选方案 */
@@ -196,6 +196,35 @@ export interface ChapterRow extends BaseRow {
   writtenAt?: number
   /** 故事内第几天，用于时间线校验；null / 未填 = 未标时间 */
   storyDay?: number | null
+}
+
+/**
+ * 方向页做比例统计时真正需要的字段。
+ *
+ * 正文不端过来：500 章 × 3000 字就是 150 万字符，只为算占比不值得。
+ * 只带一份「取样后的数」（字数 / 句长 / 的我他计数），约 6 个数字 / 章；
+ * 视角与文风漂移规则靠这些数判断，不需要原文。
+ */
+export interface ChapterMeta {
+  index: number
+  pleasureType: string
+  hookType: string
+  signals?: {
+    words: number
+    sentences: number
+    avgSentence: number
+    dePer100: number
+    first: number
+    third: number
+  }
+}
+
+/** 本机投影表的一行：从 chapters 取样后落盘，读方向统计时不再碰正文。 */
+export interface ChapterMetaRow extends ChapterMeta {
+  id?: number
+  projectId: number
+  chapterId: number
+  updatedAt: number
 }
 
 export interface ForeshadowRow extends BaseRow {
@@ -373,6 +402,17 @@ export interface AnnotationRow extends BaseRow {
   anchor: string
   /** 批注内容 */
   body: string
+  /** 写批注的人（昵称），旧数据没有就显示「本机」 */
+  author?: string
+  /** 写批注时的身份，用来区分作者自留 vs 编辑意见 */
+  role?: MemberRole
+  /** 评审状态：默认未处理；点「标记已处理」才 resolved */
+  status?: 'open' | 'resolved'
+  /** 作者回给评审人的一句话 */
+  reply?: string
+  replyBy?: string
+  replyAt?: number
+  resolvedAt?: number
 }
 
 /* ---------------- 回收站 ---------------- */
@@ -408,6 +448,18 @@ export interface RelationRow extends BaseRow {
 
 /* ---------------- M6 创作方向 ---------------- */
 
+/** 方向改动的一条记录：谁、什么时候、改了哪几项、改前改后 */
+export interface DirectionHistoryEntry {
+  at: number
+  /** 操作者：同步账号名，未登录记「本机」 */
+  by: string
+  /** 改动字段的中文名，如 [「视角」「基调」] */
+  changed: string[]
+  /** 只存改动字段的值，不复制整行 */
+  before: Record<string, unknown>
+  after: Record<string, unknown>
+}
+
 /** 创作方向，一个项目一条：把「怎么写」定死，后面的设定/大纲/正文都受它约束 */
 export interface DirectionProfile {
   projectId: ID
@@ -433,6 +485,19 @@ export interface DirectionProfile {
   discipline: string[]
   note: string
   updatedAt: number
+  /** 锁定时间：有值 = 六维与纪律只读，解锁要二次确认 */
+  lockedAt?: number
+  lockedBy?: string
+  /** 版本号：每发生一次实际改动 +1 */
+  version?: number
+  /** 最近 20 条改动 */
+  history?: DirectionHistoryEntry[]
+  /**
+   * 每个字段最后一次被本机改动的时间（毫秒）。
+   * 上云时翻成 `__at`，让服务端按字段比新旧，而不是拿整行时间戳一刀切。
+   * 老数据没有这张表，合并时退回整行 updatedAt。
+   */
+  fieldAt?: Record<string, number>
 }
 /** 架空年表：一条 = 一个历史节点。order 决定先后，跟章节号无关。 */
 export interface TimelineRow {

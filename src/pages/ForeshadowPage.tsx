@@ -527,7 +527,7 @@ function ForeshadowInner() {
       <NextStepBar
         step="✦ 伏笔"
         to="/manuscript"
-        nextLabel="⑦ 正文"
+        nextLabel="⑥ 正文"
         items={[
           { label: '没有逾期的', ok: counts.late === 0 },
           { label: '每条都定了回收章', ok: counts.all > 0 && missingPlan.length === 0 },

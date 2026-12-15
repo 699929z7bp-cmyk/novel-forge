@@ -110,6 +110,10 @@ export function RelationEditor({
     (r) => !characters.some((c) => c.id === r.fromId) || !characters.some((c) => c.id === r.toId),
   )
 
+  const purgeBroken = async () => {
+    await db.relations.bulkDelete(broken.map((r) => r.id!))
+  }
+
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -134,9 +138,16 @@ export function RelationEditor({
       )}
 
       {broken.length > 0 && (
-        <p className="text-xs text-amber-700">
-          有 {broken.length} 条关系指向已删除的人物，画图时会自动跳过；删掉它们更干净。
-        </p>
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          <span>有 {broken.length} 条关系指向已删除的人物，画图时会自动跳过。</span>
+          <ConfirmButton
+            title="清理失效关系"
+            onConfirm={() => void purgeBroken()}
+            className="ml-auto rounded-md border border-amber-300 bg-surface px-2 py-0.5 text-xs text-amber-800 hover:bg-amber-100"
+          >
+            清理失效关系
+          </ConfirmButton>
+        </div>
       )}
     </div>
   )

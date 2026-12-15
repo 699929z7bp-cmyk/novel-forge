@@ -11,7 +11,8 @@ import { useApp } from '../store/app'
 import { countWords } from '../lib/rules'
 import { runChecks } from '../lib/checks'
 import { capacity, opsStats, retentionStats, todayStr, fmtDate, weekCompare } from '../lib/ops'
-import { directionProgress, directionIssues } from '../lib/direction'
+import { getDirectionStatus } from '../lib/direction'
+import { styleOfContent } from '../lib/textSignals'
 import { getStageStatuses } from '../lib/stageStatus'
 import { relationCoverage } from '../lib/relations'
 import { chapterVolume } from '../lib/volumes'
@@ -79,7 +80,7 @@ function AllBooksPanel({ currentId }: { currentId: number }) {
         project: p,
         words: w,
         lastWrite: lw,
-        group: projectGroup({ hasContent: w > 0, lastWrite: lw, verdict: p.verdict, finished: p.finished }),
+        group: projectGroup({ hasContent: w > 0, lastWrite: lw, finished: p.finished }),
       }
     })
   })
@@ -337,8 +338,9 @@ function OverviewInner() {
     const nextChapter: ChapterRow | undefined =
       withText.length === sorted.length ? undefined : sorted.find((c) => countWords(c.content) === 0)
 
-    const dir = directionProgress(data.direction)
-    const dirIssues = directionIssues(data.direction, project, sorted, characters)
+    const dirStatus = getDirectionStatus(data.direction, project, sorted, characters, styleOfContent(sorted))
+    // 只有红线算「没做完」；黄线和样本提示只提醒，不卡步骤
+    const dirBlocking = dirStatus.blocking
     const cov = relationCoverage(characters, relations)
     const tl = [...data.timeline].sort((a, b) => a.order - b.order || (a.when || '').localeCompare(b.when || ''))
 
@@ -384,8 +386,9 @@ function OverviewInner() {
       chapters: sorted,
       characterCount: characters.length,
       volumeCount: volumes.length,
-      dirDone: dir.done,
-      dirTotal: dir.total,
+      dirDone: dirStatus.completion.done,
+      dirTotal: dirStatus.completion.total,
+      dirBlocking: dirBlocking.length,
       opsDays: data.opsDaily.length,
       retentionCount: data.retention.length,
       foreshadowCount: foreshadows.length,
@@ -408,7 +411,7 @@ function OverviewInner() {
         label: '定方向',
         desc: '视角、爽点、主线先定死',
         to: '/direction',
-        done: dir.total > 0 && dir.done === dir.total && dirIssues.length === 0,
+        done: dirStatus.done,
       },
       { key: 'chapters', label: '排前 10 章', desc: '先有细纲，正文才有地方落', to: '/chapters', done: sorted.length > 0 },
     ]
@@ -448,8 +451,14 @@ function OverviewInner() {
     if (overdue.length) {
       todos.push({ text: `${overdue.length} 条伏笔已经过了回收章`, to: '/foreshadows', tone: 'warn' })
     }
-    if (dirIssues.length) {
-      todos.push({ text: '创作方向还有待补项，先定死视角和爽点', to: '/direction', tone: 'warn' })
+    if (dirBlocking.length) {
+      todos.push({ text: `方向有 ${dirBlocking.length} 处红线，先改再往下写`, to: '/direction', tone: 'warn' })
+    } else if (dirStatus.warnings.length) {
+      todos.push({
+        text: `方向有 ${dirStatus.warnings.length} 处值得对照，不挡进度`,
+        to: '/direction',
+        tone: 'neutral',
+      })
     }
     if (!sorted.length) {
       todos.push({ text: '还没有细纲，先排前 10 章', to: '/chapters', tone: 'neutral' })
@@ -490,8 +499,10 @@ function OverviewInner() {
       nextChapter,
       lastEdited,
       lastWritten,
-      dir,
-      dirIssueCount: dirIssues.length,
+      dir: dirStatus.completion,
+      dirDone: dirStatus.done,
+      dirWarnCount: dirStatus.warnings.length,
+      dirIssueCount: dirBlocking.length,
       cov,
       todos,
       todoMore: Math.max(0, todos.length - 4),
@@ -558,8 +569,8 @@ function OverviewInner() {
   }
   const aiHealthState = aiHealth(ai)
   const aiSuggestionList = aiSuggestions({
-    dirDone: view.dir.done >= view.dir.total,
-    dirIssueCount: view.dirIssueCount,
+    dirDone: view.dirDone,
+    dirIssueCount: view.dirIssueCount + view.dirWarnCount,
     hasText: view.withText.length > 0,
     chapterCount: view.sorted.length,
   })
@@ -762,7 +773,7 @@ function OverviewInner() {
           title="架空年表"
           desc="按发生顺序排的历史节点。每条的重点是最后那栏「波及到现在什么」。"
           actions={
-            <Link to="/setting?tab=年表">
+            <Link to="/timeline">
               <Btn className="px-2.5 py-1 text-xs">打开年表</Btn>
             </Link>
           }
@@ -784,7 +795,7 @@ function OverviewInner() {
                     className="min-w-[176px] max-w-[248px] flex-1 rounded-xl border border-line/80 bg-paper/70 px-3 py-2"
                   >
                     <div className="text-xs tabular-nums text-ink-soft/85">{t.when || `第 ${t.order} 条`}</div>
-                    <div className="mt-0.5 truncate text-[13px] font-medium">{t.name || '未命名'}</div>
+                    <div className="mt-0.5 truncate text-body font-medium">{t.name || '未命名'}</div>
                     <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-soft">
                       {t.effect || t.detail || '还没写波及到现在什么'}
                     </p>
@@ -1224,12 +1235,12 @@ function OverviewInner() {
           <div className="flex items-center gap-5">
             <ProgressRing pct={ringPct} ariaLabel="章节完成进度环：有正文章数占细纲章数的百分比">
               <div className="text-center">
-                <div className="font-serif text-[17px] leading-none text-ink">{Math.round(ringPct)}%</div>
+                <div className="font-serif text-stat leading-none text-ink">{Math.round(ringPct)}%</div>
                 <div className="mt-0.5 text-xs text-ink-soft">章节进度</div>
               </div>
             </ProgressRing>
             <div className="min-w-0 flex-1">
-              <div className="text-[13px] font-medium leading-snug">
+              <div className="text-body font-medium leading-snug">
                 {view.withText.length
                   ? `${view.withText.length} 章已有正文，还差 ${view.sorted.length - view.withText.length} 章`
                   : '正文还没开始'}
@@ -1299,16 +1310,16 @@ function OverviewInner() {
 
           <div className="mt-3 grid grid-cols-3 gap-2 border-t border-line pt-3 text-center">
             <div>
-              <div className="font-serif text-base">{Math.round(view.ops.last7AvgWords).toLocaleString()}</div>
+              <div className="font-serif text-stat">{Math.round(view.ops.last7AvgWords).toLocaleString()}</div>
               <div className="text-xs text-ink-soft">近 7 日日均字</div>
             </div>
             <div>
-              <div className="font-serif text-base">{view.cap ? view.cap.stockDays : '—'}</div>
+              <div className="font-serif text-stat">{view.cap ? view.cap.stockDays : '—'}</div>
               <div className="text-xs text-ink-soft">存稿能撑天数</div>
             </div>
             <div>
               <div
-                className={`font-serif text-base ${view.ops.planGapPct != null && view.ops.planGapPct < 0 ? 'text-amber-700' : ''}`}
+                className={`font-serif text-stat ${view.ops.planGapPct != null && view.ops.planGapPct < 0 ? 'text-amber-700' : ''}`}
               >
                 {view.ops.planGapPct == null ? '—' : `${view.ops.planGapPct > 0 ? '+' : ''}${Math.round(view.ops.planGapPct)}%`}
               </div>
@@ -1368,7 +1379,10 @@ function OverviewInner() {
           )}
           {/* 只留这里独有的佐证；定稿数、偏短章、未出场人物已分别在统计卡、最近动过卡、人物谱系卡展示，不重复 */}
           <div className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3 text-xs text-ink-soft">
-            <div>方向完成度 {view.dir.done}/{view.dir.total}</div>
+            <div>
+              方向完成度 {view.dir.done}/{view.dir.total}
+              {view.dirIssueCount > 0 ? ' · ' + view.dirIssueCount + ' 处红线' : ''}
+            </div>
             <div>人物连线 {view.cov.linked}/{view.cov.total}</div>
             <div>追读记录 {view.retentionCount} 章</div>
           </div>
@@ -1502,7 +1516,7 @@ function OverviewInner() {
           }
         >
           {view.sorted.length === 0 ? (
-            <EmptyHint>还没有章节。⑥ 细纲里先排十章，正文才有地方落。</EmptyHint>
+            <EmptyHint>还没有章节。  细纲里先排十章，正文才有地方落。</EmptyHint>
           ) : (
             <ol className="divide-y divide-line/60">
               {(() => {
@@ -1605,7 +1619,7 @@ function OverviewInner() {
         >
           <div className="rounded-xl bg-paper px-3.5 py-3">
             <div className="text-xs text-ink-soft">下一章</div>
-            <div className="mt-0.5 font-serif text-[17px] leading-snug">
+            <div className="mt-0.5 font-serif text-body font-semibold leading-snug">
               {view.nextChapter
                 ? `第 ${view.nextChapter.index} 章 · ${view.nextChapter.title || '未命名'}`
                 : '细纲里的章都写完了'}
@@ -1654,3 +1668,4 @@ export function OverviewPage() {
     </RequireProject>
   )
 }
+

@@ -34,6 +34,7 @@ import type {
   MemberRow,
   ContractRow,
   WorldDimRow,
+  ChapterMetaRow,
 } from './types'
 
 export class NovelDB extends Dexie {
@@ -70,6 +71,8 @@ export class NovelDB extends Dexie {
   universes!: Table<UniverseRow, number>
   members!: Table<MemberRow, number>
   contracts!: Table<ContractRow, number>
+  /** v17：正文章节投影（本机派生表，不进备份 / 同步），方向统计只读它 */
+  chapterMeta!: Table<ChapterMetaRow, number>
 
   constructor() {
     super('novel-forge')
@@ -441,6 +444,45 @@ export class NovelDB extends Dexie {
       contracts: '++id, projectId',
     })
 
+    /* v17：方向页的章节投影表。
+       正文只在这里被读一次，之后方向统计读 6 个数字；chapterMeta 是本机派生表，
+       不进备份、不进 outbox，书删了跟着删。整份重写——前面的一张都不能少。 */
+    this.version(17).stores({
+      projects: '++id, &gid, title, updatedAt, universeId',
+      worldDims: '++id, &gid, projectId, order',
+      goldenFingers: '++id, &gid, projectId',
+      characters: '++id, &gid, projectId, role',
+      factions: '++id, &gid, projectId, type',
+      powerSystems: 'projectId, &gid',
+      terms: '++id, &gid, projectId, name',
+      volumes: '++id, &gid, projectId, index',
+      chapters: '++id, &gid, projectId, index',
+      foreshadows: '++id, &gid, projectId, planChapter',
+      constraints: '++id, &gid, projectId',
+      numericFacts: '++id, &gid, projectId',
+      dismissed: '++id, &gid, &[projectId+key]',
+      benchmarks: '++id, &gid, projectId, firstOrder',
+      signals: '++id, &gid, projectId, sampleDate',
+      readers: 'projectId, &gid',
+      retention: '++id, &gid, projectId, chapterNo',
+      opsDaily: '++id, &gid, &[projectId+date]',
+      direction: 'projectId, &gid',
+      trash: '++id, &gid, projectId, deletedAt',
+      relations: '++id, &gid, projectId, fromId, toId',
+      timeline: '++id, &gid, projectId, order',
+      snapshots: '++id, &gid, projectId, chapterId, at',
+      materials: '++id, &gid, projectId, order',
+      localBackups: '++id, createdAt, day',
+      publishPlans: '++id, &gid, projectId, chapterNo, date',
+      annotations: '++id, &gid, projectId, chapterNo',
+      outbox: '++id, projectId, &[tbl+gid], at',
+      syncMeta: 'projectId',
+      universes: '++id, name',
+      members: '++id, projectId, role',
+      contracts: '++id, projectId',
+      chapterMeta: '++id, &[projectId+chapterId], projectId, index',
+    })
+
     /* 新建行自动打 gid：24 张表的写入口太多，逐个改调用点既啰嗦又容易漏，
        统一在 Dexie 的 creating 钩子上兜住。已有 gid 的不动。 */
     for (const name of GID_TABLES) {
@@ -449,12 +491,53 @@ export class NovelDB extends Dexie {
         if (!row.gid) row.gid = newGid()
       })
     }
+
+    /* 章节一变就把投影标脏：这里只写 localStorage，不碰 IndexedDB，
+       避免在 chapters 的写事务里再开一个 chapterMeta 事务。
+       读方向统计前若发现脏标记，chapterMetaOf 会整本重建一次。 */
+    this.table('chapters').hook('creating', (_pk, obj) => {
+      markChapterMetaDirty((obj as { projectId?: ID }).projectId)
+    })
+    this.table('chapters').hook('updating', (mods, _pk, obj) => {
+      const pid = (mods as { projectId?: ID }).projectId ?? (obj as { projectId?: ID }).projectId
+      markChapterMetaDirty(pid)
+    })
+    this.table('chapters').hook('deleting', (_pk, obj) => {
+      markChapterMetaDirty((obj as { projectId?: ID }).projectId)
+    })
   }
 }
 
 export const db = new NovelDB()
 
 export const now = () => Date.now()
+
+/* 投影脏标记：localStorage 里只放一个「有改动」的 1，不存版本号。
+   重建开始时记下当前值，重建结束若值没变才清掉；期间又写了章，
+   标记还在，下次查询会再重建一次，不会把新章漏掉。 */
+const CM_DIRTY = 'nf:cm-dirty:'
+export function markChapterMetaDirty(projectId: ID | undefined): void {
+  if (projectId == null) return
+  try {
+    localStorage.setItem(CM_DIRTY + projectId, '1')
+  } catch {
+    /* 隐私模式写不了：缓存可能是旧的，chapterMetaOf 会退化成每次重建 */
+  }
+}
+export function chapterMetaDirtyToken(projectId: ID): string | null {
+  try {
+    return localStorage.getItem(CM_DIRTY + projectId)
+  } catch {
+    return '1'
+  }
+}
+export function clearChapterMetaDirty(projectId: ID, token: string | null): void {
+  try {
+    if (chapterMetaDirtyToken(projectId) === token) localStorage.removeItem(CM_DIRTY + projectId)
+  } catch {
+    /* 清不掉就保留脏标记，最多多重建一次 */
+  }
+}
 
 /**
  * 换账号时把本机这份缓存清干净：书、正文、同步元数据、待推队列一起清。

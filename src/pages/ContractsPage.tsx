@@ -182,17 +182,17 @@ export function ContractsPage() {
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="rounded-xl border border-line bg-surface px-3 py-2.5">
             <div className="text-xs text-ink-soft/85">确定能拿（保底 / 买断）</div>
-            <div className="mt-1 font-serif text-[17px] text-ink">{money(totals.guarantee)}</div>
+            <div className="mt-1 font-serif text-stat text-ink">{money(totals.guarantee)}</div>
           </div>
           <div className="rounded-xl border border-line bg-surface px-3 py-2.5">
             <div className="text-xs text-ink-soft/85">千字价合计</div>
-            <div className="mt-1 font-serif text-[17px] text-ink">
+            <div className="mt-1 font-serif text-stat text-ink">
               {totals.byWords ? `${totals.byWords} 元/千字` : '未填'}
             </div>
           </div>
           <div className="rounded-xl border border-line bg-surface px-3 py-2.5">
             <div className="text-xs text-ink-soft/85">最近一条版权到期</div>
-            <div className="mt-1 font-serif text-[17px] text-ink">
+            <div className="mt-1 font-serif text-stat text-ink">
               {totals.nearest ? totals.nearest.date : '未定期'}
             </div>
           </div>

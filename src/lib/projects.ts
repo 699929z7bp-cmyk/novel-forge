@@ -2,32 +2,10 @@ import type { Table } from 'dexie'
 import { db } from '../db/db'
 import { notePendingDelete, pushPendingDeletes } from './sync'
 import { TRASH_DAYS } from './trash'
+import { PROJECT_INDEX_TABLES, PROJECT_KEYED_TABLES } from './projectTables'
 
 /** 挂在 projectId 上的表（删除项目时要一起清掉） */
-const BY_PROJECT = [
-  'chapters',
-  'worldDims',
-  'goldenFingers',
-  'characters',
-  'factions',
-  'terms',
-  'volumes',
-  'foreshadows',
-  'constraints',
-  'numericFacts',
-  'dismissed',
-  'benchmarks',
-  'signals',
-  'retention',
-  'opsDaily',
-  'trash',
-  'relations',
-  'timeline',
-  'snapshots',
-  'materials',
-  'publishPlans',
-  'annotations',
-] as const
+const BY_PROJECT = PROJECT_INDEX_TABLES
 
 /**
  * 删项目 = 删这本书的一切。
@@ -69,6 +47,8 @@ export async function deleteProject(id: number): Promise<void> {
     }
     // 这两张表的主键就是 projectId
     await db.powerSystems.delete(id)
+    // 投影表是派生数据，单独清，避免跟着导出 / 同步
+    await db.chapterMeta.where('projectId').equals(id).delete()
     await db.readers.delete(id)
     await db.direction.delete(id)
     await db.projects.delete(id)
@@ -84,27 +64,27 @@ export async function deleteProject(id: number): Promise<void> {
 }
 
 /**
- * 单本导出：把一本书的项目行 + 它名下各表数据打包成 JSON 下载。
- * 只导出、不导入；用于单独备份某本书、换机器存档。表清单与删除级联一致，
- * 不会漏 M3/M4 后加的表。
+ * 单本导出：把一本书的项目行 + 它名下全部表打包成 JSON 下载。
+ * 表清单与删除级联共用 projectTables.ts：新增表只改一处，不会再漏。
+ * 包里的 gid 原样保留，同一份包导入第二次不会变成两本书。
  */
 export async function exportProjectJson(id: number): Promise<string> {
   const project = await db.projects.get(id)
   if (!project) throw new Error('找不到这本书')
   const data: Record<string, unknown[]> = {}
-  for (const name of BY_PROJECT) {
+  for (const name of PROJECT_INDEX_TABLES) {
     const table = (db as unknown as Record<string, Table>)[name]
     data[name] = await table.where('projectId').equals(id).toArray()
   }
   // 这三张表主键就是 projectId，不走 projectId 索引
-  for (const name of ['powerSystems', 'readers', 'direction'] as const) {
+  for (const name of PROJECT_KEYED_TABLES) {
     const row = await (db as unknown as Record<string, Table>)[name].get(id)
     data[name] = row ? [row] : []
   }
   const payload = {
     app: 'novel-forge',
     kind: 'project',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     project,
     data,

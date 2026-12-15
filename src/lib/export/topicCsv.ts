@@ -16,7 +16,7 @@ const COLUMNS: Array<[string, (p: Project) => string | number]> = [
   ['简介', (p) => p.pitch ?? ''],
   ['目标字数', (p) => p.targetWords ?? 0],
   ['日更', (p) => p.dailyWords ?? 0],
-  ['验证结论', (p) => p.verdict ?? ''],
+  ['历史决定', (p) => p.verdict ?? ''],
   ['宇宙', (p) => p.universeId ?? ''],
 ]
 

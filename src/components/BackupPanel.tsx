@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Badge, Btn, Section } from './ui'
+import { ConfirmButton } from './ConfirmButton'
 import { db } from '../db/db'
 import type { LocalBackupRow } from '../db/types'
 import {
@@ -38,7 +39,6 @@ export function BackupPanel() {
   const [pending, setPending] = useState<{ name: string; payload: BackupPayload; stats: BackupStats } | null>(null)
   const [mine, setMine] = useState<BackupStats | null>(null)
   const [snaps, setSnaps] = useState<LocalBackupRow[]>([])
-  const [busyId, setBusyId] = useState<number | null>(null)
 
   const refreshSnaps = async () => setSnaps(await listLocalBackups())
 
@@ -57,7 +57,6 @@ export function BackupPanel() {
   }
 
   const runRestore = async (id: number) => {
-    setBusyId(id)
     try {
       // 动库前先留一份手动备份，快照出问题也还有退路
       await exportBackup('novel-forge-before-restore')
@@ -74,7 +73,6 @@ export function BackupPanel() {
     } catch (e) {
       toast(e instanceof Error ? e.message : '恢复失败', 'error')
     } finally {
-      setBusyId(null)
     }
   }
 
@@ -172,12 +170,22 @@ export function BackupPanel() {
                   <Btn variant="ghost" className="px-2 py-1" onClick={() => downloadSnap(row)}>
                     下载
                   </Btn>
-                  <Btn variant="outline" className="px-2 py-1" disabled={busyId === row.id} onClick={() => void runRestore(row.id!)}>
+                  <ConfirmButton
+                    title="会覆盖当前整库，系统会先自动留一份备份"
+                    confirmText="确认恢复"
+                    onConfirm={() => void runRestore(row.id!)}
+                    className="rounded-md border border-line bg-surface px-2 py-1 text-xs text-ink hover:border-ink-soft/40"
+                  >
                     恢复
-                  </Btn>
-                  <Btn variant="ghost" className="px-2 py-1 text-ink-soft/85" onClick={() => void removeSnap(row.id!)}>
+                  </ConfirmButton>
+                  <ConfirmButton
+                    title="删除这份快照"
+                    confirmText="确认删除"
+                    onConfirm={() => void removeSnap(row.id!)}
+                    className="rounded-md px-2 py-1 text-xs text-ink-soft/85 hover:text-red-600"
+                  >
                     删
-                  </Btn>
+                  </ConfirmButton>
                 </li>
               )
             })}

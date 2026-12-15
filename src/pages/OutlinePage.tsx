@@ -8,8 +8,10 @@ import { EntityList } from '../components/EntityList'
 import { RequireProject } from '../components/RequireProject'
 import { Badge, EmptyHint, PageHeader, Section } from '../components/ui'
 import { NextStepBar } from '../components/NextStepBar'
+import { DirectionRuler } from '../components/DirectionRuler'
 import { useApp } from '../store/app'
 import { volumeLint } from '../lib/volumes'
+import { structureAdvice } from '../lib/directionBrief'
 
 const volumeFields: FieldDef[] = [
   { key: 'index', label: '卷号', type: 'number' },
@@ -31,6 +33,7 @@ function OutlineInner() {
   const project = useLiveQuery(() => projectById(projectId), [projectId])
   const volumes = useLiveQuery(() => db.volumes.where('projectId').equals(projectId).toArray(), [projectId])
   const chapters = useLiveQuery(() => chaptersOf(projectId), [projectId])
+  const dir = useLiveQuery(() => db.direction.get(projectId), [projectId])
 
   /* 伏笔已经单独成页了，这里只报一个数、给一个入口 */
   const fs = useLiveQuery(
@@ -56,6 +59,8 @@ function OutlineInner() {
     chapters.filter((c) => c.index >= from && c.index <= to && (c.content ?? '').trim()).length
 
   const suggest = Math.max(2, Math.min(8, Math.round((project.targetWords > 0 ? project.targetWords : 600000) / 200000)))
+  /** 结构不同，卷内节奏不同：群像多线要交汇，单元剧要收束，这里按方向页的选择给建议 */
+  const advice = structureAdvice(dir)
 
   const seedVolumes = async () => {
     const t0 = now()
@@ -80,7 +85,7 @@ function OutlineInner() {
   return (
     <div className="space-y-4">
       <PageHeader
-        step="⑤"
+        step="④"
         title="大纲"
         desc="长篇按分卷写，每卷四件事：卷目标 / 卷内冲突 / 卷末高潮 / 卷末钩子。伏笔有自己的簿子 —— 只写在脑子里的伏笔，60 万字时自己都会忘。"
         actions={
@@ -90,6 +95,28 @@ function OutlineInner() {
           </div>
         }
       />
+
+      <DirectionRuler projectId={projectId} note="分卷要按结构来" />
+
+      {advice && (
+        <section className="rounded-xl border border-line/70 bg-surface/60 px-3.5 py-3">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <span className="text-xs font-medium text-ink">按「{advice.structure}」排卷</span>
+            <span className="text-xs leading-relaxed text-ink-soft/85">{advice.headline}</span>
+          </div>
+          <ul className="mt-1.5 space-y-1 text-xs leading-[1.7] text-ink/85">
+            {advice.points.map((p) => (
+              <li key={p} className="flex gap-1.5">
+                <span className="shrink-0 text-ink-soft/85">·</span>
+                <span className="min-w-0">{p}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1.5 text-xs text-ink-soft/85">
+            现在 {sorted.length} 卷 · 单卷 15–30 万字 · 四件事（目标 / 冲突 / 高潮 / 钩子）缺一件，分卷体检会报
+          </p>
+        </section>
+      )}
 
       <Section
         title="分卷体检"
@@ -210,7 +237,7 @@ function OutlineInner() {
           className="flex items-center justify-between gap-3 rounded-xl border border-line/80 bg-surface px-3.5 py-3 transition-[border-color,background-color] hover:border-brand/45 hover:bg-paper/60"
         >
           <span className="min-w-0">
-            <span className="block text-[13px] font-medium text-ink">
+            <span className="block text-body font-medium text-ink">
               {openFs ? `${openFs} 条还等着回收` : fs?.length ? '全收干净了' : '还没埋过伏笔'}
             </span>
             <span className="mt-0.5 block text-xs leading-relaxed text-ink-soft">
@@ -224,7 +251,7 @@ function OutlineInner() {
       </Section>
 
       <NextStepBar
-        step="⑤ 大纲"
+        step="④ 大纲"
         items={[
           { label: '分卷', ok: sorted.length > 0 },
           { label: '每卷四件事', ok: fourDone },
@@ -232,7 +259,7 @@ function OutlineInner() {
           { label: '章范围不打架', ok: !issues.some((i) => i.level === 'red') },
         ]}
         to="/chapters"
-        nextLabel="⑥ 细纲"
+        nextLabel="⑤ 细纲"
         note="卷和伏笔定完就能拆章。大纲不求细，求方向不漂 —— 逐章落点在细纲里做。"
       />
     </div>
@@ -246,3 +273,4 @@ export function OutlinePage() {
     </RequireProject>
   )
 }
+

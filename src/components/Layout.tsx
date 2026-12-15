@@ -12,8 +12,10 @@ import { toast } from '../lib/toast'
 import { GROUP_EXTRAS, SHORTCUTS, STAGES } from '../lib/stages'
 import { getStageStatuses } from '../lib/stageStatus'
 import { cloudStatus, type CloudStatus, type CloudTone } from '../lib/syncStatus'
-import { directionProgress } from '../lib/direction'
+import { getDirectionStatus } from '../lib/direction'
+import { styleOfContent } from '../lib/textSignals'
 import { useAuth } from '../lib/useAuth'
+import { APP_VERSION } from '../lib/appInfo'
 import { exportBackup } from '../lib/backup'
 import { CommandPalette } from './CommandPalette'
 import { AccountMenu } from './AccountMenu'
@@ -30,7 +32,7 @@ const GROUPS: { label: string; items: string[] }[] = [
   { label: '立项', items: ['/setup', '/direction'] },
   { label: '成书', items: ['/setting', '/characters', '/outline', '/foreshadows', '/timeline', '/materials', '/chapters'] },
   { label: '成稿', items: ['/manuscript', '/ops', '/revision', '/ai'] },
-  // 市场验证是可选调研，不占立项主流程，沉到末尾「可选」；平时从方向页轻决策卡或 Ctrl+K 进入
+  // 对标榜单是可选调研，不占立项主流程，沉到末尾「可选」；平时从方向页或 Ctrl+K 进入
   { label: '可选', items: ['/verify'] },
 ]
 
@@ -93,7 +95,7 @@ function SidebarContent({
 }) {
   /** 选中态不在这里写：NavLink 会带 aria-current="page"，由 .nav-link 在 CSS 里画左侧竖条与底色 */
   const link =
-    'nav-link flex items-center gap-2.5 rounded-lg py-[7px] pl-3 pr-2.5 text-[13px] text-ink-soft transition-colors duration-150 hover:bg-surface/70 hover:text-ink'
+    'nav-link flex items-center gap-2.5 rounded-lg py-[7px] pl-3 pr-2.5 text-body text-ink-soft transition-colors duration-150 hover:bg-surface/70 hover:text-ink'
   const pct = targetWords > 0 ? Math.min(100, (words / targetWords) * 100) : 0
   const { signed, who } = useAuth()
   const { text: syncText, tone: syncTone } = syncLabel(sync)
@@ -105,7 +107,7 @@ function SidebarContent({
           墨
         </span>
         <span className="min-w-0">
-          <span className="block truncate text-[13px] font-semibold leading-tight tracking-tight">墨稿</span>
+          <span className="block truncate text-body font-semibold leading-tight tracking-tight">墨稿</span>
           <span className="mt-0.5 block truncate text-xs leading-none text-ink-soft/85">创作管理系统</span>
         </span>
       </div>
@@ -116,7 +118,7 @@ function SidebarContent({
           onClick={onNavigate}
           className="mx-2.5 mb-2.5 block rounded-xl border border-line/70 bg-surface/55 px-3 py-2.5 transition-colors duration-150 hover:border-line hover:bg-surface"
         >
-          <div className="truncate text-[13px] font-medium leading-snug text-ink">{projectTitle}</div>
+          <div className="truncate text-body font-medium leading-snug text-ink">{projectTitle}</div>
           {projectMeta && <div className="mt-0.5 truncate text-xs text-ink-soft/85">{projectMeta}</div>}
           <div className="mt-2 h-1 overflow-hidden rounded-full bg-line">
             <div
@@ -174,7 +176,7 @@ function SidebarContent({
       <nav className="flex-1 overflow-y-auto px-2 py-1 thin-scroll">
         {GROUPS.map((g) => (
           <div key={g.label} className="mb-1.5">
-            <div className="flex items-center gap-2 px-3 pb-1 pt-2.5 text-xs tracking-[0.14em] text-ink-soft/85">
+            <div className="flex items-center gap-2 px-3 pb-1 pt-2.5 text-xs font-semibold tracking-[0.14em] text-ink-soft/85">
               <span>{g.label}</span>
               <span className="h-px flex-1 bg-line/70" />
             </div>
@@ -246,7 +248,7 @@ function SidebarContent({
         </div>
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0 truncate text-xs leading-none text-ink-soft/85" title={`构建时间 ${__BUILD_TIME__}`}>
-            v0.1 · {__BUILD_ID__}
+            v{APP_VERSION} · {__BUILD_ID__}
           </div>
           <button
             type="button"
@@ -424,15 +426,17 @@ export function Layout() {
       // 章节只取元数据判断有没有内容；正文一个字都不读：字数走 wordTally 的增量账本
       db.chapters.where('projectId').equals(currentProjectId).toArray(),
     ])
-    const dirP = directionProgress(dir)
+    // 侧栏与方向页同一个函数：填满且有红线，这一步不算完成
+    const dirP = getDirectionStatus(dir, project, chapters, [], styleOfContent(chapters))
     const settingFilled = [dims, tls, fingers, chars, powers?.tiers?.length ?? 0, terms, cons, nums].filter((n) => n > 0).length
     const statuses = getStageStatuses({
       project,
       chapters,
       characterCount: chars,
       volumeCount: vols,
-      dirDone: dirP.done,
-      dirTotal: dirP.total,
+      dirDone: dirP.completion.done,
+      dirTotal: dirP.completion.total,
+      dirBlocking: dirP.blocking.length,
       opsDays: ops,
       retentionCount: retention,
       foreshadowCount: fs,
@@ -570,13 +574,13 @@ export function Layout() {
 
 
   return (
-    <div className="flex h-full">
-      <aside className="tex-panel hidden w-[228px] shrink-0 flex-col bg-paper-deep min-[880px]:flex">
+    <div className="flex h-full print:block print:h-auto">
+      <aside className="tex-panel hidden w-[228px] shrink-0 flex-col bg-paper-deep print:hidden min-[880px]:flex">
         <SidebarContent {...sidebarProps} />
       </aside>
 
       {navOpen && (
-        <div className="fixed inset-0 z-40 min-[880px]:hidden">
+        <div className="fixed inset-0 z-40 print:hidden min-[880px]:hidden">
           <div className="absolute inset-0 bg-ink/30" onClick={() => setNavOpen(false)} />
           <aside className="tex-panel relative h-full w-[248px] bg-paper-deep shadow-[var(--elev-3)]">
             <SidebarContent {...sidebarProps} onNavigate={() => setNavOpen(false)} />
@@ -585,11 +589,11 @@ export function Layout() {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="hdr-paper sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 px-3 sm:px-7">
+        <header className="hdr-paper sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 px-3 print:hidden sm:px-7">
           <div className="flex min-w-0 items-center gap-2">
             <button
               onClick={() => setNavOpen(true)}
-              className="tap inline-flex h-7 items-center justify-center rounded-md px-1.5 text-base leading-none text-ink-soft hover-solid active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 min-[880px]:hidden"
+              className="tap inline-flex h-7 items-center justify-center rounded-md px-1.5 text-[14px] leading-none text-ink-soft hover-solid active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 min-[880px]:hidden"
               aria-label="打开导航"
             >
               ☰
@@ -601,7 +605,7 @@ export function Layout() {
               <span className="hidden text-xs text-ink-soft/85 sm:inline" aria-hidden>
                 /
               </span>
-              <span className="truncate text-[13.5px] font-semibold tracking-tight">{pageLabel}</span>
+              <span className="truncate text-body font-semibold tracking-tight">{pageLabel}</span>
             </div>
             {current && (
               <span className="hidden max-w-[230px] shrink-0 truncate text-xs text-ink-soft/85 min-[1180px]:inline">
@@ -687,7 +691,7 @@ export function Layout() {
             </button>
             <button
               onClick={() => setUpdateReady(false)}
-              className="shrink-0 rounded-md px-1 text-[13px] leading-none text-amber-900/55 transition-colors hover:text-amber-900"
+              className="shrink-0 rounded-md px-1 text-xs leading-none text-amber-900/55 transition-colors hover:text-amber-900"
               aria-label="先不刷新"
               title="先不刷新"
             >
@@ -698,7 +702,7 @@ export function Layout() {
 
         <UpdateBanner />
 
-        <main ref={mainRef} className="thin-scroll min-h-0 flex-1 overflow-y-auto bg-[radial-gradient(circle_at_16%_-12%,var(--paper-glow)_0%,transparent_58%)] px-3 pb-20 pt-4 sm:px-7 sm:pt-6 min-[880px]:pb-6">
+        <main ref={mainRef} className="thin-scroll min-h-0 flex-1 overflow-y-auto bg-[radial-gradient(circle_at_16%_-12%,var(--paper-glow)_0%,transparent_58%)] px-3 pb-20 pt-4 print:h-auto print:overflow-visible print:bg-white print:p-0 sm:px-7 sm:pt-6 min-[880px]:pb-6">
           <div key={location.pathname} className="page-enter mx-auto max-w-[1320px]">
             <Outlet />
           </div>

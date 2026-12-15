@@ -34,23 +34,24 @@ export const STALL_DAYS = 14
 /**
  * 项目分组（纯只读派生，不写库）：
  * - prep 筹备：还没有正文
- * - stalled 搁置：有过正文但久未动笔，或选题已判定不做
+ * - stalled 搁置：有过正文但久未动笔
  * - writing 在写：有正文且近期仍活跃
+ *
+ * 注意：旧的市场结论（verdict）不再参与分组。它只是方向页的一段历史记录，
+ * 不能因为三个月前点过「不做」，就把一本正在写的书永久锁进「搁置」。
  */
 export function projectGroup(input: {
   hasContent: boolean
   lastWrite: number
-  verdict?: string
   finished?: boolean
   now?: number
   stallDays?: number
 }): ProjectGroup {
-  const { hasContent, lastWrite, verdict, finished } = input
+  const { hasContent, lastWrite, finished } = input
   const now = input.now ?? Date.now()
   const stallDays = input.stallDays ?? STALL_DAYS
   // 人工标记完结优先于一切：写完的书不该被 14 天没动笔打成「搁置」和烂尾混
   if (finished) return 'done'
-  if (verdict === 'not') return 'stalled'
   if (!hasContent) return 'prep'
   const days = lastWrite > 0 ? Math.floor((now - lastWrite) / 864e5) : Infinity
   return days >= stallDays ? 'stalled' : 'writing'

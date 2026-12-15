@@ -8,6 +8,7 @@ import type { ChapterRow, ID, TrashRow } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
 import { CharacterPicker } from '../components/CharacterPicker'
 import { ConfirmButton } from '../components/ConfirmButton'
+import { DirectionRuler } from '../components/DirectionRuler'
 import { PageSkeleton, Badge, Btn, EmptyHint, Input, PageHeader, Section, Select, Textarea } from '../components/ui'
 import { NextStepBar } from '../components/NextStepBar'
 import { ScrollFade } from '../components/ScrollFade'
@@ -16,6 +17,7 @@ import { HOOK_TYPES, PLEASURE_TYPES } from '../lib/options'
 import { countWords, computeAlarms, DEFAULT_ALARMS, type AlarmConfig } from '../lib/rules'
 import { TRASH_DAYS, daysLeft, listTrash, purgeTrash, restoreChapter, trashChapter } from '../lib/trash'
 import { groupByVolume, volumeLabel, volumeRange } from '../lib/volumes'
+import { chapterDirectionHint } from '../lib/directionBrief'
 import { reorderChapters } from '../lib/renumber'
 import { toast } from '../lib/toast'
 
@@ -66,6 +68,8 @@ function ChapterPlanInner() {
     [projectId],
   )
   const project = useLiveQuery(() => projectById(projectId), [projectId])
+  /** 细纲的钩子 / 爽点要跟方向页定的主线对得上，这里只在偏了的时候提一句 */
+  const dir = useLiveQuery(() => db.direction.get(projectId), [projectId])
   // 有效阈值 = 默认 → 全局 → 本书覆盖；本书没单独调过就跟全局走
   const alarmsCfg = useMemo(
     () => ({ ...DEFAULT_ALARMS, ...globalAlarms, ...(project?.alarms ?? {}) }),
@@ -419,7 +423,7 @@ function ChapterPlanInner() {
   return (
     <div className="space-y-4">
       <PageHeader
-        step="⑥"
+        step="⑤"
         title="细纲"
         desc="一章一行。这一页是全系统价值最高的一页：节奏断了、人物丢了，这里先亮灯。表比屏幕宽，可以横向滑看右边的列。"
         actions={
@@ -435,6 +439,8 @@ function ChapterPlanInner() {
           </>
         }
       />
+
+      <DirectionRuler projectId={projectId} note="每章的钩子/爽点尽量贴着这条主线" />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
@@ -465,7 +471,7 @@ function ChapterPlanInner() {
         ].map((s) => (
           <div key={s.label} className="rounded-xl border border-line bg-surface px-4 py-3">
             <div className="text-xs text-ink-soft">{s.label}</div>
-            <div className={`mt-0.5 text-lg font-semibold tabular-nums ${s.tone}`}>{s.value}</div>
+            <div className={`mt-0.5 text-stat font-semibold tabular-nums ${s.tone}`}>{s.value}</div>
             <div className="mt-0.5 text-xs text-ink-soft/85">{s.hint}</div>
           </div>
         ))}
@@ -872,6 +878,15 @@ function ChapterPlanInner() {
                             ))}
                           </Select>
                         </div>
+                        {(() => {
+                          const hint = chapterDirectionHint(dir, row)
+                          if (!hint || !hint.drift) return null
+                          return (
+                            <p className="pl-11 text-xs leading-[1.6] text-amber-800/90">
+                              方向不一致：{hint.text}
+                            </p>
+                          )
+                        })()}
                         <div className="flex items-center gap-2">
                           <span className="w-9 shrink-0 text-xs text-ink-soft/85">人物</span>
                           <div className="min-w-0 flex-1">
@@ -1065,18 +1080,26 @@ function ChapterPlanInner() {
                             />
                           </td>
                           <td className="px-1">
-                            <Select
-                              className={`${cell} cursor-pointer ${row.hookType ? '' : 'bg-amber-50'}`}
-                              value={row.hookType}
-                              onChange={(e) => save(row.id!, { hookType: e.target.value })}
-                            >
-                              <option value="">无</option>
-                              {HOOK_TYPES.map((h) => (
-                                <option key={h} value={h}>
-                                  {h}
-                                </option>
-                              ))}
-                            </Select>
+                            {(() => {
+                              const h = chapterDirectionHint(dir, row)
+                              return (
+                                <Select
+                                  className={`${cell} cursor-pointer ${row.hookType ? '' : 'bg-amber-50'} ${
+                                    h && h.drift ? 'border-l-2 border-l-amber-500' : ''
+                                  }`}
+                                  title={h && h.drift ? `方向不一致：${h.text}` : undefined}
+                                  value={row.hookType}
+                                  onChange={(e) => save(row.id!, { hookType: e.target.value })}
+                                >
+                                  <option value="">无</option>
+                                  {HOOK_TYPES.map((h2) => (
+                                    <option key={h2} value={h2}>
+                                      {h2}
+                                    </option>
+                                  ))}
+                                </Select>
+                              )
+                            })()}
                           </td>
                           <td className="px-1">
                             <Select
@@ -1153,9 +1176,9 @@ function ChapterPlanInner() {
       )}
 
       <NextStepBar
-        step="⑥ 细纲"
+        step="⑤ 细纲"
         to="/manuscript"
-        nextLabel="⑦ 正文"
+        nextLabel="⑥ 正文"
         items={[
           { label: '每章都有目标', ok: n > 0 && cover.goal === n },
           { label: '钩子过半', ok: n > 0 && cover.hook >= n * 0.6 },
@@ -1175,3 +1198,4 @@ export function ChapterPlanPage() {
     </RequireProject>
   )
 }
+

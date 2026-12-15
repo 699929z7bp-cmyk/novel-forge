@@ -62,7 +62,7 @@ export function CharacterPicker({
       {() => (
         <>
           {characters.length === 0 && (
-            <div className="px-2 py-1.5 text-xs text-ink-soft">先去「设定 → 人物」建人物</div>
+            <div className="px-2 py-1.5 text-xs text-ink-soft">先去「人物谱系」建人物</div>
           )}
           {characters.map((c) => (
             <label

@@ -6,7 +6,7 @@ SetCompressor /SOLID lzma
 !define APP_NAME "墨稿"
 !define APP_EXE "novel-forge.exe"
 !define APP_ID "com.novelforge.app"
-!define APP_VERSION "0.1.6"
+!define APP_VERSION "0.1.13"
 
 Name "${APP_NAME}"
 OutFile "..\dist-installer\${APP_NAME}_${APP_VERSION}_x64-setup.exe"
@@ -14,7 +14,7 @@ InstallDir "$LOCALAPPDATA\Programs\${APP_NAME}"
 InstallDirRegKey HKCU "Software\${APP_NAME}" "InstallDir"
 RequestExecutionLevel user
 
-VIProductVersion "0.1.6.0"
+VIProductVersion "0.1.13.0"
 VIAddVersionKey /LANG=2052 "ProductName" "${APP_NAME}"
 VIAddVersionKey /LANG=2052 "FileDescription" "${APP_NAME} 安装程序"
 VIAddVersionKey /LANG=2052 "FileVersion" "${APP_VERSION}"
@@ -50,6 +50,10 @@ done:
 FunctionEnd
 
 Function .onInit
+  ; 应用内自更新：先关闭可能仍在运行的旧实例，释放 exe 文件占用与单实例端口锁
+  nsExec::Exec 'taskkill /F /IM novel-forge.exe'
+  Pop $0
+  Sleep 2000
   Call CheckWebView2
 FunctionEnd
 
@@ -57,7 +61,12 @@ Section "主程序" SecMain
   SetShellVarContext current
 
   SetOutPath "$INSTDIR"
+  ; 旧实例偶发未退净，运行中的 exe 不能直接覆盖；Windows 允许重命名运行中的 exe，先改名再写新文件
+  IfFileExists "$INSTDIR\${APP_EXE}" 0 skipRename
+    Rename "$INSTDIR\${APP_EXE}" "$INSTDIR\${APP_EXE}.old"
+  skipRename:
   File "..\src-tauri\target\release\novel-forge.exe"
+  Delete "$INSTDIR\${APP_EXE}.old"
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
   CreateDirectory "$SMPROGRAMS\${APP_NAME}"
@@ -77,6 +86,13 @@ Section "主程序" SecMain
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_NAME}" "NoModify" 1
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_NAME}" "NoRepair" 1
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_NAME}" "EstimatedSize" 9380
+
+  ; 静默安装（应用内自更新）完成后自动拉起新版；非静默走 finish page 的 MUI_FINISHPAGE_RUN
+  IfSilent silentLaunch
+    Goto endLaunch
+  silentLaunch:
+    Exec '"$INSTDIR\${APP_EXE}"'
+  endLaunch:
 SectionEnd
 
 Section "Uninstall"

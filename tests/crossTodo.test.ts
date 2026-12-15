@@ -92,3 +92,13 @@ test('完结书即使久未动笔也不进红灯', () => {
   )
   assert.deepEqual(list, [])
 })
+
+test('方向填满但有红线：照样进红灯，文案说红线而不是「还没定完」', () => {
+  const list = crossTodos(
+    [{ ...base, projectId: 1, title: '红书', todayWords: 6000, dirBlocked: 1 }],
+    NOW,
+  )
+  assert.equal(list.length, 1)
+  assert.equal(list[0].kind, 'direction')
+  assert.match(list[0].text, /红线/)
+})

@@ -6,6 +6,7 @@ import { projectsByRecent } from '../db/queries'
 import { buildTopicCsv } from '../lib/export/topicCsv'
 import { downloadFile } from '../lib/export'
 import { parseProjectJson } from '../lib/import/projectJson'
+import { importProjectData } from '../lib/import/projectImport'
 
 import { useApp } from '../store/app'
 import {
@@ -28,13 +29,13 @@ import {
 import { Dialog } from '../components/Dialog'
 import { wordsByProject, projectGroup, GROUP_LABEL, genreDistribution } from '../lib/stats'
 import { deleteProject, exportProjectJson, softDeleteProject, restoreProject } from '../lib/projects'
-import { directionProgress } from '../lib/direction'
+import { getDirectionStatus, manuscriptStyleOf } from '../lib/direction'
 import { projectStage } from '../lib/pipeline'
 import { topicStatus } from '../lib/topic'
 import { capacity, DEFAULT_OPS, todayStr, todayStatus } from '../lib/ops'
 import { crossTodos } from '../lib/crossTodo'
 import { toast } from '../lib/toast'
-import type { ChapterRow, Project } from '../db/types'
+import type { ChapterRow, CharacterRow, Project, VolumeRow } from '../db/types'
 
 /** 每本书左边那条色带：同一本书在列表里换位置也能一眼认出来 */
 const STRIP = ['#0f6b62', '#b4791f', '#3f6b9c', '#8a5a86', '#a8562f']
@@ -69,6 +70,8 @@ interface PStat {
   settingFilled: number
   dirDone: number
   dirTotal: number
+  /** 方向红线数：卡片和「下一步」跟方向页用同一个完成定义 */
+  dirBlocked: number
   opsDays: number
   todayWords: number
   monthWords: number
@@ -85,6 +88,7 @@ const blank = (): PStat => ({
   settingFilled: 0,
   dirDone: 0,
   dirTotal: 10,
+  dirBlocked: 0,
   opsDays: 0,
   todayWords: 0,
   monthWords: 0,
@@ -170,6 +174,7 @@ export function ProjectsPage() {
       return s
     }
     const byProject = new Map<number, ChapterRow[]>()
+    const projMap = new Map((projects ?? []).map((p) => [p.id!, p]))
 
     // 字数统一走 lib/stats，和总览同一个口径
     const words = wordsByProject(chapters ?? [])
@@ -204,10 +209,13 @@ export function ProjectsPage() {
         if ((x.tiers?.length ?? 0) > 0) touch(x.projectId).settingFilled += 1
       }
       for (const d of extras.dirs) {
-        const p = directionProgress(d)
+        // 和方向页同一个函数：分子分母同源，红线也算进去
+        const meta = byProject.get(d.projectId) ?? []
+        const st = getDirectionStatus(d, projMap.get(d.projectId), meta, [], manuscriptStyleOf(meta))
         const s = touch(d.projectId)
-        s.dirDone = p.done
-        s.dirTotal = p.total
+        s.dirDone = st.completion.done
+        s.dirTotal = st.completion.total
+        s.dirBlocked = st.blocking.length
       }
       const today = todayStr()
       const monthKey = today.slice(0, 7)
@@ -219,7 +227,7 @@ export function ProjectsPage() {
       }
     }
     return { map, byProject }
-  }, [chapters, extras])
+  }, [chapters, extras, projects])
 
   const totalWords = useMemo(
     () => (projects ?? []).reduce((n, p) => n + (view.map.get(p.id!)?.words ?? 0), 0),
@@ -247,6 +255,7 @@ export function ProjectsPage() {
         lastWrite: s.lastWrite,
         dirDone: s.dirDone,
         dirTotal: s.dirTotal,
+        dirBlocked: s.dirBlocked,
         overdueForeshadows: s.overdue,
         hasText: s.words > 0,
         finished: p.finished,
@@ -283,7 +292,7 @@ export function ProjectsPage() {
   /** 项目分组：在写 / 筹备 / 搁置，口径走 stats 纯函数 */
   const groupOf = (p: Project) => {
     const s = view.map.get(p.id!) ?? blank()
-    return projectGroup({ hasContent: s.words > 0, lastWrite: s.lastWrite, verdict: p.verdict, finished: p.finished })
+    return projectGroup({ hasContent: s.words > 0, lastWrite: s.lastWrite, finished: p.finished })
   }
 
   /** 已经占用的书名（trim 后比），用来挡重名——同名两本在看板和顶部切换器里分不出来 */
@@ -337,43 +346,84 @@ export function ProjectsPage() {
       return
     }
     const d = parsed.data
+
+    // kind:'project' 的包带全表 + gid：交给专用导入器，同一份包再导一次落在同一本书
+    if (d.format === 'project') {
+      const res = await importProjectData(d)
+      setCurrentProject(res.projectId)
+      const skipNote = d.skipped.length > 0 ? `；${d.skipped.length} 张表本版本暂不导入` : ''
+      toast(
+        res.created
+          ? `已导入《${res.title}》：${res.imported} 行，方向 / 读者 / 力量体系 ${res.keyed} 张${skipNote}`
+          : `已并入《${res.title}》：新增 ${res.imported} 行、跳过 ${res.skipped} 行本地已有的同 gid 数据${skipNote}`,
+        'ok',
+      )
+      navigate('/setup')
+      return
+    }
+
     const t = now()
     const id = (await db.projects.add({
       title: d.title,
       genreGroup: d.genreGroup,
       subGenres: d.subGenres,
-      tags: [],
+      tags: d.tags ?? [],
       pitch: d.pitch ?? '',
+      pitchChecks: d.pitchChecks ?? [],
       topicLine: d.topicLine,
       channel: d.channel ?? '',
       targetWords: d.targetWords ?? 0,
       chapterWords: d.chapterWords ?? 2000,
       dailyWords: d.dailyWords ?? 0,
       stockWords: d.chapters.reduce((n, ch) => n + ch.body.length, 0),
+      verdict: d.verdict ?? '',
+      verdictNote: d.verdictNote ?? '',
+      alternatives: d.alternatives ?? [],
       startDate: new Date().toISOString().slice(0, 10),
       createdAt: t,
       updatedAt: t,
     } as Project)) as number
+
+    // 互操作格式没有 gid / 全表：仍按章节正文导入，人物先落库再换细纲引用
+    const charIdMap = new Map<number, number>()
+    for (const row of d.characters ?? []) {
+      const old = typeof row.id === 'number' ? row.id : null
+      const { id: _id, projectId: _projectId, gid: _gid, ...rest } = row
+      const newId = (await db.characters.add({ ...rest, projectId: id, createdAt: t, updatedAt: t } as unknown as CharacterRow)) as number
+      if (old != null) charIdMap.set(old, newId)
+    }
+
+    for (const row of d.volumes ?? []) {
+      const { id: _id, projectId: _projectId, gid: _gid, ...rest } = row
+      await db.volumes.add({ ...rest, projectId: id, createdAt: t, updatedAt: t } as unknown as VolumeRow)
+    }
+
     for (const ch of d.chapters) {
       await db.chapters.add({
         projectId: id,
         index: ch.index,
         title: ch.title,
-        goal: '',
-        conflict: '',
-        hookType: '',
-        pleasureType: '',
-        characterIds: [],
-        wordTarget: 0,
+        goal: ch.goal ?? '',
+        conflict: ch.conflict ?? '',
+        hookType: ch.hookType ?? '',
+        pleasureType: ch.pleasureType ?? '',
+        characterIds: (ch.characterIds ?? []).map((x) => charIdMap.get(x)).filter((x): x is number => typeof x === 'number'),
+        wordTarget: ch.wordTarget ?? 0,
         content: ch.body,
         status: ch.status,
-        writtenAt: t,
+        writtenAt: ch.writtenAt ?? t,
         createdAt: t,
         updatedAt: t,
       })
     }
+
+    if (d.direction) {
+      await db.direction.put({ ...d.direction, projectId: id, updatedAt: d.direction.updatedAt || t })
+    }
+
     setCurrentProject(id)
-    toast(`已导入《${d.title}》，${d.chapters.length} 章`, 'ok')
+    const skipNote = d.skipped.length > 0 ? `；${d.skipped.length} 张表本版本暂不导入` : ''
+    toast(`已导入《${d.title}》，${d.chapters.length} 章${d.direction ? '，方向已带回' : ''}${skipNote}`, 'ok')
     navigate('/setup')
   }
 
@@ -570,16 +620,16 @@ export function ProjectsPage() {
       {hasProjects && (
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 md:gap-x-6 rounded-xl border border-line bg-surface px-4 py-2.5 md:py-3">
           <div className="text-xs text-ink-soft">
-            <span className="text-base font-semibold text-ink">{projects.length}</span> 本
+            <span className="text-stat font-semibold text-ink">{projects.length}</span> 本
           </div>
           <div className="text-xs text-ink-soft">
-            <span className="text-base font-semibold text-ink tabular-nums">{totalWords.toLocaleString()}</span> 字
+            <span className="text-stat font-semibold text-ink tabular-nums">{totalWords.toLocaleString()}</span> 字
           </div>
           <div className="text-xs text-ink-soft">
-            <span className="text-base font-semibold text-ink tabular-nums">{totalDone}</span> 章定稿
+            <span className="text-stat font-semibold text-ink tabular-nums">{totalDone}</span> 章定稿
           </div>
           <div className="text-xs text-ink-soft">
-            <span className="text-base font-semibold text-ink tabular-nums">{totalMonth.toLocaleString()}</span> 字 · 本月台账
+            <span className="text-stat font-semibold text-ink tabular-nums">{totalMonth.toLocaleString()}</span> 字 · 本月台账
           </div>
         </div>
       )}
@@ -609,7 +659,7 @@ export function ProjectsPage() {
       {hasProjects && (
         <div className="hidden md:block rounded-xl border border-line bg-surface p-4">
           <div className="mb-2 flex items-baseline justify-between gap-2">
-            <span className="text-[13px] font-medium">今日红灯</span>
+            <span className="text-body font-medium">今日红灯</span>
             <span className="text-xs text-ink-soft/85">跨书汇总：搁置、今日差字数、伏笔过回收章</span>
           </div>
           {todos.length === 0 ? (
@@ -642,7 +692,7 @@ export function ProjectsPage() {
       {/* 窄屏：红灯默认折叠成一行，首屏先看到书；桌面走上面的完整块 */}
       {hasProjects && todos.length > 0 && (
         <details className="md:hidden rounded-xl border border-line bg-surface px-4 py-2.5">
-          <summary className="flex cursor-pointer items-center gap-2 text-[13px] font-medium">
+          <summary className="flex cursor-pointer items-center gap-2 text-body font-medium">
             今日红灯 <Badge tone="danger">{todos.length}</Badge>
             <span className="ml-auto text-xs text-ink-soft/85">点开看</span>
           </summary>
@@ -683,7 +733,7 @@ export function ProjectsPage() {
             onClick={() => setShowSchedule((v) => !v)}
             className="flex w-full items-baseline justify-between gap-2 text-left"
           >
-            <span className="text-[13px] font-medium">排期一览</span>
+            <span className="text-body font-medium">排期一览</span>
             <span className="flex items-center gap-2 text-xs text-ink-soft/85">
               按当前日更测算完本日与存稿风险
               <span>{showSchedule ? '收起 ▲' : '展开 ▼'}</span>
@@ -932,6 +982,7 @@ export function ProjectsPage() {
                   volumes: s.volumes,
                   dirDone: s.dirDone,
                   dirTotal: s.dirTotal,
+                  dirBlocking: s.dirBlocked,
                   opsDays: s.opsDays,
                   lastWrite: s.lastWrite,
                 })
@@ -1179,9 +1230,12 @@ export function ProjectsPage() {
 
                         <div className="mt-2 flex flex-wrap items-center gap-1">
                           {p.genreGroup ? <Badge tone="brand">{p.genreGroup}</Badge> : <Badge tone="danger">未选题</Badge>}
-                          {p.verdict === 'doing' && <Badge tone="brand">决定做</Badge>}
-                          {p.verdict === 'pivot' && <Badge tone="warn">换角度</Badge>}
-                          {p.verdict === 'not' && <Badge tone="danger">不做</Badge>}
+                          {p.verdict && (
+                            <Badge tone="muted">
+                              历史决定：
+                              {p.verdict === 'doing' ? '决定做' : p.verdict === 'pivot' ? '换角度' : '不做'}
+                            </Badge>
+                          )}
                           {topic.level === 'partial' && <Badge tone="muted">选题 {topic.passed}/{topic.total}</Badge>}
                           {p.subGenres.map((x) => (
                             <Badge key={x}>{x}</Badge>
@@ -1280,7 +1334,7 @@ export function ProjectsPage() {
             onClick={() => setShowTrash((v) => !v)}
             className="flex w-full items-baseline justify-between gap-2 text-left"
           >
-            <span className="text-[13px] font-medium text-ink-soft">回收站（{trashed!.length}）</span>
+            <span className="text-body font-medium text-ink-soft">回收站（{trashed!.length}）</span>
             <span className="text-xs text-ink-soft/85">{showTrash ? '收起 ▲' : '展开 ▼'}</span>
           </button>
           {showTrash && (

@@ -7,6 +7,7 @@ import { Select } from './ui'
 import { AiCandidates } from './AiCandidates'
 import { WORLD_DIMENSIONS } from '../lib/options'
 import { aiHealth } from '../lib/ai'
+import { directionBrief } from '../lib/directionBrief'
 import { useApp } from '../store/app'
 
 /** AI 未开启时，这块只值一行：想用的人自己点进去，不想用的人不用每次滑过它。 */
@@ -21,10 +22,11 @@ function AiOff({ what }: { what: string }) {
   )
 }
 
-/** ④ 设定 · 世界观：给某个维度出内容候选，采纳后落成一行（或补进同维度的空行）。 */
+/**   设定 · 世界观：给某个维度出内容候选，采纳后落成一行（或补进同维度的空行）。 */
 export function WorldContentAi({ projectId }: { projectId: number }) {
   const project = useLiveQuery(() => projectById(projectId), [projectId])
   const dims = useLiveQuery(() => db.worldDims.where('projectId').equals(projectId).toArray(), [projectId])
+  const dir = useLiveQuery(() => db.direction.get(projectId), [projectId])
   const [dim, setDim] = useState<string>(WORLD_DIMENSIONS[0])
   const ai = useApp((s) => s.ai)
 
@@ -81,6 +83,7 @@ export function WorldContentAi({ projectId }: { projectId: number }) {
                   .map((d) => `${d.dimension}-${d.content ? d.content.slice(0, 24) : '空'}`)
                   .join('；')}`
               : '已有世界观：无',
+            ...directionBrief(dir).aiLines,
           ].join('\n')
         }
         onAdopt={adopt}
@@ -96,10 +99,11 @@ export function WorldContentAi({ projectId }: { projectId: number }) {
   )
 }
 
-/** ④ 设定 · 金手指：给选中的金手指出「代价」候选，采纳写进 cost 一格。 */
+/**   设定 · 金手指：给选中的金手指出「代价」候选，采纳写进 cost 一格。 */
 export function GoldenCostAi({ projectId }: { projectId: number }) {
   const project = useLiveQuery(() => projectById(projectId), [projectId])
   const gfs = useLiveQuery(() => db.goldenFingers.where('projectId').equals(projectId).toArray(), [projectId])
+  const dir = useLiveQuery(() => db.direction.get(projectId), [projectId])
   const [pick, setPick] = useState<number | null>(null)
   const ai = useApp((s) => s.ai)
 
@@ -140,14 +144,16 @@ export function GoldenCostAi({ projectId }: { projectId: number }) {
             `能力：${current.ability || '（未填）'}`,
             `边界：${current.boundary || '（未填）'}`,
             `现有代价：${current.cost || '（空）'}`,
+            ...directionBrief(dir).aiLines,
           ].join('\n')
         }
         onAdopt={async (text) => {
           if (current.id == null) return
           await db.goldenFingers.update(current.id, { cost: text, updatedAt: now() })
         }}
-        note="采纳直接写进「③ 代价」这一格，覆盖原内容。"
+        note="采纳直接写进「  代价」这一格，覆盖原内容。"
       />
     </div>
   )
 }
+

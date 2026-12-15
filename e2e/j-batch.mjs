@@ -10,6 +10,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
+import { enterWorkbench } from './enter.mjs'
 
 const root = path.resolve(import.meta.dirname, '..')
 const PORT = Number(process.env.NF_E2E_PORT ?? 4176)
@@ -95,12 +96,13 @@ try {
     }
   }))
   await page.reload({ waitUntil: 'domcontentloaded' })
+  await enterWorkbench(page)
 
   // ── 1. 方向 60% 门禁 ──────────────────────────────────────────────
   await page.goto(`${BASE}/#/direction`, { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('[aria-disabled="true"]', { timeout: 10000 })
   const lockedText = await page.locator('[aria-disabled="true"]').first().innerText()
-  check('空方案主操作被 60% 门禁锁住', lockedText.includes('60% 门槛'), true)
+  check('空方案主操作被方向门禁锁住', lockedText.includes('不能前进'), true)
   const gateCard = page.locator('div.rounded-2xl').filter({ has: page.locator('[aria-disabled="true"]') })
   const beforeLinks = await gateCard.locator('a[href*="/setting"]').count()
   check('豁免前收口条内无可点前进链接', beforeLinks, 0)

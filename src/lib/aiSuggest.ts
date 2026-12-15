@@ -29,14 +29,6 @@ export interface AiSuggestion {
 export function aiSuggestions(input: AiSuggestInput): AiSuggestion[] {
   const out: AiSuggestion[] = []
 
-  // 选题验证：起步阶段就可出差异化备选，采纳填进空格
-  out.push({
-    kind: 'verify',
-    label: '差异化备选',
-    desc: '在选题验证页出几条区别于同类的备选，采纳填进空格。',
-    route: '/verify',
-  })
-
   // 方向定位：还没定完或有待补项时，给定位 / 视角 / 爽点的说法
   if (!input.dirDone || input.dirIssueCount > 0) {
     out.push({

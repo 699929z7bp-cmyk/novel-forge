@@ -15,6 +15,8 @@ export interface StageInput {
   volumes: number
   dirDone: number
   dirTotal: number
+  /** 红线数：和方向页同一个完成定义，填满但有红线也算没定好 */
+  dirBlocking?: number
   opsDays: number
   /** 最近一次真正写正文的时间戳；识别停更书，把它拉回正文而不是带去运营 */
   lastWrite?: number
@@ -46,18 +48,24 @@ export function projectStage(i: StageInput): Stage {
   if (!hasText) {
     // 口径与选题页体检一致：体检没全过就还在①，不再「写了卖点就算过了」
     if (topicStatus(p).level !== 'ready') return { n: '①', label: '选题', to: '/setup', cta: '去①选题' }
-    if (i.dirDone < i.dirTotal) {
-      return { n: '③', label: '方向', to: '/direction', cta: `方向 ${i.dirDone}/${i.dirTotal} · 去填` }
+    if (i.dirDone < i.dirTotal || (i.dirBlocking ?? 0) > 0) {
+      const red = i.dirBlocking ?? 0
+      return {
+        n: '②',
+        label: '方向',
+        to: '/direction',
+        cta: red > 0 ? `方向 ${i.dirDone}/${i.dirTotal} · 有 ${red} 处红线` : `方向 ${i.dirDone}/${i.dirTotal} · 去填`,
+      }
     }
     if (i.settingFilled < 5) {
-      return { n: '④', label: '设定', to: '/setting', cta: `设定 ${i.settingFilled}/8 · 去补` }
+      return { n: '③', label: '设定', to: '/setting', cta: `设定 ${i.settingFilled}/8 · 去补` }
     }
-    if (i.volumes === 0) return { n: '⑤', label: '大纲', to: '/outline', cta: '去分卷' }
-    if (!i.chapters.length) return { n: '⑥', label: '细纲', to: '/chapters', cta: '去拆章' }
+    if (i.volumes === 0) return { n: '④', label: '大纲', to: '/outline', cta: '去分卷' }
+    if (!i.chapters.length) return { n: '⑤', label: '细纲', to: '/chapters', cta: '去拆章' }
   }
   if (empty) {
     return {
-      n: '⑦',
+      n: '⑥',
       label: '正文',
       to: `/manuscript?index=${empty.index}`,
       cta: `写第 ${empty.index} 章`,
@@ -66,7 +74,8 @@ export function projectStage(i: StageInput): Stage {
   }
   // 有正文但很久没动笔：别带去排发布/修订，先把人拉回正文接着写
   const idleDays = i.lastWrite ? Math.floor((Date.now() - i.lastWrite) / 864e5) : Infinity
-  if (idleDays >= STALE_DAYS) return { n: '⑦', label: '正文', to: '/manuscript', cta: '继续写' }
-  if (i.opsDays === 0) return { n: '⑧', label: '运营', to: '/ops', cta: '去排发布' }
-  return { n: '⑨', label: '修订', to: '/revision', cta: '去修订' }
+  if (idleDays >= STALE_DAYS) return { n: '⑥', label: '正文', to: '/manuscript', cta: '继续写' }
+  if (i.opsDays === 0) return { n: '⑦', label: '运营', to: '/ops', cta: '去排发布' }
+  return { n: '⑧', label: '修订', to: '/revision', cta: '去修订' }
 }
+

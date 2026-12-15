@@ -4,14 +4,17 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import { chaptersOf, projectById } from '../db/queries'
-import type { ChapterRow, SnapshotRow } from '../db/types'
+import type { AnnotationRow, ChapterRow, SnapshotRow } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
 import { PageSkeleton, Badge, Btn, EmptyHint, Textarea } from '../components/ui'
 import { ExportMenu } from '../components/ExportMenu'
 import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
+import { loadRole } from '../lib/permission'
+import { authorLabel, canReview, isOpen } from '../lib/review'
 import { aiHealth, aiRevise, REVISE_LABEL, type ReviseMode } from '../lib/ai'
 import { countWords } from '../lib/rules'
+import { directionBrief, disciplineChecks, type DisciplineResult } from '../lib/directionBrief'
 import { flushAllWrites, registerFlusher } from '../lib/flush'
 import { useWideLayout } from '../lib/useMediaQuery'
 import { clearRescue, readRescue, writeRescue, type Rescue } from '../lib/rescue'
@@ -33,6 +36,15 @@ interface Conflict {
  * 所以每次落盘前都先看库里那行的 updatedAt 还是不是自己上次写的那一版：
  * 变了 = 别人动过，停下来让人选，绝不静默覆盖。
  */
+/** 评审署名：登录名优先；单机没登录时写「本机作者」，不要留空让人猜是谁 */
+function reviewerName(): string {
+  try {
+    return localStorage.getItem('nf:sync-user')?.trim() || '本机作者'
+  } catch {
+    return '本机作者'
+  }
+}
+
 function Editor({
   chapter,
   hasPrev,
@@ -43,6 +55,7 @@ function Editor({
   zen,
   onZen,
   pos,
+  focusAnn,
 }: {
   chapter: ChapterRow
   hasPrev: boolean
@@ -56,6 +69,8 @@ function Editor({
   onZen?: (v: boolean) => void
   /** 这是第几章 / 共几章：底栏给一个位置感 */
   pos?: { at: number; total: number }
+  /** 评审台点进来要看的批注 id：直接打开批注抽屉并高亮 */
+  focusAnn?: number
 }) {
   const [text, setText] = useState(chapter.content)
   const [savedAt, setSavedAt] = useState<number | null>(null)
@@ -70,6 +85,20 @@ function Editor({
   /** 定位提示：跳过来把命中词选上，省掉自己在正文里翻 */
   const [locateTerm, setLocateTerm] = useState('')
 
+  /* ── 写作纪律：方向页记的纪律在这里能一键对照本章，只查机器真能查的三类 ── */
+  const dir = useLiveQuery(() => db.direction.get(chapter.projectId), [chapter.projectId])
+  const [ruleResults, setRuleResults] = useState<DisciplineResult[] | null>(null)
+  const runDiscipline = async () => {
+    const list = (dir?.discipline ?? []).filter((x) => x.trim())
+    if (!list.length) return
+    let prevText = ''
+    if (chapter.index > 1) {
+      const rows = await db.chapters.where('projectId').equals(chapter.projectId).toArray()
+      prevText = rows.find((r) => r.index === chapter.index - 1)?.content ?? ''
+    }
+    setRuleResults(disciplineChecks(text, list, prevText))
+  }
+
   /** 排版三件套：字号、行距、栏宽。一天写几千字，字小行挤是真的会累 */
   const [typeOpen, setTypeOpen] = useState(false)
   /** 窄屏用的底部抽屉：把随查那几块搬下来 */
@@ -80,6 +109,8 @@ function Editor({
   const [annOpen, setAnnOpen] = useState(false)
   const [annBody, setAnnBody] = useState('')
   const [annConfirmId, setAnnConfirmId] = useState<number | null>(null)
+  const [replyFor, setReplyFor] = useState<number | null>(null)
+  const [replyBody, setReplyBody] = useState('')
   const [snaps, setSnaps] = useState<SnapshotRow[]>([])
   const [confirmId, setConfirmId] = useState<number | null>(null)
   /** 正在和哪一版历史做对照；null = 只看列表 */
@@ -145,6 +176,13 @@ function Editor({
         .toArray(),
     [chapter.projectId, chapter.index],
   )
+  /** 从评审台点「去处理」进来：把对应的批注抽屉打开，不用自己再翻。 */
+  useEffect(() => {
+    if (focusAnn && annotations?.some((a) => a.id === focusAnn)) {
+      setAnnOpen(true)
+      setTimeout(() => document.getElementById(`ann-${focusAnn}`)?.scrollIntoView({ block: 'center' }), 50)
+    }
+  }, [focusAnn, annotations])
   /* 这一章上次停在哪个字、滚到哪儿（按章存）。
      长篇写到一半跑去查设定、再切回来，正文应该还在刚才那一屏，而不是回到开头。 */
   const posKey = `nf:pos:${chapter.id}`
@@ -177,6 +215,11 @@ function Editor({
   }
 
   const saveAnnotation = async () => {
+    const role = loadRole()
+    if (!canReview(role)) {
+      toast(`当前身份「${role}」不能写批注；要提意见请切到编辑或作者`, 'error')
+      return
+    }
     if (!sel) {
       toast('先在正文里圈一段，再记批注', 'error')
       return
@@ -193,11 +236,51 @@ function Editor({
       end: sel.end,
       anchor: sel.text,
       body,
+      author: reviewerName(),
+      role,
+      status: 'open',
       createdAt: now(),
       updatedAt: now(),
     })
     setAnnBody('')
     toast('批注已记下')
+  }
+
+  const toggleAnnStatus = async (a: AnnotationRow) => {
+    const role = loadRole()
+    if (!canReview(role)) {
+      toast(`当前身份「${role}」不能处理评审意见`, 'error')
+      return
+    }
+    const resolved = isOpen(a)
+    await db.annotations.update(a.id!, {
+      status: resolved ? 'resolved' : 'open',
+      resolvedAt: resolved ? now() : undefined,
+      updatedAt: now(),
+    })
+    toast(resolved ? '已标记处理' : '已重新打开', 'ok')
+  }
+
+  const saveReply = async (a: AnnotationRow) => {
+    const role = loadRole()
+    if (!canReview(role)) {
+      toast(`当前身份「${role}」不能回复评审意见`, 'error')
+      return
+    }
+    const body = replyBody.trim()
+    if (!body) {
+      toast('回复先写一句', 'error')
+      return
+    }
+    await db.annotations.update(a.id!, {
+      reply: body,
+      replyBy: reviewerName(),
+      replyAt: now(),
+      updatedAt: now(),
+    })
+    setReplyFor(null)
+    setReplyBody('')
+    toast('回复已记下', 'ok')
   }
 
   const jumpToAnn = (ann: { start: number; end: number; anchor: string }) => {
@@ -220,6 +303,11 @@ function Editor({
   }
 
   const deleteAnn = async (id: number) => {
+    const role = loadRole()
+    if (!canReview(role)) {
+      toast(`当前身份「${role}」不能删除批注`, 'error')
+      return
+    }
     await db.annotations.delete(id)
     setAnnConfirmId(null)
   }
@@ -229,7 +317,7 @@ function Editor({
     setRevising(mode)
     setRevErr('')
     try {
-      const cands = await aiRevise(aiCfg, mode, sel.text)
+      const cands = await aiRevise(aiCfg, mode, sel.text, directionBrief(dir).aiLines)
       setRevised({ mode, start: sel.start, before: sel.text, after: cands[0], cands, nth: 0 })
     } catch (e) {
       setRevErr(e instanceof Error ? e.message : '改写失败')
@@ -822,6 +910,51 @@ function Editor({
         </section>
       )}
 
+      {dir && (dir.discipline ?? []).some((x) => x.trim()) && (
+        <section className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45 px-3 py-2.5">
+          <div className="mb-1.5 flex items-baseline justify-between">
+            <span className="text-xs text-ink-soft/85">写作纪律</span>
+            <Link to="/direction" className="text-xs text-brand/80 hover:underline">
+              方向
+            </Link>
+          </div>
+          <ul className="space-y-1.5 text-xs leading-[1.65]">
+            {ruleResults
+              ? ruleResults.map((r) => (
+                  <li key={r.rule} className="flex items-start gap-1.5">
+                    <span
+                      className={`mt-[1px] shrink-0 ${
+                        r.status === 'hit' ? 'text-amber-700' : r.status === 'ok' ? 'text-emerald-600' : 'text-ink-soft/85'
+                      }`}
+                      aria-hidden
+                    >
+                      {r.status === 'hit' ? '!' : r.status === 'ok' ? '✓' : '·'}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="text-ink/85">{r.rule}</span>
+                      <span className="ml-1 text-ink-soft/85">{r.text}</span>
+                      {r.evidence && <span className="block text-[11px] text-ink-soft/85">{r.evidence}</span>}
+                    </span>
+                  </li>
+                ))
+              : (dir.discipline ?? [])
+                  .filter((x) => x.trim())
+                  .map((rule) => (
+                    <li key={rule} className="flex gap-1.5">
+                      <span className="shrink-0 text-ink-soft/85">·</span>
+                      <span className="min-w-0 text-ink/85">{rule}</span>
+                    </li>
+                  ))}
+          </ul>
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Btn className="px-2 py-0.5 text-xs" onClick={runDiscipline}>
+              {ruleResults ? '再查一次' : '检查本章'}
+            </Btn>
+            <span className="text-[11px] text-ink-soft/85">只查说明文长度、连续被动、章末套话；其余自己对照</span>
+          </div>
+        </section>
+      )}
+
       <section className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45 px-3 py-2.5">
         <div className="mb-1.5 flex items-baseline justify-between">
           <span className="flex items-baseline gap-1.5"><span className="text-xs text-ink-soft/85">本章伏笔</span><span className="text-xs tabular-nums text-ink-soft/85">{chapterFores.length}</span></span>
@@ -912,7 +1045,7 @@ function Editor({
               <span className="text-xs text-ink-soft/85">写到的数值</span>
               <span className="text-xs tabular-nums text-ink-soft/85">{hitFacts.length}</span>
             </span>
-            <Link to="/setting?tab=数值登记" className="text-xs text-brand/80 hover:underline">
+            <Link to="/setting?tab=数值表" className="text-xs text-brand/80 hover:underline">
               登记表
             </Link>
           </div>
@@ -941,7 +1074,7 @@ function Editor({
               <span className="text-xs text-ink-soft/85">能力约束</span>
               <span className="text-xs tabular-nums text-ink-soft/85">{liveRules.length}</span>
             </span>
-            <Link to="/setting?tab=能力约束" className="text-xs text-brand/80 hover:underline">
+            <Link to="/setting?tab=约束词典" className="text-xs text-brand/80 hover:underline">
               设置
             </Link>
           </div>
@@ -1264,7 +1397,7 @@ function Editor({
                     </button>
                   </span>
                 </div>
-                <p className="whitespace-pre-wrap text-[12.5px] leading-relaxed text-ink">{revised.after}</p>
+                <p className="whitespace-pre-wrap text-body leading-relaxed text-ink">{revised.after}</p>
                 <p className="text-xs text-ink-soft/85">
                   核对一遍再替换：人物、情节、先后顺序都不该变，只该变写法。
                 </p>
@@ -1366,7 +1499,7 @@ function Editor({
         </div>
 
         <div className="shrink-0 whitespace-nowrap text-xs tabular-nums text-ink-soft/85">
-          <span className="text-[13px] font-medium text-ink">{words.toLocaleString()}</span>
+          <span className="text-body font-medium text-ink">{words.toLocaleString()}</span>
           <span className="mx-0.5 text-ink-soft/85">/</span>
           {chapter.wordTarget ? chapter.wordTarget.toLocaleString() : '未设目标'}
           <span className="ml-0.5">字</span>
@@ -1406,7 +1539,7 @@ function Editor({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-surface px-4 py-2.5">
-              <span className="text-[13px] font-medium">随查</span>
+              <span className="text-body font-medium">随查</span>
               <button
                 onClick={() => setDrawer(false)}
                 className="tap rounded-md px-2 py-1 text-xs text-ink-soft hover:bg-paper-deep hover:text-ink"
@@ -1428,7 +1561,7 @@ function Editor({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-surface px-4 py-2.5">
-              <span className="text-[13px] font-medium">第 {chapter.index} 章 · 历史版本</span>
+              <span className="text-body font-medium">第 {chapter.index} 章 · 历史版本</span>
               <button
                 onClick={() => setHistOpen(false)}
                 className="tap rounded-md px-2 py-1 text-xs text-ink-soft hover:bg-paper-deep hover:text-ink"
@@ -1526,7 +1659,7 @@ function Editor({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-surface px-4 py-2.5">
-              <span className="text-[13px] font-medium">第 {chapter.index} 章 · 批注</span>
+              <span className="text-body font-medium">第 {chapter.index} 章 · 批注</span>
               <button
                 onClick={() => setAnnOpen(false)}
                 className="tap rounded-md px-2 py-1 text-xs text-ink-soft hover:bg-paper-deep hover:text-ink"
@@ -1560,21 +1693,74 @@ function Editor({
               <ul className="divide-y divide-line/60">
                 {annotations.map((a) => {
                   const alive = anchorAlive(latest.current, a)
+                  const open = isOpen(a)
                   return (
-                    <li key={a.id} className="px-4 py-2.5">
-                      <div className="flex items-baseline gap-2 text-xs">
+                    <li
+                      key={a.id}
+                      id={`ann-${a.id}`}
+                      className={`px-4 py-2.5 ${focusAnn === a.id ? 'bg-brand/[0.06] ring-1 ring-inset ring-brand/25' : ''}`}
+                    >
+                      <div className="flex flex-wrap items-baseline gap-2 text-xs">
                         <Badge tone={alive ? 'brand' : 'warn'}>{alive ? '锚点在位' : '已漂移'}</Badge>
-                        <span className="min-w-0 flex-1 truncate text-xs text-ink-soft/85">
-                          「{a.anchor.slice(0, 20)}」
-                        </span>
+                        <Badge tone={open ? 'warn' : 'muted'}>{open ? '待处理' : '已处理'}</Badge>
+                        <span className="min-w-0 flex-1 truncate text-xs text-ink-soft/85">{authorLabel(a)}</span>
                       </div>
+                      <p className="mt-1 truncate text-xs text-ink-soft/85">「{a.anchor.slice(0, 24)}」</p>
                       <p className="mt-1 text-xs leading-relaxed text-ink">{a.body}</p>
-                      <div className="mt-1.5 flex items-center justify-end gap-2">
+                      {a.reply && (
+                        <div className="mt-1.5 rounded-lg border border-line/70 bg-paper/60 px-2.5 py-2 text-xs leading-relaxed text-ink-soft">
+                          <span className="font-medium text-ink">{a.replyBy || '本机'} 回复：</span>
+                          {a.reply}
+                        </div>
+                      )}
+                      {replyFor === a.id && (
+                        <div className="mt-1.5">
+                          <Textarea
+                            rows={2}
+                            value={replyBody}
+                            onChange={(e) => setReplyBody(e.target.value)}
+                            placeholder="回一句：改了什么，或者为什么先不改"
+                          />
+                          <div className="mt-1 flex justify-end gap-2">
+                            <button
+                              onClick={() => {
+                                setReplyFor(null)
+                                setReplyBody('')
+                              }}
+                              className="rounded-md border border-line/70 px-2 py-0.5 text-xs text-ink-soft"
+                            >
+                              取消
+                            </button>
+                            <button
+                              onClick={() => void saveReply(a)}
+                              className="rounded-md bg-brand px-2 py-0.5 text-xs text-paper"
+                            >
+                              记下回复
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                      <div className="mt-1.5 flex flex-wrap items-center justify-end gap-2">
                         <button
                           onClick={() => jumpToAnn(a)}
                           className="rounded-md border border-line/70 px-2 py-0.5 text-xs text-ink-soft hover:border-brand/40 hover:text-brand"
                         >
                           定位
+                        </button>
+                        <button
+                          onClick={() => {
+                            setReplyFor(replyFor === a.id ? null : a.id!)
+                            setReplyBody(a.reply ?? '')
+                          }}
+                          className="rounded-md border border-line/70 px-2 py-0.5 text-xs text-ink-soft hover:border-brand/40 hover:text-brand"
+                        >
+                          {a.reply ? '改回复' : '回复'}
+                        </button>
+                        <button
+                          onClick={() => void toggleAnnStatus(a)}
+                          className="rounded-md border border-line/70 px-2 py-0.5 text-xs text-ink-soft hover:border-brand/40 hover:text-brand"
+                        >
+                          {open ? '标记已处理' : '重新打开'}
                         </button>
                         {annConfirmId === a.id ? (
                           <button
@@ -1787,6 +1973,8 @@ function ManuscriptInner() {
   const [params, setParams] = useSearchParams()
   const targetIndex = params.get('index')
   const hitTerm = params.get('hit')
+  /** 评审台带过来的批注 id：到了这一章就把抽屉打开 */
+  const focusAnn = Number(params.get('ann') || 0) || undefined
   const [activeId, setActiveId] = useState<number | null>(null)
   /** 带上目标章号一起记：换到别的章就不能再拿这个词去定位 */
   const [locate, setLocate] = useState<{ index: number; term: string } | null>(null)
@@ -1854,7 +2042,7 @@ function ManuscriptInner() {
       <EmptyHint>
         还没有章节。
         <Link to="/chapters" className="ml-1 font-medium text-brand underline">
-          先去⑥细纲加一章
+          先去细细纲加一章
         </Link>
       </EmptyHint>
     )
@@ -1982,7 +2170,7 @@ function ManuscriptInner() {
             ))}
           </select>
           {project && <ExportMenu project={project} chapters={sorted} />}
-          {/* 窄屏原来没有新建章的入口：写完最后一章得回⑥细纲加一行再翻回来 */}
+          {/* 窄屏原来没有新建章的入口：写完最后一章得回细细纲加一行再翻回来 */}
           <Btn variant="ghost" className="shrink-0 px-2 text-xs" onClick={() => void createNext()}>
             ＋{nextIndex}
           </Btn>
@@ -1997,6 +2185,7 @@ function ManuscriptInner() {
             onNext={() => goto(next)}
             locate={locate && locate.index === active.index ? locate.term : undefined}
             pos={{ at: activeIdx + 1, total: sorted.length }}
+            focusAnn={focusAnn}
           />
         </div>
       </div>
@@ -2093,6 +2282,7 @@ function ManuscriptInner() {
           zen={zen}
           onZen={setZen}
           pos={{ at: activeIdx + 1, total: sorted.length }}
+            focusAnn={focusAnn}
         />
       </div>
     </div>
@@ -2106,6 +2296,9 @@ export function ManuscriptPage() {
     </RequireProject>
   )
 }
+
+
+
 
 
 

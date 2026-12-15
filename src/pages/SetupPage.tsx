@@ -17,7 +17,7 @@ import { useApp } from '../store/app'
 import { RequireProject } from '../components/RequireProject'
 import { TagInput } from '../components/TagInput'
 import { NextStepBar } from '../components/NextStepBar'
-import { PageSkeleton, Badge, Checkbox, Field, Input, PageHeader, ProgressRing, Section, Select, Textarea } from '../components/ui'
+import { PageSkeleton, Badge, Checkbox, Chip, Field, Input, PageHeader, ProgressRing, Section, Select, Textarea } from '../components/ui'
 
 type CheckState = 'ok' | 'bad' | 'empty'
 
@@ -54,7 +54,7 @@ type SetupConflict = {
 /**
  * 体检项有三种状态，不是两种：
  * 没填（○ 中性）、填了但不合格（✗ 红）、合格（✓ 绿）。
- * 以前空表和填错都标红叉，新书一进来就是五个红叉，像被骂了一顿。
+ * 以前空表和填错都标红叉，新书一进来直是五个红叉，像被骂了一顿。
  */
 function Check({
   state,
@@ -88,7 +88,7 @@ function Check({
   )
 }
 
-/** 字数这类数字没人愿意一个个敲：给几档常见的，点一下就行 */
+/** 字数这类数字没人愿意一个个敲：给几档常见的，点一下直行 */
 function Presets({ list, onPick, suffix }: { list: number[]; onPick: (v: number) => void; suffix?: string }) {
   return (
     <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -142,7 +142,7 @@ function legacyPitchChecks(projectId: number): string[] {
 }
 
 
-/** 数字输入的硬边界：不夹住就会出现「2848 年写完」和 NaN-NaN */
+/** 数字输入的硬边界：不夹住直会出现「2848 年写完」和 NaN-NaN */
 const MAX_TARGET_WORDS = 20_000_000
 const MAX_CHAPTER_WORDS = 10_000
 const MAX_DAILY_WORDS = 50_000
@@ -255,7 +255,7 @@ function SetupInner() {
   /**
    * 另一个窗口 / 另一台设备改了同一本书。
    *
-   * 不能像以前那样「正在打字就整个忽略」：对方改的是另一个字段时，应该悄悄并进来；
+   * 不能像以前那样「正在打字直整个忽略」：对方改的是另一个字段时，应该悄悄并进来；
    * 改的是同一个字段时，停下来让人选，而不是等 350ms 后互相覆盖。
    */
   useEffect(() => {
@@ -284,7 +284,7 @@ function SetupInner() {
     if (ownStamps.current.has(at)) {
       // liveQuery 可能合并多次写，只留最新一条会攒下旧记号；顺手清掉 <= 这一版的
       for (const s of ownStamps.current) if (s <= at) ownStamps.current.delete(s)
-      // 自己的写回来了：没新改动就跟上（normalize 会补默认值），还在打就保持手里的稿
+      // 自己的写回来了：没新改动直跟上（normalize 会补默认值），还在打直保持手里的稿
       if (!dirty.current && !Object.keys(pending.current).length) setDraft(normalizeProject(project))
       return
     }
@@ -426,7 +426,7 @@ function SetupInner() {
     }
   }, [examplesOpen])
 
-  /** 只读身份：一行都不许写。拦在写入口，不靠在每个控件上撒 disabled —— 漏一个就是静默丢稿 */
+  /** 只读身份：一行都不许写。拦在写入口，不靠在每个控件上撒 disabled —— 漏一个直是静默丢稿 */
   const readOnly = isReadOnly(loadRole())
   const patch = (p: Partial<Project>) => {
     if (readOnly) {
@@ -441,7 +441,7 @@ function SetupInner() {
     dirty.current = true
     setSaveState('saving')
     window.clearTimeout(timer.current)
-    // 冲突未解决时只改手里的稿，不再排自动保存；人一选就立刻写
+    // 冲突未解决时只改手里的稿，不再排自动保存；人一选直立刻写
     if (conflictRef.current) {
       setSaveState('idle')
       return
@@ -453,7 +453,7 @@ function SetupInner() {
   /**
    * 撤销：只对「结构性变更」生效（换大类丢子类、插骨架动卖点）。
    * 快照整份表单，撤销时原样 patch 回去 —— 走同一条防抖与保存链路，不另开写入口。
-   * 期限由 toast 决定（6 秒），过期就没得撤，避免撤到几步之前。
+   * 期限由 toast 决定（6 秒），过期直没得撤，避免撤到几步之前。
    */
   const undoRef = useRef<{ snapshot: Project; label: string } | null>(null)
   const restoreRef = useRef<() => void>(() => {})
@@ -514,7 +514,12 @@ function SetupInner() {
   const topic = topicStatus(draft)
   const checks = topic.checks
   const passed = topic.passed
-  /** 三步引导只在「一个字都还没填」时出现；选了大类或写了卖点就自动收起 */
+  /** 分节完成反馈：口径与右侧体检完全一致，都从 checks 取 */
+  const checkOk = (k: string) => checks.find((c) => c.key === k)?.ok ?? false
+  const genreDone = checkOk('genre') && checkOk('sub') && checkOk('tags') && checkOk('channel')
+  const pitchDone = checkOk('pitch')
+  const lengthDone = checkOk('target') && checkOk('length')
+  /** 三步引导只在「一个字都还没填」时出现；选了大类或写了卖点直自动收起 */
   const blank = !draft.genreGroup && !draft.pitch.trim() && draft.tags.length === 0
 
   /** 目标字数：按频道给量级参考，不设门禁 —— 写超长是作者的选择，软件只负责让人知道常见量级 */
@@ -562,7 +567,7 @@ function SetupInner() {
   const writeDays = cap?.workDays ?? 0
   const stockDays = cap?.stockDays ?? 0
   const chaptersTooMany = chapters > 1200
-  /** 右栏提醒不再写死：按当前缺哪几项给下一步，全过了就指向② */
+  /** 右栏提醒不再写死：按当前缺哪几项给下一步，全过了直指向方向 */
   const openChecks = checks.filter((x) => !x.ok)
   const openLabels = openChecks
     .slice(0, 2)
@@ -598,7 +603,7 @@ function SetupInner() {
     }, reduce ? 0 : 260)
   }
 
-  /** 只在「填了但不合格」时红，不把空表单一进来就染红 */
+  /** 只在「填了但不合格」时红，不把空表单一进来直染红 */
   const failed = (key: string) => checks.find((c) => c.key === key && !c.ok && !c.empty)
   const subError = draft.genreGroup && subs.length === 0 ? '至少选 1 个子类' : undefined
   const tagsError =
@@ -618,7 +623,7 @@ function SetupInner() {
       ? '大类只是池子，落到 1–2 个具体子类，才算选题成立。'
       : openChecks.length > 0
         ? `还剩 ${openChecks.length} 项没成立：${openLabels}${openChecks.length > 2 ? ' 等' : ''}。先把最短的那块补上。`
-        : '体检都过了。想做市场调研可打开②验证；不急着调研，就直接去③把方向定下来。'
+        : '体检都过了。想看同类热度榜作参考可打开「市场调研（可选）」；不急，就直接去②把方向定下来。'
 
   // 日更写不满一章，等于永远断在半章上，节奏会散 —— 这是真实约束，不是评分
   const shortChapter =
@@ -636,7 +641,7 @@ function SetupInner() {
             ? '偏长 —— 一句话念不完，砍掉形容词'
             : '长度合适'
 
-  /** Hero 不能空着：没写一句话题材，就先摘卖点第一句顶上 */
+  /** Hero 不能空着：没写一句话题材，直先摘卖点第一句顶上 */
   /** 四要素骨架只该插一次：再点一次会叠成两份「谁：」，反而要手工删 */
   const hasSkeleton = ['谁：', '困境：', '手段：', '回报：'].every((k) => draft.pitch.includes(k))
   const heroLine = draft.topicLine?.trim() ?? ''
@@ -715,7 +720,7 @@ function SetupInner() {
             data-testid="setup-conflict"
             className="fixed left-1/2 top-[4.5rem] z-40 max-h-[70vh] w-[calc(100%-1.5rem)] max-w-[680px] -translate-x-1/2 overflow-auto rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-3 text-xs leading-relaxed text-amber-950 shadow-[var(--elev-3)]"
           >
-          <div className="text-[13px] font-medium">另一个窗口刚改过这本书，自动保存已暂停</div>
+          <div className="text-body font-medium">另一个窗口刚改过这本书，自动保存已暂停</div>
           <div className="mt-1">
             对方改了：<b>{fieldNames(conflict.fields)}</b>。其中「{fieldNames(conflict.overlap)}」你这边也在改，两边保存会互相覆盖。
           </div>
@@ -759,7 +764,7 @@ function SetupInner() {
                 ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
             }
           >
-            <div className="break-words text-[17px] font-semibold leading-snug text-ink">
+            <div className="break-words text-body font-semibold leading-snug text-ink">
               {heroLine ? (
                 heroLine
               ) : (
@@ -770,7 +775,7 @@ function SetupInner() {
                       {pitchFirstLine}
                     </>
                   ) : (
-                    '还没写一句话题材 —— 下面填完，这里就是这本书的门面'
+                    '还没写一句话题材 —— 下面填完，这里直是这本书的门面'
                   )}
                 </span>
               )}
@@ -782,36 +787,34 @@ function SetupInner() {
               ))}
               {draft.channel && <Badge tone="muted">{draft.channel}</Badge>}
               {draft.tags.map((t) => (
-                <span key={t} className="max-w-[12rem] truncate rounded-md bg-paper-deep px-1.5 py-0.5 text-xs text-ink-soft">
-                  #{t}
-                </span>
+                <Chip key={t}>#{t}</Chip>
               ))}
 
             </div>
           </button>
 
           <div className="flex shrink-0 items-center gap-4 sm:gap-6">
-            <div className="flex items-center gap-4 text-center sm:gap-5">
-              <div>
-                <div className="font-serif text-[16px] leading-none text-ink">
+            <div className="flex items-center divide-x divide-line/70 rounded-lg bg-paper/70 px-1 py-2 text-center">
+              <div className="px-3 first:pl-0">
+                <div className="font-serif text-stat leading-none tabular-nums text-ink">
                   {draft.targetWords ? (draft.targetWords / 10000).toFixed(0) : '—'}
                 </div>
-                <div className="mt-1 text-xs text-ink-soft/85">万字</div>
+                <div className="mt-1 text-micro text-ink-soft/85">万字</div>
               </div>
-              <div>
-                <div className="font-serif text-[16px] leading-none text-ink">{chapters ? chapters : '—'}</div>
-                <div className="mt-1 text-xs text-ink-soft/85">章</div>
+              <div className="px-3">
+                <div className="font-serif text-stat leading-none tabular-nums text-ink">{chapters ? chapters : '—'}</div>
+                <div className="mt-1 text-micro text-ink-soft/85">章</div>
               </div>
-              <div>
-                <div className="whitespace-nowrap font-serif text-[16px] leading-none text-ink">
+              <div className="px-3">
+                <div className="whitespace-nowrap font-serif text-stat leading-none tabular-nums text-ink">
                   {stockCovers ? '已够' : finishMonth || '—'}
                 </div>
-                <div className="mt-1 text-xs text-ink-soft/85">写完</div>
+                <div className="mt-1 text-micro text-ink-soft/85">写完</div>
               </div>
             </div>
 
             <ProgressRing pct={(passed / checks.length) * 100} size={62} stroke={6}>
-              <span className="font-serif text-[13px] leading-none text-ink">
+              <span className="font-serif text-body leading-none text-ink">
                 {passed}
                 <span className="text-xs text-ink-soft">/{checks.length}</span>
               </span>
@@ -846,31 +849,27 @@ function SetupInner() {
       {blank && (
         <div className="rounded-xl border border-brand/25 bg-brand/[0.04] px-3 py-2.5">
           <div className="text-xs font-medium text-ink">从这三步开始，不用一次填完</div>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() => focusCheck('genre')}
-              className="min-h-11 rounded-md border border-line bg-surface px-2.5 py-1 text-xs text-ink-soft transition-colors hover:border-brand/40 hover:text-brand sm:min-h-0"
-            >
-              ① 选大类 + 频道
-            </button>
-            <button
-              type="button"
-              onClick={() => focusCheck('pitch')}
-              className="min-h-11 rounded-md border border-line bg-surface px-2.5 py-1 text-xs text-ink-soft transition-colors hover:border-brand/40 hover:text-brand sm:min-h-0"
-            >
-              ② 写一句卖点
-            </button>
-            <button
-              type="button"
-              onClick={() => focusCheck('tags')}
-              className="min-h-11 rounded-md border border-line bg-surface px-2.5 py-1 text-xs text-ink-soft transition-colors hover:border-brand/40 hover:text-brand sm:min-h-0"
-            >
-              ③ 补标签和字数
-            </button>
+          <div className="mt-2 grid gap-2 sm:grid-cols-3">
+            {[
+              { n: '1', label: '选大类 + 频道', go: () => focusCheck('genre') },
+              { n: '2', label: '写一句卖点', go: () => focusCheck('pitch') },
+              { n: '3', label: '补标签和字数', go: () => focusCheck('tags') },
+            ].map((s) => (
+              <button
+                key={s.n}
+                type="button"
+                onClick={s.go}
+                className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-left text-xs text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+              >
+                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-brand/10 text-micro font-semibold text-brand">
+                  {s.n}
+                </span>
+                <span>{s.label}</span>
+              </button>
+            ))}
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-ink-soft/85">
-            顺序点一遍就好：左边填，右边体检会实时告诉你还差哪几项。
+            顺序点一遍直好：左边填，右边体检会实时告诉你还差哪几项。
           </p>
         </div>
       )}
@@ -880,7 +879,7 @@ function SetupInner() {
 
         <div className="space-y-5">
           <div id="sec-genre" className="scroll-mt-24">
-          <Section title="题材（三层组合）" desc="大类定读者池，子类定竞争密度，标签定点击率。">
+          <Section title="题材（三层组合）" desc="大类定读者池，子类定竞争密度，标签定点击率。" actions={genreDone ? <Badge tone="brand">已成形</Badge> : <Badge tone="muted">待补</Badge>}>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field id="field-genre" label="大类（只选 1 个）" required>
                 <Select value={draft.genreGroup} onChange={(e) => changeGenre(e.target.value)}>
@@ -974,6 +973,7 @@ function SetupInner() {
           <Section
             title="核心卖点一句话"
             desc="公式：谁 + 什么困境 + 什么独特手段 + 什么情绪回报。这一句要能反推出 20 个具体冲突。"
+            actions={pitchDone ? <Badge tone="brand">已成形</Badge> : <Badge tone="muted">待补</Badge>}
           >
             <div id="field-pitch" className={`scroll-mt-28 ${pitchError ? 'is-invalid' : ''}`}>
               <Textarea
@@ -1020,7 +1020,7 @@ function SetupInner() {
 
             <details className="mt-3 rounded-lg border border-line bg-paper/50 p-3 group">
               <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-medium">
-                <span>自查：三条验收线（可选，自己勾，软件不评分）</span>
+                <span>自查：三条验收线（可选，自己勾，软件不评分）<span className="ml-1.5 tabular-nums text-ink-soft/70">{pitchOk.length}/{PITCH_LINES.length}</span></span>
                 <span className="text-ink-soft/70 transition-transform group-open:rotate-90">▸</span>
               </summary>
               <div className="mt-1.5 space-y-1">
@@ -1042,7 +1042,7 @@ function SetupInner() {
           </div>
 
           <div id="sec-length" className="scroll-mt-24">
-          <Section title="篇幅与更新（倒推产能）" desc="先把字数与节奏定死，再决定日更能不能撑住。">
+          <Section title="篇幅与更新（倒推产能）" desc="先把字数与节奏定死，再决定日更能不能撑住。" actions={lengthDone ? <Badge tone="brand">已成形</Badge> : <Badge tone="muted">待补</Badge>}>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field id="field-target" label="目标总字数" error={targetError} hint={targetRangeHint}>
                 <Input
@@ -1103,23 +1103,23 @@ function SetupInner() {
               </Field>
             </div>
             <div className="mt-4 grid grid-cols-3 gap-2">
-              <div className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2">
-                <div className="text-xs text-ink-soft/85">存稿覆盖</div>
-                <div className="mt-1 font-serif text-[15px] leading-none text-ink">
+              <div className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2.5">
+                <div className="text-micro text-ink-soft/85">存稿覆盖</div>
+                <div className="mt-1 font-serif text-stat leading-none tabular-nums text-ink">
                   {draft.targetWords > 0 && draft.stockWords > 0
                     ? Math.min(100, Math.round((cap?.progress ?? 0) * 100)) + '%'
                     : '—'}
                 </div>
               </div>
-              <div className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2">
-                <div className="text-xs text-ink-soft/85">纯写天数</div>
-                <div className="mt-1 font-serif text-[15px] leading-none text-ink">
+              <div className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2.5">
+                <div className="text-micro text-ink-soft/85">纯写天数</div>
+                <div className="mt-1 font-serif text-stat leading-none tabular-nums text-ink">
                   {draft.targetWords && draft.dailyWords ? `${writeDays} 天` : '—'}
                 </div>
               </div>
-              <div className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2">
-                <div className="text-xs text-ink-soft/85">存稿能顶</div>
-                <div className="mt-1 font-serif text-[15px] leading-none text-ink">
+              <div className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2.5">
+                <div className="text-micro text-ink-soft/85">存稿能顶</div>
+                <div className="mt-1 font-serif text-stat leading-none tabular-nums text-ink">
                   {draft.dailyWords ? `${stockDays} 天` : '—'}
                 </div>
               </div>
@@ -1151,10 +1151,13 @@ function SetupInner() {
               passed === checks.length ? 'border-brand/40 bg-brand/[0.04]' : 'border-line bg-surface'
             }`}
           >
-            <div className="flex items-baseline justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold">选题体检</span>
-              <span className={`text-xs ${passed === checks.length ? 'text-brand' : 'text-ink-soft/85'}`}>
-                {passed}/{checks.length}
+              <span className="flex items-center gap-1.5">
+                {passed === checks.length && <Badge tone="brand">已通过</Badge>}
+                <span className={`text-xs tabular-nums ${passed === checks.length ? 'text-brand' : 'text-ink-soft/85'}`}>
+                  {passed}/{checks.length}
+                </span>
               </span>
             </div>
             {checks.length > 7 && (
@@ -1162,11 +1165,16 @@ function SetupInner() {
                 通用 7 项 + 本频道 {checks.length - 7} 项硬口径，所以总数是 {checks.length} 项。
               </p>
             )}
-            <div className="mt-2 h-1 overflow-hidden rounded-full bg-line">
-              <div
-                className="h-full min-w-[2px] rounded-full bg-brand transition-[width] duration-500"
-                style={{ width: `${(passed / checks.length) * 100}%` }}
-              />
+            <div className="mt-2 flex items-center gap-2">
+              <div className="h-1 flex-1 overflow-hidden rounded-full bg-line">
+                <div
+                  className="h-full min-w-[2px] rounded-full bg-brand transition-[width] duration-500"
+                  style={{ width: `${(passed / checks.length) * 100}%` }}
+                />
+              </div>
+              <span className="text-micro tabular-nums text-ink-soft/85">
+                {Math.round((passed / checks.length) * 100)}%
+              </span>
             </div>
             <div className="mt-3 space-y-2">
               {checks.map((c) => (
@@ -1185,7 +1193,7 @@ function SetupInner() {
             <div className="mt-3 border-t border-line pt-3">
               <p className="text-xs leading-relaxed text-ink-soft/85">
                 {passed === checks.length
-                  ? `${checks.length} 项都过了。这只是最低门槛，不等于选题好 —— 往②走之前，自己把卖点念一遍。`
+                  ? `${checks.length} 项都过了。这只是最低门槛，不等于选题好 —— 往下走之前，自己把卖点念一遍。`
                   : '这里只检查「有没有想清楚」，不检查「好不好」。○ 是还没填，✗ 才是填了但不成立。'}
               </p>
 
@@ -1291,8 +1299,8 @@ function SetupInner() {
         step="① 选题"
         items={checks.map(({ label, ok }) => ({ label, ok }))}
         to="/direction"
-        nextLabel="③ 方向"
-        note="选题能往下走了。想做市场调研可以随时打开②验证；不急着调研，就先去③把视角、爽点、主线定下来。"
+        nextLabel="② 方向"
+        note="选题能往下走了。想看同类热度榜可随时打开「市场调研（可选）」；不急，直先去②把视角、爽点、主线定下来。"
       />
     </div>
   )
@@ -1305,3 +1313,5 @@ export function SetupPage() {
     </RequireProject>
   )
 }
+
+

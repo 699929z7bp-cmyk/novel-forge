@@ -280,7 +280,7 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
 
       {issues && (
         <Dialog label="导出前体检" onClose={closeReview} panelClassName="w-full max-w-md rounded-2xl border border-line bg-surface p-4 shadow-2xl">
-          <div className="text-[13px] font-medium">导出前体检</div>
+          <div className="text-body font-medium">导出前体检</div>
           <p className="mt-1 text-xs leading-relaxed text-ink-soft/85">
             下面这些不拦导出，但交稿前值得看一眼。
           </p>

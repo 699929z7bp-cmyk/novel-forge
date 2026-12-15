@@ -28,6 +28,8 @@ export interface StageStatusInput {
   volumeCount: number
   dirDone: number
   dirTotal: number
+  /** 红线数：填满也拦住「方向」这一步，和方向页的完成定义保持一致 */
+  dirBlocking?: number
   opsDays: number
   retentionCount: number
   foreshadowCount: number
@@ -69,8 +71,9 @@ export function getStageStatuses(i: StageStatusInput): StageStatus[] {
       n: meta('/direction').n,
       label: meta('/direction').label,
       started: i.dirDone > 0,
-      done: i.dirTotal > 0 && i.dirDone === i.dirTotal,
-      val: `${i.dirDone}/${i.dirTotal}`,
+      // 与 getDirectionStatus 同一个定义：填满且没有红线才算完成
+      done: i.dirTotal > 0 && i.dirDone === i.dirTotal && (i.dirBlocking ?? 0) === 0,
+      val: `${i.dirDone}/${i.dirTotal}${(i.dirBlocking ?? 0) > 0 ? ` · ${i.dirBlocking} 处红线` : ''}`,
     },
     {
       to: '/setting',

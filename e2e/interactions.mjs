@@ -100,6 +100,17 @@ try {
     db.close()
   })
   await A.reload({ waitUntil: 'domcontentloaded' })
+  await A.waitForFunction(
+    () => !!document.querySelector('article') || document.body.innerText.includes('进入工作台'),
+    null,
+    { timeout: 15000 },
+  )
+  if (!(await A.locator('article').count())) {
+    await A.getByRole('button', { name: '进入工作台' }).click()
+    await A.waitForTimeout(500)
+    await A.goto(`${BASE}/#/projects`, { waitUntil: 'domcontentloaded' })
+    await A.waitForTimeout(500)
+  }
   await A.waitForSelector('article')
   await A.locator('article').first().click()
   await A.waitForTimeout(800)

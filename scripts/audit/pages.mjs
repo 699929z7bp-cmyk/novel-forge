@@ -19,6 +19,18 @@ export async function runPages(browser, base, { chapters = 300 } = {}) {
   await sleep(500)
   await seedBook(page, { chapters })
   await page.reload({ waitUntil: 'domcontentloaded' })
+  // 强制登录后可能是项目库，也可能停在「进入工作台」；两种都等，别用瞬时 count 赌
+  await page.waitForFunction(
+    () => !!document.querySelector('article') || document.body.innerText.includes('进入工作台'),
+    null,
+    { timeout: 15000 },
+  )
+  if (!(await page.locator('article').count())) {
+    await page.getByRole('button', { name: '进入工作台' }).click()
+    await sleep(500)
+    await page.goto(`${base}/#/projects`, { waitUntil: 'domcontentloaded' })
+    await sleep(500)
+  }
   await page.waitForSelector('article', { timeout: 20000 })
   await page.locator('article').first().click()
   await sleep(800)

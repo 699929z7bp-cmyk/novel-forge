@@ -229,6 +229,39 @@ export function Card({
       : level === 'secondary'
         ? 'card-secondary tex'
         : 'card-inline'
+  const head = (
+    <header
+      className={cls(
+        'flex flex-wrap items-start justify-between gap-x-4 gap-y-2',
+        level === 'inline' ? 'pb-2' : 'px-5 pb-2.5 pt-4',
+      )}
+    >
+      <div className="min-w-[10rem] flex-1">
+        <h2 className="flex items-center gap-2 text-h2 font-semibold text-ink">
+          {index && (
+            <span className="font-serif text-small tabular-nums text-accent" aria-hidden>
+              {index}
+            </span>
+          )}
+          {title && <span className={cls('h-3 w-[3px] shrink-0 rounded-full', bar)} />}
+          {title}
+        </h2>
+        {desc && <p className="mt-1 max-w-3xl text-small leading-relaxed text-ink-soft">{desc}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>}
+    </header>
+  )
+  const body = (
+    <div
+      className={cls(
+        level === 'inline' ? 'pb-1' : 'px-5 pb-5',
+        level !== 'inline' && (title ? 'pt-1' : 'pt-5'),
+        bodyClassName,
+      )}
+    >
+      {children}
+    </div>
+  )
   return (
     <section
       className={cls(
@@ -238,37 +271,8 @@ export function Card({
         className,
       )}
     >
-      {(title || actions) && (
-        <header
-          className={cls(
-            'flex flex-wrap items-start justify-between gap-x-4 gap-y-2',
-            level === 'inline' ? 'pb-2' : 'px-5 pb-2.5 pt-4',
-          )}
-        >
-          <div className="min-w-[10rem] flex-1">
-            <h2 className="flex items-center gap-2 text-h2 font-semibold text-ink">
-              {index && (
-                <span className="font-serif text-small tabular-nums text-accent" aria-hidden>
-                  {index}
-                </span>
-              )}
-              {title && <span className={cls('h-3 w-[3px] shrink-0 rounded-full', bar)} />}
-              {title}
-            </h2>
-            {desc && <p className="mt-1 max-w-3xl text-small leading-relaxed text-ink-soft">{desc}</p>}
-          </div>
-          {actions && <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>}
-        </header>
-      )}
-      <div
-        className={cls(
-          level === 'inline' ? 'pb-1' : 'px-5 pb-5',
-          level !== 'inline' && (title ? 'pt-1' : 'pt-5'),
-          bodyClassName,
-        )}
-      >
-        {children}
-      </div>
+      {(title || actions) && head}
+      {body}
     </section>
   )
 }
@@ -290,7 +294,13 @@ export function Section({
   level?: 'primary' | 'secondary' | 'inline'
 }) {
   return (
-    <Card title={title} desc={desc} actions={actions} className={className} level={level}>
+    <Card
+      title={title}
+      desc={desc}
+      actions={actions}
+      className={className}
+      level={level}
+    >
       {children}
     </Card>
   )

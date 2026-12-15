@@ -2,10 +2,11 @@
  * AI 辅助（可选，默认关闭）
  *
  * 边界写死在这里，不靠自觉：
- * 1. 只做「出候选」——模型输出永远只进候选区，不写库、不改正文、不写细纲。
+ * 1. 只做「候选 / 草稿」——模型输出不直接写库、不改正文、不写细纲；草稿也要人点套用。
  * 2. 采纳是人点的动作，调用方拿到字符串之后自己决定塞进哪个字段。
  * 3. 正文页只引用 aiRevise（选中段落改写），拿到的仍是候选字符串，替换要人点。
  *    续写/生成正文这类入口一律不做：写正文这件事，软件不参与。
+ * 4. 方向整页草稿由 aiDirection.ts 负责：只给结构化草稿，校验选项后由页面预览、人工套用。
  *
  * 接口按 OpenAI 兼容格式（/chat/completions），baseUrl 可指向任何兼容服务。
  */
@@ -180,12 +181,16 @@ const REVISE_SYSTEM = [
   '全部用简体中文。',
 ].join('\n')
 
-export function reviseMessages(mode: ReviseMode, text: string): AiMessage[] {
+export function reviseMessages(mode: ReviseMode, text: string, styleLines: string[] = []): AiMessage[] {
   const task = REVISE_TASK[mode]
   if (!task) throw new AiError('未知的改写类型')
+  // 只有传了方向才追加：没有方向的书，提示词和以前一模一样
+  const style = styleLines.length
+    ? `\n\n这本书的写作方向（改写要服从它，但情节一个字都不许动）：\n${styleLines.join('\n')}`
+    : ''
   return [
     { role: 'system', content: REVISE_SYSTEM },
-    { role: 'user', content: `${task}\n\n原文（只改这一段，不要续写、不要补情节）：\n${text}` },
+    { role: 'user', content: `${task}${style}\n\n原文（只改这一段，不要续写、不要补情节）：\n${text}` },
   ]
 }
 
@@ -204,8 +209,13 @@ export function splitRevisions(raw: string, max = 2): string[] {
 }
 
 /** 改写一段文字，返回候选。调用方负责让人点「替换」。 */
-export async function aiRevise(cfg: AiConfig, mode: ReviseMode, text: string): Promise<string[]> {
-  const raw = await aiChat(cfg, reviseMessages(mode, text), {
+export async function aiRevise(
+  cfg: AiConfig,
+  mode: ReviseMode,
+  text: string,
+  styleLines: string[] = [],
+): Promise<string[]> {
+  const raw = await aiChat(cfg, reviseMessages(mode, text, styleLines), {
     maxTokens: Math.min(2000, Math.max(400, Math.ceil(text.length * 1.6))),
     timeoutMs: 90000,
   })

@@ -46,7 +46,7 @@ function Stat({ label, value, sub, tone }: { label: string; value: string; sub?:
   return (
     <div className="rounded-xl border border-line bg-surface px-3 py-2.5">
       <div className="text-xs text-ink-soft">{label}</div>
-      <div className={`mt-0.5 text-base font-semibold ${color}`}>{value}</div>
+      <div className={`mt-0.5 text-stat font-semibold ${color}`}>{value}</div>
       {sub && <div className="mt-0.5 text-xs text-ink-soft/85">{sub}</div>}
     </div>
   )
@@ -171,7 +171,7 @@ function OpsInner() {
   if (!cap) {
     return (
       <div className="space-y-4">
-        <PageHeader step="⑧" title="连载运营" desc="这一页靠日更字数推算完本日期。日更没设，先立个日更再来看。" />
+        <PageHeader step="⑦" title="连载运营" desc="这一页靠日更字数推算完本日期。日更没设，先立个日更再来看。" />
         <div className="rounded-xl border border-line/70 bg-surface px-4 py-8 text-center text-[12px] leading-relaxed text-ink-soft">
           这个项目还没设日更字数，算不出完本日期。
           <br />
@@ -298,7 +298,7 @@ function OpsInner() {
   return (
     <div className="space-y-4">
       <PageHeader
-        step="⑧"
+        step="⑦"
         title="连载运营"
         desc="这一页只算两件事：按现在的产能什么时候能完本，以及追读在哪一章掉的。两个数都能算，不能猜——所以录入比分析重要。"
       />
@@ -953,9 +953,9 @@ function OpsInner() {
         </Section>
       )}
       <NextStepBar
-        step="⑧ 运营"
+        step="⑦ 运营"
         to="/revision"
-        nextLabel="⑨ 修订"
+        nextLabel="⑧ 修订"
         items={[
           { label: '日更和休息填过', ok: proj.dailyWords > 0 },
           { label: '存稿够安全线', ok: cap.stockDays >= cfg.bufferDays },
@@ -1030,3 +1030,4 @@ export function OpsPage() {
     </RequireProject>
   )
 }
+

@@ -5,12 +5,14 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { chaptersOf } from '../db/queries'
 import type { Issue, IssueType } from '../lib/checks'
+import type { ChapterRow } from '../db/types'
 import { runChecks, TYPE_DESC, TYPE_LABEL } from '../lib/checks'
 import { RequireProject } from '../components/RequireProject'
 import { PageSkeleton, Badge, Btn, Checkbox, EmptyHint, Input, PageHeader, Section } from '../components/ui'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { NextStepBar } from '../components/NextStepBar'
 import { StyleReport } from '../components/StyleReport'
+import { measureStyle, styleNotes } from '../lib/directionBrief'
 import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
 
@@ -131,6 +133,55 @@ function groupByChapter(issues: Issue[]): [number, Issue[]][] {
   return [...map.entries()].sort((a, b) => a[0] - b[0])
 }
 
+/**
+ * 文风对照：方向页选了「白描快节奏」，正文实际平均 40 字一句，这个选择就只是标签。
+ * 这里只做「选择 vs 实际」的并排，不替用户判好坏；样本不到 500 字不量。
+ */
+function StyleCompare({ choice, line, chapters }: { choice: string; line?: string; chapters: ChapterRow[] }) {
+  const m = useMemo(() => measureStyle(chapters), [chapters])
+  const notes = useMemo(() => styleNotes(choice, m), [choice, m])
+  const pct = (x: number) => `${Math.round(x * 100)}%`
+  return (
+    <Section
+      title="文风对照"
+      desc={`方向页选的是「${choice}」，这里拿它跟实际写出来的句子比。只出注意，不改判定。`}
+    >
+      {m.words < 500 ? (
+        <p className="text-xs leading-relaxed text-ink-soft">
+          已写 {m.words} 字，样本太少（低于 500 字），量句长没有意义。先写够一章再看。
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs tabular-nums text-ink-soft">
+            <span>平均句长 {m.avgSentence} 字</span>
+            <span>长句（≥35 字）{pct(m.longShare)}</span>
+            <span>短句（≤10 字）{pct(m.shortShare)}</span>
+            <span>平均段长 {m.avgPara} 字</span>
+            <span>
+              {m.chapters} 章 · {m.words.toLocaleString()} 字
+            </span>
+          </div>
+          {notes.length === 0 ? (
+            <p className="mt-2 text-xs leading-relaxed text-emerald-700">
+              和「{choice}」对得上：没有需要提醒的地方。
+            </p>
+          ) : (
+            <ul className="mt-2 space-y-2">
+              {notes.map((n) => (
+                <li key={n.key} className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
+                  <p>{n.text}</p>
+                  <p className="mt-0.5 text-[11px] opacity-75">{n.evidence}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+          {line && <p className="mt-2 text-[11px] text-ink-soft/85">方向：{line}</p>}
+        </>
+      )}
+    </Section>
+  )
+}
+
 function RevisionInner() {
   const projectId = useApp((s) => s.currentProjectId)!
   const checksCfg = useApp((s) => s.checks)
@@ -175,6 +226,7 @@ function RevisionInner() {
   const characters = useLiveQuery(() => db.characters.where('projectId').equals(projectId).toArray(), [projectId])
   const constraints = useLiveQuery(() => db.constraints.where('projectId').equals(projectId).toArray(), [projectId])
   const numericFacts = useLiveQuery(() => db.numericFacts.where('projectId').equals(projectId).toArray(), [projectId])
+  const dir = useLiveQuery(() => db.direction.get(projectId), [projectId])
   const dismissed = useLiveQuery(() => db.dismissed.where('projectId').equals(projectId).toArray(), [projectId])
 
   const issues = useMemo(
@@ -249,7 +301,7 @@ function RevisionInner() {
   return (
     <div className="space-y-4">
       <PageHeader
-        step="⑨"
+        step="⑧"
         title="修订 · 一致性校验"
         desc="四类规则化校验：设定越界、称谓混用、时间线倒序、数值冲突。机器只负责「找出来并定位到章」，是不是错由你判断 —— 判断完可以标忽略，不会再反复冒出来。"
         actions={
@@ -268,7 +320,7 @@ function RevisionInner() {
         <EmptyHint>
           还没有正文，没得校。
           <Link to="/manuscript" className="ml-1 font-medium text-brand underline">
-            去⑦正文写点东西
+            去⑥正文写点东西
           </Link>
         </EmptyHint>
       )}
@@ -283,7 +335,7 @@ function RevisionInner() {
             }`}
           >
             <div className="text-xs text-ink-soft">{TYPE_LABEL[k]}</div>
-            <div className={`mt-0.5 text-lg font-semibold ${counts[k] ? 'text-ink' : 'text-ink-soft/85'}`}>
+            <div className={`mt-0.5 text-stat font-semibold ${counts[k] ? 'text-ink' : 'text-ink-soft/85'}`}>
               {counts[k]}
             </div>
           </button>
@@ -430,6 +482,14 @@ function RevisionInner() {
 
       <StyleReport chapters={chapters} />
 
+      {dir?.style && (
+        <StyleCompare
+          choice={dir.style}
+          line={[dir.pov, dir.structure, dir.tone].filter(Boolean).join(' · ')}
+          chapters={chapters}
+        />
+      )}
+
       <Section title="校验配置" desc="哪一类没生效，这里会直接说。">
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5 rounded-lg border border-line bg-paper/50 p-3">
@@ -443,7 +503,7 @@ function RevisionInner() {
               约束词典里 {constraints.length} 条，其中 {activeConstraints.length} 条填全了关键词才参与校验。
             </p>
             <Link to="/setting" className="text-xs font-medium text-brand underline">
-              去④设定 → 约束词典
+              去③设定 → 约束词典
             </Link>
           </div>
 
@@ -465,7 +525,7 @@ function RevisionInner() {
               依赖人物库里的「别名 / 称呼」字段，读的是 {characters.length} 个人物。
             </p>
             <Link to="/setting" className="text-xs font-medium text-brand underline">
-              去④设定 → 人物
+              去③设定 → 人物
             </Link>
           </div>
 
@@ -482,7 +542,7 @@ function RevisionInner() {
                 : '每章都标了故事天数，倒序会被抓出来。'}
             </p>
             <Link to="/chapters" className="text-xs font-medium text-brand underline">
-              去⑥细纲 → 故事天列
+              去⑤细纲 → 故事天列
             </Link>
           </div>
 
@@ -495,7 +555,7 @@ function RevisionInner() {
               只比对登记过的名词附近的数字，不做全书乱抓，避免噪音。
             </p>
             <Link to="/setting" className="text-xs font-medium text-brand underline">
-              去④设定 → 数值表
+              去③设定 → 数值表
             </Link>
           </div>
         </div>
@@ -506,7 +566,7 @@ function RevisionInner() {
       </Section>
 
       <NextStepBar
-        step="⑨ 修订"
+        step="⑧ 修订"
         to="/overview"
         nextLabel="总览"
         items={[
@@ -528,3 +588,4 @@ export function RevisionPage(): ReactNode {
     </RequireProject>
   )
 }
+

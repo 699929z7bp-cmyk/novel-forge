@@ -28,13 +28,13 @@ export function verifyChecks(input: {
     { label: `对标样本 ≥${SAMPLE_MIN} 本`, ok: sampleCount >= SAMPLE_MIN },
     { label: '开篇桥段已选', ok: !!p.opening },
     { label: '读者画像已填', ok: readerFilled },
-    { label: '结论已签', ok: !!p.verdict },
+    { label: '历史决定已记录', ok: !!p.verdict },
   ]
 
   // 备选/理由按结论分别要求，不再只盯「做」
   if (p.verdict === 'doing') items.push({ label: '差异化备选 3 条', ok: altCount >= 3 })
   else if (p.verdict === 'pivot') items.push({ label: '换角度备选 1 条', ok: altCount >= 1 })
-  else if (p.verdict === 'not') items.push({ label: '否决理由已写', ok: noteFilled })
+  else if (p.verdict === 'not') items.push({ label: '当时的否决理由已写', ok: noteFilled })
 
   return items
 }

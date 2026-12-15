@@ -1,7 +1,7 @@
 import type { FieldDef } from '../components/EntityList'
 import { CHARACTER_ROLES } from './options'
 
-/** 人物档案字段：④ 设定 与 人物谱系 共用一份，避免两处漂移 */
+/** 人物档案字段：  设定 与 人物谱系 共用一份，避免两处漂移 */
 export const charFields: FieldDef[] = [
   { key: 'name', label: '姓名', type: 'text' },
   { key: 'role', label: '功能位', type: 'select', options: CHARACTER_ROLES },

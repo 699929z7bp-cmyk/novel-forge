@@ -38,16 +38,12 @@ test('项目分组：有正文但超过阈值未动笔归搁置', () => {
   assert.equal(projectGroup({ hasContent: true, lastWrite: NOW - 20 * DAY, now: NOW }), 'stalled')
 })
 
-test('项目分组：选题判定不做直接搁置，即使近期有动作', () => {
-  assert.equal(projectGroup({ hasContent: true, lastWrite: NOW - DAY, verdict: 'not', now: NOW }), 'stalled')
+test('项目分组：旧结论「不做」不再参与分组，近期有动作仍归在写', () => {
+  assert.equal(projectGroup({ hasContent: true, lastWrite: NOW - DAY, verdict: 'not', now: NOW } as never), 'writing')
 })
 
-test('项目分组：换角度不算搁置，近期仍归在写', () => {
-  assert.equal(projectGroup({ hasContent: true, lastWrite: NOW - DAY, verdict: 'pivot', now: NOW }), 'writing')
-})
-
-test('项目分组：人工标记完结归入完结组，哪怕久未动笔', () => {
-  assert.equal(projectGroup({ hasContent: true, lastWrite: NOW - 60 * DAY, finished: true, now: NOW }), 'done')
+test('项目分组：旧结论「换角度」同样不影响分组', () => {
+  assert.equal(projectGroup({ hasContent: true, lastWrite: NOW - DAY, verdict: 'pivot', now: NOW } as never), 'writing')
 })
 
 test('项目分组：人工标记完结归入完结组，哪怕久未动笔', () => {

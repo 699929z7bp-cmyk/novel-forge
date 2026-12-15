@@ -20,7 +20,7 @@ export function AuthPage() {
   const navigate = useNavigate()
   const setCurrentProject = useApp((s) => s.setCurrentProject)
   const [mode, setMode] = useState<Mode>('signin')
-  const [username, setUsername] = useState(() => lastUsername())
+  const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [show, setShow] = useState(false)
@@ -203,7 +203,7 @@ export function AuthPage() {
                   <button
                     type="button"
                     onClick={() => navigate('/overview')}
-                    className="h-11 w-full rounded-xl bg-brand text-[13px] font-medium text-paper transition-[background-color,box-shadow,transform] hover:bg-brand-deep hover:shadow-[0_10px_24px_-14px_rgba(15,107,98,0.8)]"
+                    className="h-11 w-full rounded-xl bg-brand text-body font-medium text-paper transition-[background-color,box-shadow,transform] hover:bg-brand-deep hover:shadow-[0_10px_24px_-14px_rgba(15,107,98,0.8)]"
                   >
                     进入工作台
                   </button>
@@ -314,7 +314,7 @@ export function AuthPage() {
                   type="button"
                   onClick={submit}
                   disabled={busy}
-                  className="mt-6 h-11 w-full rounded-xl bg-brand text-[13px] font-medium text-paper transition-[background-color,box-shadow,transform] hover:bg-brand-deep hover:shadow-[0_12px_28px_-14px_rgba(15,107,98,0.85)] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
+                  className="mt-6 h-11 w-full rounded-xl bg-brand text-body font-medium text-paper transition-[background-color,box-shadow,transform] hover:bg-brand-deep hover:shadow-[0_12px_28px_-14px_rgba(15,107,98,0.85)] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {busy ? (mode === 'signup' ? '正在建账号…' : '正在登录…') : mode === 'signup' ? '注册并进入' : '登录'}
                 </button>
