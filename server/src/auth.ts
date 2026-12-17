@@ -1,7 +1,23 @@
 import { createHash, createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto'
 
-const SECRET = process.env.JWT_SECRET ?? 'dev-secret-change-me'
-const PEPPER = process.env.CODE_PEPPER ?? 'dev-pepper'
+/**
+ * 密钥不得有可预测的默认值。生产环境缺任一密钥直接拒绝启动，避免用公开常量
+ * 签出人人可伪造的令牌；仅本地开发（NODE_ENV != production）生成随机临时值，
+ * 并明确告警——重启即失效，不会把临时值写进任何文件。
+ */
+function requireSecret(name: string): string {
+  const v = process.env[name]?.trim()
+  if (v) return v
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(`[auth] 缺少必需的环境变量 ${name}，拒绝以不安全默认值启动`)
+  }
+  const tmp = randomBytes(32).toString('hex')
+  console.warn(`[auth] 未设置 ${name}，本次开发启动使用随机临时值（重启后失效，生产必须显式设置）`)
+  return tmp
+}
+
+const SECRET = requireSecret('JWT_SECRET')
+const PEPPER = requireSecret('CODE_PEPPER')
 
 const b64 = (x: string | Buffer) => Buffer.from(x).toString('base64url')
 

@@ -111,6 +111,63 @@ test('邀请码进同一本书', async () => {
   assert.equal(bp.rows[0].r.projects.length, 1)
 })
 
+test('reader 只读：不能推实体，也不能写正文', async () => {
+  const db = await boot()
+  const a = await db.query(`select nf_register('主笔2', 'hash-hhhhhhhhhhhhhhhhhhhhhhhh') as r`)
+  await setTok(db, a.rows[0].r.token)
+  const gid = '99999999-9999-4999-8999-999999999999'
+  await db.query(`select nf_project_create('权限书', '${gid}') as r`)
+  const inv = await db.query(`select nf_invite('${gid}', 'reader') as r`)
+  const code = inv.rows[0].r.code
+
+  const b = await db.query(`select nf_register('读者2', 'hash-iiiiiiiiiiiiiiiiiiiiiiiii') as r`)
+  await setTok(db, b.rows[0].r.token)
+  const joined = await db.query(`select nf_join('${code}') as r`)
+  assert.equal(joined.rows[0].r.role, 'reader')
+  await assert.rejects(
+    () => db.query(`select nf_push('${gid}', '${JSON.stringify([{ opId: 'r1', tbl: 'chapters', gid: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', op: 'upsert', payload: { title: '读者乱写' } }])}'::jsonb)`),
+    /no write permission/,
+  )
+  await assert.rejects(
+    () => db.query(`select nf_body_put('${gid}', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 0, '读者改正文')`),
+    /no write permission/,
+  )
+  const pull = await db.query(`select nf_pull('${gid}', 0, 500) as r`)
+  assert.equal(pull.rows[0].r.rows.length, 0, 'reader 那两次写都没落库')
+})
+
+test('邀请码一次性：第二个人用同一码被拒', async () => {
+  const db = await boot()
+  const a = await db.query(`select nf_register('主笔3', 'hash-jjjjjjjjjjjjjjjjjjjjjjjjj') as r`)
+  await setTok(db, a.rows[0].r.token)
+  const gid = '10101010-1010-4010-8010-101010101010'
+  await db.query(`select nf_project_create('邀请书', '${gid}') as r`)
+  const code = (await db.query(`select nf_invite('${gid}', 'editor') as r`)).rows[0].r.code
+  assert.equal(code.length, 16)
+
+  const b = await db.query(`select nf_register('协作者X', 'hash-kkkkkkkkkkkkkkkkkkkkkkkkk') as r`)
+  await setTok(db, b.rows[0].r.token)
+  await db.query(`select nf_join('${code}') as r`)
+
+  const c = await db.query(`select nf_register('协作者Y', 'hash-llllllllllllllllllllllll') as r`)
+  await setTok(db, c.rows[0].r.token)
+  await assert.rejects(() => db.query(`select nf_join('${code}')`), /无效或已过期/)
+})
+
+test('密码以密封形态存储，裸 hash 不能登录', async () => {
+  const db = await boot()
+  const reg = await db.query(`select nf_register('密封用户', 'pbkdf2$150000$abcdefghijklmnopqrstuvwxyz123456') as r`)
+  const stored = (await db.query(`select password_hash from nf_users where username = '密封用户'`)).rows[0].password_hash
+  assert.ok(stored.startsWith(':seal:'), '库里存的是密封串，不是客户端 hash')
+  await assert.rejects(
+    () => db.query(`select nf_signin('密封用户', '${stored}')`),
+    /wrong password/,
+    '把库里的密封串直接当凭据登录，必须失败',
+  )
+  const ok = await db.query(`select nf_signin('密封用户', 'pbkdf2$150000$abcdefghijklmnopqrstuvwxyz123456') as r`)
+  assert.ok(ok.rows[0].r.token)
+})
+
 test('正文 baseRev 冲突', async () => {
   const db = await boot()
   const a = await db.query(`select nf_register('写手', 'hash-gggggggggggggggggggggggg') as r`)

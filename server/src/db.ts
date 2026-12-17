@@ -52,9 +52,10 @@ export async function q<T = Row>(sql: string, params: unknown[] = []): Promise<T
 }
 
 /**
- * 串行锁：PGlite 是单连接，set_config('request.headers', …) 是会话级设置，
+ * 串行锁：只给 PGlite 用。PGlite 是单连接，set_config('request.headers', …) 会话级设置，
  * 两个请求的「设头 → 调函数 → 清头」必须整体排他，否则会串号（把甲的身份带进乙的请求）。
- * 自托管 QPS 很低，排队代价可以忽略。
+ * Postgres 用连接池 + 事务级 set_config(..., true)，每条连接各自事务，天然隔离，
+ * 不需要也不应该全局排队（否则多用户同步全被串行，白白浪费 pool）。
  */
 let fnChain: Promise<unknown> = Promise.resolve()
 
@@ -67,28 +68,29 @@ export async function callFn(
   params: unknown[],
   headers: Record<string, string>,
 ): Promise<any> {
+  const hdr = JSON.stringify(headers ?? {})
+  if (pool) {
+    const client = await pool.connect()
+    try {
+      await client.query('begin')
+      await client.query("select set_config('request.headers', $1, true)", [hdr])
+      const res = await client.query(sqlText, params)
+      await client.query('commit')
+      return res.rows[0]?.r ?? null
+    } catch (e) {
+      try { await client.query('rollback') } catch { /* 回滚失败不覆盖原错误 */ }
+      throw e
+    } finally {
+      client.release()
+    }
+  }
+  if (!lite) throw new Error('db 还没初始化')
+  // 下面只有 PGlite：单连接会话级设置，必须整段排他
   let release: () => void = () => {}
   const prev = fnChain
   fnChain = new Promise<void>((r) => (release = r))
   await prev.catch(() => {})
-  const hdr = JSON.stringify(headers ?? {})
   try {
-    if (pool) {
-      const client = await pool.connect()
-      try {
-        await client.query('begin')
-        await client.query("select set_config('request.headers', $1, true)", [hdr])
-        const res = await client.query(sqlText, params)
-        await client.query('commit')
-        return res.rows[0]?.r ?? null
-      } catch (e) {
-        try { await client.query('rollback') } catch { /* 回滚失败不覆盖原错误 */ }
-        throw e
-      } finally {
-        client.release()
-      }
-    }
-    if (!lite) throw new Error('db 还没初始化')
     await lite.query("select set_config('request.headers', $1, false)", [hdr])
     try {
       const res = await lite.query(sqlText, params as any[])

@@ -25,3 +25,12 @@ export function allow(key: string, perMin: number, now = Date.now()): boolean {
 export function reset(): void {
   HITS.clear()
 }
+
+/**
+ * 网关层通用限流：按「来源 IP + 接口名」分桶。
+ * 登录 / 注册 / 找回码这类匿名接口没有 uid 可用，只能按 IP 限；
+ * 与 allow() 共用同一套滑动窗口，键空间独立（前缀 g:）。
+ */
+export function allowGateway(ip: string, fn: string, perMin: number, now = Date.now()): boolean {
+  return allow(`g:${ip}:${fn}`, perMin, now)
+}
