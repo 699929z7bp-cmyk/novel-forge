@@ -1,8 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Table } from 'dexie'
 import type { ReactNode } from 'react'
-import type { ID } from '../db/types'
+import type { ID, SettingTableName } from '../db/types'
+import { toast } from '../lib/toast'
+import { noteError } from '../lib/errorLog'
+import { clearSaveState, markSaveError, markSaved, markSaving, saveLabel, useSaveStatus } from '../lib/saveStatus'
+import { clampVolume, isVolumeKey } from '../lib/volume'
+import { restoreSetting, settingTableLabel, trashSetting } from '../lib/trash'
 import { Badge, Btn, Checkbox, EmptyHint, Input, Select, Textarea } from './ui'
 import { TagInput } from './TagInput'
 import { ConfirmButton } from './ConfirmButton'
@@ -15,6 +20,10 @@ export interface FieldDef {
   placeholder?: string
   /** 占满整行 */
   wide?: boolean
+  /** number / chapter 的最小值与步长；chapter 默认 1 / 1 */
+  min?: number
+  max?: number
+  step?: number
 }
 
 export interface RowLike {
@@ -30,6 +39,15 @@ const sortKey = (r: RowLike): number => {
   return typeof v === 'number' ? v : r.createdAt
 }
 
+const toneClass = (tone: 'muted' | 'ok' | 'warn' | 'busy'): string =>
+  tone === 'warn'
+    ? 'text-danger-ink'
+    : tone === 'ok'
+      ? 'text-brand/80'
+      : tone === 'busy'
+        ? 'text-ink-soft'
+        : 'text-ink-soft/80'
+
 /* ---------------- 单卡片 ---------------- */
 
 function EntityCard<T extends RowLike>({
@@ -38,6 +56,7 @@ function EntityCard<T extends RowLike>({
   fields,
   badge,
   titleKey,
+  readOnly,
   onDelete,
 }: {
   row: T
@@ -45,38 +64,103 @@ function EntityCard<T extends RowLike>({
   fields: FieldDef[]
   badge?: (draft: T) => ReactNode
   titleKey?: string
-  onDelete: () => void
+  readOnly: boolean
+  onDelete: () => Promise<void>
 }) {
   const [draft, setDraft] = useState<T>(row)
+  // 字段名是 <span>，控件是兄弟节点：不显式指过去，读屏只会念「编辑框」
+  const uid = useId()
   const pending = useRef<Record<string, unknown>>({})
   const timer = useRef<number | undefined>(undefined)
   const dirty = useRef(false)
+  // 用 ref 存一份「立刻落库」的函数：卸载清理里拿到的是最后一次渲染的闭包
+  const flush = useRef<() => Promise<void>>(async () => {})
+  // 存不进去只提示一次，别每 350ms 弹一条
+  const warned = useRef(false)
+  const saveEntry = useSaveStatus((s) => s.map[`${table.name}:${row.id ?? 'new'}`])
+  const label = saveLabel(saveEntry)
 
   useEffect(() => {
     if (!dirty.current) setDraft(row)
   }, [row])
 
-  useEffect(() => () => window.clearTimeout(timer.current), [])
+  const titleValue = titleKey ? String((draft as unknown as Record<string, unknown>)[titleKey] ?? '') : ''
+
+  const commit = async () => {
+    window.clearTimeout(timer.current)
+    const id = row.id
+    const changes = { ...pending.current }
+    if (id == null || Object.keys(changes).length === 0) return
+    if (readOnly) {
+      // 只读身份下不该有点得到的输入框；真被脚本改了也不许落库
+      pending.current = {}
+      return
+    }
+    pending.current = {}
+    try {
+      // 必须作为 table 的方法调用：抠出来再调会丢 this，Dexie 内部读 this.where 直接抛
+      // Dexie 的 UpdateSpec 对泛型 Partial<T> 不友好，这里收窄到键值对
+      await table.update(id, { ...changes, updatedAt: Date.now() } as never)
+      warned.current = false
+      markSaved(table.name, id)
+      // 保存期间又输入了，就别把 dirty 清掉，否则 liveQuery 会把新输入覆盖回去
+      if (Object.keys(pending.current).length === 0) dirty.current = false
+    } catch (err) {
+      // 没写进去就把改动放回队列，下一次输入 / 点重试还会再写
+      pending.current = { ...changes, ...pending.current }
+      markSaveError(table.name, id)
+      noteError(err, `setting-save:${table.name}`)
+      if (!warned.current) {
+        warned.current = true
+        toast('这一条没存进本机，改动还在', 'error', {
+          label: '重试',
+          run: () => {
+            warned.current = false
+            void flush.current()
+          },
+        })
+      }
+    }
+  }
+  flush.current = commit
+
+  useEffect(() => {
+    const flushNow = () => void flush.current()
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushNow()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', flushNow)
+    window.addEventListener('beforeunload', flushNow)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', flushNow)
+      window.removeEventListener('beforeunload', flushNow)
+      window.clearTimeout(timer.current)
+      // 切页 / 卸载也要把没到 350ms 的那批写掉
+      flushNow()
+      // 卡片不在了，页头不该继续挂着它的「保存中」
+      window.setTimeout(() => clearSaveState(table.name, row.id), 1000)
+    }
+  }, [])
 
   const patch = (key: string, val: unknown) => {
-    setDraft((d) => ({ ...d, [key]: val }) as T)
-    pending.current = { ...pending.current, [key]: val }
+    if (readOnly) return
+    // 卷次在入口就洗干净：-1 / 1.5 / 0 这类值连进草稿的机会都不给
+    const next = isVolumeKey(key) ? clampVolume(val) : val
+    setDraft((d) => ({ ...d, [key]: next }) as T)
+    pending.current = { ...pending.current, [key]: next }
     dirty.current = true
+    markSaving(table.name, row.id)
     window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(async () => {
-      const changes = { ...pending.current, updatedAt: Date.now() }
-      pending.current = {}
-      // Dexie 的 UpdateSpec 对泛型 Partial<T> 不友好，这里收窄到键值对
-      const update = table.update as unknown as (
-        key: number,
-        changes: Record<string, unknown>,
-      ) => Promise<number>
-      await update(row.id!, changes)
-      dirty.current = false
-    }, 350)
+    timer.current = window.setTimeout(() => void flush.current(), 350)
   }
 
-  const titleValue = titleKey ? String((draft as unknown as Record<string, unknown>)[titleKey] ?? '') : ''
+  const del = async () => {
+    if (readOnly || row.id == null) return
+    clearSaveState(table.name, row.id)
+    await onDelete()
+  }
 
   return (
     <div className="rounded-xl border border-line bg-surface">
@@ -87,22 +171,44 @@ function EntityCard<T extends RowLike>({
           </span>
           {badge?.(draft)}
         </div>
-        <ConfirmButton
-          onConfirm={onDelete}
-          title="删除这一条"
-          className="inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-xs text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
-          confirmClassName="inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
-        >
-          删除
-        </ConfirmButton>
+        <div className="flex shrink-0 items-center gap-2.5">
+          {label.text && (
+            <span aria-live="polite" className={`text-xs tabular-nums ${toneClass(label.tone)}`}>
+              {label.text}
+            </span>
+          )}
+          {!readOnly && (
+            <ConfirmButton
+              onConfirm={del}
+              // 一页十几条，「×」对读屏是同一个词；带上条目名（P1-B3）
+              itemName={titleValue || '未命名'}
+              title="删除这一条？（可在回收站恢复 7 天）"
+              className="inline-flex h-8 shrink-0 items-center rounded-md px-2.5 text-small text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-danger-bg hover:text-danger-ink"
+              confirmClassName="inline-flex h-8 shrink-0 items-center rounded-md px-2.5 text-small font-medium text-danger-ink hover:bg-danger-bg-strong"
+            >
+              删除
+            </ConfirmButton>
+          )}
+        </div>
       </div>
       <div className="grid gap-3 p-4 sm:grid-cols-2">
-        {fields.map((f) => (
-          <div key={f.key} className={f.wide ? 'sm:col-span-2' : undefined}>
-            <span className="mb-1 block text-xs font-medium text-ink-soft">{f.label}</span>
-            {renderField(f, (draft as unknown as Record<string, unknown>)[f.key], (v) => patch(f.key, v))}
-          </div>
-        ))}
+        {fields.map((f) => {
+          const labelId = `${uid}-${f.key}`
+          return (
+            <div key={f.key} className={f.wide ? 'sm:col-span-2' : undefined}>
+              <span id={labelId} className="mb-1 block text-small font-medium text-ink-soft">
+                {f.label}
+              </span>
+              {renderField(
+                f,
+                (draft as unknown as Record<string, unknown>)[f.key],
+                (v) => patch(f.key, v),
+                labelId,
+                readOnly,
+              )}
+            </div>
+          )
+        })}
       </div>
     </div>
   )
@@ -112,23 +218,40 @@ function renderField(
   f: FieldDef,
   value: unknown,
   onChange: (v: unknown) => void,
+  labelId: string,
+  readOnly: boolean,
 ): ReactNode {
+  const ro = readOnly ? { disabled: true } : {}
   switch (f.type) {
     case 'textarea':
       return (
         <Textarea
           grow
           rows={1}
+          aria-labelledby={labelId}
           value={String(value ?? '')}
           placeholder={f.placeholder}
           onChange={(e) => onChange(e.target.value)}
+          {...ro}
         />
       )
     case 'tags':
-      return <TagInput value={(value as string[]) ?? []} onChange={onChange} />
+      return (
+        <TagInput
+          aria-labelledby={labelId}
+          value={(value as string[]) ?? []}
+          onChange={onChange}
+          disabled={readOnly}
+        />
+      )
     case 'select':
       return (
-        <Select value={String(value ?? '')} onChange={(e) => onChange(e.target.value)}>
+        <Select
+          aria-labelledby={labelId}
+          value={String(value ?? '')}
+          onChange={(e) => onChange(e.target.value)}
+          {...ro}
+        >
           <option value="">未选</option>
           {f.options?.map((o) => (
             <option key={o} value={o}>
@@ -142,24 +265,35 @@ function renderField(
       return (
         <Input
           type="number"
+          aria-labelledby={labelId}
           value={value == null || value === '' ? '' : String(value)}
           placeholder={f.placeholder}
-          onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
+          min={f.min ?? (f.type === 'chapter' ? 1 : undefined)}
+          max={f.max}
+          step={f.step ?? (f.type === 'chapter' ? 1 : undefined)}
+          onChange={(e) => {
+            if (e.target.value === '') return onChange(null)
+            // 卷次只收整数：1.5 会被取整，-1 直接按「没填」处理
+            onChange(f.type === 'chapter' ? clampVolume(e.target.value) : Number(e.target.value))
+          }}
+          {...ro}
         />
       )
     case 'checkbox':
       return (
         <label className="flex items-center gap-2 py-2 text-xs text-ink">
-          <Checkbox checked={Boolean(value)} onChange={(e) => onChange(e.target.checked)} />
+          <Checkbox checked={Boolean(value)} onChange={(e) => onChange(e.target.checked)} {...ro} />
           {f.placeholder ?? '是'}
         </label>
       )
     default:
       return (
         <Input
+          aria-labelledby={labelId}
           value={String(value ?? '')}
           placeholder={f.placeholder}
           onChange={(e) => onChange(e.target.value)}
+          {...ro}
         />
       )
   }
@@ -179,6 +313,8 @@ export function EntityList<T extends RowLike>({
   hint,
   searchable,
   filter,
+  readOnly = false,
+  initialFilter,
 }: {
   table: Table<T, number>
   projectId: ID
@@ -193,6 +329,10 @@ export function EntityList<T extends RowLike>({
   searchable?: boolean
   /** 按某字段下拉筛选（配合 options） */
   filter?: { key: string; label: string; options: readonly string[] }
+  /** 只读身份：输入禁用、无新增删除；写库前还有一道拦截 */
+  readOnly?: boolean
+  /** 从 URL 带进来的筛选：'no-volume' = 只看未标释放卷 */
+  initialFilter?: string
 }) {
   const rows = useLiveQuery(
     () => table.where('projectId').equals(projectId).toArray(),
@@ -200,15 +340,44 @@ export function EntityList<T extends RowLike>({
   )
   const [query, setQuery] = useState('')
   const [filterVal, setFilterVal] = useState('')
+  const [onlyUnmarked, setOnlyUnmarked] = useState(initialFilter === 'no-volume')
+  const lastTrash = useRef<ID | null>(null)
+
+  useEffect(() => {
+    setOnlyUnmarked(initialFilter === 'no-volume')
+  }, [initialFilter])
+
+  /** Ctrl/Cmd+Z 撤销上一次删除：和 toast 上的「撤销」是同一件事 */
+  useEffect(() => {
+    if (readOnly) return
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.shiftKey) return
+      const el = e.target as HTMLElement | null
+      const tag = el?.tagName.toLowerCase()
+      // 输入框里的 Ctrl+Z 属于文字编辑，别抢
+      if (tag === 'input' || tag === 'textarea' || el?.isContentEditable) return
+      const id = lastTrash.current
+      if (id == null) return
+      e.preventDefault()
+      lastTrash.current = null
+      void restoreSetting(id).then((tbl) => {
+        if (tbl) toast('已撤销删除', 'ok')
+      })
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [readOnly])
 
   if (!rows) return <div className="h-24 animate-pulse rounded-xl bg-paper-deep" />
 
   const q = query.trim().toLowerCase()
+  const hasVolume = fields.some((f) => f.key === 'revealVolume')
   const visible = [...rows]
     .sort((a, b) => sortKey(a) - sortKey(b))
     .filter((r) => {
       const rec = r as unknown as Record<string, unknown>
       if (filter && filterVal && String(rec[filter.key] ?? '') !== filterVal) return false
+      if (onlyUnmarked && rec.revealVolume != null) return false
       if (q) {
         const hay = fields.map((f) => String(rec[f.key] ?? '')).join(' ').toLowerCase()
         if (!hay.includes(q)) return false
@@ -217,19 +386,39 @@ export function EntityList<T extends RowLike>({
     })
 
   const add = async () => {
+    if (readOnly) return
     await table.add(makeDefault(rows) as T)
   }
 
-  const toolBar = searchable || filter
+  /** 删除 = 进回收站，并给 6 秒反悔窗口；Ctrl+Z 与 toast 上是同一条恢复路径 */
+  const remove = async (row: T): Promise<void> => {
+    if (readOnly || row.id == null) return
+    const label = titleKey ? String((row as unknown as Record<string, unknown>)[titleKey] ?? '') : ''
+    const id = await trashSetting(table.name as SettingTableName, row)
+    if (id == null) return
+    lastTrash.current = id
+    toast(`已把「${label || '这一条'}」移入回收站`, 'ok', {
+      label: '撤销',
+      run: () => {
+        lastTrash.current = null
+        void restoreSetting(id).then((tbl) => {
+          if (tbl) toast('已恢复', 'ok')
+        })
+      },
+    })
+  }
+
+  const showBar = searchable || filter || hasVolume
   return (
     <div className="space-y-3">
-      {toolBar && (
-        <div className="flex flex-wrap gap-2">
+      {showBar && (
+        <div className="flex flex-wrap items-center gap-2">
           {filter && (
             <Select
               value={filterVal}
               onChange={(e) => setFilterVal(e.target.value)}
               className="max-w-40"
+              aria-label={`按${filter.label}筛选`}
             >
               <option value="">全部{filter.label}</option>
               {filter.options.map((o) => (
@@ -247,11 +436,32 @@ export function EntityList<T extends RowLike>({
               className="max-w-56"
             />
           )}
+          {hasVolume && (
+            <button
+              type="button"
+              aria-pressed={onlyUnmarked}
+              onClick={() => setOnlyUnmarked((v) => !v)}
+              className={`inline-flex min-h-11 items-center rounded-lg border px-2.5 text-xs transition-[color,background-color,border-color] sm:min-h-0 ${
+                onlyUnmarked
+                  ? 'border-brand/40 bg-brand/8 text-brand'
+                  : 'border-line text-ink-soft hover:border-ink-soft/35 hover:text-ink'
+              }`}
+            >
+              只看未标卷
+            </button>
+          )}
+          <span className="ml-auto text-xs tabular-nums text-ink-soft">
+            {visible.length}/{rows.length}
+          </span>
         </div>
       )}
       {hint && <p className="text-xs leading-relaxed text-ink-soft">{hint}</p>}
       {visible.length === 0 ? (
-        <EmptyHint>{empty ?? '还没有内容。先加一条，别急着填满。'}</EmptyHint>
+        <EmptyHint>
+          {onlyUnmarked
+            ? '这一栏没有缺释放卷的条目 —— 都标好了。'
+            : (empty ?? '还没有内容。先加一条，别急着填满。')}
+        </EmptyHint>
       ) : (
         <div className="space-y-3">
           {visible.map((row) => (
@@ -262,14 +472,17 @@ export function EntityList<T extends RowLike>({
               fields={fields}
               badge={badge}
               titleKey={titleKey}
-              onDelete={() => table.delete(row.id!)}
+              readOnly={readOnly}
+              onDelete={() => remove(row)}
             />
           ))}
         </div>
       )}
-      <Btn onClick={add} className="w-full border-dashed">
-        + {addLabel}
-      </Btn>
+      {!readOnly && (
+        <Btn onClick={add} className="w-full border-dashed">
+          + {addLabel}
+        </Btn>
+      )}
     </div>
   )
 }
@@ -278,3 +491,5 @@ export function RevealBadge({ value }: { value: number | null }) {
   if (value == null) return <Badge tone="muted">未释放</Badge>
   return <Badge tone="brand">第 {value} 卷揭露</Badge>
 }
+
+export const settingTableName = settingTableLabel

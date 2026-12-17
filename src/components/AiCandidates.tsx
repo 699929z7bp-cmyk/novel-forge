@@ -75,7 +75,7 @@ export function AiCandidates({
       </div>
 
       {err && (
-        <div className="mt-2 rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs leading-relaxed text-red-700">
+        <div className="mt-2 rounded-md border border-danger-line bg-danger-bg px-2.5 py-1.5 text-xs leading-relaxed text-danger-ink">
           {err}
         </div>
       )}

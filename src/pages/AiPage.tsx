@@ -30,7 +30,7 @@ export function AiPage() {
         }
       />
 
-      <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-xs leading-relaxed text-amber-900">
+      <div className="rounded-xl border border-warn-line bg-warn-bg/60 p-4 text-xs leading-relaxed text-warn-ink">
         <div className="font-semibold">它的边界（写死在代码里，不是建议）</div>
         <p className="mt-1.5">
           ① AI 只出草稿或候选；② 套用 / 采纳必须你点，不点就丢；③ 正文页只改写你选中的段落，不接「生成正文」。

@@ -56,7 +56,7 @@ function ContractCard({ row, words }: { row: ContractRow; words: number }) {
             if (!confirm('删除这条合同记录？书本身不动。')) return
             await db.contracts.delete(row.id!)
           }}
-          className="text-xs text-ink-soft/85 hover:text-red-600"
+          className="text-xs text-ink-soft/85 hover:text-danger-ink"
         >
           删除
         </button>

@@ -8,6 +8,8 @@ import { AiCandidates } from './AiCandidates'
 import { WORLD_DIMENSIONS } from '../lib/options'
 import { aiHealth } from '../lib/ai'
 import { directionBrief } from '../lib/directionBrief'
+import { conflictHints, goldenCostContext, worldContext, type SettingWorld } from '../lib/settingAiContext'
+import { toast } from '../lib/toast'
 import { useApp } from '../store/app'
 
 /** AI 未开启时，这块只值一行：想用的人自己点进去，不想用的人不用每次滑过它。 */
@@ -27,17 +29,51 @@ export function WorldContentAi({ projectId }: { projectId: number }) {
   const project = useLiveQuery(() => projectById(projectId), [projectId])
   const dims = useLiveQuery(() => db.worldDims.where('projectId').equals(projectId).toArray(), [projectId])
   const dir = useLiveQuery(() => db.direction.get(projectId), [projectId])
+  const gfs = useLiveQuery(() => db.goldenFingers.where('projectId').equals(projectId).toArray(), [projectId])
+  const factions = useLiveQuery(() => db.factions.where('projectId').equals(projectId).toArray(), [projectId])
+  const terms = useLiveQuery(() => db.terms.where('projectId').equals(projectId).toArray(), [projectId])
+  const cons = useLiveQuery(() => db.constraints.where('projectId').equals(projectId).toArray(), [projectId])
+  const power = useLiveQuery(() => db.powerSystems.get(projectId), [projectId])
   const [dim, setDim] = useState<string>(WORLD_DIMENSIONS[0])
   const ai = useApp((s) => s.ai)
 
   if (!project || !dims) return null
   if (!aiHealth(ai).ok) return <AiOff what="想让 AI 先给某个维度出几条候选？" />
 
+  /** 给 AI 的「这本书已经长成什么样」：世界观 + 金手指 + 势力 + 名词 + 约束 + 力量体系 */
+  const world = (): SettingWorld => ({
+    project,
+    direction: dir ?? null,
+    dims,
+    gfs: gfs ?? [],
+    factions: factions ?? [],
+    terms: terms ?? [],
+    constraints: cons ?? [],
+    power: power
+      ? {
+          tiers: (power.tiers ?? []).map((t) => (t.name ?? '').trim()).filter(Boolean),
+          relation: power.relation,
+          jumpRule: power.jumpRule,
+        }
+      : null,
+  })
+
   const adopt = async (text: string) => {
+    // 落库前先撞一遍已知设定：同名不同解释、踩禁区词、数字对不上
+    const hints = conflictHints(text, world())
+    if (hints.length) {
+      toast(`这条可能撞车：${hints[0].with} —— ${hints[0].why}`, 'error')
+    }
     const t = now()
-    const hole = dims.find((d) => d.dimension === dim && !d.content.trim())
+    const same = dims.filter((d) => d.dimension === dim)
+    const hole = same.find((d) => !d.content.trim())
     if (hole?.id != null) {
       await db.worldDims.update(hole.id, { content: text, updatedAt: t })
+      return
+    }
+    // 一维只有一条：已经有内容就不要再建第二条，否则同一维度两份说法
+    if (same.length) {
+      toast(`「${dim}」这一维已经有内容了 —— 要换就在右栏直接改，不再建第二条`, 'error')
       return
     }
     await db.worldDims.add({
@@ -45,7 +81,7 @@ export function WorldContentAi({ projectId }: { projectId: number }) {
       dimension: dim,
       content: text,
       revealVolume: null,
-      order: dims.length + 1,
+      order: dims.reduce((m, d) => Math.max(m, (d as { order?: number }).order ?? 0), 0) + 1,
       createdAt: t,
       updatedAt: t,
     })
@@ -71,21 +107,7 @@ export function WorldContentAi({ projectId }: { projectId: number }) {
         label={`给「${dim}」出 3 条内容`}
         task={`给世界观的「${dim}」这个维度出内容候选。要求：具体到一个能被写进正文的场景或规则，一句话讲清，不要形容词堆砌，不要「丰富」「完善」这类词。`}
         count={3}
-        context={() =>
-          [
-            `书名：${project.title}`,
-            `题材：${project.genreGroup} / ${project.subGenres.join('、')}`,
-            `频道：${project.channel}`,
-            `卖点：${project.pitch || '（未填）'}`,
-            dims.length
-              ? `已有世界观：${dims
-                  .slice(0, 8)
-                  .map((d) => `${d.dimension}-${d.content ? d.content.slice(0, 24) : '空'}`)
-                  .join('；')}`
-              : '已有世界观：无',
-            ...directionBrief(dir).aiLines,
-          ].join('\n')
-        }
+        context={() => `${worldContext(world(), dim)}\n${directionBrief(dir).aiLines.join('\n')}`}
         onAdopt={adopt}
         note={
           dims.some((d) => d.dimension === dim && !d.content.trim())
@@ -104,6 +126,11 @@ export function GoldenCostAi({ projectId }: { projectId: number }) {
   const project = useLiveQuery(() => projectById(projectId), [projectId])
   const gfs = useLiveQuery(() => db.goldenFingers.where('projectId').equals(projectId).toArray(), [projectId])
   const dir = useLiveQuery(() => db.direction.get(projectId), [projectId])
+  const dims = useLiveQuery(() => db.worldDims.where('projectId').equals(projectId).toArray(), [projectId])
+  const factions = useLiveQuery(() => db.factions.where('projectId').equals(projectId).toArray(), [projectId])
+  const terms = useLiveQuery(() => db.terms.where('projectId').equals(projectId).toArray(), [projectId])
+  const cons = useLiveQuery(() => db.constraints.where('projectId').equals(projectId).toArray(), [projectId])
+  const power = useLiveQuery(() => db.powerSystems.get(projectId), [projectId])
   const [pick, setPick] = useState<number | null>(null)
   const ai = useApp((s) => s.ai)
 
@@ -112,6 +139,23 @@ export function GoldenCostAi({ projectId }: { projectId: number }) {
   if (!aiHealth(ai).ok) return <AiOff what="想让 AI 先给这个金手指出几条「代价」？" />
 
   const current = gfs.find((g) => g.id === pick) ?? gfs[0]
+
+  const world: SettingWorld = {
+    project,
+    direction: dir ?? null,
+    dims: dims ?? [],
+    gfs,
+    factions: factions ?? [],
+    terms: terms ?? [],
+    constraints: cons ?? [],
+    power: power
+      ? {
+          tiers: (power.tiers ?? []).map((t) => (t.name ?? '').trim()).filter(Boolean),
+          relation: power.relation,
+          jumpRule: power.jumpRule,
+        }
+      : null,
+  }
 
   return (
     <div className="rounded-xl border border-line bg-surface px-4 py-3">
@@ -136,19 +180,11 @@ export function GoldenCostAi({ projectId }: { projectId: number }) {
         label="出 3 条代价写法"
         task="给这个金手指的「代价」出候选。要求：代价必须是读者能看见的具体损耗（钱、时间、身份、记忆、人际关系），会随使用次数累积，不要「消耗精神力」这种看不见的写法。"
         count={3}
-        context={() =>
-          [
-            `书名：${project.title}`,
-            `卖点：${project.pitch || '（未填）'}`,
-            `金手指：${current.name || '（未命名）'}`,
-            `能力：${current.ability || '（未填）'}`,
-            `边界：${current.boundary || '（未填）'}`,
-            `现有代价：${current.cost || '（空）'}`,
-            ...directionBrief(dir).aiLines,
-          ].join('\n')
-        }
+        context={() => `${goldenCostContext(world, current)}\n${directionBrief(dir).aiLines.join('\n')}`}
         onAdopt={async (text) => {
           if (current.id == null) return
+          const hints = conflictHints(text, world)
+          if (hints.length) toast(`这条代价可能撞车：${hints[0].with} —— ${hints[0].why}`, 'error')
           await db.goldenFingers.update(current.id, { cost: text, updatedAt: now() })
         }}
         note="采纳直接写进「  代价」这一格，覆盖原内容。"

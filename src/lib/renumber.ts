@@ -8,8 +8,9 @@ import type { ID } from '../db/types'
  *   - volumes.fromChapter / toChapter（按区间认领章）
  *   - foreshadows.plantChapter / planChapter（第几章埋、第几章收）
  *   - retention.chapterNo（第几章的追读）
- *   - characters.firstChapter、terms.firstChapter（人物/名词首次出场）
+ *   - characters.firstChapter（人物首次出场）
  *   - timeline.chapter（年表节点在哪章交代）
+ * 名词表的「首现章」自 v21 起不再存字段，由正文引用索引现算，所以这里不用搬。
  * 所以重排不能只改 chapters —— 必须在同一个事务里把上面这些引用一起搬过去，
  * 否则一次拖动就会让「第 12 章埋的伏笔」挂到别的章上，而界面上看不出任何异常。
  */
@@ -113,11 +114,7 @@ export async function reorderChapters(projectId: ID, orderedIds: ID[]): Promise<
         await db.characters.update(c.id!, { firstChapter, updatedAt: stamp })
       }
 
-      for (const t of await db.terms.where('projectId').equals(projectId).toArray()) {
-        const firstChapter = remap(t.firstChapter)
-        if (firstChapter === t.firstChapter) continue
-        await db.terms.update(t.id!, { firstChapter, updatedAt: stamp })
-      }
+      // 名词的「首现章」v21 起由正文索引算，不再有存储字段要重排
 
       for (const x of await db.timeline.where('projectId').equals(projectId).toArray()) {
         const chapter = remap(x.chapter)

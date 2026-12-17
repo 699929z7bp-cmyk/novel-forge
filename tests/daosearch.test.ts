@@ -27,16 +27,18 @@ test('dsMapBook：中文题名/作者优先，字数换算成万字', () => {
   assert.equal(b.position, 212)
 })
 
-test('dsMapBook：题材进标签首位、与原标签去重，简介保留', () => {
+test('dsMapBook：题材进标签首位、与原标签去重；英文简介不展示', () => {
   const b = dsMapBook(raw)
   assert.deepEqual(b.tags, ['玄幻', '蒸汽朋克', '穿越'])
-  assert.equal(b.synopsis, '蒸汽与机械的浪潮中')
+  assert.equal(b.synopsis, '')
 })
 
-test('dsMapBook：状态原值保留，热度只取首个指标', () => {
+test('dsMapBook：状态原值保留，热度全量译成中文、不出现英文', () => {
   const b = dsMapBook(raw)
   assert.equal(b.status, 'completed')
-  assert.equal(b.hot, 'Votes 4.7万')
+  assert.ok(b.hot.includes('月票'), b.hot)
+  assert.ok(b.hot.includes('推荐票'), b.hot)
+  assert.ok(!/Votes|Recs/.test(b.hot), b.hot)
 })
 
 test('dsMapBook：缺中文时回退英文，空对象给空题名不炸', () => {

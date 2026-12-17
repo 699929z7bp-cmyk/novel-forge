@@ -63,7 +63,7 @@ async function seed() {
     name: '灵脉',
     type: '设定',
     definition: '天地灵气走向',
-    firstChapter: 3,
+    revealVolume: 1,
     createdAt: Date.now(),
     updatedAt: Date.now(),
   })
@@ -117,8 +117,9 @@ test('拖动第 3 章到最前：所有以章号为锚的引用一起搬', async
   const character = await db.characters.where('projectId').equals(projectId).first()
   assert.equal(character!.firstChapter, 3)
 
+  // 名词的「首现章」v21 起由正文索引算，不再有存储字段要跟着章号搬
   const term = await db.terms.where('projectId').equals(projectId).first()
-  assert.equal(term!.firstChapter, 1)
+  assert.equal(term!.revealVolume, 1, '名词的释放卷次不受章号重排影响')
 
   const node = await db.timeline.where('projectId').equals(projectId).first()
   assert.equal(node!.chapter, 3)

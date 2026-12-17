@@ -26,8 +26,8 @@ function stateOf(f: ForeshadowRow, maxIndex: number): 'resolved' | 'late' | 'ope
 
 const DOT = {
   resolved: 'bg-brand',
-  late: 'bg-red-500',
-  open: 'bg-amber-500',
+  late: 'bg-danger-dot',
+  open: 'bg-warn-bg0',
 } as const
 
 /**
@@ -105,9 +105,9 @@ function ForeshadowItem({
           ) : null}
         </span>
         <span className="shrink-0 pl-1.5 text-right text-xs leading-[1.6] tabular-nums text-ink-soft/85">
-          <span className={`block ${state === 'late' ? 'text-red-600' : ''}`}>
+          <span className={`block ${state === 'late' ? 'text-danger-ink' : ''}`}>
             {draft.planChapter != null ? `第${draft.planChapter}章收` : '未定回收'}
-            {over > 0 ? <span className="ml-1 text-red-600/75">超{over}</span> : null}
+            {over > 0 ? <span className="ml-1 text-danger-ink">超{over}</span> : null}
           </span>
           <span className={`block ${draft.plantChapter != null ? 'text-ink-soft/85' : 'text-ink-soft/85'}`}>
             {draft.plantChapter != null ? `第${draft.plantChapter}章埋` : '未标埋点'}
@@ -192,7 +192,7 @@ function ForeshadowItem({
               }}
               onBlur={() => setConfirming(false)}
               className={`inline-flex h-6 items-center rounded-md px-1.5 text-xs transition-colors ${
-                confirming ? 'bg-red-50 text-red-600' : 'text-ink-soft/85 hover:bg-red-50 hover:text-red-600'
+                confirming ? 'bg-danger-bg text-danger-ink' : 'text-ink-soft/85 hover:bg-danger-bg hover:text-danger-ink'
               }`}
               title="删掉这一条，不进回收站"
             >
@@ -252,13 +252,13 @@ function ForeshadowTimeline({ rows, maxIndex }: { rows: ForeshadowRow[]; maxInde
                 <div className="relative h-[2px] w-full bg-line/70" />
                 <div className="relative flex h-[40px] w-full flex-col items-center justify-start">
                   <div
-                    className={`w-[5px] rounded-b-sm ${overdue ? 'bg-red-400/90' : 'bg-amber-400/80'}`}
+                    className={`w-[5px] rounded-b-sm ${overdue ? 'bg-danger-dot/90' : 'bg-amber-400/80'}`}
                     style={{ height: `${h(r)}px` }}
                   />
                   {showNum && r > 0 && (
                     <span
                       className={`mt-0.5 text-xs leading-none tabular-nums ${
-                        overdue ? 'text-red-500/85' : 'text-amber-600/85'
+                        overdue ? 'text-danger-dot/85' : 'text-warn-ink-soft/85'
                       }`}
                     >
                       {r}
@@ -287,7 +287,7 @@ function ForeshadowTimeline({ rows, maxIndex }: { rows: ForeshadowRow[]; maxInde
           还没到章
         </span>
         <span className="inline-flex items-center gap-1">
-          <i className="h-2 w-2 rounded-sm bg-red-400/85" />
+          <i className="h-2 w-2 rounded-sm bg-danger-dot/85" />
           过了章没收
         </span>
         {end > span && <span className="text-ink-soft/85">只显示最近 {span} 章</span>}
@@ -445,7 +445,7 @@ function ForeshadowInner() {
                 }。`
               : '没有待收的伏笔，这一版埋的坑都填了。'}
           {crowdedByChapter.size > 0 && (
-            <span className="text-amber-800/90">
+            <span className="text-warn-ink-soft/90">
               {' '}
               第 {[...crowdedByChapter].sort((a, b) => a - b).join('、')} 章各要收 3 条以上，一章塞不下就往前挪。
             </span>
@@ -496,12 +496,12 @@ function ForeshadowInner() {
           {groups.map((g) => (
             <div key={g.key} className="space-y-2">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5">
-                <span className={`text-xs font-medium ${g.key === 'late' ? 'text-red-700/85' : 'text-ink-soft/85'}`}>
+                <span className={`text-xs font-medium ${g.key === 'late' ? 'text-danger-ink/85' : 'text-ink-soft/85'}`}>
                   {g.label}
                 </span>
                 <span className="text-xs tabular-nums text-ink-soft/85">{g.count} 条</span>
                 {g.key.startsWith('open|') && g.count >= 3 && (
-                  <span className="rounded bg-amber-100 px-1 py-0.5 text-xs text-amber-800">
+                  <span className="rounded bg-warn-bg-strong px-1 py-0.5 text-xs text-warn-ink-soft">
                     这一章收得有点挤
                   </span>
                 )}

@@ -16,8 +16,10 @@ export function TagInput({
   suggestions = [],
   max,
   maxTagLength = 12,
+  disabled = false,
   'aria-invalid': ariaInvalid,
   'aria-describedby': ariaDescribedBy,
+  'aria-labelledby': ariaLabelledBy,
 }: {
   value: string[]
   onChange: (next: string[]) => void
@@ -26,15 +28,19 @@ export function TagInput({
   max?: number
   /** 单个标签的最大字数，默认 12 */
   maxTagLength?: number
+  /** 只读身份：不能加也不能删；仍然是可选中复制的一段文字 */
+  disabled?: boolean
   /** 由 Field 注入：错误时让输入框本身带上 aria-invalid / aria-describedby */
   'aria-invalid'?: boolean
   'aria-describedby'?: string
+  'aria-labelledby'?: string
 }) {
   const [input, setInput] = useState('')
   const composing = useRef(false)
   const atMax = !!max && value.length >= max
 
   const commit = (raw: string) => {
+    if (disabled) return
     // 中文逗号、顿号、分号都当分隔符：用户不会为了加标签先切英文输入法
     const parts = raw
       .split(/[,，、;；\n]/)
@@ -69,7 +75,10 @@ export function TagInput({
     else if (duplicate && next.length === value.length) toast('这个标签已经有了', 'info')
   }
 
-  const remove = (tag: string) => onChange(value.filter((t) => t !== tag))
+  const remove = (tag: string) => {
+    if (disabled) return
+    onChange(value.filter((t) => t !== tag))
+  }
 
   const left = suggestions.filter((s) => !value.includes(s)).slice(0, 12)
 
@@ -82,14 +91,16 @@ export function TagInput({
             className="inline-flex max-w-full items-center gap-1 rounded-md bg-brand/10 px-1.5 py-0.5 text-xs font-medium text-brand"
           >
             <span className="truncate">{tag}</span>
-            <button
-              type="button"
-              onClick={() => remove(tag)}
-              className="tap -my-1 -mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-brand/60 sm:h-6 sm:w-6 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-brand/10 hover:text-brand"
-              aria-label={`删除 ${tag}`}
-            >
-              ×
-            </button>
+            {!disabled && (
+              <button
+                type="button"
+                onClick={() => remove(tag)}
+                className="tap -my-1 -mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-brand/60 sm:h-6 sm:w-6 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-brand/10 hover:text-brand"
+                aria-label={`删除 ${tag}`}
+              >
+                ×
+              </button>
+            )}
           </span>
         ))}
         <input
@@ -120,14 +131,16 @@ export function TagInput({
           onBlur={() => {
             if (!composing.current) commit(input)
           }}
-          placeholder={atMax ? `最多 ${max} 个，先删一个` : value.length ? '继续添加…' : placeholder}
-          aria-label="添加标签"
+          placeholder={disabled ? '' : atMax ? `最多 ${max} 个，先删一个` : value.length ? '继续添加…' : placeholder}
+          aria-label={ariaLabelledBy ? undefined : '添加标签'}
+          aria-labelledby={ariaLabelledBy}
           aria-invalid={ariaInvalid}
           aria-describedby={ariaDescribedBy}
-          className="min-h-11 min-w-[80px] flex-1 border-0 bg-transparent py-2 text-xs sm:min-h-0 sm:py-0.5 outline-none placeholder:text-ink-soft/85"
+          disabled={disabled}
+          className="min-h-11 min-w-[80px] flex-1 border-0 bg-transparent py-2 text-xs sm:min-h-0 sm:py-0.5 outline-none placeholder:text-ink-soft/85 disabled:cursor-default"
         />
       </div>
-      {left.length > 0 && (
+      {!disabled && left.length > 0 && (
         <div className="mt-1.5 flex flex-wrap items-center gap-1 border-t border-line/70 pt-1.5">
           <span className="text-xs text-ink-soft/85">常用</span>
           {left.map((s) => (

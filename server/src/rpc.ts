@@ -1,5 +1,6 @@
 import type { Hono } from 'hono'
 import { callFn } from './db.ts'
+import { mailConfigured, resetMailText, sendMail } from './mail.ts'
 
 /**
  * CloudBase 网关的替身。
@@ -25,7 +26,12 @@ const SPEC: Record<string, Array<[string, string]>> = {
   nf_body_put: [['p_gid', 'uuid'], ['p_chapter', 'uuid'], ['p_base', 'bigint'], ['p_content', 'text']],
   nf_body_get: [['p_gid', 'uuid'], ['p_chapter', 'uuid']],
   nf_audit_list: [['p_gid', 'uuid']],
-  nf_delete_account: [],
+  nf_delete_account: [['p_username', 'text'], ['p_hash', 'text']],
+  /* 账号安全：改密 / 绑邮箱 / 找回密码 */
+  nf_me: [],
+  nf_set_email: [['p_email', 'text']],
+  nf_change_password: [['p_old', 'text'], ['p_new', 'text']],
+  nf_reset_confirm: [['p_username', 'text'], ['p_code', 'text'], ['p_hash', 'text']],
 }
 
 /** PG 错误码 → HTTP 语义，和云端网关返回的那套保持一致 */
@@ -59,6 +65,42 @@ export function mountRpc(app: Hono<any>): void {
 
   app.post('/v1/rdb/rest/rpc/:fn', async (c) => {
     const fn = c.req.param('fn')
+
+    /**
+     * 找回密码第一步：要验证码。
+     * 只有它能「发信」，所以必须由服务端进程处理，不能像别的函数那样直通 SQL。
+     * 无论账号是否存在，返回形状都一模一样（防用户名枚举）。
+     */
+    if (fn === 'nf_reset_ask') {
+      let body: Record<string, unknown> = {}
+      try {
+        body = (await c.req.json()) ?? {}
+      } catch {
+        body = {}
+      }
+      const username = String(body.p_username ?? '')
+      try {
+        const r = await callFn('select nf_reset_issue($1::text) as r', [username], {})
+        const code: string | null = r?.code ?? null
+        const email: string | null = r?.email ?? null
+        let channel: 'mail' | 'none' = 'none'
+        if (code && email && mailConfigured()) {
+          const sent = await sendMail(email, '墨稿 · 重置密码验证码', resetMailText(r.username ?? username, code))
+          if (sent.ok) channel = 'mail'
+          else console.error('[nf_reset_ask] 发信失败：', sent.detail)
+        }
+        const out: Record<string, unknown> = { ok: true, channel }
+        // 自托管单机：机主自己就是全部用户，没有邮件服务时也得能重开账号。
+        // 只有显式打开这个开关才把码回给前端，默认关。
+        if (process.env.NF_RESET_SHOW_CODE === '1' && code) out.code = code
+        return c.body(JSON.stringify(out), 200, { 'content-type': 'application/json' })
+      } catch (e: any) {
+        return c.body(JSON.stringify({ code: 'DATABASE_XX000', message: e?.message ?? '服务端出错' }), 500, {
+          'content-type': 'application/json',
+        })
+      }
+    }
+
     const spec = SPEC[fn]
     if (!spec) {
       return c.body(JSON.stringify({ code: 'DATABASE_22023', message: `没有这个接口：${fn}` }), 404, {

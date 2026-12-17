@@ -1,11 +1,22 @@
 import { db } from '../../db/db'
 import type { ChapterRow, Project, VolumeRow } from '../../db/types'
 import { buildExport, buildVolumeZip, pickChapters } from './build'
+import { buildBibleDoc, buildBibleFile, loadBibleInput, type BibleDoc, type BibleFormat } from './bible'
 import { buildObsidianZip, buildProjectJson } from './interop'
 import type { BuiltFile, ExportFormat } from './types'
 
 export { buildExport, buildVolumeZip, pickChapters } from './build'
 export { buildObsidianZip, buildProjectJson } from './interop'
+export {
+  buildBibleDoc,
+  buildBibleFile,
+  bibleToDocx,
+  bibleToHtml,
+  bibleToMd,
+  BIBLE_FORMAT_LABEL,
+  loadBibleInput,
+} from './bible'
+export type { BibleBlock, BibleDoc, BibleFormat, BibleInput, BibleItem, BibleSection } from './bible'
 export { precheckExport } from './precheck'
 export type { PrecheckIssue, PrecheckCode, PrecheckLevel } from './precheck'
 export { verifyEpub } from './epub'
@@ -54,4 +65,21 @@ export function exportProjectJson(project: Project, chapters: ChapterRow[], volu
 export async function exportableCount(projectId: number): Promise<number> {
   const rows = await db.chapters.where('projectId').equals(projectId).toArray()
   return pickChapters(rows).length
+}
+
+/**
+ * 设定集导出（D1）：读库 → 建树 → 落盘。
+ * 一条设定都没有时抛人话错误，不让用户下载一份只有标题的空文件。
+ */
+export async function exportSettingBible(
+  projectId: number,
+  format: BibleFormat,
+): Promise<{ file: BuiltFile; doc: BibleDoc }> {
+  const input = await loadBibleInput(projectId)
+  if (!input) throw new Error('找不到这本书：先回项目库打开一本')
+  const doc = buildBibleDoc(input)
+  if (!doc.sections.length) throw new Error('还没有设定可导出：先去设定页写一条世界观或名词')
+  const file = buildBibleFile(doc, format)
+  downloadFile(file)
+  return { file, doc }
 }

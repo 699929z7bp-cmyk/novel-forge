@@ -164,13 +164,33 @@ export const CHARACTER_ROLES = [
   '对照组',
 ] as const
 
-export const WORLD_DIMENSIONS = ['地理', '势力', '历史', '规则', '经济', '日常质感'] as const
+/**
+ * 卷一必须有的世界观维度。
+ * 「势力」不再是一维：势力有自己的库（阵营、盟友、敌对、成员），
+ * 在世界观里再写一遍，等于同一件事两个地方维护，写久了必然对不上。
+ */
+export const WORLD_DIMENSIONS = ['地理', '历史', '规则', '经济', '日常质感'] as const
 
-export const TERM_TYPES = ['人物', '地名', '势力', '功法', '物品', '称谓', '其他'] as const
+/**
+ * 名词表的类型：只收「不是人、不是组织」的词。
+ * 人物去人物谱系，组织去势力栏 —— 名词表的价值是「专有名词不写错」，
+ * 不是把全书的实体都塞进一张表。
+ */
+export const TERM_TYPES = ['地名', '组织', '物品', '概念', '称谓', '事件'] as const
 
-export const FACTION_TYPES = ['宗门', '家族', '势力', '官府', '帮派', '教派', '组织', '其他'] as const
+/** 旧版本允许的类型：只用来展示历史数据，不再出现在新建选项里 */
+export const LEGACY_TERM_TYPES = ['人物', '势力', '功法', '其他'] as const
 
-export const TERM_STATUS = ['未登场', '已登场', '已退场'] as const
+/**
+ * 组织 / 阵营的子类型（宗门、家族、官府……）。
+ *
+ * 名词表的「组织」与势力栏共用这一套：同一个组织只在势力栏建一条，
+ * 名词表里只登记叫法与定义。两边各写一套枚举，写着写着就变成两个词。
+ */
+export const ORG_TYPES = ['宗门', '家族', '势力', '官府', '帮派', '教派', '组织', '其他'] as const
+
+/** 势力栏的类型 = 组织子类型（同一个枚举，避免两处各长一套） */
+export const FACTION_TYPES = ORG_TYPES
 
 /* ---------------- M4 验证 ---------------- */
 

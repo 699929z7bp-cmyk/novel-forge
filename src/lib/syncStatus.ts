@@ -74,6 +74,7 @@ export function cloudStatus(input: {
 
   if (error) {
     return {
+      // 文案与 UI / 测试 / 文档统一叫「同步失败」：用户看得懂，不用猜「待重试」是谁在等
       text: '同步失败',
       short: '同步失败',
       title: `${error}；改动仍在本机队列，没丢。点开看明细`,

@@ -36,7 +36,7 @@ export type UpdateStatus =
   | 'error'
 
 /** 是否跑在桌面端（与 cloud.ts 的判断保持一致） */
-function inDesktop(): boolean {
+export function isDesktop(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
 }
 
@@ -46,7 +46,7 @@ function inDesktop(): boolean {
  * tauri.localhost 来源限制；网络 / 格式错误以 Error 抛出，由调用方展示具体原因。
  */
 export async function checkForUpdate(): Promise<UpdateInfo | null> {
-  if (!inDesktop()) return null
+  if (!isDesktop()) return null
   const { invoke } = await import('@tauri-apps/api/core')
   return await invoke<UpdateInfo | null>('check_update', { current: APP_VERSION })
 }
@@ -58,7 +58,7 @@ export async function checkForUpdate(): Promise<UpdateInfo | null> {
 export async function applyUpdate(
   onProgress?: (downloaded: number, total: number) => void,
 ): Promise<void> {
-  if (!inDesktop()) throw new Error('网页版不支持应用内更新，刷新页面即可')
+  if (!isDesktop()) throw new Error('网页版不支持应用内更新，刷新页面即可')
   const { invoke } = await import('@tauri-apps/api/core')
   const manifest = await invoke<UpdateInfo | null>('check_update', { current: APP_VERSION })
   if (!manifest || !manifest.url) throw new Error('清单缺少安装包地址')

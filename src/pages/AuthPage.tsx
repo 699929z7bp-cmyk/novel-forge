@@ -2,14 +2,24 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Input } from '../components/ui'
 import { toast } from '../lib/toast'
-import { lastUsername, readSettings, register, restoreAll, signin, signout } from '../lib/sync'
+import {
+  askPasswordReset,
+  bindEmail,
+  lastUsername,
+  readSettings,
+  register,
+  resetPassword,
+  restoreAll,
+  signin,
+  signout,
+} from '../lib/sync'
 import { useApp } from '../store/app'
 import { syncNow } from '../lib/autosync'
 import { exportBackup } from '../lib/backup'
 import { clearLibrary, db } from '../db/db'
 import { projectsByRecent } from '../db/queries'
 
-type Mode = 'signin' | 'signup'
+type Mode = 'signin' | 'signup' | 'reset'
 
 /**
  * 注册登录页（#/login）。
@@ -23,9 +33,17 @@ export function AuthPage() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
+  /** 注册时可选填：不填也能用，但忘了密码就找不回来，界面上会写清楚 */
+  const [email, setEmail] = useState('')
   const [show, setShow] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  /** 找回密码：验证码、新密码、发信通道 */
+  const [code, setCode] = useState('')
+  const [newPw, setNewPw] = useState('')
+  const [newPw2, setNewPw2] = useState('')
+  const [channel, setChannel] = useState<'mail' | 'none' | ''>('')
+  const [sent, setSent] = useState(false)
   const [signed, setSigned] = useState(() => !!readSettings())
   const [who, setWho] = useState(() => lastUsername())
   /** 本机这份缓存归别的账号：登进来先问一句，别偷偷搬也别偷偷删 */
@@ -68,6 +86,17 @@ export function AuthPage() {
       setWho(r.username)
       setPassword('')
       setConfirm('')
+      // 注册时填了邮箱就顺手绑上：这是以后唯一能找回密码的凭据
+      const mail = email.trim()
+      if (mode === 'signup' && mail) {
+        try {
+          await bindEmail(mail)
+          toast('邮箱已绑定，忘记密码时可以用它重置', 'ok')
+        } catch (e) {
+          toast(`账号建好了，但邮箱没绑上：${e instanceof Error ? e.message : '稍后到设置里补'}`, 'error')
+        }
+      }
+      if (r.restored) toast('这个账号之前注销过，登录已把它恢复', 'ok')
       let prev = ''
       try {
         prev = localStorage.getItem('nf:lib-owner') ?? ''
@@ -135,7 +164,62 @@ export function AuthPage() {
   }
 
   const onKey = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.nativeEvent.isComposing) void submit()
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+      if (mode === 'reset') void submitReset()
+      else void submit()
+    }
+  }
+
+  /** 找回密码第一步：要验证码。服务端无论账号是否存在都回一样的形状，防用户名枚举 */
+  const sendCode = async () => {
+    if (busy) return
+    setErr('')
+    if (username.trim().length < 2) {
+      setErr('先填用户名')
+      return
+    }
+    setBusy(true)
+    try {
+      const r = await askPasswordReset(username)
+      setChannel(r.channel)
+      setSent(true)
+      setCode(r.code ?? '')
+      if (r.code) {
+        toast(`本机运维模式：验证码 ${r.code}`, 'info')
+      } else if (r.channel === 'mail') {
+        toast('如果这个账号绑了邮箱，验证码几分钟内会到', 'ok')
+      }
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : '发送失败，稍后再试')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** 找回密码第二步：验证码换新密码。成功后所有旧登录都失效，包括正在用的设备 */
+  const submitReset = async () => {
+    if (busy) return
+    setErr('')
+    if (newPw !== newPw2) {
+      setErr('两次输入的新密码不一样')
+      return
+    }
+    setBusy(true)
+    try {
+      await resetPassword(username, code, newPw)
+      toast('密码已重置，用新密码登录', 'ok')
+      setMode('signin')
+      setPassword('')
+      setCode('')
+      setNewPw('')
+      setNewPw2('')
+      setSent(false)
+      setChannel('')
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : '重置失败，稍后再试')
+    } finally {
+      setBusy(false)
+    }
   }
 
   const label = 'mb-1.5 block text-xs font-medium tracking-wide text-ink-soft'
@@ -223,6 +307,125 @@ export function AuthPage() {
               </div>
             ) : (
               <div className="p-7">
+                {mode === 'reset' ? (
+                  <div>
+                    <div className="flex items-baseline justify-between">
+                      <div className="text-[15px] font-semibold">找回密码</div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMode('signin')
+                          setErr('')
+                        }}
+                        className="text-xs text-ink-soft/85 transition-colors hover:text-brand"
+                      >
+                        返回登录
+                      </button>
+                    </div>
+                    <p className="mt-2 text-xs leading-relaxed text-ink-soft">
+                      填用户名，给绑定邮箱发 6 位验证码。没绑邮箱收不到 —— 那就只能用「绑定过邮箱的那台设备」登录后在设置里补绑。
+                    </p>
+
+                    <div className="mt-5">
+                      <label className={label} htmlFor="nf-reset-user">
+                        用户名
+                      </label>
+                      <div className="flex gap-2">
+                        <Input
+                          id="nf-reset-user"
+                          value={username}
+                          onChange={(e) => setUsername(e.target.value)}
+                          placeholder="注册时用的用户名"
+                          autoComplete="username"
+                          spellCheck={false}
+                          className="h-11 flex-1 rounded-xl"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void sendCode()}
+                          disabled={busy}
+                          className="h-11 shrink-0 rounded-xl border border-line px-3.5 text-[13px] text-ink-soft transition-colors hover:border-brand/40 hover:text-ink disabled:opacity-50"
+                        >
+                          {sent ? '重新发送' : '发送验证码'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {sent && channel === 'none' && (
+                      <div className="mt-3 rounded-xl border border-warn-line bg-warn-bg px-3.5 py-2.5 text-xs leading-relaxed text-warn-ink">
+                        这台服务器没配邮件通道，验证码发不出去。自托管的话，让站长在服务端配好 NF_MAIL_KEY / NF_MAIL_FROM；临时应急可以开 NF_RESET_SHOW_CODE=1，把码直接显示给本人。
+                      </div>
+                    )}
+                    {sent && channel === 'mail' && (
+                      <div className="mt-3 text-xs leading-relaxed text-ink-soft/85">
+                        如果这个账号绑了邮箱，验证码会在几分钟内到达。收不到先看垃圾邮件。
+                      </div>
+                    )}
+
+                    <div className="mt-4">
+                      <label className={label} htmlFor="nf-reset-code">
+                        验证码
+                      </label>
+                      <Input
+                        id="nf-reset-code"
+                        value={code}
+                        onChange={(e) => setCode(e.target.value)}
+                        onKeyDown={onKey}
+                        placeholder="6 位数字"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        className="h-11 rounded-xl tracking-[0.3em]"
+                      />
+                    </div>
+
+                    <div className="mt-4">
+                      <label className={label} htmlFor="nf-reset-pw">
+                        新密码
+                      </label>
+                      <Input
+                        id="nf-reset-pw"
+                        type={show ? 'text' : 'password'}
+                        value={newPw}
+                        onChange={(e) => setNewPw(e.target.value)}
+                        placeholder="至少 6 位"
+                        autoComplete="new-password"
+                        className="h-11 rounded-xl"
+                      />
+                    </div>
+
+                    <div className="mt-4">
+                      <label className={label} htmlFor="nf-reset-pw2">
+                        再输一次新密码
+                      </label>
+                      <Input
+                        id="nf-reset-pw2"
+                        type={show ? 'text' : 'password'}
+                        value={newPw2}
+                        onChange={(e) => setNewPw2(e.target.value)}
+                        onKeyDown={onKey}
+                        placeholder="确认一遍，免手滑"
+                        autoComplete="new-password"
+                        className="h-11 rounded-xl"
+                      />
+                    </div>
+
+                    {err && (
+                      <div className="mt-4 rounded-xl border border-danger-line bg-danger-bg px-3.5 py-2.5 text-xs leading-relaxed text-danger-ink">
+                        {err}
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => void submitReset()}
+                      disabled={busy}
+                      className="mt-6 h-11 w-full rounded-xl bg-brand text-body font-medium text-paper transition-[background-color,box-shadow,transform] hover:bg-brand-deep hover:shadow-[0_12px_28px_-14px_rgba(0,0,0,0.32)] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {busy ? '提交中…' : '重置密码'}
+                    </button>
+                  </div>
+                ) : (
+                <>
                 {/* 登录 / 注册 */}
                 <div className="relative grid grid-cols-2 rounded-full border border-line bg-paper/80 p-1">
                   {(['signin', 'signup'] as const).map((m) => (
@@ -286,6 +489,21 @@ export function AuthPage() {
                   />
                 </div>
 
+                {mode === 'signin' && (
+                  <div className="mt-2 text-right">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErr('')
+                        setMode('reset')
+                      }}
+                      className="text-xs text-ink-soft/85 underline-offset-2 transition-colors hover:text-brand hover:underline"
+                    >
+                      忘记密码？
+                    </button>
+                  </div>
+                )}
+
                 {mode === 'signup' && (
                   <div className="mt-4">
                     <label className={label} htmlFor="nf-pass2">
@@ -304,8 +522,27 @@ export function AuthPage() {
                   </div>
                 )}
 
+                {mode === 'signup' && (
+                  <div className="mt-4">
+                    <label className={label} htmlFor="nf-email">
+                      邮箱<span className="ml-1 font-normal text-ink-soft/70">（可选，忘了密码只能靠它）</span>
+                    </label>
+                    <Input
+                      id="nf-email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      onKeyDown={onKey}
+                      placeholder="you@example.com"
+                      autoComplete="email"
+                      spellCheck={false}
+                      className="h-11 rounded-xl"
+                    />
+                  </div>
+                )}
+
                 {err && (
-                  <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs leading-relaxed text-red-700">
+                  <div className="mt-4 rounded-xl border border-danger-line bg-danger-bg px-3.5 py-2.5 text-xs leading-relaxed text-danger-ink">
                     {err}
                   </div>
                 )}
@@ -314,7 +551,7 @@ export function AuthPage() {
                   type="button"
                   onClick={submit}
                   disabled={busy}
-                  className="mt-6 h-11 w-full rounded-xl bg-brand text-body font-medium text-paper transition-[background-color,box-shadow,transform] hover:bg-brand-deep hover:shadow-[0_12px_28px_-14px_rgba(15,107,98,0.85)] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
+                  className="mt-6 h-11 w-full rounded-xl bg-brand text-body font-medium text-paper transition-[background-color,box-shadow,transform] hover:bg-brand-deep hover:shadow-[0_12px_28px_-14px_rgba(0,0,0,0.32)] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {busy ? (mode === 'signup' ? '正在建账号…' : '正在登录…') : mode === 'signup' ? '注册并进入' : '登录'}
                 </button>
@@ -327,6 +564,8 @@ export function AuthPage() {
                     用户协议
                   </button>
                 </div>
+                </>
+                )}
               </div>
             )}
           </div>

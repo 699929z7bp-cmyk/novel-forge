@@ -14,6 +14,7 @@ import { capacity, opsStats, retentionStats, todayStr, fmtDate, weekCompare } fr
 import { getDirectionStatus } from '../lib/direction'
 import { styleOfContent } from '../lib/textSignals'
 import { getStageStatuses } from '../lib/stageStatus'
+import { settingStatus } from '../lib/settingStatus'
 import { relationCoverage } from '../lib/relations'
 import { chapterVolume } from '../lib/volumes'
 import { getSyncState, subscribeSync, type AutoSyncState } from '../lib/autosync'
@@ -217,6 +218,7 @@ function OverviewInner() {
       goldenFingers,
       terms,
       powerSystems,
+      factions,
       snapshotCount,
       trashCount,
       lastLocalBackup,
@@ -238,6 +240,7 @@ function OverviewInner() {
       db.goldenFingers.where('projectId').equals(projectId).toArray(),
       db.terms.where('projectId').equals(projectId).toArray(),
       db.powerSystems.get(projectId),
+      db.factions.where('projectId').equals(projectId).toArray(),
       db.snapshots.where('projectId').equals(projectId).count(),
       db.trash.where('projectId').equals(projectId).count(),
       db.localBackups.orderBy('createdAt').reverse().first(),
@@ -260,6 +263,7 @@ function OverviewInner() {
       goldenFingers,
       terms,
       powerSystems,
+      factions,
       snapshotCount,
       trashCount,
       lastLocalBackup,
@@ -302,6 +306,8 @@ function OverviewInner() {
           characters: d.characters,
           constraints: d.constraints,
           numericFacts: d.numericFacts,
+          tiers: d.powerSystems?.tiers ?? [],
+          jumpRule: d.powerSystems?.jumpRule ?? '',
           config: checksCfg,
         }).filter((i) => !d.dismissed.some((x) => x.key === i.key)),
       )
@@ -367,18 +373,25 @@ function OverviewInner() {
       ? sorted.reduce((a, c) => (c.updatedAt > a.updatedAt ? c : a), sorted[0])
       : undefined
 
-    /** 设定八栏：一类都没填的，说明这一栏根本没用起来 */
-    const settingGroups = [
-      { tab: '世界观', n: data.worldDims.length },
-      { tab: '年表', n: data.timeline.length },
-      { tab: '金手指', n: data.goldenFingers.length },
-      { tab: '人物', n: characters.length },
-      { tab: '力量体系', n: data.powerSystems?.tiers?.length ?? 0 },
-      { tab: '名词表', n: data.terms.length },
-      { tab: '约束词典', n: data.constraints.length },
-      { tab: '数值表', n: data.numericFacts.length },
-    ]
-    const settingFilled = settingGroups.filter((g) => g.n > 0).length
+    /** 设定八栏：与设定页体检 / 侧栏 / NextStep 同一个纯函数，不再各自数一套 */
+    const setting = settingStatus({
+      world: data.worldDims,
+      factions: data.factions,
+      goldenFingers: data.goldenFingers,
+      characters,
+      tiers: data.powerSystems?.tiers ?? [],
+      terms: data.terms,
+      constraints: data.constraints,
+      numerics: data.numericFacts,
+    })
+    const settingFilled = setting.score
+    const settingGroups = setting.groups.map((g) => ({
+      tab: g.label,
+      n: g.n,
+      done: g.done,
+      total: g.total,
+      filled: g.filled,
+    }))
 
     /** 九阶段状态统一走 stageStatus 纯函数（与侧栏圆点同一口径），这里只覆写大纲的动态佐证值 */
     const statuses = getStageStatuses({
@@ -584,14 +597,14 @@ function OverviewInner() {
       : sync.phase === 'offline'
         ? '离线，改动先攒着'
         : sync.error
-          ? `云端提示：${sync.error}`
+          ? `云端同步失败：${sync.error}；改动仍在本机，没丢`
           : sync.merges.length > 0 || sync.blocked > 0
             ? `${sync.merges.length > 0 ? `${sync.merges.length} 处改动被云端新版本覆盖` : ''}${sync.merges.length > 0 && sync.blocked > 0 ? '；' : ''}${sync.blocked > 0 ? `${sync.blocked} 条旧稿作废` : ''}，原稿已留档`
             : sync.at
             ? `已存到云端 · ${agoOf(sync.at)}`
             : '书都在云端，改完自动存'
   const syncTone =
-    sync.phase === 'offline' || sync.error || sync.merges.length > 0 || sync.blocked > 0 ? 'text-amber-700' : sync.phase === 'syncing' ? 'text-brand' : 'text-ink-soft'
+    sync.phase === 'offline' || sync.error || sync.merges.length > 0 || sync.blocked > 0 ? 'text-warn-ink-soft' : sync.phase === 'syncing' ? 'text-brand' : 'text-ink-soft'
   const continueIndex = view.nextChapter?.index ?? view.lastWritten?.index ?? view.lastEdited?.index
 
   // 数据健康：备份 / 同步 / 快照 / 忽略项 / 回收站集中一处，只有 warn 才需要动手
@@ -624,7 +637,7 @@ function OverviewInner() {
           : 'neutral',
     },
   ]
-  const healthDot: Record<HealthTone, string> = { brand: 'bg-brand', warn: 'bg-amber-500', neutral: 'bg-ink-soft/40' }
+  const healthDot: Record<HealthTone, string> = { brand: 'bg-brand', warn: 'bg-warn-bg0', neutral: 'bg-ink-soft/40' }
 
   // 可拖拽排序的整行卡片；双栏卡（人物/伏笔/设定/最近/修订/排期）保持原配对布局，不进排序区
   const cards: SortableItem[] = [
@@ -681,7 +694,8 @@ function OverviewInner() {
             <>
               <div
                 className="flex gap-[3px] overflow-x-auto pb-1"
-                role="img"
+                role="group"
+                tabIndex={0}
                 aria-label={`最近 12 周打卡：活跃 ${checkin.activeDays} 天，最长连更 ${checkin.bestStreak} 天`}
               >
                 {Array.from({ length: Math.ceil(checkin.days.length / 7) }, (_, w) => (
@@ -1060,6 +1074,7 @@ function OverviewInner() {
         </div>
         <Popover
           align="left"
+          panelRole="menu"
           label="选择显示的卡片"
           panelClassName="w-[200px] p-1.5"
           trigger={({ open, toggle }) => (
@@ -1274,7 +1289,7 @@ function OverviewInner() {
               <span className="tabular-nums">
                 本周 {view.weekThis.toLocaleString()} 字
                 {view.weekGapPct != null && (
-                  <span className={view.weekGapPct < 0 ? 'text-amber-700' : 'text-brand'}>
+                  <span className={view.weekGapPct < 0 ? 'text-warn-ink-soft' : 'text-brand'}>
                     · 较上周 {view.weekGapPct > 0 ? '+' : ''}{view.weekGapPct}%
                   </span>
                 )}
@@ -1319,7 +1334,7 @@ function OverviewInner() {
             </div>
             <div>
               <div
-                className={`font-serif text-stat ${view.ops.planGapPct != null && view.ops.planGapPct < 0 ? 'text-amber-700' : ''}`}
+                className={`font-serif text-stat ${view.ops.planGapPct != null && view.ops.planGapPct < 0 ? 'text-warn-ink-soft' : ''}`}
               >
                 {view.ops.planGapPct == null ? '—' : `${view.ops.planGapPct > 0 ? '+' : ''}${Math.round(view.ops.planGapPct)}%`}
               </div>
@@ -1359,7 +1374,7 @@ function OverviewInner() {
                   <span
                     aria-hidden
                     className={`mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full ${
-                      t.tone === 'warn' ? 'bg-amber-500' : t.tone === 'brand' ? 'bg-brand' : 'bg-ink-soft/40'
+                      t.tone === 'warn' ? 'bg-warn-bg0' : t.tone === 'brand' ? 'bg-brand' : 'bg-ink-soft/40'
                     }`}
                   />
                   <span className={`min-w-0 flex-1 ${i === 0 ? 'text-ink' : 'text-ink-soft'}`}>{t.text}</span>
@@ -1415,7 +1430,7 @@ function OverviewInner() {
               <span className="text-brand">{view.cov.total ? '登记过的人都在正文里出现过' : '还没有登记人物'}</span>
             ) : (
               view.missingChars.slice(0, 8).map((p) => (
-                <span key={p.id} className="rounded-md bg-amber-50 px-1.5 py-0.5 text-amber-800 ring-1 ring-inset ring-amber-200/70">
+                <span key={p.id} className="rounded-md bg-warn-bg px-1.5 py-0.5 text-warn-ink-soft ring-1 ring-inset ring-warn-line/70">
                   {p.name}
                 </span>
               ))
@@ -1445,9 +1460,9 @@ function OverviewInner() {
                 const late = f.planChapter != null && f.planChapter <= (view.withText.at(-1)?.index ?? 0)
                 return (
                   <li key={f.id} className="flex items-start gap-2 text-xs leading-relaxed">
-                    <span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${late ? 'bg-red-500' : 'bg-brand/60'}`} />
+                    <span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${late ? 'bg-danger-dot' : 'bg-brand/60'}`} />
                     <span className="min-w-0 flex-1 text-ink-soft">{f.content || '未填写内容'}</span>
-                    <span className={`shrink-0 text-xs ${late ? 'text-red-600' : 'text-ink-soft/85'}`}>
+                    <span className={`shrink-0 text-xs ${late ? 'text-danger-ink' : 'text-ink-soft/85'}`}>
                       {f.planChapter != null ? `第 ${f.planChapter} 章` : '未定'}
                     </span>
                   </li>
@@ -1470,7 +1485,7 @@ function OverviewInner() {
         <Card
           level="secondary"
           title="设定完备度"
-          desc={`八栏填了 ${view.settingFilled}/8。空着的栏位不代表必须写，但写了的才不会在后期打架。`}
+          desc={`地基八项填了 ${view.settingFilled}/8（含人物）。空着的不代表必须写，但写了的才不会在后期打架。`}
           className="lg:col-span-5"
           accent={view.settingFilled >= 6 ? 'brand' : 'neutral'}
           actions={
@@ -1483,7 +1498,7 @@ function OverviewInner() {
             {view.settingGroups.map((g) => (
               <Link
                 key={g.tab}
-                to={`/setting?tab=${g.tab}`}
+                to={g.tab === '人物' ? '/characters' : `/setting?tab=${g.tab}`}
                 className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
                   g.n
                     ? 'border-line/80 bg-paper/50 text-ink hover:border-brand/40'
@@ -1491,8 +1506,8 @@ function OverviewInner() {
                 }`}
               >
                 <span className="min-w-0 truncate">{g.tab}</span>
-                <span className={`shrink-0 tabular-nums text-xs ${g.n ? 'text-brand' : 'text-ink-soft/85'}`}>
-                  {g.n || '空'}
+                <span className={`shrink-0 tabular-nums text-xs ${g.filled ? 'text-brand' : 'text-ink-soft/85'}`}>
+                  {g.total > 1 ? `${g.done}/${g.total}` : g.n ? g.n : '空'}
                 </span>
               </Link>
             ))}
@@ -1535,7 +1550,7 @@ function OverviewInner() {
                       >
                         <span className="w-11 shrink-0 text-xs tabular-nums text-ink-soft/85">第 {c.index} 章</span>
                         <span className="min-w-0 flex-1 truncate text-xs">{c.title || '未命名'}</span>
-                        <span className={`shrink-0 text-xs tabular-nums ${short ? 'text-amber-700' : 'text-ink-soft/85'}`}>
+                        <span className={`shrink-0 text-xs tabular-nums ${short ? 'text-warn-ink-soft' : 'text-ink-soft/85'}`}>
                           {w ? `${w.toLocaleString()} 字` : '空'}
                         </span>
                         <span className="hidden w-14 shrink-0 text-right text-xs text-ink-soft/85 sm:inline">
@@ -1553,7 +1568,7 @@ function OverviewInner() {
               全书 {view.sorted.length} 章 · 平均{' '}
               {view.withText.length ? Math.round(view.written / view.withText.length).toLocaleString() : 0} 字/章
             </span>
-            <span className={view.shortChaps.length ? 'text-amber-700' : ''}>
+            <span className={view.shortChaps.length ? 'text-warn-ink-soft' : ''}>
               {view.shortChaps.length ? `${view.shortChaps.length} 章不到目标的 60%` : '每章都在目标六成以上'}
             </span>
           </div>
@@ -1589,13 +1604,13 @@ function OverviewInner() {
                     <span
                       aria-hidden
                       className={`grid h-4 w-4 shrink-0 place-items-center rounded-md ${
-                        n ? 'bg-amber-100 text-amber-700' : 'bg-brand/10 text-brand'
+                        n ? 'bg-warn-bg-strong text-warn-ink-soft' : 'bg-brand/10 text-brand'
                       } text-xs`}
                     >
                       {n ? '!' : '✓'}
                     </span>
                     <span className="flex-1 text-ink-soft">{label}</span>
-                    <span className={`text-xs ${n ? 'text-amber-700' : 'text-ink-soft/85'}`}>
+                    <span className={`text-xs ${n ? 'text-warn-ink-soft' : 'text-ink-soft/85'}`}>
                       {n ? `${n} 条待确认` : '干净'}
                     </span>
                   </Link>

@@ -103,7 +103,7 @@ export function LicensePage() {
           </Btn>
         </div>
         {checked !== null && (
-          <p className={`mt-2 text-xs ${checked ? 'text-brand' : 'text-red-600'}`} role="status">
+          <p className={`mt-2 text-xs ${checked ? 'text-brand' : 'text-danger-ink'}`} role="status">
             {checked ? '通过。离线可用；联网后仍会向服务端复核。' : '未通过。key 区分大小写以外的空格，前后空格会被忽略。'}
           </p>
         )}

@@ -81,7 +81,12 @@ export function RelationGraph({
 
   return (
     <div className="space-y-2.5">
-      <div className="overflow-x-auto rounded-xl bg-[radial-gradient(circle_at_30%_20%,var(--graph-bg-1)_0%,var(--graph-bg-2)_60%)] ring-1 ring-line/70">
+      <div
+        tabIndex={0}
+        role="group"
+        aria-label="人物关系图，可横向滚动"
+        className="overflow-x-auto rounded-xl bg-[radial-gradient(circle_at_30%_20%,var(--graph-bg-1)_0%,var(--graph-bg-2)_60%)] ring-1 ring-line/70"
+      >
         <svg
           viewBox={`0 0 ${viewWidth} ${height}`}
           className="h-auto w-full min-w-[580px]"
@@ -207,7 +212,7 @@ export function RelationGraph({
           </span>
         )}
         {isolated.length > 0 && (
-          <span className="text-amber-700">没连线的：{isolated.map((c) => c.name || '未命名').join('、')}</span>
+          <span className="text-warn-ink-soft">没连线的：{isolated.map((c) => c.name || '未命名').join('、')}</span>
         )}
       </div>
 

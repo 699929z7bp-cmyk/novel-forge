@@ -6,7 +6,7 @@ SetCompressor /SOLID lzma
 !define APP_NAME "墨稿"
 !define APP_EXE "novel-forge.exe"
 !define APP_ID "com.novelforge.app"
-!define APP_VERSION "0.1.14"
+!define APP_VERSION "0.1.25"
 
 Name "${APP_NAME}"
 OutFile "..\dist-installer\${APP_NAME}_${APP_VERSION}_x64-setup.exe"
@@ -14,7 +14,7 @@ InstallDir "$LOCALAPPDATA\Programs\${APP_NAME}"
 InstallDirRegKey HKCU "Software\${APP_NAME}" "InstallDir"
 RequestExecutionLevel user
 
-VIProductVersion "0.1.14.0"
+VIProductVersion "0.1.25.0"
 VIAddVersionKey /LANG=2052 "ProductName" "${APP_NAME}"
 VIAddVersionKey /LANG=2052 "FileDescription" "${APP_NAME} 安装程序"
 VIAddVersionKey /LANG=2052 "FileVersion" "${APP_VERSION}"

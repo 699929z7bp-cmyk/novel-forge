@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 
 import { Btn } from './ui'
+import { noteError } from '../lib/errorLog'
 
 interface State {
   error: Error | null
@@ -46,6 +47,8 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     this.setState({ info: `${error.message}\n${(info.componentStack ?? '').slice(0, 800)}` })
+    // 白屏是最该被记下来的一类：用户点「关于 → 复制诊断信息」时能带上它
+    noteError(error, 'render')
     console.error('[novel-forge] 渲染异常', error, info)
   }
 

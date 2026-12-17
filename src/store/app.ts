@@ -12,7 +12,7 @@ import {
   toggleHidden,
   type OverviewPref,
 } from '../lib/overviewPref'
-import { readKey, writeKey } from '../lib/keyvault'
+import { loadKey, readKey, writeKey } from '../lib/keyvault'
 
 interface AppState {
   currentProjectId: number | null
@@ -92,3 +92,18 @@ try {
 } catch {
   /* 旧数据坏了就算了，不影响启动 */
 }
+
+/**
+ * 「记住在这台设备」存的是密文，要解一次才知道 Key 是什么，所以放到启动后异步补。
+ * 解不开（换了浏览器 / 清了站点数据）就当没存过：界面会显示「需要重新填一次」，
+ * 而不是拿一串乱码去请求接口然后报 401。
+ */
+void loadKey().then((k) => {
+  if (!k) return
+  const cur = useApp.getState().ai.apiKey
+  if (cur === k) return
+  useApp.setState({ ai: { ...useApp.getState().ai, apiKey: k } })
+})
+
+/** 给同步读取的地方留的口子：会话期间已经拿到就返回，不阻塞渲染 */
+export { readKey }

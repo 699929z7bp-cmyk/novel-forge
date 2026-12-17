@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useEscClose } from '../lib/useEscClose'
+import { useFocusTrap } from '../lib/useFocusTrap'
 import { Kbd } from './ui'
 
 /** 键位速查。放在这里而不是写进 README：写在文档里的快捷键，没人会翻。 */
@@ -10,6 +11,8 @@ const GROUPS: { label: string; items: { keys: string[]; desc: string }[] }[] = [
       { keys: ['Ctrl', 'K'], desc: '跳转面板：页面、章节、项目都从这里直达' },
       { keys: ['Ctrl', 'S'], desc: '立即保存当前章（平时会自动保存）' },
       { keys: ['Ctrl', 'Shift', 'D'], desc: '切换深色 / 浅色' },
+      { keys: ['Ctrl', ','], desc: '偏好设置（账号、外观、备份、AI）' },
+      { keys: ['g', '1–8'], desc: 'g 后按数字直达对应阶段页（非输入时）' },
       { keys: ['?'], desc: '打开这份速查' },
       { keys: ['Esc'], desc: '关闭面板、抽屉或弹窗' },
     ],
@@ -33,6 +36,8 @@ const GROUPS: { label: string; items: { keys: string[]; desc: string }[] }[] = [
 export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
   useEscClose(true, onClose)
   const cardRef = useRef<HTMLDivElement>(null)
+  // 焦点已经在卡片上（下面的 useEffect），这里只管 Tab 首尾接环
+  useFocusTrap(true, cardRef, { autofocus: false })
 
   useEffect(() => {
     // 焦点进面板：Esc 关掉后能回到开它的地方，Tab 也不会跑回背后页面
@@ -44,11 +49,14 @@ export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
       <div
         ref={cardRef}
         tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="shortcuts-help-title"
         className="sheet-paper w-full max-w-md overflow-hidden outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
-          <span className="text-xs font-semibold">键盘速查</span>
+          <span id="shortcuts-help-title" className="text-xs font-semibold">键盘速查</span>
           <button onClick={onClose} className="tap text-xs text-ink-soft/85 hover:text-ink" aria-label="关闭">
             Esc
           </button>

@@ -111,7 +111,7 @@ export function AiDirectionDraft({
             </div>
 
             {!health.ok && (
-              <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
+              <div className="mt-4 rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-xs leading-relaxed text-warn-ink">
                 {health.why}。开启后才能生成草稿。
                 <Link to="/ai" className="ml-1 underline decoration-amber-700/30 underline-offset-2">
                   去配置 API →
@@ -143,7 +143,7 @@ export function AiDirectionDraft({
             </div>
 
             {err && (
-              <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs leading-relaxed text-red-700" role="alert">
+              <div className="mt-3 rounded-lg border border-danger-line bg-danger-bg px-3 py-2 text-xs leading-relaxed text-danger-ink" role="alert">
                 {err}
               </div>
             )}
@@ -203,7 +203,7 @@ export function AiDirectionDraft({
                 </label>
 
                 {dir.oneLine.trim() && (
-                  <p className="mt-2 text-xs leading-relaxed text-amber-800">
+                  <p className="mt-2 text-xs leading-relaxed text-warn-ink-soft">
                     一句话定位是手写的，AI 不会覆盖；套用后请对照新的「像什么 / 哪里不一样」检查这句是否还成立。
                   </p>
                 )}

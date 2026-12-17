@@ -22,6 +22,7 @@ import { listSnapshots, snapshotChapter } from '../lib/snapshots'
 import { diffText, summarizeDiff } from '../lib/diff'
 import { anchorAlive, relocateAnchor } from '../lib/annotation'
 import { registerSaveHandler, type SaveOutcome } from '../lib/save'
+import { useSaveStatus } from '../lib/saveStatus'
 import { groupByVolume, volumeLabel, type VolumeGroup } from '../lib/volumes'
 
 interface Conflict {
@@ -75,6 +76,9 @@ function Editor({
   const [text, setText] = useState(chapter.content)
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
+  // 写库真的抛错时才亮：顶栏要把「没存上」说出来，不能让作者以为存好了
+  const [saveFailed, setSaveFailed] = useState(false)
+  const markSave = useSaveStatus((s) => s.mark)
   const [conflict, setConflict] = useState<Conflict | null>(null)
   const [rescue, setRescue] = useState<Rescue | null>(() => readRescue(chapter.id!))
   const timer = useRef<number | undefined>(undefined)
@@ -436,10 +440,17 @@ function Editor({
     // 落盘之后才认这一版是「已存」：写失败时基准留在原处，下一次 flush 还会重试
     savedValue.current = content
     baseStamp.current = at
+    setSaveFailed(false)
     clearRescue(chapter.id!)
     setRescue(null)
     setSavedAt(at)
   }
+
+  useEffect(() => {
+    if (saving) markSave('saving')
+    else if (saveFailed) markSave('failed', undefined, '写入失败，改动还在这台电脑上，别关窗口')
+    else if (savedAt) markSave('saved', savedAt)
+  }, [saving, saveFailed, savedAt, markSave])
 
   // 上一轮是关页/崩溃丢的（reason=unload）：库里没有更新的一版就自动写回去，不用人点
   useEffect(() => {
@@ -499,10 +510,12 @@ function Editor({
     } catch (e) {
       savedValue.current = prevSaved
       baseStamp.current = prevStamp
+      setSaveFailed(true)
       return { status: 'failed', message: e instanceof Error ? e.message : '写入失败' }
     } finally {
       setSaving(false)
     }
+    setSaveFailed(false)
     setSavedAt(at)
     // 库里有这一版了，兜底副本就没用了
     clearRescue(chapter.id!)
@@ -855,7 +868,14 @@ function Editor({
       ),
     [people, scanText],
   )
-  const hitTerms = useMemo(() => (terms ?? []).filter((t) => t.name && scanText.includes(t.name)), [terms, scanText])
+  // 别名也算「这一章提到了它」：正文里常写绰号、简称，只认正名会漏掉一半
+  const hitTerms = useMemo(
+    () =>
+      (terms ?? []).filter(
+        (t) => t.name && (scanText.includes(t.name) || (t.aliases ?? []).some((x) => x && scanText.includes(x))),
+      ),
+    [terms, scanText],
+  )
   const chapterFores = useMemo(
     () => (fores ?? []).filter((f) => f.plantChapter === chapter.index || f.planChapter === chapter.index),
     [fores, chapter.index],
@@ -883,7 +903,7 @@ function Editor({
         <section className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45 px-3 py-2.5">
           <div className="mb-1.5 flex items-baseline justify-between">
             <span className="text-xs text-ink-soft/85">本章细纲</span>
-            <Link to="/chapters" className="text-xs text-brand/80 hover:underline">
+            <Link to="/chapters" className="text-xs text-brand hover:underline">
               细纲
             </Link>
           </div>
@@ -914,7 +934,7 @@ function Editor({
         <section className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45 px-3 py-2.5">
           <div className="mb-1.5 flex items-baseline justify-between">
             <span className="text-xs text-ink-soft/85">写作纪律</span>
-            <Link to="/direction" className="text-xs text-brand/80 hover:underline">
+            <Link to="/direction" className="text-xs text-brand hover:underline">
               方向
             </Link>
           </div>
@@ -924,7 +944,7 @@ function Editor({
                   <li key={r.rule} className="flex items-start gap-1.5">
                     <span
                       className={`mt-[1px] shrink-0 ${
-                        r.status === 'hit' ? 'text-amber-700' : r.status === 'ok' ? 'text-emerald-600' : 'text-ink-soft/85'
+                        r.status === 'hit' ? 'text-warn-ink-soft' : r.status === 'ok' ? 'text-emerald-600' : 'text-ink-soft/85'
                       }`}
                       aria-hidden
                     >
@@ -958,7 +978,7 @@ function Editor({
       <section className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45 px-3 py-2.5">
         <div className="mb-1.5 flex items-baseline justify-between">
           <span className="flex items-baseline gap-1.5"><span className="text-xs text-ink-soft/85">本章伏笔</span><span className="text-xs tabular-nums text-ink-soft/85">{chapterFores.length}</span></span>
-          <Link to="/foreshadows" className="text-xs text-brand/80 hover:underline">
+          <Link to="/foreshadows" className="text-xs text-brand hover:underline">
             全部
           </Link>
         </div>
@@ -972,7 +992,7 @@ function Editor({
                 <li key={f.id} className="flex items-start gap-1.5">
                   <span
                     className={`mt-[2px] shrink-0 rounded px-1 text-xs leading-4 ${
-                      plant ? 'bg-brand/12 text-brand' : 'bg-amber-100 text-amber-800'
+                      plant ? 'bg-brand/12 text-brand' : 'bg-warn-bg-strong text-warn-ink-soft'
                     }`}
                   >
                     {plant ? '埋' : '收'}
@@ -990,7 +1010,7 @@ function Editor({
       <section className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45 px-3 py-2.5">
         <div className="mb-1.5 flex items-baseline justify-between">
           <span className="flex items-baseline gap-1.5"><span className="text-xs text-ink-soft/85">写到的人</span><span className="text-xs tabular-nums text-ink-soft/85">{hitPeople.length}</span></span>
-          <Link to="/characters" className="text-xs text-brand/80 hover:underline">
+          <Link to="/characters" className="text-xs text-brand hover:underline">
             谱系
           </Link>
         </div>
@@ -1018,7 +1038,7 @@ function Editor({
       <section className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45 px-3 py-2.5">
         <div className="mb-1.5 flex items-baseline justify-between">
           <span className="flex items-baseline gap-1.5"><span className="text-xs text-ink-soft/85">用到的词</span><span className="text-xs tabular-nums text-ink-soft/85">{hitTerms.length}</span></span>
-          <Link to="/setting?tab=名词表" className="text-xs text-brand/80 hover:underline">
+          <Link to="/setting?tab=名词表" className="text-xs text-brand hover:underline">
             名词表
           </Link>
         </div>
@@ -1029,6 +1049,15 @@ function Editor({
             {hitTerms.slice(0, 6).map((t) => (
               <li key={t.id} className="text-xs leading-[1.65]">
                 <span className="font-medium text-ink">{t.name}</span>
+                {t.id != null && (
+                  <Link
+                    to={`/setting?tab=${encodeURIComponent('名词表')}&q=${encodeURIComponent(t.name)}&id=${t.id}`}
+                    className="ml-1 text-brand hover:underline"
+                    title="去设定看这一条的完整定义"
+                  >
+                    设定 →
+                  </Link>
+                )}
                 {t.definition && (
                   <div className="line-clamp-2 text-xs text-ink-soft/85">{t.definition}</div>
                 )}
@@ -1045,7 +1074,7 @@ function Editor({
               <span className="text-xs text-ink-soft/85">写到的数值</span>
               <span className="text-xs tabular-nums text-ink-soft/85">{hitFacts.length}</span>
             </span>
-            <Link to="/setting?tab=数值表" className="text-xs text-brand/80 hover:underline">
+            <Link to="/setting?tab=数值表" className="text-xs text-brand hover:underline">
               登记表
             </Link>
           </div>
@@ -1074,7 +1103,7 @@ function Editor({
               <span className="text-xs text-ink-soft/85">能力约束</span>
               <span className="text-xs tabular-nums text-ink-soft/85">{liveRules.length}</span>
             </span>
-            <Link to="/setting?tab=约束词典" className="text-xs text-brand/80 hover:underline">
+            <Link to="/setting?tab=约束词典" className="text-xs text-brand hover:underline">
               设置
             </Link>
           </div>
@@ -1127,12 +1156,12 @@ function Editor({
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
       {conflict && (
-        <div className="border-b border-red-200 bg-red-50 px-5 py-2.5 text-xs text-red-900">
+        <div className="border-b border-danger-line bg-danger-bg px-5 py-2.5 text-xs text-danger-ink-strong">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
               这一章在另一个标签页被改过（
               {new Date(conflict.at).toLocaleTimeString('zh-CN', { hour12: false })}），自动保存已暂停。
-              <span className="ml-1 text-red-700/70">
+              <span className="ml-1 text-danger-ink/70">
                 对方 {countWords(conflict.theirs).toLocaleString()} 字 · 我的 {words.toLocaleString()} 字
               </span>
             </div>
@@ -1160,7 +1189,7 @@ function Editor({
       )}
 
       {rescue && rescue.content !== text && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-5 py-2 text-xs text-amber-900">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-warn-line bg-warn-bg px-5 py-2 text-xs text-warn-ink">
           <span>
             上次离开这一章时有 {countWords(rescue.content).toLocaleString()} 字没存上（另一处也改过），留了一份本地版本。
           </span>
@@ -1169,14 +1198,14 @@ function Editor({
               onClick={() => {
                 void forceSave(rescue.content).then(() => setConflict(null))
               }}
-              className="rounded-lg border border-amber-300 bg-surface px-2 py-1 font-medium text-amber-800 hover:bg-amber-100"
+              className="rounded-lg border border-warn-line-strong bg-surface px-2 py-1 font-medium text-warn-ink-soft hover:bg-warn-bg-strong"
             >
               用这份
             </button>
             <Btn
               size="sm"
               variant="ghost"
-              className="text-amber-800/70 hover:text-amber-900"
+              className="text-warn-ink-soft/70 hover:text-warn-ink"
               onClick={() => {
                 clearRescue(chapter.id!)
                 setRescue(null)
@@ -1188,6 +1217,8 @@ function Editor({
         </div>
       )}
 
+      {/* 章节标题是可编辑 input，没法直接当 h1；给读屏留一个真正的页面标题 */}
+      <h1 className="sr-only">{`第 ${chapter.index} 章 ${chapter.title || '未命名'}`}</h1>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
         <div className="flex min-w-0 items-center gap-2">
           <span className="shrink-0 text-xs text-ink-soft/85">第 {chapter.index} 章</span>
@@ -1327,13 +1358,13 @@ function Editor({
       )}
 
       {locateTerm && (
-        <div className="flex items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-5 py-1.5 text-xs text-amber-900">
+        <div className="flex items-center justify-between gap-2 border-b border-warn-line bg-warn-bg px-5 py-1.5 text-xs text-warn-ink">
           <span className="min-w-0 truncate">
             从校验那边跳过来的：正文里已经选中「{locateTerm}」，改完记得存（Ctrl+S）。
           </span>
           <button
             onClick={() => setLocateTerm('')}
-            className="shrink-0 rounded-md px-1.5 py-0.5 text-amber-800/80 hover:bg-amber-100 hover:text-amber-900"
+            className="shrink-0 rounded-md px-1.5 py-0.5 text-warn-ink-soft/80 hover:bg-warn-bg-strong hover:text-warn-ink"
           >
             知道了
           </button>
@@ -1345,7 +1376,7 @@ function Editor({
         {(aiReady && (sel || revised)) || revErr ? (
           <div className="mx-auto mb-3 w-full space-y-2" style={{ maxWidth: `${zen ? Math.max(cw, 50) : cw}rem` }}>
             {revErr && (
-              <div className="rounded-xl border border-warn/40 bg-warn/5 px-3 py-2 text-xs text-warn">{revErr}</div>
+              <div className="rounded-xl border border-warn-line-strong bg-warn-bg px-3 py-2 text-xs text-warn-ink-soft">{revErr}</div>
             )}
 
             {aiReady && sel && !revised && (
@@ -1487,19 +1518,19 @@ function Editor({
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <div className="h-1.5 min-w-6 flex-1 overflow-hidden rounded-full bg-line">
             <div
-              className={`h-full min-w-[2px] rounded-full ${pct > 100 ? 'bg-red-400' : 'bg-brand'}`}
+              className={`h-full min-w-[2px] rounded-full ${pct > 100 ? 'bg-danger-dot' : 'bg-brand'}`}
               style={{ width: `${Math.min(100, pct)}%` }}
             />
           </div>
           <span
-            className={`w-8 shrink-0 text-right text-xs tabular-nums ${pct > 100 ? 'text-red-600' : 'text-ink-soft/85'}`}
+            className={`w-8 shrink-0 text-right text-xs tabular-nums ${pct > 100 ? 'text-danger-ink' : 'text-ink-soft/85'}`}
           >
             {chapter.wordTarget ? `${Math.round(pct)}%` : ''}
           </span>
         </div>
 
         <div className="shrink-0 whitespace-nowrap text-xs tabular-nums text-ink-soft/85">
-          <span className="text-body font-medium text-ink">{words.toLocaleString()}</span>
+          <span data-testid="manuscript-words" className="text-body font-medium text-ink">{words.toLocaleString()}</span>
           <span className="mx-0.5 text-ink-soft/85">/</span>
           {chapter.wordTarget ? chapter.wordTarget.toLocaleString() : '未设目标'}
           <span className="ml-0.5">字</span>
@@ -1581,7 +1612,7 @@ function Editor({
                       key={i}
                       className={
                         r.op === 'del'
-                          ? 'rounded bg-red-50 px-2 py-1 text-xs leading-relaxed text-red-900'
+                          ? 'rounded bg-danger-bg px-2 py-1 text-xs leading-relaxed text-danger-ink-strong'
                           : r.op === 'add'
                             ? 'rounded bg-emerald-50 px-2 py-1 text-xs leading-relaxed text-emerald-900'
                             : 'px-2 py-1 text-xs leading-relaxed text-ink-soft/70'
@@ -1629,13 +1660,13 @@ function Editor({
                         {compareId === s.id ? '退出对照' : '对照'}
                       </button>
                       {confirmId === s.id && (
-                        <span className="text-xs text-red-700/80">当前这版会先存下</span>
+                        <span className="text-xs text-danger-ink/80">当前这版会先存下</span>
                       )}
                       <button
                         onClick={() => (confirmId === s.id ? void restoreSnap(s) : setConfirmId(s.id!))}
                         className={`rounded-md px-2 py-0.5 text-xs transition-colors ${
                           confirmId === s.id
-                            ? 'bg-red-600 text-white'
+                            ? 'bg-danger-solid text-white'
                             : 'border border-line/70 text-ink-soft hover:border-brand/40 hover:text-brand'
                         }`}
                       >
@@ -1765,7 +1796,7 @@ function Editor({
                         {annConfirmId === a.id ? (
                           <button
                             onClick={() => void deleteAnn(a.id!)}
-                            className="rounded-md bg-red-600 px-2 py-0.5 text-xs text-white"
+                            className="rounded-md bg-danger-solid px-2 py-0.5 text-xs text-white"
                           >
                             确认删除
                           </button>
@@ -2242,7 +2273,7 @@ function ManuscriptInner() {
               setFilter('all')
               setQ('')
             }}
-            className="border-b border-line px-2.5 py-1 text-left text-xs text-amber-700 transition-colors hover:bg-amber-50"
+            className="border-b border-line px-2.5 py-1 text-left text-xs text-warn-ink-soft transition-colors hover:bg-warn-bg"
           >
             当前第 {active.index} 章被筛掉了 · 显示全部
           </button>

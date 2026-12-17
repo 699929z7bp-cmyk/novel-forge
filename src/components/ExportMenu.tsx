@@ -290,8 +290,8 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
                 key={i}
                 className={`flex gap-2 rounded-lg border px-2.5 py-2 text-xs leading-relaxed ${
                   it.level === 'error'
-                    ? 'border-red-200 bg-red-50 text-red-900'
-                    : 'border-amber-200 bg-amber-50 text-amber-900'
+                    ? 'border-danger-line bg-danger-bg text-danger-ink-strong'
+                    : 'border-warn-line bg-warn-bg text-warn-ink'
                 }`}
               >
                 <span className="mt-0.5 shrink-0">{it.level === 'error' ? '!' : '·'}</span>
@@ -322,7 +322,7 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
         <div
           role={msg.ok ? 'status' : 'alert'}
           className={`fixed bottom-5 right-6 z-40 w-64 rounded-lg px-3 py-2 text-xs leading-relaxed shadow-lg ${
-            msg.ok ? 'bg-ink text-paper' : 'bg-red-600 text-white'
+            msg.ok ? 'bg-ink text-paper' : 'bg-danger-solid text-white'
           }`}
         >
           {msg.text}

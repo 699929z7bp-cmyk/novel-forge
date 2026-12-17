@@ -135,7 +135,7 @@ function OutlineInner() {
               <div
                 key={i.key}
                 className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${
-                  i.level === 'red' ? 'border-red-200 bg-red-50 text-red-900' : 'border-amber-200 bg-amber-50 text-amber-900'
+                  i.level === 'red' ? 'border-danger-line bg-danger-bg text-danger-ink-strong' : 'border-warn-line bg-warn-bg text-warn-ink'
                 }`}
               >
                 <div className="flex flex-wrap items-center gap-2">

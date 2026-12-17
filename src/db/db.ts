@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie'
 import { GID_TABLES, newGid, withGids } from './gid'
+import { planWorldDimMerge } from '../lib/migrateSetting'
 import type {
   AnnotationRow,
   BenchmarkRow,
@@ -29,12 +30,17 @@ import type {
   SyncMetaRow,
   TimelineRow,
   TrashRow,
+  SettingTrashRow,
   VolumeRow,
   UniverseRow,
   MemberRow,
   ContractRow,
   WorldDimRow,
   ChapterMetaRow,
+  SettingRefRow,
+  SettingHistoryRow,
+  ShareRow,
+  ShareNoteRow,
 } from './types'
 
 export class NovelDB extends Dexie {
@@ -73,6 +79,16 @@ export class NovelDB extends Dexie {
   contracts!: Table<ContractRow, number>
   /** v17：正文章节投影（本机派生表，不进备份 / 同步），方向统计只读它 */
   chapterMeta!: Table<ChapterMetaRow, number>
+  /** v18：设定回收站。删设定不再硬删，整行快照可恢复 */
+  settingTrash!: Table<SettingTrashRow, number>
+  /** v20：设定 → 正文引用索引（本机派生表，整本重建） */
+  settingRefs!: Table<SettingRefRow, number>
+  /** v20：设定改动历史（本机表，保留最近 20 版，可回滚） */
+  settingHistory!: Table<SettingHistoryRow, number>
+  /** v23：只读分享快照（本机表，token 主键） */
+  shares!: Table<ShareRow, string>
+  /** v23：读者在分享页上的批注（本机表） */
+  shareNotes!: Table<ShareNoteRow, number>
 
   constructor() {
     super('novel-forge')
@@ -483,6 +499,341 @@ export class NovelDB extends Dexie {
       chapterMeta: '++id, &[projectId+chapterId], projectId, index',
     })
 
+    /* v18：设定回收站（B1-2）。
+       删设定以前是 table.delete 硬删，误删一条名词就没了；这一版单独开一张表存整行快照。
+       整份重写——加表只追加，前面的一张都不能少。 */
+    this.version(18).stores({
+      projects: '++id, &gid, title, updatedAt, universeId',
+      worldDims: '++id, &gid, projectId, order',
+      goldenFingers: '++id, &gid, projectId',
+      characters: '++id, &gid, projectId, role',
+      factions: '++id, &gid, projectId, type',
+      powerSystems: 'projectId, &gid',
+      terms: '++id, &gid, projectId, name',
+      volumes: '++id, &gid, projectId, index',
+      chapters: '++id, &gid, projectId, index',
+      foreshadows: '++id, &gid, projectId, planChapter',
+      constraints: '++id, &gid, projectId',
+      numericFacts: '++id, &gid, projectId',
+      dismissed: '++id, &gid, &[projectId+key]',
+      benchmarks: '++id, &gid, projectId, firstOrder',
+      signals: '++id, &gid, projectId, sampleDate',
+      readers: 'projectId, &gid',
+      retention: '++id, &gid, projectId, chapterNo',
+      opsDaily: '++id, &gid, &[projectId+date]',
+      direction: 'projectId, &gid',
+      trash: '++id, &gid, projectId, deletedAt',
+      settingTrash: '++id, &gid, projectId, deletedAt',
+      relations: '++id, &gid, projectId, fromId, toId',
+      timeline: '++id, &gid, projectId, order',
+      snapshots: '++id, &gid, projectId, chapterId, at',
+      materials: '++id, &gid, projectId, order',
+      localBackups: '++id, createdAt, day',
+      publishPlans: '++id, &gid, projectId, chapterNo, date',
+      annotations: '++id, &gid, projectId, chapterNo',
+      outbox: '++id, projectId, &[tbl+gid], at',
+      syncMeta: 'projectId',
+      universes: '++id, name',
+      members: '++id, projectId, role',
+      contracts: '++id, projectId',
+      chapterMeta: '++id, &[projectId+chapterId], projectId, index',
+    })
+
+    /* v19：世界观「势力」维度并入势力库（B2-2）。
+       同一实体以前能同时在两处维护，写久了必然对不上；这一版把维度行搬走，
+       同名并进 stance，没有同名就建一条草稿。迁移是纯函数，单测里先钉死四种情况。
+       整份重写——加表只追加，前面的一张都不能少。 */
+    this.version(19)
+      .stores({
+        projects: '++id, &gid, title, updatedAt, universeId',
+        worldDims: '++id, &gid, projectId, order',
+        goldenFingers: '++id, &gid, projectId',
+        characters: '++id, &gid, projectId, role',
+        factions: '++id, &gid, projectId, type',
+        powerSystems: 'projectId, &gid',
+        terms: '++id, &gid, projectId, name',
+        volumes: '++id, &gid, projectId, index',
+        chapters: '++id, &gid, projectId, index',
+        foreshadows: '++id, &gid, projectId, planChapter',
+        constraints: '++id, &gid, projectId',
+        numericFacts: '++id, &gid, projectId',
+        dismissed: '++id, &gid, &[projectId+key]',
+        benchmarks: '++id, &gid, projectId, firstOrder',
+        signals: '++id, &gid, projectId, sampleDate',
+        readers: 'projectId, &gid',
+        retention: '++id, &gid, projectId, chapterNo',
+        opsDaily: '++id, &gid, &[projectId+date]',
+        direction: 'projectId, &gid',
+        trash: '++id, &gid, projectId, deletedAt',
+        settingTrash: '++id, &gid, projectId, deletedAt',
+        relations: '++id, &gid, projectId, fromId, toId',
+        timeline: '++id, &gid, projectId, order',
+        snapshots: '++id, &gid, projectId, chapterId, at',
+        materials: '++id, &gid, projectId, order',
+        localBackups: '++id, createdAt, day',
+        publishPlans: '++id, &gid, projectId, chapterNo, date',
+        annotations: '++id, &gid, projectId, chapterNo',
+        outbox: '++id, projectId, &[tbl+gid], at',
+        syncMeta: 'projectId',
+        universes: '++id, name',
+        members: '++id, projectId, role',
+        contracts: '++id, projectId',
+        chapterMeta: '++id, &[projectId+chapterId], projectId, index',
+      })
+      .upgrade(async (tx) => {
+        const dims = (await tx.table('worldDims').toArray()) as {
+          id?: number
+          projectId: number
+          dimension: string
+          content: string
+          revealVolume?: number | null
+          order?: number
+          createdAt?: number
+        }[]
+        if (!dims.some((d) => d.dimension === '势力')) return
+        const facs = (await tx.table('factions').toArray()) as {
+          id?: number
+          projectId: number
+          name: string
+          stance?: string
+          ideology?: string
+          order?: number
+        }[]
+        const plan = planWorldDimMerge(dims, facs)
+        for (const u of plan.updates) {
+          await tx.table('factions').update(u.id, { stance: u.stance, updatedAt: Date.now() })
+        }
+        for (const c of plan.creates) {
+          // 事务里的这张表不是 db.table() 的同一个实例，creating 钩子不保证跑到，
+          // gid 在这里自己补，别把唯一索引留给运气
+          await tx.table('factions').add({ ...c, gid: newGid() })
+        }
+        for (const id of plan.deletes) await tx.table('worldDims').delete(id)
+      })
+
+    /* v20：设定 → 正文引用索引 + 设定改动历史（B3-1 / B3-8）。
+       索引是派生表：章节或设定一变就整本标脏、下次打开设定页重建，
+       所以这里不需要 upgrade 迁移函数，建空表即可。
+       历史表跟着设定行存快照，保留最近 20 版，回滚就是拿 before 写回去。 */
+    this.version(20)
+      .stores({
+        projects: '++id, &gid, title, updatedAt, universeId',
+        worldDims: '++id, &gid, projectId, order',
+        goldenFingers: '++id, &gid, projectId',
+        characters: '++id, &gid, projectId, role',
+        factions: '++id, &gid, projectId, type',
+        powerSystems: 'projectId, &gid',
+        terms: '++id, &gid, projectId, name',
+        volumes: '++id, &gid, projectId, index',
+        chapters: '++id, &gid, projectId, index',
+        foreshadows: '++id, &gid, projectId, planChapter',
+        constraints: '++id, &gid, projectId',
+        numericFacts: '++id, &gid, projectId',
+        dismissed: '++id, &gid, &[projectId+key]',
+        benchmarks: '++id, &gid, projectId, firstOrder',
+        signals: '++id, &gid, projectId, sampleDate',
+        readers: 'projectId, &gid',
+        retention: '++id, &gid, projectId, chapterNo',
+        opsDaily: '++id, &gid, &[projectId+date]',
+        direction: 'projectId, &gid',
+        trash: '++id, &gid, projectId, deletedAt',
+        settingTrash: '++id, &gid, projectId, deletedAt',
+        relations: '++id, &gid, projectId, fromId, toId',
+        timeline: '++id, &gid, projectId, order',
+        snapshots: '++id, &gid, projectId, chapterId, at',
+        materials: '++id, &gid, projectId, order',
+        localBackups: '++id, createdAt, day',
+        publishPlans: '++id, &gid, projectId, chapterNo, date',
+        annotations: '++id, &gid, projectId, chapterNo',
+        outbox: '++id, projectId, &[tbl+gid], at',
+        syncMeta: 'projectId',
+        universes: '++id, name',
+        members: '++id, projectId, role',
+        contracts: '++id, projectId',
+        chapterMeta: '++id, &[projectId+chapterId], projectId, index',
+        settingRefs: '++id, projectId, [projectId+sourceTable], [projectId+sourceTable+sourceId], chapterId',
+        settingHistory: '++id, projectId, [projectId+table+rowId], at',
+      })
+
+    /* v21：逐栏字段处置（处理清单第 7 节）。
+       - terms 删 related / status / firstChapter：关联靠引用索引反查，状态与首现章由正文算。
+         旧值不扔，拼进 note —— 作者填过的东西，升级后还看得见。
+       - factions 删 members：成员从人物档案的「所属阵营」反查，两处都填必然对不上。
+       - 新增可选字段（awakeningChapter / unitAliases / tolerance / tiers[].revealVolume）：
+         老数据留 null，不写 upgrade 也不会坏，这里补成显式 null，省得各处判 undefined。 */
+    this.version(21)
+      .stores({
+        projects: '++id, &gid, title, updatedAt, universeId',
+        worldDims: '++id, &gid, projectId, order',
+        goldenFingers: '++id, &gid, projectId',
+        characters: '++id, &gid, projectId, role',
+        factions: '++id, &gid, projectId, type',
+        powerSystems: 'projectId, &gid',
+        terms: '++id, &gid, projectId, name',
+        volumes: '++id, &gid, projectId, index',
+        chapters: '++id, &gid, projectId, index',
+        foreshadows: '++id, &gid, projectId, planChapter',
+        constraints: '++id, &gid, projectId',
+        numericFacts: '++id, &gid, projectId',
+        dismissed: '++id, &gid, &[projectId+key]',
+        benchmarks: '++id, &gid, projectId, firstOrder',
+        signals: '++id, &gid, projectId, sampleDate',
+        readers: 'projectId, &gid',
+        retention: '++id, &gid, projectId, chapterNo',
+        opsDaily: '++id, &gid, &[projectId+date]',
+        direction: 'projectId, &gid',
+        trash: '++id, &gid, projectId, deletedAt',
+        settingTrash: '++id, &gid, projectId, deletedAt',
+        relations: '++id, &gid, projectId, fromId, toId',
+        timeline: '++id, &gid, projectId, order',
+        snapshots: '++id, &gid, projectId, chapterId, at',
+        materials: '++id, &gid, projectId, order',
+        localBackups: '++id, createdAt, day',
+        publishPlans: '++id, &gid, projectId, chapterNo, date',
+        annotations: '++id, &gid, projectId, chapterNo',
+        outbox: '++id, projectId, &[tbl+gid], at',
+        syncMeta: 'projectId',
+        universes: '++id, name',
+        members: '++id, projectId, role',
+        contracts: '++id, projectId',
+        chapterMeta: '++id, &[projectId+chapterId], projectId, index',
+        settingRefs: '++id, projectId, [projectId+sourceTable], [projectId+sourceTable+sourceId], chapterId',
+        settingHistory: '++id, projectId, [projectId+table+rowId], at',
+      })
+      .upgrade(async (tx) => {
+        /* 名词表：三个字段的旧值搬进备注，再删字段 */
+        await tx
+          .table('terms')
+          .toCollection()
+          .modify((row: Record<string, unknown>) => {
+            const legacy: string[] = []
+            const related = String(row.related ?? '').trim()
+            if (related) legacy.push(`关联（旧字段「关联人物 / 势力」）：${related}`)
+            const status = String(row.status ?? '').trim()
+            if (status) legacy.push(`状态（旧字段）：${status}；现在由正文引用自动判断`)
+            const first = row.firstChapter
+            if (typeof first === 'number') legacy.push(`首现章（旧字段）：第 ${first} 章；现在由正文索引算`)
+            if (legacy.length) {
+              const note = String(row.note ?? '').trim()
+              row.note = [note, ...legacy].filter(Boolean).join('\n')
+            }
+            delete row.related
+            delete row.status
+            delete row.firstChapter
+            if (row.revealVolume === undefined) row.revealVolume = null
+          })
+
+        /* 势力：成员文字搬进备注，成员名单改由人物档案反查 */
+        await tx
+          .table('factions')
+          .toCollection()
+          .modify((row: Record<string, unknown>) => {
+            const members = String(row.members ?? '').trim()
+            if (members) {
+              const note = String(row.note ?? '').trim()
+              row.note = [note, `成员（旧字段「成员」）：${members}`].filter(Boolean).join('\n')
+            }
+            delete row.members
+          })
+
+        /* 新字段补成显式 null / 空数组：读的地方不必再分 undefined 和 null */
+        await tx
+          .table('goldenFingers')
+          .toCollection()
+          .modify((row: Record<string, unknown>) => {
+            if (row.awakeningChapter === undefined) row.awakeningChapter = null
+          })
+        await tx
+          .table('numericFacts')
+          .toCollection()
+          .modify((row: Record<string, unknown>) => {
+            if (!Array.isArray(row.unitAliases)) row.unitAliases = []
+            if (row.tolerance === undefined) row.tolerance = null
+          })
+        await tx
+          .table('powerSystems')
+          .toCollection()
+          .modify((row: Record<string, unknown>) => {
+            const tiers = Array.isArray(row.tiers) ? (row.tiers as Record<string, unknown>[]) : []
+            row.tiers = tiers.map((t) => ({ ...t, revealVolume: t.revealVolume ?? null }))
+          })
+      })
+
+
+    /* v22：世界观不再有「势力」这个维度 —— 势力有自己的库和自己的关系图，
+       同一件事在两栏各写一份，正文里就不知道该听谁。
+       老库里那一条不直接删：作者可能在里面写了整段设定，先搬进回收站（7 天可恢复），
+       让他能看见「这条去哪了」，而不是第二天发现少了一段。 */
+    this.version(22)
+      .stores({
+        projects: '++id, &gid, title, updatedAt, universeId',
+        worldDims: '++id, &gid, projectId, order',
+        goldenFingers: '++id, &gid, projectId',
+        characters: '++id, &gid, projectId, role',
+        factions: '++id, &gid, projectId, type',
+        powerSystems: 'projectId, &gid',
+        terms: '++id, &gid, projectId, name',
+        volumes: '++id, &gid, projectId, index',
+        chapters: '++id, &gid, projectId, index',
+        foreshadows: '++id, &gid, projectId, planChapter',
+        constraints: '++id, &gid, projectId',
+        numericFacts: '++id, &gid, projectId',
+        dismissed: '++id, &gid, &[projectId+key]',
+        benchmarks: '++id, &gid, projectId, firstOrder',
+        signals: '++id, &gid, projectId, sampleDate',
+        readers: 'projectId, &gid',
+        retention: '++id, &gid, projectId, chapterNo',
+        opsDaily: '++id, &gid, &[projectId+date]',
+        direction: 'projectId, &gid',
+        trash: '++id, &gid, projectId, deletedAt',
+        settingTrash: '++id, &gid, projectId, deletedAt',
+        relations: '++id, &gid, projectId, fromId, toId',
+        timeline: '++id, &gid, projectId, order',
+        snapshots: '++id, &gid, projectId, chapterId, at',
+        materials: '++id, &gid, projectId, order',
+        localBackups: '++id, createdAt, day',
+        publishPlans: '++id, &gid, projectId, chapterNo, date',
+        annotations: '++id, &gid, projectId, chapterNo',
+        outbox: '++id, projectId, &[tbl+gid], at',
+        syncMeta: 'projectId',
+        universes: '++id, name',
+        members: '++id, projectId, role',
+        contracts: '++id, projectId',
+        chapterMeta: '++id, &[projectId+chapterId], projectId, index',
+        settingRefs: '++id, projectId, [projectId+sourceTable], [projectId+sourceTable+sourceId], chapterId',
+        settingHistory: '++id, projectId, [projectId+table+rowId], at',
+      })
+      .upgrade(async (tx) => {
+        const dead = (await tx.table('worldDims').toArray()) as Record<string, unknown>[]
+        for (const row of dead) {
+          if (String(row.dimension ?? '').trim() !== '势力') continue
+          const id = row.id as number
+          const snapshot = { ...row }
+          delete snapshot.id
+          await tx.table('settingTrash').add({
+            projectId: row.projectId,
+            table: 'worldDims',
+            rowId: id,
+            snapshot,
+            label: '势力 · 世界观旧维度',
+            deletedAt: Date.now(),
+          })
+          await tx.table('worldDims').delete(id)
+        }
+      })
+
+    /* v23：只读分享（D2）与批注（D3）。
+       两张表都是本机产物：分享快照是「某一刻的定稿」，批注是读者留在快照上的话。
+       不进备份、不进同步 —— 复制到另一台机器，token 与服务端都不在那儿，链接是死的。 */
+    this.version(23)
+      .stores({
+        shares: 'token, projectId, createdAt',
+        shareNotes: '++id, token, [token+sectionId], at',
+      })
+      .upgrade(async () => {
+        /* 纯新增表，没有要搬的数据 */
+      })
+
     /* 新建行自动打 gid：24 张表的写入口太多，逐个改调用点既啰嗦又容易漏，
        统一在 Dexie 的 creating 钩子上兜住。已有 gid 的不动。 */
     for (const name of GID_TABLES) {
@@ -505,6 +856,22 @@ export class NovelDB extends Dexie {
     this.table('chapters').hook('deleting', (_pk, obj) => {
       markChapterMetaDirty((obj as { projectId?: ID }).projectId)
     })
+
+    /* 引用索引跟着一起标脏：章节改了、设定改名了，索引都过期。
+       读取方（设定页）看到标记就整本重建，不在这里同步跑扫描。 */
+    for (const t of ['chapters', 'terms', 'factions', 'goldenFingers', 'characters', 'numericFacts']) {
+      const table = this.table(t)
+      table.hook('creating', (_pk, obj) => {
+        markRefsDirty((obj as { projectId?: ID }).projectId)
+      })
+      table.hook('updating', (mods, _pk, obj) => {
+        const pid = (mods as { projectId?: ID }).projectId ?? (obj as { projectId?: ID }).projectId
+        markRefsDirty(pid)
+      })
+      table.hook('deleting', (_pk, obj) => {
+        markRefsDirty((obj as { projectId?: ID }).projectId)
+      })
+    }
   }
 }
 
@@ -536,6 +903,32 @@ export function clearChapterMetaDirty(projectId: ID, token: string | null): void
     if (chapterMetaDirtyToken(projectId) === token) localStorage.removeItem(CM_DIRTY + projectId)
   } catch {
     /* 清不掉就保留脏标记，最多多重建一次 */
+  }
+}
+
+/* 引用索引的脏标记：章节写、设定写都要标，读到脏就整本重建。
+   和 chapterMeta 用同一套「读时重建」思路，只是键分开。 */
+const REF_DIRTY = 'nf:refs-dirty:'
+export function markRefsDirty(projectId: ID | undefined): void {
+  if (projectId == null) return
+  try {
+    localStorage.setItem(REF_DIRTY + projectId, '1')
+  } catch {
+    /* 隐私模式写不了：索引会退化成每次打开设定页都重建 */
+  }
+}
+export function refsDirty(projectId: ID): boolean {
+  try {
+    return localStorage.getItem(REF_DIRTY + projectId) === '1'
+  } catch {
+    return true
+  }
+}
+export function clearRefsDirty(projectId: ID): void {
+  try {
+    localStorage.removeItem(REF_DIRTY + projectId)
+  } catch {
+    /* 忽略 */
   }
 }
 

@@ -117,12 +117,12 @@ export function Field({
     <div id={id} className={cls('block scroll-mt-28', className, error ? 'is-invalid' : undefined)}>
       <span id={uid} className="mb-1.5 flex items-baseline gap-1 text-small font-medium tracking-[0.02em] text-ink-soft">
         {label}
-        {required && <span className="text-red-500">*</span>}
+        {required && <span className="text-danger-dot">*</span>}
         {ok && !error && <span className="ml-auto text-micro font-normal text-brand">✓</span>}
       </span>
       {items.map((item, i) => (i === 0 ? control : item))}
       {error ? (
-        <span id={errId} className="mt-1 block text-micro leading-relaxed text-red-600">{error}</span>
+        <span id={errId} className="mt-1 block text-micro leading-relaxed text-danger-ink">{error}</span>
       ) : hint ? (
         <span className="mt-1 block text-micro leading-relaxed text-ink-soft/85">{hint}</span>
       ) : null}
@@ -150,7 +150,7 @@ const variants: Record<Variant, string> = {
   outline: 'btn-paper text-ink',
   ghost: 'text-ink-soft hover-solid hover:text-ink active:bg-line/60',
   // 危险操作要一眼看出是红的，但不能比主操作更抢：浅红底 + 红描边
-  danger: 'border border-red-200 bg-red-50 text-red-700 hover:border-red-300 hover:bg-red-100 active:bg-red-200/70',
+  danger: 'border border-danger-line bg-danger-bg text-danger-ink hover:border-danger-line-strong hover:bg-danger-bg-strong active:bg-danger-bg-strong/70',
 }
 
 export function Btn({
@@ -222,7 +222,7 @@ export function Card({
   /** 有信息含义的编号（步骤号、卷号）；纯装饰别传 */
   index?: string
 }) {
-  const bar = { brand: 'bg-brand', warn: 'bg-amber-500', neutral: 'bg-ink-soft/30' }[accent ?? 'brand']
+  const bar = { brand: 'bg-brand', warn: 'bg-warn-bg0', neutral: 'bg-ink-soft/30' }[accent ?? 'brand']
   const shell =
     level === 'primary'
       ? 'card-primary tex bg-surface'
@@ -357,8 +357,8 @@ export function StatCard({
 }) {
   const dot = {
     brand: 'bg-brand',
-    warn: 'bg-amber-500',
-    danger: 'bg-red-500',
+    warn: 'bg-warn-bg0',
+    danger: 'bg-danger-dot',
     neutral: 'bg-ink-soft/40',
   }[tone]
   return (
@@ -454,16 +454,16 @@ export function Badge({
     neutral: 'bg-paper-deep text-ink-soft',
     brand: 'bg-brand/10 text-brand',
     accent: 'bg-accent/12 text-accent',
-    warn: 'bg-amber-100 text-amber-800',
-    danger: 'bg-red-100 text-red-700',
+    warn: 'bg-warn-bg-strong text-warn-ink-soft',
+    danger: 'bg-danger-bg-strong text-danger-ink',
     muted: 'bg-transparent text-ink-soft/85 ring-1 ring-inset ring-line',
   }
   const dots = {
     neutral: 'bg-ink-soft/50',
     brand: 'bg-brand',
     accent: 'bg-accent',
-    warn: 'bg-amber-500',
-    danger: 'bg-red-500',
+    warn: 'bg-warn-bg0',
+    danger: 'bg-danger-dot',
     muted: 'bg-ink-soft/50',
   }
   return (

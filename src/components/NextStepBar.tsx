@@ -61,11 +61,13 @@ export function NextStepBar({
   // 硬门禁：红线、全过要求、比例门槛，任一不满足且没显式豁免时锁住
   // 以前 hard 分支不看 override，点了「仍要继续」也不解锁，是个死按钮。
   const locked = ((blockedByIssues || (hard && !filled) || belowRatio) && !override)
+  // 文案别喊「不能前进」（P1-A4）：门禁该锁就锁，但话要说成「建议先补」——
+  // 作者看到「不能」只会去找绕过按钮，看到「建议」才会想想是不是真该补。
   const lockReason = blockedByIssues
-    ? `先处理 ${blockingCount} 处红线 · 不能前进`
+    ? `先处理 ${blockingCount} 处红线 · 也可以先写着`
     : belowRatio
-      ? `完成度 ${Math.round(ratio * 100)}% · 未到 ${Math.round((minRatio ?? 0) * 100)}% 门槛`
-      : `还差 ${all - passed} 项 · 不能前进`
+      ? `完成度 ${Math.round(ratio * 100)}% · 还没到 ${Math.round((minRatio ?? 0) * 100)}% 门槛`
+      : `还差 ${all - passed} 项 · 建议先补，也可以直接去写`
 
   return (
     <div

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useFocusTrap } from '../lib/useFocusTrap'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
@@ -8,7 +9,7 @@ import { countWords } from '../lib/rules'
 import { GROUP_EXTRAS, SHORTCUTS, STAGES } from '../lib/stages'
 import { useApp } from '../store/app'
 
-type Kind = 'page' | 'chapter' | 'project'
+type Kind = 'page' | 'chapter' | 'text' | 'setting' | 'project'
 
 type Item = {
   key: string
@@ -18,10 +19,31 @@ type Item = {
   pick: () => void
 }
 
-const GROUP: Record<Kind, string> = { page: '页面', chapter: '章节', project: '项目' }
+const GROUP: Record<Kind, string> = {
+  page: '页面',
+  chapter: '章节',
+  text: '正文命中',
+  setting: '设定',
+  project: '项目',
+}
+
+/** 设定条目最多给这么多条：这是跳转面板，不是设定库的第二个列表 */
+const SETTING_CAP = 18
 
 /** 章节多的书写到两千章时，面板不能一次渲染两千行 */
 const CHAPTER_CAP = 30
+/** 正文命中只给最靠前的几条：这里要的是「带我回现场」，不是搜索报告 */
+const TEXT_CAP = 8
+/** 单字搜正文噪音太大（「我」「的」满篇都是），两个字符起才扫 */
+const TEXT_MIN = 2
+
+/** 取命中词前后各 16 个字，抹平换行，两头补省略号 */
+function snippet(content: string, at: number, len: number): string {
+  const start = Math.max(0, at - 16)
+  const end = Math.min(content.length, at + len + 16)
+  const body = content.slice(start, end).replace(/\s+/g, ' ').trim()
+  return `${start > 0 ? '…' : ''}${body}${end < content.length ? '…' : ''}`
+}
 
 /**
  * Ctrl/⌘ + K 全局跳转。
@@ -34,9 +56,16 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const currentProjectId = useApp((s) => s.currentProjectId)
   const setCurrentProject = useApp((s) => s.setCurrentProject)
   const [q, setQ] = useState('')
+  // 正文扫描可能几十毫秒：输入框跟手，列表慢半拍，别让人打字卡住
+  const dq = useDeferredValue(q)
   const [sel, setSel] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  /** 选中一项跳走时不要再把焦点抢回来，否则新页面的聚焦会被打断 */
+  const jumped = useRef(false)
+  // 输入框在下面自己 focus；这里只保证 Tab 不跑到弹层外面
+  useFocusTrap(true, panelRef, { autofocus: false })
 
   const projects = useLiveQuery(() => projectsByRecent(), [])
   const chapters = useLiveQuery(
@@ -47,8 +76,58 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     [currentProjectId],
   )
 
+  /** 设定条目：Ctrl+K 里直接找到某条名词 / 势力 / 金手指，回车跳到设定页并选中它 */
+  const settingRows = useLiveQuery(
+    async () => {
+      if (currentProjectId == null) return []
+      const [terms, factions, gfs] = await Promise.all([
+        db.terms.where('projectId').equals(currentProjectId).toArray(),
+        db.factions.where('projectId').equals(currentProjectId).toArray(),
+        db.goldenFingers.where('projectId').equals(currentProjectId).toArray(),
+      ])
+      const vol = (v: unknown) => (v == null ? '未标卷' : `第 ${v} 卷`)
+      return [
+        ...terms.map((t) => ({
+          id: t.id,
+          tab: '名词表',
+          name: t.name,
+          type: t.type || '名词',
+          extra: vol(t.revealVolume),
+          hay: `${t.name} ${(t.aliases ?? []).join(' ')} ${t.definition ?? ''}`,
+        })),
+        ...factions.map((f) => ({
+          id: f.id,
+          tab: '势力',
+          name: f.name,
+          type: f.type || '势力',
+          extra: vol(f.revealVolume),
+          hay: `${f.name} ${f.ideology ?? ''} ${f.stance ?? ''}`,
+        })),
+        ...gfs.map((g) => ({
+          id: g.id,
+          tab: '金手指',
+          name: g.name,
+          type: '金手指',
+          extra: vol(g.revealVolume),
+          hay: `${g.name} ${g.ability ?? ''} ${g.boundary ?? ''}`,
+        })),
+      ]
+    },
+    [currentProjectId],
+  )
+
   useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null
     inputRef.current?.focus()
+    return () => {
+      if (jumped.current) return
+      // Ctrl K 打开时焦点在 body，那就还给顶栏那颗按钮，别让焦点掉到页面上
+      const back =
+        opener && opener !== document.body && document.contains(opener)
+          ? opener
+          : document.querySelector<HTMLElement>('header button[title^="跳转页面"]')
+      back?.focus?.()
+    }
   }, [])
 
   /** 焦点万一不在输入框里（点过列表、切过窗口），Esc 也得能关 */
@@ -66,7 +145,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   }
 
   const items = useMemo<Item[]>(() => {
-    const kw = q.trim().toLowerCase()
+    const kw = dq.trim().toLowerCase()
     const hit = (...s: (string | undefined)[]) =>
       !kw || s.some((x) => (x ?? '').toLowerCase().includes(kw))
 
@@ -74,17 +153,56 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
     // 章节排在最前面：写的时候十次里有九次是要跳到某一章，不是去某个功能页
     const sorted = [...(chapters ?? [])].sort((a, b) => a.index - b.index)
+    const titleHit = new Set<number>()
     let shown = 0
     for (const c of sorted) {
       if (!hit(c.title, `第${c.index}章`, `第 ${c.index} 章`)) continue
       if (shown >= CHAPTER_CAP) break
       shown++
+      if (c.id != null) titleHit.add(c.id)
       out.push({
         key: `c:${c.id}`,
         kind: 'chapter',
         label: `第 ${c.index} 章 · ${c.title || '未命名'}`,
         hint: `${countWords(c.content).toLocaleString()} 字`,
         pick: () => go(`/manuscript?index=${c.index}`),
+      })
+    }
+
+    // 正文命中：只在当前这本书里找，且跳过标题已经命中的章，同一章不占两行
+    if (kw.length >= TEXT_MIN) {
+      let n = 0
+      for (const c of sorted) {
+        if (n >= TEXT_CAP) break
+        if (c.id != null && titleHit.has(c.id)) continue
+        const content = c.content ?? ''
+        if (!content) continue
+        let at = content.indexOf(kw)
+        if (at < 0 && /[a-z]/.test(kw)) at = content.toLowerCase().indexOf(kw)
+        if (at < 0) continue
+        n++
+        out.push({
+          key: `t:${c.id}`,
+          kind: 'text',
+          label: snippet(content, at, kw.length),
+          hint: `第 ${c.index} 章`,
+          pick: () => go(`/manuscript?index=${c.index}`),
+        })
+      }
+    }
+
+    // 设定：书名记得住、条目名字记不住的时候，直接输一个字就能落到那一条
+    let settingShown = 0
+    for (const s of settingRows ?? []) {
+      if (settingShown >= SETTING_CAP) break
+      if (kw && !s.hay.toLowerCase().includes(kw)) continue
+      settingShown++
+      out.push({
+        key: `s:${s.tab}:${s.id}`,
+        kind: 'setting',
+        label: `${s.tab} · ${s.name || '未命名'}`,
+        hint: `${s.type} · ${s.extra}`,
+        pick: () => go(`/setting?tab=${encodeURIComponent(s.tab)}&q=${encodeURIComponent(s.name || '')}&id=${s.id}`),
       })
     }
 
@@ -115,7 +233,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     }
 
     return out
-  }, [q, chapters, projects, currentProjectId, setCurrentProject]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [dq, chapters, settingRows, projects, currentProjectId, setCurrentProject]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 列表变短（或换关键词）时别停在越界的下标上
   useEffect(() => {
@@ -137,7 +255,10 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       // 中文输入法还在拼字时回车是「上屏」，不是「打开」
       if (e.nativeEvent.isComposing) return
       const it = items[sel]
-      if (it) it.pick()
+      if (it) {
+        jumped.current = true
+        it.pick()
+      }
     } else if (e.key === 'Escape') {
       onClose()
     }
@@ -145,11 +266,16 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="跳转面板"
       className="fixed inset-0 z-[60] flex items-start justify-center bg-ink/25 px-3 pt-[10vh] backdrop-blur-sm sm:px-4 sm:pt-[12vh]"
       onMouseDown={onClose}
     >
       <div
-        className="w-full max-w-[520px] overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
+        ref={panelRef}
+        tabIndex={-1}
+        className="w-full max-w-[520px] overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl outline-none"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-2 border-b border-line px-4">
@@ -158,13 +284,14 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           </span>
           <input
             ref={inputRef}
+            aria-label="搜索页面、章节、正文、项目"
             value={q}
             onChange={(e) => {
               setQ(e.target.value)
               setSel(0)
             }}
             onKeyDown={onKeyDown}
-            placeholder="去哪儿？页面、章节、项目"
+            placeholder="去哪儿？页面、章节、正文、项目"
             className="min-w-0 flex-1 bg-transparent py-3 text-sm text-ink outline-none placeholder:text-ink-soft/85"
             spellCheck={false}
           />
@@ -191,13 +318,16 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                 type="button"
                 data-idx={i}
                 onMouseEnter={() => setSel(i)}
-                onClick={() => it.pick()}
+                onClick={() => {
+                  jumped.current = true
+                  it.pick()
+                }}
                 className={`flex w-full items-center gap-3 px-4 py-2 text-left text-[13px] transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
                   i === sel ? 'bg-brand/10 text-ink' : 'text-ink-soft hover-solid'
                 }`}
               >
                 <span className="min-w-0 flex-1 truncate">{it.label}</span>
-                {it.hint && <span className="shrink-0 text-xs text-ink-soft/85">{it.hint}</span>}
+                {it.hint && <span className="shrink-0 text-xs text-ink-soft">{it.hint}</span>}
               </button>
             </div>
           ))}
