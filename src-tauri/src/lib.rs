@@ -294,6 +294,26 @@ fn serve_wakeup(app: &tauri::AppHandle) {
     });
 }
 
+/// 读一次安装器留下的标记，读完就删：fresh = 用户自己双击安装包；update = 应用内自更新。
+/// 标记由 installer/novel-forge.nsi 写在 %LOCALAPPDATA%\com.novelforge.app\install-mode.txt。
+/// 只认一个词，别的一律当没有：老安装器根本不写这个文件。
+#[tauri::command]
+fn take_install_mode() -> Option<String> {
+    let base = std::env::var_os("LOCALAPPDATA")?;
+    let path = std::path::PathBuf::from(base)
+        .join("com.novelforge.app")
+        .join("install-mode.txt");
+    let text = std::fs::read_to_string(&path).ok()?;
+    // 删掉：同一份标记只生效一次，否则以后每次正常启动都被当成刚装完
+    let _ = std::fs::remove_file(&path);
+    let mode = text.trim().to_ascii_lowercase();
+    if mode.is_empty() {
+        None
+    } else {
+        Some(mode)
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // 这一步必须早于 tauri::Builder：晚一步，第二个实例会把窗口先画出来再退出，
@@ -308,7 +328,14 @@ pub fn run() {
             serve_wakeup(app.handle());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![cloud_post, cloud_get, check_update, download_update, launch_installer])
+        .invoke_handler(tauri::generate_handler![
+            cloud_post,
+            cloud_get,
+            check_update,
+            download_update,
+            launch_installer,
+            take_install_mode
+        ])
         .run(tauri::generate_context!())
         .expect("启动失败：无法创建窗口");
 }
