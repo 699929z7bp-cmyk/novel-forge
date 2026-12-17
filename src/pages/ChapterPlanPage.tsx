@@ -460,13 +460,13 @@ function ChapterPlanInner() {
             label: '红色报警',
             value: reds,
             hint: reds ? '结构性风险，先改这里' : '没有硬伤',
-            tone: reds ? 'text-red-600' : 'text-ink',
+            tone: reds ? 'text-danger-ink' : 'text-ink',
           },
           {
             label: '黄色提醒',
             value: alarms.length - reds,
             hint: '看一眼就好，不必逐条改',
-            tone: 'text-amber-700',
+            tone: 'text-warn-ink-soft',
           },
         ].map((s) => (
           <div key={s.label} className="rounded-xl border border-line bg-surface px-4 py-3">
@@ -531,7 +531,7 @@ function ChapterPlanInner() {
             </span>
             {hasRanges && <span className="text-ink-soft/85">竖白缝 = 换卷</span>}
             {sorted.length > STRIP_MAX && (
-              <span className="flex items-center gap-2 text-amber-700">
+              <span className="flex items-center gap-2 text-warn-ink-soft">
                 <button type="button" onClick={() => setStripPage(Math.max(0, sp - 1))} disabled={sp === 0} className="underline-offset-2 hover:underline disabled:opacity-40">
                   往前一段
                 </button>
@@ -627,14 +627,14 @@ function ChapterPlanInner() {
                 <div
                   key={a.id}
                   className={`rounded-lg border px-3 py-2 ${
-                    a.level === 'red' ? 'border-red-200 bg-red-50/70' : 'border-amber-200 bg-amber-50/70'
+                    a.level === 'red' ? 'border-danger-line bg-danger-bg/70' : 'border-warn-line bg-warn-bg/70'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div
                         className={`text-xs font-medium ${
-                          a.level === 'red' ? 'text-red-800' : 'text-amber-800'
+                          a.level === 'red' ? 'text-danger-ink-strong' : 'text-warn-ink-soft'
                         }`}
                       >
                         {a.title}
@@ -729,7 +729,7 @@ function ChapterPlanInner() {
                         onConfirm={() => purgeTrash(t.id!)}
                         confirmText="彻底删除"
                         title="彻底删除这一章（不可恢复）"
-                        className="rounded-md px-1.5 py-0.5 text-xs text-ink-soft/85 hover:text-red-600"
+                        className="rounded-md px-1.5 py-0.5 text-xs text-ink-soft/85 hover:text-danger-ink"
                       />
                     </div>
                   </div>
@@ -882,7 +882,7 @@ function ChapterPlanInner() {
                           const hint = chapterDirectionHint(dir, row)
                           if (!hint || !hint.drift) return null
                           return (
-                            <p className="pl-11 text-xs leading-[1.6] text-amber-800/90">
+                            <p className="pl-11 text-xs leading-[1.6] text-warn-ink-soft/90">
                               方向不一致：{hint.text}
                             </p>
                           )
@@ -891,6 +891,7 @@ function ChapterPlanInner() {
                           <span className="w-9 shrink-0 text-xs text-ink-soft/85">人物</span>
                           <div className="min-w-0 flex-1">
                             <CharacterPicker
+                              label={`第 ${row.index} 章 出场人物`}
                               characters={characters}
                               value={row.characterIds ?? []}
                               onChange={(ids) => save(row.id!, { characterIds: ids })}
@@ -929,8 +930,8 @@ function ChapterPlanInner() {
                             title={`删除第 ${row.index} 章（进回收站，7 天内可恢复）`}
                             onConfirm={() => trashChapter(row.id!)}
                             confirmText="移至回收站"
-                            confirmClassName="inline-flex h-6 items-center whitespace-nowrap rounded-md border border-red-300 bg-red-50 px-2 text-xs text-red-700"
-                            className="ml-auto inline-flex h-6 items-center rounded-md px-1.5 text-xs text-ink-soft/85 hover:text-red-600"
+                            confirmClassName="inline-flex h-6 items-center whitespace-nowrap rounded-md border border-danger-line-strong bg-danger-bg px-2 text-xs text-danger-ink"
+                            className="ml-auto inline-flex h-6 items-center rounded-md px-1.5 text-xs text-ink-soft/85 hover:text-danger-ink"
                           />
                         </div>
                       </div>
@@ -967,7 +968,9 @@ function ChapterPlanInner() {
                   <th className={`${ths} w-20`}>目标字数</th>
                   <th className={`${ths} w-16`}>实写</th>
                   <th className={`${ths} w-16`}>状态</th>
-                  <th className={`${ths} w-10`}></th>
+                  <th className={`${ths} w-10`}>
+                    <span className="sr-only">操作</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -1010,7 +1013,7 @@ function ChapterPlanInner() {
                                 四件 {[g.volume.goal, g.volume.conflict, g.volume.climax, g.volume.hook].filter((x) => (x ?? '').trim()).length}/4
                               </span>
                             )}
-                            {g.chapters.length === 0 && <span className="text-amber-700">这一卷的章范围里还没有细纲</span>}
+                            {g.chapters.length === 0 && <span className="text-warn-ink-soft">这一卷的章范围里还没有细纲</span>}
                           </div>
                         </td>
                       </tr>
@@ -1046,6 +1049,7 @@ function ChapterPlanInner() {
                           <td className="sticky left-10 z-10 border-r border-line bg-surface px-1 group-hover-row">
                             <input
                               className={cell}
+                              aria-label={`第 ${row.index} 章 标题`}
                               defaultValue={row.title ?? ''}
                               placeholder="未命名"
                               onBlur={(e) => e.target.value !== row.title && save(row.id!, { title: e.target.value })}
@@ -1055,6 +1059,7 @@ function ChapterPlanInner() {
                             <input
                               type="number"
                               className={cell}
+                              aria-label={`第 ${row.index} 章 故事天`}
                               defaultValue={row.storyDay ?? ''}
                               placeholder="—"
                               onBlur={(e) =>
@@ -1066,6 +1071,7 @@ function ChapterPlanInner() {
                           <td className="px-1">
                             <input
                               className={cell}
+                              aria-label={`第 ${row.index} 章 本章目标`}
                               defaultValue={row.goal ?? ''}
                               placeholder="这一章要做什么"
                               onBlur={(e) => e.target.value !== row.goal && save(row.id!, { goal: e.target.value })}
@@ -1074,6 +1080,7 @@ function ChapterPlanInner() {
                           <td className="px-1">
                             <input
                               className={cell}
+                              aria-label={`第 ${row.index} 章 核心冲突`}
                               defaultValue={row.conflict ?? ''}
                               placeholder="谁和谁冲突"
                               onBlur={(e) => e.target.value !== row.conflict && save(row.id!, { conflict: e.target.value })}
@@ -1084,9 +1091,10 @@ function ChapterPlanInner() {
                               const h = chapterDirectionHint(dir, row)
                               return (
                                 <Select
-                                  className={`${cell} cursor-pointer ${row.hookType ? '' : 'bg-amber-50'} ${
-                                    h && h.drift ? 'border-l-2 border-l-amber-500' : ''
+                                  className={`${cell} cursor-pointer ${row.hookType ? '' : 'bg-warn-bg'} ${
+                                    h && h.drift ? 'border-l-2 border-l-warn-dot' : ''
                                   }`}
+                                  aria-label={`第 ${row.index} 章 钩子类型`}
                                   title={h && h.drift ? `方向不一致：${h.text}` : undefined}
                                   value={row.hookType}
                                   onChange={(e) => save(row.id!, { hookType: e.target.value })}
@@ -1103,7 +1111,8 @@ function ChapterPlanInner() {
                           </td>
                           <td className="px-1">
                             <Select
-                              className={`${cell} cursor-pointer ${row.pleasureType ? '' : 'bg-amber-50'}`}
+                              className={`${cell} cursor-pointer ${row.pleasureType ? '' : 'bg-warn-bg'}`}
+                              aria-label={`第 ${row.index} 章 爽点类型`}
                               value={row.pleasureType}
                               onChange={(e) => save(row.id!, { pleasureType: e.target.value })}
                             >
@@ -1117,6 +1126,7 @@ function ChapterPlanInner() {
                           </td>
                           <td className="px-1">
                             <CharacterPicker
+                              label={`第 ${row.index} 章 出场人物`}
                               characters={characters}
                               value={row.characterIds ?? []}
                               onChange={(ids) => save(row.id!, { characterIds: ids })}
@@ -1126,6 +1136,7 @@ function ChapterPlanInner() {
                             <input
                               type="number"
                               className={cell}
+                              aria-label={`第 ${row.index} 章 目标字数`}
                               defaultValue={row.wordTarget}
                               onBlur={(e) => Number(e.target.value) !== row.wordTarget && save(row.id!, { wordTarget: Number(e.target.value) || 0 })}
                             />
@@ -1144,8 +1155,8 @@ function ChapterPlanInner() {
                               title={`删除第 ${row.index} 章（进回收站，7 天内可恢复）`}
                               onConfirm={() => trashChapter(row.id!)}
                               confirmText="移至回收站"
-                              confirmClassName="inline-flex h-6 items-center whitespace-nowrap rounded-md border border-red-300 bg-red-50 px-2 text-xs text-red-700 hover:bg-red-100"
-                              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-xs text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
+                              confirmClassName="inline-flex h-6 items-center whitespace-nowrap rounded-md border border-danger-line-strong bg-danger-bg px-2 text-xs text-danger-ink hover:bg-danger-bg-strong"
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-xs text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-danger-bg hover:text-danger-ink sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
                             />
                           </td>
                         </tr>

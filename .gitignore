@@ -32,3 +32,18 @@ tools/audit/results
 # 审查截图与单文件构建产物，不进仓库
 .review-shots/
 dist-single/
+
+# 本地临时与一次性脚本，不进仓库
+.tmp/
+.tmp-shots/
+*.bak
+_dbg*.mjs
+capture*.mjs
+probe-zoom.mjs
+_patch-layout.mjs
+# 本机启动器与重复的工作流副本
+/deploy-pages.yml
+/创作台入口.html
+/创作台链接.txt
+/启动创作台.cmd
+/启动创作台.ps1

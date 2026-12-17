@@ -102,7 +102,8 @@ try {
   await page.goto(`${BASE}/#/direction`, { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('[aria-disabled="true"]', { timeout: 10000 })
   const lockedText = await page.locator('[aria-disabled="true"]').first().innerText()
-  check('空方案主操作被方向门禁锁住', lockedText.includes('不能前进'), true)
+  // 文案在 P1-A4 从「不能前进」改成「建议先补」：门禁照旧锁，话不再喊死
+  check('空方案主操作被方向门禁锁住', lockedText.includes('建议先补') || lockedText.includes('红线'), true)
   const gateCard = page.locator('div.rounded-2xl').filter({ has: page.locator('[aria-disabled="true"]') })
   const beforeLinks = await gateCard.locator('a[href*="/setting"]').count()
   check('豁免前收口条内无可点前进链接', beforeLinks, 0)
@@ -149,7 +150,7 @@ try {
 
   await drawer.getByRole('button', { name: '删除' }).click()
   await sleep(150)
-  await drawer.getByRole('button', { name: '确认删除' }).click()
+  await drawer.getByRole('button', { name: /^确认删除/ }).click()
   await sleep(300)
   check('删除后批注列表清空', await drawer.innerText().then((t) => t.includes('还没有批注')), true)
 

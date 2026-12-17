@@ -10,6 +10,7 @@ export function ConfirmButton({
   children = '×',
   confirmText = '确认删除',
   title,
+  itemName,
   className = '',
   confirmClassName = '',
 }: {
@@ -17,6 +18,8 @@ export function ConfirmButton({
   children?: React.ReactNode
   confirmText?: string
   title?: string
+  /** 读屏用：一页十几个「×」念出来是一样的，必须带上条目名（P1-B3） */
+  itemName?: string
   className?: string
   confirmClassName?: string
 }) {
@@ -33,6 +36,7 @@ export function ConfirmButton({
       <button
         type="button"
         title={title}
+        aria-label={itemName ? `删除「${itemName}」` : undefined}
         onClick={(e) => {
           e.stopPropagation()
           setArmed(true)
@@ -48,6 +52,8 @@ export function ConfirmButton({
     <button
       type="button"
       title="再点一次即删除"
+      // 两次确认是同一个名字：念出来是「确认删除 ××」，不是「确认删除 按钮」
+      aria-label={itemName ? `确认删除「${itemName}」` : undefined}
       onClick={async (e) => {
         e.stopPropagation()
         setArmed(false)
@@ -55,7 +61,7 @@ export function ConfirmButton({
       }}
       className={
         confirmClassName ||
-        'rounded-md border border-red-300 bg-red-50 px-1.5 py-0.5 text-xs font-medium text-red-700 hover:bg-red-100'
+        'rounded-md border border-danger-line-strong bg-danger-bg px-1.5 py-0.5 text-xs font-medium text-danger-ink hover:bg-danger-bg-strong'
       }
     >
       {confirmText}

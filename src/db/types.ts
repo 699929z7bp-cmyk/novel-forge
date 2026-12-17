@@ -85,9 +85,11 @@ export interface GoldenFingerRow extends BaseRow {
   failCondition: string
   counter: string
   revealVolume: number | null
+  /** 第一次在正文里用它，第几章；null = 还没用（v21 新增，用于「出现太晚」） */
+  awakeningChapter?: number | null
 }
 
-/** 势力 / 组织：宗门、家族、官府、帮派、教派等，与名词表里的「势力」条目互补 */
+/** 势力 / 组织：宗门、家族、官府、帮派、教派等，与名词表里的「组织」条目互补 */
 export interface FactionRow extends BaseRow {
   name: string
   type: string
@@ -95,12 +97,10 @@ export interface FactionRow extends BaseRow {
   ideology: string
   /** 立场 / 势力范围 */
   stance: string
-  /** 盟友 */
+  /** 盟友：必须是势力表里的名字（v21 起是外键，不再是自由标签） */
   allies: string[]
-  /** 敌对 */
+  /** 敌对：同上 */
   enemies: string[]
-  /** 成员（文字罗列；需要精确挂人物时在人物档案里填所属阵营） */
-  members: string
   note: string
   /** 第几卷揭露，null = 未释放 */
   revealVolume: number | null
@@ -136,6 +136,8 @@ export interface PowerTier {
   name: string
   mark: string
   condition: string
+  /** 第几卷解锁这一级；null = 还没排（v21 新增，老数据缺省按 null） */
+  revealVolume?: number | null
 }
 
 export interface PowerSystem {
@@ -144,23 +146,65 @@ export interface PowerSystem {
   advance: string
   jumpRule: string
   ceiling: string
+  /** 与金手指的关系：被设定自检与 AI 上下文读取，不是死字段 */
   relation: string
   updatedAt: number
 }
 
+/**
+ * 名词：只留「叫法 + 定义 + 别称」。
+ *
+ * v21 删掉了三个字段（原 `related` / `status` / `firstChapter`）：
+ * 关联靠引用索引反查，状态与首次出现章都由正文算 ——
+ * 手填一份、正文再有一份，两边对不上时没有谁说了算。
+ */
 export interface TermRow extends BaseRow {
   name: string
   type: string
   definition: string
-  firstChapter: number | null
   /** 别称 / 别名 */
   aliases?: string[]
-  /** 关联人物 / 势力 */
-  related?: string
-  /** 状态：未登场 / 已登场 / 已退场 */
-  status?: string
-  /** 备注 */
+  /** 第几卷释放，null = 未释放（v21 补：体检一直按这个口径算「未标释放卷」，名词却没有这个字段） */
+  revealVolume?: number | null
+  /** 备注（v21 迁移时把旧的「关联」「状态」拼到这里） */
   note?: string
+}
+
+/**
+ * 设定 → 正文的引用索引（v20，本机派生表，不进备份 / 同步）。
+ *
+ * 一条 = 「某个设定在某一章里出现了几次」。索引器整本扫一次，
+ * 章节或设定一变就把整本标脏、下次打开设定页重建；不做逐条增量，
+ * 因为一次重建 100 万字也只有几百毫秒，逐条增量反而容易算错。
+ */
+export interface SettingRefRow extends BaseRow {
+  /** 来源表：terms / factions / goldenFingers / characters / numericFacts */
+  sourceTable: string
+  /** 来源行 id（本地自增，不出本机） */
+  sourceId: ID
+  /** 建索引那一刻的名字，源行被删了也能显示成人话 */
+  sourceName: string
+  chapterId: ID
+  chapterIndex: number
+  /** 这一章里出现了几次（正名 + 别名合计） */
+  count: number
+}
+
+/** 设定改动历史（v20）：每条设定保留最近 20 版，可回滚、可看谁改的 */
+export interface SettingHistoryRow extends BaseRow {
+  /** 来源表名 */
+  table: string
+  rowId: ID
+  /** 改前整行快照（删除时为空对象） */
+  before: string
+  /** 改后整行快照（删除时为空对象） */
+  after: string
+  /** 谁改的：本机角色 / 登录名，拿不到就写「本机」 */
+  actor: string
+  /** 一句话说明：新建 / 改「名称」 / 删除 / 回滚 */
+  action: string
+  /** 这次改动的时刻（与 createdAt 同值，单独存一份方便按时间排序 / 清理） */
+  at: number
 }
 
 export interface VolumeRow extends BaseRow {
@@ -258,6 +302,10 @@ export interface NumericFactRow extends BaseRow {
   name: string
   value: number
   unit: string
+  /** 单位的同义写法（栋 / 幢、元 / 块）；v21 新增，减少「换个量词就报」的误报 */
+  unitAliases?: string[]
+  /** 允许偏差：正文数字落在 value ± tolerance 内不算冲突（「约三百人」）；null = 严格相等 */
+  tolerance?: number | null
   note: string
 }
 
@@ -306,6 +354,20 @@ export interface BenchmarkRow extends BaseRow {
   opening: string
   /** 简介与我的卖点撞车（人工勾选） */
   pitchClash: boolean
+  /** 封面图 URL（DaoSearch full 的 cover_url），断网/重开仍在；旧数据缺省为空 */
+  cover?: string
+  /** 当前榜单名次（1 起），未记录为 undefined */
+  rank?: number
+  /** 相对上次刷新的动向：up 升 / down 降 / flat 持平 / new 新晋；旧数据缺省为空 */
+  movement?: 'up' | 'down' | 'flat' | 'new' | ''
+  /** 来源站点 key（qidian / fanqie 等） */
+  source?: string
+  /** 来源书目 ID，刷新名次时回查用 */
+  sourceBookId?: string
+  /** 所在榜单 board 标识 */
+  board?: string
+  /** 代表热度文案（月票 / 推荐票等），导入时快照；旧数据缺省为空 */
+  hot?: string
 }
 
 /** 读者画像，一个项目一条 */
@@ -429,6 +491,38 @@ export interface TrashRow {
   /** 删除时它在章节表里的章号，只用于展示「原第 n 章」 */
   index: number
   chapter: Omit<ChapterRow, 'id'>
+  deletedAt: number
+}
+
+/* ---------------- 设定回收站 ---------------- */
+
+/** 能进回收站的设定表。加表时这里和 lib/trash.ts 的 TABLE_LABEL 一起改 */
+export type SettingTableName =
+  | 'worldDims'
+  | 'factions'
+  | 'goldenFingers'
+  | 'terms'
+  | 'constraints'
+  | 'numericFacts'
+  | 'timeline'
+  | 'materials'
+
+/**
+ * 设定条目被删时整行搬到这里，原样可恢复。
+ * 与章节回收站分表：章节按 index 恢复有先后关系，设定只要行本身。
+ */
+export interface SettingTrashRow {
+  id?: ID
+  gid?: string
+  projectId: ID
+  /** 来源表名（Dexie 表名，不是界面名字） */
+  table: SettingTableName
+  /** 原主键：恢复时优先沿用，引用不会断 */
+  rowId: ID
+  /** 整行快照，不含 id */
+  snapshot: Record<string, unknown>
+  /** 列表上显示什么：「临江新村 · 地名」这类 */
+  label: string
   deletedAt: number
 }
 
@@ -607,4 +701,51 @@ export interface ContractRow {
   note: string
   createdAt: number
   updatedAt: number
+}
+/* ---------------- 只读分享与批注（D2 / D3） ---------------- */
+
+/**
+ * 一条只读分享 = 一份冻结的设定集快照。
+ *
+ * 为什么存快照而不是「存一个 projectId，打开时现读」：
+ * 分享出去的定稿就是定稿。作者第二天改了势力名，编辑手里的链接不该跟着变，
+ * 否则「昨天说的那条」永远对不上。要更新就再发一条，老链接作废。
+ *
+ * token 是主键：链接里只出现它，不带项目 id、不带本地行 id。
+ */
+export interface ShareRow {
+  token: string
+  projectId: ID
+  projectTitle: string
+  /** 分享那一刻的作者署名 */
+  by: string
+  /** 冻结的文档树（bible.ts 的 BibleDoc，JSON 串；改结构要升 v） */
+  doc: string
+  /** 快照格式版本：解析时对不上就报「这条链接来自更新的版本」 */
+  docVersion: number
+  createdAt: number
+  /** 作废时间：有值就不再能打开 */
+  revokedAt?: number | null
+  /** 本机打开次数（跨设备统计要服务端，这里只记这一台） */
+  views?: number
+}
+
+/**
+ * 读者在分享页上留的批注。
+ *
+ * 锚点用「节 + 条目名」而不是行 id：快照里的条目没有本地 id，
+ * 名字改了也不会挂到别人身上（同节同名算同一条，够用且可解释）。
+ */
+export interface ShareNoteRow {
+  id?: ID
+  token: string
+  /** 节 id（direction / world / factions…），空串 = 整篇 */
+  sectionId: string
+  /** 条目名；纯节级批注留空 */
+  itemTitle: string
+  author: string
+  text: string
+  at: number
+  /** 作者处理完勾一下：批注留着，但不再算未读 */
+  resolved?: boolean
 }

@@ -15,19 +15,28 @@
      等于没写。抬到 600：Mac 上 PingFang 给真 600，Windows 落到 700，两头都不再是「无效强调」。 */
   --font-weight-medium: 600;
 
-  /* 字号六档：正文 11–12.5 太碎是「单调」的根，正文统一 13.5 / 1.65 */
+  /* 字号六档：正文 11–12.5 太碎是「单调」的根，正文统一 14 / 1.65（P1-B2）
+     13.5 → 14 是「1080p 下不眯眼」的下限；辅助 12 → 12.5 只为跟着正文一起抬，
+     别再往下加档——档位越多，页面越像没排版。 */
   --text-display: 30px;
   --text-display--line-height: 1.1;
   --text-h1: 22px;
   --text-h1--line-height: 1.3;
   --text-h2: 15px;
   --text-h2--line-height: 1.4;
-  --text-body: 13.5px;
+  /* 三级：卡片标题 15 / 块内小标题 13 / 字段标签 12.5（P1-B4 补的就是中间这级） */
+  --text-h3: 13px;
+  --text-h3--line-height: 1.45;
+  --text-body: 14px;
   --text-body--line-height: 1.65;
-  --text-small: 12px;
+  --text-small: 12.5px;
   --text-small--line-height: 1.55;
-  --text-micro: 12px;
+  --text-micro: 12.5px;
   --text-micro--line-height: 1.45;
+  /* 组件里大量 text-xs（辅助说明、徽标、行内提示）：默认 12 比正文小一档半，
+     1080p 下要凑近看。抬到 12.5，和 --text-small 一档，别再往下加半档（P1-B2） */
+  --text-xs: 12.5px;
+  --text-xs--line-height: 1.55;
   /* 页内次统计数字：横幅/存稿/金额等小数字，serif，统一这一档，不再各写 16/17/18/20 */
   --text-stat: 17px;
   --text-stat--line-height: 1.1;
@@ -40,6 +49,30 @@
 
   /* 第二强调色只做点缀：章节编号、印章、进度端点。各调子在末尾各自覆盖 */
   --color-accent: #a8382c;
+
+  /* 告警色板（P1-B1/B6）：以前是 bg-amber-50 text-amber-900 硬编码 + 深色靠覆写类名救，
+     现在四个用途各给一个词：底 / 线 / 字 / 点。深色只改这组值，页面不用分叉。 */
+  --color-warn-bg: #fdf5e4;
+  --color-warn-bg-strong: #f8e9c9;
+  --color-warn-line: #e8d6ab;
+  --color-warn-line-strong: #d9b878;
+  --color-warn-ink: #7a5a17;
+  --color-warn-ink-soft: #8b6a24;
+  --color-warn-ink-strong: #5e4511;
+  --color-warn-dot: #d99a06;
+
+  /* 危险色板（P1.5-G1）：和 warn 同一套思路，红的四个用途各一个词。
+     以前 40+ 处 bg-red-50 / text-red-700 + 深色手写覆写，加一处新告警就得去 index.css 再加一段。
+     solid 是「实底 + 白字」那种标记，深色下不能沿用 ink-strong（那是浅色字），单独给。 */
+  --color-danger-bg: #fcf1ef;
+  --color-danger-bg-strong: #f8e0dc;
+  --color-danger-line: #eccbc5;
+  --color-danger-line-strong: #dcaaa1;
+  --color-danger-ink: #8c3b32;
+  --color-danger-ink-soft: #a4554a;
+  --color-danger-ink-strong: #6d2a23;
+  --color-danger-dot: #cf4b3d;
+  --color-danger-solid: #b4463a;
 }
 
 /* 深色模式走变量覆盖，不走 dark: 类逐个改：
@@ -53,6 +86,25 @@ html.dark {
   --color-line: #312d26;
   --color-brand: #4cb8a8;
   --color-brand-deep: #7ed4c6;
+  /* 告警：暗底上不能铺浅黄，改成一层很薄的暖底 + 提亮的字 */
+  --color-warn-bg: #2b2113;
+  --color-warn-bg-strong: #39291a;
+  --color-warn-line: #4b3a1d;
+  --color-warn-line-strong: #6d5426;
+  --color-warn-ink: #ecd29b;
+  --color-warn-ink-soft: #cfb082;
+  --color-warn-ink-strong: #f6e6bf;
+  --color-warn-dot: #d8a53c;
+  /* 危险：暗底上浅红会荧光，压成薄暖底 + 提亮字；实底标记单独一档 */
+  --color-danger-bg: #2c1a17;
+  --color-danger-bg-strong: #3a221e;
+  --color-danger-line: #4d2c26;
+  --color-danger-line-strong: #6d3b32;
+  --color-danger-ink: #f2b8ae;
+  --color-danger-ink-soft: #d99c92;
+  --color-danger-ink-strong: #fbd6cf;
+  --color-danger-dot: #e06a5a;
+  --color-danger-solid: #c05a4c;
   color-scheme: dark;
 }
 
@@ -221,61 +273,10 @@ html.dark .paper-textarea {
   }
 }
 
-/* ---------- 深色模式：浅色告警底是唯一不跟随变量的部分 ----------
-   浅黄/浅红大面积铺在暗底上会刺眼，这里统一压成薄层混色 + 提亮文字。
-   只覆盖项目里实际用到的类，不写通配。 */
-html.dark .bg-amber-50,
-html.dark .bg-amber-50\/50,
-html.dark .bg-amber-50\/60,
-html.dark .bg-amber-50\/70 {
-  background-color: color-mix(in srgb, #f59e0b 12%, transparent);
-}
-html.dark .bg-amber-100 {
-  background-color: color-mix(in srgb, #f59e0b 18%, transparent);
-}
-html.dark .bg-amber-200\/70 {
-  background-color: color-mix(in srgb, #f59e0b 30%, transparent);
-}
-html.dark .border-amber-200,
-html.dark .border-amber-300 {
-  border-color: color-mix(in srgb, #f59e0b 34%, transparent);
-}
-html.dark .text-amber-700,
-html.dark .text-amber-800,
-html.dark .text-amber-800\/70,
-html.dark .text-amber-900 {
-  color: #e8bd6d;
-}
-
-html.dark .bg-red-50,
-html.dark .bg-red-50\/60,
-html.dark .bg-red-50\/70 {
-  background-color: color-mix(in srgb, #ef4444 13%, transparent);
-}
-html.dark .bg-red-100 {
-  background-color: color-mix(in srgb, #ef4444 20%, transparent);
-}
-html.dark .border-red-200,
-html.dark .border-red-300 {
-  border-color: color-mix(in srgb, #ef4444 36%, transparent);
-}
-html.dark .text-red-600,
-html.dark .text-red-700,
-html.dark .text-red-700\/70,
-html.dark .text-red-800,
-html.dark .text-red-800\/80,
-html.dark .text-red-900 {
-  color: #f0a4a1;
-}
-html.dark .text-red-400 {
-  color: #f87171;
-}
-
-/* hover 变体是独立选择器，单独一份 */
-html.dark .hover\:bg-red-50:hover,
-html.dark .hover\:bg-red-100:hover {
-  background-color: color-mix(in srgb, #ef4444 18%, transparent);
-}
+/* ---------- 深色模式：告警色已全部走变量 ----------
+   P1 把黄族迁到 --color-warn-*，P1.5 把红族迁到 --color-danger-*。
+   这块原先有 6 段「覆写类名」的补丁，现在一条都不需要：
+   页面写 bg-danger-bg / text-danger-ink，深色只改 tokens 里的值。 */
 
 /* 谱系图画布：浅色是暖纸，深色是暗青墨，节点圆和连线换了变量色也不会撞底 */
 :root {
@@ -397,93 +398,163 @@ html.dark .head-sticky {
    免得明暗切换时又被 html.dark 抢回去。
    ============================================================ */
 
-/* 靛蓝：蓝灰底，工具感强 */
-html[data-palette="indigo"] {
-  --color-paper: #f4f6fb;
-  --color-paper-deep: #e9edf7;
-  --color-surface: #ffffff;
-  --color-ink: #17203a;
-  --color-ink-soft: #4c5771;
-  --color-line: #dbe2f1;
-  --color-brand: #3b5bdb;
-  --color-brand-deep: #2c46ad;
-  --paper-glow: #edf1fb;
-  --scroll-thumb: #d7deee;
-  --scroll-thumb-hover: #c2cbe0;
+/* 造型变量默认值（纸感）：圆角档随主题换，组件引用它们而不写死 */
+:root {
+  --r-card: 14px;
+  --r-ctl: 10px;
+  --r-chip: 6px;
+  --r-btn: 8px;
 }
-html.dark[data-palette="indigo"] {
-  --color-paper: #0d1220;
-  --color-paper-deep: #090d17;
-  --color-surface: #151b2c;
-  --color-ink: #e5ebf8;
-  --color-ink-soft: #95a1c0;
-  --color-line: #242e46;
-  --color-brand: #7c94ff;
-  --color-brand-deep: #a3b4ff;
-  --paper-glow: #16213f;
-  --scroll-thumb: #2a3450;
-  --scroll-thumb-hover: #384366;
+
+/* 玄墨：冷灰宣纸 · 黛青，沉稳克制 —— 直角细边、近乎无纹、阴影极轻 */
+html[data-palette="ink"] {
+  --color-paper: #f1f2f0;
+  --color-paper-deep: #e6e9e6;
+  --color-surface: #fbfcfb;
+  --color-ink: #20262a;
+  --color-ink-soft: #5a646a;
+  --color-line: #d4dad8;
+  --color-brand: #33505c;
+  --color-brand-deep: #243c46;
+  --paper-glow: #e9edec;
+  --scroll-thumb: #c9d1cf;
+  --scroll-thumb-hover: #b2bcb9;
+  --graph-bg-1: #e8edeb;
+  --graph-bg-2: #f4f7f5;
+  --hover-solid: #e6e9e6;
+  --shadow-card: 0 1px 2px rgba(20, 28, 32, 0.05), 0 8px 20px -18px rgba(20, 28, 32, 0.3);
+  --shadow-card-hover: 0 1px 3px rgba(20, 28, 32, 0.06), 0 12px 26px -20px rgba(20, 28, 32, 0.38);
+  --shadow-stat: 0 1px 2px rgba(20, 28, 32, 0.05);
+  --menu-shadow: 0 2px 6px rgba(20, 28, 32, 0.08), 0 22px 44px -24px rgba(20, 28, 32, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --ctl-face: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  --tex-paper: none;
+  --r-card: 6px;
+  --r-ctl: 6px;
+  --r-chip: 3px;
+  --r-btn: 6px;
+}
+html.dark[data-palette="ink"] {
+  --color-paper: #121619;
+  --color-paper-deep: #0c0f11;
+  --color-surface: #1a2024;
+  --color-ink: #d8dee0;
+  --color-ink-soft: #8b989e;
+  --color-line: #2a3338;
+  --color-brand: #7fa8b5;
+  --color-brand-deep: #a6c6d0;
+  --paper-glow: #182226;
+  --scroll-thumb: #2c363b;
+  --scroll-thumb-hover: #3b474d;
+  --graph-bg-1: #1a2428;
+  --graph-bg-2: #141b1e;
+  --hover-solid: #222a2e;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 24px -18px rgba(0, 0, 0, 0.6);
+  --shadow-card-hover: 0 2px 4px rgba(0, 0, 0, 0.45), 0 14px 30px -20px rgba(0, 0, 0, 0.7);
+  --shadow-stat: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --menu-shadow: 0 2px 8px rgba(0, 0, 0, 0.4), 0 26px 52px -26px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --ctl-face: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --tex-paper-d: none;
+  color-scheme: dark;
+}
+/* 暖阳：奶油手账 · 珊瑚橙，轻松活泼 —— 大圆角、胶囊钮、软阴影、无纹 */
+html[data-palette="sun"] {
+  --color-paper: #fff6ec;
+  --color-paper-deep: #fdeedd;
+  --color-surface: #fffdf9;
+  --color-ink: #3a2c22;
+  --color-ink-soft: #8a6f5e;
+  --color-line: #f0ddc6;
+  --color-brand: #e0704a;
+  --color-brand-deep: #c8562f;
+  --paper-glow: #fdeede;
+  --scroll-thumb: #ecd6bd;
+  --scroll-thumb-hover: #dcc2a2;
+  --graph-bg-1: #fbe7d2;
+  --graph-bg-2: #fff6ec;
+  --hover-solid: #fdeedd;
+  --shadow-card: 0 2px 4px rgba(120, 72, 40, 0.06), 0 14px 28px -16px rgba(120, 72, 40, 0.28);
+  --shadow-card-hover: 0 3px 6px rgba(120, 72, 40, 0.08), 0 18px 34px -18px rgba(120, 72, 40, 0.36);
+  --shadow-stat: 0 2px 4px rgba(120, 72, 40, 0.06);
+  --menu-shadow: 0 3px 8px rgba(120, 72, 40, 0.1), 0 24px 46px -24px rgba(120, 72, 40, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  --ctl-face: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  --tex-paper: none;
+  --r-card: 18px;
+  --r-ctl: 12px;
+  --r-chip: 999px;
+  --r-btn: 999px;
+}
+html.dark[data-palette="sun"] {
+  --color-paper: #261a13;
+  --color-paper-deep: #1c120c;
+  --color-surface: #33241a;
+  --color-ink: #f3e3d2;
+  --color-ink-soft: #c2a088;
+  --color-line: #4a3628;
+  --color-brand: #f0936a;
+  --color-brand-deep: #f6b08a;
+  --paper-glow: #33241a;
+  --scroll-thumb: #4a3628;
+  --scroll-thumb-hover: #5c4636;
+  --graph-bg-1: #2a1d14;
+  --graph-bg-2: #221710;
+  --hover-solid: #3a2a1e;
+  --shadow-card: 0 2px 4px rgba(0, 0, 0, 0.4), 0 14px 28px -18px rgba(0, 0, 0, 0.6);
+  --shadow-card-hover: 0 3px 6px rgba(0, 0, 0, 0.45), 0 18px 34px -20px rgba(0, 0, 0, 0.7);
+  --shadow-stat: 0 2px 4px rgba(0, 0, 0, 0.4);
+  --menu-shadow: 0 3px 10px rgba(0, 0, 0, 0.45), 0 26px 52px -26px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --ctl-face: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --tex-paper-d: none;
   color-scheme: dark;
 }
 
-/* 暖木：旧书稿纸，褐金主色 */
-html[data-palette="wood"] {
-  --color-paper: #f7f0e3;
-  --color-paper-deep: #efe4d0;
-  --color-surface: #fffbf2;
-  --color-ink: #2b2117;
-  --color-ink-soft: #60503d;
-  --color-line: #e2d2b8;
-  --color-brand: #8a5a2b;
-  --color-brand-deep: #6b4219;
-  --paper-glow: #f6ecd8;
-  --scroll-thumb: #ddd0b8;
-  --scroll-thumb-hover: #cbbca0;
+/* 青山：青灰留白 · 青碧，冷雅山水 —— 中小圆角、轻影、保留极淡纸纹 */
+html[data-palette="green"] {
+  --color-paper: #eef3ef;
+  --color-paper-deep: #e0e9e3;
+  --color-surface: #fafdfb;
+  --color-ink: #1f302a;
+  --color-ink-soft: #55706a;
+  --color-line: #d3ded7;
+  --color-brand: #3a7a6a;
+  --color-brand-deep: #2a5f52;
+  --paper-glow: #e6efe9;
+  --scroll-thumb: #cdd8d1;
+  --scroll-thumb-hover: #b6c6bd;
+  --graph-bg-1: #e2ece6;
+  --graph-bg-2: #f3f8f5;
+  --hover-solid: #e0e9e3;
+  --shadow-card: 0 1px 2px rgba(24, 48, 40, 0.05), 0 10px 24px -18px rgba(24, 48, 40, 0.28);
+  --shadow-card-hover: 0 2px 4px rgba(24, 48, 40, 0.06), 0 14px 30px -20px rgba(24, 48, 40, 0.36);
+  --shadow-stat: 0 1px 2px rgba(24, 48, 40, 0.05);
+  --menu-shadow: 0 2px 6px rgba(24, 48, 40, 0.08), 0 22px 44px -24px rgba(24, 48, 40, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --ctl-face: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  --r-card: 10px;
+  --r-ctl: 8px;
+  --r-chip: 5px;
+  --r-btn: 7px;
 }
-html.dark[data-palette="wood"] {
-  --color-paper: #191309;
-  --color-paper-deep: #120d07;
-  --color-surface: #241b11;
-  --color-ink: #f1e5d1;
-  --color-ink-soft: #b5a086;
-  --color-line: #3b2c1c;
-  --color-brand: #d9a05b;
-  --color-brand-deep: #edbd85;
-  --paper-glow: #2a1f12;
-  --scroll-thumb: #3c2f20;
-  --scroll-thumb-hover: #4b3b28;
+html.dark[data-palette="green"] {
+  --color-paper: #111a17;
+  --color-paper-deep: #0b1210;
+  --color-surface: #18241f;
+  --color-ink: #d6e4dd;
+  --color-ink-soft: #93aca2;
+  --color-line: #26382f;
+  --color-brand: #74b8a2;
+  --color-brand-deep: #9fd3c2;
+  --paper-glow: #16241e;
+  --scroll-thumb: #2a3a32;
+  --scroll-thumb-hover: #394d43;
+  --graph-bg-1: #182620;
+  --graph-bg-2: #121b17;
+  --hover-solid: #1f2e27;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 24px -18px rgba(0, 0, 0, 0.6);
+  --shadow-card-hover: 0 2px 4px rgba(0, 0, 0, 0.45), 0 14px 30px -20px rgba(0, 0, 0, 0.7);
+  --shadow-stat: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --menu-shadow: 0 2px 8px rgba(0, 0, 0, 0.4), 0 26px 52px -26px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --ctl-face: inset 0 1px 0 rgba(255, 255, 255, 0.07);
   color-scheme: dark;
 }
-
-/* 冷灰：印刷品，朱红只做点缀 */
-html[data-palette="slate"] {
-  --color-paper: #f7f7f5;
-  --color-paper-deep: #ededeb;
-  --color-surface: #ffffff;
-  --color-ink: #26282a;
-  --color-ink-soft: #54575b;
-  --color-line: #e0e1de;
-  --color-brand: #b3402f;
-  --color-brand-deep: #8d2f22;
-  --paper-glow: #f1f1ee;
-  --scroll-thumb: #dadbd8;
-  --scroll-thumb-hover: #c6c7c3;
-}
-html.dark[data-palette="slate"] {
-  --color-paper: #121313;
-  --color-paper-deep: #0b0c0c;
-  --color-surface: #1a1b1b;
-  --color-ink: #ecebe7;
-  --color-ink-soft: #a3a19c;
-  --color-line: #2b2d2d;
-  --color-brand: #e0674f;
-  --color-brand-deep: #f08b74;
-  --paper-glow: #241a18;
-  --scroll-thumb: #2e3030;
-  --scroll-thumb-hover: #3c3e3e;
-  color-scheme: dark;
-}
-
 /* ---- 侧栏导航：选中态靠 aria-current 画，不占 JSX ---- */
 .nav-link {
   position: relative;
@@ -633,7 +704,7 @@ html.dark .hero-paper {
 /* 卡片三级 */
 .card-primary {
   position: relative;
-  border-radius: var(--radius-xl);
+  border-radius: var(--r-card);
   border: 1px solid var(--hairline);
   box-shadow: var(--elev-2), var(--paper-edge);
   transition:
@@ -642,7 +713,7 @@ html.dark .hero-paper {
     border-color 0.16s var(--ease-paper);
 }
 .card-secondary {
-  border-radius: var(--radius-xl);
+  border-radius: var(--r-card);
   border: 1px solid color-mix(in srgb, var(--color-ink) 6%, transparent);
   background-color: color-mix(in srgb, var(--color-surface) 52%, var(--color-paper));
   box-shadow: var(--elev-1);
@@ -676,12 +747,12 @@ html.dark .hero-paper {
 }
 .overview--compact .card-primary h2,
 .overview--compact .card-secondary h2 {
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.4;
 }
 .overview--compact .card-primary p.text-small,
 .overview--compact .card-secondary p.text-small {
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 1.5;
 }
 
@@ -764,25 +835,24 @@ html[data-palette="paper"] {
 html.dark[data-palette="paper"] {
   --color-accent: #d9705c;
 }
-html[data-palette="indigo"] {
-  --color-accent: #9a6414;
+html[data-palette="ink"] {
+  --color-accent: #8a5a3a;
 }
-html.dark[data-palette="indigo"] {
-  --color-accent: #e3ab55;
+html.dark[data-palette="ink"] {
+  --color-accent: #c08a5e;
 }
-html[data-palette="wood"] {
-  --color-accent: #a8562a;
+html[data-palette="sun"] {
+  --color-accent: #e8a13c;
 }
-html.dark[data-palette="wood"] {
-  --color-accent: #d98a5a;
+html.dark[data-palette="sun"] {
+  --color-accent: #f0b85e;
 }
-html[data-palette="slate"] {
-  --color-accent: #26456b;
+html[data-palette="green"] {
+  --color-accent: #b08d3e;
 }
-html.dark[data-palette="slate"] {
-  --color-accent: #7ea6d9;
+html.dark[data-palette="green"] {
+  --color-accent: #d0b06a;
 }
-
 /* ============================================================
    控件层：按钮 / 输入 / 勾选 / 开关 / 分段 / 菜单 / 进度 / 键帽
    只吃 token，四套调子 × 明暗自动成立；一律不写死颜色
@@ -809,6 +879,7 @@ html.dark {
 
 /* ---------- 输入：压进纸面，而不是贴在纸上 ---------- */
 .ctl {
+  border-radius: var(--r-ctl);
   background-color: var(--ctl-bg);
   border: 1px solid var(--ctl-line);
   box-shadow: var(--ctl-inset);
@@ -843,6 +914,7 @@ html.dark .ctl-select {
 
 /* ---------- 按钮：纸面上的块，受光在上、压回在按下 ---------- */
 .btn-solid {
+  border-radius: var(--r-btn);
   background-color: var(--color-brand);
   box-shadow: var(--elev-1), var(--ctl-face);
   transition:
@@ -861,6 +933,7 @@ html.dark .ctl-select {
 }
 
 .btn-paper {
+  border-radius: var(--r-btn);
   background-color: color-mix(in srgb, var(--color-surface) 88%, var(--color-paper));
   border: 1px solid var(--ctl-line);
   box-shadow: var(--ctl-face), 0 1px 1px color-mix(in srgb, var(--color-ink) 5%, transparent);
@@ -985,7 +1058,7 @@ html.dark .ctl-select {
   display: flex;
   gap: 2px;
   padding: 3px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--r-ctl);
   border: 1px solid var(--ctl-line);
   background-color: color-mix(in srgb, var(--color-paper-deep) 62%, var(--color-surface));
   box-shadow: var(--ctl-inset);
@@ -1032,7 +1105,7 @@ html.dark .ctl-select {
 .menu-paper {
   background-color: var(--color-surface);
   border: 1px solid var(--ctl-line);
-  border-radius: var(--radius-xl);
+  border-radius: var(--r-card);
   box-shadow: var(--menu-shadow);
 }
 .menu-item {
@@ -1101,7 +1174,7 @@ html.dark .ctl-select {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  border-radius: 6px;
+  border-radius: var(--r-chip);
   border: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent);
   background-color: color-mix(in srgb, var(--color-surface) 72%, var(--color-paper));
   padding: 0.05rem 0.4rem;

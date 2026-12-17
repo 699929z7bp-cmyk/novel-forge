@@ -32,7 +32,7 @@ export function CollabSlot({
             {c.name.slice(0, 1).toUpperCase()}
             <span
               className={`absolute -bottom-0 -right-0 h-1.5 w-1.5 rounded-full border border-surface ${
-                c.conflict ? 'bg-red-500' : c.online ? 'bg-brand' : 'bg-ink-soft/30'
+                c.conflict ? 'bg-danger-dot' : c.online ? 'bg-brand' : 'bg-ink-soft/30'
               }`}
               aria-hidden
             />

@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import { EntityList } from '../components/EntityList'
@@ -17,6 +18,14 @@ function CharacterInner() {
   const t = now()
   /** 点一个人只看他那一圈；图上的高亮和下面的关系列表共用这一个状态 */
   const [focusId, setFocusId] = useState<number | null>(null)
+  /** 设定页「人物功能位」跳过来时带 ?focus=roles：把功能位那一块顶到眼前，而不是让人自己找 */
+  const [params] = useSearchParams()
+  const rolesSpot = useRef<HTMLDivElement>(null)
+  const wantRoles = params.get('focus') === 'roles'
+  useEffect(() => {
+    if (!wantRoles) return
+    rolesSpot.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [wantRoles])
 
   const characters = useLiveQuery(
     () => db.characters.where('projectId').equals(projectId).toArray(),
@@ -56,28 +65,38 @@ function CharacterInner() {
       />
 
       {/* 体检条：四个数 + 一句结论 + 功能位配额，一屏之内说完这一页的问题 */}
-      <div className="rounded-2xl border border-line/80 bg-surface px-4 py-3 shadow-[var(--shadow-stat)]">
+      <div
+        ref={rolesSpot}
+        className={`rounded-2xl border bg-surface px-4 py-3 shadow-[var(--shadow-stat)] ${
+          wantRoles ? 'border-brand/45 ring-1 ring-brand/15' : 'border-line/80'
+        }`}
+      >
+        {wantRoles && (
+          <p className="mb-1.5 text-xs leading-relaxed text-brand">
+            从设定页「人物功能位」跳过来的：缺的那个功能位在下面配额里标黄，补人就在本页加。
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-soft">
           <span>
             人物 <b className="font-semibold tabular-nums text-ink">{stats.total}</b>
           </span>
           <span>
             有连线的{' '}
-            <b className={`font-semibold tabular-nums ${stats.linked < stats.total ? 'text-amber-700' : 'text-ink'}`}>
+            <b className={`font-semibold tabular-nums ${stats.linked < stats.total ? 'text-warn-ink-soft' : 'text-ink'}`}>
               {stats.linked}
             </b>
             /{stats.total}
           </span>
           <span>
             三件套齐全{' '}
-            <b className={`font-semibold tabular-nums ${stats.threeDone < stats.total ? 'text-amber-700' : 'text-ink'}`}>
+            <b className={`font-semibold tabular-nums ${stats.threeDone < stats.total ? 'text-warn-ink-soft' : 'text-ink'}`}>
               {stats.threeDone}
             </b>
             /{stats.total}
           </span>
           <span>
             功能位{' '}
-            <b className={`font-semibold tabular-nums ${stats.rolesOk < stats.roles.length ? 'text-amber-700' : 'text-ink'}`}>
+            <b className={`font-semibold tabular-nums ${stats.rolesOk < stats.roles.length ? 'text-warn-ink-soft' : 'text-ink'}`}>
               {stats.rolesOk}
             </b>
             /{stats.roles.length}
@@ -87,7 +106,7 @@ function CharacterInner() {
               枢纽 {stats.hub.name} · {stats.hub.count} 条
             </span>
           )}
-          {stats.issues.length > 0 && <span className="text-red-600/85">关系硬伤 {stats.issues.length} 处</span>}
+          {stats.issues.length > 0 && <span className="text-danger-ink/85">关系硬伤 {stats.issues.length} 处</span>}
         </div>
         <p className="mt-1.5 text-xs leading-relaxed text-ink-soft">{verdict}</p>
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -96,13 +115,13 @@ function CharacterInner() {
               key={r.role}
               title={`配额 ${r.label}`}
               className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs tabular-nums ${
-                r.ok ? 'border-line text-ink-soft' : 'border-amber-300 bg-amber-50 text-amber-800'
+                r.ok ? 'border-line text-ink-soft' : 'border-warn-line-strong bg-warn-bg text-warn-ink-soft'
               }`}
             >
               <i className="h-1.5 w-1.5 rounded-full" style={{ background: roleColor(r.role) }} />
               {r.role}
               {r.count}
-              {!r.ok && <span className="opacity-70">要 {r.label}</span>}
+              {!r.ok && <span>要 {r.label}</span>}
             </span>
           ))}
         </div>
@@ -134,7 +153,7 @@ function CharacterInner() {
                     on
                       ? 'border-brand/40 bg-brand/10 font-medium text-brand'
                       : solo
-                        ? 'border-dashed border-amber-300 text-amber-800 hover:bg-amber-50'
+                        ? 'border-dashed border-warn-line-strong text-warn-ink-soft hover:bg-warn-bg'
                         : 'border-line text-ink-soft hover:bg-surface hover:text-ink'
                   }`}
                 >
@@ -196,7 +215,7 @@ function CharacterInner() {
                   </Badge>
                   <span className="font-medium text-ink">{char.name || '未命名'}</span>
                   <Badge>{char.role || '未定功能位'}</Badge>
-                  {three.filled < 3 && <span className="text-xs text-amber-700">三件套缺 {3 - three.filled}</span>}
+                  {three.filled < 3 && <span className="text-xs text-warn-ink-soft">三件套缺 {3 - three.filled}</span>}
                 </div>
                 <div className="grid gap-2 text-xs sm:grid-cols-3">
                   <div>
@@ -223,7 +242,7 @@ function CharacterInner() {
           <>
             每人真正的三项：想要什么、阻碍是什么、和主角的关系变化曲线。这三项写不出，这个人物就是废的。
             {stats.threeMissing.length > 0 && (
-              <span className="text-amber-700">
+              <span className="text-warn-ink-soft">
                 {' '}
                 还差 {stats.threeMissing.length} 人：
                 {stats.threeMissing
@@ -265,7 +284,7 @@ function CharacterInner() {
             <span className="inline-flex items-center gap-1.5">
               <Badge>{d.role || '未定功能位'}</Badge>
               {!(d.want ?? '').trim() || !(d.obstacle ?? '').trim() || !(d.relationCurve ?? '').trim() ? (
-                <span className="text-xs text-amber-700">三件套没齐</span>
+                <span className="text-xs text-warn-ink-soft">三件套没齐</span>
               ) : null}
             </span>
           )}

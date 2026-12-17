@@ -46,7 +46,8 @@ test('四步计数一致：真实备份 202612061640', { skip: !existsSync(realP
   await Dexie.delete('novel-forge')
   await db.open()
   const text = readFileSync(realPath, 'utf8')
-  const payload = await readBackupFile(new File([text], 'real.json', { type: 'application/json' }))
+  const { payload } = await readBackupFile(new File([text], 'real.json', { type: 'application/json' }))
+  assert.ok(payload, '明文备份必须能直接读出来')
 
   // ① 导入
   await db.transaction('rw', db.tables, async () => {
@@ -67,7 +68,8 @@ test('四步计数一致：真实备份 202612061640', { skip: !existsSync(realP
   const json = JSON.stringify(exported)
 
   // ④ 再导入
-  const again = await readBackupFile(new File([json], 'again.json', { type: 'application/json' }))
+  const { payload: again } = await readBackupFile(new File([json], 'again.json', { type: 'application/json' }))
+  assert.ok(again, '自己导出的备份必须能读回来')
   const before = await counts()
   await applyBackup(again)
   const after = await counts()
@@ -108,7 +110,8 @@ test('四步计数一致：合成 2000 章备份', async () => {
 
   // ③ 导出 → ④ 再导入
   const exported = await buildBackup()
-  const again = await readBackupFile(new File([JSON.stringify(exported)], 'again.json', { type: 'application/json' }))
+  const { payload: again2 } = await readBackupFile(new File([JSON.stringify(exported)], 'again.json', { type: 'application/json' }))
+  const again = again2
   await applyBackup(again)
   const c3 = await counts()
   assert.deepEqual(c3, c1, '四步之后计数必须与首次导入一致')

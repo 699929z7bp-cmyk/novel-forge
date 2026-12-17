@@ -5,20 +5,36 @@ import type { LocalBackupRow } from '../db/types'
 /** 本机快照只留最近 7 份，超出删最旧 */
 const KEEP = 7
 
-function todayKey(): string {
-  return new Date().toISOString().slice(0, 10)
+/**
+ * 本地时区的日期键：用 toISOString 会把北京时间 0–8 点算成前一天。
+ * 抽成纯函数是为了能测「凌晨 0:30 仍算当天」——这条靠人点一遍永远测不准。
+ */
+export function dayKeyOf(d: Date = new Date()): string {
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${m}-${day}`
 }
 
-/** 每天第一次进应用时落一份本机快照；当天已有就跳过。失败不挡使用，下次进来再补。 */
+function todayKey(): string {
+  return dayKeyOf()
+}
+
+/**
+ * 每天第一次进应用时落一份本机快照；当天已有就跳过，失败不挡使用。
+ * 查询与写入放在同一个事务里再查一次：并发/重复调用（含 StrictMode 双执行）不会写出两份。
+ */
 export async function ensureDailyBackup(): Promise<void> {
   const day = todayKey()
-  const hit = await db.localBackups.where('day').equals(day).first()
-  if (hit) return
+  if (await db.localBackups.where('day').equals(day).count()) return
   const payload = await buildBackup()
   const bytes = new Blob([JSON.stringify(payload)]).size
-  await db.localBackups.add({ day, createdAt: Date.now(), payload, bytes } as Omit<LocalBackupRow, 'id'>)
-  const all = await db.localBackups.orderBy('createdAt').reverse().toArray()
-  for (const old of all.slice(KEEP)) await db.localBackups.delete(old.id!)
+  await db.transaction('rw', db.localBackups, async () => {
+    const dup = await db.localBackups.where('day').equals(day).first()
+    if (dup) return
+    await db.localBackups.add({ day, createdAt: Date.now(), payload, bytes } as Omit<LocalBackupRow, 'id'>)
+    const all = await db.localBackups.orderBy('createdAt').reverse().toArray()
+    for (const old of all.slice(KEEP)) await db.localBackups.delete(old.id!)
+  })
 }
 
 export async function listLocalBackups(): Promise<LocalBackupRow[]> {

@@ -129,7 +129,7 @@ export function TeamPage() {
       />
 
       {me === '只读' && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-900">
+        <div className="rounded-xl border border-warn-line-strong bg-warn-bg px-3.5 py-2.5 text-xs leading-relaxed text-warn-ink">
           当前本机身份是「只读」：选题页的写入会被拦下并提示，正文页请只导出、不要改稿。
         </div>
       )}
@@ -211,7 +211,7 @@ export function TeamPage() {
                     <button
                       type="button"
                       onClick={() => void db.members.delete(m.id!)}
-                      className="inline-flex h-7 items-center rounded-md px-1.5 text-xs text-ink-soft/85 hover:bg-red-50 hover:text-red-600"
+                      className="inline-flex h-7 items-center rounded-md px-1.5 text-xs text-ink-soft/85 hover:bg-danger-bg hover:text-danger-ink"
                     >
                       移除
                     </button>

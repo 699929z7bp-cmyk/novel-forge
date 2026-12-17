@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { useFocusTrap } from '../lib/useFocusTrap'
 
 const cls = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(' ')
 
@@ -17,7 +18,7 @@ export function Popover({
   children,
   align = 'left',
   panelClassName,
-  panelRole = 'menu',
+  panelRole = 'dialog',
   label,
   offset = 'mt-1',
 }: {
@@ -32,14 +33,24 @@ export function Popover({
 }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  /** 打开时记下触发器的位置，Esc 关掉后把焦点还回去 */
+  const opener = useRef<HTMLElement | null>(null)
+  // 只有 dialog 类浮层锁焦点；下拉菜单锁住就没法 Tab 出去了
+  useFocusTrap(open && panelRole === 'dialog', panel, { autofocus: 'self' })
 
   useEffect(() => {
     if (!open) return
+    opener.current = document.activeElement as HTMLElement | null
     const onDown = (e: PointerEvent) => {
       if (root.current && !root.current.contains(e.target as Node)) setOpen(false)
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
+      if (e.key !== 'Escape') return
+      setOpen(false)
+      // 只在这一种关闭路径回焦：点外面关说明用户已经在别的地方了
+      const el = opener.current
+      if (el && document.contains(el)) el.focus?.()
     }
     document.addEventListener('pointerdown', onDown)
     document.addEventListener('keydown', onKey)
@@ -54,8 +65,11 @@ export function Popover({
       {trigger({ open, toggle: () => setOpen((o) => !o) })}
       {open && (
         <div
+          ref={panel}
           role={panelRole}
+          aria-modal={panelRole === 'dialog' ? true : undefined}
           aria-label={label}
+          tabIndex={panelRole === 'dialog' ? -1 : undefined}
           className={cls(
             'menu-paper absolute top-full z-50',
             offset,

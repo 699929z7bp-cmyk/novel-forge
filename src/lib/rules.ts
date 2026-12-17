@@ -149,6 +149,6 @@ export function computeAlarms(
 }
 
 export const LEVEL_STYLE: Record<Alarm['level'], string> = {
-  red: 'border-red-200 bg-red-50 text-red-900',
-  yellow: 'border-amber-200 bg-amber-50 text-amber-900',
+  red: 'border-danger-line bg-danger-bg text-danger-ink-strong',
+  yellow: 'border-warn-line bg-warn-bg text-warn-ink',
 }

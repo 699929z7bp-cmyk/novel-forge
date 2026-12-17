@@ -5,11 +5,11 @@ import {
   applyTheme,
   PALETTES,
   readPalette,
-  readTheme,
+  readThemePref,
   savePalette,
   saveTheme,
   type Palette,
-  type Theme,
+  type ThemePref,
 } from '../../lib/theme'
 import { detectFestival, getFestivalMeta, readFestivalEnabled, saveFestivalEnabled } from '../../lib/festival'
 
@@ -42,15 +42,18 @@ function readNum(key: string, fallback: number): number {
  * 下次进入正文页按此排版。这里不碰章节数据。
  */
 export function AppearancePanel() {
-  const [theme, setTheme] = useState<Theme>(readTheme)
+  const [theme, setTheme] = useState<ThemePref>(readThemePref)
   const [palette, setPalette] = useState<Palette>(readPalette)
   const [fs, setFs] = useState(() => readNum('nf:fs', 15))
   const [lh, setLh] = useState(() => readNum('nf:lh', 1.95))
   const [cw, setCw] = useState(() => readNum('nf:cw', 42))
   const [festOn, setFestOn] = useState(readFestivalEnabled)
   const todayMeta = detectFestival() ? getFestivalMeta(detectFestival()!) : null
+  const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)').matches)
+  /** 深色下用深色那一套预览，否则白卡片在暗底上很刺眼 */
+  const swatch = (p: (typeof PALETTES)[number]) => (isDark ? p.dark : p.light)
 
-  const pickTheme = (t: Theme) => {
+  const pickTheme = (t: ThemePref) => {
     setTheme(t)
     saveTheme(t)
     applyTheme(t)
@@ -76,12 +79,13 @@ export function AppearancePanel() {
 
   return (
     <div className="space-y-4">
-      <Section title="深浅主题" desc="浅色 / 深色，切换即时生效；重启后按这里的选择保持。">
+      <Section title="深浅主题" desc="浅色 / 深色 / 跟随系统，切换即时生效；重启后按这里的选择保持。">
         <div className="flex flex-wrap gap-2">
           {(
             [
               { id: 'light', label: '浅色' },
               { id: 'dark', label: '深色' },
+              { id: 'system', label: '跟随系统' },
             ] as const
           ).map((t) => (
             <button
@@ -98,7 +102,7 @@ export function AppearancePanel() {
         </div>
       </Section>
 
-      <Section title="配色调子" desc="四套同一套排版、只换底色与主色；选中即时换皮。">
+      <Section title="配色调子" desc="四套各有气质：底色、主色连同圆角、阴影、纹理一起换；选中即时换皮。">
         <div className="grid gap-2 sm:grid-cols-2">
           {PALETTES.map((p) => (
             <button
@@ -109,11 +113,16 @@ export function AppearancePanel() {
                 palette === p.id ? 'border-brand/40 bg-brand/10' : 'border-line hover:bg-paper/60'
               }`}
             >
+              {/* 预览要像一页纸：底色 + 主色标 + 两行字色，混成一个渐变等于没预览 */}
               <span
-                className="h-9 w-9 shrink-0 rounded-md border border-line"
-                style={{ background: `linear-gradient(135deg, ${p.light[0]} 0%, ${p.light[2]} 100%)` }}
+                className="flex h-10 w-14 shrink-0 flex-col justify-center gap-1 rounded-md border border-line px-1.5"
+                style={{ background: swatch(p)[0] }}
                 aria-hidden
-              />
+              >
+                <span className="h-1 w-5 rounded-full" style={{ background: swatch(p)[1] }} />
+                <span className="h-0.5 w-full rounded-full" style={{ background: swatch(p)[2], opacity: 0.85 }} />
+                <span className="h-0.5 w-3/4 rounded-full" style={{ background: swatch(p)[2], opacity: 0.55 }} />
+              </span>
               <span className="min-w-0">
                 <span className="block text-xs font-medium">{p.name}</span>
                 <span className="mt-0.5 block text-xs text-ink-soft/85">{p.note}</span>
@@ -159,13 +168,19 @@ export function AppearancePanel() {
               ))}
             </Select>
           </Field>
-          <Field label="每行宽度">
+          <Field label="每行字数（约）">
             <Select value={cw} onChange={(e) => { const v = Number(e.target.value); setCw(v); saveLayout('cw', v) }}>
               {WIDTHS.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
+                <option key={o.value} value={o.value}>{o.label} · {o.value} 字</option>
               ))}
             </Select>
           </Field>
+        </div>
+        <div className="mt-3 rounded-lg border border-line bg-paper/60 p-3">
+          <div className="mb-1 text-xs text-ink-soft/85">按当前设置预览</div>
+          <p className="text-ink" style={{ fontSize: `${fs}px`, lineHeight: lh, maxWidth: `${cw}em` }}>
+            雨停在屋檐上，像有人把整座城的呼吸放轻了一档。她把笔搁下，听见楼下有人推门进来，风把纸页翻过去一页。
+          </p>
         </div>
       </Section>
     </div>

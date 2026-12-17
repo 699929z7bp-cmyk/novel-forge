@@ -50,8 +50,8 @@ function MaterialCard({ row, onDeleted }: { row: MaterialRow; onDeleted: () => v
             onDeleted()
           }}
           title="删除这条素材"
-          className="inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-xs text-ink-soft/85 transition-colors hover:bg-red-50 hover:text-red-600"
-          confirmClassName="inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
+          className="inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-xs text-ink-soft/85 transition-colors hover:bg-danger-bg hover:text-danger-ink"
+          confirmClassName="inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-xs font-medium text-danger-ink hover:bg-danger-bg-strong"
         >
           删除
         </ConfirmButton>

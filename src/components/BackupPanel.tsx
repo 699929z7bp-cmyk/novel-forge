@@ -6,20 +6,28 @@ import { db } from '../db/db'
 import type { LocalBackupRow } from '../db/types'
 import {
   applyBackup,
+  decryptEnvelope,
+  encryptPayload,
   exportBackup,
   readBackupFile,
   statsOf,
+  type BackupEnvelope,
   type BackupPayload,
   type BackupStats,
 } from '../lib/backup'
 import { pauseOutbox } from '../lib/outbox'
 import { deleteLocalBackup, listLocalBackups, restoreLocalBackup } from '../lib/localBackup'
+import { listRemoteProjects, readSettings } from '../lib/sync'
 import { countWords } from '../lib/rules'
 import { resetWordTally } from '../lib/wordTally'
 import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
 
 const fmt = (n: number): string => n.toLocaleString('zh-CN')
+
+/** 字节 → 人话。MB 以上给一位小数，否则整数 KB */
+const size = (b: number): string =>
+  b >= 1024 * 1024 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.round(b / 1024)} KB`
 
 async function localStats(): Promise<BackupStats> {
   const chapters = await db.chapters.toArray()
@@ -39,15 +47,72 @@ export function BackupPanel() {
   const [pending, setPending] = useState<{ name: string; payload: BackupPayload; stats: BackupStats } | null>(null)
   const [mine, setMine] = useState<BackupStats | null>(null)
   const [snaps, setSnaps] = useState<LocalBackupRow[]>([])
+  /** 浏览器给的站点配额：作者问「这么大的库会不会存不下」时，这一行就是答案 */
+  const [quota, setQuota] = useState<{ used: number; total: number } | null>(null)
+  /** 导出密码：填了就导出加密包；快照下载也沿用它，免得留一条明文旁路 */
+  const [pw, setPw] = useState('')
+  const [pwOpen, setPwOpen] = useState(false)
+  const [pwShow, setPwShow] = useState(false)
+  /** 选中的是加密包：先问密码，解开再进待导入 */
+  const [enc, setEnc] = useState<{ env: BackupEnvelope; name: string } | null>(null)
+  const [encPw, setEncPw] = useState('')
+  /** 导入前的 gid 撞车检查：本机哪几本会被盖、云端哪几本同 gid */
+  const [clash, setClash] = useState<{ local: number; cloud: number } | null>(null)
 
   const refreshSnaps = async () => setSnaps(await listLocalBackups())
 
+  /**
+   * 导入前的 gid 检查。两件事能真查：
+   *   ① 与本机现有的书同 gid → 导入会盖掉本机那本（用户要提前知道）
+   *   ② 与我云端书库同 gid → 说明这份是同一本书的副本；若云端那份其实属于别的账号，
+   *      推送会被服务端拒绝（浏览器看不到别人的书单，所以只能按 gid 提醒，不假装能判定归属）
+   */
+  const checkClash = async (payload: BackupPayload): Promise<void> => {
+    try {
+      const incoming = new Set(
+        (payload.data.projects as { gid?: string }[] | undefined ?? []).map((p) => p.gid).filter((g): g is string => !!g),
+      )
+      if (incoming.size === 0) {
+        setClash(null)
+        return
+      }
+      const localRows = await db.projects.toArray()
+      const local = localRows.filter((p) => p.gid && incoming.has(p.gid)).length
+      let cloud = 0
+      if (readSettings()) {
+        try {
+          const remote = await listRemoteProjects()
+          cloud = remote.filter((p) => p.gid && incoming.has(p.gid)).length
+        } catch {
+          /* 断网 / 没登录：查不到就不报，别拿一条假警告吓人 */
+        }
+      }
+      setClash({ local, cloud })
+    } catch {
+      setClash(null)
+    }
+  }
+
   useEffect(() => {
-    void refreshSnaps()
+    void (async () => {
+      try {
+        const est = await navigator.storage?.estimate?.()
+        if (est && typeof est.usage === 'number') setQuota({ used: est.usage, total: est.quota ?? 0 })
+      } catch {
+        /* 老 WebView 没有 estimate：不显示，不报错 */
+      }
+      await refreshSnaps()
+    })()
   }, [])
 
-  const downloadSnap = (row: LocalBackupRow) => {
-    const blob = new Blob([JSON.stringify(row.payload, null, 2)], { type: 'application/json' })
+  const downloadSnap = async (row: LocalBackupRow) => {
+    const payload = row.payload as BackupPayload
+    // 设了导出密码就连快照一起加密：不然「导出的包加密了」只是心理安慰
+    const body =
+      pw.length >= 6
+        ? JSON.stringify(await encryptPayload(payload, pw), null, 2)
+        : JSON.stringify(payload, null, 2)
+    const blob = new Blob([body], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
@@ -59,7 +124,7 @@ export function BackupPanel() {
   const runRestore = async (id: number) => {
     try {
       // 动库前先留一份手动备份，快照出问题也还有退路
-      await exportBackup('novel-forge-before-restore')
+      await exportBackup('墨稿-恢复前自动备份')
       const resume = pauseOutbox()
       try {
         await restoreLocalBackup(id)
@@ -81,11 +146,11 @@ export function BackupPanel() {
     await refreshSnaps()
   }
 
-  const doExport = async (): Promise<void> => {
+  const doExport = async (password?: string): Promise<void> => {
     setBusy('export')
     try {
-      const name = await exportBackup()
-      toast(`已导出 ${name}`, 'ok')
+      const name = await exportBackup('墨稿备份', password)
+      toast(password ? `已导出加密备份 ${name}：密码忘了就打不开` : `已导出 ${name}`, 'ok')
     } catch (e) {
       toast(e instanceof Error ? e.message : '导出失败', 'error')
     } finally {
@@ -93,14 +158,21 @@ export function BackupPanel() {
     }
   }
 
-  /** 选文件只读不动库：先把「要导入的」和「现在的」摆在一起给人看 */
+  /** 选文件只读不动库：明文包直接进待导入，加密包先要密码 */
   const onPick = async (f: File | undefined): Promise<void> => {
     if (!f) return
     setBusy('read')
     try {
-      const payload = await readBackupFile(f)
-      setPending({ name: f.name, payload, stats: statsOf(payload) })
+      const r = await readBackupFile(f)
       setMine(await localStats())
+      if (r.encrypted) {
+        setEnc({ env: r.encrypted, name: f.name })
+        setEncPw('')
+      } else if (r.payload) {
+        setPending({ name: f.name, payload: r.payload, stats: statsOf(r.payload) })
+        void checkClash(r.payload)
+        setEnc(null)
+      }
     } catch (e) {
       toast(e instanceof Error ? e.message : '读不了这份备份', 'error')
     } finally {
@@ -109,12 +181,28 @@ export function BackupPanel() {
     }
   }
 
+  const unlock = async (): Promise<void> => {
+    if (!enc) return
+    setBusy('read')
+    try {
+      const payload = await decryptEnvelope(enc.env, encPw)
+      setPending({ name: enc.name, payload, stats: statsOf(payload) })
+      void checkClash(payload)
+      setEnc(null)
+      setEncPw('')
+    } catch (e) {
+      toast(e instanceof Error ? e.message : '打不开这份加密备份', 'error')
+    } finally {
+      setBusy('')
+    }
+  }
+
   const runImport = async (): Promise<void> => {
     if (!pending) return
     setBusy('import')
     try {
       // 动库之前先把当前库落一份：导错了还能拿回来
-      await exportBackup('novel-forge-before-import')
+      await exportBackup('墨稿-导入前自动备份')
       const resume = pauseOutbox() // 导入的行不算本机改动，不许被当成推送队列
       try {
         await applyBackup(pending.payload)
@@ -139,18 +227,60 @@ export function BackupPanel() {
     <div className="space-y-4">
       <Section
         title="导出整库 JSON"
-        desc="只在本机。下载下来的这份文件是这台机器唯一的后悔药，也可以拿来换机器/搬家。"
+        desc="只在本机。这份文件是这台机器唯一的后悔药，也可以拿来换机器/搬家。填了密码就是 AES-GCM 加密包。"
         actions={<Badge tone="muted">{mine ? `${fmt(mine.projects)} 本 · ${fmt(mine.words)} 字` : '整库'}</Badge>}
       >
-        <Btn variant="primary" onClick={() => void doExport()} disabled={busy !== ''}>
-          {busy === 'export' ? '导出中…' : '导出全库 JSON'}
-        </Btn>
+        <div className="flex flex-wrap items-center gap-2">
+          <Btn variant="primary" onClick={() => void doExport()} disabled={busy !== ''}>
+            {busy === 'export' ? '导出中…' : '导出全库 JSON'}
+          </Btn>
+          <Btn variant="ghost" onClick={() => setPwOpen((v) => !v)} disabled={busy !== ''}>
+            {pwOpen ? '不用密码了' : '用密码加密…'}
+          </Btn>
+        </div>
+
+        {pwOpen && (
+          <div className="mt-3 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type={pwShow ? 'text' : 'password'}
+                value={pw}
+                onChange={(e) => setPw(e.target.value)}
+                placeholder="加密密码（至少 6 位）"
+                autoComplete="new-password"
+                className="h-9 max-w-[300px] flex-1 rounded-lg border border-line bg-paper px-3 text-xs text-ink outline-none focus:border-brand"
+              />
+              <Btn variant="ghost" size="sm" onClick={() => setPwShow((v) => !v)}>
+                {pwShow ? '隐藏' : '显示'}
+              </Btn>
+              <Btn
+                variant="primary"
+                size="sm"
+                disabled={pw.length < 6 || busy !== ''}
+                onClick={() => void doExport(pw)}
+              >
+                导出加密备份
+              </Btn>
+            </div>
+            <div className="text-xs leading-relaxed text-ink-soft/85">
+              密码忘了这份文件就打不开，我们这边也没有副本能帮你恢复 —— 建议顺手记在密码管理器里。
+              设了密码之后，快照的「下载」也会一起加密。
+            </div>
+          </div>
+        )}
       </Section>
 
       <Section
         title="本机自动快照"
         desc="每天进应用自动留一份，只保留最近 7 份。误改、误删之前可以从这里整库找回；快照只存在这台机器上。"
+        actions={<Badge tone="muted">{snaps.length} / 7</Badge>}
       >
+        <div className="mb-2 text-xs text-ink-soft/85">
+          快照合计 {size(snaps.reduce((s, r) => s + (r.bytes || 0), 0))}
+          {quota
+            ? ` · 浏览器已用 ${size(quota.used)}${quota.total ? ` / 可用 ${(quota.total / 1073741824).toFixed(1)} GB` : ''}`
+            : ' · 这一版浏览器不报配额'}
+        </div>
         {snaps.length === 0 ? (
           <p className="text-xs text-ink-soft/85">还没有快照，下次进应用会自动留第一份。</p>
         ) : (
@@ -167,7 +297,7 @@ export function BackupPanel() {
                       {fmt(st.projects)} 本 · {fmt(st.chapters)} 章 · {fmt(st.words)} 字 · {(row.bytes / 1024).toFixed(0)} KB
                     </div>
                   </div>
-                  <Btn variant="ghost" className="px-2 py-1" onClick={() => downloadSnap(row)}>
+                  <Btn variant="ghost" className="px-2 py-1" onClick={() => void downloadSnap(row)}>
                     下载
                   </Btn>
                   <ConfirmButton
@@ -182,7 +312,7 @@ export function BackupPanel() {
                     title="删除这份快照"
                     confirmText="确认删除"
                     onConfirm={() => void removeSnap(row.id!)}
-                    className="rounded-md px-2 py-1 text-xs text-ink-soft/85 hover:text-red-600"
+                    className="rounded-md px-2 py-1 text-xs text-ink-soft/85 hover:text-danger-ink"
                   >
                     删
                   </ConfirmButton>
@@ -208,6 +338,37 @@ export function BackupPanel() {
           {busy === 'read' ? '读取中…' : '选择备份文件…'}
         </Btn>
 
+        {enc && (
+          <div className="mt-3 space-y-2 rounded-lg border border-brand/35 bg-brand/[0.05] px-3 py-2 text-xs leading-relaxed">
+            <div className="font-medium text-ink">{enc.name}</div>
+            <div className="text-ink-soft">
+              这是一份加密备份
+              {enc.env.stats ? `（约 ${fmt(enc.env.stats.projects)} 本 · ${fmt(enc.env.stats.chapters)} 章 · ${fmt(enc.env.stats.words)} 字）` : ''}
+              ，需要密码才能打开。
+            </div>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <input
+                type="password"
+                value={encPw}
+                onChange={(e) => setEncPw(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') void unlock()
+                }}
+                placeholder="备份密码"
+                autoComplete="off"
+                autoFocus
+                className="h-8 max-w-[260px] flex-1 rounded-lg border border-line bg-paper px-3 text-xs text-ink outline-none focus:border-brand"
+              />
+              <Btn variant="primary" size="sm" onClick={() => void unlock()} disabled={busy !== '' || encPw.length < 6}>
+                {busy === 'read' ? '解密中…' : '解锁'}
+              </Btn>
+              <Btn variant="ghost" size="sm" onClick={() => { setEnc(null); setEncPw('') }} disabled={busy !== ''}>
+                换一个文件
+              </Btn>
+            </div>
+          </div>
+        )}
+
         {pending && (
           <div className="mt-3 space-y-2 rounded-lg border border-line bg-paper/60 px-3 py-2 text-xs leading-relaxed">
             <div className="font-medium text-ink">{pending.name}</div>
@@ -219,6 +380,20 @@ export function BackupPanel() {
               当前库 {fmt(mine?.projects ?? 0)} 个项目 · {fmt(mine?.chapters ?? 0)} 章 · {fmt(mine?.words ?? 0)}{' '}
               字（会被覆盖）
             </div>
+            {clash && (clash.local > 0 || clash.cloud > 0) && (
+              <div className="space-y-1 rounded-lg border border-warn-line bg-warn-bg/70 px-2.5 py-2 text-warn-ink">
+                <div className="font-medium">导入前请确认这两件事</div>
+                {clash.local > 0 && (
+                  <div>· 有 {clash.local} 本书和这台电脑现有的是同一个 gid：会用文件里的版本盖掉本机那本。</div>
+                )}
+                {clash.cloud > 0 && (
+                  <div>
+                    · 有 {clash.cloud} 本书的 gid 在你的云端书库里也存在。如果是同一本书的副本，没问题；
+                    如果那份其实属于另一个账号，推送时服务端会拒绝（浏览器看不到别人的书单，这里只能按 gid 提醒）。
+                  </div>
+                )}
+              </div>
+            )}
             <div className="flex flex-wrap gap-2 pt-1">
               <Btn variant="primary" onClick={() => void runImport()} disabled={busy !== ''}>
                 {busy === 'import' ? '导入中…' : '先备份再导入'}
@@ -228,6 +403,7 @@ export function BackupPanel() {
                 onClick={() => {
                   setPending(null)
                   setMine(null)
+                  setClash(null)
                 }}
                 disabled={busy !== ''}
               >

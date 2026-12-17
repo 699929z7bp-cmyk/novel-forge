@@ -7,6 +7,7 @@ import type { DirectionProfile } from '../db/types'
 import { projectsByRecent } from '../db/queries'
 import { toast } from '../lib/toast'
 import { CloudError } from '../lib/cloud'
+import { tableCn } from '../lib/tableNames'
 import { saveDirection } from '../lib/directionSave'
 import { useApp } from '../store/app'
 import {
@@ -23,24 +24,8 @@ import {
   type MergeNote,
 } from '../lib/sync'
 
-/** 表名 → 作者看得懂的叫法。没列到的就用原名，不硬造词 */
-const TBL_CN: Record<string, string> = {
-  projects: '项目',
-  volumes: '卷',
-  chapters: '章节',
-  characters: '人物',
-  foreshadows: '伏笔',
-  terms: '名词',
-  worldDims: '世界维度',
-  relations: '人物关系',
-  timeline: '年表',
-  snapshots: '正文快照',
-  settings: '设定',
-  direction: '创作方向',
-  powerSystems: '力量体系',
-  readers: '读者画像',
-}
-const cn = (tbl: string) => TBL_CN[tbl] ?? tbl
+/** 表名 → 作者看得懂的叫法，映射见 lib/tableNames.ts（单测保证覆盖全部同步表） */
+const cn = tableCn
 
 const SECTION_CN: Record<string, string> = {
   title: '书名',
@@ -263,7 +248,7 @@ export function SyncPanel({ signed }: { signed: boolean }) {
       {msg && (
         <div
           className={`rounded-xl border px-4 py-3 text-[12px] ${
-            msg.tone === 'ok' ? 'border-line bg-surface text-ink' : 'border-warn/40 bg-warn/5 text-warn'
+            msg.tone === 'ok' ? 'border-line bg-surface text-ink' : 'border-warn-line-strong bg-warn-bg text-warn-ink-soft'
           }`}
           role="status"
         >
@@ -272,7 +257,7 @@ export function SyncPanel({ signed }: { signed: boolean }) {
       )}
 
       {denied && target != null && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-warn/40 bg-warn/5 px-4 py-2.5 text-xs leading-relaxed text-warn">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-warn-line-strong bg-warn-bg px-4 py-2.5 text-xs leading-relaxed text-warn-ink-soft">
           <span>这本书不属于当前账号。要在当前账号上传，先重新登记：</span>
           <Btn variant="primary" className="h-8" onClick={() => void relink()} disabled={busy !== ''}>
             {busy === 'sync' ? '登记中…' : '重新登记到当前账号'}
@@ -281,7 +266,7 @@ export function SyncPanel({ signed }: { signed: boolean }) {
       )}
 
       {waitingTotal > 0 && (
-        <div className="rounded-xl border border-warn/40 bg-warn/5 px-4 py-3 text-xs leading-relaxed">
+        <div className="rounded-xl border border-warn-line-strong bg-warn-bg px-4 py-3 text-xs leading-relaxed">
           <div className="font-medium text-ink">这台电脑还有 {waitingTotal} 条改动没推上去</div>
           <div className="mt-1 text-ink-soft">
             {(waiting ?? []).map((x) => `${cn(x.tbl)} ${x.n} 条`).join(' · ')}
@@ -407,7 +392,7 @@ export function SyncPanel({ signed }: { signed: boolean }) {
           </div>
 
           {result.push.merges.filter((m) => !resolved.has(mergeKey(m))).length > 0 && (
-            <div className="mt-3 rounded-lg border border-warn/40 bg-warn/5 px-3 py-2 text-[12px] leading-relaxed">
+            <div className="mt-3 rounded-lg border border-warn-line-strong bg-warn-bg px-3 py-2 text-[12px] leading-relaxed">
               <div className="font-medium">
                 你这次的改动有 {result.push.merges.filter((m) => !resolved.has(mergeKey(m))).length} 处被云端的新版本覆盖了
               </div>

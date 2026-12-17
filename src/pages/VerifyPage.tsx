@@ -1,28 +1,21 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db } from '../db/db'
+import { db, now } from '../db/db'
 import type { BenchmarkRow } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
-import {
-  PageHeader,
-  Section,
-  EmptyHint,
-  Badge,
-  Chip,
-  TableBox,
-  THead,
-  Th,
-  Tr,
-  Td,
-} from '../components/ui'
+import { PageHeader, Section, EmptyHint, Badge, Chip, Btn } from '../components/ui'
+import { CoverThumb, RankMedal, MovementBadge, diffRank } from '../components/rankBits'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { DsImportPanel } from '../components/DsImportPanel'
+import { readDsKey, dsBoardEntries } from '../lib/daosearch'
 import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
 
 /**
  * 对标榜单页（原「验证」）：只做一件事——从 DaoSearch 拉公开热度榜，
  * 勾选导入作对标参考。热度榜不含首订 / 均订，本页不做市场结论判定。
+ *
+ * 已导入对标按名次从上到下排列；可「刷新名次」回查最新排名与升降。
  */
 function RankingsInner() {
   const projectId = useApp((s) => s.currentProjectId)!
@@ -30,6 +23,7 @@ function RankingsInner() {
     () => db.benchmarks.where('projectId').equals(projectId).toArray(),
     [projectId],
   )
+  const [refreshing, setRefreshing] = useState(false)
 
   /** 已有书名（去空格小写），联网导入时去重 */
   const existingTitles = useMemo(
@@ -37,9 +31,15 @@ function RankingsInner() {
     [benchmarks],
   )
 
-  /** 新导入的排前面，录完立刻看得见 */
+  /** 按名次从上到下；无名次的排末尾，再按录入时间倒序 */
   const rows = useMemo(
-    () => [...(benchmarks ?? [])].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)),
+    () =>
+      [...(benchmarks ?? [])].sort((a, b) => {
+        const ra = a.rank ?? Number.MAX_SAFE_INTEGER
+        const rb = b.rank ?? Number.MAX_SAFE_INTEGER
+        if (ra !== rb) return ra - rb
+        return (b.createdAt ?? 0) - (a.createdAt ?? 0)
+      }),
     [benchmarks],
   )
 
@@ -49,6 +49,56 @@ function RankingsInner() {
       toast(`已删除《${b.title || '未命名'}》`, 'ok')
     } catch {
       toast('删除失败，请重试', 'error')
+    }
+  }
+
+  /** 回查最新名次：按来源/榜单分组重拉，匹配 sourceBookId 更新 rank 与 movement */
+  const refreshRanks = async () => {
+    const key = readDsKey()
+    const mine = (benchmarks ?? []).filter((b) => b.source && b.sourceBookId && b.board)
+    if (!key) {
+      toast('先在上方填入 DaoSearch Key 再刷新名次', 'error')
+      return
+    }
+    if (!mine.length) {
+      toast('这些书没有来源/书目信息，无法回查名次', 'error')
+      return
+    }
+    setRefreshing(true)
+    try {
+      const groups = new Map<string, BenchmarkRow[]>()
+      for (const b of mine) {
+        const k = `${b.source}||${b.board}`
+        const arr = groups.get(k)
+        if (arr) arr.push(b)
+        else groups.set(k, [b])
+      }
+      for (const groupRows of groups.values()) {
+        const src = groupRows[0].source!
+        const bd = groupRows[0].board!
+        const list = await dsBoardEntries(src, bd, key)
+        const pos = new Map(list.map((e) => [e.sourceBookId, e.position]))
+        for (const b of groupRows) {
+          const oldRank = b.rank
+          const newRank = pos.get(b.sourceBookId!)
+          const d = diffRank(oldRank, newRank)
+          const movement: BenchmarkRow['movement'] = d
+            ? d.kind
+            : oldRank && !newRank
+              ? 'down'
+              : b.movement || ''
+          await db.benchmarks.update(b.id!, {
+            rank: newRank ?? oldRank,
+            movement,
+            updatedAt: now(),
+          })
+        }
+      }
+      toast('名次已刷新', 'ok')
+    } catch (e) {
+      toast(e instanceof Error ? e.message : '刷新名次失败，请重试', 'error')
+    } finally {
+      setRefreshing(false)
     }
   }
 
@@ -69,8 +119,15 @@ function RankingsInner() {
 
       <Section
         title="已导入对标"
-        desc="来自热度榜的参考书目，只作人气对照，可随时移除。"
-        actions={<Badge tone="brand">{rows.length} 本</Badge>}
+        desc="来自热度榜的参考书目，按名次排列，只作人气对照，可随时移除。"
+        actions={
+          <div className="flex items-center gap-2">
+            <Btn size="sm" onClick={() => void refreshRanks()} disabled={refreshing || !rows.length}>
+              {refreshing ? '刷新中…' : '刷新名次'}
+            </Btn>
+            <Badge tone="brand">{rows.length} 本</Badge>
+          </div>
+        }
       >
         {rows.length === 0 ? (
           <EmptyHint>
@@ -80,62 +137,57 @@ function RankingsInner() {
             </p>
           </EmptyHint>
         ) : (
-          <TableBox minWidth={780}>
-            <caption className="sr-only">已导入对标书目</caption>
-            <THead>
-              <tr>
-                <Th>书名</Th>
-                <Th>作者</Th>
-                <Th className="text-right">万字</Th>
-                <Th>状态</Th>
-                <Th>标签</Th>
-                <Th>简介</Th>
-                <Th className="w-16 text-right" />
-              </tr>
-            </THead>
-            <tbody>
-              {rows.map((b) => {
-                const done = b.status === '完结' || b.status === 'completed'
-                return (
-                  <Tr key={b.id}>
-                    <Td className="font-medium text-ink">{b.title || '未命名'}</Td>
-                    <Td className="text-ink-soft">{b.author || '—'}</Td>
-                    <Td className="text-right tabular-nums">{b.words ? b.words : '—'}</Td>
-                    <Td>
+          <div className="space-y-2">
+            {rows.map((b) => {
+              const done = b.status === '完结' || b.status === 'completed'
+              return (
+                <div
+                  key={b.id}
+                  className="flex items-center gap-3 rounded-lg border border-line/70 bg-paper/70 px-3 py-2.5"
+                >
+                  <CoverThumb cover={b.cover} title={b.title} size="lg" />
+                  <RankMedal rank={b.rank} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline gap-2">
+                      <span className="font-sans text-[15px] font-semibold leading-snug text-ink">
+                        {b.title || '未命名'}
+                      </span>
+                      <MovementBadge kind={b.movement} />
+                    </div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-ink-soft">
+                      <span>{b.author || '佚名'}</span>
+                      {b.words > 0 && <span className="tabular-nums">{b.words} 万字</span>}
                       {b.status ? (
                         <Badge tone={done ? 'brand' : 'muted'}>{done ? '完结' : '连载'}</Badge>
                       ) : (
                         <span className="text-ink-soft/60">—</span>
                       )}
-                    </Td>
-                    <Td>
-                      <div className="flex max-w-[180px] flex-wrap gap-1">
-                        {b.tags.length ? (
-                          b.tags.map((t) => (
-                            <Chip key={t}>{t}</Chip>
-                          ))
-                        ) : (
-                          <span className="text-ink-soft/60">—</span>
-                        )}
+                      {b.hot && <span className="text-accent">{b.hot}</span>}
+                    </div>
+                    {b.blurb && (
+                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-soft/80">{b.blurb}</p>
+                    )}
+                    {b.tags.length > 0 && (
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {b.tags.map((t) => (
+                          <Chip key={t}>{t}</Chip>
+                        ))}
                       </div>
-                    </Td>
-                    <Td className="max-w-[280px]">
-                      <span className="line-clamp-2 text-ink-soft">{b.blurb || '—'}</span>
-                    </Td>
-                    <Td className="text-right">
-                      <ConfirmButton
-                        title={`删除《${b.title || '未命名'}》`}
-                        onConfirm={() => void remove(b)}
-                        className="inline-flex h-6 items-center rounded-md px-1.5 text-xs text-ink-soft/85 transition-colors hover:bg-red-50 hover:text-red-600"
-                      >
-                        删除
-                      </ConfirmButton>
-                    </Td>
-                  </Tr>
-                )
-              })}
-            </tbody>
-          </TableBox>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1.5">
+                    <ConfirmButton
+                      title={`删除《${b.title || '未命名'}》`}
+                      onConfirm={() => void remove(b)}
+                      className="inline-flex h-6 items-center rounded-md px-1.5 text-xs text-ink-soft/85 transition-colors hover:bg-danger-bg hover:text-danger-ink"
+                    >
+                      删除
+                    </ConfirmButton>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
         )}
       </Section>
 

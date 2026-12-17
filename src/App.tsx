@@ -7,8 +7,7 @@ import { purgeExpiredTrash } from './lib/trash'
 import { purgeExpiredProjects } from './lib/projects'
 // 首屏那一个同步加载，其余按需加载：
 // 以前 14 个页面一起解析，冷启动要先吃掉整包 JS 才画得出第一屏
-import { readSettings, clearLoginOnVersionUpgrade } from './lib/sync'
-import { APP_VERSION } from './lib/appInfo'
+import { readSettings } from './lib/sync'
 import { startAutoSync } from './lib/autosync'
 import { ensureDailyBackup } from './lib/localBackup'
 
@@ -41,6 +40,7 @@ const LicensePage = page('LicensePage', () => import('./pages/LicensePage'))
 const CompliancePage = page('CompliancePage', () => import('./pages/CompliancePage'))
 const PrivacyPage = page('PrivacyPage', () => import('./pages/PrivacyPage'))
 const TermsPage = page('TermsPage', () => import('./pages/TermsPage'))
+const SharePage = page('SharePage', () => import('./pages/SharePage'))
 
 /** 切页时短暂等待的占位：只在块下载的几十毫秒里出现，不做花活 */
 function PageFallback() {
@@ -60,8 +60,6 @@ function PageFallback() {
  * 门：强制登录。离线单文件版（__SINGLE_FILE__）豁免；
  * 其余有令牌直接进，没令牌一律回登录页，不再因本机有稿放行。
  */
-// 版本号一变（升级/重装）就清掉本机记住的登录令牌，强制回登录页；书稿在 IndexedDB 不动。
-clearLoginOnVersionUpgrade(APP_VERSION)
 
 function FirstRunGate({ children }: { children: React.ReactNode }) {
   if (__SINGLE_FILE__ || !!readSettings()) return <>{children}</>
@@ -98,6 +96,8 @@ export default function App() {
           <Route path="login" element={<AuthPage />} />
           <Route path="privacy" element={<PrivacyPage />} />
           <Route path="terms" element={<TermsPage />} />
+          {/* 只读分享：不进 Shell —— 编辑打开链接不该看到同步、设置、项目库 */}
+          <Route path="s/:token" element={<SharePage />} />
           <Route element={<Shell />}>
             <Route index element={<Navigate to="/overview" replace />} />
             <Route path="overview" element={<OverviewPage />} />

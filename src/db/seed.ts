@@ -39,11 +39,10 @@ export async function seedDemo(): Promise<number> {
 
   await db.worldDims.bulkAdd([
     { ...base, dimension: '地理', content: '望江公寓 7 栋、地下四层停车场、24 小时便利店；小区外是照常运转的城市。', revealVolume: 1, order: 1 },
-    { ...base, dimension: '势力', content: '物业公司（活人）、夜班值守体系（半死人）、业主委员会（知情者）、街道办（规则发布方）。', revealVolume: 1, order: 2 },
-    { ...base, dimension: '历史', content: '七年前 721 户灭门案，是整栋楼变成怪谈的起点；公司当年封了这份档案。', revealVolume: 2, order: 3 },
-    { ...base, dimension: '规则', content: '报修单必应：接单后 24 小时内必须到场处理，否则值守人替代事件受害者。', revealVolume: 1, order: 4 },
-    { ...base, dimension: '经济', content: '物业费 2.8 元/平，夜班补贴 300 元一晚；一张「免单券」在黑市能换三个月寿命。', revealVolume: 1, order: 5 },
-    { ...base, dimension: '日常质感', content: '夜里十一点交接班、泡面味、监控室的红灯、走廊声控灯。', revealVolume: 1, order: 6 },
+    { ...base, dimension: '历史', content: '七年前 721 户灭门案，是整栋楼变成怪谈的起点；公司当年封了这份档案。', revealVolume: 2, order: 2 },
+    { ...base, dimension: '规则', content: '报修单必应：接单后 24 小时内必须到场处理，否则值守人替代事件受害者。', revealVolume: 1, order: 3 },
+    { ...base, dimension: '经济', content: '物业费 2.8 元/平，夜班补贴 300 元一晚；一张「免单券」在黑市能换三个月寿命。', revealVolume: 1, order: 4 },
+    { ...base, dimension: '日常质感', content: '夜里十一点交接班、泡面味、监控室的红灯、走廊声控灯。', revealVolume: 1, order: 5 },
   ])
 
   await db.goldenFingers.add({
@@ -56,6 +55,7 @@ export async function seedDemo(): Promise<number> {
     failCondition: '白天（06:00–22:59）使用无效；离开小区边界即全部消失。',
     counter: '对手可以伪造报修单，让主角主动撞进陷阱；也能抢先接单把责任转移。',
     revealVolume: 1,
+    awakeningChapter: 1,
   })
 
   const heroId = (await db.characters.add({
@@ -122,10 +122,10 @@ export async function seedDemo(): Promise<number> {
   await db.powerSystems.put({
     projectId,
     tiers: [
-      { name: '见习值守', mark: '看得见报修单', condition: '连值 7 个夜班' },
-      { name: '值守人', mark: '可主动接单', condition: '独立处理 3 单' },
-      { name: '代班人', mark: '可转嫁一单责任', condition: '在事件中保住 10 名业主' },
-      { name: '夜班主管', mark: '可改写一单', condition: '揭开 721 户真相' },
+      { name: '见习值守', mark: '看得见报修单', condition: '连值 7 个夜班', revealVolume: 1 },
+      { name: '值守人', mark: '可主动接单', condition: '独立处理 3 单', revealVolume: 1 },
+      { name: '代班人', mark: '可转嫁一单责任', condition: '在事件中保住 10 名业主', revealVolume: 2 },
+      { name: '夜班主管', mark: '可改写一单', condition: '揭开 721 户真相', revealVolume: 3 },
     ],
     advance: '处理事件数量 + 业主存活率，不靠打斗',
     jumpRule: '可越级接单，但失败即由本人顶替受害者，无第二次机会',
@@ -135,10 +135,10 @@ export async function seedDemo(): Promise<number> {
   })
 
   await db.terms.bulkAdd([
-    { ...base, name: '报修单', type: '物品', definition: '值班表上自动生成的事件预告，接单即生效', firstChapter: 1 },
-    { ...base, name: '721 户', type: '地名', definition: '七年前灭门案现场，现被封存', firstChapter: 2 },
-    { ...base, name: '顶替', type: '称谓', definition: '值守人未按时处理事件时，替代受害者进入事件', firstChapter: 3 },
-    { ...base, name: '免单券', type: '物品', definition: '可抵消一次接单责任的黑市凭证', firstChapter: 5 },
+    { ...base, name: '报修单', type: '物品', definition: '值班表上自动生成的事件预告，接单即生效' },
+    { ...base, name: '721 户', type: '地名', definition: '七年前灭门案现场，现被封存' },
+    { ...base, name: '顶替', type: '称谓', definition: '值守人未按时处理事件时，替代受害者进入事件' },
+    { ...base, name: '免单券', type: '物品', definition: '可抵消一次接单责任的黑市凭证' },
   ])
 
   await db.volumes.bulkAdd([
@@ -228,8 +228,8 @@ export async function seedDemo(): Promise<number> {
   ])
 
   await db.numericFacts.bulkAdd([
-    { ...base, name: '小区', value: 7, unit: '栋', note: '全书固定 7 栋楼' },
-    { ...base, name: '物业费', value: 2.8, unit: '元', note: '2.8 元/平，别写成 2.5' },
+    { ...base, name: '小区', value: 7, unit: '栋', unitAliases: ['幢'], tolerance: null, note: '全书固定 7 栋楼' },
+    { ...base, name: '物业费', value: 2.8, unit: '元', unitAliases: ['块'], tolerance: 0, note: '2.8 元/平，别写成 2.5' },
   ])
 
   await db.foreshadows.bulkAdd([

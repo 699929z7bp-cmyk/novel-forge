@@ -27,7 +27,7 @@ function Highlight({ text, hits }: { text: string; hits: string[] }) {
     <>
       {parts.map((seg, i) =>
         real.includes(seg) ? (
-          <mark key={i} className="rounded-md bg-amber-200/70 px-0.5 text-ink">
+          <mark key={i} className="rounded-md bg-warn-line/70 px-0.5 text-ink">
             {seg}
           </mark>
         ) : (
@@ -87,8 +87,8 @@ function IssueCard({
         ignored
           ? 'border-line bg-paper/60 opacity-70'
           : issue.level === 'red'
-            ? 'border-red-200 bg-red-50/60'
-            : 'border-amber-200 bg-amber-50/50'
+            ? 'border-danger-line bg-danger-bg/60'
+            : 'border-warn-line bg-warn-bg/50'
       }`}
     >
       {/* 窄屏两个按钮并排挤在右边会把正文压成一条：宽屏照旧右侧竖排，窄屏挪到正文下面一行 */}
@@ -168,7 +168,7 @@ function StyleCompare({ choice, line, chapters }: { choice: string; line?: strin
           ) : (
             <ul className="mt-2 space-y-2">
               {notes.map((n) => (
-                <li key={n.key} className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
+                <li key={n.key} className="rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-xs leading-relaxed text-warn-ink">
                   <p>{n.text}</p>
                   <p className="mt-0.5 text-[11px] opacity-75">{n.evidence}</p>
                 </li>
@@ -226,6 +226,8 @@ function RevisionInner() {
   const characters = useLiveQuery(() => db.characters.where('projectId').equals(projectId).toArray(), [projectId])
   const constraints = useLiveQuery(() => db.constraints.where('projectId').equals(projectId).toArray(), [projectId])
   const numericFacts = useLiveQuery(() => db.numericFacts.where('projectId').equals(projectId).toArray(), [projectId])
+  // 境界跨度检查要有力量体系的顺序；没建体系就是空数组，那条检查自动不跑
+  const powerSystem = useLiveQuery(() => db.powerSystems.get(projectId), [projectId])
   const dir = useLiveQuery(() => db.direction.get(projectId), [projectId])
   const dismissed = useLiveQuery(() => db.dismissed.where('projectId').equals(projectId).toArray(), [projectId])
 
@@ -236,9 +238,11 @@ function RevisionInner() {
         characters: characters ?? [],
         constraints: constraints ?? [],
         numericFacts: numericFacts ?? [],
+        tiers: powerSystem?.tiers ?? [],
+        jumpRule: powerSystem?.jumpRule ?? '',
         config: checksCfg,
       }),
-    [chapters, characters, constraints, numericFacts, checksCfg],
+    [chapters, characters, constraints, numericFacts, powerSystem, checksCfg],
   )
 
   if (!chapters || !characters || !constraints || !numericFacts || !dismissed) {
@@ -250,7 +254,7 @@ function RevisionInner() {
   const ignoredIssues = issues.filter((i) => ignoredKeys.has(i.key))
   const visible = tab === 'all' ? active : active.filter((i) => i.type === tab)
 
-  const counts: Record<IssueType, number> = { setting: 0, alias: 0, timeline: 0, numeric: 0 }
+  const counts: Record<IssueType, number> = { setting: 0, alias: 0, timeline: 0, numeric: 0, tier: 0 }
   for (const i of active) counts[i.type] += 1
 
   const redAll = active.filter((i) => i.level === 'red').length
@@ -309,8 +313,8 @@ function RevisionInner() {
             <span>
               待处理 <span className="font-semibold text-ink tabular-nums">{active.length}</span>
             </span>
-            <span className="text-red-600 tabular-nums">· 红 {redAll}</span>
-            <span className="text-amber-700 tabular-nums">· 黄 {warnAll}</span>
+            <span className="text-danger-ink tabular-nums">· 红 {redAll}</span>
+            <span className="text-warn-ink-soft tabular-nums">· 黄 {warnAll}</span>
             <span className="tabular-nums">· 已忽略 {ignoredIssues.length}</span>
           </div>
         }
@@ -415,12 +419,12 @@ function RevisionInner() {
                       第 {chapterIndex} 章 · {items.length} 条
                     </span>
                     {items.filter((x) => x.level === 'red').length > 0 && (
-                      <span className="text-xs text-red-600 tabular-nums">
+                      <span className="text-xs text-danger-ink tabular-nums">
                         红 {items.filter((x) => x.level === 'red').length}
                       </span>
                     )}
                     {items.filter((x) => x.level !== 'red').length > 0 && (
-                      <span className="text-xs text-amber-700 tabular-nums">
+                      <span className="text-xs text-warn-ink-soft tabular-nums">
                         黄 {items.filter((x) => x.level !== 'red').length}
                       </span>
                     )}
@@ -514,6 +518,7 @@ function RevisionInner() {
                 <span className="text-xs whitespace-nowrap text-ink-soft">同章超过</span>
                 <Input
                   type="number"
+                  aria-label="同章称谓种类报警阈值"
                   className="w-12 px-1.5 py-0.5 text-xs"
                   value={checksCfg.aliasForms}
                   onChange={(e) => setChecks({ aliasForms: Number(e.target.value) || 1 })}

@@ -289,6 +289,7 @@ test('注册/登录：路径对、token 落地、用户名记住', async () => {
 })
 
 test('登录后把账号里的书全搬回本机：云端多的那本要落地', async () => {
+  await db.outbox.clear() // 测试隔离：清掉跨用例残留，本用例只认自己产生的队列
   const orphanGid = '99999999-8888-7777-6666-555555555555'
   server.projects.set(orphanGid, '只在云端的书')
   server.rev += 1

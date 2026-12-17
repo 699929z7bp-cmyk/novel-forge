@@ -88,9 +88,9 @@ export function CompliancePage() {
                     key={t.term}
                     className={`rounded px-1.5 py-0.5 text-xs ${
                       t.level === 'high'
-                        ? 'bg-red-50 text-red-700'
+                        ? 'bg-danger-bg text-danger-ink'
                         : t.level === 'medium'
-                          ? 'bg-amber-50 text-amber-800'
+                          ? 'bg-warn-bg text-warn-ink-soft'
                           : 'bg-line/40 text-ink-soft'
                     }`}
                   >

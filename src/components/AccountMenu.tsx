@@ -4,10 +4,14 @@ import { signout } from '../lib/sync'
 import { toast } from '../lib/toast'
 import { notifyAuthChanged, useAuth } from '../lib/useAuth'
 import { Popover } from './Popover'
+import { Kbd } from './ui'
 
 /**
  * 顶栏账号入口：已登录显示昵称头像，未登录显示本机入口。
- * 退出链路复用现有 signout（云端删令牌 + 清本地），不在这里新写登录 / 注销。
+ *
+ * 菜单不做成「只有三个设置项」：套餐、邀请、备份、帮助、快捷键都在这里，
+ * 因为顶栏是用户唯一一定会看到的地方，把收费和支持藏进设置页三层，
+ * 等于没有。退出链路仍复用 signout，不在这里新写登录 / 注销。
  */
 export function AccountMenu() {
   const { signed, who } = useAuth()
@@ -31,20 +35,23 @@ export function AccountMenu() {
   }
 
   const initial = display.slice(0, 1).toUpperCase()
+  const item = 'menu-item flex w-full items-center justify-between gap-2.5 px-2 py-1.5 text-left'
+  const group = 'mt-1 space-y-0.5 border-t border-line pt-1'
 
   return (
     <Popover
       align="right"
+      panelRole="menu"
       offset="mt-1.5"
       label="账号菜单"
-      panelClassName="w-[220px] overflow-hidden p-1.5"
+      panelClassName="w-[236px] overflow-hidden p-1.5"
       trigger={({ open, toggle }) => (
         <button
           type="button"
           onClick={toggle}
           aria-haspopup="menu"
           aria-expanded={open}
-          title={signed ? `账号：${display}` : (__SINGLE_FILE__ ? '离线单文件版：数据只在这台电脑' : '未登录，当前只在本机')}
+          title={signed ? `账号：${display}` : __SINGLE_FILE__ ? '离线单文件版：数据只在这台电脑' : '未登录，当前只在本机'}
           className="tap inline-flex h-7 items-center gap-1.5 rounded-md px-1 text-xs leading-none text-ink-soft transition-colors hover:text-ink hover-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
         >
           <span
@@ -67,42 +74,127 @@ export function AccountMenu() {
               {signed ? display : __SINGLE_FILE__ ? '数据只在这台电脑的浏览器里' : '改动只保存在这台设备'}
             </div>
           </div>
-          <div className="mt-1 space-y-0.5">
-            {signed ? (
-              <>
-                <Link
-                  to="/settings?tab=account"
-                  onClick={close}
-                  role="menuitem"
-                  className="menu-item flex w-full items-center gap-2.5 px-2 py-1.5 text-left"
-                >
-                  账号与同步设置
+
+          {signed ? (
+            <>
+              <div className={group}>
+                <Link to="/settings?tab=plan" onClick={close} role="menuitem" className={item}>
+                  <span>套餐与用量</span>
                 </Link>
+                <Link to="/settings?tab=sync" onClick={close} role="menuitem" className={item}>
+                  <span>邀请成员</span>
+                </Link>
+                <Link to="/settings?tab=data" onClick={close} role="menuitem" className={item}>
+                  <span>数据与备份</span>
+                </Link>
+              </div>
+
+              <div className={group}>
+                <Link to="/settings" onClick={close} role="menuitem" className={item}>
+                  <span>偏好设置</span>
+                  <span className="flex items-center gap-0.5 text-xs text-ink-soft/80">
+                    <Kbd>Ctrl</Kbd>
+                    <Kbd>,</Kbd>
+                  </span>
+                </Link>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    close()
+                    window.dispatchEvent(new Event('nf:help'))
+                  }}
+                  className={item}
+                >
+                  <span>键盘快捷键</span>
+                  <Kbd>?</Kbd>
+                </button>
+                <Link to="/settings?tab=about" onClick={close} role="menuitem" className={item}>
+                  <span>帮助与反馈</span>
+                </Link>
+              </div>
+
+              <div className={group}>
+                <Link to="/settings?tab=account" onClick={close} role="menuitem" className={item}>
+                  <span>账号与安全</span>
+                </Link>
+              </div>
+
+              {/* 退出单独一组：挨着普通项时手滑就退出，代价太大 */}
+              <div className="mt-1 border-t border-line pt-1">
                 <button
                   type="button"
                   role="menuitem"
                   disabled={busy}
                   onClick={() => void logout()}
-                  className="menu-item flex w-full items-center gap-2.5 px-2 py-1.5 text-left text-warn"
+                  className="menu-item flex w-full items-center px-2 py-1.5 text-left text-accent"
                 >
                   {busy ? '退出中…' : '退出登录'}
                 </button>
-              </>
-            ) : __SINGLE_FILE__ ? (
-              <span className="px-2 py-1.5 text-xs leading-relaxed text-ink-soft/85">
-                离线版不连云端；换电脑时用设置页的整库导出
+              </div>
+            </>
+          ) : __SINGLE_FILE__ ? (
+            <div className={group}>
+              <span className="block px-2 py-1.5 text-xs leading-relaxed text-ink-soft/85">
+                离线版不连云端；换电脑时用「数据与备份」里的整库导出
               </span>
-            ) : (
-              <Link
-                to="/login"
-                onClick={close}
-                role="menuitem"
-                className="menu-item flex w-full items-center gap-2.5 px-2 py-1.5 text-left"
-              >
-                登录或同步到云端
+              <Link to="/settings?tab=data" onClick={close} role="menuitem" className={item}>
+                <span>数据与备份</span>
               </Link>
-            )}
-          </div>
+              <Link to="/settings" onClick={close} role="menuitem" className={item}>
+                <span>偏好设置</span>
+              </Link>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  close()
+                  window.dispatchEvent(new Event('nf:help'))
+                }}
+                className={item}
+              >
+                <span>键盘快捷键</span>
+                <Kbd>?</Kbd>
+              </button>
+              <Link to="/settings?tab=about" onClick={close} role="menuitem" className={item}>
+                <span>帮助与反馈</span>
+              </Link>
+            </div>
+          ) : (
+            <div className={group}>
+              <Link to="/login" onClick={close} role="menuitem" className={item}>
+                <span>登录或同步到云端</span>
+              </Link>
+              <Link to="/settings?tab=plan" onClick={close} role="menuitem" className={item}>
+                <span>套餐与用量</span>
+              </Link>
+              <Link to="/settings?tab=data" onClick={close} role="menuitem" className={item}>
+                <span>数据与备份</span>
+              </Link>
+              <Link to="/settings" onClick={close} role="menuitem" className={item}>
+                <span>偏好设置</span>
+                <span className="flex items-center gap-0.5 text-xs text-ink-soft/80">
+                  <Kbd>Ctrl</Kbd>
+                  <Kbd>,</Kbd>
+                </span>
+              </Link>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  close()
+                  window.dispatchEvent(new Event('nf:help'))
+                }}
+                className={item}
+              >
+                <span>键盘快捷键</span>
+                <Kbd>?</Kbd>
+              </button>
+              <Link to="/settings?tab=about" onClick={close} role="menuitem" className={item}>
+                <span>帮助与反馈</span>
+              </Link>
+            </div>
+          )}
         </>
       )}
     </Popover>

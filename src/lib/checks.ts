@@ -1,6 +1,6 @@
 import type { ChapterRow, CharacterRow, ConstraintRow, NumericFactRow } from '../db/types'
 
-export type IssueType = 'setting' | 'alias' | 'timeline' | 'numeric'
+export type IssueType = 'setting' | 'alias' | 'timeline' | 'numeric' | 'tier'
 
 export interface Issue {
   /** 稳定 key：用于「忽略」，同一问题不会反复冒出来 */
@@ -28,6 +28,7 @@ export const TYPE_LABEL: Record<IssueType, string> = {
   alias: '称谓',
   timeline: '时间线',
   numeric: '数值',
+  tier: '境界',
 }
 
 export const TYPE_DESC: Record<IssueType, string> = {
@@ -35,6 +36,7 @@ export const TYPE_DESC: Record<IssueType, string> = {
   alias: '同一章里同一个人用了多种称呼 → 读者容易认错人',
   timeline: '故事天数倒序 → 昨天刚入门，今天说入门三年',
   numeric: '正文数字与设定表登记值不一致 → 十万大军下一章变一万',
+  tier: '同一章里出现的境界跨度太大 → 越级是爽点，但没写清过程就是崩盘点',
 }
 
 /* ---------------- 工具 ---------------- */
@@ -100,18 +102,49 @@ export function cnToNumber(text: string): number | null {
   return total + section + number
 }
 
+/**
+ * 内置单位同义组：作者写「七栋」，下一章写「七幢」，不该报冲突。
+ * 只收量词级同义，不收换算（里 / 公里 是换算，不是同义）。
+ */
+export const UNIT_SYNONYM_GROUPS: readonly (readonly string[])[] = [
+  ['栋', '幢', '座'],
+  ['元', '块', '圆'],
+  ['人', '名', '口'],
+  ['个', '只', '件'],
+  ['里', '里路'],
+  ['年', '载'],
+  ['天', '日'],
+  ['层', '楼'],
+]
+
+/** 一条登记值能接受的全部单位写法：主单位 + 自填同义 + 内置同义组 */
+export function unitsOf(fact: NumericFactRow): string[] {
+  const out: string[] = []
+  const push = (u: string | undefined) => {
+    const v = (u ?? '').trim()
+    if (v && !out.includes(v)) out.push(v)
+  }
+  push(fact.unit)
+  for (const a of fact.unitAliases ?? []) push(a)
+  for (const group of UNIT_SYNONYM_GROUPS) {
+    if (group.some((g) => out.includes(g))) group.forEach(push)
+  }
+  return out
+}
+
 /** 从一段文字里抽数字；给了单位就只认「数字 + 单位」 */
-function extractNumbers(text: string, unit: string): { raw: string; value: number }[] {
+function extractNumbers(text: string, units: readonly string[]): { raw: string; value: number }[] {
   const out: { raw: string; value: number }[] = []
   const re = /(\d+(?:\.\d+)?)|([零一二两三四五六七八九十百千万]+)/g
   let m: RegExpExecArray | null
   while ((m = re.exec(text))) {
-    if (unit) {
+    if (units.length) {
       const rest = text.slice(m.index + m[0].length).trimStart()
-      if (!rest.startsWith(unit)) continue
+      const hit = units.find((u) => rest.startsWith(u))
+      if (!hit) continue
     }
     const n = m[1] ? Number(m[1]) : cnToNumber(m[2])
-    if (n != null && !Number.isNaN(n)) out.push({ raw: m[1] ? m[0] : `${m[0]}${unit}`, value: n })
+    if (n != null && !Number.isNaN(n)) out.push({ raw: m[1] ? m[0] : `${m[0]}${units[0] ?? ''}`, value: n })
   }
   return out
 }
@@ -124,6 +157,10 @@ export function runChecks(input: {
   constraints: ConstraintRow[]
   numericFacts: NumericFactRow[]
   config: CheckConfig
+  /** 境界名，按力量体系的顺序给（第 0 个最低）。不传就不跑境界跨度检查 */
+  tiers?: { name: string }[]
+  /** 力量体系的「越级规则」。正文写了越级，这里却空着 → 报「越级没写代价」 */
+  jumpRule?: string
 }): Issue[] {
   const { chapters, characters, constraints, numericFacts, config } = input
   const sorted = [...chapters].sort((a, b) => a.index - b.index)
@@ -200,9 +237,11 @@ export function runChecks(input: {
     prev = ch
   }
 
-  /* 4. 数值：正文数字 vs 登记值 */
+  /* 4. 数值：正文数字 vs 登记值（单位认同义，数字认容差） */
   for (const fact of numericFacts) {
     if (!(fact.name ?? '').trim()) continue
+    const units = unitsOf(fact)
+    const tol = Math.max(0, Number(fact.tolerance ?? 0) || 0)
     for (const ch of sorted) {
       const paras = splitParagraphs(ch.content)
       const seen = new Set<number>()
@@ -213,8 +252,8 @@ export function runChecks(input: {
           if (at < 0) break
           from = at + fact.name.length
           const win = p.slice(Math.max(0, at - 14), Math.min(p.length, at + fact.name.length + 14))
-          const found = extractNumbers(win, fact.unit)
-          if (!found.length || found.some((f) => f.value === fact.value)) continue
+          const found = extractNumbers(win, units)
+          if (!found.length || found.some((f) => Math.abs(f.value - fact.value) <= tol)) continue
           if (seen.has(i)) continue
           seen.add(i)
           issues.push({
@@ -222,7 +261,9 @@ export function runChecks(input: {
             type: 'numeric',
             level: 'yellow',
             title: `第 ${ch.index} 章「${fact.name}」数值疑似冲突`,
-            detail: `登记值：${fact.value}${fact.unit}；正文出现：${found.map((f) => f.raw).join(' / ')}。`,
+            detail: `登记值：${fact.value}${fact.unit}${tol > 0 ? `（允许 ±${tol}）` : ''}；正文出现：${found
+              .map((f) => f.raw)
+              .join(' / ')}。`,
             chapterIndex: ch.index,
             chapterId: ch.id!,
             snippet: win,
@@ -233,7 +274,54 @@ export function runChecks(input: {
     }
   }
 
-  const order: IssueType[] = ['timeline', 'setting', 'alias', 'numeric']
+  /* 5. 境界跨度：同一章里同时出现相差两级以上的境界名 */
+  const tiers = (input.tiers ?? []).map((t) => (t.name ?? '').trim()).filter((n) => n.length >= 2)
+  if (tiers.length >= 2) {
+    for (const ch of sorted) {
+      const text = ch.content ?? ''
+      if (!text) continue
+      const at = tiers.map((name, i) => (text.includes(name) ? i : -1)).filter((i) => i >= 0)
+      if (at.length < 2) continue
+      const lo = Math.min(...at)
+      const hi = Math.max(...at)
+      if (hi - lo < 2) continue
+      issues.push({
+        key: `tier|${ch.id}`,
+        type: 'tier',
+        level: 'yellow',
+        title: `第 ${ch.index} 章境界跨度：${tiers[lo]} ↔ ${tiers[hi]}（隔 ${hi - lo} 级）`,
+        detail: '同一章里既写到低境界又写到高境界。如果只是提及往上还有几层，可以忽略；如果是同一个人跳级，中间那几级得补过程。',
+        chapterIndex: ch.index,
+        chapterId: ch.id!,
+        snippet: '',
+        hits: [tiers[lo], tiers[hi]],
+      })
+    }
+  }
+
+  /* 6. 越级没写代价：正文明说越级 / 越阶，体系里的「越级规则」却是空的 */
+  if (!(input.jumpRule ?? '').trim()) {
+    const overRe = /越级|越阶|跨阶|跳级/
+    for (const ch of sorted) {
+      const text = ch.content ?? ''
+      const m = text.match(overRe)
+      if (!m) continue
+      const at = Math.max(0, (m.index ?? 0) - 12)
+      issues.push({
+        key: `tierrule|${ch.id}`,
+        type: 'tier',
+        level: 'yellow',
+        title: `第 ${ch.index} 章写了「${m[0]}」，但力量体系没写越级规则`,
+        detail: '越级是爽点，代价是设定。去力量体系补一句「能不能越级、代价是什么」，这一条就不会再报。',
+        chapterIndex: ch.index,
+        chapterId: ch.id!,
+        snippet: text.slice(at, at + 40),
+        hits: [m[0]],
+      })
+    }
+  }
+
+  const order: IssueType[] = ['timeline', 'setting', 'alias', 'numeric', 'tier']
   return issues.sort(
     (a, b) =>
       order.indexOf(a.type) - order.indexOf(b.type) || a.chapterIndex - b.chapterIndex,

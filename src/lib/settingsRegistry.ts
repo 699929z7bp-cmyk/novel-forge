@@ -1,0 +1,79 @@
+/**
+ * 设置项清单（唯一权威）。
+ *
+ * 为什么要有这张表：设置项散在 theme / keyvault / license / sync / cloud 六处，
+ * 每个都用裸字符串（形如 nf: 加英文名）当 key。改名漏一处、清除漏一处，就是「重置了但没全清」
+ * 或者「换了名字旧值永远留着」。有了这张表，测试能扫源码里所有 `nf:` 字面量，
+ * 发现没登记的键就红。
+ *
+ * 每条都写清三件事：默认值、存放位置、清「重置本机设置」时该不该清。
+ * 注意默认值要和读取处的兜底一致 —— 不一致等于文档骗人，测试会盯这一条。
+ */
+
+export type Scope = 'device' | 'session' | 'indexeddb' | 'memory' | 'state'
+
+export interface SettingDef {
+  key: string
+  /** 没存过时读到的值；null 表示「没有兜底，读到就是空」 */
+  fallback: string | null
+  scope: Scope
+  /** 「重置本机设置」要不要清它 */
+  reset: boolean
+  note: string
+}
+
+export const SETTINGS: SettingDef[] = [
+  { key: 'nf:theme', fallback: 'system', scope: 'device', reset: true, note: '浅色 / 深色 / 跟随系统' },
+  { key: 'nf:palette', fallback: 'paper', scope: 'device', reset: true, note: '四套调色' },
+  { key: 'nf:fs', fallback: '15', scope: 'device', reset: true, note: '正文字号（px）' },
+  { key: 'nf:lh', fallback: '1.95', scope: 'device', reset: true, note: '正文行高（倍）' },
+  { key: 'nf:cw', fallback: '42', scope: 'device', reset: true, note: '正文行宽（字）' },
+  { key: 'nf:aside', fallback: '1', scope: 'device', reset: false, note: '正文右侧栏开合；不算偏好，重置不清' },
+  { key: 'nf:festival', fallback: 'on', scope: 'device', reset: false, note: '节日氛围开关（on / off）' },
+  { key: 'nf:ai-remember', fallback: null, scope: 'device', reset: true, note: "密钥保存策略：'1' 记住 / '0' 不保存 / 缺省仅本次会话" },
+  { key: 'nf:ai-key', fallback: null, scope: 'session', reset: true, note: '仅本次会话时的密钥（sessionStorage）' },
+  { key: 'nf:ai-key-remember', fallback: null, scope: 'device', reset: true, note: '记住时的密钥密文 enc:v1:…（降级时 plain:…）' },
+  { key: 'nf:ai-egress-ack', fallback: null, scope: 'device', reset: true, note: "已读「数据外发说明」：'1'" },
+  { key: 'nf:plan', fallback: 'studio', scope: 'device', reset: false, note: '套餐档位；重置本机设置不该把用户降级' },
+  { key: 'nf:cloud-base', fallback: null, scope: 'device', reset: false, note: '自托管服务器地址；重置外观时不动' },
+  { key: 'nf:sync-token', fallback: null, scope: 'device', reset: false, note: '登录令牌' },
+  { key: 'nf:sync-user', fallback: null, scope: 'device', reset: false, note: '上次登录的用户名（显示用）' },
+  { key: 'nf:device-id', fallback: null, scope: 'device', reset: false, note: '本机设备标识，同步去重用' },
+  { key: 'nf:app-version', fallback: null, scope: 'device', reset: false, note: '上次运行的版本；升级时据它清登录' },
+  { key: 'nf:active-role', fallback: null, scope: 'device', reset: false, note: '协作时的当前角色' },
+  { key: 'nf:lib-owner', fallback: null, scope: 'device', reset: false, note: '本机书库上次属于谁，用来判断换号' },
+  { key: 'nf:linked-gids', fallback: '{}', scope: 'device', reset: false, note: '本机项目 ↔ 云端 gid 映射' },
+  { key: 'nf:pending-deletes', fallback: '[]', scope: 'device', reset: false, note: '待推送的删除队列' },
+  { key: 'nf:backupNudgeAt', fallback: '0', scope: 'device', reset: false, note: '上次提醒备份的时间戳' },
+  { key: 'nf:ds-key', fallback: null, scope: 'device', reset: false, note: '资料库搜索词' },
+  { key: 'nf:error-log', fallback: '[]', scope: 'device', reset: false, note: '最近 5 条错误，只给诊断用' },
+  { key: 'nf:notif-read', fallback: '[]', scope: 'device', reset: false, note: '顶栏提醒已读的 key 列表；本机状态，不参与同步与重置' },
+  { key: 'nf:setting-density', fallback: 'comfy', scope: 'device', reset: false, note: '设定列表密度：comfy / compact / tight；纯视图偏好，重置外观不清' },
+  { key: 'nf:setting-health-open', fallback: '1', scope: 'device', reset: false, note: '设定页体检区展开状态；第一次默认展开' },
+  { key: 'nf:word-tally', fallback: null, scope: 'memory', reset: false, note: '跨标签页字数账本的广播名（不是存储）' },
+]
+
+/** 带参数的键（按 id 拼出来的），不单独登记 */
+export const SETTING_PREFIXES = [
+  'nf:pos:',
+  'nf:rescue:',
+  'nf:cm-dirty:',
+  'nf:seeded:',
+  'nf:lastChapter:',
+  'nf:dir-fold:',
+  // 设定引用索引的脏标记，按 projectId 拼：脏了下次进设定页整本重扫
+  'nf:refs-dirty:',
+] as const
+
+/** 事件名 / 盐前缀：长得很像设置键，但不是 */
+/** nf:share-name 是读者在只读分享页上的署名，不是本机设置：换一台机器不该带过去 */
+export const NOT_SETTINGS = ['nf:auth', 'nf:base', 'nf:help', 'nf:festival#event', 'nf:syncstate', 'nf:v1', 'nf:nav-closed-groups', 'nf:share-name'] as const
+
+export function findSetting(key: string): SettingDef | undefined {
+  return SETTINGS.find((s) => s.key === key)
+}
+
+/** 按「重置本机设置」的口径，列出该清的键 —— 和界面里那段循环必须一致 */
+export function keysToReset(): string[] {
+  return SETTINGS.filter((s) => s.reset).map((s) => s.key)
+}

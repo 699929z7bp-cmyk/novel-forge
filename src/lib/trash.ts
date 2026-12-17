@@ -1,5 +1,5 @@
 import { db } from '../db/db'
-import type { ChapterRow, ID, TrashRow } from '../db/types'
+import type { ChapterRow, ID, SettingTableName, SettingTrashRow, TrashRow } from '../db/types'
 import { dropSnapshots } from './snapshots'
 
 /** 回收站保留天数：超过就彻底清掉，和墨稿一致 */
@@ -65,7 +65,118 @@ export async function purgeExpiredTrash(days = TRASH_DAYS): Promise<number> {
   }
 }
 
-export function daysLeft(row: TrashRow, days = TRASH_DAYS): number {
-  const gone = Math.floor((Date.now() - row.deletedAt) / 86400000)
+/** 还剩几天：章节回收站与设定回收站共用同一个承诺 */
+export function daysLeftAt(deletedAt: number, days = TRASH_DAYS): number {
+  const gone = Math.floor((Date.now() - deletedAt) / 86400000)
   return Math.max(0, days - gone)
+}
+
+export function daysLeft(row: TrashRow, days = TRASH_DAYS): number {
+  return daysLeftAt(row.deletedAt, days)
+}
+
+/* ---------------- 设定回收站（B1-2） ---------------- */
+
+/** 表名 → 界面上怎么称呼，回收站里拼「临江新村 · 地名」用 */
+const TABLE_LABEL: Record<SettingTableName, string> = {
+  worldDims: '世界观',
+  factions: '势力',
+  goldenFingers: '金手指',
+  terms: '名词',
+  constraints: '约束',
+  numericFacts: '数值',
+  timeline: '年表',
+  materials: '素材',
+}
+
+export const settingTableLabel = (table: SettingTableName): string => TABLE_LABEL[table]
+
+type AnyRow = Record<string, unknown> & { id?: ID; projectId: ID }
+
+const nameOf = (row: AnyRow): string => {
+  const pick = ['name', 'label', 'dimension', 'title'] as const
+  for (const k of pick) {
+    const v = row[k]
+    if (typeof v === 'string' && v.trim()) return v.trim()
+  }
+  return '未命名'
+}
+
+/**
+ * 删一条设定 = 整行进回收站。
+ *
+ * 快照取自库里的那一行，不用界面草稿：草稿可能有没落库的最后 350ms 输入，
+ * 恢复一条「半截」比恢复不到更让人困惑。
+ */
+export async function trashSetting(
+  table: SettingTableName,
+  row: Pick<AnyRow, 'id' | 'projectId'>,
+): Promise<ID | null> {
+  if (row.id == null) return null
+  const t = db.table(table)
+  const fresh = (await t.get(row.id)) as AnyRow | undefined
+  if (!fresh) return null
+  const { id, gid: _gid, ...snapshot } = fresh
+  const extra = typeof fresh.type === 'string' && fresh.type ? ` · ${fresh.type}` : ''
+  const entry: SettingTrashRow = {
+    projectId: fresh.projectId,
+    table,
+    rowId: id as ID,
+    snapshot: snapshot as Record<string, unknown>,
+    label: `${nameOf(fresh)}${extra} · ${TABLE_LABEL[table]}`,
+    deletedAt: Date.now(),
+  }
+  const trashId = await db.transaction('rw', t, db.settingTrash, async () => {
+    const key = await db.settingTrash.add(entry)
+    await t.delete(id as ID)
+    return key as ID
+  })
+  return trashId
+}
+
+/**
+ * 恢复一条设定：原 id 还空着就沿用（引用、关系、图上的边都不断），
+ * 被占用就作为新行插入，至少内容不丢。
+ */
+export async function restoreSetting(trashId: ID): Promise<SettingTableName | null> {
+  const entry = await db.settingTrash.get(trashId)
+  if (!entry) return null
+  const t = db.table(entry.table)
+  const taken = (await t.get(entry.rowId)) != null
+  await db.transaction('rw', t, db.settingTrash, async () => {
+    if (taken) await t.add({ ...entry.snapshot })
+    else await t.put({ ...entry.snapshot, id: entry.rowId })
+    await db.settingTrash.delete(trashId)
+  })
+  return entry.table
+}
+
+export async function purgeSetting(trashId: ID): Promise<void> {
+  await db.settingTrash.delete(trashId)
+}
+
+export function listSettingTrash(projectId: ID): Promise<SettingTrashRow[]> {
+  return db.settingTrash
+    .where('projectId')
+    .equals(projectId)
+    .toArray()
+    .then((rows) => rows.sort((a, b) => b.deletedAt - a.deletedAt))
+}
+
+export async function settingTrashCount(projectId: ID): Promise<number> {
+  try {
+    return await db.settingTrash.where('projectId').equals(projectId).count()
+  } catch {
+    return 0
+  }
+}
+
+/** 设定回收站也走 7 天，跟章节回收站同一个承诺 */
+export async function purgeExpiredSettingTrash(days = TRASH_DAYS): Promise<number> {
+  const cutoff = Date.now() - days * 86400000
+  try {
+    return await db.settingTrash.where('deletedAt').below(cutoff).delete()
+  } catch {
+    return 0
+  }
 }

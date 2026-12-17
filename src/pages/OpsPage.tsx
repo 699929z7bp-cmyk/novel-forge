@@ -42,7 +42,7 @@ function pct(n: number | null): string {
 
 function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: 'danger' | 'warn' | 'brand' }) {
   const color =
-    tone === 'danger' ? 'text-red-600' : tone === 'warn' ? 'text-amber-700' : tone === 'brand' ? 'text-brand' : 'text-ink'
+    tone === 'danger' ? 'text-danger-ink' : tone === 'warn' ? 'text-warn-ink-soft' : tone === 'brand' ? 'text-brand' : 'text-ink'
   return (
     <div className="rounded-xl border border-line bg-surface px-3 py-2.5">
       <div className="text-xs text-ink-soft">{label}</div>
@@ -315,7 +315,7 @@ function OpsInner() {
           存稿{' '}
           <b
             className={`tabular-nums ${
-              cap.risk === 'danger' ? 'text-red-600' : cap.risk === 'warn' ? 'text-amber-700' : 'text-ink'
+              cap.risk === 'danger' ? 'text-danger-ink' : cap.risk === 'warn' ? 'text-warn-ink-soft' : 'text-ink'
             }`}
           >
             {cap.stockDays} 天
@@ -327,7 +327,7 @@ function OpsInner() {
         {ops.days > 0 && (
           <span className="ml-auto">
             实际日均 <b className="text-ink tabular-nums">{fmt(actualDaily)}</b> · 计划 {fmt(proj.dailyWords)} ·{' '}
-            <b className={ops.planGapPct !== null && ops.planGapPct < -0.2 ? 'text-red-600' : 'text-ink'}>
+            <b className={ops.planGapPct !== null && ops.planGapPct < -0.2 ? 'text-danger-ink' : 'text-ink'}>
               {pct(ops.planGapPct)}
             </b>
           </span>
@@ -368,9 +368,9 @@ function OpsInner() {
 
           <div className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${
             cap.risk === 'danger'
-              ? 'border-red-200 bg-red-50 text-red-800'
+              ? 'border-danger-line bg-danger-bg text-danger-ink-strong'
               : cap.risk === 'warn'
-                ? 'border-amber-200 bg-amber-50 text-amber-900'
+                ? 'border-warn-line bg-warn-bg text-warn-ink'
                 : 'border-brand/30 bg-brand/5 text-brand'
           }`}>
             {cap.risk === 'danger'
@@ -381,7 +381,7 @@ function OpsInner() {
           </div>
 
           {capReal && actualDaily > 0 && Math.abs(realDelay) >= 2 && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
+            <div className="rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-xs leading-relaxed text-warn-ink">
               台账实际日均 <b>{fmt(actualDaily)}</b> 字，计划 {fmt(proj.dailyWords)} 字，偏差 {pct(ops.planGapPct)}。按实际产能算，
               完本会推到 <b>{capReal.finishDate}</b>（{realDelay > 0 ? `晚 ${realDelay} 天` : `早 ${-realDelay} 天`}）。
               {realDelay > 0 && ' 差这么多，要么把日更承诺降到真实水平，要么先把日均提上来。'}
@@ -444,7 +444,7 @@ function OpsInner() {
                   <span>
                     需要日更 <b className="text-brand">{fmt(needDaily)}</b> 字
                     {needDaily > proj.dailyWords ? (
-                      <span className="ml-2 text-red-600">
+                      <span className="ml-2 text-danger-ink">
                         比现在的 {fmt(proj.dailyWords)} 字高 {fmt(needDaily - proj.dailyWords)} 字，做不到就别定这个日期。
                       </span>
                     ) : (
@@ -492,7 +492,7 @@ function OpsInner() {
                         </td>
                         <td className="px-2 py-2 text-xs text-ink-soft">{fmt(p.perWeek)} 字</td>
                         <td className="px-2 py-2 text-xs">{p.finishDate}</td>
-                        <td className={`px-2 py-2 text-xs ${diff < 0 ? 'text-brand' : diff > 0 ? 'text-red-600' : 'text-ink-soft'}`}>
+                        <td className={`px-2 py-2 text-xs ${diff < 0 ? 'text-brand' : diff > 0 ? 'text-danger-ink' : 'text-ink-soft'}`}>
                           {diff === 0 ? '—' : `${diff > 0 ? '晚' : '早'} ${Math.abs(diff)} 天`}
                         </td>
                       </tr>
@@ -544,13 +544,13 @@ function OpsInner() {
             {rt.cliffs.length > 0 && (
               <div className="mt-3 space-y-2">
                 {rt.cliffs.map((c) => (
-                  <div key={c.chapterNo} className="flex flex-wrap items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900">
+                  <div key={c.chapterNo} className="flex flex-wrap items-center gap-2 rounded-lg border border-danger-line bg-danger-bg px-3 py-2 text-xs text-danger-ink-strong">
                     <Badge tone="danger">断崖</Badge>
                     <span className="font-medium">第 {c.chapterNo} 章掉了 {(Math.abs(c.changePct ?? 0) * 100).toFixed(0)}%</span>
-                    <span className="text-red-800/80">
+                    <span className="text-danger-ink-strong/80">
                       {fmt(rt.points[rt.points.findIndex((p) => p.chapterNo === c.chapterNo) - 1]?.reads ?? 0)} → {fmt(c.reads)}
                     </span>
-                    <a href={`#/manuscript?index=${c.chapterNo}`} className="ml-auto text-red-700 underline decoration-red-300 underline-offset-2">
+                    <a href={`#/manuscript?index=${c.chapterNo}`} className="ml-auto text-danger-ink underline decoration-danger-line-strong underline-offset-2">
                       去第 {c.chapterNo} 章 →
                     </a>
                   </div>
@@ -635,7 +635,7 @@ function OpsInner() {
                                 }
                               />
                             </td>
-                            <td className={`px-2 text-xs ${point?.cliff ? 'text-red-600' : 'text-ink-soft'}`}>
+                            <td className={`px-2 text-xs ${point?.cliff ? 'text-danger-ink' : 'text-ink-soft'}`}>
                               {pct(point?.changePct ?? null)}
                             </td>
                             <td className="px-2 text-xs tabular-nums">
@@ -644,7 +644,7 @@ function OpsInner() {
                               ) : rt.first > 0 ? (
                                 <span
                                   className={
-                                    keep < 0.5 ? 'text-red-600' : keep < 0.7 ? 'text-amber-700' : 'text-ink-soft'
+                                    keep < 0.5 ? 'text-danger-ink' : keep < 0.7 ? 'text-warn-ink-soft' : 'text-ink-soft'
                                   }
                                 >
                                   {(keep * 100).toFixed(0)}%
@@ -664,7 +664,7 @@ function OpsInner() {
                             <td className="px-1">
                               <button
                                 onClick={() => db.retention.delete(r.id!)}
-                                className="tap active:bg-red-100 inline-flex h-6 items-center rounded-md px-1.5 text-xs text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
+                                className="tap active:bg-danger-bg-strong inline-flex h-6 items-center rounded-md px-1.5 text-xs text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-danger-bg hover:text-danger-ink"
                               >
                                 ×
                               </button>
@@ -697,9 +697,9 @@ function OpsInner() {
             <div
               className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${
                 ops.planGapPct < -0.2
-                  ? 'border-red-200 bg-red-50 text-red-800'
+                  ? 'border-danger-line bg-danger-bg text-danger-ink-strong'
                   : ops.planGapPct > 0.2
-                    ? 'border-amber-200 bg-amber-50 text-amber-900'
+                    ? 'border-warn-line bg-warn-bg text-warn-ink'
                     : 'border-brand/30 bg-brand/5 text-brand'
               }`}
             >
@@ -767,7 +767,7 @@ function OpsInner() {
                             ? 'bg-line'
                             : d.words >= proj.dailyWords
                               ? 'bg-brand/70'
-                              : 'bg-amber-500/60'
+                              : 'bg-warn-bg0/60'
                         }`}
                         style={{ height: `${Math.max(2, (d.words / barMax) * 64)}px` }}
                       />
@@ -846,13 +846,13 @@ function OpsInner() {
                                 onBlur={(e) => db.opsDaily.update(r.id!, { income: Number(e.target.value) || 0, updatedAt: now() })}
                               />
                             </td>
-                            <td className={`px-2 text-xs ${dev !== null && dev < -0.2 ? 'text-red-600' : 'text-ink-soft'}`}>
+                            <td className={`px-2 text-xs ${dev !== null && dev < -0.2 ? 'text-danger-ink' : 'text-ink-soft'}`}>
                               {pct(dev)}
                             </td>
                             <td className="px-1">
                               <button
                                 onClick={() => db.opsDaily.delete(r.id!)}
-                                className="tap active:bg-red-100 inline-flex h-6 items-center rounded-md px-1.5 text-xs text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
+                                className="tap active:bg-danger-bg-strong inline-flex h-6 items-center rounded-md px-1.5 text-xs text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-danger-bg hover:text-danger-ink"
                               >
                                 ×
                               </button>
@@ -939,7 +939,7 @@ function OpsInner() {
                         <td className="px-1">
                           <button
                             onClick={() => db.publishPlans.delete(r.id!)}
-                            className="tap active:bg-red-100 inline-flex h-6 items-center rounded-md px-1.5 text-xs text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-red-50 hover:text-red-600"
+                            className="tap active:bg-danger-bg-strong inline-flex h-6 items-center rounded-md px-1.5 text-xs text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-danger-bg hover:text-danger-ink"
                           >
                             ×
                           </button>

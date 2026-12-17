@@ -20,7 +20,8 @@
       (function () {
         try {
           var v = localStorage.getItem('nf:theme');
-          var dark = v ? v === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var mq = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var dark = v === 'system' || !v ? mq : v === 'dark';
           if (dark) {
             document.documentElement.classList.add('dark');
             document.documentElement.style.colorScheme = 'dark';

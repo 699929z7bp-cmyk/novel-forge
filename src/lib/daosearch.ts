@@ -31,13 +31,13 @@ export const DS_SOURCES = [
   { key: 'shuqi', zh: '书旗小说' },
 ] as const
 
-/* ---------------- Key 存储：只在本次会话 ---------------- */
+/* ---------------- Key 存储：落本地记住，更新/重开不用重输（不进备份、不随书同步） ---------------- */
 
 const KEY = 'nf:ds-key'
 
 export function readDsKey(): string {
   try {
-    return sessionStorage.getItem(KEY) ?? ''
+    return localStorage.getItem(KEY) ?? sessionStorage.getItem(KEY) ?? ''
   } catch {
     return ''
   }
@@ -45,8 +45,13 @@ export function readDsKey(): string {
 
 export function writeDsKey(v: string): void {
   try {
-    if (v) sessionStorage.setItem(KEY, v)
-    else sessionStorage.removeItem(KEY)
+    if (v) {
+      localStorage.setItem(KEY, v)
+      sessionStorage.removeItem(KEY)
+    } else {
+      localStorage.removeItem(KEY)
+      sessionStorage.removeItem(KEY)
+    }
   } catch {
     /* 隐私模式：只留内存由调用方持有 */
   }
@@ -101,6 +106,8 @@ export interface DsBook {
   /** 代表热度文案，只在预览里看，不落库 */
   hot: string
   position?: number
+  /** 封面图 URL（view=full 的 cover_url），缺失为空串，不报错 */
+  cover?: string
 }
 
 async function dsGet<T>(path: string, params: Record<string, string>, key: string): Promise<T> {
@@ -164,6 +171,41 @@ function fmtNum(n: unknown): string {
   return String(v)
 }
 
+/** 指标 key → 中文名；API 只给英文 label，这里按 key 译，未收录不显示，避免英文 */
+const METRIC_CN: Record<string, string> = {
+  monthly_votes: '月票',
+  recommendation_votes: '推荐票',
+  votes: '票数',
+  recs: '推荐票',
+  fans: '粉丝',
+  reads: '读者',
+  score: '评分',
+  shelves: '加书架',
+  clicks: '点击',
+  collect: '收藏',
+  collections: '收藏',
+  gifts: '礼物',
+  reward: '打赏',
+  followers: '关注',
+}
+
+/** 指标周期 → 中文 */
+const PERIOD_CN: Record<string, string> = {
+  month: '本月',
+  all_time: '累计',
+  current: '近14天',
+  week: '本周',
+  day: '今日',
+}
+
+function metricText(m: any): string {
+  const label = METRIC_CN[m.key]
+  if (!label) return ''
+  if (m.key === 'score') return `${m.value}分`
+  const period = PERIOD_CN[m.period] ? PERIOD_CN[m.period] : ''
+  return `${period}${label} ${fmtNum(m.value)}`.trim()
+}
+
 /** 把 DaoSearch 原始书目行归一化成 DsBook（纯函数，可测）。 */
 export function dsMapBook(raw: unknown, position?: number): DsBook {
   const b = (raw ?? {}) as Record<string, any>
@@ -176,11 +218,7 @@ export function dsMapBook(raw: unknown, position?: number): DsBook {
     : []
   if (genre && !tags.includes(genre)) tags.unshift(genre)
   const hot = Array.isArray(b.metrics)
-    ? b.metrics
-        .slice(0, 1)
-        .map((m: any) => `${m.label || m.key} ${fmtNum(m.value)}`)
-        .filter(Boolean)
-        .join(' · ')
+    ? b.metrics.map(metricText).filter(Boolean).join(' · ')
     : ''
   return {
     source: b.source ?? '',
@@ -190,10 +228,12 @@ export function dsMapBook(raw: unknown, position?: number): DsBook {
     genre,
     status: b.status || '',
     words,
-    synopsis: b.synopsis_excerpt || '',
+    synopsis: '', // API 仅提供英文简介，不展示，避免满屏英文
     tags,
     hot,
     position,
+    cover:
+      b.cover_url || b.cover?.url || (typeof b.cover === 'string' ? b.cover : '') || '',
   }
 }
 
@@ -217,7 +257,7 @@ export async function dsBoardEntries(
   key: string,
   channel?: string,
 ): Promise<DsBook[]> {
-  const params: Record<string, string> = { view: 'compact' }
+  const params: Record<string, string> = { view: 'full' }
   if (channel) params.channel = channel
   const data = await dsGet<{ entries?: RawEntry[] }>(`/${source}/rankings/${board}`, params, key)
   return (data.entries ?? []).map((e) => dsMapBook(e.book, e.position)).filter((b) => b.title)

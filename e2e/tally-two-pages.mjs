@@ -171,8 +171,12 @@ try {
 
   const sideWords = (p) =>
     p.evaluate(() => {
-      const a = document.querySelector('a[href="#/overview"]')
-      const m = (a?.innerText || '').match(/([\d,]+)\s*字/)
+      // 侧栏字数在「项目卡」里（P1 前的写法读总览导航项，那段文案早改了）。
+      // 正文页是专注版式、侧栏整个不渲染，所以退到编辑区底栏的本章字数。
+      const pick = (sel) => document.querySelector(sel)?.textContent || ''
+      const raw =
+        pick('[data-testid="sidebar-words"]') || pick('[data-testid="manuscript-words"]')
+      const m = raw.match(/([\d,]+)/)
       return m ? Number(m[1].replace(/,/g, '')) : null
     })
 

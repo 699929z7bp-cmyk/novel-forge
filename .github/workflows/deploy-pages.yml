@@ -31,9 +31,26 @@ jobs:
       - name: 安装依赖
         run: npm ci
 
+      # ── 门禁：类型 + 单测 + 设定页 e2e，任一失败都不发布 ──────────────
+      - name: 类型检查
+        run: npm run typecheck
+
+      - name: 单测
+        run: npm test
+
+      - name: 安装无头浏览器
+        run: npx playwright install --with-deps chromium
+
       # 构建脚本本身含 tsc --noEmit，类型不过就不会产出
       - name: 构建
         run: npm run build
+
+      # 设定页是这本书唯一的手工台账入口：改字段存不住 = 直接不可交付。
+      # 这条用例覆盖 六栏写入 / 刷新 / 切页 / 回收站撤销 / 只读 / 卷次。
+      - name: 设定页 e2e
+        run: npm run test:e2e:setting
+        env:
+          NF_E2E_PORT: '4177'
 
       # sw.js 的字节不变，浏览器就不认为有新版本，页面也就不会提示刷新。
       # 把本次提交写进去，让每次部署都成为一次真正的 SW 更新。

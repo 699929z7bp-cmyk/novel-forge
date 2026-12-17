@@ -120,7 +120,7 @@ function UniverseCard({
             <button
               type="button"
               onClick={() => void detach(project.id!)}
-              className="inline-flex h-7 shrink-0 items-center rounded-md px-1.5 text-xs text-ink-soft/85 hover:bg-red-50 hover:text-red-600"
+              className="inline-flex h-7 shrink-0 items-center rounded-md px-1.5 text-xs text-ink-soft/85 hover:bg-danger-bg hover:text-danger-ink"
             >
               移出
             </button>
@@ -135,7 +135,7 @@ function UniverseCard({
           await db.projects.where('universeId').equals(row.id!).modify({ universeId: null })
           await db.universes.delete(row.id!)
         }}
-        className="mt-3 text-xs text-ink-soft/85 hover:text-red-600"
+        className="mt-3 text-xs text-ink-soft/85 hover:text-danger-ink"
       >
         删除这个宇宙
       </button>

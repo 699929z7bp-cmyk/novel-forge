@@ -282,13 +282,13 @@ function DirectionInner() {
   if (!project || !chapters || !characters || !dir) {
     if (loadError) {
       return (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-900">
+        <div className="rounded-xl border border-danger-line bg-danger-bg px-5 py-4 text-sm text-danger-ink-strong">
           <div className="font-medium">{loadError}</div>
-          <p className="mt-1 text-red-900/80">方向记录没有读出来，先别继续填；刷新后再试一次。</p>
+          <p className="mt-1 text-danger-ink-strong/80">方向记录没有读出来，先别继续填；刷新后再试一次。</p>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="mt-3 rounded-md border border-red-300 px-3 py-1.5 text-xs font-medium hover:bg-red-100"
+            className="mt-3 rounded-md border border-danger-line-strong px-3 py-1.5 text-xs font-medium hover:bg-danger-bg-strong"
           >
             重新加载
           </button>
@@ -707,7 +707,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                 </span>
               )}
               {saveStatus === 'saved' && lastSavedAt && (
-                <span className="text-ink-soft/75">
+                <span className="text-ink-soft/85">
                   已保存 {new Date(lastSavedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}
                 </span>
               )}
@@ -739,7 +739,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
       />
 
       {!canEdit && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-900" role="status">
+        <div className="rounded-xl border border-warn-line-strong bg-warn-bg px-3.5 py-2.5 text-xs leading-relaxed text-warn-ink" role="status">
           当前身份是「{role}」：方向只读，六维、定位、纪律都不能改。要给意见请去正文页写批注；要改选题，在「协作与权限」切回作者。
         </div>
       )}
@@ -791,7 +791,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                 <span className="ml-auto text-xs font-normal text-ink-soft/85">展开</span>
               </summary>
               <div className="mt-2 space-y-1.5">
-                <p className="text-ink-soft/70">这是旧记录，不影响分组和一致性检查；要清掉可以点下面的「清除旧决定」。</p>
+                <p className="text-ink-soft/85">这是旧记录，不影响分组和一致性检查；要清掉可以点下面的「清除旧决定」。</p>
                 {(project.verdictNote ?? '').trim() && <p className="text-ink-soft">当时的理由：{project.verdictNote}</p>}
                 {(project.alternatives ?? []).filter((x) => x && x.trim()).length > 0 && (
                   <div>
@@ -804,7 +804,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                   </div>
                 )}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-1">
-                  <span className="text-ink-soft/70">只作历史，不影响分组与检查。</span>
+                  <span className="text-ink-soft/85">只作历史，不影响分组与检查。</span>
                   <ConfirmButton
                     onConfirm={clearVerdict}
                     title="清除这条旧决定"
@@ -873,7 +873,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               </span>
             ) : (
               <span className="ml-auto flex items-center gap-2">
-                <span className="hidden text-ink-soft/70 sm:inline">锁定后六维只读，防止写到一半换方向</span>
+                <span className="hidden text-ink-soft/85 sm:inline">锁定后六维只读，防止写到一半换方向</span>
                 <button
                   onClick={doLock}
                   className="min-h-11 rounded-lg border border-line px-2 py-1 text-xs text-ink-soft transition hover:border-ink-soft/40 hover:text-ink sm:min-h-0"
@@ -924,9 +924,9 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                     key={i.key}
                     className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${
                       i.level === 'red'
-                        ? 'border-red-200 bg-red-50 text-red-900'
+                        ? 'border-danger-line bg-danger-bg text-danger-ink-strong'
                         : i.level === 'yellow'
-                          ? 'border-amber-200 bg-amber-50 text-amber-900'
+                          ? 'border-warn-line bg-warn-bg text-warn-ink'
                           : 'border-line bg-surface text-ink-soft'
                     }`}
                   >
@@ -947,7 +947,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                       )}
                     </div>
                     <p className="mt-1 opacity-80">{i.detail}</p>
-                    {i.evidence && <p className="mt-1 text-[11px] text-ink-soft/75">{i.evidence}</p>}
+                    {i.evidence && <p className="mt-1 text-[11px] text-ink-soft/85">{i.evidence}</p>}
                   </div>
                 ))}
               </div>
@@ -1202,7 +1202,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
           <details className="order-10 rounded-xl border border-line bg-surface px-4 py-3 text-xs leading-relaxed text-ink-soft lg:order-none">
             <summary className="cursor-pointer list-none text-xs font-semibold text-ink [&::-webkit-details-marker]:hidden">
               方向版本 · v{dir.version ?? 1} · {(dir.history ?? []).length} 次改动
-              <span className="ml-2 font-normal text-ink-soft/80">点开看谁在什么时候改了什么</span>
+              <span className="ml-2 font-normal text-ink-soft/85">点开看谁在什么时候改了什么</span>
             </summary>
             {(dir.history ?? []).length === 0 ? (
               <p className="mt-2">还没有改动记录。以后每次改视角 / 结构 / 基调 / 文风 / 纪律，都会在这里留一条，最多 20 条。</p>
@@ -1221,7 +1221,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                     </ul>
                   </div>
                 ))}
-                <p className="text-ink-soft/70">只留最近 20 条；旧记录不删书，只删记录。</p>
+                <p className="text-ink-soft/85">只留最近 20 条；旧记录不删书，只删记录。</p>
               </div>
             )}
           </details>
@@ -1247,7 +1247,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               ))}
             </div>
             {progress.done === progress.total && reds.length > 0 && (
-              <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-2 py-1.5 text-xs leading-relaxed text-red-900">
+              <p className="mt-2 rounded-lg border border-danger-line bg-danger-bg px-2 py-1.5 text-xs leading-relaxed text-danger-ink-strong">
                 {progress.total} 格填满，但有 {reds.length} 处红线没改——还不算完成，去③也会带着矛盾走。
               </p>
             )}

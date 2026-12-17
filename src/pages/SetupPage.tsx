@@ -67,8 +67,8 @@ function Check({
   onClick?: () => void
 }) {
   const mark = state === 'ok' ? '✓' : state === 'bad' ? '✗' : '○'
-  const markColor = state === 'ok' ? 'text-brand' : state === 'bad' ? 'text-red-600' : 'text-ink-soft/45'
-  const textColor = state === 'ok' ? 'text-ink-soft' : state === 'bad' ? 'text-red-700' : 'text-ink-soft/85'
+  const markColor = state === 'ok' ? 'text-brand' : state === 'bad' ? 'text-danger-ink' : 'text-ink-soft/45'
+  const textColor = state === 'ok' ? 'text-ink-soft' : state === 'bad' ? 'text-danger-ink' : 'text-ink-soft/85'
   const inner = (
     <>
       <span className={markColor}>{mark}</span>
@@ -689,23 +689,23 @@ function SetupInner() {
       />
 
       {readOnly && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-900" role="status">
+        <div className="rounded-xl border border-warn-line-strong bg-warn-bg px-3.5 py-2.5 text-xs leading-relaxed text-warn-ink" role="status">
           当前身份是「只读」：本页改动不会保存。要给意见请用批注，要改稿请去「协作权限」切换身份。
         </div>
       )}
 
       {/* 保存状态单独一行：放在卡片外，才有固定位置、不会被徽标挤走，也不会在按钮里套按钮 */}
       <div className="flex min-h-5 items-center justify-end gap-2 text-xs" aria-live="polite">
-        {conflict && <span className="text-amber-700">已暂停自动保存</span>}
+        {conflict && <span className="text-warn-ink-soft">已暂停自动保存</span>}
         {saveState === 'saving' && <span className="text-ink-soft/70">保存中…</span>}
         {/* 成功态不在这儿重复：顶栏已经有「本机 / 待推 / 已上云」。这里只负责「还没落地」和「落地失败」 */}
         {saveState === 'error' && (
           <>
-            <span className="text-red-700">保存失败，改动还在本机</span>
+            <span className="text-danger-ink">保存失败，改动还在本机</span>
             <button
               type="button"
               onClick={() => void flush()}
-              className="rounded-md border border-red-300 bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 hover:bg-red-100"
+              className="rounded-md border border-danger-line-strong bg-danger-bg px-2 py-0.5 text-xs font-medium text-danger-ink hover:bg-danger-bg-strong"
             >
               重试
             </button>
@@ -718,27 +718,27 @@ function SetupInner() {
           <div
             role="alert"
             data-testid="setup-conflict"
-            className="fixed left-1/2 top-[4.5rem] z-40 max-h-[70vh] w-[calc(100%-1.5rem)] max-w-[680px] -translate-x-1/2 overflow-auto rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-3 text-xs leading-relaxed text-amber-950 shadow-[var(--elev-3)]"
+            className="fixed left-1/2 top-[4.5rem] z-40 max-h-[70vh] w-[calc(100%-1.5rem)] max-w-[680px] -translate-x-1/2 overflow-auto rounded-xl border border-warn-line-strong bg-warn-bg px-3.5 py-3 text-xs leading-relaxed text-warn-ink-strong shadow-[var(--elev-3)]"
           >
           <div className="text-body font-medium">另一个窗口刚改过这本书，自动保存已暂停</div>
           <div className="mt-1">
             对方改了：<b>{fieldNames(conflict.fields)}</b>。其中「{fieldNames(conflict.overlap)}」你这边也在改，两边保存会互相覆盖。
           </div>
-          <div className="mt-1 text-amber-900/75">
+          <div className="mt-1 text-warn-ink/75">
             「用我这版」会立刻把你这边的改动写进去；「改用对方的」会丢掉你这边未保存的改动。直接离开本页会按你这边保存。
           </div>
           <div className="mt-2 flex flex-wrap gap-2">
             <button
               type="button"
               onClick={keepMine}
-              className="min-h-11 rounded-md border border-amber-400 bg-surface px-2.5 py-1 text-xs font-medium text-amber-950 transition-colors hover:bg-amber-100 sm:min-h-0"
+              className="min-h-11 rounded-md border border-warn-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-warn-ink-strong transition-colors hover:bg-warn-bg-strong sm:min-h-0"
             >
               用我这版
             </button>
             <button
               type="button"
               onClick={takeLatest}
-              className="min-h-11 rounded-md px-2 py-1 text-xs text-amber-900 transition-colors hover:bg-amber-100 sm:min-h-0"
+              className="min-h-11 rounded-md px-2 py-1 text-xs text-warn-ink transition-colors hover:bg-warn-bg-strong sm:min-h-0"
             >
               改用对方的
             </button>
@@ -938,7 +938,7 @@ function SetupInner() {
               ) : (
                 <p className="text-xs text-ink-soft/85">先选大类</p>
               )}
-              {subError && <p id="sub-error" className="mt-1 text-micro leading-relaxed text-red-600">{subError}</p>}
+              {subError && <p id="sub-error" className="mt-1 text-micro leading-relaxed text-danger-ink">{subError}</p>}
             </div>
 
             <div className="mt-4">
@@ -986,7 +986,7 @@ function SetupInner() {
                 onChange={(e) => patch({ pitch: e.target.value })}
               />
               {pitchError && (
-                <p id="pitch-error" className="mt-1 text-micro leading-relaxed text-red-600">
+                <p id="pitch-error" className="mt-1 text-micro leading-relaxed text-danger-ink">
                   {pitchError}
                 </p>
               )}
@@ -1128,7 +1128,7 @@ function SetupInner() {
 
 
             {shortChapter && (
-              <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs leading-relaxed text-amber-900">
+              <div className="mt-3 rounded-lg border border-warn-line bg-warn-bg/60 px-3 py-2 text-xs leading-relaxed text-warn-ink">
                 日更 {draft.dailyWords} 字写不满单章 {draft.chapterWords} 字 —— 每天都在半章上断，节奏会散。要么把单章压到{' '}
                 {Math.max(500, Math.floor(draft.dailyWords / 500) * 500)} 字，要么把日更提到{' '}
                 {Math.ceil(draft.chapterWords / 100) * 100} 字。
@@ -1136,7 +1136,7 @@ function SetupInner() {
             )}
 
             {chaptersTooMany && (
-              <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs leading-relaxed text-amber-900">
+              <div className="mt-3 rounded-lg border border-warn-line bg-warn-bg/60 px-3 py-2 text-xs leading-relaxed text-warn-ink">
                 按这个字数与单章，要写 {chapters.toLocaleString()} 章 —— 单本很少有人在平台上追到一千章以上。
                 要么压目标字数，要么把单章加长。
               </div>
@@ -1224,7 +1224,7 @@ function SetupInner() {
             className={`rounded-xl border p-4 text-xs leading-relaxed ${
               passed === checks.length
                 ? 'border-brand/30 bg-brand/[0.05] text-ink'
-                : 'border-amber-200 bg-amber-50/60 text-amber-900'
+                : 'border-warn-line bg-warn-bg/60 text-warn-ink'
             }`}
           >
             <div className="font-semibold">下一步建议</div>

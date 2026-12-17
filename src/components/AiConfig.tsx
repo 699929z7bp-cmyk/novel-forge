@@ -1,13 +1,22 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Btn, Field, Input, Switch } from './ui'
 import { useApp } from '../store/app'
 import { aiHealth, aiPing } from '../lib/ai'
+import { clearKey, deviceStoreIsPlain, readKeyPref, writeKey, type KeyPref } from '../lib/keyvault'
 
 const PRESETS = [
   { label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
   { label: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
   { label: '月之暗面', baseUrl: 'https://api.moonshot.cn/v1', model: 'moonshot-v1-8k' },
   { label: '智谱', baseUrl: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-4-flash' },
+]
+
+const ACK_KEY = 'nf:ai-egress-ack'
+
+const KEY_PREFS: { id: KeyPref; label: string; note: string }[] = [
+  { id: 'session', label: '仅本次会话', note: '关窗即失效，下次打开要重填' },
+  { id: 'device', label: '记住在这台设备（加密）', note: '密文存在本浏览器，钥匙在浏览器密钥库；换设备、清浏览器数据都会丢' },
+  { id: 'memory', label: '不保存', note: '刷新页面就没了' },
 ]
 
 /**
@@ -21,6 +30,62 @@ export function AiConfig() {
 
   const [testing, setTesting] = useState(false)
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
+  const [pref, setPref] = useState<KeyPref>(readKeyPref)
+  const [showKey, setShowKey] = useState(false)
+  const [ack, setAck] = useState(() => {
+    try {
+      return localStorage.getItem(ACK_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  const [askEgress, setAskEgress] = useState(false)
+  /** 设备加密是异步的：写完等半秒再回读一次，才知道是密文还是降级成了明文 */
+  const [plainFallback, setPlainFallback] = useState(false)
+
+  useEffect(() => {
+    if (pref !== 'device') {
+      setPlainFallback(false)
+      return
+    }
+    const t = window.setTimeout(() => setPlainFallback(deviceStoreIsPlain()), 500)
+    return () => window.clearTimeout(t)
+  }, [pref, ai.apiKey])
+
+  const acceptEgress = () => {
+    try {
+      localStorage.setItem(ACK_KEY, '1')
+    } catch {
+      /* 隐私模式：只在这次会话里记住 */
+    }
+    setAck(true)
+    setAskEgress(false)
+  }
+
+  const toggle = (next: boolean) => {
+    // 开启前必须先看一次「哪些内容会离开本机」，关掉不需要
+    if (next && !ack) {
+      setAskEgress(true)
+      return
+    }
+    setAi({ enabled: next })
+  }
+
+  const changePref = (next: KeyPref) => {
+    setPref(next)
+    writeKey(ai.apiKey, next)
+  }
+
+  const changeKey = (v: string) => {
+    setAi({ apiKey: v })
+    writeKey(v, pref)
+  }
+
+  const wipeKey = () => {
+    clearKey()
+    setAi({ apiKey: '' })
+    setResult(null)
+  }
 
   const test = async () => {
     setTesting(true)
@@ -28,6 +93,8 @@ export function AiConfig() {
     try {
       const t = await aiPing(ai)
       setResult({ ok: true, text: t || '可用' })
+      // 能连通就顺手打开，省得用户再回来按一次开关
+      if (!ai.enabled && ack) setAi({ enabled: true })
     } catch (e) {
       setResult({ ok: false, text: e instanceof Error ? e.message : '连接失败' })
     } finally {
@@ -39,11 +106,27 @@ export function AiConfig() {
     <div className="space-y-4">
       <div>
         <div className="flex items-center gap-2.5">
-          <Switch checked={ai.enabled} onChange={(next) => setAi({ enabled: next })} label="开启 AI 辅助" />
+          <Switch checked={ai.enabled} onChange={toggle} label="开启 AI 辅助" />
           <span className="text-small font-medium">开启 AI 辅助</span>
         </div>
         <span className="mt-1 block text-xs text-ink-soft/85">关掉后，各页的 AI 候选区会提示先回来配置</span>
       </div>
+
+      {askEgress && (
+        <div className="rounded-xl border border-brand/35 bg-brand/[0.06] p-3">
+          <div className="text-xs font-medium text-ink">开启前先看清楚：哪些内容会离开这台电脑</div>
+          <ul className="mt-2 space-y-1 text-xs leading-relaxed text-ink-soft">
+            <li>· 会发送：你选中的正文片段、方向页的题材与关键词、以及你的提示词。</li>
+            <li>· 不会发送：书库全量、设定集、合同、账号密码。</li>
+            <li>· 接收方：你上面填的模型服务商；对方是否留存、是否用于训练，取决于它的条款，本产品无法保证。</li>
+            <li>· 想完全不外发：把 Base URL 指向本机的 Ollama 等本地模型。</li>
+          </ul>
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <Btn variant="primary" onClick={acceptEgress}>我已了解，继续开启</Btn>
+            <Btn variant="ghost" onClick={() => setAskEgress(false)}>先不开</Btn>
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-1.5">
         {PRESETS.map((p) => (
@@ -67,16 +150,36 @@ export function AiConfig() {
         <Field label="模型名" hint="用厂商文档里的确切名字">
           <Input value={ai.model} placeholder="gpt-4o-mini" onChange={(e) => setAi({ model: e.target.value })} />
         </Field>
-        <Field label="API Key" hint="只存本次会话（关窗口要重填），不进备份">
-          <Input
-            type="password"
-            value={ai.apiKey}
-            placeholder="sk-..."
-            autoComplete="off"
-            onChange={(e) => setAi({ apiKey: e.target.value })}
-          />
+        <Field label="API Key" hint={KEY_PREFS.find((p) => p.id === pref)?.note ?? ''}>
+          <div className="flex items-center gap-1.5">
+            <div className="min-w-0 flex-1">
+              <Input
+                type={showKey ? 'text' : 'password'}
+                value={ai.apiKey}
+                placeholder="sk-..."
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(e) => changeKey(e.target.value)}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowKey((v) => !v)}
+              className="shrink-0 rounded-md border border-line px-2 py-1 text-xs text-ink-soft hover:text-ink"
+              aria-label={showKey ? '隐藏密钥' : '显示密钥'}
+            >
+              {showKey ? '隐藏' : '显示'}
+            </button>
+            <button
+              type="button"
+              onClick={wipeKey}
+              className="shrink-0 rounded-md border border-line px-2 py-1 text-xs text-ink-soft hover:text-ink"
+            >
+              清除
+            </button>
+          </div>
         </Field>
-        <Field label={`温度（${ai.temperature.toFixed(1)}）`} hint="越高越发散。候选用途建议 0.7–1.0">
+        <Field label={`温度（${ai.temperature.toFixed(1)}）`} hint="越高越发散，范围 0–1.4；候选与润色建议 0.7–1.0">
           <input
             type="range"
             min={0}
@@ -89,13 +192,36 @@ export function AiConfig() {
         </Field>
       </div>
 
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="mr-1 text-xs text-ink-soft/85">密钥保存策略</span>
+        {KEY_PREFS.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            onClick={() => changePref(p.id)}
+            aria-pressed={pref === p.id}
+            className={`rounded-md border px-2 py-1 text-xs transition-[color,background-color,border-color] ${
+              pref === p.id ? 'border-brand/40 bg-brand/10 text-ink' : 'border-line text-ink-soft hover:text-ink'
+            }`}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+
+      {pref === 'device' && plainFallback && (
+        <div className="rounded-lg border border-warn-line bg-warn-bg/70 px-3 py-2 text-xs leading-relaxed text-warn-ink">
+          这台浏览器没给 WebCrypto，密钥只能明文存在本地。想更稳一点：改用「仅本次会话」，或换用桌面版 / 现代浏览器。
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-3">
-        <Btn variant="primary" disabled={!health.ok || testing} onClick={test}>
+        <Btn variant="primary" disabled={testing} onClick={test}>
           {testing ? '测试中…' : '测试连接'}
         </Btn>
         {!health.ok && <span className="text-xs text-ink-soft/85">{health.why}</span>}
         {result && (
-          <span className={`text-xs ${result.ok ? 'text-brand' : 'text-red-600'}`}>
+          <span className={`text-xs ${result.ok ? 'text-brand' : 'text-danger-ink'}`}>
             {result.ok ? `通了：${result.text}` : result.text}
           </span>
         )}

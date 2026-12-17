@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import { projectsByRecent } from '../db/queries'
@@ -102,6 +102,15 @@ export function ProjectsPage() {
   const setCurrentProject = useApp((s) => s.setCurrentProject)
 
   const [creating, setCreating] = useState(false)
+  // 顶栏切换器的「+ 新建项目」走 /projects?new=1：落地就把新建框打开，参数随即抹掉
+  const [query, setQuery] = useSearchParams()
+  useEffect(() => {
+    if (query.get('new') !== '1') return
+    setCreating(true)
+    const next = new URLSearchParams(query)
+    next.delete('new')
+    setQuery(next, { replace: true })
+  }, [query, setQuery])
   // 排期一览默认收起，需要时再展开
   const [showSchedule, setShowSchedule] = useState(false)
   // 批量模式：多选后批量导出 / 批量软删（进回收站，可恢复）
@@ -592,7 +601,7 @@ export function ProjectsPage() {
             {label}
           </Link>
         ))}
-        <span className="ml-1 text-ink-soft/60">档案</span>
+        <span className="ml-1 text-ink-soft/85">档案</span>
         {hasProjects && (
           <button
             type="button"
@@ -866,7 +875,7 @@ export function ProjectsPage() {
             这三项都可留空，建好书后在 ① 选题里补；之后也只在 ① 选题改，项目库这里不重复编辑。
           </p>
           {dupAsk && (
-            <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
+            <div className="mt-3 rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-xs leading-relaxed text-warn-ink">
               已经有一本叫《{dupAsk}》了，两本同名在看板和顶部切换器里分不出来。
               <button className="ml-2 underline" onClick={() => void create(true)}>
                 还是新建
@@ -918,6 +927,7 @@ export function ProjectsPage() {
               {/* 原生 select 被 controlBase 的 w-full 拉着走，只能外面套一层定宽 */}
               <div className="w-[128px] shrink-0">
                 <Select
+                  aria-label="排序方式"
                   value={sort}
                   onChange={(e) => setSort(e.target.value as SortKey)}
                   className="text-xs"
@@ -1169,7 +1179,8 @@ export function ProjectsPage() {
                                   {p.title.trim().slice(0, 1) || '?'}
                                 </span>
                               )}
-                              <h3 className="truncate text-sm font-semibold">{p.title}</h3>
+                              {/* 页面只有 h1，卡片标题用 h2：跳级会被读屏当成结构错误 */}
+                              <h2 className="truncate text-sm font-semibold">{p.title}</h2>
                               {isCurrent && <Badge tone="brand">当前</Badge>}
                               {p.pinned && <Badge tone="warn">置顶</Badge>}
                               {p.finished && <Badge tone="brand">完结</Badge>}

@@ -184,6 +184,55 @@ export function IconSettings(props: P) {
   )
 }
 
+export function IconUniverse(props: P) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="12" cy="12" r="1.8" />
+      <ellipse cx="12" cy="12" rx="9" ry="4" />
+      <ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(60 12 12)" />
+    </svg>
+  )
+}
+
+export function IconContracts(props: P) {
+  return (
+    <svg {...base(props)}>
+      <path d="M6 3h8l4 4v14H6z" />
+      <path d="M14 3v4h4" />
+      <path d="M9 12h6M9 15h4" />
+    </svg>
+  )
+}
+
+export function IconTeam(props: P) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="9" cy="8" r="3" />
+      <path d="M3.5 19c1-3 3-4.5 5.5-4.5S13.5 16 14.5 19" />
+      <circle cx="16.5" cy="9" r="2.2" />
+      <path d="M16.5 13.8c2.3.2 4 1.6 4.5 4.2" />
+    </svg>
+  )
+}
+
+export function IconLicense(props: P) {
+  return (
+    <svg {...base(props)}>
+      <rect x="4" y="7" width="16" height="10" rx="1.5" />
+      <path d="M13 7v10" strokeDasharray="2.5 2.5" />
+    </svg>
+  )
+}
+
+export function IconCompliance(props: P) {
+  return (
+    <svg {...base(props)}>
+      <path d="M12 3l7 3v5c0 4.4-3 7.4-7 9-4-1.6-7-4.6-7-9V6z" />
+      <path d="M10 10.5h4M10 13h4M10 15.5h2.5" />
+    </svg>
+  )
+}
+
 const ICONS: Record<string, (props: P) => React.ReactElement> = {
   '/overview': IconOverview,
   '/projects': IconProjects,
@@ -202,6 +251,11 @@ const ICONS: Record<string, (props: P) => React.ReactElement> = {
   '/revision': IconRevision,
   '/ai': IconAi,
   '/settings': IconSettings,
+  '/universe': IconUniverse,
+  '/contracts': IconContracts,
+  '/team': IconTeam,
+  '/license': IconLicense,
+  '/compliance': IconCompliance,
 }
 
 /** 按路由取导航图标；未收录的回落总览图标，避免渲染空壳 */

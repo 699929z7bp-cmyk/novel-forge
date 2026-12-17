@@ -431,18 +431,8 @@ grant execute on function nf_audit_list(uuid) to anon;
 
 
 
--- 注销账号：删本人用户行。外键 on delete cascade 会级联清掉其项目、成员、邀请、
--- 实体、正文、审计、墓碑与本机之外的令牌；不可恢复。
-create or replace function nf_delete_account() returns jsonb
-language plpgsql security definer set search_path = public as $$
-declare u uuid;
-begin
-  u := nf_need_uid();
-  delete from nf_users where id = u;
-  return jsonb_build_object('ok', true);
-end $$;
+-- 注销账号：旧的「一句话硬删」已废弃，见文件末尾的 nf_delete_account(text, text)（带用户名 + 密码校验 + 7 天冷静期）。
 
-grant execute on function nf_delete_account() to anon;
 -- 整本删除：前端同步层会调 nf_project_delete(p_gid)。只有所有者能删，
 -- 级联由外键收走成员/实体/正文/墓碑/审计/邀请。
 create or replace function nf_project_delete(p_gid uuid) returns jsonb
@@ -458,3 +448,211 @@ begin
 end $$;
 
 grant execute on function nf_project_delete(uuid) to anon;
+
+/* ==================================================================
+   账号安全补丁：改密 / 绑邮箱 / 找回密码 / 注销冷静期
+   ------------------------------------------------------------------
+   为什么必须落在服务端：密码哈希虽在前端算，但「谁能改」「改完别的设备
+   还算不算登录」是权限问题，放前端等于没做。
+   ================================================================== */
+
+alter table nf_users add column if not exists email text;
+alter table nf_users add column if not exists deleted_at timestamptz;
+alter table nf_users add column if not exists reset_code text;
+alter table nf_users add column if not exists reset_exp timestamptz;
+alter table nf_users add column if not exists reset_at timestamptz;
+alter table nf_users add column if not exists reset_tries int not null default 0;
+alter table nf_users add column if not exists pwd_changed_at timestamptz;
+
+/* 一个邮箱只能绑一个账号。老库里若已有重复（当初没约束），建索引会失败——
+   这里吞掉异常，不因为一条脏数据让整个服务起不来。 */
+do $$ begin
+  begin
+    create unique index if not exists nf_users_email_uq on nf_users (lower(email)) where email is not null;
+  exception when others then null;
+  end;
+end $$;
+
+create or replace function nf_me() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare u uuid; r jsonb;
+begin
+  u := nf_need_uid();
+  select jsonb_build_object(
+           'username', username,
+           'email', email,
+           'createdAt', created_at,
+           'deletedAt', deleted_at,
+           'pwdChangedAt', pwd_changed_at)
+    into r from nf_users where id = u;
+  return coalesce(r, '{}'::jsonb);
+end $$;
+
+/** 绑定 / 换绑邮箱。没有邮箱就没法找回密码，所以这一步必须能自助完成。 */
+create or replace function nf_set_email(p_email text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare u uuid; e text;
+begin
+  u := nf_need_uid();
+  e := lower(btrim(coalesce(p_email, '')));
+  if e = '' then
+    update nf_users set email = null where id = u;
+    return jsonb_build_object('email', null);
+  end if;
+  if e !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' or length(e) > 120 then
+    raise exception 'email format' using errcode = '22023';
+  end if;
+  if exists (select 1 from nf_users where lower(email) = e and id <> u) then
+    raise unique_violation using message = 'email taken';
+  end if;
+  update nf_users set email = e where id = u;
+  return jsonb_build_object('email', e);
+end $$;
+
+/**
+ * 改密码：先验原密码，再把「除当前这台」的令牌全部作废。
+ * 别的设备下次请求就是 401，界面会要求重新登录 —— 这正是用户想要的效果。
+ */
+create or replace function nf_change_password(p_old text, p_new text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare u uuid; keep text; n int := 0;
+begin
+  u := nf_need_uid();
+  keep := nf_tok();
+  if not exists (select 1 from nf_users where id = u and password_hash = coalesce(p_old, '')) then
+    raise exception 'wrong old password' using errcode = '28P01';
+  end if;
+  if p_new is null or length(p_new) < 20 then
+    raise exception 'bad password hash' using errcode = '22023';
+  end if;
+  update nf_users set password_hash = p_new, pwd_changed_at = now() where id = u;
+  delete from nf_tokens where user_id = u and token is distinct from keep;
+  get diagnostics n = row_count;
+  return jsonb_build_object('ok', true, 'revoked', n);
+end $$;
+
+/**
+ * 发找回码（内部函数，不 grant 给 anon）。
+ * 返回 code 与 email 只给服务端进程看：由 src/rpc.ts 决定发不发信、要不要把码说出去。
+ * 60 秒内重复请求直接返回空码，挡住拿接口刷短信 / 刷邮件。
+ */
+create or replace function nf_reset_issue(p_username text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare u uuid; em text; un text; c text;
+begin
+  select id, email, username into u, em, un from nf_users
+   where lower(username) = lower(btrim(coalesce(p_username, '')))
+   limit 1;
+  if u is null then return jsonb_build_object('code', null); end if;
+  if exists (select 1 from nf_users where id = u and reset_at is not null and reset_at > now() - interval '60 seconds') then
+    return jsonb_build_object('code', null, 'throttled', true);
+  end if;
+  c := lpad((floor(random() * 1000000))::int::text, 6, '0');
+  update nf_users
+     set reset_code = c, reset_exp = now() + interval '15 minutes', reset_at = now(), reset_tries = 0
+   where id = u;
+  return jsonb_build_object('code', c, 'email', em, 'username', un);
+end $$;
+
+/** 用找回码换新密码：一次性、15 分钟、错 5 次作废，成功后踢掉所有旧令牌 */
+create or replace function nf_reset_confirm(p_username text, p_code text, p_hash text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare u uuid; c text; exp timestamptz; tries int;
+begin
+  if p_hash is null or length(p_hash) < 20 then
+    raise exception 'bad password hash' using errcode = '22023';
+  end if;
+  select id, reset_code, reset_exp, reset_tries into u, c, exp, tries from nf_users
+   where lower(username) = lower(btrim(coalesce(p_username, '')))
+   limit 1;
+  if u is null or c is null or exp is null or exp < now() or tries >= 5 then
+    raise exception 'code expired' using errcode = '22023';
+  end if;
+  if c <> btrim(coalesce(p_code, '')) then
+    update nf_users set reset_tries = reset_tries + 1 where id = u;
+    raise exception 'bad code' using errcode = '22023';
+  end if;
+  update nf_users
+     set password_hash = p_hash,
+         reset_code = null, reset_exp = null, reset_tries = 0,
+         pwd_changed_at = now(), deleted_at = null
+   where id = u;
+  delete from nf_tokens where user_id = u;
+  return jsonb_build_object('ok', true);
+end $$;
+
+/**
+ * 注销 = 打一个删除时间戳，不是立刻删行。
+ * 7 天内用原密码登录会自动撤销（见下面的 nf_signin），过期后由 nf_purge_deleted 真删。
+ * 顺手把所有令牌清掉：注销之后别的设备不该继续用这个账号。
+ */
+drop function if exists nf_delete_account();
+create or replace function nf_delete_account(p_username text, p_hash text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare u uuid;
+begin
+  u := nf_need_uid();
+  if not exists (
+    select 1 from nf_users
+     where id = u
+       and lower(username) = lower(btrim(coalesce(p_username, '')))
+       and password_hash = coalesce(p_hash, '')
+  ) then
+    raise exception 'wrong username or password' using errcode = '28P01';
+  end if;
+  update nf_users set deleted_at = now() where id = u;
+  delete from nf_tokens where user_id = u;
+  return jsonb_build_object('ok', true, 'purgeAfter', now() + interval '7 days');
+end $$;
+
+/**
+ * 冷静期过后的真删。由 server/src/purge.ts 定时调，不开放给前端。
+ *
+ * 「真删」要连痕迹一起清：nf_audit / nf_applied_ops 故意没有外键（审计要留全量），
+ * 所以删账号不会自动带走它们。这里顺手把指向已不存在书库的行删掉，
+ * 否则账号删了、审计里还留着 user_id 和书名，对用户就是一句假话。
+ */
+create or replace function nf_purge_deleted() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare n int := 0; a int := 0; o int := 0;
+begin
+  delete from nf_users where deleted_at is not null and deleted_at < now() - interval '7 days';
+  get diagnostics n = row_count;
+  delete from nf_audit x where not exists (select 1 from nf_projects p where p.gid = x.project_gid);
+  get diagnostics a = row_count;
+  delete from nf_applied_ops x where not exists (select 1 from nf_projects p where p.gid = x.project_gid);
+  get diagnostics o = row_count;
+  return jsonb_build_object('purged', n, 'audit', a, 'ops', o);
+end $$;
+
+/**
+ * 登录（覆盖旧版）：带冷静期撤销。
+ * deleted_at 在 7 天内 → 视为「反悔」，清掉时间戳正常登录，并告诉前端 restored=true；
+ * 超过 7 天还没被清理脚本删掉（脚本没跑）→ 直接按已注销处理，不让登进来。
+ */
+create or replace function nf_signin(p_username text, p_hash text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare u uuid; un text; del timestamptz; restored boolean := false;
+begin
+  select id, username, deleted_at into u, un, del from nf_users
+   where lower(username) = lower(btrim(coalesce(p_username, '')))
+     and password_hash = coalesce(p_hash, '');
+  if u is null then raise exception 'wrong password' using errcode = '28P01'; end if;
+  if del is not null then
+    if del < now() - interval '7 days' then
+      raise exception 'account deleted' using errcode = '42501';
+    end if;
+    update nf_users set deleted_at = null where id = u;
+    restored := true;
+  end if;
+  return jsonb_build_object(
+    'token', nf_new_token(u),
+    'restored', restored,
+    'user', jsonb_build_object('id', u, 'username', un));
+end $$;
+
+grant execute on function nf_me() to anon;
+grant execute on function nf_set_email(text) to anon;
+grant execute on function nf_change_password(text, text) to anon;
+grant execute on function nf_reset_confirm(text, text, text) to anon;
+grant execute on function nf_delete_account(text, text) to anon;

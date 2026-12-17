@@ -10,10 +10,13 @@ export function CharacterPicker({
   characters,
   value,
   onChange,
+  label,
 }: {
   characters: CharacterRow[]
   value: ID[]
   onChange: (next: ID[]) => void
+  /** 表格里一行一个，光念「+ 选人物」不知道是哪一章 */
+  label?: string
 }) {
   // 老行可能没有 characterIds（字段是后加的）：一律当空数组，别让一个格子崩掉整张表
   const picked = value ?? []
@@ -34,6 +37,7 @@ export function CharacterPicker({
           type="button"
           onClick={openUp}
           aria-expanded={open}
+          aria-label={label ? `${label}：${selected.length ? selected.map((c) => c.name).join('、') : '未选'}` : undefined}
           className={`flex min-h-[30px] w-full items-center gap-1 rounded-md border px-1.5 py-1 text-left text-xs transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
             selected.length
               ? 'border-line bg-surface text-ink'

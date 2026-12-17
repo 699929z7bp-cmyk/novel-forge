@@ -75,24 +75,6 @@ export function clearSettings(): void {
   }
 }
 
-const APPVER_KEY = 'nf:app-version'
-
-/**
- * 升级 / 重装后强制回到登录页：版本号与上次启动不一致时，清掉本机记住的登录令牌与用户名，
- * 但不动 IndexedDB 里的书稿。同版本重复打开不清，保留日常登录态。
- * 必须在路由门禁读取 readSettings() 之前同步执行。
- */
-export function clearLoginOnVersionUpgrade(current: string): void {
-  try {
-    const last = localStorage.getItem(APPVER_KEY)
-    if (last === current) return
-    clearSettings()
-    localStorage.removeItem(USER_KEY)
-    localStorage.setItem(APPVER_KEY, current)
-  } catch {
-    /* 存不住无妨 */
-  }
-}
 
 /** 本机代号：用来拼 opId，换机器就是另一台设备的视角 */
 export function deviceId(): string {
@@ -608,15 +590,15 @@ async function authCall(
   fn: 'nf_register' | 'nf_signin',
   username: string,
   password: string,
-): Promise<{ username: string } & SyncSettings> {
+): Promise<{ username: string; restored?: boolean } & SyncSettings> {
   const name = username.trim()
   if (name.length < 2) throw new CloudError(400, '用户名至少 2 个字')
   if (password.length < 6) throw new CloudError(400, '密码至少 6 位')
   // 先在本机把密码派生成哈希，明文密码永远不离开这台电脑
   const p_hash = await hashPassword(name, password)
-  let r: { token: string; user: { id: string; username: string } }
+  let r: { token: string; user: { id: string; username: string }; restored?: boolean }
   try {
-    r = await rpc<{ token: string; user: { id: string; username: string } }>(fn, { p_username: name, p_hash })
+    r = await rpc<{ token: string; user: { id: string; username: string }; restored?: boolean }>(fn, { p_username: name, p_hash })
   } catch (e) {
     // 注册时撞名 / 登录时密码不对，云端都是 409 或 401，这里翻成作者看得懂的话
     if (e instanceof CloudError && (e.status === 401 || e.status === 409)) {
@@ -636,7 +618,7 @@ async function authCall(
   } catch {
     /* 存不住就下次手打 */
   }
-  return { ...s, username: who }
+  return { ...s, username: who, restored: r.restored === true }
 }
 
 /** 注册：成功即登录，不用再登一次 */
@@ -659,14 +641,104 @@ export async function signout(): Promise<void> {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('nf:auth'))
 }
 /**
- * 注销账号：云端删掉这个用户及其名下全部书库（后端外键级联清项目、成员、实体、正文、墓碑、令牌）。
- * 成功后清掉本机登录态；本机库与本地备份是否清理由调用方决定。此操作不可恢复。
+ * 注销账号 = 打删除时间戳 + 清掉全部令牌，7 天内用原密码登录可撤销（见服务端 nf_signin）。
+ * 必须给用户名与密码：光拿着一个登录令牌就能删号，等于手机被借走就没了。
+ * 成功后清掉本机登录态；本机库与本地备份是否清理由调用方决定。
  */
-export async function deleteAccount(): Promise<void> {
+export async function deleteAccount(username: string, password: string): Promise<{ purgeAfter?: string }> {
   const s = mustSettings()
-  await call('nf_delete_account', {}, s.token)
-  clearSettings()
-  if (typeof window !== 'undefined') window.dispatchEvent(new Event('nf:auth'))
+  const p_hash = await hashPassword(username, password)
+  try {
+    const r = await rpc<{ ok: boolean; purgeAfter?: string }>(
+      'nf_delete_account',
+      { p_username: username.trim(), p_hash },
+      s.token,
+    )
+    clearSettings()
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('nf:auth'))
+    return { purgeAfter: r?.purgeAfter }
+  } catch (e) {
+    if (e instanceof CloudError && e.status === 401) {
+      throw new CloudError(401, '用户名或密码不对，账号没有动')
+    }
+    throw e
+  }
+}
+
+/* ---------------- 账号安全：资料 / 改密 / 绑邮箱 / 找回密码 ---------------- */
+
+export interface MeInfo {
+  username: string
+  email: string | null
+  createdAt?: string
+  pwdChangedAt?: string
+}
+
+/** 当前账号在服务端的资料。邮箱是找回密码的唯一凭据，所以要能看见它有没有绑 */
+export async function me(): Promise<MeInfo> {
+  const s = mustSettings()
+  const r = await call<MeInfo>('nf_me', {}, s.token)
+  return { username: r?.username ?? lastUsername(), email: r?.email ?? null, createdAt: r?.createdAt, pwdChangedAt: r?.pwdChangedAt }
+}
+
+/** 绑定 / 换绑邮箱；传空串解绑 */
+export async function bindEmail(email: string): Promise<string | null> {
+  const s = mustSettings()
+  try {
+    const r = await call<{ email: string | null }>('nf_set_email', { p_email: email.trim() }, s.token)
+    return r?.email ?? null
+  } catch (e) {
+    if (e instanceof CloudError && e.status === 409) throw new CloudError(409, '这个邮箱已经绑在别的账号上了')
+    if (e instanceof CloudError && e.status === 400) throw new CloudError(400, '邮箱格式不对，检查一下 @ 前后')
+    throw e
+  }
+}
+
+/**
+ * 改密码：服务端会验原密码，并把「除这台之外」的令牌全部作废。
+ * 所以改完别的设备会掉线，这台不用重登 —— 界面上要说清楚。
+ */
+export async function changePassword(oldPw: string, newPw: string): Promise<{ revoked: number }> {
+  const s = mustSettings()
+  if (oldPw.length < 6) throw new CloudError(400, '原密码至少 6 位')
+  if (newPw.length < 6) throw new CloudError(400, '新密码至少 6 位')
+  if (oldPw === newPw) throw new CloudError(400, '新密码和原密码一样，没有改动')
+  const who = lastUsername()
+  const p_old = await hashPassword(who, oldPw)
+  const p_new = await hashPassword(who, newPw)
+  try {
+    const r = await rpc<{ ok: boolean; revoked: number }>('nf_change_password', { p_old, p_new }, s.token)
+    return { revoked: Number(r?.revoked ?? 0) }
+  } catch (e) {
+    if (e instanceof CloudError && e.status === 401) throw new CloudError(401, '原密码不对')
+    throw e
+  }
+}
+
+/**
+ * 找回密码第一步：让服务端发验证码。
+ * 不管这个用户名存不存在，返回形状都一样（防枚举）；channel=none 表示
+ * 这台服务器没配邮件通道，界面上直接告诉用户「去找站长」，不让人干等。
+ */
+export async function askPasswordReset(username: string): Promise<{ channel: 'mail' | 'none'; code?: string }> {
+  const name = username.trim()
+  if (name.length < 2) throw new CloudError(400, '先填用户名')
+  const r = await rpc<{ ok: boolean; channel?: 'mail' | 'none'; code?: string }>('nf_reset_ask', { p_username: name })
+  return { channel: r?.channel === 'mail' ? 'mail' : 'none', code: r?.code }
+}
+
+/** 找回密码第二步：验证码 + 新密码。成功后所有旧登录都会被踢掉，包括发起这次重置的设备 */
+export async function resetPassword(username: string, code: string, newPw: string): Promise<void> {
+  const name = username.trim()
+  if (!/^\d{6}$/.test(code.trim())) throw new CloudError(400, '验证码是 6 位数字')
+  if (newPw.length < 6) throw new CloudError(400, '新密码至少 6 位')
+  const p_hash = await hashPassword(name, newPw)
+  try {
+    await rpc('nf_reset_confirm', { p_username: name, p_code: code.trim(), p_hash })
+  } catch (e) {
+    if (e instanceof CloudError && e.status === 400) throw new CloudError(400, '验证码不对或已过期，重新发一次')
+    throw e
+  }
 }
 
 /** 注销后清掉本机 IndexedDB 与本地应用存储；离线残留一并收走 */

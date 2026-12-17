@@ -3,9 +3,10 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::OnceLock;
 use tauri::{Emitter, Manager};
 
-/// 更新清单托管在 GitHub Releases：latest 会重定向到当前最新 tag 的资产。
-/// 检查与下载都在 Rust 侧发请求，绕开 WebView2 的 tauri.localhost 来源限制。
-const MANIFEST_URL: &str = "https://github.com/699929z7bp-cmyk/novel-forge/releases/latest/download/latest.json";
+/// 更新元数据与资产都走 api.github.com：github.com 主站在不少网络环境直连超时，
+/// 而 api.github.com 通常可达。检查与下载都在 Rust 侧发请求，绕开 WebView2 的来源限制。
+const API_RELEASE_URL: &str = "https://api.github.com/repos/699929z7bp-cmyk/novel-forge/releases/latest";
+const API_REPO: &str = "699929z7bp-cmyk/novel-forge";
 
 /// 拉到的更新清单，序列化为前端 UpdateInfo（pubDate 对齐前端字段名）。
 #[derive(serde::Serialize)]
@@ -96,13 +97,51 @@ async fn check_update(current: String) -> Result<Option<UpdateManifest>, String>
         Ok(c) => c,
         Err(_) => return Ok(None),
     };
-    let resp = match client.get(MANIFEST_URL).send().await {
-        Ok(r) if r.status().is_success() => r,
-        _ => return Ok(None),
+
+    // 1) 拉 latest release 元数据。github.com 主站常被墙，api.github.com 通常可达。
+    let release: serde_json::Value = {
+        let resp = match client
+            .get(API_RELEASE_URL)
+            .header("Accept", "application/vnd.github+json")
+            .send()
+            .await
+        {
+            Ok(r) if r.status().is_success() => r,
+            _ => return Ok(None),
+        };
+        let text = match resp.text().await {
+            Ok(v) => v,
+            Err(_) => return Ok(None),
+        };
+        match serde_json::from_str(&text) {
+            Ok(v) => v,
+            Err(_) => return Ok(None),
+        }
     };
-    let text = match resp.text().await {
-        Ok(t) => t,
-        Err(_) => return Ok(None),
+    let Some(assets) = release.get("assets").and_then(|a| a.as_array()) else {
+        return Ok(None);
+    };
+
+    // 2) 定位 latest.json 资产，经 api 资产端点取清单正文（Accept: octet-stream）。
+    let Some(manifest_id) = assets
+        .iter()
+        .find(|a| a.get("name").and_then(|n| n.as_str()) == Some("latest.json"))
+        .and_then(|a| a.get("id").and_then(|i| i.as_u64()))
+    else {
+        return Ok(None);
+    };
+    let manifest_url = format!("https://api.github.com/repos/{API_REPO}/releases/assets/{manifest_id}");
+    let text = match client
+        .get(&manifest_url)
+        .header("Accept", "application/octet-stream")
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => match r.text().await {
+            Ok(t) => t,
+            Err(_) => return Ok(None),
+        },
+        _ => return Ok(None),
     };
     let json: serde_json::Value = match serde_json::from_str(&text) {
         Ok(v) => v,
@@ -117,16 +156,29 @@ async fn check_update(current: String) -> Result<Option<UpdateManifest>, String>
     if (ra, rb, rc) <= (ca, cb, cc) {
         return Ok(None);
     }
+
+    // 3) 安装包地址改写成 api 资产端点，绕开被墙的 github.com 下载域名。
+    let pkg_url = assets
+        .iter()
+        .find(|a| {
+            a.get("name")
+                .and_then(|n| n.as_str())
+                .map(|n| n.ends_with("_x64-setup.exe"))
+                .unwrap_or(false)
+        })
+        .and_then(|a| a.get("id").and_then(|i| i.as_u64()))
+        .map(|id| format!("https://api.github.com/repos/{API_REPO}/releases/assets/{id}"))
+        .or_else(|| json.get("url").and_then(|v| v.as_str()).map(String::from));
+
     Ok(Some(UpdateManifest {
         version: remote.to_string(),
         notes: json.get("notes").and_then(|v| v.as_str()).map(String::from),
         pub_date: json.get("pub_date").and_then(|v| v.as_str()).map(String::from),
-        url: json.get("url").and_then(|v| v.as_str()).map(String::from),
+        url: pkg_url,
         sha256: json.get("sha256").and_then(|v| v.as_str()).map(String::from),
         size: json.get("size").and_then(|v| v.as_u64()),
     }))
 }
-
 /// 下载更新包到临时目录，边下边算 sha256，分块经 `update:progress` 回报进度。
 /// 校验通过返回临时文件路径；校验失败 / 网络错返回 Err。
 #[tauri::command]
@@ -142,7 +194,11 @@ async fn download_update(
     let client = updater_client_builder(std::time::Duration::from_secs(600))
         .build()
         .map_err(|e| e.to_string())?;
-    let resp = client.get(&url).send().await.map_err(|e| e.to_string())?;
+    let mut req = client.get(&url);
+    if url.starts_with("https://api.github.com") {
+        req = req.header("Accept", "application/octet-stream");
+    }
+    let resp = req.send().await.map_err(|e| e.to_string())?;
     if !resp.status().is_success() {
         return Err(format!("下载失败：HTTP {}", resp.status()));
     }

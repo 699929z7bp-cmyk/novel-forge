@@ -2,7 +2,7 @@ import { useToast } from '../lib/toast'
 
 const dot = {
   ok: 'bg-brand',
-  error: 'bg-red-500',
+  error: 'bg-danger-dot',
   info: 'bg-ink-soft',
 } as const
 

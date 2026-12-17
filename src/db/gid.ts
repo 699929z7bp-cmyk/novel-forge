@@ -21,6 +21,7 @@ export const GID_TABLES = [
   'opsDaily',
   'direction',
   'trash',
+  'settingTrash',
   'relations',
   'timeline',
   'snapshots',

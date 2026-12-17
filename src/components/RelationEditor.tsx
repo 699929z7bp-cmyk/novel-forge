@@ -22,12 +22,16 @@ function Row({ row, characters }: { row: RelationRow; characters: CharacterRow[]
   return (
     <div className="grid grid-cols-2 items-center gap-2 rounded-xl border border-line/80 bg-surface px-3 py-2 sm:grid-cols-12">
       <div className="sm:col-span-3">
-        <Select value={String(row.fromId)} onChange={(e) => patch({ fromId: Number(e.target.value) })}>
+        <Select
+          aria-label="关系起点"
+          value={String(row.fromId)}
+          onChange={(e) => patch({ fromId: Number(e.target.value) })}
+        >
           {options}
         </Select>
       </div>
       <div className="sm:col-span-2">
-        <Select value={row.type} onChange={(e) => patch({ type: e.target.value })}>
+        <Select aria-label="关系类型" value={row.type} onChange={(e) => patch({ type: e.target.value })}>
           {RELATION_TYPES.map((t) => (
             <option key={t} value={t}>
               {t}
@@ -39,13 +43,18 @@ function Row({ row, characters }: { row: RelationRow; characters: CharacterRow[]
         </Select>
       </div>
       <div className="sm:col-span-3">
-        <Select value={String(row.toId)} onChange={(e) => patch({ toId: Number(e.target.value) })}>
+        <Select
+          aria-label="关系终点"
+          value={String(row.toId)}
+          onChange={(e) => patch({ toId: Number(e.target.value) })}
+        >
           {options}
         </Select>
       </div>
       <div className="sm:col-span-2">
         <Input
           type="number"
+          aria-label="从第几章开始"
           value={row.sinceChapter == null ? '' : String(row.sinceChapter)}
           placeholder="第几章"
           onChange={(e) => patch({ sinceChapter: e.target.value === '' ? null : Number(e.target.value) })}
@@ -54,13 +63,14 @@ function Row({ row, characters }: { row: RelationRow; characters: CharacterRow[]
       <div className="sm:col-span-2 sm:justify-self-end">
         <ConfirmButton
           onConfirm={() => db.relations.delete(row.id!)}
-          className="text-xs text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:text-red-600"
+          className="text-xs text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:text-danger-ink"
         >
           删除
         </ConfirmButton>
       </div>
       <div className="col-span-2 sm:col-span-12">
         <Input
+          aria-label="关系说明"
           value={row.note}
           placeholder="这条关系的一句话说明（可空）"
           onChange={(e) => patch({ note: e.target.value })}
@@ -138,12 +148,12 @@ export function RelationEditor({
       )}
 
       {broken.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-xs text-warn-ink-soft">
           <span>有 {broken.length} 条关系指向已删除的人物，画图时会自动跳过。</span>
           <ConfirmButton
             title="清理失效关系"
             onConfirm={() => void purgeBroken()}
-            className="ml-auto rounded-md border border-amber-300 bg-surface px-2 py-0.5 text-xs text-amber-800 hover:bg-amber-100"
+            className="ml-auto rounded-md border border-warn-line-strong bg-surface px-2 py-0.5 text-xs text-warn-ink-soft hover:bg-warn-bg-strong"
           >
             清理失效关系
           </ConfirmButton>
