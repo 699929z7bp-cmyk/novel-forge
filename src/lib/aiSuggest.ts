@@ -15,9 +15,11 @@ export interface AiSuggestInput {
   hasText: boolean
   /** 细纲章数（预留，便于后续按阶段给建议） */
   chapterCount: number
+  /** 大纲是否已起步（已建卷）；不传则不出现大纲建议项 */
+  outlineStarted?: boolean
 }
 
-export type AiSuggestKind = 'verify' | 'direction' | 'manuscript'
+export type AiSuggestKind = 'verify' | 'direction' | 'outline' | 'manuscript'
 
 export interface AiSuggestion {
   kind: AiSuggestKind
@@ -36,6 +38,16 @@ export function aiSuggestions(input: AiSuggestInput): AiSuggestion[] {
       label: '定位与爽点补强',
       desc: '把视角、爽点和“哪里不一样”补清楚，AI 只给说法，判断由你定。',
       route: '/direction',
+    })
+  }
+
+  // 大纲：方向已定、卷还没起步时，引导去补分卷卷纲
+  if (input.dirDone && input.outlineStarted === false) {
+    out.push({
+      kind: 'outline',
+      label: '补分卷卷纲',
+      desc: '按方向把每卷的目标、冲突、高潮、钩子补清楚，AI 只给候选，判断由你定。',
+      route: '/outline',
     })
   }
 

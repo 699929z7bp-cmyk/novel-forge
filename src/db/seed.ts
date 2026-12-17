@@ -145,6 +145,7 @@ export async function seedDemo(): Promise<number> {
     {
       ...base,
       index: 1,
+      order: 1,
       title: '卷一 夜班表',
       goal: '主角从想辞职到不得不接单，摸清报修单规则',
       conflict: '陈默 vs 异常事件 + 陆青的第一次试探',
@@ -154,6 +155,7 @@ export async function seedDemo(): Promise<number> {
     {
       ...base,
       index: 2,
+      order: 2,
       title: '卷二 721 户',
       goal: '查清姐姐失踪与七年前灭门案',
       conflict: '陈默 vs 物业公司高层',

@@ -1,5 +1,6 @@
 import type { ChapterMeta, CharacterRow, DirectionProfile, Project } from '../db/types'
 import { styleOf, type ManuscriptStyle } from './textSignals'
+import { chapterWordsFallback } from './volumes'
 
 export interface DirIssue {
   key: string
@@ -341,7 +342,7 @@ export const DIRECTION_RULES: DirectionRule[] = [
       (c.project.targetWords ?? 0) < 300000,
     issue: ({ dir, project }) => {
       const target = project.targetWords ?? 0
-      const per = project.chapterWords > 0 ? project.chapterWords : 2000
+      const per = chapterWordsFallback(project.chapterWords)
       const chapters = Math.round(target / per)
       return {
         key: 'multiline-short-book',

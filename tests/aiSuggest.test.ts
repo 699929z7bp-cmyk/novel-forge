@@ -20,3 +20,14 @@ test('方向未完成且有正文：方向补强与正文改写齐全，顺序�
   assert.deepEqual(list.map((s) => s.kind), ['direction', 'manuscript'])
   assert.ok(list.every((s) => s.label.length > 0 && s.desc.length > 0))
 })
+
+test('方向已定、大纲未起步：引导去补分卷卷纲', () => {
+  const list = aiSuggestions({ dirDone: true, dirIssueCount: 0, hasText: false, chapterCount: 0, outlineStarted: false })
+  assert.deepEqual(list.map((s) => s.kind), ['outline'])
+  assert.equal(list[0].route, '/outline')
+})
+
+test('方向已定、大纲已起步：不再给卷纲建议', () => {
+  const list = aiSuggestions({ dirDone: true, dirIssueCount: 0, hasText: false, chapterCount: 0, outlineStarted: true })
+  assert.equal(list.some((s) => s.kind === 'outline'), false)
+})

@@ -167,7 +167,11 @@ export function parseProjectJson(text: string): ImportResult {
       chapters,
       direction: isProject ? pickDirection(rowsOf('direction')[0]) : undefined,
       characters: isProject ? rowsOf('characters') : undefined,
-      volumes: isProject ? rowsOf('volumes') : undefined,
+      volumes: isProject
+        ? rowsOf('volumes')
+        : Array.isArray(o.volumes)
+          ? o.volumes.filter((x): x is ImportedRow => !!x && typeof x === 'object')
+          : undefined,
       gid: isProject ? str(book.gid) || undefined : undefined,
       projectRow: isProject ? (book as ImportedRow) : undefined,
       tables,

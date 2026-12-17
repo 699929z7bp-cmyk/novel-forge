@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import { chaptersOf } from '../db/queries'
-import type { ForeshadowRow, ID } from '../db/types'
+import type { ForeshadowRow, ID, VolumeRow } from '../db/types'
+import { chapterVolume, volumeLabel } from '../lib/volumes'
 import { RequireProject } from '../components/RequireProject'
 import { Btn, Checkbox, EmptyHint, Input, PageHeader, Section, StatCard, Textarea } from '../components/ui'
 import { NextStepBar } from '../components/NextStepBar'
@@ -42,6 +43,7 @@ function ForeshadowItem({
   expanded,
   onToggle,
   onDeleted,
+  volumes,
 }: {
   f: ForeshadowRow
   maxIndex: number
@@ -50,6 +52,7 @@ function ForeshadowItem({
   expanded: boolean
   onToggle: () => void
   onDeleted: () => void
+  volumes: VolumeRow[]
 }) {
   const [draft, setDraft] = useState<ForeshadowRow>(f)
   const [confirming, setConfirming] = useState(false)
@@ -80,6 +83,7 @@ function ForeshadowItem({
 
   const state = stateOf(draft, maxIndex)
   const over = state === 'late' && draft.planChapter != null ? maxIndex - draft.planChapter : 0
+  const vol = chapterVolume(volumes, draft.plantChapter ?? draft.planChapter ?? 0)
 
   return (
     <div className={`rounded-xl border bg-surface transition-[border-color,box-shadow] ${expanded ? 'border-line shadow-sm' : 'border-line/70'}`}>
@@ -112,6 +116,7 @@ function ForeshadowItem({
           <span className={`block ${draft.plantChapter != null ? 'text-ink-soft/85' : 'text-ink-soft/85'}`}>
             {draft.plantChapter != null ? `第${draft.plantChapter}章埋` : '未标埋点'}
           </span>
+          {vol && <span className="block text-brand/80">{volumeLabel(vol)}</span>}
         </span>
       </button>
 
@@ -303,11 +308,12 @@ function ForeshadowInner() {
   const [q, setQ] = useState('')
 
   const data = useLiveQuery(async () => {
-    const [rows, chapters] = await Promise.all([
+    const [rows, chapters, volumes] = await Promise.all([
       db.foreshadows.where('projectId').equals(projectId).toArray(),
       chaptersOf(projectId),
+      db.volumes.where('projectId').equals(projectId).toArray(),
     ])
-    return { rows, chapters }
+    return { rows, chapters, volumes }
   }, [projectId])
 
   if (!data) return <div className="h-40 animate-pulse rounded-xl bg-paper-deep" />
@@ -517,6 +523,7 @@ function ForeshadowInner() {
                   expanded={expanded === f.id}
                   onToggle={() => setExpanded(expanded === f.id ? null : f.id!)}
                   onDeleted={() => setExpanded(null)}
+                  volumes={data.volumes}
                 />
               ))}
             </div>

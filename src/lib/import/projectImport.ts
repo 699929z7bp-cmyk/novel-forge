@@ -13,6 +13,7 @@ import type { ID, Project } from '../../db/types'
 import { pauseOutbox } from '../outbox'
 import { seedOutbox } from '../sync'
 import { PROJECT_IMPORT_ORDER, PROJECT_KEYED_TABLES } from '../projectTables'
+import { sanitizeVolumeRow } from '../volumes'
 import type { ImportedProject, ImportedRow } from './projectJson'
 
 export interface ProjectImportResult {
@@ -103,6 +104,14 @@ export async function importProjectData(d: ImportedProject): Promise<ProjectImpo
           .filter((x): x is ID => typeof x === 'number'),
       }
     }
+    if (table === 'volumes' && Array.isArray(row.characterIds)) {
+      return {
+        ...row,
+        characterIds: row.characterIds
+          .map((x) => mapped('characters', x))
+          .filter((x): x is ID => typeof x === 'number'),
+      }
+    }
     if (table === 'relations') {
       return { ...row, fromId: mapped('characters', row.fromId) ?? 0, toId: mapped('characters', row.toId) ?? 0 }
     }
@@ -166,7 +175,9 @@ export async function importProjectData(d: ImportedProject): Promise<ProjectImpo
             // 同 gid 属于另一本书：不抢身份，给这一行换新 gid
             gidOfRow = newGid()
           }
-          const clean = remapReferences(tableName, stripLocal(row))
+          let clean: ImportedRow = remapReferences(tableName, stripLocal(row))
+          // 卷记录落库前再过一道字段类型兜底：外部坏 JSON 缺字段 / 类型异常时不崩、不写脏值
+          if (tableName === 'volumes') clean = sanitizeVolumeRow(clean) as unknown as ImportedRow
           const written = { ...clean, projectId, ...(gidOfRow ? { gid: gidOfRow } : {}) }
           const newId = await table.add(written as never)
           remember(tableName, oldId, newId)

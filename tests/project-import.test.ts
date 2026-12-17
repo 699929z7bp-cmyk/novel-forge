@@ -142,6 +142,30 @@ test('schema:1 互操作文件仍能读，方向为空', () => {
   assert.equal(r.data.chapters[0].status, 'done')
 })
 
+test('schema:1 互操作文件：顶层 volumes 回读并保留四件事与区间', () => {
+  const r = parseProjectJson(
+    JSON.stringify({
+      schema: 1,
+      project: { title: '互操作书', genreGroup: '都市', subGenres: [], targetWords: 100000 },
+      chapters: [{ index: 1, title: '开端', content: '正文' }],
+      volumes: [
+        { index: 1, order: 1, title: '第一卷', goal: '立足', conflict: '排挤', climax: '夺魁', hook: '秘境', fromChapter: 1, toChapter: 10 },
+      ],
+    }),
+  )
+  assert.equal(r.ok, true)
+  if (!r.ok) return
+  assert.equal(r.data.format, 'interop')
+  assert.equal(r.data.volumes?.length, 1)
+  const v = r.data.volumes![0]
+  assert.equal(v.goal, '立足')
+  assert.equal(v.conflict, '排挤')
+  assert.equal(v.climax, '夺魁')
+  assert.equal(v.hook, '秘境')
+  assert.equal(v.fromChapter, 1)
+  assert.equal(v.toChapter, 10)
+})
+
 test('既不是 kind:project 也不是 schema:1 时明确拒绝', () => {
   const r = parseProjectJson(JSON.stringify({ project: { title: 'x' } }))
   assert.equal(r.ok, false)

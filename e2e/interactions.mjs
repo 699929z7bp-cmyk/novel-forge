@@ -200,14 +200,14 @@ try {
   // ── 3. 弹层（命令面板）───────────────────────────────────────────────
   await A.keyboard.press('Control+k')
   await A.waitForTimeout(500)
-  const palInput = A.locator('input[placeholder="去哪儿？页面、章节、项目"]')
+  const palInput = A.locator('input[placeholder="去哪儿？页面、章节、正文、项目"]')
   check('Ctrl+K 打开命令面板', await palInput.count(), 1)
-  check('打开后焦点在面板输入框', await A.evaluate(() => document.activeElement?.getAttribute('placeholder')), '去哪儿？页面、章节、项目')
+  check('打开后焦点在面板输入框', await A.evaluate(() => document.activeElement?.getAttribute('placeholder')), '去哪儿？页面、章节、正文、项目')
 
   info(
     '面板挂载位置：' +
       (await A.evaluate(() => {
-        const el = document.querySelector('input[placeholder="去哪儿？页面、章节、项目"]')
+        const el = document.querySelector('input[placeholder="去哪儿？页面、章节、正文、项目"]')
         let p = el
         while (p && p.id !== 'root' && p !== document.body) p = p.parentElement
         return p?.id === 'root' ? '在 #root 内（未使用 createPortal）' : '在 #root 之外（可能用了 Portal）'
@@ -216,7 +216,7 @@ try {
   check(
     '遮罩层级 z-index ≥ 50',
     await A.evaluate(() => {
-      const el = document.querySelector('input[placeholder="去哪儿？页面、章节、项目"]')
+      const el = document.querySelector('input[placeholder="去哪儿？页面、章节、正文、项目"]')
       // 面板外层那个 fixed 遮罩：从输入框往上找第一个 position: fixed 的祖先
       let p = el
       while (p && getComputedStyle(p).position !== 'fixed') p = p.parentElement

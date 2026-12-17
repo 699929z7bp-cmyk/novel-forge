@@ -16,7 +16,7 @@ import { useApp } from '../store/app'
 import { HOOK_TYPES, PLEASURE_TYPES } from '../lib/options'
 import { countWords, computeAlarms, DEFAULT_ALARMS, type AlarmConfig } from '../lib/rules'
 import { TRASH_DAYS, daysLeft, listTrash, purgeTrash, restoreChapter, trashChapter } from '../lib/trash'
-import { groupByVolume, volumeLabel, volumeRange } from '../lib/volumes'
+import { groupByVolume, volumeLabel, volumeRange, chapterWordsFallback } from '../lib/volumes'
 import { chapterDirectionHint } from '../lib/directionBrief'
 import { reorderChapters } from '../lib/renumber'
 import { toast } from '../lib/toast'
@@ -280,7 +280,7 @@ function ChapterPlanInner() {
       hookType: '',
       pleasureType: '',
       characterIds: [],
-      wordTarget: project?.chapterWords || 2000,
+      wordTarget: chapterWordsFallback(project?.chapterWords ?? 0),
       content: '',
       status: 'draft',
       storyDay: null,
@@ -336,7 +336,7 @@ function ChapterPlanInner() {
         hookType: (HOOK_TYPES as readonly string[]).includes(p[3] ?? '') ? p[3] : '',
         pleasureType: (PLEASURE_TYPES as readonly string[]).includes(p[4] ?? '') ? p[4] : '',
         characterIds: [],
-        wordTarget: Number(p[5]) || project?.chapterWords || 2000,
+        wordTarget: Number(p[5]) || chapterWordsFallback(project?.chapterWords ?? 0),
         content: '',
         status: 'draft',
         storyDay: null,

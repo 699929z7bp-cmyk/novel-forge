@@ -20,6 +20,7 @@ test('v19 老库升到 v22：老数据还在、删掉的字段搬进备注、「
     worldDims: '++id, &gid, projectId, order',
     factions: '++id, &gid, projectId, type',
     chapters: '++id, &gid, projectId, index',
+    volumes: '++id, &gid, projectId, index',
   })
   await old.open()
   await old.table('projects').add({ gid: 'g-old-book', title: '老书', genreGroup: '玄幻', createdAt: 1, updatedAt: 1 })
@@ -46,6 +47,19 @@ test('v19 老库升到 v22：老数据还在、删掉的字段搬进备注、「
     revealVolume: 1,
   })
   await old.table('chapters').add({ gid: 'g-old-ch', projectId: 1, index: 1, content: '青云宗的山门', createdAt: 1, updatedAt: 1 })
+  // v24 之前的卷没有 order 字段：升级后按 index 回填展示序
+  await old.table('volumes').add({
+    gid: 'g-old-vol',
+    projectId: 1,
+    index: 2,
+    title: '上卷',
+    goal: '',
+    conflict: '',
+    climax: '',
+    hook: '',
+    createdAt: 1,
+    updatedAt: 1,
+  })
   // v21 之前世界观有「势力」这一维：这条要在 v22 里被搬进回收站
   await old.table('worldDims').add({
     gid: 'g-old-dim',
@@ -69,6 +83,17 @@ test('v19 老库升到 v22：老数据还在、删掉的字段搬进备注、「
   assert.equal(book.gid, 'g-old-book', 'gid 没被重写')
   assert.equal(await db.terms.count(), 1, '名词还在')
   assert.equal(await db.chapters.count(), 1, '正文还在')
+  const oldVol = (await db.volumes.toArray())[0] as unknown as Record<string, unknown>
+  assert.equal(oldVol.index, 2, '卷号还在')
+  assert.equal(oldVol.order, 2, 'v24 回填展示序 order = index')
+  // v25：卷扩展字段回填默认，老行缺省不崩
+  assert.deepEqual(oldVol.characterIds, [], 'v25 回填人物空数组')
+  assert.equal(oldVol.status, '规划中', 'v25 回填默认状态')
+  assert.deepEqual(oldVol.tags, [], 'v25 回填标签空数组')
+  assert.equal(oldVol.sideLines, '', 'v25 回填副线空串')
+  assert.equal(oldVol.note, '', 'v25 回填备注空串')
+  assert.equal(oldVol.storyDayFrom, null, 'v25 回填故事起点 null')
+  assert.equal(oldVol.storyDayTo, null, 'v25 回填故事止点 null')
 
   // 删掉的三个字段不再存在，但内容搬进了备注 —— 作者填过的东西不能凭空消失
   const term = (await db.terms.toArray())[0] as unknown as Record<string, unknown>

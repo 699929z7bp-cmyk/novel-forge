@@ -12,6 +12,7 @@ import { useApp } from '../store/app'
 import { charFields } from '../lib/charFields'
 import { roleColor } from '../lib/relations'
 import { pedigreeStats, pedigreeVerdict, arcOrder } from '../lib/pedigree'
+import { sanitizeVolumeRow } from '../lib/volumes'
 
 function CharacterInner() {
   const projectId = useApp((s) => s.currentProjectId)!
@@ -35,6 +36,23 @@ function CharacterInner() {
     () => db.relations.where('projectId').equals(projectId).toArray(),
     [projectId],
   )
+  const volumesRaw = useLiveQuery(
+    () => db.volumes.where('projectId').equals(projectId).toArray(),
+    [projectId],
+  )
+  const volumes = (volumesRaw ?? []).map(sanitizeVolumeRow)
+  /** 人物 → 所属卷反查：卷卡挂了哪些人物，人物卡就回显哪些卷 */
+  const charVolumes = useMemo(() => {
+    const m = new Map<number, string[]>()
+    for (const v of volumes) {
+      for (const cid of Array.isArray(v.characterIds) ? v.characterIds : []) {
+        const arr = m.get(Number(cid)) ?? []
+        arr.push(`第 ${v.index} 卷`)
+        m.set(Number(cid), arr)
+      }
+    }
+    return m
+  }, [volumes])
   const ready = characters && relations
 
   const stats = useMemo(
@@ -283,6 +301,9 @@ function CharacterInner() {
           badge={(d) => (
             <span className="inline-flex items-center gap-1.5">
               <Badge>{d.role || '未定功能位'}</Badge>
+              {(charVolumes.get(Number(d.id)) ?? []).map((label) => (
+                <Badge key={label} tone="brand">{label}</Badge>
+              ))}
               {!(d.want ?? '').trim() || !(d.obstacle ?? '').trim() || !(d.relationCurve ?? '').trim() ? (
                 <span className="text-xs text-warn-ink-soft">三件套没齐</span>
               ) : null}

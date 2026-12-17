@@ -1,4 +1,5 @@
 import type { ChapterRow, Project, VolumeRow } from '../../db/types'
+import { volumeSortKey } from '../volumes'
 import { pickChapters } from './build'
 import type { BuiltFile } from './types'
 import { zipStore } from './zip'
@@ -130,12 +131,24 @@ export function buildProjectJson(project: Project, chapters: ChapterRow[], volum
       startDate: project.startDate || '',
     },
     volumes: [...volumes]
-      .sort((a, b) => a.index - b.index)
+      .sort((a, b) => volumeSortKey(a) - volumeSortKey(b))
       .map((v) => ({
         index: v.index,
+        order: typeof v.order === 'number' ? v.order : v.index,
         title: v.title || '',
+        goal: v.goal || '',
+        conflict: v.conflict || '',
+        climax: v.climax || '',
+        hook: v.hook || '',
         fromChapter: v.fromChapter ?? null,
         toChapter: v.toChapter ?? null,
+        characterIds: Array.isArray(v.characterIds) ? [...v.characterIds] : [],
+        sideLines: v.sideLines ?? '',
+        status: v.status || '规划中',
+        tags: Array.isArray(v.tags) ? [...v.tags] : [],
+        note: v.note ?? '',
+        storyDayFrom: v.storyDayFrom ?? null,
+        storyDayTo: v.storyDayTo ?? null,
       })),
     chapters: rows.map((c) => ({
       index: c.index,

@@ -23,7 +23,7 @@ import { diffText, summarizeDiff } from '../lib/diff'
 import { anchorAlive, relocateAnchor } from '../lib/annotation'
 import { registerSaveHandler, type SaveOutcome } from '../lib/save'
 import { useSaveStatus } from '../lib/saveStatus'
-import { groupByVolume, volumeLabel, type VolumeGroup } from '../lib/volumes'
+import { groupByVolume, volumeLabel, chapterWordsFallback, type VolumeGroup } from '../lib/volumes'
 
 interface Conflict {
   /** 库里现在这一版（另一个标签页写的） */
@@ -2121,7 +2121,7 @@ function ManuscriptInner() {
         hookType: '',
         pleasureType: '',
         characterIds: [],
-        wordTarget: project?.chapterWords || 2000,
+        wordTarget: chapterWordsFallback(project?.chapterWords ?? 0),
         content: '',
         status: 'draft',
         storyDay: null,

@@ -16,7 +16,8 @@ import { styleOfContent } from '../lib/textSignals'
 import { getStageStatuses } from '../lib/stageStatus'
 import { settingStatus } from '../lib/settingStatus'
 import { relationCoverage } from '../lib/relations'
-import { chapterVolume } from '../lib/volumes'
+import { chapterVolume, volumeLint } from '../lib/volumes'
+import { outlineStatus } from '../lib/outlineStatus'
 import { getSyncState, subscribeSync, type AutoSyncState } from '../lib/autosync'
 import { wordsOf, wordsByProject, projectGroup, GROUP_LABEL, milestones, nextMilestone, type Milestone, type ProjectGroup } from '../lib/stats'
 import { aiHealth } from '../lib/ai'
@@ -398,7 +399,7 @@ function OverviewInner() {
       project,
       chapters: sorted,
       characterCount: characters.length,
-      volumeCount: volumes.length,
+      volumes,
       dirDone: dirStatus.completion.done,
       dirTotal: dirStatus.completion.total,
       dirBlocking: dirBlocking.length,
@@ -473,6 +474,23 @@ function OverviewInner() {
         tone: 'neutral',
       })
     }
+    // 大纲缺口：与大纲页同一套口径（volumeLint + outlineStatus），红灯优先，可直达 /outline
+    const outlineIssues = volumeLint(volumes, sorted, { targetWords: project.targetWords, chapterWords: project.chapterWords })
+    const outline = outlineStatus(volumes, outlineIssues)
+    if (outline.gaps.some((g) => g.key === 'no-volume')) {
+      todos.push({ text: '还没分卷，先按目标字数把卷数定下来', to: '/outline', tone: 'neutral' })
+    } else {
+      if (outline.blocking > 0) {
+        todos.push({ text: `大纲有 ${outline.blocking} 处章范围矛盾，先改再往下写`, to: '/outline', tone: 'warn' })
+      }
+      const missing: string[] = []
+      if (outline.gaps.some((g) => g.key === 'four-thin')) missing.push('四件事')
+      if (outline.gaps.some((g) => g.key === 'no-range')) missing.push('章范围')
+      if (missing.length) {
+        todos.push({ text: `有卷的${missing.join('、')}还没补齐`, to: '/outline', tone: 'neutral' })
+      }
+    }
+
     if (!sorted.length) {
       todos.push({ text: '还没有细纲，先排前 10 章', to: '/chapters', tone: 'neutral' })
     } else if (nextChapter) {
@@ -586,6 +604,7 @@ function OverviewInner() {
     dirIssueCount: view.dirIssueCount + view.dirWarnCount,
     hasText: view.withText.length > 0,
     chapterCount: view.sorted.length,
+    outlineStarted: view.volumes.length > 0,
   })
   const aiStatusTone: 'brand' | 'warn' | 'neutral' = aiHealthState.ok ? 'brand' : ai.enabled ? 'warn' : 'neutral'
   const aiStatusText = aiHealthState.ok ? '已开启' : ai.enabled ? '已开启但没配全' : '已关闭'

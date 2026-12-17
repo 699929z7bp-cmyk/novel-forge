@@ -34,6 +34,7 @@ import { projectStage } from '../lib/pipeline'
 import { topicStatus } from '../lib/topic'
 import { capacity, DEFAULT_OPS, todayStr, todayStatus } from '../lib/ops'
 import { crossTodos } from '../lib/crossTodo'
+import { chapterWordsFallback, VOLUME_WORDS } from '../lib/volumes'
 import { toast } from '../lib/toast'
 import type { ChapterRow, CharacterRow, Project, VolumeRow } from '../db/types'
 
@@ -67,6 +68,7 @@ interface PStat {
   lastWrite: number
   lastEdit: number
   volumes: number
+  volumeRows: VolumeRow[]
   settingFilled: number
   dirDone: number
   dirTotal: number
@@ -85,6 +87,7 @@ const blank = (): PStat => ({
   lastWrite: 0,
   lastEdit: 0,
   volumes: 0,
+  volumeRows: [],
   settingFilled: 0,
   dirDone: 0,
   dirTotal: 10,
@@ -200,7 +203,11 @@ export function ProjectsPage() {
       else byProject.set(c.projectId, [c])
     }
     if (extras) {
-      for (const v of extras.vols) touch(v.projectId).volumes += 1
+      for (const v of extras.vols) {
+        const s = touch(v.projectId)
+        s.volumes += 1
+        s.volumeRows.push(v)
+      }
       for (const d of extras.dims) touch(d.projectId).settingFilled += 1
       for (const x of extras.tls) touch(x.projectId).settingFilled += 1
       for (const x of extras.fingers) touch(x.projectId).settingFilled += 1
@@ -326,7 +333,7 @@ export function ProjectsPage() {
       channel: '',
       // 产能目标新建时可选预填，留 0 表示未定，到①选题页再补/改；项目库编辑不改写
       targetWords: Math.max(0, Math.round(targetWords) || 0),
-      chapterWords: Math.max(0, Math.round(chapterWords)) || 2000,
+      chapterWords: chapterWordsFallback(Math.max(0, Math.round(chapterWords))),
       dailyWords: Math.max(0, Math.round(dailyWords) || 0),
       stockWords: 0,
       startDate: new Date().toISOString().slice(0, 10),
@@ -382,7 +389,7 @@ export function ProjectsPage() {
       topicLine: d.topicLine,
       channel: d.channel ?? '',
       targetWords: d.targetWords ?? 0,
-      chapterWords: d.chapterWords ?? 2000,
+      chapterWords: chapterWordsFallback(d.chapterWords ?? 0),
       dailyWords: d.dailyWords ?? 0,
       stockWords: d.chapters.reduce((n, ch) => n + ch.body.length, 0),
       verdict: d.verdict ?? '',
@@ -445,7 +452,7 @@ export function ProjectsPage() {
       pitch: p.pitch ?? '',
       channel: p.channel ?? '',
       targetWords: p.targetWords,
-      chapterWords: p.chapterWords ?? 2000,
+      chapterWords: chapterWordsFallback(p.chapterWords ?? 0),
       dailyWords: p.dailyWords,
       stockWords: p.stockWords ?? 0,
       restDays: p.restDays ?? 0,
@@ -859,13 +866,13 @@ export function ProjectsPage() {
                   onChange={(e) => setDailyWords(Number(e.target.value))}
                 />
               </Field>
-              <Field label="单章字数（可选）" hint="不填默认 2000">
+              <Field label="单章字数（可选）" hint={`不填默认 ${VOLUME_WORDS.fallbackChapterWords}`}>
                 <Input
                   type="number"
                   step={500}
                   min={0}
                   value={chapterWords || ''}
-                  placeholder="默认 2000"
+                  placeholder={`默认 ${VOLUME_WORDS.fallbackChapterWords}`}
                   onChange={(e) => setChapterWords(Number(e.target.value))}
                 />
               </Field>
@@ -989,7 +996,7 @@ export function ProjectsPage() {
                   project: p,
                   chapters: chs,
                   settingFilled: s.settingFilled,
-                  volumes: s.volumes,
+                  volumes: s.volumeRows,
                   dirDone: s.dirDone,
                   dirTotal: s.dirTotal,
                   dirBlocking: s.dirBlocked,

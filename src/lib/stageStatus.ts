@@ -1,7 +1,8 @@
-import type { ChapterRow, Project } from '../db/types'
+import type { ChapterRow, Project, VolumeRow } from '../db/types'
 import { countWords } from './rules'
 import { STAGES } from './stages'
 import { topicStatus } from './topic'
+import { outlineStatus } from './outlineStatus'
 
 /**
  * 九阶段「做到哪一步」的唯一真源。
@@ -24,8 +25,8 @@ export interface StageStatusInput {
   chapters: ChapterRow[]
   /** 登记人物数 */
   characterCount: number
-  /** 卷数 */
-  volumeCount: number
+  /** 卷明细：大纲阶段口径统一走 outlineStatus 纯函数 */
+  volumes: VolumeRow[]
   dirDone: number
   dirTotal: number
   /** 红线数：填满也拦住「方向」这一步，和方向页的完成定义保持一致 */
@@ -56,6 +57,8 @@ export function getStageStatuses(i: StageStatusInput): StageStatus[] {
   // 选题是否起步/完成，统一由 lib/topic 判：不再用「pitch && topicLine」这种两字段口径
   const topic = topicStatus(p)
   const opsStarted = i.opsDays > 0 || i.retentionCount > 0
+  // 大纲完成口径与大纲页收口条、项目库主按钮同一个纯函数
+  const outline = outlineStatus(i.volumes)
 
   return [
     {
@@ -87,9 +90,9 @@ export function getStageStatuses(i: StageStatusInput): StageStatus[] {
       to: '/outline',
       n: meta('/outline').n,
       label: meta('/outline').label,
-      started: i.volumeCount > 0,
-      done: i.volumeCount > 0,
-      val: `${i.volumeCount} 卷`,
+      started: outline.started,
+      done: outline.done,
+      val: outline.val,
     },
     {
       to: '/chapters',

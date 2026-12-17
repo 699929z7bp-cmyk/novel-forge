@@ -2,7 +2,7 @@
   "name": "novel-forge",
   "private": true,
   "license": "UNLICENSED",
-  "version": "0.1.26",
+  "version": "0.1.27",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node scripts/test.mjs",
     "test:e2e": "node e2e/tally-two-pages.mjs",
+    "test:e2e:outline": "node e2e/outline-flow.mjs",
     "test:e2e:interactions": "node e2e/interactions.mjs",
     "test:e2e:j": "node e2e/j-batch.mjs",
     "test:e2e:setting": "node e2e/setting-b2.mjs && node e2e/setting-b3.mjs && node e2e/setting-b4.mjs && node e2e/setting-b5.mjs && node e2e/setting-b6.mjs && node e2e/setting-b7.mjs",

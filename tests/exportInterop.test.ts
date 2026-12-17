@@ -72,7 +72,20 @@ test('Obsidian 包：书名带引号不截断 front matter', () => {
 
 test('JSON 导出：字段固定、不含本地 id、章节按 index 排序', () => {
   const vols: VolumeRow[] = [
-    { projectId: 1, index: 1, title: '第一卷', goal: '', conflict: '', climax: '', hook: '', fromChapter: 1, toChapter: 10, createdAt: 0, updatedAt: 0 },
+    {
+      projectId: 1,
+      index: 1,
+      order: 1,
+      title: '第一卷',
+      goal: '主角立足',
+      conflict: '宗门排挤',
+      climax: '小比夺魁',
+      hook: '秘境入口',
+      fromChapter: 1,
+      toChapter: 10,
+      createdAt: 0,
+      updatedAt: 0,
+    },
   ]
   const file = buildProjectJson(project, [ch(2, '二', '正文二。'), ch(1, '一', '正文一。')], vols)
   const data = JSON.parse(dec(file.bytes))
@@ -85,8 +98,15 @@ test('JSON 导出：字段固定、不含本地 id、章节按 index 排序', ()
   assert.equal(data.chapters[1].words, 4)
   assert.equal(data.stats.chapters, 2)
   assert.equal(data.volumes[0].title, '第一卷')
+  // 四件事与展示序必须带出，回导才不丢卷纲
+  assert.equal(data.volumes[0].goal, '主角立足')
+  assert.equal(data.volumes[0].conflict, '宗门排挤')
+  assert.equal(data.volumes[0].climax, '小比夺魁')
+  assert.equal(data.volumes[0].hook, '秘境入口')
+  assert.equal(data.volumes[0].order, 1)
   assert.equal('id' in data.project, false)
   assert.equal('projectId' in data.chapters[0], false)
+  assert.equal('id' in data.volumes[0], false)
 })
 
 test('JSON 导出：一章没写也能导，选题阶段就能交给外部', () => {

@@ -1,6 +1,7 @@
-import type { ChapterRow, Project } from '../db/types'
+import type { ChapterRow, Project, VolumeRow } from '../db/types'
 import { countWords } from './rules'
 import { topicStatus } from './topic'
+import { outlineStatus } from './outlineStatus'
 
 /**
  * 项目库里每本书「现在该做哪一步」。
@@ -12,7 +13,8 @@ export interface StageInput {
   chapters: ChapterRow[]
   /** 设定八栏里填了几栏 */
   settingFilled: number
-  volumes: number
+  /** 卷明细：大纲阶段口径统一走 outlineStatus 纯函数 */
+  volumes: VolumeRow[]
   dirDone: number
   dirTotal: number
   /** 红线数：和方向页同一个完成定义，填满但有红线也算没定好 */
@@ -60,7 +62,12 @@ export function projectStage(i: StageInput): Stage {
     if (i.settingFilled < 5) {
       return { n: '③', label: '设定', to: '/setting', cta: `设定 ${i.settingFilled}/8 · 去补` }
     }
-    if (i.volumes === 0) return { n: '④', label: '大纲', to: '/outline', cta: '去分卷' }
+    const outline = outlineStatus(i.volumes)
+    if (!outline.done) {
+      const cta =
+        outline.volumeCount === 0 ? '去分卷' : `大纲待补：${outline.gaps.map((g) => g.label).join('、')}`
+      return { n: '④', label: '大纲', to: '/outline', cta }
+    }
     if (!i.chapters.length) return { n: '⑤', label: '细纲', to: '/chapters', cta: '去拆章' }
   }
   if (empty) {

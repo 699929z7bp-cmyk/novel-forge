@@ -3,13 +3,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { getStageStatuses } from '../src/lib/stageStatus'
 import { topicStatus } from '../src/lib/topic'
-import type { ChapterRow, Project } from '../src/db/types'
+import { makeVolume } from './support'
+import type { ChapterRow, Project, VolumeRow } from '../src/db/types'
 
 const base = {
   project: undefined as Project | undefined,
   chapters: [] as ChapterRow[],
   characterCount: 0,
-  volumeCount: 0,
+  volumes: [] as VolumeRow[],
   dirDone: 0,
   dirTotal: 0,
   opsDays: 0,
@@ -76,6 +77,24 @@ test('设定：填了栏就算起步，满 5 类才算完成', () => {
   const full = byTo(getStageStatuses({ ...base, settingFilled: 6 }))
   assert.equal(full['/setting'].started, true)
   assert.equal(full['/setting'].done, true)
+})
+
+test('大纲：完成口径与 outlineStatus 同源，建空卷不算完成', () => {
+  const empty = byTo(getStageStatuses(base))
+  assert.equal(empty['/outline'].started, false)
+  assert.equal(empty['/outline'].done, false)
+
+  const vols: VolumeRow[] = [
+    makeVolume(1, { index: 1, goal: '目标', conflict: '冲突', climax: '高潮', hook: '钩子', fromChapter: 1, toChapter: 30 }),
+  ]
+  const full = byTo(getStageStatuses({ ...base, volumes: vols }))
+  assert.equal(full['/outline'].started, true)
+  assert.equal(full['/outline'].done, true)
+
+  // 只建空壳卷：起步但未完成
+  const shell = byTo(getStageStatuses({ ...base, volumes: [makeVolume(1, { index: 1 })] }))
+  assert.equal(shell['/outline'].started, true)
+  assert.equal(shell['/outline'].done, false)
 })
 
 test('正文：有正文章算起步；细纲章数和有正文章数相等才算完成', () => {
