@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import { applyInstallMode, takeInstallMode } from './lib/installMode'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { watchSystemTheme } from './lib/theme'
 import { installFlushHooks, registerFlusher } from './lib/flush'
@@ -30,13 +31,18 @@ try {
 // 选了「跟随系统」时，系统换深浅要立刻跟上（没选 system 时监听器自己不做事）
 watchSystemTheme()
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ErrorBoundary>
-      <App />
-    </ErrorBoundary>
-  </StrictMode>,
-)
+// 安装态必须在第一帧之前定下来：自己双击安装包装的 → 落登录页；软件内更新的 → 回原处。
+// 放在 render 之前，是为了不出现「先闪一下工作台再跳登录」。
+void (async () => {
+  applyInstallMode(await takeInstallMode())
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
+    </StrictMode>,
+  )
+})()
 
 /**
  * 离线可用：生产构建才注册 Service Worker，开发环境跳过（避免缓存拖住 HMR）。

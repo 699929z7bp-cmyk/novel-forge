@@ -6,7 +6,7 @@ SetCompressor /SOLID lzma
 !define APP_NAME "墨稿"
 !define APP_EXE "novel-forge.exe"
 !define APP_ID "com.novelforge.app"
-!define APP_VERSION "0.1.25"
+!define APP_VERSION "0.1.26"
 
 Name "${APP_NAME}"
 OutFile "..\dist-installer\${APP_NAME}_${APP_VERSION}_x64-setup.exe"
@@ -14,7 +14,7 @@ InstallDir "$LOCALAPPDATA\Programs\${APP_NAME}"
 InstallDirRegKey HKCU "Software\${APP_NAME}" "InstallDir"
 RequestExecutionLevel user
 
-VIProductVersion "0.1.25.0"
+VIProductVersion "0.1.26.0"
 VIAddVersionKey /LANG=2052 "ProductName" "${APP_NAME}"
 VIAddVersionKey /LANG=2052 "FileDescription" "${APP_NAME} 安装程序"
 VIAddVersionKey /LANG=2052 "FileVersion" "${APP_VERSION}"
@@ -86,6 +86,19 @@ Section "主程序" SecMain
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_NAME}" "NoModify" 1
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_NAME}" "NoRepair" 1
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_NAME}" "EstimatedSize" 9380
+
+  ; 安装态：用户自己双击安装包 = fresh，下次启动落登录页；
+  ; 应用内自更新走 /S = update，登录态和刚才那一页都留着。
+  ; 程序启动时读一次就删（见 src-tauri/src/lib.rs 的 take_install_mode），不会重复生效。
+  CreateDirectory "$LOCALAPPDATA\${APP_ID}"
+  FileOpen $9 "$LOCALAPPDATA\${APP_ID}\install-mode.txt" w
+  IfSilent nfModeUpdate
+    FileWrite $9 "fresh"
+    Goto nfModeDone
+  nfModeUpdate:
+    FileWrite $9 "update"
+  nfModeDone:
+  FileClose $9
 
   ; 静默安装（应用内自更新）完成后自动拉起新版；非静默走 finish page 的 MUI_FINISHPAGE_RUN
   IfSilent silentLaunch

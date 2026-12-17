@@ -39,7 +39,7 @@ export const SETTINGS: SettingDef[] = [
   { key: 'nf:sync-token', fallback: null, scope: 'device', reset: false, note: '登录令牌' },
   { key: 'nf:sync-user', fallback: null, scope: 'device', reset: false, note: '上次登录的用户名（显示用）' },
   { key: 'nf:device-id', fallback: null, scope: 'device', reset: false, note: '本机设备标识，同步去重用' },
-  { key: 'nf:app-version', fallback: null, scope: 'device', reset: false, note: '上次运行的版本；升级时据它清登录' },
+  { key: 'nf:where', fallback: null, scope: 'device', reset: false, note: '上次待的页面；只在应用内自更新之后用来回原处，平常启动不用它' },  { key: 'nf:app-version', fallback: null, scope: 'device', reset: false, note: '历史遗留：旧版据它记上次运行版本，代码已不再读写；装完是登录页还是回原处，改由安装器标记决定' },
   { key: 'nf:active-role', fallback: null, scope: 'device', reset: false, note: '协作时的当前角色' },
   { key: 'nf:lib-owner', fallback: null, scope: 'device', reset: false, note: '本机书库上次属于谁，用来判断换号' },
   { key: 'nf:linked-gids', fallback: '{}', scope: 'device', reset: false, note: '本机项目 ↔ 云端 gid 映射' },

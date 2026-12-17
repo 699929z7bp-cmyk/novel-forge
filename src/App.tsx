@@ -1,5 +1,5 @@
-import { Suspense, lazy, useEffect } from 'react'
-import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { Suspense, lazy, useEffect, useRef } from 'react'
+import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { ToastHost } from './components/ToastHost'
 import { FestivalOverlay } from './components/FestivalOverlay'
@@ -10,6 +10,8 @@ import { purgeExpiredProjects } from './lib/projects'
 import { readSettings } from './lib/sync'
 import { startAutoSync } from './lib/autosync'
 import { ensureDailyBackup } from './lib/localBackup'
+import { getBootMode } from './lib/installMode'
+import { readPlace, rememberPlace } from './lib/lastPlace'
 
 /** 页面都是具名导出，转成 lazy 要的 default */
 const page = <K extends string>(name: K, load: () => Promise<Record<K, React.ComponentType>>) =>
@@ -76,6 +78,41 @@ function Shell() {
   )
 }
 
+/**
+ * 记下「刚才待的地方」：只记登录后的页面。
+ * 首帧跳过——那一刻还可能是「/」被重定向到总览的中间态，写进去会把更新前的地址盖掉。
+ */
+function RememberPlace() {
+  const loc = useLocation()
+  const first = useRef(true)
+  useEffect(() => {
+    if (first.current) {
+      first.current = false
+      return
+    }
+    if (!readSettings()) return
+    rememberPlace(loc.pathname + loc.search)
+  }, [loc.pathname, loc.search])
+  return null
+}
+
+/**
+ * 软件内自更新之后启动：把人送回更新前那一页。
+ * 只有安装器标记成 update 才回；自己双击安装包装的（fresh）此时人在登录页，不能往回跳。
+ */
+function RestorePlace() {
+  const navigate = useNavigate()
+  useEffect(() => {
+    if (getBootMode() !== 'update' || !readSettings()) return
+    const place = readPlace()
+    if (!place) return
+    // window.location.hash 是「已经落地的那一页」，路由里读到的可能还是重定向前的 '/'
+    if (window.location.hash.replace(/^#/, '') === place) return
+    navigate(place, { replace: true })
+  }, [])
+  return null
+}
+
 export default function App() {
   useEffect(() => {
     // 启动时清一次 7 天前的回收站；失败也不影响使用
@@ -89,6 +126,9 @@ export default function App() {
 
   return (
     <HashRouter>
+      {/* 先回原处（更新后），再开始记位置：顺序反了会把要回的那一页覆盖掉 */}
+      <RestorePlace />
+      <RememberPlace />
       <ToastHost />
       <FestivalOverlay />
       <Suspense fallback={<PageFallback />}>
