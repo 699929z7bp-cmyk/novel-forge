@@ -1,6 +1,7 @@
 import type { Hono } from 'hono'
 import { callFn } from './db.ts'
 import { mailConfigured, resetMailText, sendMail } from './mail.ts'
+import { allowGateway } from './ratelimit.ts'
 
 /**
  * CloudBase 网关的替身。
@@ -60,11 +61,51 @@ const pgCode = (e: any): string => {
   return /^[0-9A-Z]{5}$/.test(s) ? s : ''
 }
 
+/** 每个接口的每分钟额度：匿名认证类收紧，同步类放宽（自动同步两端轮流推） */
+const FN_LIMIT: Record<string, number> = {
+  nf_register: 10,
+  nf_signin: 10,
+  nf_reset_ask: 5,
+  nf_reset_confirm: 10,
+  nf_join: 10,
+  nf_invite: 20,
+  nf_set_email: 20,
+  nf_change_password: 10,
+  nf_delete_account: 5,
+  nf_project_create: 30,
+  nf_push: 300,
+  nf_pull: 600,
+  nf_body_put: 300,
+  nf_body_get: 600,
+  nf_projects: 600,
+  nf_audit_list: 120,
+  nf_me: 600,
+  nf_signout: 60,
+}
+const DEFAULT_FN_LIMIT = 120
+
+/** 取真实来源 IP：只认第一跳 x-forwarded-for，后面可被伪造的链不看 */
+function clientIp(c: any): string {
+  const xf = c.req.header('x-forwarded-for')
+  const first = typeof xf === 'string' ? xf.split(',')[0].trim() : ''
+  const fallback = typeof c.env?.remote?.addr === 'string' ? c.env.remote.addr : ''
+  return first || fallback || 'unknown'
+}
+
 export function mountRpc(app: Hono<any>): void {
   app.options('/v1/rdb/rest/rpc/:fn', (c) => c.body(null, 204))
 
   app.post('/v1/rdb/rest/rpc/:fn', async (c) => {
     const fn = c.req.param('fn')
+
+    /* 网关限流：所有 nf_* 一律过，防止匿名接口被在线爆破、同步接口被刷库 */
+    const quota = FN_LIMIT[fn] ?? DEFAULT_FN_LIMIT
+    if (!allowGateway(clientIp(c), fn, quota)) {
+      c.header('Retry-After', '60')
+      return c.body(JSON.stringify({ code: 'RATE_LIMITED', message: '请求太频繁，稍后再试' }), 429, {
+        'content-type': 'application/json',
+      })
+    }
 
     /**
      * 找回密码第一步：要验证码。
@@ -90,9 +131,14 @@ export function mountRpc(app: Hono<any>): void {
           else console.error('[nf_reset_ask] 发信失败：', sent.detail)
         }
         const out: Record<string, unknown> = { ok: true, channel }
-        // 自托管单机：机主自己就是全部用户，没有邮件服务时也得能重开账号。
-        // 只有显式打开这个开关才把码回给前端，默认关。
-        if (process.env.NF_RESET_SHOW_CODE === '1' && code) out.code = code
+        /*
+         * 应急回显：仅当显式开关 + 请求来自回环地址时成立。
+         * 单独一个环境变量不够 —— 公网可达的服务器上一旦误开，任何人输入用户名
+         * 就能重置任意账号。加上来源限制后，远端请求永远拿不到 code。
+         */
+        const ip = clientIp(c)
+        const loopback = /^(127\.|::1$|localhost$|unknown$)/i.test(ip)
+        if (process.env.NF_RESET_SHOW_CODE === '1' && loopback && code) out.code = code
         return c.body(JSON.stringify(out), 200, { 'content-type': 'application/json' })
       } catch (e: any) {
         return c.body(JSON.stringify({ code: 'DATABASE_XX000', message: e?.message ?? '服务端出错' }), 500, {

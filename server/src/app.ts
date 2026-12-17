@@ -22,7 +22,9 @@ const ORIGINS = (process.env.CORS_ORIGINS ?? 'http://localhost:4173,http://127.0
 app.use(
   '*',
   cors({
-    origin: (o) => (!process.env.CORS_ORIGINS || ORIGINS.includes('*') ? (o || '*') : ORIGINS.includes(o) ? o : null),
+    /* 绝不回显任意来源：未显式配置时只放行内置的本机预览白名单；
+       同源部署根本不需要 CORS，反射 origin 只会扩大攻击面。 */
+    origin: (o) => (ORIGINS.includes('*') ? (o || null) : o && ORIGINS.includes(o) ? o : null),
     allowHeaders: ['Authorization', 'Content-Type', 'x-client-info', 'x-nf-token'],
     allowMethods: ['GET', 'POST', 'OPTIONS'],
     maxAge: 600,
@@ -356,11 +358,19 @@ const MIME: Record<string, string> = {
 }
 
 app.get('/*', async (c) => {
-  const rel = decodeURIComponent(new URL(c.req.url).pathname)
+  let rel: string
+  try {
+    rel = decodeURIComponent(new URL(c.req.url).pathname)
+  } catch {
+    return c.notFound()
+  }
   const safe = path.normalize(rel).replace(/^(\.\.[/\\])+/, '')
-  if (!path.join(STATIC_ROOT, safe).startsWith(STATIC_ROOT)) return c.notFound()
+  /* 用 relative 判断是否越出根目录：startsWith 会被 /dist-evil 这类前缀骗过 */
+  const target = path.join(STATIC_ROOT, safe)
+  const relToRoot = path.relative(STATIC_ROOT, target)
+  if (relToRoot.startsWith('..') || path.isAbsolute(relToRoot)) return c.notFound()
   // 没有扩展名的都当页面请求，交给 index.html（路由在 hash 里，刷新不 404）
-  const file = safe === '/' || !path.extname(safe) ? path.join(STATIC_ROOT, 'index.html') : path.join(STATIC_ROOT, safe)
+  const file = safe === '/' || !path.extname(safe) ? path.join(STATIC_ROOT, 'index.html') : target
   try {
     const buf = await readFile(file)
     const ext = path.extname(file)

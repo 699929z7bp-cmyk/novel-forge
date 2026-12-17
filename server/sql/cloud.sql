@@ -130,6 +130,25 @@ begin
   return t;
 end $$;
 
+/* 服务端密封层：库里只存 sha256(pepper || 客户端hash)，泄露库也拿不到可用于登录的凭据。
+   PGlite 与 Postgres 都有 sha256/convert_to，不依赖 pgcrypto。
+   老库里存的是裸 hash：没有 :seal: 前缀就按老方式逐字节比较，登录成功时顺手升级。 */
+create or replace function nf_seal(p_hash text) returns text
+language sql immutable as $$
+  select ':seal:' || encode(sha256(convert_to('nf:v1|' || coalesce(p_hash, ''), 'UTF8')), 'hex')
+$$;
+
+create or replace function nf_hash_matches(p_hash text, p_stored text) returns boolean
+language plpgsql immutable as $$
+begin
+  if p_stored is null then return false; end if;
+  if left(p_stored, 6) = ':seal:' then
+    return p_stored = nf_seal(p_hash);
+  end if;
+  -- 老库里的裸 hash：仅用于迁移期兼容，新注册/改密一律写 seal 格式
+  return p_stored = coalesce(p_hash, '');
+end $$;
+
 create or replace function nf_merge(p_local jsonb, p_remote jsonb, p_lat bigint, p_rat bigint)
 returns jsonb language plpgsql immutable as $$
 declare
@@ -187,18 +206,20 @@ begin
   if exists (select 1 from nf_users where lower(username) = lower(btrim(p_username))) then
     raise unique_violation using message = 'taken';
   end if;
-  insert into nf_users(username, password_hash) values (btrim(p_username), p_hash) returning id into u;
+  insert into nf_users(username, password_hash) values (btrim(p_username), nf_seal(p_hash)) returning id into u;
   return jsonb_build_object('token', nf_new_token(u), 'user', jsonb_build_object('id', u, 'username', btrim(p_username)));
 end $$;
 
 create or replace function nf_signin(p_username text, p_hash text) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare u uuid; un text;
+declare u uuid; un text; ph text;
 begin
-  select id, username into u, un from nf_users
-   where lower(username) = lower(btrim(coalesce(p_username, '')))
-     and password_hash = coalesce(p_hash, '');
-  if u is null then raise exception 'wrong password' using errcode = '28P01'; end if;
+  select id, username, password_hash into u, un, ph from nf_users
+   where lower(username) = lower(btrim(coalesce(p_username, '')));
+  if u is null or not nf_hash_matches(p_hash, ph) then raise exception 'wrong password' using errcode = '28P01'; end if;
+  if left(ph, 6) <> ':seal:' then
+    update nf_users set password_hash = nf_seal(p_hash) where id = u;
+  end if;
   return jsonb_build_object('token', nf_new_token(u), 'user', jsonb_build_object('id', u, 'username', un));
 end $$;
 
@@ -246,7 +267,7 @@ begin
   if not exists (select 1 from nf_members where project_gid = p_gid and user_id = u and role = 'owner') then
     raise exception 'not owner' using errcode = '42501';
   end if;
-  c := upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8));
+  c := upper(substr(replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', ''), 1, 16));
   insert into nf_invites(code, project_gid, role, expires_at) values (c, p_gid, r, now() + interval '7 days');
   return jsonb_build_object('code', c, 'role', r);
 end $$;
@@ -256,10 +277,12 @@ language plpgsql security definer set search_path = public as $$
 declare u uuid; i nf_invites; t text;
 begin
   u := nf_need_uid();
-  select * into i from nf_invites where code = upper(btrim(coalesce(p_code, ''))) and expires_at > now();
+  select * into i from nf_invites
+   where code = upper(btrim(coalesce(p_code, ''))) and expires_at > now() and used_by is null;
   if i.code is null then raise exception '邀请码无效或已过期' using errcode = '22023'; end if;
   insert into nf_members(project_gid, user_id, role) values (i.project_gid, u, i.role)
     on conflict (project_gid, user_id) do nothing;
+  update nf_invites set used_by = u, used_at = now() where code = i.code and used_by is null;
   select title into t from nf_projects where gid = i.project_gid;
   return jsonb_build_object('gid', i.project_gid, 'title', t, 'role', i.role);
 end $$;
@@ -272,8 +295,8 @@ declare
   cur nf_entities; tb bigint; payload jsonb; merged jsonb; remote_at bigint;
 begin
   u := nf_need_uid();
-  if not exists (select 1 from nf_members where project_gid = p_gid and user_id = u) then
-    raise exception 'not a member' using errcode = '42501';
+  if not exists (select 1 from nf_members where project_gid = p_gid and user_id = u and role in ('owner','editor')) then
+    raise exception 'no write permission' using errcode = '42501';
   end if;
   if p_ops is null or jsonb_typeof(p_ops) <> 'array' then
     raise exception 'ops must be array' using errcode = '22023';
@@ -361,10 +384,22 @@ begin
     into rows
     from (select * from nf_entities where project_gid = p_gid and rev > coalesce(p_since, 0)
           order by rev limit lim) e;
+  -- 墓碑与 rev 分页无关，却每页都全量下发；项目用久后会越来越浪费带宽。
+  -- 按时间倒序取最近 N 条：最新的删除一定在，老到超出窗口的极少见（且对应实体早被同步过一次）。
   select coalesce(jsonb_agg(jsonb_build_object('tbl', tbl, 'gid', gid, 'at', at)), '[]'::jsonb)
-    into tombs from nf_tombstones where project_gid = p_gid;
+    into tombs from (
+      select tbl, gid, at from nf_tombstones where project_gid = p_gid
+       order by at desc limit 5000
+    ) t;
   select rev into top from nf_projects where gid = p_gid;
-  select exists (select 1 from nf_entities where project_gid = p_gid and rev > coalesce(p_since, 0) + lim) into more;
+  -- 有没有下一页，看本页最后一条 rev 之后是否还有行；rev 因正文写入而跳号，不能用 since+lim 推
+  select exists (
+    select 1 from nf_entities e
+     where e.project_gid = p_gid and e.rev > coalesce(p_since, 0)
+       and e.rev > coalesce((select max(x.rev) from (
+             select rev from nf_entities where project_gid = p_gid and rev > coalesce(p_since, 0)
+              order by rev limit lim) x), 0)
+  ) into more;
   return jsonb_build_object('rev', coalesce(top, 0), 'rows', coalesce(rows, '[]'::jsonb),
                             'hasMore', more, 'tombs', tombs);
 end $$;
@@ -374,8 +409,8 @@ language plpgsql security definer set search_path = public as $$
 declare u uuid; cur nf_bodies; v_rev bigint;
 begin
   u := nf_need_uid();
-  if not exists (select 1 from nf_members where project_gid = p_gid and user_id = u) then
-    raise exception 'not a member' using errcode = '42501';
+  if not exists (select 1 from nf_members where project_gid = p_gid and user_id = u and role in ('owner','editor')) then
+    raise exception 'no write permission' using errcode = '42501';
   end if;
   select * into cur from nf_bodies where project_gid = p_gid and chapter_gid = p_chapter;
   if cur.chapter_gid is not null and cur.rev <> coalesce(p_base, 0) then
@@ -515,17 +550,18 @@ end $$;
  */
 create or replace function nf_change_password(p_old text, p_new text) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare u uuid; keep text; n int := 0;
+declare u uuid; keep text; n int := 0; ph text;
 begin
   u := nf_need_uid();
   keep := nf_tok();
-  if not exists (select 1 from nf_users where id = u and password_hash = coalesce(p_old, '')) then
+  select password_hash into ph from nf_users where id = u;
+  if ph is null or not nf_hash_matches(p_old, ph) then
     raise exception 'wrong old password' using errcode = '28P01';
   end if;
   if p_new is null or length(p_new) < 20 then
     raise exception 'bad password hash' using errcode = '22023';
   end if;
-  update nf_users set password_hash = p_new, pwd_changed_at = now() where id = u;
+  update nf_users set password_hash = nf_seal(p_new), pwd_changed_at = now() where id = u;
   delete from nf_tokens where user_id = u and token is distinct from keep;
   get diagnostics n = row_count;
   return jsonb_build_object('ok', true, 'revoked', n);
@@ -547,7 +583,8 @@ begin
   if exists (select 1 from nf_users where id = u and reset_at is not null and reset_at > now() - interval '60 seconds') then
     return jsonb_build_object('code', null, 'throttled', true);
   end if;
-  c := lpad((floor(random() * 1000000))::int::text, 6, '0');
+  -- 用 uuid 的随机字节派生 6 位码，代替可被预测的 random()
+  c := lpad((('x' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 8))::bit(32)::int % 1000000)::text, 6, '0');
   update nf_users
      set reset_code = c, reset_exp = now() + interval '15 minutes', reset_at = now(), reset_tries = 0
    where id = u;
@@ -573,7 +610,7 @@ begin
     raise exception 'bad code' using errcode = '22023';
   end if;
   update nf_users
-     set password_hash = p_hash,
+     set password_hash = nf_seal(p_hash),
          reset_code = null, reset_exp = null, reset_tries = 0,
          pwd_changed_at = now(), deleted_at = null
    where id = u;
@@ -589,15 +626,12 @@ end $$;
 drop function if exists nf_delete_account();
 create or replace function nf_delete_account(p_username text, p_hash text) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare u uuid;
+declare u uuid; ph text;
 begin
   u := nf_need_uid();
-  if not exists (
-    select 1 from nf_users
-     where id = u
-       and lower(username) = lower(btrim(coalesce(p_username, '')))
-       and password_hash = coalesce(p_hash, '')
-  ) then
+  select password_hash into ph from nf_users
+   where id = u and lower(username) = lower(btrim(coalesce(p_username, '')));
+  if ph is null or not nf_hash_matches(p_hash, ph) then
     raise exception 'wrong username or password' using errcode = '28P01';
   end if;
   update nf_users set deleted_at = now() where id = u;
@@ -632,12 +666,14 @@ end $$;
  */
 create or replace function nf_signin(p_username text, p_hash text) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare u uuid; un text; del timestamptz; restored boolean := false;
+declare u uuid; un text; del timestamptz; ph text; restored boolean := false;
 begin
-  select id, username, deleted_at into u, un, del from nf_users
-   where lower(username) = lower(btrim(coalesce(p_username, '')))
-     and password_hash = coalesce(p_hash, '');
-  if u is null then raise exception 'wrong password' using errcode = '28P01'; end if;
+  select id, username, deleted_at, password_hash into u, un, del, ph from nf_users
+   where lower(username) = lower(btrim(coalesce(p_username, '')));
+  if u is null or not nf_hash_matches(p_hash, ph) then raise exception 'wrong password' using errcode = '28P01'; end if;
+  if left(ph, 6) <> ':seal:' then
+    update nf_users set password_hash = nf_seal(p_hash) where id = u;
+  end if;
   if del is not null then
     if del < now() - interval '7 days' then
       raise exception 'account deleted' using errcode = '42501';
