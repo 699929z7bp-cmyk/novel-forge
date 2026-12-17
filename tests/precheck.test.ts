@@ -43,3 +43,23 @@ test('干净数据 → 无告警', () => {
   const rows = [written(1), written(2), written(3)]
   assert.deepEqual(precheckExport(rows, []), [])
 })
+
+test('卷号重复 → warn：volume-duplicate-index', () => {
+  const rows = [written(1), written(2), written(3)]
+  const vols: VolumeRow[] = [
+    makeVolume(1, { index: 1, fromChapter: 1, toChapter: 2 }),
+    makeVolume(1, { index: 1, fromChapter: 3, toChapter: 3 }),
+  ]
+  const issues = precheckExport(rows, vols)
+  assert.ok(issues.some((i) => i.code === 'volume-duplicate-index'))
+})
+
+test('反向 / 非法区间 → volume-out-of-range（与大纲体检同口径）', () => {
+  const rows = [written(1), written(2), written(3)]
+  const vols: VolumeRow[] = [
+    makeVolume(1, { index: 1, fromChapter: 5, toChapter: 1 }),
+    makeVolume(1, { index: 2, fromChapter: 0, toChapter: 3 }),
+  ]
+  const issues = precheckExport(rows, vols)
+  assert.equal(issues.filter((i) => i.code === 'volume-out-of-range').length, 2)
+})

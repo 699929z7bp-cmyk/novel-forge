@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Field, Section, Select } from '../ui'
+import { useState, type ChangeEvent } from 'react'
+import { Btn, Field, Input, Section, Select } from '../ui'
 import {
   applyPalette,
   applyTheme,
@@ -12,6 +12,7 @@ import {
   type ThemePref,
 } from '../../lib/theme'
 import { detectFestival, getFestivalMeta, readFestivalEnabled, saveFestivalEnabled } from '../../lib/festival'
+import { readWritingPref, resetWritingPref, saveWritingPref, type WritingPref } from '../../lib/writingPref'
 
 const FONT_SIZES = [
   { value: 14, label: '紧凑 · 14px' },
@@ -48,6 +49,7 @@ export function AppearancePanel() {
   const [lh, setLh] = useState(() => readNum('nf:lh', 1.95))
   const [cw, setCw] = useState(() => readNum('nf:cw', 42))
   const [festOn, setFestOn] = useState(readFestivalEnabled)
+  const [wp, setWp] = useState<WritingPref>(readWritingPref)
   const todayMeta = detectFestival() ? getFestivalMeta(detectFestival()!) : null
   const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)').matches)
   /** 深色下用深色那一套预览，否则白卡片在暗底上很刺眼 */
@@ -75,6 +77,21 @@ export function AppearancePanel() {
     saveFestivalEnabled(next)
     // 通知顶层氛围层同标签内即时重算，不必刷新页面
     window.dispatchEvent(new Event('nf:festival'))
+  }
+
+  // 字数兜底：万字字段入库时 ×10000；空 / 非法不落库，保留旧值
+  const onPrefNum = (field: keyof WritingPref, unit: 'word' | 'wan') => (e: ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value
+    const n = Number(raw)
+    if (raw === '' || !(Number.isFinite(n) && n > 0)) return
+    const words = unit === 'wan' ? Math.round(n * 10000) : Math.round(n)
+    setWp((p) => ({ ...p, [field]: words }))
+    saveWritingPref({ [field]: words })
+  }
+
+  const restorePref = () => {
+    resetWritingPref()
+    setWp(readWritingPref())
   }
 
   return (
@@ -181,6 +198,51 @@ export function AppearancePanel() {
           <p className="text-ink" style={{ fontSize: `${fs}px`, lineHeight: lh, maxWidth: `${cw}em` }}>
             雨停在屋檐上，像有人把整座城的呼吸放轻了一档。她把笔搁下，听见楼下有人推门进来，风把纸页翻过去一页。
           </p>
+        </div>
+      </Section>
+
+      <Section
+        title="字数估算兜底"
+        desc="项目把目标字数 / 单章字数留空时，按这里的默认值估算卷数与卷内规划；单卷字数区间同时用于大纲体检的薄 / 厚判定。只改兜底口径，不动已存项目。"
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="单章字数兜底（字 / 章）">
+            <Input
+              type="number"
+              min={1}
+              value={wp.chapterWords}
+              onChange={onPrefNum('chapterWords', 'word')}
+            />
+          </Field>
+          <Field label="全书目标兜底（万字）">
+            <Input
+              type="number"
+              min={1}
+              value={wp.targetWords / 10000}
+              onChange={onPrefNum('targetWords', 'wan')}
+            />
+          </Field>
+          <Field label="单卷薄底（万字）" hint="低于即判「过薄」">
+            <Input
+              type="number"
+              min={1}
+              value={wp.volMin / 10000}
+              onChange={onPrefNum('volMin', 'wan')}
+            />
+          </Field>
+          <Field label="单卷厚顶（万字）" hint="高于即判「过厚」；须大于薄底">
+            <Input
+              type="number"
+              min={1}
+              value={wp.volMax / 10000}
+              onChange={onPrefNum('volMax', 'wan')}
+            />
+          </Field>
+        </div>
+        <div className="mt-3">
+          <Btn variant="ghost" className="px-2.5 py-1 text-xs" onClick={restorePref}>
+            恢复默认兜底值
+          </Btn>
         </div>
       </Section>
     </div>

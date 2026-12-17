@@ -1,5 +1,11 @@
 import type { ChapterRow, VolumeRow } from '../../db/types'
 import { countWords } from '../../lib/rules'
+import {
+  normalizeVolumes,
+  overlappingPairs,
+  danglingRanges,
+  duplicateIndexes,
+} from '../../lib/volumes'
 
 export type PrecheckLevel = 'warn' | 'error'
 
@@ -9,6 +15,7 @@ export type PrecheckCode =
   | 'gap-index'
   | 'volume-out-of-range'
   | 'volume-overlap'
+  | 'volume-duplicate-index'
   | 'draft-heavy'
 
 export interface PrecheckIssue {
@@ -71,35 +78,40 @@ export function precheckExport(
     })
   }
 
-  // 卷区间：越界、两卷重叠
-  const ranged = volumes.filter((v) => v.fromChapter != null && v.toChapter != null)
-  for (const v of ranged) {
-    const from = v.fromChapter ?? 0
-    const to = v.toChapter ?? 0
-    if (from < 1 || to > max || from > to) {
+  // 卷区间：非法 / 反向、超出已有章、两卷重叠、卷号重复 —— 判定口径与大纲体检共用同一套纯函数
+  const norm = normalizeVolumes(volumes)
+  for (const n of norm) {
+    const v = n.volume
+    const label = v.title || `第 ${v.index} 卷`
+    if (n.reason === 'bad' || n.reason === 'reverse') {
       issues.push({
         level: 'warn',
         code: 'volume-out-of-range',
-        message: `卷「${v.title || `第 ${v.index} 卷`}」区间 ${from}–${to} 超出当前章节范围（1–${max}）。`,
+        message: `卷「${label}」区间 ${v.fromChapter}–${v.toChapter} 不合法（应为从 1 起、起始不晚于结束的整数章号）。`,
       })
     }
   }
-  for (let i = 0; i < ranged.length; i++) {
-    for (let j = i + 1; j < ranged.length; j++) {
-      const a = ranged[i]
-      const b = ranged[j]
-      const aFrom = a.fromChapter ?? 0
-      const aTo = a.toChapter ?? 0
-      const bFrom = b.fromChapter ?? 0
-      const bTo = b.toChapter ?? 0
-      if (aFrom <= bTo && bFrom <= aTo) {
-        issues.push({
-          level: 'warn',
-          code: 'volume-overlap',
-          message: `卷「${a.title || `第 ${a.index} 卷`}」与「${b.title || `第 ${b.index} 卷`}」区间重叠，按卷打包时章节会重复。`,
-        })
-      }
-    }
+  for (const n of danglingRanges(norm, max)) {
+    issues.push({
+      level: 'warn',
+      code: 'volume-out-of-range',
+      message: `卷「${n.volume.title || `第 ${n.volume.index} 卷`}」区间 ${n.range!.from}–${n.range!.to} 超出当前章节范围（1–${max}）。`,
+    })
+  }
+  for (const [a, b] of overlappingPairs(norm)) {
+    issues.push({
+      level: 'warn',
+      code: 'volume-overlap',
+      message: `卷「${a.volume.title || `第 ${a.volume.index} 卷`}」与「${b.volume.title || `第 ${b.volume.index} 卷`}」区间重叠，按卷打包时章节会重复。`,
+    })
+  }
+  for (const group of duplicateIndexes(volumes)) {
+    const idx = group[0].index
+    issues.push({
+      level: 'warn',
+      code: 'volume-duplicate-index',
+      message: `第 ${idx} 卷号被 ${group.length} 卷共用，按卷打包时会混在一起，先把卷号改开。`,
+    })
   }
 
   // 草稿占比：有正文的章里八成以上还没定稿

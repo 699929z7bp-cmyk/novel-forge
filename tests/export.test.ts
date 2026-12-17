@@ -65,14 +65,18 @@ test('epub：mimetype 是第一条且不压缩，整包自检通过', () => {
 })
 
 test('按卷打包：中文文件名带 UTF-8 标志位，卷外的章进未分卷', () => {
-  const volumes = [makeVolume(1, { index: 1, title: '上卷', fromChapter: 1, toChapter: 2 })]
+  const volumes = [makeVolume(1, { index: 1, title: '上卷', goal: '站稳脚跟', conflict: '同门排挤', fromChapter: 1, toChapter: 2 })]
   const file = buildVolumeZip(project, chapters, volumes)
   const entries = listZipEntries(file.bytes)
   const names = entries.map((e) => e.name)
   assert.ok(names.includes('测试书/第01卷-上卷.txt'), names.join(','))
   assert.ok(names.includes('测试书/未分卷.txt'), '第 3 章不在任何卷里')
   assert.ok(entries.every((e) => hasUtf8Flag(e.flags)), '中文名不置 bit11，Windows 解压会乱码')
-  assert.match(dec.decode(entries[0].data), /第 1 章/)
+  const volTxt = dec.decode(entries.find((e) => e.name === '测试书/第01卷-上卷.txt')!.data)
+  assert.match(volTxt, /区间：第 1–2 章/)
+  assert.match(volTxt, /目标：站稳脚跟/)
+  assert.match(volTxt, /冲突：同门排挤/)
+  assert.match(volTxt, /第 1 章/)
 })
 
 test('没有正文时给出人话错误，而不是导出空文件', () => {

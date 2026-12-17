@@ -16,6 +16,7 @@ import type {
 } from '../../db/types'
 import { zipStore } from './zip'
 import type { BuiltFile } from './types'
+import { chapterRange, volumeSortKey, chapterWordsFallback } from '../../lib/volumes'
 
 /**
  * 设定集导出（D1）。
@@ -106,6 +107,12 @@ const kv = (pairs: [string, unknown][]): [string, string][] =>
 
 const num = (n: number | null | undefined): string => (n == null ? '' : n.toLocaleString('zh-CN'))
 
+/** 估算字数：章数 × 章均字数；过万折算成「万字」，和体检口径一致 */
+const estWords = (chapters: number, chapWords: number): string => {
+  const total = Math.max(0, chapters) * Math.max(0, chapWords)
+  return total >= 10000 ? `约 ${Math.round(total / 10000)} 万字` : `约 ${total.toLocaleString('zh-CN')} 字`
+}
+
 function stampOf(at: number): string {
   const d = new Date(at)
   const p = (n: number) => String(n).padStart(2, '0')
@@ -190,6 +197,48 @@ export function buildBibleDoc(input: BibleInput, now = Date.now()): BibleDoc {
         ],
       })
     }
+  }
+
+  /* ---------- 1b. 分卷大纲 ---------- */
+  if (input.volumes.length) {
+    const chapWords = chapterWordsFallback(project.chapterWords)
+    sections.push({
+      id: 'volumes',
+      title: '分卷大纲',
+      intro: '每一卷要解决什么、卡在哪、高潮落在哪、卷末钩子是什么。区间与估算字量是规划口径，正文写到哪以实际为准。',
+      blocks: [
+        {
+          kind: 'items',
+          items: [...input.volumes]
+            .sort((a, b) => volumeSortKey(a) - volumeSortKey(b))
+            .map((v) => {
+              const r = chapterRange(v)
+              const rangeText = r ? `第 ${r.from}–${r.to} 章` : '还没标章范围'
+              const estText = r ? estWords(r.to - r.from + 1, chapWords) : ''
+              const dayFrom = Number(v.storyDayFrom)
+              const dayTo = Number(v.storyDayTo)
+              const dayRange =
+                Number.isFinite(dayFrom) && Number.isFinite(dayTo) && v.storyDayFrom != null && v.storyDayTo != null
+                  ? `故事第 ${Math.min(dayFrom, dayTo)}–${Math.max(dayFrom, dayTo)} 天`
+                  : ''
+              const tagText = (v.tags ?? []).map(clean).filter(Boolean).join('、')
+              return {
+                title: `第 ${v.index} 卷${clean(v.title) ? ' · ' + clean(v.title) : ''}`,
+                meta: [rangeText, estText, clean(v.status), dayRange].filter(Boolean).join(' · '),
+                fields: kv([
+                  ['目标', v.goal],
+                  ['冲突', v.conflict],
+                  ['高潮', v.climax],
+                  ['钩子', v.hook],
+                  ['副线', v.sideLines],
+                  ['标签', tagText],
+                  ['故事跨度', dayRange],
+                ]),
+              }
+            }),
+        },
+      ],
+    })
   }
 
   /* ---------- 2. 世界观 ---------- */

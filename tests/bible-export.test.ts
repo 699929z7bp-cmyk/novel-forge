@@ -8,7 +8,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { buildBibleDoc, buildBibleFile, bibleToDocx, bibleToHtml, bibleToMd, type BibleInput } from '../src/lib/export/bible'
-import type { CharacterRow, FactionRow, Project, TermRow } from '../src/db/types'
+import type { CharacterRow, FactionRow, Project, TermRow, VolumeRow } from '../src/db/types'
 
 const NOW = Date.UTC(2026, 11, 16, 4, 30)
 
@@ -173,4 +173,53 @@ test('设定集：同一份数据导出三次，内容一致（没有随机 / �
   const a = bibleToMd(buildBibleDoc(input, NOW))
   const b = bibleToMd(buildBibleDoc(input, NOW))
   assert.equal(a, b)
+})
+
+const mkVol = (over: Partial<VolumeRow>): VolumeRow => ({
+  projectId: 1,
+  index: 1,
+  order: 1,
+  title: '',
+  goal: '',
+  conflict: '',
+  climax: '',
+  hook: '',
+  fromChapter: null,
+  toChapter: null,
+  createdAt: NOW,
+  updatedAt: NOW,
+  ...over,
+})
+
+test('设定集：分卷大纲逐卷输出区间、四件事与估算字数，空字段不占位', () => {
+  const input = base()
+  input.volumes = [
+    mkVol({ index: 1, title: '起势', goal: '主角立足', conflict: '', climax: '小比夺魁', hook: '秘境入口', fromChapter: 1, toChapter: 30 }),
+    mkVol({ index: 2, title: '回落', goal: '', conflict: '', climax: '', hook: '' }),
+  ]
+  const doc = buildBibleDoc(input, NOW)
+  const sec = doc.sections.find((s) => s.id === 'volumes')
+  assert.ok(sec, '有卷就该出分卷大纲节')
+  const itemsBlock = sec.blocks.find((b) => b.kind === 'items')
+  assert.ok(itemsBlock && itemsBlock.kind === 'items')
+  assert.equal(itemsBlock.items.length, 2)
+  const first = itemsBlock.items[0]
+  assert.match(first.title, /第 1 卷 · 起势/)
+  assert.match(first.meta, /第 1–30 章/)
+  assert.match(first.meta, /字/)
+  assert.equal(first.fields.find(([k]) => k === '目标')?.[1], '主角立足')
+  assert.equal(first.fields.find(([k]) => k === '冲突'), undefined, '空冲突不留下空行')
+  assert.deepEqual(itemsBlock.items[1].fields, [], '四件事全空的卷不留空字段行')
+})
+
+test('设定集：分卷大纲进 Markdown / HTML / DOCX 三种渲染', () => {
+  const input = base()
+  input.volumes = [mkVol({ index: 1, title: '起势', goal: '主角立足', fromChapter: 1, toChapter: 20 })]
+  const md = bibleToMd(buildBibleDoc(input, NOW))
+  assert.match(md, /分卷大纲/)
+  assert.match(md, /主角立足/)
+  const html = bibleToHtml(buildBibleDoc(input, NOW))
+  assert.match(html, /分卷大纲/)
+  const docx = new TextDecoder().decode(bibleToDocx(buildBibleDoc(input, NOW)))
+  assert.match(docx, /分卷大纲/)
 })

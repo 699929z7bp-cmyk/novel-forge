@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Table } from 'dexie'
 import type { ReactNode } from 'react'
-import type { ID, SettingTableName } from '../db/types'
+import type { ID, SettingTableName, CharacterRow } from '../db/types'
 import { toast } from '../lib/toast'
 import { noteError } from '../lib/errorLog'
 import { clearSaveState, markSaveError, markSaved, markSaving, saveLabel, useSaveStatus } from '../lib/saveStatus'
@@ -11,11 +11,12 @@ import { restoreSetting, settingTableLabel, trashSetting } from '../lib/trash'
 import { Badge, Btn, Checkbox, EmptyHint, Input, Select, Textarea } from './ui'
 import { TagInput } from './TagInput'
 import { ConfirmButton } from './ConfirmButton'
+import { CharacterPicker } from './CharacterPicker'
 
 export interface FieldDef {
   key: string
   label: string
-  type: 'text' | 'textarea' | 'tags' | 'select' | 'number' | 'chapter' | 'checkbox'
+  type: 'text' | 'textarea' | 'tags' | 'select' | 'number' | 'chapter' | 'checkbox' | 'character-picker'
   options?: readonly string[]
   placeholder?: string
   /** 占满整行 */
@@ -58,6 +59,15 @@ function EntityCard<T extends RowLike>({
   titleKey,
   readOnly,
   onDelete,
+  onReorder,
+  canUp,
+  canDown,
+  cardId,
+  collapsible,
+  bulk,
+  selected,
+  onToggleSelect,
+  characters,
 }: {
   row: T
   table: Table<T, number>
@@ -66,10 +76,28 @@ function EntityCard<T extends RowLike>({
   titleKey?: string
   readOnly: boolean
   onDelete: () => Promise<void>
+  /** 上移 / 下移；不传则卡片不显示排序按钮 */
+  onReorder?: (dir: -1 | 1) => void
+  canUp: boolean
+  canDown: boolean
+  /** 卡片锚点 id，供命令面板 / 路由 hash 滚动定位 */
+  cardId?: string
+  /** 卡片可折叠正文区；不传则常驻展开 */
+  collapsible?: boolean
+  /** 批量选择：头部显示复选框 */
+  bulk?: boolean
+  selected?: boolean
+  onToggleSelect?: () => void
+  /** character-picker 字段候选项 */
+  characters?: CharacterRow[]
 }) {
   const [draft, setDraft] = useState<T>(row)
+  const [open, setOpen] = useState(true)
   // 字段名是 <span>，控件是兄弟节点：不显式指过去，读屏只会念「编辑框」
   const uid = useId()
+  // chapter 类型字段和卷次一样，都是「从 1 起的整数」：入口与入库前都过一遍 clampVolume
+  const chapterKeys = new Set(fields.filter((f) => f.type === 'chapter').map((f) => f.key))
+  const sanitizeKey = (key: string) => isVolumeKey(key) || chapterKeys.has(key)
   const pending = useRef<Record<string, unknown>>({})
   const timer = useRef<number | undefined>(undefined)
   const dirty = useRef(false)
@@ -85,11 +113,16 @@ function EntityCard<T extends RowLike>({
   }, [row])
 
   const titleValue = titleKey ? String((draft as unknown as Record<string, unknown>)[titleKey] ?? '') : ''
+  // 卷记录有 index：卷名留空时标题回退「第 N 卷」，避免徽章再重复一遍卷号
+  const titleIndex = typeof (draft as Record<string, unknown>).index === 'number' ? (draft as Record<string, unknown>).index : undefined
 
   const commit = async () => {
     window.clearTimeout(timer.current)
     const id = row.id
-    const changes = { ...pending.current }
+    // 入库前再兜一道：旧草稿 / 脚本绕过输入框时，章节号与卷次同样洗干净
+    const raw = { ...pending.current }
+    const changes: Record<string, unknown> = {}
+    for (const k of Object.keys(raw)) changes[k] = sanitizeKey(k) ? clampVolume(raw[k]) : raw[k]
     if (id == null || Object.keys(changes).length === 0) return
     if (readOnly) {
       // 只读身份下不该有点得到的输入框；真被脚本改了也不许落库
@@ -146,8 +179,8 @@ function EntityCard<T extends RowLike>({
 
   const patch = (key: string, val: unknown) => {
     if (readOnly) return
-    // 卷次在入口就洗干净：-1 / 1.5 / 0 这类值连进草稿的机会都不给
-    const next = isVolumeKey(key) ? clampVolume(val) : val
+    // 卷次 / 章节号在入口就洗干净：-1 / 1.5 / 0 这类值连进草稿的机会都不给
+    const next = sanitizeKey(key) ? clampVolume(val) : val
     setDraft((d) => ({ ...d, [key]: next }) as T)
     pending.current = { ...pending.current, [key]: next }
     dirty.current = true
@@ -163,18 +196,63 @@ function EntityCard<T extends RowLike>({
   }
 
   return (
-    <div className="rounded-xl border border-line bg-surface">
-      <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-sm font-semibold text-ink">
-            {titleValue || <span className="font-normal text-ink-soft/85">未命名</span>}
+    <div id={cardId} className="rounded-xl border border-line bg-surface">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line px-4 py-2.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {bulk && (
+            <Checkbox
+              checked={Boolean(selected)}
+              onChange={onToggleSelect}
+              aria-label={`选择${titleValue || '这一条'}`}
+            />
+          )}
+          <span
+            className={`min-w-0 break-words text-sm font-semibold text-ink ${
+              collapsible ? 'cursor-pointer select-none' : undefined
+            }`}
+            onClick={collapsible ? () => setOpen((v) => !v) : undefined}
+          >
+            {titleValue || (titleIndex != null ? `第 ${titleIndex} 卷` : <span className="font-normal text-ink-soft/85">未命名</span>)}
           </span>
           {badge?.(draft)}
         </div>
-        <div className="flex shrink-0 items-center gap-2.5">
+        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+          {collapsible && (
+            <button
+              type="button"
+              aria-label={open ? '折叠卡片' : '展开卡片'}
+              aria-expanded={open}
+              onClick={() => setOpen((v) => !v)}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-md text-small text-ink-soft/85 transition hover:bg-paper-deep hover:text-ink"
+            >
+              {open ? '▾' : '▸'}
+            </button>
+          )}
           {label.text && (
             <span aria-live="polite" className={`text-xs tabular-nums ${toneClass(label.tone)}`}>
               {label.text}
+            </span>
+          )}
+          {onReorder && !readOnly && (
+            <span className="flex items-center gap-1">
+              <button
+                type="button"
+                aria-label="上移"
+                disabled={!canUp}
+                onClick={() => onReorder(-1)}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-md text-small text-ink-soft/85 transition hover:bg-paper-deep hover:text-ink disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                aria-label="下移"
+                disabled={!canDown}
+                onClick={() => onReorder(1)}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-md text-small text-ink-soft/85 transition hover:bg-paper-deep hover:text-ink disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                ↓
+              </button>
             </span>
           )}
           {!readOnly && (
@@ -183,33 +261,36 @@ function EntityCard<T extends RowLike>({
               // 一页十几条，「×」对读屏是同一个词；带上条目名（P1-B3）
               itemName={titleValue || '未命名'}
               title="删除这一条？（可在回收站恢复 7 天）"
-              className="inline-flex h-8 shrink-0 items-center rounded-md px-2.5 text-small text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-danger-bg hover:text-danger-ink"
-              confirmClassName="inline-flex h-8 shrink-0 items-center rounded-md px-2.5 text-small font-medium text-danger-ink hover:bg-danger-bg-strong"
+              className="inline-flex h-11 shrink-0 items-center rounded-md px-3 text-small text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-danger-bg hover:text-danger-ink"
+              confirmClassName="inline-flex h-11 shrink-0 items-center rounded-md px-3 text-small font-medium text-danger-ink hover:bg-danger-bg-strong"
             >
               删除
             </ConfirmButton>
           )}
         </div>
       </div>
-      <div className="grid gap-3 p-4 sm:grid-cols-2">
-        {fields.map((f) => {
-          const labelId = `${uid}-${f.key}`
-          return (
-            <div key={f.key} className={f.wide ? 'sm:col-span-2' : undefined}>
-              <span id={labelId} className="mb-1 block text-small font-medium text-ink-soft">
-                {f.label}
-              </span>
-              {renderField(
-                f,
-                (draft as unknown as Record<string, unknown>)[f.key],
-                (v) => patch(f.key, v),
-                labelId,
-                readOnly,
-              )}
-            </div>
-          )
-        })}
-      </div>
+      {open && (
+        <div className="grid gap-3 p-4 sm:grid-cols-2">
+          {fields.map((f) => {
+            const labelId = `${uid}-${f.key}`
+            return (
+              <div key={f.key} className={f.wide ? 'sm:col-span-2' : undefined}>
+                <span id={labelId} className="mb-1 block text-small font-medium text-ink-soft">
+                  {f.label}
+                </span>
+                {renderField(
+                  f,
+                  (draft as unknown as Record<string, unknown>)[f.key],
+                  (v) => patch(f.key, v),
+                  labelId,
+                  readOnly,
+                  characters,
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
@@ -220,6 +301,7 @@ function renderField(
   onChange: (v: unknown) => void,
   labelId: string,
   readOnly: boolean,
+  characters?: CharacterRow[],
 ): ReactNode {
   const ro = readOnly ? { disabled: true } : {}
   switch (f.type) {
@@ -244,6 +326,23 @@ function renderField(
           disabled={readOnly}
         />
       )
+    case 'character-picker': {
+      const picked = (value as ID[]) ?? []
+      if (readOnly) {
+        const names = (characters ?? [])
+          .filter((c) => c.id != null && picked.includes(c.id))
+          .map((c) => c.name)
+        return <span className="block py-1 text-small text-ink-soft">{names.length ? names.join('、') : '—'}</span>
+      }
+      return (
+        <CharacterPicker
+          characters={characters ?? []}
+          value={picked}
+          onChange={(next) => onChange(next)}
+          label={f.label}
+        />
+      )
+    }
     case 'select':
       return (
         <Select
@@ -315,6 +414,11 @@ export function EntityList<T extends RowLike>({
   filter,
   readOnly = false,
   initialFilter,
+  onReorder,
+  cardId,
+  collapsible,
+  bulk,
+  characters,
 }: {
   table: Table<T, number>
   projectId: ID
@@ -331,8 +435,18 @@ export function EntityList<T extends RowLike>({
   filter?: { key: string; label: string; options: readonly string[] }
   /** 只读身份：输入禁用、无新增删除；写库前还有一道拦截 */
   readOnly?: boolean
+  /** 卡片上移 / 下移回调；不传则不显示排序按钮 */
+  onReorder?: (id: ID, dir: -1 | 1) => void
   /** 从 URL 带进来的筛选：'no-volume' = 只看未标释放卷 */
   initialFilter?: string
+  /** 卡片锚点 id 生成器；不传则卡片不带锚点 */
+  cardId?: (row: T) => string
+  /** 卡片可折叠正文区 */
+  collapsible?: boolean
+  /** 批量选择：复选框 + 底部批量删除条 */
+  bulk?: boolean
+  /** character-picker 字段候选项 */
+  characters?: CharacterRow[]
 }) {
   const rows = useLiveQuery(
     () => table.where('projectId').equals(projectId).toArray(),
@@ -341,7 +455,16 @@ export function EntityList<T extends RowLike>({
   const [query, setQuery] = useState('')
   const [filterVal, setFilterVal] = useState('')
   const [onlyUnmarked, setOnlyUnmarked] = useState(initialFilter === 'no-volume')
+  const [selected, setSelected] = useState<Set<ID>>(new Set())
   const lastTrash = useRef<ID | null>(null)
+
+  const toggleSelect = (id: ID) =>
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
 
   useEffect(() => {
     setOnlyUnmarked(initialFilter === 'no-volume')
@@ -409,6 +532,26 @@ export function EntityList<T extends RowLike>({
   }
 
   const showBar = searchable || filter || hasVolume
+
+  /** 批量删除：逐条进回收站；撤销只兜底最近一条（与单删同一路径） */
+  const bulkRemove = async () => {
+    if (readOnly) return
+    const picked = rows.filter((r) => r.id != null && selected.has(r.id))
+    if (picked.length === 0) return
+    for (const r of picked) {
+      const id = await trashSetting(table.name as SettingTableName, r)
+      if (id != null) lastTrash.current = id
+    }
+    setSelected(new Set())
+    toast(`已把 ${picked.length} 条移入回收站`, 'ok', {
+      label: '撤销',
+      run: () => {
+        const id = lastTrash.current
+        lastTrash.current = null
+        if (id != null) void restoreSetting(id).then((tbl) => tbl && toast('已恢复', 'ok'))
+      },
+    })
+  }
   return (
     <div className="space-y-3">
       {showBar && (
@@ -464,7 +607,7 @@ export function EntityList<T extends RowLike>({
         </EmptyHint>
       ) : (
         <div className="space-y-3">
-          {visible.map((row) => (
+          {visible.map((row, i) => (
             <EntityCard
               key={row.id}
               row={row}
@@ -474,8 +617,36 @@ export function EntityList<T extends RowLike>({
               titleKey={titleKey}
               readOnly={readOnly}
               onDelete={() => remove(row)}
+              onReorder={onReorder ? (dir) => onReorder(row.id!, dir) : undefined}
+              canUp={i > 0}
+              canDown={i < visible.length - 1}
+              cardId={cardId?.(row)}
+              collapsible={collapsible}
+              bulk={bulk && !readOnly}
+              selected={row.id != null && selected.has(row.id)}
+              onToggleSelect={() => row.id != null && toggleSelect(row.id)}
+              characters={characters}
             />
           ))}
+        </div>
+      )}
+      {bulk && !readOnly && selected.size > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-paper-deep/50 px-3 py-2.5">
+          <span className="text-small text-ink-soft">已选 {selected.size} 条</span>
+          <button
+            type="button"
+            onClick={bulkRemove}
+            className="inline-flex h-11 items-center rounded-md px-3 text-small text-danger-ink transition hover:bg-danger-bg-strong"
+          >
+            批量删除
+          </button>
+          <button
+            type="button"
+            onClick={() => setSelected(new Set())}
+            className="inline-flex h-11 items-center rounded-md px-3 text-small text-ink-soft transition hover:bg-paper-deep"
+          >
+            清空选择
+          </button>
         </div>
       )}
       {!readOnly && (

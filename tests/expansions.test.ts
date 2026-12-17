@@ -86,6 +86,11 @@ test('权限：矩阵是唯一真源，只读唯一被拦', () => {
   assert.equal(can('编辑', 'edit'), false)
   assert.equal(can('运营', 'ops'), true)
   assert.equal(can('只读', 'edit'), false)
+  // 大纲卷纲归属 plan：作者 / 编辑可写，运营 / 只读只读
+  assert.equal(can('作者', 'plan'), true)
+  assert.equal(can('编辑', 'plan'), true)
+  assert.equal(can('运营', 'plan'), false)
+  assert.equal(can('只读', 'plan'), false)
   for (const role of Object.keys(ROLE_MATRIX) as Array<keyof typeof ROLE_MATRIX>) {
     assert.equal(isReadOnly(role), role === '只读')
   }

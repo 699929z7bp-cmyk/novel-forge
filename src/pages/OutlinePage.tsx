@@ -1,39 +1,269 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { toast } from '../lib/toast'
+import { noteError } from '../lib/errorLog'
 import { db, now } from '../db/db'
+import type { DirectionProfile, ID, MemberRole, Project, VolumeRow } from '../db/types'
+import { can, loadRole, ROLE_HINT } from '../lib/permission'
 import { chaptersOf, projectById } from '../db/queries'
 import type { FieldDef } from '../components/EntityList'
 import { EntityList } from '../components/EntityList'
 import { RequireProject } from '../components/RequireProject'
-import { Badge, EmptyHint, PageHeader, Section } from '../components/ui'
+import { Badge, Btn, EmptyHint, PageHeader, Section } from '../components/ui'
 import { NextStepBar } from '../components/NextStepBar'
-import { DirectionRuler } from '../components/DirectionRuler'
 import { useApp } from '../store/app'
-import { volumeLint } from '../lib/volumes'
-import { structureAdvice } from '../lib/directionBrief'
+import {
+  VOLUME_WORDS,
+  chapterWordsFallback,
+  plannedVolumeWords,
+  volumeProgress,
+  volumeLint,
+  chapterRange,
+  volumeSortKey,
+  renumberVolumes,
+  sanitizeVolumeRow,
+} from '../lib/volumes'
+import { outlineStatus } from '../lib/outlineStatus'
+import { readWritingPref } from '../lib/writingPref'
+import { structureAdvice, directionBrief, DIRECTION_ROUTE } from '../lib/directionBrief'
+import { aiHealth, AiError } from '../lib/ai'
+import {
+  generateOutlineDraft,
+  generateOutlineReview,
+  matchDrafts,
+  type AiOutlineReview,
+  type AiVolumeDraft,
+} from '../lib/aiOutline'
+import { VOLUME_TEMPLATES, pickTemplate } from '../lib/volumeTemplates'
 
 const volumeFields: FieldDef[] = [
-  { key: 'index', label: '卷号', type: 'number' },
   { key: 'title', label: '卷名', type: 'text' },
-  { key: 'fromChapter', label: '起始章', type: 'number', placeholder: '如 1' },
-  { key: 'toChapter', label: '结束章', type: 'number', placeholder: '如 30' },
+  { key: 'fromChapter', label: '起始章', type: 'chapter', placeholder: '如 1' },
+  { key: 'toChapter', label: '结束章', type: 'chapter', placeholder: '如 30' },
   { key: 'goal', label: '卷目标', type: 'textarea', wide: true },
   { key: 'conflict', label: '卷内主要冲突', type: 'textarea', wide: true },
   { key: 'climax', label: '卷末高潮', type: 'textarea', wide: true },
   { key: 'hook', label: '卷末钩子（引向下一卷）', type: 'textarea', wide: true },
+  /* —— 次要信息：收在卡片折叠区，空着不占视觉行 —— */
+  { key: 'status', label: '卷状态', type: 'select', options: ['规划中', '连载中', '已完卷'] },
+  { key: 'characterIds', label: '本卷人物', type: 'character-picker' },
+  { key: 'sideLines', label: '副线 / 支线', type: 'textarea', wide: true },
+  { key: 'tags', label: '卷标签', type: 'tags' },
+  { key: 'storyDayFrom', label: '故事内第几天（起）', type: 'number', min: 1, placeholder: '可留空' },
+  { key: 'storyDayTo', label: '故事内第几天（止）', type: 'number', min: 1, placeholder: '可留空' },
+  { key: 'note', label: '备注', type: 'textarea', wide: true },
 ]
 
 const wan = (n: number) => (n >= 10000 ? `${Math.round(n / 10000)} 万` : `${n}`)
 
+interface OutlineAiCard {
+  volume: VolumeRow
+  draft: AiVolumeDraft
+  patch: Partial<VolumeRow>
+  filled: number
+  adopted: boolean
+}
+
+/**
+ * 大纲 AI 面板：补空白卷纲 + 评审现有卷纲。
+ * 候选先展示，采纳才写库；合并默认只补空白，手写非空不动（见 aiOutline.mergeVolumeDraft）。
+ * 只读 / 无权限身份不渲染操作入口。
+ */
+function OutlineAiPanel({ project, dir, volumes, canEdit }: {
+  project: Project
+  dir: DirectionProfile | undefined
+  volumes: VolumeRow[]
+  canEdit: boolean
+}) {
+  const ai = useApp((s) => s.ai)
+  const health = aiHealth(ai)
+  const [drafting, setDrafting] = useState(false)
+  const [reviewing, setReviewing] = useState(false)
+  const [err, setErr] = useState('')
+  const [cards, setCards] = useState<OutlineAiCard[]>([])
+  const [reviews, setReviews] = useState<AiOutlineReview[]>([])
+
+  if (!canEdit) return null
+
+  const runDraft = async () => {
+    setDrafting(true)
+    setErr('')
+    setReviews([])
+    try {
+      const drafts = await generateOutlineDraft(ai, project, dir, volumes)
+      setCards(matchDrafts(volumes, drafts).map((c) => ({ ...c, adopted: false })))
+    } catch (e) {
+      setCards([])
+      setErr((e as AiError).message || '请求失败')
+    } finally {
+      setDrafting(false)
+    }
+  }
+
+  const adopt = async (idx: number) => {
+    const card = cards[idx]
+    if (!card || card.adopted) return
+    await db.volumes.update(card.volume.id!, { ...card.patch, updatedAt: now() })
+    setCards((list) => list.map((c, i) => (i === idx ? { ...c, adopted: true } : c)))
+    toast(`已补第 ${card.volume.index} 卷 ${card.filled} 格卷纲；采纳后请自己改一版。`, 'ok')
+  }
+
+  const drop = (idx: number) => setCards((list) => list.filter((_, i) => i !== idx))
+
+  const runReview = async () => {
+    setReviewing(true)
+    setErr('')
+    setCards([])
+    try {
+      setReviews(await generateOutlineReview(ai, project, dir, volumes))
+    } catch (e) {
+      setReviews([])
+      setErr((e as AiError).message || '请求失败')
+    } finally {
+      setReviewing(false)
+    }
+  }
+
+  if (!health.ok) {
+    return (
+      <div className="mb-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs leading-relaxed text-ink-soft/85">
+        <span>AI 补卷纲 / 评审 —— AI 辅助未开启，</span>
+        <Link to="/ai" className="text-brand underline decoration-brand/30">去配置 →</Link>
+      </div>
+    )
+  }
+
+  const reviewFields: Array<[string, keyof Pick<AiVolumeDraft, 'goal' | 'conflict' | 'climax' | 'hook'>]> = [
+    ['目标', 'goal'],
+    ['冲突', 'conflict'],
+    ['高潮', 'climax'],
+    ['钩子', 'hook'],
+  ]
+
+  return (
+    <div className="mb-3 rounded-lg border border-dashed border-line bg-paper/50 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Btn
+          variant="ghost"
+          className="border border-line bg-surface px-2.5 py-1 text-xs"
+          disabled={drafting || volumes.length === 0}
+          onClick={runDraft}
+        >
+          {drafting ? '生成中…' : 'AI 补空白卷纲'}
+        </Btn>
+        <Btn
+          variant="ghost"
+          className="border border-line bg-surface px-2.5 py-1 text-xs"
+          disabled={reviewing || volumes.length === 0}
+          onClick={runReview}
+        >
+          {reviewing ? '评审中…' : 'AI 评审现有卷纲'}
+        </Btn>
+        <span className="text-xs text-ink-soft/85">只出候选，不覆盖你手写的内容；采纳才写进卷纲。</span>
+      </div>
+
+      {err && (
+        <div className="mt-2 rounded-md border border-danger-line bg-danger-bg px-2.5 py-1.5 text-xs leading-relaxed text-danger-ink">
+          {err}
+        </div>
+      )}
+
+      {cards.length > 0 && (
+        <ul className="mt-2 space-y-1.5">
+          {cards.map((c, i) => (
+            <li
+              key={c.volume.id}
+              className={`flex items-start gap-2 rounded-md border bg-surface px-2.5 py-1.5 ${
+                c.adopted ? 'border-brand/30 opacity-50' : 'border-line'
+              }`}
+            >
+              <div className="min-w-0 flex-1 text-xs leading-relaxed">
+                <div className="font-medium">
+                  第 {c.volume.index} 卷{c.draft.title ? ` · ${c.draft.title}` : ''}
+                </div>
+                {reviewFields.map(([label, k]) =>
+                  c.draft[k] ? (
+                    <div key={k} className="mt-0.5 flex gap-1.5">
+                      <span className="shrink-0 text-ink-soft/85">{label}</span>
+                      <span className="min-w-0">{c.draft[k]}</span>
+                    </div>
+                  ) : null,
+                )}
+              </div>
+              {c.adopted ? (
+                <Badge tone="brand">已采纳</Badge>
+              ) : (
+                <span className="flex shrink-0 gap-1">
+                  <Btn variant="primary" className="px-2 py-0.5 text-xs" onClick={() => adopt(i)}>采纳补空白</Btn>
+                  <Btn variant="ghost" className="px-1.5 py-0.5 text-xs" onClick={() => drop(i)}>丢掉</Btn>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {reviews.length > 0 && (
+        <ul className="mt-2 space-y-1.5">
+          {reviews.map((r, i) => (
+            <li
+              key={i}
+              className="rounded-md border border-warn-line bg-warn-bg px-2.5 py-1.5 text-xs leading-relaxed text-warn-ink"
+            >
+              <div className="font-medium">
+                {r.volume}
+                {r.issue ? ` · ${r.issue}` : ''}
+              </div>
+              {r.suggestion && <div className="mt-0.5 opacity-85">{r.suggestion}</div>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 function OutlineInner() {
   const projectId = useApp((s) => s.currentProjectId)!
+  const [role, setRole] = useState<MemberRole>(() => loadRole())
+  /** 身份是 localStorage：别的窗口 / 设置页改了，这里跟着变，不用刷新 */
+  useEffect(() => {
+    const sync = () => setRole(loadRole())
+    window.addEventListener('storage', sync)
+    window.addEventListener('focus', sync)
+    return () => {
+      window.removeEventListener('storage', sync)
+      window.removeEventListener('focus', sync)
+    }
+  }, [])
+  /** 卷纲是规划产物：作者 / 编辑可写，运营 / 只读只看 */
+  const canEdit = can(role, 'plan')
+  const readOnly = !canEdit
+  /** 卷号归一的二次确认：第一下 arm，第二下执行 */
+  const [armRenumber, setArmRenumber] = useState(false)
+  /** 范例卷模板选中项；空字符串表示按题材自动匹配 */
+  const [tplKey, setTplKey] = useState('')
   const t = now()
 
   const project = useLiveQuery(() => projectById(projectId), [projectId])
-  const volumes = useLiveQuery(() => db.volumes.where('projectId').equals(projectId).toArray(), [projectId])
+  const volumesRaw = useLiveQuery(() => db.volumes.where('projectId').equals(projectId).toArray(), [projectId])
+  // 旧库 / 坏记录兜底：读取先把卷记录补成字段类型安全的形态，避免缺字段、类型异常崩页
+  const volumes = (volumesRaw ?? []).map(sanitizeVolumeRow)
   const chapters = useLiveQuery(() => chaptersOf(projectId), [projectId])
   const dir = useLiveQuery(() => db.direction.get(projectId), [projectId])
+  const characters = useLiveQuery(
+    () => db.characters.where('projectId').equals(projectId).toArray(),
+    [projectId],
+  )
+
+  // 命令面板 / 外链带 #vol-<id> 进来：数据就绪后滚到对应卷卡片
+  useEffect(() => {
+    const m = window.location.hash.match(/^#vol-(\d+)$/)
+    if (!m) return
+    const el = document.getElementById(`vol-${m[1]}`)
+    if (el) el.scrollIntoView({ block: 'center' })
+  }, [volumes, chapters])
 
   /* 伏笔已经单独成页了，这里只报一个数、给一个入口 */
   const fs = useLiveQuery(
@@ -44,42 +274,115 @@ function OutlineInner() {
 
   if (!project || !volumes || !chapters) return <div className="h-40 animate-pulse rounded-xl bg-paper-deep" />
 
-  const sorted = [...volumes].sort((a, b) => a.index - b.index)
-  const chapterWords = project.chapterWords > 0 ? project.chapterWords : 2000
-  const issues = volumeLint(sorted, chapters, { targetWords: project.targetWords, chapterWords })
+  const sorted = [...volumes].sort((a, b) => volumeSortKey(a) - volumeSortKey(b))
+  const pref = readWritingPref()
+  const chapterWords = chapterWordsFallback(project.chapterWords, pref.chapterWords)
+  const issues = volumeLint(sorted, chapters, {
+    targetWords: project.targetWords,
+    chapterWords,
+    volMin: pref.volMin,
+    volMax: pref.volMax,
+  })
 
-  const ranged = sorted.filter((v) => v.fromChapter != null && v.toChapter != null)
-  const plannedWords = ranged.reduce((s, v) => s + (Number(v.toChapter) - Number(v.fromChapter) + 1) * chapterWords, 0)
+  const ranged = sorted.filter((v) => chapterRange(v) != null)
+  /** 有卷但一卷都没标合法区间：区间/字量类检查暂不生效，体检走「待检查」中性态 */
+  const noRange = sorted.length > 0 && ranged.length === 0
+  const plannedWords = ranged.reduce((s, v) => s + plannedVolumeWords(v, project.chapterWords, pref.chapterWords), 0)
   const plannedChapters = ranged.reduce((s, v) => s + (Number(v.toChapter) - Number(v.fromChapter) + 1), 0)
+  /** 每卷已写 / 规划字数与完成度；卡片徽章与配比条同源取这一份 */
+  const progressByVol = new Map(sorted.map((v) => [v.id, volumeProgress(v, chapters, project.chapterWords, pref.chapterWords)]))
+  /** 范例卷模板：未手动切换时按题材自动匹配 */
+  const tpl = VOLUME_TEMPLATES.find((t) => t.key === tplKey) ?? pickTemplate(project.genreGroup, project.subGenres)
   const fourOf = (v: (typeof sorted)[number]) =>
     [v.goal, v.conflict, v.climax, v.hook].filter((x) => (x ?? '').trim()).length
-  const fourDone = sorted.length > 0 && sorted.every((v) => fourOf(v) === 4)
+  // 收口条 / 侧栏 / 总览 / 项目库四处同一个完成口径
+  const outline = outlineStatus(sorted, issues)
 
   const writtenIn = (from: number, to: number) =>
     chapters.filter((c) => c.index >= from && c.index <= to && (c.content ?? '').trim()).length
 
-  const suggest = Math.max(2, Math.min(8, Math.round((project.targetWords > 0 ? project.targetWords : 600000) / 200000)))
+  const suggest = Math.max(
+    2,
+    Math.min(
+      8,
+      Math.round((project.targetWords > 0 ? project.targetWords : pref.targetWords) / VOLUME_WORDS.wordsPerVolume),
+    ),
+  )
   /** 结构不同，卷内节奏不同：群像多线要交汇，单元剧要收束，这里按方向页的选择给建议 */
   const advice = structureAdvice(dir)
+  const brief = directionBrief(dir)
 
   const seedVolumes = async () => {
+    if (!canEdit) return
     const t0 = now()
-    await db.volumes.bulkAdd(
-      Array.from({ length: suggest }, (_, i) => ({
-        projectId,
-        index: i + 1,
-        title: '',
-        goal: '',
-        conflict: '',
-        climax: '',
-        hook: '',
-        fromChapter: null,
-        toChapter: null,
-        createdAt: t0,
-        updatedAt: t0,
-      })),
-    )
-    toast(`建了 ${suggest} 卷，按每卷 20 万字估的；章范围等细纲拆完再标`)
+    try {
+      await db.volumes.bulkAdd(
+        Array.from({ length: suggest }, (_, i) => ({
+          projectId,
+          index: i + 1,
+          order: i + 1,
+          title: '',
+          goal: '',
+          conflict: '',
+          climax: '',
+          hook: '',
+          fromChapter: null,
+          toChapter: null,
+          characterIds: [],
+          sideLines: '',
+          status: '规划中',
+          tags: [],
+          note: '',
+          storyDayFrom: null,
+          storyDayTo: null,
+          createdAt: t0,
+          updatedAt: t0,
+        })),
+      )
+      toast(`建了 ${suggest} 卷，按每卷 ${wan(VOLUME_WORDS.wordsPerVolume)} 万字估的；章范围等细纲拆完再标`)
+    } catch (err) {
+      // 写库失败要留痕并明确提示，不能静默；成功反馈只在写进去之后给
+      noteError(err, 'outline-seed')
+      toast('建卷失败，没写进本机；再试一次', 'error')
+    }
+  }
+
+  /** 相邻交换展示序；卷号 index 不动，归一按钮再统一重排 */
+  const moveVolume = async (id: ID, dir: -1 | 1) => {
+    if (readOnly) return
+    const cur = [...volumes].sort((a, b) => volumeSortKey(a) - volumeSortKey(b))
+    const i = cur.findIndex((v) => v.id === id)
+    const j = i + dir
+    if (i < 0 || j < 0 || j >= cur.length) return
+    const a = cur[i]
+    const b = cur[j]
+    const aOrder = volumeSortKey(a)
+    const bOrder = volumeSortKey(b)
+    await db.transaction('rw', db.volumes, async () => {
+      await db.volumes.update(a.id!, { order: bOrder, updatedAt: now() })
+      await db.volumes.update(b.id!, { order: aOrder, updatedAt: now() })
+    })
+  }
+
+  /** 一键归一：按当前展示序把卷号与展示序重置为 1..n，消除空洞 */
+  const renumber = async () => {
+    if (readOnly) return
+    const plan = renumberVolumes(sorted)
+    await db.transaction('rw', db.volumes, async () => {
+      for (const p of plan) {
+        await db.volumes.update(p.id, { index: p.index, order: p.order, updatedAt: now() })
+      }
+    })
+    toast(`卷号已按当前顺序归一为 1–${plan.length}`)
+  }
+
+  const onRenumberClick = async () => {
+    if (!armRenumber) {
+      setArmRenumber(true)
+      return
+    }
+    setArmRenumber(false)
+    await renumber()
   }
 
   return (
@@ -90,86 +393,144 @@ function OutlineInner() {
         desc="长篇按分卷写，每卷四件事：卷目标 / 卷内冲突 / 卷末高潮 / 卷末钩子。伏笔有自己的簿子 —— 只写在脑子里的伏笔，60 万字时自己都会忘。"
         actions={
           <div className="flex items-center gap-1.5">
+            {readOnly && <Badge tone="warn">只读 · {role}</Badge>}
             <Badge>{sorted.length} 卷</Badge>
             {plannedChapters > 0 && <Badge tone="muted">{plannedChapters} 章 · 约 {wan(plannedWords)}字</Badge>}
           </div>
         }
       />
 
-      <DirectionRuler projectId={projectId} note="分卷要按结构来" />
-
-      {advice && (
+      {/* 方向与排卷建议：方向摘要 + 排卷建议合并一条，建议明细折叠（D3） */}
+      {(brief.filled || advice) && (
         <section className="rounded-xl border border-line/70 bg-surface/60 px-3.5 py-3">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span className="text-xs font-medium text-ink">按「{advice.structure}」排卷</span>
-            <span className="text-xs leading-relaxed text-ink-soft/85">{advice.headline}</span>
+            <span className="shrink-0 text-xs font-medium text-ink">方向与排卷建议</span>
+            {brief.filled && (
+              <span className="min-w-0 flex-1 leading-relaxed text-ink/85">{brief.line}</span>
+            )}
+            <Link to={DIRECTION_ROUTE} className="shrink-0 text-xs text-brand/85 hover:underline">
+              改方向
+            </Link>
           </div>
-          <ul className="mt-1.5 space-y-1 text-xs leading-[1.7] text-ink/85">
-            {advice.points.map((p) => (
-              <li key={p} className="flex gap-1.5">
-                <span className="shrink-0 text-ink-soft/85">·</span>
-                <span className="min-w-0">{p}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-1.5 text-xs text-ink-soft/85">
-            现在 {sorted.length} 卷 · 单卷 15–30 万字 · 四件事（目标 / 冲突 / 高潮 / 钩子）缺一件，分卷体检会报
-          </p>
+          {advice && (
+            <details className="mt-1.5">
+              <summary className="cursor-pointer select-none text-xs leading-relaxed text-ink-soft/85">
+                按「{advice.structure}」排卷 · {advice.headline}
+              </summary>
+              <ul className="mt-1.5 space-y-1 text-xs leading-[1.7] text-ink/85">
+                {advice.points.map((p) => (
+                  <li key={p} className="flex gap-1.5">
+                    <span className="shrink-0 text-ink-soft/85">·</span>
+                    <span className="min-w-0">{p}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1.5 text-xs text-ink-soft/85">
+                现在 {sorted.length} 卷 · 单卷 {wan(VOLUME_WORDS.idealMin)}–{wan(VOLUME_WORDS.idealMax)} 万字 · 四件事（目标 / 冲突 / 高潮 / 钩子）缺一件，分卷体检会报
+              </p>
+            </details>
+          )}
         </section>
       )}
 
       <Section
         title="分卷体检"
         desc="机器只查数得出来的事：章范围有没有重叠、空档，卷的字量配比，四件事写全没有。"
-        actions={sorted.length === 0 ? undefined : (<span className="text-xs text-ink-soft">{issues.filter((i) => i.level === 'red').length} 红 · {issues.filter((i) => i.level === 'yellow').length} 黄</span>)}
+        actions={sorted.length === 0 ? undefined : (
+          <span className="text-xs text-ink-soft">
+            {noRange && <span className="mr-2">待检查</span>}
+            {issues.filter((i) => i.level === 'red').length} 红 · {issues.filter((i) => i.level === 'yellow').length} 黄
+          </span>
+        )}
       >
         {sorted.length === 0 ? (
           <EmptyHint>还没有卷。先按目标字数把卷数定下来，再往里填四件事。</EmptyHint>
-        ) : issues.length === 0 ? (
+        ) : issues.length === 0 && !noRange ? (
           <div className="rounded-lg border border-brand/25 bg-brand/[0.05] px-3 py-2 text-xs leading-relaxed text-ink-soft">
             没有发现结构问题：章范围接得上，卷的字量在合理区间，四件事也都写了。
           </div>
         ) : (
           <div className="space-y-2">
-            {issues.map((i) => (
-              <div
-                key={i.key}
-                className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${
-                  i.level === 'red' ? 'border-danger-line bg-danger-bg text-danger-ink-strong' : 'border-warn-line bg-warn-bg text-warn-ink'
-                }`}
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone={i.level === 'red' ? 'danger' : 'warn'}>{i.level === 'red' ? '矛盾' : '注意'}</Badge>
-                  <span className="font-medium">{i.title}</span>
-                </div>
-                <p className="mt-1 opacity-80">{i.detail}</p>
+            {noRange && (
+              <div className="rounded-lg border border-line/70 bg-paper-deep/35 px-3 py-2 text-xs leading-relaxed text-ink-soft">
+                <Badge tone="muted">待检查</Badge>{' '}
+                还没标章范围，区间重叠 / 空档 / 字量配比这几项暂不生效；先填起始章 / 结束章。
               </div>
-            ))}
+            )}
+            {issues.length > 0 ? (
+              issues.map((i) => (
+                <div
+                  key={i.key}
+                  className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${
+                    i.level === 'red' ? 'border-danger-line bg-danger-bg text-danger-ink-strong' : 'border-warn-line bg-warn-bg text-warn-ink'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone={i.level === 'red' ? 'danger' : 'warn'}>{i.level === 'red' ? '矛盾' : '注意'}</Badge>
+                    <span className="font-medium">{i.title}</span>
+                  </div>
+                  <p className="mt-1 opacity-80">{i.detail}</p>
+                </div>
+              ))
+            ) : (
+              <div className="text-xs text-ink-soft">四件事都写了；标完章范围再查区间与字量。</div>
+            )}
           </div>
         )}
       </Section>
 
-      <Section title="分卷大纲" desc="每卷 15–30 万字，卷末必须有大高潮。填了「起始章 / 结束章」之后，导出就能按卷拆文件。">
+      <Section
+        title="分卷大纲"
+        desc={`每卷 ${wan(VOLUME_WORDS.idealMin)}–${wan(VOLUME_WORDS.idealMax)} 万字，卷末必须有大高潮。填了「起始章 / 结束章」之后，导出就能按卷拆文件。`}
+        actions={
+          <>
+            <Link to="/characters" className="text-xs text-brand hover:underline">
+              人物谱 →
+            </Link>
+            {!readOnly && sorted.length > 1 ? (
+              <button
+                type="button"
+                onClick={onRenumberClick}
+                title="按当前上下顺序，把卷号重置为 1、2、3…，消除中间空洞"
+                className={`text-xs underline decoration-line underline-offset-2 hover:text-ink ${
+                  armRenumber ? 'text-danger-ink' : 'text-ink-soft'
+                }`}
+              >
+                {armRenumber ? '再点一次确认归一' : '卷号重排归一'}
+              </button>
+            ) : null}
+          </>
+        }
+      >
         {ranged.length > 0 && (
           <div className="mb-3">
             <div className="mb-1.5 flex items-center justify-between text-xs text-ink-soft">
               <span>章量配比（按章数等比例）</span>
               <span>合计 {plannedChapters} 章 · 约 {wan(plannedWords)} 字</span>
             </div>
-            <div className="flex h-8 overflow-hidden rounded-lg border border-line">
+            <div
+              role="group"
+              aria-label={`各卷章量配比，合计 ${plannedChapters} 章`}
+              className="flex h-8 overflow-hidden rounded-lg border border-line"
+            >
               {ranged.map((v) => {
                 const n = Number(v.toChapter) - Number(v.fromChapter) + 1
                 const wrote = writtenIn(Number(v.fromChapter), Number(v.toChapter))
+                const prog = progressByVol.get(v.id)
+                const label = `第 ${v.index} 卷：${n} 章，已写 ${wrote} 章，完成 ${prog?.pct ?? 0}%`
                 return (
                   <div
                     key={v.id}
+                    role="listitem"
+                    aria-label={label}
                     style={{ flex: `${Math.max(n, 1)} 1 0%` }}
-                    title={`第 ${v.index} 卷 · 第 ${v.fromChapter}–${v.toChapter} 章 · ${n} 章 · 已写 ${wrote} 章`}
+                    title={`第 ${v.index} 卷 · 第 ${v.fromChapter}–${v.toChapter} 章 · ${n} 章 · 已写 ${wrote} 章 · 已写 ${(prog?.written ?? 0).toLocaleString()} 字 / 规划 ${wan(prog?.planned ?? 0)} 字 · ${prog?.pct ?? 0}%`}
                     className="flex min-w-0 flex-col items-center justify-center border-r border-line bg-brand/8 px-1 text-xs leading-tight text-ink-soft last:border-r-0 hover:bg-brand/14"
                   >
                     <span className="truncate font-medium text-ink">第 {v.index} 卷</span>
                     <span className="truncate">
                       {n} 章{wrote > 0 ? ` · 写 ${wrote}` : ''}
+                      {prog && prog.planned > 0 ? ` · ${prog.pct}%` : ''}
                     </span>
                   </div>
                 )
@@ -178,7 +539,9 @@ function OutlineInner() {
           </div>
         )}
 
-        {sorted.length === 0 && (
+        <OutlineAiPanel project={project} dir={dir} volumes={sorted} canEdit={canEdit} />
+
+        {sorted.length === 0 && !readOnly && (
           <button
             onClick={seedVolumes}
             className="mb-3 flex w-full items-center justify-between gap-3 rounded-xl border border-dashed border-line bg-surface px-3.5 py-2.5 text-left transition hover:border-brand/45"
@@ -186,22 +549,65 @@ function OutlineInner() {
             <span className="min-w-0">
               <span className="block text-xs font-medium text-ink">按目标字数先建 {suggest} 卷</span>
               <span className="mt-0.5 block text-xs text-ink-soft">
-                目标 {wan(project.targetWords)}字，按每卷 20 万字估；四件事和章范围都空着，慢慢填
+                目标 {wan(project.targetWords)}字，按每卷 {wan(VOLUME_WORDS.wordsPerVolume)} 万字估；四件事和章范围都空着，慢慢填
+              </span>
+              <span className="mt-0.5 block text-xs text-ink-soft/70">
+                目标字数 / 单章字数留空时，按 {wan(pref.targetWords)} 字、{pref.chapterWords} 字/章兜底估算；可在设置 · 写作偏好里改。
               </span>
             </span>
             <span className="shrink-0 text-xs text-brand">建 {suggest} 卷 →</span>
           </button>
         )}
 
+        {sorted.length === 0 && (
+          <details className="mb-3 rounded-xl border border-line bg-surface px-3.5 py-2.5">
+            <summary className="cursor-pointer text-xs font-medium text-ink">看一卷范例怎么填</summary>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {VOLUME_TEMPLATES.map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => setTplKey(t.key)}
+                  className={`rounded-md border px-2 py-1 text-xs transition ${
+                    t.key === tpl.key
+                      ? 'border-brand/40 bg-brand/8 text-brand'
+                      : 'border-line text-ink-soft hover:border-ink-soft/35'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <div className="mt-2 text-xs leading-relaxed text-ink-soft">
+              <div className="font-medium text-ink">
+                {tpl.example.title} · {tpl.blurb}
+              </div>
+              <div className="mt-1">目标：{tpl.example.goal}</div>
+              <div>冲突：{tpl.example.conflict}</div>
+              <div>高潮：{tpl.example.climax}</div>
+              <div>钩子：{tpl.example.hook}</div>
+              <div className="mt-1 text-ink-soft/70">范例只作参照，不替你写剧情。</div>
+            </div>
+          </details>
+        )}
+
         <EntityList
           table={db.volumes}
           projectId={projectId}
           fields={volumeFields}
+          readOnly={readOnly}
           titleKey="title"
           addLabel="加一卷"
+          onReorder={moveVolume}
+          cardId={(v) => `vol-${v.id}`}
+          searchable
+          collapsible
+          bulk
+          characters={characters ?? []}
           makeDefault={(rows) => ({
             projectId,
             index: rows.length + 1,
+            order: rows.length + 1,
             title: '',
             goal: '',
             conflict: '',
@@ -209,18 +615,34 @@ function OutlineInner() {
             hook: '',
             fromChapter: null,
             toChapter: null,
+            characterIds: [],
+            sideLines: '',
+            status: '规划中',
+            tags: [],
+            note: '',
+            storyDayFrom: null,
+            storyDayTo: null,
             createdAt: t,
             updatedAt: t,
           })}
           badge={(d) => {
-            const filled = fourOf(d as (typeof sorted)[number])
+            const v = d as VolumeRow
+            const filled = fourOf(v as (typeof sorted)[number])
+            const prog = progressByVol.get(d.id)
+            const picked = Array.isArray(v.characterIds) ? v.characterIds : []
             return (
               <>
                 <Badge>
-                  第 {d.index} 卷
-                  {d.fromChapter && d.toChapter ? ` · ${d.fromChapter}–${d.toChapter} 章` : ' · 没标章范围'}
+                  {d.fromChapter && d.toChapter ? `${d.fromChapter}–${d.toChapter} 章` : '没标章范围'}
                 </Badge>
                 <Badge tone={filled === 4 ? 'brand' : 'warn'}>四件 {filled}/4</Badge>
+                {v.status && <Badge tone="muted">{v.status}</Badge>}
+                {picked.length > 0 && <Badge tone="neutral">{picked.length} 人物</Badge>}
+                {prog && prog.planned > 0 && (
+                  <Badge tone={prog.pct >= 100 ? 'brand' : 'muted'}>
+                    {prog.written.toLocaleString()} / {wan(prog.planned)} 字 · {prog.pct}%
+                  </Badge>
+                )}
               </>
             )
           }}
@@ -228,39 +650,45 @@ function OutlineInner() {
         />
       </Section>
 
-      <Section
-        title="伏笔"
-        desc="埋点、计划回收章、回收思路都在伏笔簿里记；计划回收章过了还没收的会标红。"
+      {/* 伏笔跳链压为一行入口：未回收数保留，不再独占一屏 Section（D1） */}
+      <Link
+        to="/foreshadows"
+        className="flex items-center justify-between gap-3 rounded-xl border border-line/60 bg-surface/50 px-3.5 py-2.5 transition-[border-color,background-color] hover:border-brand/45 hover:bg-paper/60"
       >
-        <Link
-          to="/foreshadows"
-          className="flex items-center justify-between gap-3 rounded-xl border border-line/80 bg-surface px-3.5 py-3 transition-[border-color,background-color] hover:border-brand/45 hover:bg-paper/60"
+        <span className="min-w-0 text-xs leading-relaxed text-ink/85">
+          伏笔：{openFs ? `${openFs} 条还等着回收` : fs?.length ? '全收干净了' : '还没埋过伏笔'}
+          {fs?.length ? `（共 ${fs.length} 条）` : ''}
+        </span>
+        <span className="shrink-0 text-xs font-medium text-brand">去伏笔簿 →</span>
+      </Link>
+
+      {readOnly && (
+        <div
+          role="status"
+          className="rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs leading-relaxed text-ink-soft"
         >
-          <span className="min-w-0">
-            <span className="block text-body font-medium text-ink">
-              {openFs ? `${openFs} 条还等着回收` : fs?.length ? '全收干净了' : '还没埋过伏笔'}
-            </span>
-            <span className="mt-0.5 block text-xs leading-relaxed text-ink-soft">
-              {fs?.length
-                ? `共 ${fs.length} 条 · 点开看埋在哪、打算在哪收`
-                : '每 10 万字至少一个转折，每个转折提前埋 3 处'}
-            </span>
-          </span>
-          <span className="shrink-0 text-xs font-medium text-brand">去伏笔簿 →</span>
-        </Link>
-      </Section>
+          当前身份「{role}」只能查看大纲：卷目标 / 冲突 / 高潮 / 钩子不能改，新增、删除、建卷都在写库前再拦一次。
+          {ROLE_HINT[role]} 要改卷纲，在「协作与权限」切回作者。
+        </div>
+      )}
 
       <NextStepBar
         step="④ 大纲"
         items={[
-          { label: '分卷', ok: sorted.length > 0 },
-          { label: '每卷四件事', ok: fourDone },
-          { label: '章范围', ok: ranged.length > 0 },
-          { label: '章范围不打架', ok: !issues.some((i) => i.level === 'red') },
+          { label: '分卷', ok: outline.started },
+          { label: '每卷四件事', ok: outline.fourDone },
+          { label: '章范围', ok: outline.allRanged },
+          { label: '章范围不打架', ok: outline.blocking === 0 },
         ]}
+        hard
+        blocking={outline.blocking}
         to="/chapters"
         nextLabel="⑤ 细纲"
-        note="卷和伏笔定完就能拆章。大纲不求细，求方向不漂 —— 逐章落点在细纲里做。"
+        note={
+          outline.blocking > 0
+            ? `四件事和章范围都填了，但还有 ${outline.blocking} 处红线矛盾 —— 改完再拆章，否则细纲是照着矛盾的卷纲做的。`
+            : '卷和伏笔定完就能拆章。大纲不求细，求方向不漂 —— 逐章落点在细纲里做。'
+        }
       />
     </div>
   )

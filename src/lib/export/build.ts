@@ -1,5 +1,5 @@
 import type { ChapterRow, Project, VolumeRow } from '../../db/types'
-import { groupByVolume } from '../volumes'
+import { chapterRange, groupByVolume } from '../volumes'
 import { buildDocx } from './docx'
 import { buildEpub, verifyEpub } from './epub'
 import type { BuiltFile, ExportChapter, ExportFormat } from './types'
@@ -29,8 +29,9 @@ export function pickChapters(chapters: ChapterRow[]): ExportChapter[] {
     .map((c) => ({ num: c.index, title: c.title || '', text: c.content }))
 }
 
-function buildTxt(title: string, chapters: ExportChapter[]): string {
-  const lines: string[] = [title, '']
+/** 章节正文行（不含书名 / 卷纲头），单文件 TXT 与分卷 TXT 共用一套段落口径 */
+function chapterLines(chapters: ExportChapter[]): string[] {
+  const lines: string[] = []
   for (const c of chapters) {
     lines.push(`第 ${c.num} 章${c.title ? '　' + c.title : ''}`, '')
     lines.push(
@@ -43,7 +44,46 @@ function buildTxt(title: string, chapters: ExportChapter[]): string {
     )
     lines.push('')
   }
+  return lines
+}
+
+function buildTxt(title: string, chapters: ExportChapter[]): string {
+  const lines: string[] = [title, '', ...chapterLines(chapters)]
   // BOM：Windows 记事本与部分老阅读器靠它认 UTF-8
+  return '\uFEFF' + lines.join('\n')
+}
+
+/** 卷纲头：卷名 + 区间 + 四件事与次要字段（空字段不占位）；只挂在分卷 TXT 卷首 */
+function volumeHeader(v: VolumeRow): string[] {
+  const lines: string[] = []
+  const r = chapterRange(v)
+  lines.push(`第 ${v.index} 卷${v.title ? '　' + v.title : ''}`)
+  lines.push(r ? `区间：第 ${r.from}–${r.to} 章` : '区间：还没标章范围')
+  const dayFrom = Number(v.storyDayFrom)
+  const dayTo = Number(v.storyDayTo)
+  const dayRange =
+    Number.isFinite(dayFrom) && Number.isFinite(dayTo) && v.storyDayFrom != null && v.storyDayTo != null
+      ? `故事第 ${Math.min(dayFrom, dayTo)}–${Math.max(dayFrom, dayTo)} 天`
+      : ''
+  const tagText = (v.tags ?? []).map((t) => String(t ?? '').trim()).filter(Boolean).join('、')
+  const fields: [string, unknown][] = [
+    ['目标', v.goal],
+    ['冲突', v.conflict],
+    ['高潮', v.climax],
+    ['钩子', v.hook],
+    ['副线', v.sideLines],
+    ['标签', tagText],
+    ['故事跨度', dayRange],
+  ]
+  for (const [k, val] of fields) {
+    const t = String(val ?? '').replace(/\r\n/g, '\n').split('\n').map((l) => l.trim()).filter(Boolean).join('\n')
+    if (t) lines.push(`${k}：${t}`)
+  }
+  return lines
+}
+
+function buildVolumeTxt(volume: VolumeRow, chapters: ExportChapter[]): string {
+  const lines: string[] = [...volumeHeader(volume), '', '——————————————', '', ...chapterLines(chapters)]
   return '\uFEFF' + lines.join('\n')
 }
 
@@ -158,7 +198,10 @@ export function buildVolumeZip(project: Project, chapters: ChapterRow[], volumes
     const name = v
       ? `第${String(v.index).padStart(2, '0')}卷${v.title ? '-' + safe(v.title) : ''}.txt`
       : '未分卷.txt'
-    files.push({ name: `${folder}/${name}`, data: enc.encode(buildTxt(project.title || '未命名作品', picked)) })
+    files.push({
+      name: `${folder}/${name}`,
+      data: enc.encode(v ? buildVolumeTxt(v, picked) : buildTxt(project.title || '未命名作品', picked)),
+    })
   }
   if (!files.length) throw new Error('还没有正文可导出：先去 ⑦ 正文写一章')
   return { name: `${folder}-分卷-${stamp()}.zip`, bytes: zipStore(files), mime: 'application/zip' }

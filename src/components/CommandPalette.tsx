@@ -4,12 +4,13 @@ import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { projectsByRecent } from '../db/queries'
-import type { ChapterRow } from '../db/types'
+import type { ChapterRow, VolumeRow } from '../db/types'
 import { countWords } from '../lib/rules'
+import { volumeSortKey } from '../lib/volumes'
 import { GROUP_EXTRAS, SHORTCUTS, STAGES } from '../lib/stages'
 import { useApp } from '../store/app'
 
-type Kind = 'page' | 'chapter' | 'text' | 'setting' | 'project'
+type Kind = 'page' | 'chapter' | 'volume' | 'text' | 'setting' | 'project'
 
 type Item = {
   key: string
@@ -22,6 +23,7 @@ type Item = {
 const GROUP: Record<Kind, string> = {
   page: '页面',
   chapter: '章节',
+  volume: '卷',
   text: '正文命中',
   setting: '设定',
   project: '项目',
@@ -73,6 +75,14 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       currentProjectId
         ? db.chapters.where('projectId').equals(currentProjectId).toArray()
         : Promise.resolve([] as ChapterRow[]),
+    [currentProjectId],
+  )
+
+  const volumes = useLiveQuery(
+    () =>
+      currentProjectId
+        ? db.volumes.where('projectId').equals(currentProjectId).toArray()
+        : Promise.resolve([] as VolumeRow[]),
     [currentProjectId],
   )
 
@@ -169,6 +179,18 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       })
     }
 
+    // 卷：按卷号 / 卷名 / 卷目标搜，回车跳到大纲页对应卷卡片
+    for (const v of [...(volumes ?? [])].sort((a, b) => volumeSortKey(a) - volumeSortKey(b))) {
+      if (!hit(`第${v.index}卷`, `第 ${v.index} 卷`, v.title, v.goal, v.conflict)) continue
+      out.push({
+        key: `v:${v.id}`,
+        kind: 'volume',
+        label: `第 ${v.index} 卷${v.title ? ` · ${v.title}` : ''}`,
+        hint: v.goal || v.conflict || '卷纲待补',
+        pick: () => go(`/outline#vol-${v.id}`),
+      })
+    }
+
     // 正文命中：只在当前这本书里找，且跳过标题已经命中的章，同一章不占两行
     if (kw.length >= TEXT_MIN) {
       let n = 0
@@ -233,7 +255,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     }
 
     return out
-  }, [dq, chapters, settingRows, projects, currentProjectId, setCurrentProject]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [dq, chapters, volumes, settingRows, projects, currentProjectId, setCurrentProject]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 列表变短（或换关键词）时别停在越界的下标上
   useEffect(() => {

@@ -50,6 +50,10 @@ export const SETTINGS: SettingDef[] = [
   { key: 'nf:notif-read', fallback: '[]', scope: 'device', reset: false, note: '顶栏提醒已读的 key 列表；本机状态，不参与同步与重置' },
   { key: 'nf:setting-density', fallback: 'comfy', scope: 'device', reset: false, note: '设定列表密度：comfy / compact / tight；纯视图偏好，重置外观不清' },
   { key: 'nf:setting-health-open', fallback: '1', scope: 'device', reset: false, note: '设定页体检区展开状态；第一次默认展开' },
+  { key: 'nf:pref-chapter-words', fallback: '2000', scope: 'device', reset: true, note: '写作偏好：单章字数留空时的兜底字/章' },
+  { key: 'nf:pref-target-words', fallback: '600000', scope: 'device', reset: true, note: '写作偏好：全书目标字数留空时的兜底估算' },
+  { key: 'nf:pref-vol-min', fallback: '80000', scope: 'device', reset: true, note: '写作偏好：单卷体检薄底（字）' },
+  { key: 'nf:pref-vol-max', fallback: '400000', scope: 'device', reset: true, note: '写作偏好：单卷体检厚顶（字）' },
   { key: 'nf:word-tally', fallback: null, scope: 'memory', reset: false, note: '跨标签页字数账本的广播名（不是存储）' },
 ]
 

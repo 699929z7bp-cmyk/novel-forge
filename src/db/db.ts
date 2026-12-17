@@ -834,6 +834,130 @@ export class NovelDB extends Dexie {
         /* 纯新增表，没有要搬的数据 */
       })
 
+    /* v24：卷加展示序 order，与对外卷号 index 解耦。
+       老库行没有 order，upgrade 按 index 回填；读侧统一回退 index，不写 upgrade 也不会坏。
+       整份重写——前面的一张都不能少。 */
+    this.version(24)
+      .stores({
+        projects: '++id, &gid, title, updatedAt, universeId',
+        worldDims: '++id, &gid, projectId, order',
+        goldenFingers: '++id, &gid, projectId',
+        characters: '++id, &gid, projectId, role',
+        factions: '++id, &gid, projectId, type',
+        powerSystems: 'projectId, &gid',
+        terms: '++id, &gid, projectId, name',
+        volumes: '++id, &gid, projectId, index',
+        chapters: '++id, &gid, projectId, index',
+        foreshadows: '++id, &gid, projectId, planChapter',
+        constraints: '++id, &gid, projectId',
+        numericFacts: '++id, &gid, projectId',
+        dismissed: '++id, &gid, &[projectId+key]',
+        benchmarks: '++id, &gid, projectId, firstOrder',
+        signals: '++id, &gid, projectId, sampleDate',
+        readers: 'projectId, &gid',
+        retention: '++id, &gid, projectId, chapterNo',
+        opsDaily: '++id, &gid, &[projectId+date]',
+        direction: 'projectId, &gid',
+        trash: '++id, &gid, projectId, deletedAt',
+        settingTrash: '++id, &gid, projectId, deletedAt',
+        relations: '++id, &gid, projectId, fromId, toId',
+        timeline: '++id, &gid, projectId, order',
+        snapshots: '++id, &gid, projectId, chapterId, at',
+        materials: '++id, &gid, projectId, order',
+        localBackups: '++id, createdAt, day',
+        publishPlans: '++id, &gid, projectId, chapterNo, date',
+        annotations: '++id, &gid, projectId, chapterNo',
+        outbox: '++id, projectId, &[tbl+gid], at',
+        syncMeta: 'projectId',
+        universes: '++id, name',
+        members: '++id, projectId, role',
+        contracts: '++id, projectId',
+        chapterMeta: '++id, &[projectId+chapterId], projectId, index',
+        settingRefs: '++id, projectId, [projectId+sourceTable], [projectId+sourceTable+sourceId], chapterId',
+        settingHistory: '++id, projectId, [projectId+table+rowId], at',
+        shares: 'token, projectId, createdAt',
+        shareNotes: '++id, token, [token+sectionId], at',
+      })
+      .upgrade(async (tx) => {
+        let vols
+        try {
+          vols = tx.table('volumes')
+        } catch {
+          return
+        }
+        await vols
+          .toCollection()
+          .modify((row: Record<string, unknown>) => {
+            if (typeof row.order !== 'number') {
+              row.order = typeof row.index === 'number' ? row.index : 1
+            }
+          })
+      })
+
+    /* v25：卷扩展字段（出场人物 / 副线 / 状态 / 标签 / 备注 / 故事时间跨度）。
+       新字段都不建索引；老库行在 upgrade 里补默认，读侧再用 ?? 兜底。
+       stores 与 v24 逐表一致，一张都不能少。 */
+    this.version(25)
+      .stores({
+        projects: '++id, &gid, title, updatedAt, universeId',
+        worldDims: '++id, &gid, projectId, order',
+        goldenFingers: '++id, &gid, projectId',
+        characters: '++id, &gid, projectId, role',
+        factions: '++id, &gid, projectId, type',
+        powerSystems: 'projectId, &gid',
+        terms: '++id, &gid, projectId, name',
+        volumes: '++id, &gid, projectId, index',
+        chapters: '++id, &gid, projectId, index',
+        foreshadows: '++id, &gid, projectId, planChapter',
+        constraints: '++id, &gid, projectId',
+        numericFacts: '++id, &gid, projectId',
+        dismissed: '++id, &gid, &[projectId+key]',
+        benchmarks: '++id, &gid, projectId, firstOrder',
+        signals: '++id, &gid, projectId, sampleDate',
+        readers: 'projectId, &gid',
+        retention: '++id, &gid, projectId, chapterNo',
+        opsDaily: '++id, &gid, &[projectId+date]',
+        direction: 'projectId, &gid',
+        trash: '++id, &gid, projectId, deletedAt',
+        settingTrash: '++id, &gid, projectId, deletedAt',
+        relations: '++id, &gid, projectId, fromId, toId',
+        timeline: '++id, &gid, projectId, order',
+        snapshots: '++id, &gid, projectId, chapterId, at',
+        materials: '++id, &gid, projectId, order',
+        localBackups: '++id, createdAt, day',
+        publishPlans: '++id, &gid, projectId, chapterNo, date',
+        annotations: '++id, &gid, projectId, chapterNo',
+        outbox: '++id, projectId, &[tbl+gid], at',
+        syncMeta: 'projectId',
+        universes: '++id, name',
+        members: '++id, projectId, role',
+        contracts: '++id, projectId',
+        chapterMeta: '++id, &[projectId+chapterId], projectId, index',
+        settingRefs: '++id, projectId, [projectId+sourceTable], [projectId+sourceTable+sourceId], chapterId',
+        settingHistory: '++id, projectId, [projectId+table+rowId], at',
+        shares: 'token, projectId, createdAt',
+        shareNotes: '++id, token, [token+sectionId], at',
+      })
+      .upgrade(async (tx) => {
+        let vols
+        try {
+          vols = tx.table('volumes')
+        } catch {
+          return
+        }
+        await vols
+          .toCollection()
+          .modify((row: Record<string, unknown>) => {
+            if (!Array.isArray(row.characterIds)) row.characterIds = []
+            if (typeof row.sideLines !== 'string') row.sideLines = ''
+            if (typeof row.status !== 'string' || !row.status) row.status = '规划中'
+            if (!Array.isArray(row.tags)) row.tags = []
+            if (typeof row.note !== 'string') row.note = ''
+            if (row.storyDayFrom == null) row.storyDayFrom = null
+            if (row.storyDayTo == null) row.storyDayTo = null
+          })
+      })
+
     /* 新建行自动打 gid：24 张表的写入口太多，逐个改调用点既啰嗦又容易漏，
        统一在 Dexie 的 creating 钩子上兜住。已有 gid 的不动。 */
     for (const name of GID_TABLES) {

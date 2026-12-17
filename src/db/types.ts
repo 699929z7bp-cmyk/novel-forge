@@ -208,7 +208,10 @@ export interface SettingHistoryRow extends BaseRow {
 }
 
 export interface VolumeRow extends BaseRow {
+  /** 对外卷号（1..n）；排序归一后连续无空洞 */
   index: number
+  /** 展示序：与卷号解耦，调序只动它；旧数据缺省时回退 index */
+  order?: number
   title: string
   goal: string
   conflict: string
@@ -221,6 +224,19 @@ export interface VolumeRow extends BaseRow {
    */
   fromChapter?: number | null
   toChapter?: number | null
+  /** 本卷出场人物（人物谱 id 列表）；导入时随人物 id 一并重映射 */
+  characterIds?: ID[]
+  /** 副线 / 支线走向 */
+  sideLines?: string
+  /** 卷状态：规划中 / 连载中 / 已完卷（存中文展示值） */
+  status?: string
+  /** 卷标签 */
+  tags?: string[]
+  /** 备注（次要信息，不进导出正文） */
+  note?: string
+  /** 故事内时间跨度（天），与章节 storyDay 对齐 */
+  storyDayFrom?: number | null
+  storyDayTo?: number | null
 }
 
 export interface ChapterRow extends BaseRow {

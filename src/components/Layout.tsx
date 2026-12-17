@@ -549,7 +549,7 @@ export function Layout() {
     const [project, chars, vols, dir, ops, fs, dims, tls, fingers, powers, terms, cons, nums, retention, chapters, mats, openFs, openAn, factions] = await Promise.all([
       db.projects.get(currentProjectId),
       db.characters.where('projectId').equals(currentProjectId).toArray(),
-      db.volumes.where('projectId').equals(currentProjectId).count(),
+      db.volumes.where('projectId').equals(currentProjectId).toArray(),
       db.direction.get(currentProjectId),
       db.opsDaily.where('projectId').equals(currentProjectId).count(),
       db.foreshadows.where('projectId').equals(currentProjectId).count(),
@@ -586,7 +586,7 @@ export function Layout() {
       project,
       chapters,
       characterCount: chars.length,
-      volumeCount: vols,
+      volumes: vols,
       dirDone: dirP.completion.done,
       dirTotal: dirP.completion.total,
       dirBlocking: dirP.blocking.length,
