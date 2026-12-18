@@ -15,6 +15,8 @@ import { settingStatus } from '../lib/settingStatus'
 import { cloudStatus, type CloudStatus, type CloudTone } from '../lib/syncStatus'
 import { getDirectionStatus } from '../lib/direction'
 import { styleOfContent } from '../lib/textSignals'
+import { computeAlarms, DEFAULT_ALARMS } from '../lib/rules'
+import { volumeLint } from '../lib/volumes'
 
 import { exportBackup } from '../lib/backup'
 import { todayStatus, todayStr } from '../lib/ops'
@@ -534,6 +536,13 @@ export function Layout() {
     ])
     // 侧栏与方向页同一个函数：填满且有红线，这一步不算完成
     const dirP = getDirectionStatus(dir, project, chapters, [], styleOfContent(chapters))
+    // 大纲 / 细纲的红线也传进去：侧栏不能说“完成”而页面收口条说“还有矛盾”
+    const alarmCfg = { ...DEFAULT_ALARMS, ...useApp.getState().alarms, ...(project?.alarms ?? {}) }
+    const chapterRed = computeAlarms(chapters, chars, alarmCfg).filter((a) => a.level === 'red').length
+    const volumeRed = volumeLint(vols, chapters, {
+      targetWords: project?.targetWords ?? 0,
+      chapterWords: project?.chapterWords ?? 0,
+    }).filter((i) => i.level === 'red').length
     // 设定完成度与设定页 / 总览同一个纯函数：侧栏不再自己数「有行的栏位」
     const settingFilled = settingStatus({
       world: dims,
@@ -553,6 +562,8 @@ export function Layout() {
       dirDone: dirP.completion.done,
       dirTotal: dirP.completion.total,
       dirBlocking: dirP.blocking.length,
+      chapterBlocking: chapterRed,
+      volumeBlocking: volumeRed,
       opsDays: ops,
       retentionCount: retention,
       foreshadowCount: fs,

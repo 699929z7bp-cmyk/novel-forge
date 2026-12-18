@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
-/** 榜单动向：up 升 / down 降 / flat 持平 / new 新晋；'' 表示无历史不标 */
-export type MoveKind = 'up' | 'down' | 'flat' | 'new' | ''
+/** 榜单动向：up 升 / down 降 / flat 持平 / new 新晋 / out 跌出榜单；'' 表示无历史不标 */
+export type MoveKind = 'up' | 'down' | 'flat' | 'new' | 'out' | ''
 
 /** 两次拉取的名次差：prev 为上次名次，next 为本次名次；无历史返回 null 不标 */
 export function diffRank(prev: number | undefined, next: number | undefined): { kind: MoveKind; delta: number } | null {
@@ -74,6 +74,13 @@ export function MovementBadge({ kind, delta }: { kind?: MoveKind; delta?: number
     return (
       <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[3px] bg-danger-solid text-[9px] font-bold tracking-wider text-white">
         NEW
+      </span>
+    )
+  }
+  if (kind === 'out') {
+    return (
+      <span className="inline-flex shrink-0 items-center rounded-[3px] border border-line bg-paper px-1 text-[10px] text-ink-soft/70" aria-label="已跌出榜单">
+        已下榜
       </span>
     )
   }

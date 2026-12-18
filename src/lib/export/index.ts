@@ -1,5 +1,5 @@
 import { db } from '../../db/db'
-import type { ChapterRow, CharacterRow, Project, VolumeRow } from '../../db/types'
+import type { ChapterRow, CharacterRow, ForeshadowRow, Project, VolumeRow } from '../../db/types'
 import { buildExport, buildVolumeZip, pickChapters } from './build'
 import { buildBibleDoc, buildBibleFile, loadBibleInput, type BibleDoc, type BibleFormat } from './bible'
 import { buildObsidianZip, buildProjectJson } from './interop'
@@ -9,6 +9,7 @@ import type { BuiltFile, ExportFormat } from './types'
 export { buildExport, buildVolumeZip, pickChapters } from './build'
 export { buildObsidianZip, buildProjectJson } from './interop'
 export { buildChapterPlanCsv, buildChapterPlanMd } from './chapterPlan'
+export { buildForeshadowCsv, exportForeshadowsCsv } from './foreshadow'
 export {
   buildBibleDoc,
   buildBibleFile,
@@ -57,8 +58,13 @@ export function exportObsidianZip(project: Project, chapters: ChapterRow[]): Bui
 }
 
 /** 单本 JSON：不含本地 id，给外部工具读 */
-export function exportProjectJson(project: Project, chapters: ChapterRow[], volumes: VolumeRow[]): BuiltFile {
-  const file = buildProjectJson(project, chapters, volumes)
+export function exportProjectJson(
+  project: Project,
+  chapters: ChapterRow[],
+  volumes: VolumeRow[],
+  foreshadows: ForeshadowRow[] = [],
+): BuiltFile {
+  const file = buildProjectJson(project, chapters, volumes, foreshadows)
   downloadFile(file)
   return file
 }

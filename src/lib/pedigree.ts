@@ -26,11 +26,26 @@ const ROLE_NEED: Record<string, { min: number; max: number; label: string }> = {
   对照组: { min: 1, max: 2, label: '1–2 个' },
 }
 
-export function roleCoverage(characters: CharacterRow[]): RoleNeed[] {
+/** 超出上限也算不达标：两个「主角」和缺主角一样是硬伤，收口条与体检条必须同口径 */
+export function roleOk(count: number, min: number, max: number): boolean {
+  return count >= min && count <= max
+}
+
+/**
+ * 功能位配额。
+ * @param volumeCount 卷数：有卷时「主要对手」按每卷 1 个算上下限；没卷就退回中性口径「至少 1 个」。
+ */
+export function roleCoverage(characters: CharacterRow[], volumeCount = 0): RoleNeed[] {
   return CHARACTER_ROLES.map((role) => {
-    const need = ROLE_NEED[role] ?? { min: 1, max: 9, label: '1 个' }
+    const base = ROLE_NEED[role] ?? { min: 1, max: 9, label: '1 个' }
+    const need =
+      role === '主要对手' && volumeCount > 0
+        ? { min: Math.min(volumeCount, 1), max: volumeCount, label: `每卷 1 个 · ${volumeCount} 卷` }
+        : role === '主要对手'
+          ? { min: 1, max: base.max, label: '至少 1 个' }
+          : base
     const count = characters.filter((c) => (c.role ?? '').trim() === role).length
-    return { role, count, min: need.min, max: need.max, label: need.label, ok: count >= need.min }
+    return { role, count, min: need.min, max: need.max, label: need.label, ok: roleOk(count, need.min, need.max) }
   })
 }
 
@@ -83,13 +98,17 @@ export interface PedigreeStats {
   roles: RoleNeed[]
   rolesOk: number
   issues: RelationIssue[]
-  /** 关系最多的人：主角之外的第二枢纽，通常是对手或情感线 */
+  /** 关系最多的人（含主角）：谁是这张网的枢纽 */
   hub: { name: string; count: number } | null
   /** 没记建立章的关系条数 */
   noChapter: number
 }
 
-export function pedigreeStats(characters: CharacterRow[], relations: RelationRow[]): PedigreeStats {
+export function pedigreeStats(
+  characters: CharacterRow[],
+  relations: RelationRow[],
+  volumeCount = 0,
+): PedigreeStats {
   const ids = new Set(characters.map((c) => c.id).filter((id): id is number => id != null))
   const deg = new Map<number, number>()
   let noChapter = 0
@@ -103,7 +122,7 @@ export function pedigreeStats(characters: CharacterRow[], relations: RelationRow
 
   const isolated = characters.filter((c) => c.id == null || !deg.has(c.id))
   const missing = characters.filter((c) => charThree(c).filled < 3)
-  const roles = roleCoverage(characters)
+  const roles = roleCoverage(characters, volumeCount)
 
   let hub: { name: string; count: number } | null = null
   deg.forEach((count, id) => {
@@ -134,7 +153,12 @@ export function pedigreeVerdict(s: PedigreeStats): string {
   }
   const miss = s.roles.filter((r) => !r.ok)
   if (miss.length) {
-    return `功能位还缺 ${miss.map((r) => `${r.role}（要 ${r.label}）`).join('、')}。缺的那一档，写到中期只能拿别的人硬顶。`
+    const over = miss.filter((r) => r.count > r.max)
+    const short = miss.filter((r) => r.count < r.min)
+    const parts: string[] = []
+    if (short.length) parts.push(`缺 ${short.map((r) => `${r.role}（要 ${r.label}）`).join('、')}`)
+    if (over.length) parts.push(`超配 ${over.map((r) => `${r.role}（要 ${r.label}，现有 ${r.count} 个）`).join('、')}`)
+    return `功能位没对齐：${parts.join('；')}。缺的那一档写到中期只能拿别人硬顶，超配的那一档读者记不住谁是谁。`
   }
   if (s.threeMissing.length) {
     const names = s.threeMissing.slice(0, 3).map((c) => c.name || '未命名').join('、')

@@ -10,11 +10,14 @@ import { PageSkeleton, Badge, Btn, EmptyHint, Textarea } from '../components/ui'
 import { ExportMenu } from '../components/ExportMenu'
 import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
-import { loadRole } from '../lib/permission'
+import { can, loadRole, ROLE_HINT } from '../lib/permission'
+import type { MemberRole } from '../db/types'
+import { safeGet, safeNum, safeSet } from '../lib/storage'
+import { scrollTextareaTo } from '../lib/scroll'
 import { authorLabel, canReview, isOpen } from '../lib/review'
 import { aiHealth, aiRevise, REVISE_LABEL, type ReviseMode } from '../lib/ai'
 import { countWords } from '../lib/rules'
-import { isDone, STATUS_OPTIONS, statusAfterWrite } from '../lib/chapterStatusValue'
+import { isDone, normalizeStatus, STATUS_OPTIONS, statusAfterWrite } from '../lib/chapterStatusValue'
 import { directionBrief, disciplineChecks, type DisciplineResult } from '../lib/directionBrief'
 import { flushAllWrites, registerFlusher } from '../lib/flush'
 import { clearRescue, readRescue, writeRescue, type Rescue } from '../lib/rescue'
@@ -22,7 +25,14 @@ import { listSnapshots, snapshotChapter } from '../lib/snapshots'
 import { diffText, summarizeDiff } from '../lib/diff'
 import { anchorAlive, relocateAnchor } from '../lib/annotation'
 import { registerSaveHandler, type SaveOutcome } from '../lib/save'
-import { useSaveStatus } from '../lib/saveStatus'
+import { changedByOther } from '../lib/writeGuard'
+import { copyText } from '../lib/topicCard'
+import { downloadFile } from '../lib/export'
+import { chapterPlainText, chapterMd, normalizeBody } from '../lib/singleChapter'
+import { characterBrief } from '../lib/characterBrief'
+import { formatDuration, charsPerMinute } from '../lib/sessionStats'
+import { insertSceneBreak } from '../lib/sceneBreak'
+import { useSaveStatus, saveLabel, markChapterSaved, markChapterSaving, markChapterError, type SaveEntry } from '../lib/saveStatus'
 import { groupByVolume, volumeLabel, chapterWordsFallback, type VolumeGroup } from '../lib/volumes'
 
 interface Conflict {
@@ -31,21 +41,20 @@ interface Conflict {
   at: number
 }
 
+/** 评审署名：登录名优先；单机没登录时写「本机作者 · 当前身份」，不要留空让人猜是谁 */
+function reviewerName(): string {
+  const name = safeGet('nf:sync-user')?.trim()
+  if (name) return name
+  const role = loadRole()
+  return role === '作者' ? '本机作者' : `本机作者 · ${role}`
+}
+
 /**
  * 编辑器。
  * 多标签页同章是真实场景（作者经常开两三个窗口对照着改），
  * 所以每次落盘前都先看库里那行的 updatedAt 还是不是自己上次写的那一版：
  * 变了 = 别人动过，停下来让人选，绝不静默覆盖。
  */
-/** 评审署名：登录名优先；单机没登录时写「本机作者」，不要留空让人猜是谁 */
-function reviewerName(): string {
-  try {
-    return localStorage.getItem('nf:sync-user')?.trim() || '本机作者'
-  } catch {
-    return '本机作者'
-  }
-}
-
 function Editor({
   chapter,
   hasPrev,
@@ -57,12 +66,17 @@ function Editor({
   onZen,
   pos,
   focusAnn,
+  role,
+  canEdit,
 }: {
   chapter: ChapterRow
   hasPrev: boolean
   hasNext: boolean
   onPrev: () => void
   onNext: () => void
+  /** 当前身份：只读/编辑/运营不可改正文，见 ROLE_MATRIX */
+  role: MemberRole
+  canEdit: boolean
   /** 从校验页跳过来时带着被点名的词，直接选中它 */
   locate?: string
   /** 专注写作：把随查栏和章节列表都收起来，屏幕上只剩这一章 */
@@ -73,12 +87,40 @@ function Editor({
   /** 评审台点进来要看的批注 id：直接打开批注抽屉并高亮 */
   focusAnn?: number
 }) {
+  // 权限要用 ref 读：flush / unmount 的闭包是首次渲染时注册的，
+  // 中途切身份（storage 事件）后不能还拿着旧的 canEdit。
+  const canEditRef = useRef(canEdit)
+  canEditRef.current = canEdit
+
   const [text, setText] = useState(chapter.content)
+  /** 标题受控：外部（同步拉回/另一标签页）改了标题也能显示；只读态不写库 */
+  const [titleDraft, setTitleDraft] = useState(chapter.title)
+  useEffect(() => setTitleDraft(chapter.title), [chapter.title])
+  /**
+   * 标题/状态这类「章节元数据」的写入口。必须带 updatedAt：
+   * outbox 按时间戳记账（db.ts 的 hook），不带新时间戳的改动在云端会被判为旧版丢掉。
+   */
+  const commitMeta = async (patch: Partial<ChapterRow>) => {
+    if (!canEditRef.current) {
+      toast(`当前身份「${role}」不能改正文信息`, 'error')
+      return false
+    }
+    try {
+      await db.chapters.update(chapter.id!, { ...patch, updatedAt: Date.now() })
+      return true
+    } catch (e) {
+      toast(e instanceof Error ? `保存失败：${e.message}` : '保存失败', 'error')
+      return false
+    }
+  }
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
   // 写库真的抛错时才亮：顶栏要把「没存上」说出来，不能让作者以为存好了
   const [saveFailed, setSaveFailed] = useState(false)
   const markSave = useSaveStatus((s) => s.mark)
+  /** 本章自己的落盘状态：切章后顶栏显示的是全书最后一笔，这里给读者一个「本章」的准数 */
+  const chapterSave = useSaveStatus((s) => s.chapters[chapter.id!] as SaveEntry | undefined)
+  const chapterSaveLabel = saveLabel(chapterSave)
   const [conflict, setConflict] = useState<Conflict | null>(null)
   const [rescue, setRescue] = useState<Rescue | null>(() => readRescue(chapter.id!))
   const timer = useRef<number | undefined>(undefined)
@@ -109,6 +151,8 @@ function Editor({
   const [histOpen, setHistOpen] = useState(false)
   /** 批注抽屉与新建批注输入 */
   const [annOpen, setAnnOpen] = useState(false)
+  /** 批注列表筛选：评审台口径一致，默认看全部，可只看未处理 */
+  const [annFilter, setAnnFilter] = useState<'all' | 'open'>('all')
   const [annBody, setAnnBody] = useState('')
   const [annConfirmId, setAnnConfirmId] = useState<number | null>(null)
   const [replyFor, setReplyFor] = useState<number | null>(null)
@@ -121,11 +165,13 @@ function Editor({
   const [findOpen, setFindOpen] = useState(false)
   const [findTerm, setFindTerm] = useState('')
   const [findHit, setFindHit] = useState<{ total: number; nth: number } | null>(null)
-  const [fs, setFs] = useState(() => Number(localStorage.getItem('nf:fs') || 15))
-  const [lh, setLh] = useState(() => Number(localStorage.getItem('nf:lh') || 1.95))
-  const [cw, setCw] = useState(() => Number(localStorage.getItem('nf:cw') || 42))
+  const [fs, setFs] = useState(() => safeNum('nf:fs', 15))
+  const [lh, setLh] = useState(() => safeNum('nf:lh', 1.95))
+  const [cw, setCw] = useState(() => safeNum('nf:cw', 42))
+  /** 打字机滚动：输入时把光标固定在视口 1/3，不用手动往下拖 */
+  const [typewriter, setTypewriter] = useState(() => safeGet('nf:typewriter') === '1')
   const pickType = (k: 'fs' | 'lh' | 'cw', v: number) => {
-    localStorage.setItem(`nf:${k}`, String(v))
+    safeSet(`nf:${k}`, String(v))
     if (k === 'fs') setFs(v)
     else if (k === 'lh') setLh(v)
     else setCw(v)
@@ -191,7 +237,7 @@ function Editor({
   const posRef = useRef<{ caret: number; top: number } | null>(null)
   const posTimer = useRef(0)
   const writePos = () => {
-    if (posRef.current) localStorage.setItem(posKey, JSON.stringify(posRef.current))
+    if (posRef.current) safeSet(posKey, JSON.stringify(posRef.current))
   }
   const touchPos = () => {
     const el = bodyEl()
@@ -213,7 +259,15 @@ function Editor({
     const start = el.selectionStart
     const end = el.selectionEnd
     const picked = el.value.slice(start, end)
-    setSel(end - start >= 8 && picked.trim() ? { start, end, text: picked } : null)
+    const next = end - start >= 8 && picked.trim() ? { start, end, text: picked } : null
+    // 光标每次移动都会触发（onSelect/onMouseUp/onKeyUp）：值没变就别建新对象，
+    // 否则批注按钮跟着每次移动重渲染。
+    setSel((prev) =>
+      prev === next ||
+      (prev && next && prev.start === next.start && prev.end === next.end && prev.text === next.text)
+        ? prev
+        : next,
+    )
   }
 
   const saveAnnotation = async () => {
@@ -229,6 +283,12 @@ function Editor({
     const body = annBody.trim()
     if (!body) {
       toast('批注内容先写一句', 'error')
+      return
+    }
+    // 选好之后正文又变了（多标签、AI 替换、自己误改）：偏移对不上就别把批注钉错地方
+    if (!anchorAlive(latest.current, { start: sel.start, end: sel.end, anchor: sel.text })) {
+      toast('这段正文刚变过，批注位置对不上了，请重新圈一段', 'error')
+      setSel(null)
       return
     }
     await db.annotations.add({
@@ -294,14 +354,14 @@ function Editor({
         toast('这段原文已经找不到了', 'error')
         return
       }
-      el.focus()
-      el.setSelectionRange(rel.start, rel.end)
-      el.scrollIntoView({ block: 'center' })
-      return
-    }
     el.focus()
-    el.setSelectionRange(ann.start, ann.end)
-    el.scrollIntoView({ block: 'center' })
+    el.setSelectionRange(rel.start, rel.end)
+    scrollTextareaTo(el, rel.start)
+    return
+  }
+  el.focus()
+  el.setSelectionRange(ann.start, ann.end)
+  scrollTextareaTo(el, ann.start)
   }
 
   const deleteAnn = async (id: number) => {
@@ -315,7 +375,7 @@ function Editor({
   }
 
   const doRevise = async (mode: ReviseMode) => {
-    if (!sel || revising) return
+    if (!canEdit || !sel || revising) return
     setRevising(mode)
     setRevErr('')
     try {
@@ -338,6 +398,7 @@ function Editor({
 
   /** 替换是人点的：点之前原文一直是原文，点之后留一步撤销 */
   const applyRevise = async () => {
+    if (!canEditRef.current) return
     const el = bodyEl()
     const r = revised
     if (!el || !r) return
@@ -350,8 +411,9 @@ function Editor({
     // 替换会整段盖掉原文，但它同样是一次写库：先按 flush 的规则比一次基准，
     // 这一章刚在别处被改过时改写结果没有落脚点，交给下面的冲突条，别拿旧文本盖上去。
     const row = await db.chapters.get(chapter.id!)
-    if (row && row.updatedAt !== baseStamp.current && row.content !== latest.current) {
-      setConflict({ theirs: row.content, at: row.updatedAt })
+    const other = changedByOther(row, baseStamp.current, latest.current)
+    if (other) {
+      setConflict(other)
       setRevErr('这一章刚在别处被改过，先处理下面的冲突再替换')
       return
     }
@@ -385,18 +447,15 @@ function Editor({
     setLocateTerm(locate)
     el.focus()
     el.setSelectionRange(at, at + locate.length)
-    // 选完还要把它滚到画面中间：浏览器只会保证 caret 露出来，通常贴在底边
-    el.scrollTop = Math.max(
-      0,
-      (el.scrollHeight * at) / Math.max(1, el.value.length) - el.clientHeight / 3,
-    )
+    // 选完还要把它滚到画面中间：比例估算在中文长章里会差几屏，用镜像精确量
+    scrollTextareaTo(el, at)
   }, [locate])
 
   /* 回到这一章：把上次的光标和滚动位置放回去。
      不 focus —— 刚点完章节下拉就把焦点拽进正文，接着想点「导出」会点不到。 */
   useEffect(() => {
     if (locate) return // 外部带着词来定位时，以那个词为准
-    const raw = localStorage.getItem(posKey)
+    const raw = safeGet(posKey)
     if (!raw) return
     let saved: { caret: number; top: number } | null = null
     try {
@@ -426,7 +485,13 @@ function Editor({
 
   /** 强制写一版（冲突里选了「用我的」时用），跳过比对 */
   const forceSave = async (content: string) => {
+    if (!canEditRef.current) return // 只读身份连冲突处理都不许写库
     const at = Date.now()
+    // 被覆盖的那一版先留一版后悔药：点错「用对方的覆盖我」还能从历史里找回来
+    const current = savedValue.current
+    if (current && current !== content) {
+      await snapshotChapter(chapter, current, '冲突覆盖前留底')
+    }
     // 先更新本地基准再写库：liveQuery 的回声可能早于 Promise 完成，
     // 基准落后就会把自己的写当成「别人改的」，自己跟自己冲突。
     latest.current = content
@@ -434,7 +499,14 @@ function Editor({
     undoStack.current = [] // 整章换成了另一版，之前的撤销/重做步骤已经没有落点
     redoStack.current = []
     undoBucket.current = null
-    await db.chapters.update(chapter.id!, { content, updatedAt: at, writtenAt: at })
+    const row = await db.chapters.get(chapter.id!)
+    await db.chapters.update(chapter.id!, {
+      content,
+      updatedAt: at,
+      writtenAt: at,
+      // 强制覆盖也是一次真写入：规划/待写章要跟着进写作中，别停在待写
+      status: statusAfterWrite(row?.status ?? chapter.status),
+    })
     // 落盘之后才认这一版是「已存」：写失败时基准留在原处，下一次 flush 还会重试
     savedValue.current = content
     baseStamp.current = at
@@ -444,11 +516,33 @@ function Editor({
     setSavedAt(at)
   }
 
+  /** 覆盖类按钮统一走二次确认：冲突条/rescue 条都不能一点就没了 */
+  const [confirmOverwrite, setConfirmOverwrite] = useState<'mine' | 'theirs' | 'rescue' | null>(null)
+  const doOverwrite = async (which: 'mine' | 'theirs' | 'rescue') => {
+    if (!canEditRef.current) return
+    const content = which === 'mine' ? latest.current : which === 'rescue' ? rescue?.content : conflict?.theirs
+    if (content == null) return
+    try {
+      await forceSave(content)
+      setConflict(null)
+      setConfirmOverwrite(null)
+    } catch (e) {
+      toast(e instanceof Error ? `覆盖失败：${e.message}` : '覆盖失败', 'error')
+    }
+  }
+
   useEffect(() => {
-    if (saving) markSave('saving')
-    else if (saveFailed) markSave('failed', undefined, '写入失败，改动还在这台电脑上，别关窗口')
-    else if (savedAt) markSave('saved', savedAt)
-  }, [saving, saveFailed, savedAt, markSave])
+    if (saving) {
+      markSave('saving')
+      markChapterSaving(chapter.id!)
+    } else if (saveFailed) {
+      markSave('failed', undefined, '写入失败，改动还在这台电脑上，别关窗口')
+      markChapterError(chapter.id!)
+    } else if (savedAt) {
+      markSave('saved', savedAt)
+      markChapterSaved(chapter.id!, savedAt)
+    }
+  }, [saving, saveFailed, savedAt, markSave, chapter.id])
 
   // 上一轮是关页/崩溃丢的（reason=unload）：库里没有更新的一版就自动写回去，不用人点
   useEffect(() => {
@@ -469,6 +563,9 @@ function Editor({
   }, [])
 
   const flush = async (opts?: { reason?: string }): Promise<SaveOutcome> => {
+    // 只读/编辑/运营身份一行字都不许写。这里是最底层的写入口，
+    // 即使 UI 漏了某个按钮，也不会把别人的稿子改掉。
+    if (!canEditRef.current) return { status: 'clean' }
     if (latest.current === savedValue.current) {
       // 内容没变，但「手动保存」是作者唯一的存档动作：库里这一版也该落一个点。
       // 原来这里直接 return clean，加上落盘时会把 savedValue 追平，
@@ -484,10 +581,13 @@ function Editor({
     const row = await db.chapters.get(chapter.id!)
     // 章已经被删进回收站（或者被别的标签页删了）：没有可写的目标，也不在这儿重建一行
     if (!row) return { status: 'clean' }
-    if (row.updatedAt !== baseStamp.current && row.content !== latest.current) {
+    const other = changedByOther(row, baseStamp.current, latest.current)
+    if (other) {
       writeRescue(chapter.id!, latest.current, 'conflict')
-      setConflict({ theirs: row.content, at: row.updatedAt })
-      return { status: 'conflict', at: row.updatedAt }
+      // 每 20ms 的 onChange 都会走到这里；同一次冲突只更新一次 state，
+      // 别让红条反复重渲染、rescue 反复写 localStorage
+      setConflict((c) => (c && c.at === other.at && c.theirs === other.theirs ? c : other))
+      return { status: 'conflict', at: other.at }
     }
     const at = Date.now()
     const prev = savedValue.current
@@ -529,11 +629,58 @@ function Editor({
 
   /** 按钮和 Ctrl+S 走同一条路：结果由这里翻译成人话 */
   const saveNow = async () => {
+    if (!canEditRef.current) {
+      toast(`当前身份「${role}」不能改正文；要提意见请切到作者或编辑写批注`, 'error')
+      return
+    }
     const r = await flush({ reason: '手动保存前' })
     if (r.status === 'saved') toast('已保存', 'ok')
     else if (r.status === 'clean') toast(r.snapshotted ? '内容没变，已留一个存档点' : '没有新的改动')
     else if (r.status === 'conflict') toast('另一处已经改过这一章，先处理下面的冲突', 'error')
     else toast(`保存失败：${r.message}`, 'error')
+  }
+
+  /** 场景分隔：在光标处插入分隔线，走正常 onChange 记一步撤销、20ms 落盘 */
+  const insertBreak = () => {
+    if (!canEditRef.current) return
+    const el = bodyEl()
+    if (!el) return
+    const res = insertSceneBreak(el.value, el.selectionStart ?? el.value.length)
+    onChange(res.text)
+    requestAnimationFrame(() => el.setSelectionRange(res.caret, res.caret))
+  }
+
+  /** 复制/导出本章：先把没落盘的字 flush 进去，再取 latest，避免拷到上一拍的旧文本 */
+  const copyChapter = async () => {
+    const r = await flush()
+    if (r.status === 'conflict') {
+      toast('这一章有冲突，先处理再复制', 'error')
+      return
+    }
+    const text = chapterPlainText({ content: latest.current })
+    if (!text) {
+      toast('这一章还没有正文', 'error')
+      return
+    }
+    const ok = await copyText(text)
+    toast(ok ? `已复制本章 ${text.length.toLocaleString()} 字` : '复制失败，请手动选中正文复制', ok ? 'ok' : 'error')
+  }
+
+  const exportChapter = async () => {
+    const r = await flush()
+    if (r.status === 'conflict') {
+      toast('这一章有冲突，先处理再导出', 'error')
+      return
+    }
+    const body = chapterMd({ index: chapter.index, title: chapter.title, content: latest.current })
+    if (!normalizeBody(latest.current)) {
+      toast('这一章还没有正文', 'error')
+      return
+    }
+    const enc = new TextEncoder()
+    const name = `第${chapter.index}章${chapter.title ? '-' + chapter.title.replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 30) : ''}.md`
+    downloadFile({ name, bytes: enc.encode(body), mime: 'text/markdown;charset=utf-8' })
+    toast('已导出本章 Markdown', 'ok')
   }
 
   const openHist = async () => {
@@ -544,11 +691,13 @@ function Editor({
   }
 
   const restoreSnap = async (s: SnapshotRow) => {
+    if (!canEditRef.current) return // 只读身份不能恢复历史（那也是写库）
     // 恢复是整章换掉，同样是一次写库：别人在这期间写过这一章就先别动，
     // 否则点「回到 20:14 那一版」会把另一个窗口刚写的几百字直接抹掉。
     const row = await db.chapters.get(chapter.id!)
-    if (row && row.updatedAt !== baseStamp.current && row.content !== latest.current) {
-      setConflict({ theirs: row.content, at: row.updatedAt })
+    const other = changedByOther(row, baseStamp.current, latest.current)
+    if (other) {
+      setConflict(other)
       setConfirmId(null)
       setHistOpen(false)
       toast('这一章刚在别处被改过，先处理下面的冲突再恢复', 'error')
@@ -578,11 +727,11 @@ function Editor({
     toast(`已回到 ${new Date(s.at).toLocaleString('zh-CN', { hour12: false })} 那一版`)
   }
 
-  /** 历史版 vs 当前版的段落对照；latest 是 ref，渲染时取眼前这一版 */
+  /** 历史版 vs 当前版的段落对照；依赖 text，对照时继续打字也要跟着变 */
   const compareSnap = compareId == null ? null : snaps.find((s) => s.id === compareId) ?? null
   const compareRows = useMemo(
-    () => (compareSnap ? diffText(compareSnap.content, latest.current) : []),
-    [compareSnap],
+    () => (compareSnap ? diffText(compareSnap.content, text) : []),
+    [compareSnap, text],
   )
   const compareSummary = summarizeDiff(compareRows)
 
@@ -614,8 +763,11 @@ function Editor({
   }, [flush, hasPrev, hasNext, onPrev, onNext])
 
   /** 专注下按 Esc 退出：不用再去右上角找按钮 */
-  /** dir 1 往后、-1 往前、0 从头。命中位置按字符偏移算，和正文滚动的比例一致 */
-  const findStep = (term: string, dir: 1 | -1 | 0) => {
+  /**
+   * dir 1 往后、-1 往前、0 只算命中数（输入框打字时用，绝不抢焦点）。
+   * 滚动位置用镜像 div 精确量，不用「字符比例 × scrollHeight」——中文段落换行会让比例失真。
+   */
+  const findStep = (term: string, dir: 1 | -1 | 0, focusEditor = true) => {
     const el = document.getElementById('manuscript-body') as HTMLTextAreaElement | null
     if (!el || !term) {
       setFindHit(null)
@@ -646,12 +798,9 @@ function Editor({
       }
       idx = i === -1 ? hits.length - 1 : i
     }
-    el.focus()
+    if (focusEditor) el.focus()
     el.setSelectionRange(hits[idx], hits[idx] + term.length)
-    el.scrollTop = Math.max(
-      0,
-      (el.scrollHeight * hits[idx]) / Math.max(1, el.value.length) - el.clientHeight / 3,
-    )
+    if (focusEditor) scrollTextareaTo(el, hits[idx])
     setFindHit({ total: hits.length, nth: idx + 1 })
   }
 
@@ -714,28 +863,18 @@ function Editor({
       window.clearTimeout(timer.current)
       if (latest.current === savedValue.current) return
       const mine = latest.current
-      // 关页/崩溃时 IndexedDB 的写来得及的概率很低，所以先同步把这一版塞进 localStorage。
-      // 原来这步只写在「别人也改过」的分支里，正常关标签反而什么都没有——实测就是库没进、救生圈为空。
+      // 关页/崩溃时 IndexedDB 的写来得及的概率很低，先同步塞一份进 localStorage。
       writeRescue(chapter.id!, mine, 'unload')
-      void (async () => {
-        const row = await db.chapters.get(chapter.id!)
-        if (!row) return
-        if (row.updatedAt === baseStamp.current) {
-          try {
-            await db.chapters.update(chapter.id!, { content: mine, updatedAt: Date.now() })
-            clearRescue(chapter.id!) // 真进了库才撤掉兜底副本
-          } catch {
-            // 写失败就留着这份，下次打开会提示「上次没存上」
-          }
-        } else if (row.content !== mine) {
-          // 别人也改过：不覆盖，把本地版本标成冲突，交给人选
-          writeRescue(chapter.id!, mine, 'conflict')
-        }
-      })()
+      // 原先这里手写了一次 db.chapters.update：没有状态联动、没有 writtenAt、没有快照，
+      // 还和 registerFlusher 的 flush 在 pagehide 时双路并发。统一走 flush 一个出口。
+      void flush()
     }
+    // flush 是稳定语义（用 ref 读最新值），只在换章时重建
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chapter.id])
 
   const onChange = (v: string, isComposing = false) => {
+    if (!canEditRef.current) return // readOnly 之外的最后一道闸：任何来源的改动都不落库
     // 组合中：半成品拼音不进撤销栈、不写库，显示要跟上
     if (isComposing) {
       setText(v)
@@ -765,35 +904,34 @@ function Editor({
     timer.current = window.setTimeout(flush, 20)
   }
 
-  /** Ctrl/Cmd+Z：从自己的栈里退一步；Shift+Z 仍交给浏览器 */
+  /**
+   * Ctrl/Cmd+Z：从自己的栈里退一步；Shift+Z 仍交给浏览器。
+   *
+   * 原来这里先 pop、再 await 一次库、最后才 setText，await 期间连按第二次 Z 或两个
+   * 异步交错完成，会丢步/多退/栈序错乱。现在改为「同步提交 + 统一 flush」：
+   * 键盘事件里一次性把文本/双栈/光标全部落地，写库交给 flush 那套已经做好的
+   * updatedAt 冲突判定——冲突时红条出现、正文一个字不写，语义不变但没有竞态窗口。
+   */
   const onUndo = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (!canEditRef.current) return // 只读身份连快捷键都不许改
     if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return
     const snap = undoStack.current.pop()
     if (!snap) return
     e.preventDefault()
     undoBucket.current = null // 撤销之后是新的节拍，别让下一段输入并进这一条
-    // 撤销也是一次写库。别人在这期间改过这一章时，退回去就是把对方的字盖掉，
-    // 所以先按 flush 的同一套规则比一次 updatedAt：冲突就交给红条，正文一个字不动。
-    void (async () => {
-      const row = await db.chapters.get(chapter.id!)
-      if (row && row.updatedAt !== baseStamp.current && row.content !== savedValue.current) {
-        undoStack.current.push(snap) // 没退成，把这一步放回栈顶
-        setConflict({ theirs: row.content, at: row.updatedAt })
-        return
-      }
-      // 撤掉的这一步要能重做：把眼前的文本压进重做栈
-      redoStack.current.push({ text: latest.current, caret: bodyEl()?.selectionStart ?? 0 })
-      if (redoStack.current.length > UNDO_LIMIT) redoStack.current.shift()
-      latest.current = snap.text
-      setText(snap.text)
-      window.clearTimeout(timer.current)
-      timer.current = window.setTimeout(flush, 20)
-      bodyEl()?.setSelectionRange(snap.caret, snap.caret)
-    })()
+    // 撤掉的这一步要能重做：把眼前的文本压进重做栈
+    redoStack.current.push({ text: latest.current, caret: bodyEl()?.selectionStart ?? 0 })
+    if (redoStack.current.length > UNDO_LIMIT) redoStack.current.shift()
+    latest.current = snap.text
+    setText(snap.text)
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(flush, 20)
+    requestAnimationFrame(() => bodyEl()?.setSelectionRange(snap.caret, snap.caret))
   }
 
-  /** Ctrl/Cmd+Shift+Z 或 Ctrl/Cmd+Y：重做一步；和撤销一样，写库前先比一次基准 */
+  /** Ctrl/Cmd+Shift+Z 或 Ctrl/Cmd+Y：重做一步；与撤销同样走同步提交 + flush */
   const onRedo = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (!canEditRef.current) return
     const k = e.key.toLowerCase()
     const hit = (e.ctrlKey || e.metaKey) && !e.altKey && (k === 'y' || (k === 'z' && e.shiftKey))
     if (!hit) return
@@ -801,28 +939,32 @@ function Editor({
     if (!snap) return
     e.preventDefault()
     undoBucket.current = null
-    void (async () => {
-      const row = await db.chapters.get(chapter.id!)
-      if (row && row.updatedAt !== baseStamp.current && row.content !== savedValue.current) {
-        redoStack.current.push(snap)
-        setConflict({ theirs: row.content, at: row.updatedAt })
-        return
-      }
-      undoStack.current.push({ text: latest.current, caret: bodyEl()?.selectionStart ?? 0 })
-      if (undoStack.current.length > UNDO_LIMIT) undoStack.current.shift()
-      latest.current = snap.text
-      setText(snap.text)
-      window.clearTimeout(timer.current)
-      timer.current = window.setTimeout(flush, 20)
-      bodyEl()?.setSelectionRange(snap.caret, snap.caret)
-    })()
+    undoStack.current.push({ text: latest.current, caret: bodyEl()?.selectionStart ?? 0 })
+    if (undoStack.current.length > UNDO_LIMIT) undoStack.current.shift()
+    latest.current = snap.text
+    setText(snap.text)
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(flush, 20)
+    requestAnimationFrame(() => bodyEl()?.setSelectionRange(snap.caret, snap.caret))
   }
 
   const words = useMemo(() => countWords(text), [text])
   /** 「这次坐下来写了多少」：进这一章时的字数为基线，切章由 key 重置。不算到全书，也不落库 */
   const [baseline] = useState(() => countWords(chapter.content))
+  /** 会话起点：进这一章那一刻。切章由 key 重置，和 baseline 同一条时间线 */
+  const [sessionStart] = useState(() => Date.now())
+  const [sessionNow, setSessionNow] = useState(() => Date.now())
+  // 每 30 秒跳一次就够，别跟着每个字重渲染；只在有会话时跑
+  useEffect(() => {
+    const t = window.setInterval(() => setSessionNow(Date.now()), 30_000)
+    return () => window.clearInterval(t)
+  }, [])
   const sessionDelta = words - baseline
-  const pct = chapter.wordTarget ? Math.min(100, (words / chapter.wordTarget) * 100) : 0
+  const sessionElapsed = Math.max(0, sessionNow - sessionStart)
+  const sessionSpeed = charsPerMinute(Math.max(0, sessionDelta), sessionElapsed)
+  /** 原始百分比用于判断超标；显示/进度条的宽度才 clamp 到 100 */
+  const rawPct = chapter.wordTarget ? (words / chapter.wordTarget) * 100 : 0
+  const pct = Math.min(100, rawPct)
 
   /** 第一次写到目标字数弹一次：不用一直低头看底栏那个百分比 */
   const hitRef = useRef(false)
@@ -854,7 +996,7 @@ function Editor({
     () => db.terms.where('projectId').equals(chapter.projectId).toArray(),
     [chapter.projectId],
   )
-  const [asideOn, setAsideOn] = useState(() => localStorage.getItem('nf:aside') !== '0')
+  const [asideOn, setAsideOn] = useState(() => safeGet('nf:aside') !== '0')
   /* 随查不需要跟着每个键走：每敲一个字就把人物、词条、数值各扫一遍全文，
      9000 字 × N 个实体是这一页最贵的一步。用一份 300ms 防抖后的正文去匹配，
      打字时右栏慢半拍，编辑器不受影响。 */
@@ -1032,6 +1174,13 @@ function Editor({
                     {p.obstacle}
                   </div>
                 )}
+                {characterBrief(p).length > 0 && (
+                  <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-ink-soft/85">
+                    {characterBrief(p).map((f) => (
+                      <span key={f.label}><span className="text-ink-soft/60">{f.label} </span>{f.value}</span>
+                    ))}
+                  </div>
+                )}
               </li>
             ))}
           </ul>
@@ -1138,6 +1287,14 @@ function Editor({
             <span>全局搜索</span>
             <span className="shrink-0 tabular-nums text-ink-soft/85">Ctrl K</span>
           </li>
+          <li className="flex items-baseline justify-between gap-2">
+            <span>文内查找</span>
+            <span className="shrink-0 tabular-nums text-ink-soft/85">Ctrl F</span>
+          </li>
+          <li className="flex items-baseline justify-between gap-2">
+            <span>场景分隔</span>
+            <span className="shrink-0 tabular-nums text-ink-soft/85">Ctrl ⇧ Enter</span>
+          </li>
         </ul>
       </div>
     </>
@@ -1155,6 +1312,30 @@ function Editor({
     </aside>
   )
 
+  /** 窄屏（<xl）：同一份随查内容从底部抽屉里打开，不再「宽屏有、窄屏什么都没有」 */
+  const [asideSheet, setAsideSheet] = useState(false)
+  const asideSheetView = asideSheet && !zen && (
+    <div className="fixed inset-0 z-40 flex items-end bg-ink/25 xl:hidden" onClick={() => setAsideSheet(false)}>
+      <div
+        role="dialog"
+        aria-label="随查"
+        className="max-h-[78vh] w-full overflow-y-auto rounded-t-2xl border-t border-line bg-paper pb-4 shadow-2xl thin-scroll"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-surface px-4 py-2.5">
+          <span className="text-body font-medium">随查 · 跟着正文变</span>
+          <button
+            onClick={() => setAsideSheet(false)}
+            className="tap rounded-md px-2 py-1 text-xs text-ink-soft hover:bg-paper-deep hover:text-ink"
+          >
+            收起
+          </button>
+        </div>
+        {asideCards}
+      </div>
+    </div>
+  )
+
   return (
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
@@ -1168,24 +1349,29 @@ function Editor({
                 对方 {countWords(conflict.theirs).toLocaleString()} 字 · 我的 {words.toLocaleString()} 字
               </span>
             </div>
-            <div className="flex shrink-0 gap-2">
-              <Btn
-                size="sm"
-                variant="danger"
-                onClick={() => {
-                  void forceSave(latest.current).then(() => setConflict(null))
-                }}
-              >
-                保留我的，覆盖对方
-              </Btn>
-              <Btn
-                size="sm"
-                onClick={() => {
-                  void forceSave(conflict.theirs).then(() => setConflict(null))
-                }}
-              >
-                用对方的覆盖我
-              </Btn>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {!canEdit ? (
+                <span className="text-warn-ink-soft/80">当前身份不能处理冲突，请切到作者</span>
+              ) : confirmOverwrite && confirmOverwrite !== 'rescue' ? (
+                <>
+                  <span className="text-danger-ink/80">被覆盖的一版会存进历史，仍要继续？</span>
+                  <Btn size="sm" variant="danger" onClick={() => void doOverwrite(confirmOverwrite)}>
+                    确认覆盖
+                  </Btn>
+                  <Btn size="sm" variant="ghost" onClick={() => setConfirmOverwrite(null)}>
+                    取消
+                  </Btn>
+                </>
+              ) : (
+                <>
+                  <Btn size="sm" variant="danger" onClick={() => setConfirmOverwrite('mine')}>
+                    保留我的，覆盖对方
+                  </Btn>
+                  <Btn size="sm" onClick={() => setConfirmOverwrite('theirs')}>
+                    用对方的覆盖我
+                  </Btn>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -1196,15 +1382,27 @@ function Editor({
           <span>
             上次离开这一章时有 {countWords(rescue.content).toLocaleString()} 字没存上（另一处也改过），留了一份本地版本。
           </span>
-          <span className="flex shrink-0 gap-2">
-            <button
-              onClick={() => {
-                void forceSave(rescue.content).then(() => setConflict(null))
-              }}
-              className="rounded-lg border border-warn-line-strong bg-surface px-2 py-1 font-medium text-warn-ink-soft hover:bg-warn-bg-strong"
-            >
-              用这份
-            </button>
+          <span className="flex shrink-0 flex-wrap gap-2">
+            {canEdit && confirmOverwrite === 'rescue' ? (
+              <>
+                <span className="text-warn-ink-soft/80">覆盖前会先给库里那版留底，仍要继续？</span>
+                <button
+                  onClick={() => void doOverwrite('rescue')}
+                  className="rounded-lg border border-warn-line-strong bg-surface px-2 py-1 font-medium text-warn-ink-soft hover:bg-warn-bg-strong"
+                >
+                  确认用这份
+                </button>
+                <Btn size="sm" variant="ghost" onClick={() => setConfirmOverwrite(null)}>取消</Btn>
+              </>
+            ) : (
+              <button
+                disabled={!canEdit}
+                onClick={() => setConfirmOverwrite('rescue')}
+                className="rounded-lg border border-warn-line-strong bg-surface px-2 py-1 font-medium text-warn-ink-soft hover:bg-warn-bg-strong disabled:opacity-50"
+              >
+                用这份
+              </button>
+            )}
             <Btn
               size="sm"
               variant="ghost"
@@ -1222,14 +1420,27 @@ function Editor({
 
       {/* 章节标题是可编辑 input，没法直接当 h1；给读屏留一个真正的页面标题 */}
       <h1 className="sr-only">{`第 ${chapter.index} 章 ${chapter.title || '未命名'}`}</h1>
+      {!canEdit && (
+        <div className="border-b border-warn-line bg-warn-bg px-5 py-1.5 text-xs text-warn-ink-strong">
+          当前身份「{role}」只能看和批注，正文不可改。{ROLE_HINT[role]}
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
         <div className="flex min-w-0 items-center gap-2">
           <span className="shrink-0 text-xs text-ink-soft/85">第 {chapter.index} 章</span>
           <input
-            className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1 py-0.5 text-sm font-semibold outline-none hover:border-line focus:border-brand focus:bg-surface"
-            defaultValue={chapter.title}
+            aria-label="章节标题"
+            readOnly={!canEdit}
+            className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1 py-0.5 text-sm font-semibold outline-none hover:border-line focus:border-brand focus:bg-surface read-only:pointer-events-none"
+            value={titleDraft}
+            onChange={(e) => setTitleDraft(e.target.value)}
             placeholder="章节标题"
-            onBlur={(e) => e.target.value !== chapter.title && db.chapters.update(chapter.id!, { title: e.target.value })}
+            onBlur={() => {
+              const next = titleDraft.trim()
+              if (next !== chapter.title) void commitMeta({ title: next })
+              else setTitleDraft(chapter.title)
+            }}
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           />
         </div>
         <div className="flex items-center gap-2">
@@ -1251,15 +1462,40 @@ function Editor({
           </Link>
           <select
             aria-label="本章状态"
-            title="切换章节状态"
-            value={chapter.status}
-            onChange={(e) => void db.chapters.update(chapter.id!, { status: e.target.value as typeof chapter.status, updatedAt: Date.now() })}
-            className="h-7 rounded-md border border-line bg-surface px-1.5 text-xs text-ink"
+            title={canEdit ? '切换章节状态' : `当前身份「${role}」不能改状态`}
+            disabled={!canEdit}
+            // 老数据的 todo 是 draft 的同义别名，下拉里没有独立项：映射过去，避免显示空白
+            value={normalizeStatus(chapter.status) === 'todo' ? 'draft' : normalizeStatus(chapter.status)}
+            onChange={(e) => void commitMeta({ status: e.target.value as ChapterRow['status'] })}
+            className="h-7 rounded-md border border-line bg-surface px-1.5 text-xs text-ink disabled:opacity-50"
           >
             {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
-          <Btn size="sm" onClick={() => void saveNow()}>
+          {chapterSaveLabel.text && (
+            <span
+              className={`shrink-0 text-xs tabular-nums ${
+                chapterSaveLabel.tone === 'warn'
+                  ? 'text-danger-ink'
+                  : chapterSaveLabel.tone === 'ok'
+                    ? 'text-ink-soft/85'
+                    : 'text-ink-soft/60'
+              }`}
+              title="本章的落盘状态（与顶栏全书最后一笔分开）"
+            >
+              本章{chapterSaveLabel.text}
+            </span>
+          )}
+          <Btn size="sm" disabled={!canEdit} onClick={() => void saveNow()}>
             立即保存
+          </Btn>
+          <Btn size="sm" variant="ghost" title="复制本章正文（不带标题，直接贴投稿框）" onClick={() => void copyChapter()}>
+            复制本章
+          </Btn>
+          <Btn size="sm" variant="ghost" title="导出本章为 Markdown（导出前先落盘）" onClick={() => void exportChapter()}>
+            导出本章
+          </Btn>
+          <Btn size="sm" variant="ghost" title="在光标处插入场景分隔（Ctrl+Shift+Enter）" disabled={!canEdit} onClick={insertBreak}>
+            场景分隔
           </Btn>
 
           <button
@@ -1287,16 +1523,26 @@ function Editor({
             {zen ? '退出专注' : '专注'}
           </button>
           {!zen && (
-            <button
-              onClick={() => {
-                setAsideOn(!asideOn)
-                localStorage.setItem('nf:aside', asideOn ? '0' : '1')
-              }}
-              title={asideOn ? '收起右侧随查' : '打开右侧随查'}
-              className="hidden shrink-0 rounded-lg border border-line/70 px-1.5 py-1 text-xs text-ink-soft/85 transition-colors hover:border-brand/35 hover:text-brand xl:block"
-            >
-              {asideOn ? '随查 ›' : '‹ 随查'}
-            </button>
+            <>
+              <button
+                onClick={() => {
+                  setAsideOn(!asideOn)
+                  safeSet('nf:aside', asideOn ? '0' : '1')
+                }}
+                title={asideOn ? '收起右侧随查' : '打开右侧随查'}
+                className="hidden shrink-0 rounded-lg border border-line/70 px-1.5 py-1 text-xs text-ink-soft/85 transition-colors hover:border-brand/35 hover:text-brand xl:block"
+              >
+                {asideOn ? '随查 ›' : '‹ 随查'}
+              </button>
+              {/* 窄屏入口：宽屏那条是 xl:block，这里必须 xl:hidden，否则两边都看不见 */}
+              <button
+                onClick={() => setAsideSheet(true)}
+                title="打开随查（细纲 / 伏笔 / 人物 / 名词 / 数值）"
+                className="shrink-0 rounded-lg border border-line/70 px-1.5 py-1 text-xs text-ink-soft/85 transition-colors hover:border-brand/35 hover:text-brand xl:hidden"
+              >
+                随查
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -1309,7 +1555,8 @@ function Editor({
             placeholder="在正文里找…"
             onChange={(e) => {
               setFindTerm(e.target.value)
-              findStep(e.target.value, 0)
+              // 不抢焦点：抢了之后查找框只能输入一个字（P1）
+              findStep(e.target.value, 0, false)
             }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
@@ -1357,6 +1604,20 @@ function Editor({
           <TypeGroup label="字号" value={fs} opts={[14, 15, 16, 17, 18]} unit="px" onPick={(v) => pickType('fs', v)} />
           <TypeGroup label="行距" value={lh} opts={[1.7, 1.95, 2.2]} onPick={(v) => pickType('lh', v)} />
           <TypeGroup label="栏宽" value={cw} opts={[34, 42, 50]} unit="字" onPick={(v) => pickType('cw', v)} />
+          <button
+            onClick={() => {
+              const next = !typewriter
+              setTypewriter(next)
+              safeSet('nf:typewriter', next ? '1' : '0')
+            }}
+            aria-pressed={typewriter}
+            title="打字机模式：输入时把光标固定在视口三分之一处，不用手动往下拖"
+            className={`rounded-md border px-2 py-0.5 transition-colors ${
+              typewriter ? 'border-brand/40 bg-brand/10 text-brand' : 'border-line/70 text-ink-soft hover:text-ink'
+            }`}
+          >
+            打字机 {typewriter ? '开' : '关'}
+          </button>
         </div>
       )}
 
@@ -1376,7 +1637,7 @@ function Editor({
 
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 thin-scroll">
         {/* AI 改写：只处理你选中的那一段，替换要你点，点完还能撤一步 */}
-        {(aiReady && (sel || revised)) || revErr ? (
+        {canEdit && ((aiReady && (sel || revised)) || revErr) ? (
           <div className="mx-auto mb-3 w-full space-y-2" style={{ maxWidth: `${zen ? Math.max(cw, 50) : cw}rem` }}>
             {revErr && (
               <div className="rounded-xl border border-warn-line-strong bg-warn-bg px-3 py-2 text-xs text-warn-ink-soft">{revErr}</div>
@@ -1444,9 +1705,23 @@ function Editor({
 
         <textarea
           id="manuscript-body"
+          aria-label="正文编辑区"
+          readOnly={!canEdit}
           value={text}
-          onChange={(e) => onChange(e.target.value, (e.nativeEvent as InputEvent).isComposing)}
+          onChange={(e) => {
+            onChange(e.target.value, (e.nativeEvent as InputEvent).isComposing)
+            // 打字机模式：光标稳定停在视口 1/3 处。组合中不算（上屏前位置会跳）
+            if (typewriter && !(e.nativeEvent as InputEvent).isComposing) {
+              scrollTextareaTo(e.currentTarget, e.currentTarget.selectionStart ?? 0)
+            }
+          }}
           onKeyDown={(e) => {
+            // Ctrl/⌘+Shift+Enter：插入场景分隔（不与保存/查找/撤销冲突）
+            if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'Enter') {
+              e.preventDefault()
+              insertBreak()
+              return
+            }
             onRedo(e) // 先认 Ctrl+Shift+Z / Ctrl+Y；撤销那边会忽略带 Shift 的
             onUndo(e)
           }}
@@ -1457,6 +1732,7 @@ function Editor({
           /* 上屏落在这里：实测 Chromium 里上屏那条 input 的 isComposing 仍是 true，
              撤销与落库只能等 compositionend 之后做，否则上屏的字既不进栈也不进库 */
           onCompositionEnd={() => {
+            if (!canEditRef.current) return
             const el = bodyEl()
             const v = el?.value ?? latest.current
             const prev = preCompose.current ?? latest.current
@@ -1521,12 +1797,12 @@ function Editor({
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <div className="h-1.5 min-w-6 flex-1 overflow-hidden rounded-full bg-line">
             <div
-              className={`h-full min-w-[2px] rounded-full ${pct > 100 ? 'bg-danger-dot' : 'bg-brand'}`}
+              className={`h-full min-w-[2px] rounded-full ${rawPct > 100 ? 'bg-danger-dot' : 'bg-brand'}`}
               style={{ width: `${Math.min(100, pct)}%` }}
             />
           </div>
           <span
-            className={`w-8 shrink-0 text-right text-xs tabular-nums ${pct > 100 ? 'text-danger-ink' : 'text-ink-soft/85'}`}
+            className={`w-8 shrink-0 text-right text-xs tabular-nums ${rawPct > 100 ? 'text-danger-ink' : 'text-ink-soft/85'}`}
           >
             {chapter.wordTarget ? `${Math.round(pct)}%` : ''}
           </span>
@@ -1537,9 +1813,13 @@ function Editor({
           <span className="mx-0.5 text-ink-soft/85">/</span>
           {chapter.wordTarget ? chapter.wordTarget.toLocaleString() : '未设目标'}
           <span className="ml-0.5">字</span>
-          {sessionDelta > 0 && (
-            <span className="ml-2 hidden text-brand sm:inline">本轮 +{sessionDelta.toLocaleString()}</span>
-          )}
+          <span
+            className="ml-2 hidden text-brand sm:inline"
+            title={`本轮 ${formatDuration(sessionElapsed)} · 平均 ${sessionSpeed} 字/分（只在本机内存里算，不落库）`}
+          >
+            本轮 +{sessionDelta.toLocaleString()}
+            <span className="ml-1 text-ink-soft/60">· {formatDuration(sessionElapsed)} · {sessionSpeed} 字/分</span>
+          </span>
         </div>
 
         <button
@@ -1563,7 +1843,7 @@ function Editor({
       </div>
       </div>
       {asideOn && !zen && aside}
-
+      {asideSheetView}
 
       {histOpen && (
         <div className="fixed inset-0 z-40 flex items-end bg-ink/25" onClick={() => setHistOpen(false)}>
@@ -1641,19 +1921,21 @@ function Editor({
                       >
                         {compareId === s.id ? '退出对照' : '对照'}
                       </button>
-                      {confirmId === s.id && (
+                      {canEdit && confirmId === s.id && (
                         <span className="text-xs text-danger-ink/80">当前这版会先存下</span>
                       )}
-                      <button
-                        onClick={() => (confirmId === s.id ? void restoreSnap(s) : setConfirmId(s.id!))}
-                        className={`rounded-md px-2 py-0.5 text-xs transition-colors ${
-                          confirmId === s.id
-                            ? 'bg-danger-solid text-white'
-                            : 'border border-line/70 text-ink-soft hover:border-brand/40 hover:text-brand'
-                        }`}
-                      >
-                        {confirmId === s.id ? '确认恢复' : '恢复这一版'}
-                      </button>
+                      {canEdit && (
+                        <button
+                          onClick={() => (confirmId === s.id ? void restoreSnap(s) : setConfirmId(s.id!))}
+                          className={`rounded-md px-2 py-0.5 text-xs transition-colors ${
+                            confirmId === s.id
+                              ? 'bg-danger-solid text-white'
+                              : 'border border-line/70 text-ink-soft hover:border-brand/40 hover:text-brand'
+                          }`}
+                        >
+                          {confirmId === s.id ? '确认恢复' : '恢复这一版'}
+                        </button>
+                      )}
                     </div>
                   </li>
                 ))}
@@ -1671,14 +1953,32 @@ function Editor({
             className="max-h-[72vh] w-full overflow-y-auto rounded-t-2xl border-t border-line bg-surface pb-3 shadow-2xl thin-scroll sm:mx-auto sm:mb-8 sm:max-w-md sm:rounded-2xl sm:border"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-surface px-4 py-2.5">
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-line bg-surface px-4 py-2.5">
               <span className="text-body font-medium">第 {chapter.index} 章 · 批注</span>
-              <button
-                onClick={() => setAnnOpen(false)}
-                className="tap rounded-md px-2 py-1 text-xs text-ink-soft hover:bg-paper-deep hover:text-ink"
-              >
-                收起
-              </button>
+              <div className="flex items-center gap-2">
+                <div className="flex rounded-md border border-line/70 p-0.5 text-xs" role="group" aria-label="批注筛选">
+                  <button
+                    onClick={() => setAnnFilter('all')}
+                    aria-pressed={annFilter === 'all'}
+                    className={`tap rounded px-2 py-0.5 ${annFilter === 'all' ? 'bg-brand/10 text-brand' : 'text-ink-soft hover:text-ink'}`}
+                  >
+                    全部{(annotations?.length ?? 0) > 0 ? ` ${annotations!.length}` : ''}
+                  </button>
+                  <button
+                    onClick={() => setAnnFilter('open')}
+                    aria-pressed={annFilter === 'open'}
+                    className={`tap rounded px-2 py-0.5 ${annFilter === 'open' ? 'bg-brand/10 text-brand' : 'text-ink-soft hover:text-ink'}`}
+                  >
+                    只看未处理{(annotations ?? []).filter(isOpen).length > 0 ? ` ${(annotations ?? []).filter(isOpen).length}` : ''}
+                  </button>
+                </div>
+                <button
+                  onClick={() => setAnnOpen(false)}
+                  className="tap rounded-md px-2 py-1 text-xs text-ink-soft hover:bg-paper-deep hover:text-ink"
+                >
+                  收起
+                </button>
+              </div>
             </div>
 
             <div className="border-b border-line/60 px-4 py-3">
@@ -1698,13 +1998,25 @@ function Editor({
               </div>
             </div>
 
-            {!annotations || annotations.length === 0 ? (
-              <p className="px-4 py-7 text-center text-xs leading-relaxed text-ink-soft/85">
-                还没有批注。圈一段正文，写一句提醒，存在本章里。
-              </p>
-            ) : (
+            {(() => {
+              const shown = (annotations ?? []).filter((a) => annFilter === 'all' || isOpen(a))
+              if (!annotations || annotations.length === 0) {
+                return (
+                  <p className="px-4 py-7 text-center text-xs leading-relaxed text-ink-soft/85">
+                    还没有批注。圈一段正文，写一句提醒，存在本章里。
+                  </p>
+                )
+              }
+              if (shown.length === 0) {
+                return (
+                  <p className="px-4 py-7 text-center text-xs leading-relaxed text-ink-soft/85">
+                    没有未处理的批注，都处理完了。
+                  </p>
+                )
+              }
+              return (
               <ul className="divide-y divide-line/60">
-                {annotations.map((a) => {
+                {shown.map((a) => {
                   const alive = anchorAlive(latest.current, a)
                   const open = isOpen(a)
                   return (
@@ -1795,7 +2107,8 @@ function Editor({
                   )
                 })}
               </ul>
-            )}
+              )
+            })()}
           </div>
         </div>
       )}
@@ -1870,12 +2183,14 @@ function ChapterList({
   onPick: (id: number) => void
   onKeyDown: (e: GridKey) => void
 }) {
-  type Slot = { kind: 'head'; label: string; n: number } | { kind: 'row'; c: ChapterRow }
+  // 卷头 key 用卷 id，不用显示名：两卷同名（或都叫「未分卷」）时，同名 key 会让 React
+  // 复用错行、把某一卷的展开/高亮状态串到另一卷上。
+  type Slot = { kind: 'head'; key: string; label: string; n: number } | { kind: 'row'; c: ChapterRow }
   const ref = useRef<HTMLDivElement>(null)
   const slots = useMemo(() => {
     const out: Slot[] = []
     for (const g of groups) {
-      if (hasVols) out.push({ kind: 'head', label: g.volume ? volumeLabel(g.volume) : '未分卷', n: g.chapters.length })
+      if (hasVols) out.push({ kind: 'head', key: String(g.volume?.id ?? 'none'), label: g.volume ? volumeLabel(g.volume) : '未分卷', n: g.chapters.length })
       for (const c of g.chapters) out.push({ kind: 'row', c })
     }
     return out
@@ -1947,7 +2262,7 @@ function ChapterList({
       {slots.slice(ws, we).map((s) =>
         s.kind === 'head' ? (
           <div
-            key={'h-' + s.label}
+            key={'h-' + s.key}
             style={{ height: LIST_HEAD }}
             className="flex items-center justify-between gap-2 px-2 text-xs text-ink-soft/85"
           >
@@ -1983,6 +2298,20 @@ function ChapterList({
 
 function ManuscriptInner() {
   const projectId = useApp((s) => s.currentProjectId)!
+  /** 身份从 localStorage 读，别的窗口/设置页改了这边跟着变，不用刷新 */
+  const [role, setRole] = useState<MemberRole>(() => loadRole())
+  useEffect(() => {
+    const sync = () => setRole(loadRole())
+    window.addEventListener('storage', sync)
+    window.addEventListener('focus', sync)
+    return () => {
+      window.removeEventListener('storage', sync)
+      window.removeEventListener('focus', sync)
+    }
+  }, [])
+  /** 正文是创作产物：只有作者能写；编辑/运营/只读只能看和批注 */
+  const canEdit = can(role, 'edit')
+
   const [params, setParams] = useSearchParams()
   const targetIndex = params.get('index')
   const hitTerm = params.get('hit')
@@ -2040,7 +2369,7 @@ function ManuscriptInner() {
       }
     }
     if (!activeId || !sorted.some((c) => c.id === activeId)) {
-      const last = Number(localStorage.getItem(lastKey) || '')
+      const last = Number(safeGet(lastKey) || '')
       const back = sorted.find((c) => c.index === last)
       setActiveId(back ? back.id! : sorted[0].id!)
     }
@@ -2055,7 +2384,7 @@ function ManuscriptInner() {
       <EmptyHint>
         还没有章节。
         <Link to="/chapters" className="ml-1 font-medium text-brand underline">
-          先去细细纲加一章
+          先去细纲加一章
         </Link>
       </EmptyHint>
     )
@@ -2074,7 +2403,7 @@ function ManuscriptInner() {
     setActiveId(id)
     const idx = sorted.find((c) => c.id === id)?.index
     if (idx == null) return
-    localStorage.setItem(lastKey, String(idx))
+    safeSet(lastKey, String(idx))
     setParams(
       (prev) => {
         const n = new URLSearchParams(prev)
@@ -2088,41 +2417,49 @@ function ManuscriptInner() {
   const goto = (c: typeof prev) => c && pick(c.id!)
   /** 续写下一章：写完最后一章直接往下写，不用回细纲页加一行再翻回来 */
   const createNext = async () => {
+    if (!canEdit) {
+      toast(`当前身份「${role}」不能新建章节`, 'error')
+      return
+    }
     void flushAllWrites() // 换到新章前，把这一章没落盘的字先发出去
-    // 章号必须进事务重查：sorted 是内存快照，两个窗口同时点「续写下一章」会拿到同一个
-    // index，之后 ?index= 指向、卷章统计、目录顺序全乱，而且没有任何报错。
-    const { id, index: nextIndex } = await db.transaction('rw', db.chapters, async () => {
-      const rows = await db.chapters.where('projectId').equals(projectId).toArray()
-      const nextIndex = rows.reduce((m, c) => (c.index > m ? c.index : m), 0) + 1
-      const id = await db.chapters.add({
-        projectId,
-        index: nextIndex,
-        title: '',
-        goal: '',
-        conflict: '',
-        hookType: '',
-        pleasureType: '',
-        characterIds: [],
-        wordTarget: chapterWordsFallback(project?.chapterWords ?? 0),
-        content: '',
-        status: 'draft',
-        storyDay: null,
-        createdAt: now(),
-        updatedAt: now(),
-      } as ChapterRow)
-      return { id, index: nextIndex }
-    })
-    setActiveId(Number(id))
-    localStorage.setItem(lastKey, String(nextIndex))
-    setParams(
-      (prev) => {
-        const n = new URLSearchParams(prev)
-        n.delete('hit')
-        n.set('index', String(nextIndex))
-        return n
-      },
-      { replace: true },
-    )
+    try {
+      // 章号必须进事务重查：sorted 是内存快照，两个窗口同时点「续写下一章」会拿到同一个
+      // index，之后 ?index= 指向、卷章统计、目录顺序全乱，而且没有任何报错。
+      const { id, index: newIndex } = await db.transaction('rw', db.chapters, async () => {
+        const rows = await db.chapters.where('projectId').equals(projectId).toArray()
+        const newIndex = rows.reduce((m, c) => (c.index > m ? c.index : m), 0) + 1
+        const id = await db.chapters.add({
+          projectId,
+          index: newIndex,
+          title: '',
+          goal: '',
+          conflict: '',
+          hookType: '',
+          pleasureType: '',
+          characterIds: [],
+          wordTarget: chapterWordsFallback(project?.chapterWords ?? 0),
+          content: '',
+          status: 'draft',
+          storyDay: null,
+          createdAt: now(),
+          updatedAt: now(),
+        } as ChapterRow)
+        return { id, index: newIndex }
+      })
+      setActiveId(Number(id))
+      safeSet(lastKey, String(newIndex))
+      setParams(
+        (prev) => {
+          const n = new URLSearchParams(prev)
+          n.delete('hit')
+          n.set('index', String(newIndex))
+          return n
+        },
+        { replace: true },
+      )
+    } catch (e) {
+      toast(e instanceof Error ? `新建失败：${e.message}` : '新建章节失败', 'error')
+    }
   }
   const nextIndex = sorted.length ? sorted[sorted.length - 1].index + 1 : 1
   const total = sorted.reduce((s, c) => s + (wordsById.get(c.id!) ?? 0), 0)
@@ -2234,6 +2571,8 @@ function ManuscriptInner() {
           <Btn
             variant="ghost"
             className="w-full text-xs"
+            disabled={!canEdit}
+            title={canEdit ? undefined : `当前身份「${role}」不能新建章节`}
             onClick={() => void createNext()}
           >
             + 续写第 {nextIndex} 章
@@ -2256,7 +2595,9 @@ function ManuscriptInner() {
           zen={zen}
           onZen={setZen}
           pos={{ at: activeIdx + 1, total: sorted.length }}
-            focusAnn={focusAnn}
+          focusAnn={focusAnn}
+          role={role}
+          canEdit={canEdit}
         />
       </div>
     </div>
@@ -2270,13 +2611,3 @@ export function ManuscriptPage() {
     </RequireProject>
   )
 }
-
-
-
-
-
-
-
-
-
-

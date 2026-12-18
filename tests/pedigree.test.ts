@@ -1,7 +1,7 @@
 import './support'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { arcOrder } from '../src/lib/pedigree'
+import { arcOrder, roleCoverage, roleOk, pedigreeStats, pedigreeVerdict } from '../src/lib/pedigree'
 import type { CharacterRow } from '../src/db/types'
 
 const mk = (id: number, firstChapter: number | null): CharacterRow => ({
@@ -29,4 +29,30 @@ test('同章按本地 id 稳序；随附出场标记与三件套完成度', () =
   assert.equal(out[0].onStage, true)
   assert.equal(out[0].three.filled, 0)
   assert.equal(arcOrder([mk(7, null)])[0].onStage, false)
+})
+
+const withRole = (id: number, role: string): CharacterRow => ({ ...mk(id, 1), role })
+
+test('功能位配额：上下限都算，两个主角不再显示绿灯', () => {
+  assert.equal(roleOk(1, 1, 1), true)
+  assert.equal(roleOk(0, 1, 1), false)
+  assert.equal(roleOk(2, 1, 1), false)
+
+  const roles = roleCoverage([withRole(1, '主角'), withRole(2, '主角')])
+  assert.equal(roles.find((r) => r.role === '主角')!.ok, false)
+  const stats = pedigreeStats([withRole(1, '主角'), withRole(2, '主角')], [])
+  assert.match(pedigreeVerdict(stats), /超配.*主角/)
+})
+
+test('主要对手配额跟卷数走：无卷至少 1 个，4 卷要 4 个', () => {
+  const two = roleCoverage([withRole(1, '主要对手'), withRole(2, '主要对手')], 4)
+  const foe = two.find((r) => r.role === '主要对手')!
+  assert.equal(foe.min, 1)
+  assert.equal(foe.max, 4)
+  assert.equal(foe.ok, true)
+  const five = roleCoverage(Array.from({ length: 5 }, (_, i) => withRole(i + 1, '主要对手')), 4)
+  assert.equal(five.find((r) => r.role === '主要对手')!.ok, false)
+  const none = roleCoverage([withRole(1, '主要对手')], 0).find((r) => r.role === '主要对手')!
+  assert.equal(none.min, 1)
+  assert.equal(none.label, '至少 1 个')
 })

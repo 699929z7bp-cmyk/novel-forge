@@ -10,6 +10,7 @@ import type { ID } from '../db/types'
  *   - retention.chapterNo（第几章的追读）
  *   - characters.firstChapter（人物首次出场）
  *   - timeline.chapter（年表节点在哪章交代）
+ *   - materials.chapterRef（素材引用到哪一章）
  * 名词表的「首现章」自 v21 起不再存字段，由正文引用索引现算，所以这里不用搬。
  * 所以重排不能只改 chapters —— 必须在同一个事务里把上面这些引用一起搬过去，
  * 否则一次拖动就会让「第 12 章埋的伏笔」挂到别的章上，而界面上看不出任何异常。
@@ -32,6 +33,7 @@ export async function reorderChapters(projectId: ID, orderedIds: ID[]): Promise<
       db.characters,
       db.terms,
       db.timeline,
+      db.materials,
       db.volumes,
       db.snapshots,
     ],
@@ -120,6 +122,13 @@ export async function reorderChapters(projectId: ID, orderedIds: ID[]): Promise<
         const chapter = remap(x.chapter)
         if (chapter === x.chapter) continue
         await db.timeline.update(x.id!, { chapter, updatedAt: stamp })
+      }
+
+      // 素材的引用章：跟年表一样跟着搬，重排后「跳到第 N 章」才不会指错
+      for (const m of await db.materials.where('projectId').equals(projectId).toArray()) {
+        const chapterRef = remap(m.chapterRef)
+        if (chapterRef === m.chapterRef) continue
+        await db.materials.update(m.id!, { chapterRef, updatedAt: stamp })
       }
 
       // 快照上的章号只用于展示（「第 3 章 · 12:40 那一版」），跟着搬一下就行

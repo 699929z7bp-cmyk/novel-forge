@@ -39,6 +39,8 @@ export interface StageStatusInput {
   settingFilled: number
   /** 细纲红报警数：填满也拦住「正文」这一步，和细纲页收口条同一个完成定义 */
   chapterBlocking?: number
+  /** 大纲红线数：填满也拦住「细纲」这一步，和大纲页收口条同一个完成定义 */
+  volumeBlocking?: number
 }
 
 export interface StageStatus {
@@ -96,7 +98,8 @@ export function getStageStatuses(i: StageStatusInput): StageStatus[] {
       n: meta('/outline').n,
       label: meta('/outline').label,
       started: outline.started,
-      done: outline.done,
+      // 页面收口条会拦红线；侧栏 / 总览必须同口径，否则「总览说完成、页面说有矛盾」
+      done: outline.done && (i.volumeBlocking ?? 0) === 0,
       val: outline.val,
     },
     {
@@ -105,7 +108,7 @@ export function getStageStatuses(i: StageStatusInput): StageStatus[] {
       label: meta('/chapters').label,
       // 细纲完成口径与细纲页收口条、项目库主按钮同一个纯函数
       started: chapter.started,
-      done: chapter.done,
+      done: chapter.done && (i.chapterBlocking ?? 0) === 0,
       val: chapter.val,
     },
     {

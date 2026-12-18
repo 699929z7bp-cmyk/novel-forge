@@ -87,6 +87,7 @@ const TABLE_LABEL: Record<SettingTableName, string> = {
   numericFacts: '数值',
   timeline: '年表',
   materials: '素材',
+  foreshadows: '伏笔',
 }
 
 export const settingTableLabel = (table: SettingTableName): string => TABLE_LABEL[table]
@@ -94,10 +95,14 @@ export const settingTableLabel = (table: SettingTableName): string => TABLE_LABE
 type AnyRow = Record<string, unknown> & { id?: ID; projectId: ID }
 
 const nameOf = (row: AnyRow): string => {
-  const pick = ['name', 'label', 'dimension', 'title'] as const
+  // 伏笔没有 name/title，正文就是它的名字；取第一句，别把回收站撑成长条
+  const pick = ['name', 'label', 'dimension', 'title', 'content'] as const
   for (const k of pick) {
     const v = row[k]
-    if (typeof v === 'string' && v.trim()) return v.trim()
+    if (typeof v === 'string' && v.trim()) {
+      const flat = v.trim().replace(/\s+/g, ' ')
+      return k === 'content' && flat.length > 40 ? `${flat.slice(0, 40)}…` : flat
+    }
   }
   return '未命名'
 }

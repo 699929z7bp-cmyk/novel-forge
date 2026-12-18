@@ -35,7 +35,7 @@ import { projectStage } from '../lib/pipeline'
 import { topicStatus } from '../lib/topic'
 import { capacity, DEFAULT_OPS, todayStr, todayStatus } from '../lib/ops'
 import { crossTodos } from '../lib/crossTodo'
-import { chapterWordsFallback, VOLUME_WORDS } from '../lib/volumes'
+import { chapterWordsFallback, VOLUME_WORDS, volumeLint } from '../lib/volumes'
 import { toast } from '../lib/toast'
 import type { ChapterRow, CharacterRow, Project, VolumeRow } from '../db/types'
 
@@ -1005,6 +1005,10 @@ export function ProjectsPage() {
                   dirDone: s.dirDone,
                   dirTotal: s.dirTotal,
                   dirBlocking: s.dirBlocked,
+                  volumeBlocking: volumeLint(s.volumeRows, chs, {
+                    targetWords: p.targetWords,
+                    chapterWords: p.chapterWords,
+                  }).filter((i) => i.level === 'red').length,
                   opsDays: s.opsDays,
                   lastWrite: s.lastWrite,
                 })

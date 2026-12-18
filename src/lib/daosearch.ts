@@ -5,7 +5,7 @@
  * 1. 只取公开热度榜（月票、读者数、收藏、推荐票等）。首订 / 均订任何平台都不公开展示，
  *    本层拿不到，也不假装能拿到——拉进来的书首订列留空，全职判断仍需自查。
  * 2. 无后端：桌面版经 Rust 的 cloud_get 转发（请求不带 Origin，绕开 CORS）；
- *    网页版直连会被对方 cors_not_allowed 拒绝，统一回退「批量粘贴」。
+ *    网页版直连会被对方 cors_not_allowed 拒绝，回退到页面的「手动录入」粘贴书单。
  * 3. Key 只存本次会话（sessionStorage），不进 localStorage、不进备份、不随书同步。
  *
  * 商用须知：DaoSearch 个人 / 研究 / 社区免费，商用需先取得对方书面许可；
@@ -135,12 +135,12 @@ async function dsGet<T>(path: string, params: Record<string, string>, key: strin
   } catch (e) {
     // 网页版：CORS 预检被拒 / 断网，fetch 直接 reject；桌面版：Rust 命令异常
     if (!inDesktop()) {
-      throw new DsError('网页版无法直连 DaoSearch（对方禁止跨域），请用桌面版，或改用批量粘贴')
+      throw new DsError('网页版无法直连 DaoSearch（对方禁止跨域），请用桌面版，或在下方「手动录入」粘贴书单')
     }
     const msg = e instanceof Error ? e.message : ''
     // 旧桌面版还没有 cloud_get 命令（尚未随本次更新重新编译）
     if (/cloud_get|unknown command|command.*not (found|registered)/i.test(msg)) {
-      throw new DsError('当前桌面版还没有联网榜单能力，请更新到最新版桌面应用，或改用批量粘贴')
+      throw new DsError('当前桌面版还没有联网榜单能力，请更新到最新版桌面应用，或在下方「手动录入」粘贴书单')
     }
     throw new DsError(`请求失败：${msg}`)
   }
@@ -154,7 +154,7 @@ async function dsGet<T>(path: string, params: Record<string, string>, key: strin
   if (status === 401) throw new DsError('Key 无效或未填（401），去 daosearch.io 账户页重取')
   if (status === 403) throw new DsError('对方拒绝了请求（403）：网页版无法直连，请用桌面版，或检查 Key 是否被停')
   if (status === 404) throw new DsError('没找到这个榜单（404），换个源或榜单试试')
-  if (status === 429) throw new DsError('当日额度用尽（429），明天再来，或改用批量粘贴')
+  if (status === 429) throw new DsError('当日额度用尽（429），明天再来，或在下方「手动录入」粘贴书单')
   if (status < 200 || status >= 300) {
     throw new DsError(`接口返回 ${status}：${(body.error?.message ?? text).slice(0, 160)}`)
   }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { toast } from '../lib/toast'
@@ -50,8 +50,8 @@ const volumeFields: FieldDef[] = [
   { key: 'characterIds', label: '本卷人物', type: 'character-picker' },
   { key: 'sideLines', label: '副线 / 支线', type: 'textarea', wide: true },
   { key: 'tags', label: '卷标签', type: 'tags' },
-  { key: 'storyDayFrom', label: '故事内第几天（起）', type: 'number', min: 1, placeholder: '可留空' },
-  { key: 'storyDayTo', label: '故事内第几天（止）', type: 'number', min: 1, placeholder: '可留空' },
+  { key: 'storyDayFrom', label: '故事内第几天（起）', type: 'positiveInt', min: 1, placeholder: '可留空' },
+  { key: 'storyDayTo', label: '故事内第几天（止）', type: 'positiveInt', min: 1, placeholder: '可留空' },
   { key: 'note', label: '备注', type: 'textarea', wide: true },
 ]
 
@@ -103,10 +103,21 @@ function OutlineAiPanel({ project, dir, volumes, canEdit }: {
 
   const adopt = async (idx: number) => {
     const card = cards[idx]
-    if (!card || card.adopted) return
-    await db.volumes.update(card.volume.id!, { ...card.patch, updatedAt: now() })
-    setCards((list) => list.map((c, i) => (i === idx ? { ...c, adopted: true } : c)))
-    toast(`已补第 ${card.volume.index} 卷 ${card.filled} 格卷纲；采纳后请自己改一版。`, 'ok')
+    if (!canEdit || !card || card.adopted || card.volume.id == null) return
+    try {
+      // 与字段级保存同一口径：别窗刚改过这一卷就不覆盖，写失败要可见且不能假报已采纳
+      const fresh = await db.volumes.get(card.volume.id)
+      if (fresh && fresh.updatedAt > (card.volume.updatedAt ?? 0)) {
+        toast('这一卷刚在别处改过，AI 候选没有覆盖它', 'error')
+        return
+      }
+      await db.volumes.update(card.volume.id, { ...card.patch, updatedAt: now() })
+      setCards((list) => list.map((c, i) => (i === idx ? { ...c, adopted: true } : c)))
+      toast(`已补第 ${card.volume.index} 卷 ${card.filled} 格卷纲；采纳后请自己改一版。`, 'ok')
+    } catch (e) {
+      noteError(e, 'outline-ai-adopt')
+      toast('采纳失败，卷纲没有写进本机；再试一次', 'error')
+    }
   }
 
   const drop = (idx: number) => setCards((list) => list.filter((_, i) => i !== idx))
@@ -249,7 +260,7 @@ function OutlineInner() {
   const project = useLiveQuery(() => projectById(projectId), [projectId])
   const volumesRaw = useLiveQuery(() => db.volumes.where('projectId').equals(projectId).toArray(), [projectId])
   // 旧库 / 坏记录兜底：读取先把卷记录补成字段类型安全的形态，避免缺字段、类型异常崩页
-  const volumes = (volumesRaw ?? []).map(sanitizeVolumeRow)
+  const volumes = useMemo(() => (volumesRaw ?? []).map(sanitizeVolumeRow), [volumesRaw])
   const chapters = useLiveQuery(() => chaptersOf(projectId), [projectId])
   const dir = useLiveQuery(() => db.direction.get(projectId), [projectId])
   const characters = useLiveQuery(
@@ -262,8 +273,12 @@ function OutlineInner() {
     const m = window.location.hash.match(/^#vol-(\d+)$/)
     if (!m) return
     const el = document.getElementById(`vol-${m[1]}`)
-    if (el) el.scrollIntoView({ block: 'center' })
-  }, [volumes, chapters])
+    if (el) {
+      el.scrollIntoView({ block: 'center' })
+      // 滚完就清 hash：否则以后任何一次重渲染都会把作者滚回这张卡片
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+    }
+  }, [volumes])
 
   /* 伏笔已经单独成页了，这里只报一个数、给一个入口 */
   const fs = useLiveQuery(
@@ -314,6 +329,11 @@ function OutlineInner() {
 
   const seedVolumes = async () => {
     if (!canEdit) return
+    // 双开 / 连点兜底：已经建过卷就不再批量塞一遍重复卷号
+    if ((await db.volumes.where('projectId').equals(projectId).count()) > 0) {
+      toast('这本书已经有卷了，没有重复建', 'error')
+      return
+    }
     const t0 = now()
     try {
       await db.volumes.bulkAdd(
@@ -358,22 +378,32 @@ function OutlineInner() {
     const b = cur[j]
     const aOrder = volumeSortKey(a)
     const bOrder = volumeSortKey(b)
-    await db.transaction('rw', db.volumes, async () => {
-      await db.volumes.update(a.id!, { order: bOrder, updatedAt: now() })
-      await db.volumes.update(b.id!, { order: aOrder, updatedAt: now() })
-    })
+    try {
+      await db.transaction('rw', db.volumes, async () => {
+        await db.volumes.update(a.id!, { order: bOrder, updatedAt: now() })
+        await db.volumes.update(b.id!, { order: aOrder, updatedAt: now() })
+      })
+    } catch (err) {
+      noteError(err, 'outline-move')
+      toast('卷顺序没写进本机；再试一次', 'error')
+    }
   }
 
   /** 一键归一：按当前展示序把卷号与展示序重置为 1..n，消除空洞 */
   const renumber = async () => {
     if (readOnly) return
     const plan = renumberVolumes(sorted)
-    await db.transaction('rw', db.volumes, async () => {
-      for (const p of plan) {
-        await db.volumes.update(p.id, { index: p.index, order: p.order, updatedAt: now() })
-      }
-    })
-    toast(`卷号已按当前顺序归一为 1–${plan.length}`)
+    try {
+      await db.transaction('rw', db.volumes, async () => {
+        for (const p of plan) {
+          await db.volumes.update(p.id, { index: p.index, order: p.order, updatedAt: now() })
+        }
+      })
+      toast(`卷号已按当前顺序归一为 1–${plan.length}`)
+    } catch (err) {
+      noteError(err, 'outline-renumber')
+      toast('卷号归一失败，没写进本机；再试一次', 'error')
+    }
   }
 
   const onRenumberClick = async () => {
@@ -383,6 +413,44 @@ function OutlineInner() {
     }
     setArmRenumber(false)
     await renumber()
+  }
+
+  /** 新卷默认行；序号交给下面的事务版 onAdd 在库里重查后覆盖 */
+  const makeVolumeDefault = (rows: VolumeRow[]): Omit<VolumeRow, 'id'> => ({
+    projectId,
+    index: rows.length + 1,
+    order: rows.length + 1,
+    title: '',
+    goal: '',
+    conflict: '',
+    climax: '',
+    hook: '',
+    fromChapter: null,
+    toChapter: null,
+    characterIds: [],
+    sideLines: '',
+    status: '规划中',
+    tags: [],
+    note: '',
+    storyDayFrom: null,
+    storyDayTo: null,
+    createdAt: t,
+    updatedAt: t,
+  })
+
+  /** 卷号必须进事务重查：双开同时「加一卷」拿 rows.length+1 会撞出重复卷号 */
+  const addVolume = async (rows: VolumeRow[]) => {
+    if (readOnly) return
+    try {
+      await db.transaction('rw', db.volumes, async () => {
+        const fresh = await db.volumes.where('projectId').equals(projectId).toArray()
+        const next = fresh.reduce((m, v) => Math.max(m, Number(v.index) || 0), 0) + 1
+        await db.volumes.add({ ...makeVolumeDefault(rows), index: next, order: next } as VolumeRow)
+      })
+    } catch (err) {
+      noteError(err, 'outline-add')
+      toast('加卷失败，没写进本机；再试一次', 'error')
+    }
   }
 
   return (
@@ -599,32 +667,13 @@ function OutlineInner() {
           titleKey="title"
           addLabel="加一卷"
           onReorder={moveVolume}
+          onAdd={addVolume}
           cardId={(v) => `vol-${v.id}`}
           searchable
           collapsible
           bulk
           characters={characters ?? []}
-          makeDefault={(rows) => ({
-            projectId,
-            index: rows.length + 1,
-            order: rows.length + 1,
-            title: '',
-            goal: '',
-            conflict: '',
-            climax: '',
-            hook: '',
-            fromChapter: null,
-            toChapter: null,
-            characterIds: [],
-            sideLines: '',
-            status: '规划中',
-            tags: [],
-            note: '',
-            storyDayFrom: null,
-            storyDayTo: null,
-            createdAt: t,
-            updatedAt: t,
-          })}
+          makeDefault={makeVolumeDefault}
           badge={(d) => {
             const v = d as VolumeRow
             const filled = fourOf(v as (typeof sorted)[number])
@@ -684,11 +733,7 @@ function OutlineInner() {
         blocking={outline.blocking}
         to="/chapters"
         nextLabel="⑤ 细纲"
-        note={
-          outline.blocking > 0
-            ? `四件事和章范围都填了，但还有 ${outline.blocking} 处红线矛盾 —— 改完再拆章，否则细纲是照着矛盾的卷纲做的。`
-            : '卷和伏笔定完就能拆章。大纲不求细，求方向不漂 —— 逐章落点在细纲里做。'
-        }
+        note="卷和伏笔定完就能拆章。大纲不求细，求方向不漂 —— 逐章落点在细纲里做。红线与缺口由体检区逐条列出。"
       />
     </div>
   )

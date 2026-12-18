@@ -1,8 +1,13 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { db, now } from '../db/db'
-import type { TimelineRow } from '../db/types'
+import type { ID, MemberRole, TimelineRow } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
-import { PageHeader, Section } from '../components/ui'
+import { Badge, PageHeader, Section } from '../components/ui'
 import { EntityList, type FieldDef } from '../components/EntityList'
+import { can, loadRole } from '../lib/permission'
+import { noteError } from '../lib/errorLog'
+import { toast } from '../lib/toast'
 import { useApp } from '../store/app'
 
 const timelineFields: FieldDef[] = [
@@ -20,6 +25,41 @@ const timelineFields: FieldDef[] = [
  */
 function TimelineInner() {
   const projectId = useApp((s) => s.currentProjectId)!
+  const [role, setRole] = useState<MemberRole>(() => loadRole())
+
+  /** 身份是 localStorage：别的窗口 / 设置页改了，这里跟着变，不用刷新 */
+  useEffect(() => {
+    const sync = () => setRole(loadRole())
+    window.addEventListener('storage', sync)
+    window.addEventListener('focus', sync)
+    return () => {
+      window.removeEventListener('storage', sync)
+      window.removeEventListener('focus', sync)
+    }
+  }, [])
+  /** 年表是世界观规划产物：作者 / 编辑可写，运营 / 只读只看（与卷纲口径一致） */
+  const readOnly = !can(role, 'plan')
+
+  /** 相邻交换展示序；order 归一到 1..n 之外的空洞不影响排序 */
+  const move = async (id: ID, dir: -1 | 1) => {
+    if (readOnly) return
+    const rows = await db.timeline.where('projectId').equals(projectId).toArray()
+    const cur = [...rows].sort((a, b) => a.order - b.order)
+    const i = cur.findIndex((r) => r.id === id)
+    const j = i + dir
+    if (i < 0 || j < 0 || j >= cur.length) return
+    const a = cur[i]
+    const b = cur[j]
+    try {
+      await db.transaction('rw', db.timeline, async () => {
+        await db.timeline.update(a.id!, { order: b.order, updatedAt: now() })
+        await db.timeline.update(b.id!, { order: a.order, updatedAt: now() })
+      })
+    } catch (err) {
+      noteError(err, 'timeline-move')
+      toast('顺序没写进本机；再试一次', 'error')
+    }
+  }
 
   return (
     <div className="space-y-4">
@@ -27,6 +67,7 @@ function TimelineInner() {
         step="◷"
         title="架空年表"
         desc="对现在影响最大的历史节点：什么时候发生、留下了什么。读者卷一看到的矛盾，多半能在这里找到根。"
+        actions={readOnly ? <Badge tone="warn">只读 · {role}</Badge> : undefined}
       />
       <Section
         title="历史节点"
@@ -50,6 +91,21 @@ function TimelineInner() {
             updatedAt: now(),
           })}
           empty="先记一个对现在影响最大的历史节点，比如一场大战、一次禁令、一件遗物。"
+          readOnly={readOnly}
+          searchable
+          collapsible
+          onReorder={move}
+          cardId={(r) => `timeline-${r.id}`}
+          rowExtra={(r) =>
+            r.chapter != null ? (
+              <Link
+                to={`/manuscript?index=${r.chapter}`}
+                className="mt-2 inline-block text-xs font-medium text-brand underline"
+              >
+                首次交代于第 {r.chapter} 章 →
+              </Link>
+            ) : null
+          }
         />
       </Section>
     </div>

@@ -1,143 +1,65 @@
-import { useEffect, useRef, useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { db, now } from '../db/db'
-import type { MaterialKind, MaterialRow } from '../db/types'
+import type { ID, MaterialKind, MaterialRow, MemberRole } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
-import { Badge, Btn, EmptyHint, Input, PageHeader, Section, Textarea } from '../components/ui'
-import { TagInput } from '../components/TagInput'
-import { ConfirmButton } from '../components/ConfirmButton'
+import { Badge, PageHeader, Section } from '../components/ui'
+import { EntityList, type FieldDef } from '../components/EntityList'
+import { can, loadRole } from '../lib/permission'
+import { noteError } from '../lib/errorLog'
+import { toast } from '../lib/toast'
 import { useApp } from '../store/app'
 
 const KINDS: MaterialKind[] = ['桥段', '灵感', '资料']
 
-/** 一条素材：攒下来就能用的东西。编辑即存，不另设保存按钮 */
-function MaterialCard({ row, onDeleted }: { row: MaterialRow; onDeleted: () => void }) {
-  const [draft, setDraft] = useState(row)
-  const pending = useRef<Record<string, unknown>>({})
-  const timer = useRef<number | undefined>(undefined)
-  const dirty = useRef(false)
+const materialFields: FieldDef[] = [
+  { key: 'title', label: '标题', type: 'text', placeholder: '一句话说清这条是什么' },
+  { key: 'kind', label: '类型', type: 'select', options: KINDS },
+  { key: 'content', label: '内容 / 用法', type: 'textarea', wide: true, placeholder: '细节、怎么用、用在哪段冲突里' },
+  { key: 'chapterRef', label: '引用章（可空）', type: 'chapter', placeholder: '第 12 章' },
+  { key: 'tags', label: '标签', type: 'tags', wide: true },
+]
 
-  useEffect(() => {
-    if (!dirty.current) setDraft(row)
-  }, [row])
-  useEffect(() => () => window.clearTimeout(timer.current), [])
-
-  const patch = (key: string, val: unknown) => {
-    setDraft((d) => ({ ...d, [key]: val }) as MaterialRow)
-    pending.current = { ...pending.current, [key]: val }
-    dirty.current = true
-    window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(async () => {
-      await db.materials.update(row.id!, { ...pending.current, updatedAt: now() })
-      pending.current = {}
-      dirty.current = false
-    }, 350)
-  }
-
-  return (
-    <div className="rounded-xl border border-line bg-surface">
-      <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <Badge tone="brand">{draft.kind}</Badge>
-          <span className="truncate text-sm font-semibold text-ink">
-            {draft.title || <span className="font-normal text-ink-soft/85">未命名素材</span>}
-          </span>
-        </div>
-        <ConfirmButton
-          onConfirm={async () => {
-            await db.materials.delete(row.id!)
-            onDeleted()
-          }}
-          title="删除这条素材"
-          className="inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-xs text-ink-soft/85 transition-colors hover:bg-danger-bg hover:text-danger-ink"
-          confirmClassName="inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-xs font-medium text-danger-ink hover:bg-danger-bg-strong"
-        >
-          删除
-        </ConfirmButton>
-      </div>
-      <div className="grid gap-3 p-4 sm:grid-cols-2">
-        <label className="sm:col-span-2">
-          <span className="mb-1 block text-xs font-medium text-ink-soft">标题</span>
-          <Input value={draft.title} placeholder="一句话说清这条是什么" onChange={(e) => patch('title', e.target.value)} />
-        </label>
-        <label className="sm:col-span-2">
-          <span className="mb-1 block text-xs font-medium text-ink-soft">内容 / 用法</span>
-          <Textarea grow rows={2} value={draft.content} placeholder="细节、怎么用、用在哪段冲突里" onChange={(e) => patch('content', e.target.value)} />
-        </label>
-        <label>
-          <span className="mb-1 block text-xs font-medium text-ink-soft">类型</span>
-          <Input value={draft.kind} onChange={(e) => patch('kind', e.target.value)} list="material-kinds" />
-          <datalist id="material-kinds">
-            {KINDS.map((k) => (
-              <option key={k} value={k} />
-            ))}
-          </datalist>
-        </label>
-        <label>
-          <span className="mb-1 block text-xs font-medium text-ink-soft">引用章（可空）</span>
-          <Input
-            type="number"
-            value={draft.chapterRef == null ? '' : String(draft.chapterRef)}
-            placeholder="第 12 章"
-            onChange={(e) => patch('chapterRef', e.target.value === '' ? null : Number(e.target.value))}
-          />
-        </label>
-        <label className="sm:col-span-2">
-          <span className="mb-1 block text-xs font-medium text-ink-soft">标签</span>
-          <TagInput value={draft.tags} onChange={(v) => patch('tags', v)} />
-        </label>
-        {draft.chapterRef != null && (
-          <Link
-            to={`/manuscript?index=${draft.chapterRef}`}
-            className="text-xs font-medium text-brand underline sm:col-span-2"
-          >
-            跳到第 {draft.chapterRef} 章
-          </Link>
-        )}
-      </div>
-    </div>
-  )
-}
-
+/**
+ * 素材库：攒下来就能用的东西。编辑即存，不另设保存按钮。
+ * 底层复用 EntityList —— 权限门控 / 回收站 / 保存状态 / 失败重试 / 卸载 flush /
+ * 撤销删除 / 批量 / 章节号清洗全部继承，不再自己维护一套更弱的防抖。
+ */
 function MaterialsInner() {
   const projectId = useApp((s) => s.currentProjectId)!
-  const [kind, setKind] = useState<MaterialKind | 'all'>('all')
-  const [q, setQ] = useState('')
+  const [role, setRole] = useState<MemberRole>(() => loadRole())
 
-  const rows = useLiveQuery(
-    () => db.materials.where('projectId').equals(projectId).toArray(),
-    [projectId],
-  )
+  useEffect(() => {
+    const sync = () => setRole(loadRole())
+    window.addEventListener('storage', sync)
+    window.addEventListener('focus', sync)
+    return () => {
+      window.removeEventListener('storage', sync)
+      window.removeEventListener('focus', sync)
+    }
+  }, [])
+  /** 素材是世界观/创作资料：作者 / 编辑可写，运营 / 只读只看（与设定页「改设定」口径一致） */
+  const readOnly = !can(role, 'edit')
 
-  const add = async () => {
-    const t = now()
-    await db.materials.add({
-      projectId,
-      kind: '灵感',
-      title: '',
-      content: '',
-      tags: [],
-      chapterRef: null,
-      order: (rows?.length ?? 0) + 1,
-      createdAt: t,
-      updatedAt: t,
-    } as MaterialRow)
+  const move = async (id: ID, dir: -1 | 1) => {
+    if (readOnly) return
+    const rows = await db.materials.where('projectId').equals(projectId).toArray()
+    const cur = [...rows].sort((a, b) => a.order - b.order)
+    const i = cur.findIndex((r) => r.id === id)
+    const j = i + dir
+    if (i < 0 || j < 0 || j >= cur.length) return
+    const a = cur[i]
+    const b = cur[j]
+    try {
+      await db.transaction('rw', db.materials, async () => {
+        await db.materials.update(a.id!, { order: b.order, updatedAt: now() })
+        await db.materials.update(b.id!, { order: a.order, updatedAt: now() })
+      })
+    } catch (err) {
+      noteError(err, 'materials-move')
+      toast('顺序没写进本机；再试一次', 'error')
+    }
   }
-
-  if (!rows) return <div className="h-40 animate-pulse rounded-xl bg-paper-deep" />
-
-  const kw = q.trim().toLowerCase()
-  const shown = rows
-    .filter((r) => (kind === 'all' ? true : r.kind === kind))
-    .filter(
-      (r) =>
-        !kw ||
-        `${r.title} ${r.content} ${r.tags.join(' ')}`.toLowerCase().includes(kw),
-    )
-    .sort((a, b) => a.order - b.order)
-
-  const count = (k: MaterialKind) => rows.filter((r) => r.kind === k).length
 
   return (
     <div className="space-y-4">
@@ -145,59 +67,46 @@ function MaterialsInner() {
         step="🏷"
         title="素材库"
         desc="攒下来的桥段、灵感、参考资料。先记下来再说，写卡壳时翻得到就够了；标签和引用章方便以后回查。"
-        actions={
-          <Btn variant="primary" onClick={add}>
-            + 记一条素材
-          </Btn>
-        }
+        actions={readOnly ? <Badge tone="warn">只读 · {role}</Badge> : undefined}
       />
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        <button
-          type="button"
-          onClick={() => setKind('all')}
-          className={`rounded-lg border px-2.5 py-1 text-xs transition-colors ${
-            kind === 'all' ? 'border-brand/35 bg-brand/10 font-medium text-brand' : 'border-line text-ink-soft hover:bg-surface hover:text-ink'
-          }`}
-        >
-          全部 {rows.length}
-        </button>
-        {KINDS.map((k) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => setKind(k)}
-            className={`rounded-lg border px-2.5 py-1 text-xs transition-colors ${
-              kind === k ? 'border-brand/35 bg-brand/10 font-medium text-brand' : 'border-line text-ink-soft hover:bg-surface hover:text-ink'
-            }`}
-          >
-            {k} {count(k)}
-          </button>
-        ))}
-        {rows.length > 6 && (
-          <Input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="搜标题 / 内容 / 标签"
-            className="w-full max-w-[220px] py-1 text-xs"
-          />
-        )}
-      </div>
-
-      <Section title="素材列表" desc="条目即改即存；引用章可以直接跳过去看正文。">
-        {shown.length === 0 ? (
-          <EmptyHint>
-            {rows.length === 0
-              ? '还没有素材。读到好桥段、想到一个点子，先往这里丢一条，标签之后再补。'
-              : '这一栏是空的。'}
-          </EmptyHint>
-        ) : (
-          <div className="space-y-3">
-            {shown.map((m) => (
-              <MaterialCard key={m.id} row={m} onDeleted={() => undefined} />
-            ))}
-          </div>
-        )}
+      <Section title="素材列表" desc="条目即改即存；引用章可以直接跳过去看正文。删除进回收站，7 天内可恢复。">
+        <EntityList<MaterialRow>
+          table={db.materials}
+          projectId={projectId}
+          fields={materialFields}
+          titleKey="title"
+          badge={(r) => <Badge tone="brand">{r.kind}</Badge>}
+          addLabel="记一条素材"
+          empty="还没有素材。读到好桥段、想到一个点子，先往这里丢一条，标签之后再补。"
+          makeDefault={(rows) => ({
+            projectId,
+            kind: '灵感',
+            title: '',
+            content: '',
+            tags: [],
+            chapterRef: null,
+            order: rows.length ? Math.max(...rows.map((r) => r.order)) + 1 : 1,
+            createdAt: now(),
+            updatedAt: now(),
+          })}
+          readOnly={readOnly}
+          searchable
+          collapsible
+          bulk
+          onReorder={move}
+          cardId={(r) => `material-${r.id}`}
+          rowExtra={(r) =>
+            r.chapterRef != null ? (
+              <Link
+                to={`/manuscript?index=${r.chapterRef}`}
+                className="mt-2 inline-block text-xs font-medium text-brand underline"
+              >
+                跳到第 {r.chapterRef} 章 →
+              </Link>
+            ) : null
+          }
+        />
       </Section>
     </div>
   )

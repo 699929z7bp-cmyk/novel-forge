@@ -238,9 +238,10 @@ export function SettingsPage() {
               <Section title="接口配置" desc="只在这个浏览器里保存，不随书同步，也不会出现在云端。">
                 <AiConfig />
               </Section>
-              <Section title="它只做润色，不写正文" desc="这条边界写死在代码里。">
+              <Section title="它只出草稿和候选，不写正文" desc="这条边界写死在代码里，四处都守着。">
                 <div className="space-y-1.5 text-xs leading-relaxed text-ink-soft">
-                  <div>· 方向页：只出「哪里不一样」的几种说法。</div>
+                  <div>· 方向页：整页方向草稿（六维 / 定位 / 纪律）与「哪里不一样」的候选。</div>
+                  <div>· 大纲页：给已有卷补空白四件事、评审现有卷纲；手写内容默认不动。</div>
                   <div>· 正文页：选中一段可润色 / 降重 / 降 AI 味，换字换句，不换情节、不续写、不按细纲成章。</div>
                   <button
                     type="button"

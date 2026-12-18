@@ -139,13 +139,35 @@ function ChapterPlanInner() {
   /** 未刷进库的字段级改动：20ms 防抖合并，关页 / 切走由 flusher 强制落盘 */
   const pending = useRef(new Map<ID, Partial<ChapterRow>>())
   const timers = useRef(new Map<ID, ReturnType<typeof setTimeout>>())
+  /**
+   * 兜底落盘必须拿到「最新一版」writeRow：flusher 在首屏骨架态就注册（依赖 []），
+   * 那一轮组件在早退前根本没执行到 writeRow 的定义；闭包直接引用会踩 TDZ，
+   * 先把 pending 删空再抛错，异常又被 flushAllWrites 吞掉 —— 改动静默丢失。
+   */
+  const writeRowRef = useRef<((id: ID, patch: Partial<ChapterRow>) => Promise<void>) | null>(null)
+  /** 取消某章还没落库的补丁：恢复历史 / 批量 / 覆盖导入 / 撤销前调用，防旧草稿回写 */
+  const cancelPending = (id: ID) => {
+    const t = timers.current.get(id)
+    if (t) clearTimeout(t)
+    timers.current.delete(id)
+    pending.current.delete(id)
+  }
+  const cancelAllPending = () => {
+    for (const t of timers.current.values()) clearTimeout(t)
+    timers.current.clear()
+    pending.current.clear()
+  }
 
   const [importing, setImporting] = useState(false)
+  /** 导入写库中：只用于禁用导入键防重复点击；与弹窗开关 importing 分离，避免打开弹窗就把导入键锁死 */
+  const [importBusy, setImportBusy] = useState(false)
   const [adding, setAdding] = useState(false)
   const [importText, setImportText] = useState('')
   const [insertNOpen, setInsertNOpen] = useState(false)
   const [insertN, setInsertN] = useState('5')
   const [importMode, setImportMode] = useState<ImportMode>('append')
+  /** 覆盖导入的两步确认：第一次只 arm，第二次才真写库；切模式 / 关弹窗即撤销 */
+  const [armReplace, setArmReplace] = useState(false)
   const [showCfg, setShowCfg] = useState(false)
   const [showTrash, setShowTrash] = useState(false)
   const [alarmFilter, setAlarmFilter] = useState<'all' | 'red' | 'yellow'>('all')
@@ -193,11 +215,21 @@ function ChapterPlanInner() {
         })
       } else if (step.op === 'reorder') {
         await reorderChapters(projectId, step.ordered)
+      } else if (step.op === 'restoreBackup') {
+        cancelAllPending()
+        await db.transaction('rw', db.chapters, db.trash, async () => {
+          for (const id of step.deleteIds) await db.chapters.delete(id)
+          for (const row of step.rows) await db.chapters.put(row)
+          for (const id of step.trashIds) await db.trash.delete(id)
+        })
       } else {
         await db.transaction('rw', db.chapters, async () => {
           for (const old of step.rows) {
+            cancelPending(old.id)
             const fresh = await db.chapters.get(old.id)
             if (!fresh) continue
+            // 别窗在这期间改过这一章：不覆盖（与字段级保存同一口径）
+            if (old.beforeUpdatedAt != null && fresh.updatedAt > old.beforeUpdatedAt) continue
             await db.chapters.update(old.id, { ...old.patch, updatedAt: Date.now() })
           }
         })
@@ -210,14 +242,15 @@ function ChapterPlanInner() {
     if (!canEdit) return
     const popped = popUndo(undoStack.current)
     if (!popped) return
-    undoStack.current = popped.rest
-    setUndoCount(undoStack.current.length)
-    saveUndoStack(projectId, undoStack.current)
     try {
       await runUndoSteps(popped.entry.steps)
+      // 成功后才出栈：失败时命令还在，用户可以再点一次重试（步骤本身可重复执行）
+      undoStack.current = popped.rest
+      setUndoCount(undoStack.current.length)
+      saveUndoStack(projectId, undoStack.current)
     } catch (e) {
       noteError(e, 'chapter-undo')
-      toast('撤销失败，改动可能没完全回退', 'error')
+      toast('撤销失败，改动可能没完全回退；命令已保留，可再点一次', 'error')
     }
   }
   /** 批量改表单：keep = 不改；钩子/爽点可选清空，状态改草稿/定稿，目标字数留空 = 不改 */
@@ -272,7 +305,9 @@ function ChapterPlanInner() {
       const d = colDrag.current
       if (!d) return
       const w = clampCol(d.key, d.startW + (ev.clientX - d.startX))
-      setCols((prev) => ({ ...prev, [d.key]: w }))
+      // 同步写 ref：最后一下 pointermove 的 setState 可能还没渲染，松手就存会丢掉最后一次微调
+      colsRef.current = { ...colsRef.current, [d.key]: w }
+      setCols(colsRef.current)
     }
     const onUp = () => {
       colDrag.current = null
@@ -548,26 +583,36 @@ function ChapterPlanInner() {
   /** 手动改任一筛选即脱离已存视图：当前是自定义组合 */
   const touchFilter = () => setActiveViewId(null)
 
-  const commitSaveView = () => {
+  const commitSaveView = async () => {
     const name = viewName.trim()
     if (!name) return
     const next = saveViewInto(views, name, currentFilter())
-    setViews(next)
-    void db.projects.update(projectId, { planViews: next })
-    const hit = next.find((v) => v.name === name)
-    setActiveViewId(hit?.id ?? null)
-    setSaveOpen(false)
-    setViewName('')
-    toast('视图已保存')
+    try {
+      await db.projects.update(projectId, { planViews: next })
+      setViews(next)
+      const hit = next.find((v) => v.name === name)
+      setActiveViewId(hit?.id ?? null)
+      setSaveOpen(false)
+      setViewName('')
+      toast('视图已保存')
+    } catch (e) {
+      noteError(e, 'chapter-view-save')
+      toast('视图没存进本机；再试一次', 'error')
+    }
   }
 
-  const removeActiveView = () => {
+  const removeActiveView = async () => {
     if (!activeViewId) return
     const next = deleteViewFrom(views, activeViewId)
-    setViews(next)
-    void db.projects.update(projectId, { planViews: next })
-    setActiveViewId(null)
-    toast('已删除视图')
+    try {
+      await db.projects.update(projectId, { planViews: next })
+      setViews(next)
+      setActiveViewId(null)
+      toast('已删除视图')
+    } catch (e) {
+      noteError(e, 'chapter-view-delete')
+      toast('视图没删掉；再试一次', 'error')
+    }
   }
 
   /** 切换项目：重载本书视图，解除激活，避免上一本书的筛选串过来 */
@@ -698,7 +743,7 @@ function ChapterPlanInner() {
         if (t) clearTimeout(t)
         pending.current.delete(id)
         timers.current.delete(id)
-        void writeRow(id, patch)
+        void writeRowRef.current?.(id, patch)
       }
     }
     return registerFlusher(flush)
@@ -978,6 +1023,8 @@ function ChapterPlanInner() {
       toast('保存失败，改动还没写进本机；再试一次', 'error')
     }
   }
+  // 每次渲染都把最新闭包交给 flusher：它只在挂载时注册一次，绝不能捕获首屏骨架态的作用域
+  writeRowRef.current = writeRow
 
   const save = (id: ID, patch: Partial<ChapterRow>) => {
     if (!canEdit) return
@@ -1035,6 +1082,7 @@ function ChapterPlanInner() {
     try {
       await db.transaction('rw', db.chapters, async () => {
         for (const row of selectedVisible) {
+          cancelPending(row.id!)
           const fresh = await db.chapters.get(row.id!)
           if (!fresh) continue
           const snap = sorted.find((c) => c.id === row.id)
@@ -1054,6 +1102,7 @@ function ChapterPlanInner() {
               status: old.status,
               wordTarget: old.wordTarget ?? 0,
             },
+            beforeUpdatedAt: old.updatedAt,
           })),
       }])
       toast(`已批量更新 ${selectedVisible.length} 章`)
@@ -1216,6 +1265,8 @@ function ChapterPlanInner() {
     if (historyId == null || readOnly || !snap.plan) return
     const row = sorted.find((c) => c.id === historyId)
     if (!row) return
+    // 先把这一章还没落库的防抖补丁撤掉，否则 20ms 后旧草稿会把恢复结果盖回去
+    cancelPending(historyId)
     try {
       const fresh = await db.chapters.get(historyId)
       // 别窗在这期间改过这一章：不覆盖，提示先处理冲突（与正文页恢复同口径）
@@ -1245,13 +1296,23 @@ function ChapterPlanInner() {
   }
 
   const runImport = async () => {
-    if (!canEdit) return
-    if (!previewRows.length) return
-    setImporting(true)
+    if (!canEdit || !previewRows.length || importBusy) return
+    // 覆盖是不可逆级别的操作：第一次点击只 arm，第二次才真写库
+    if (importMode === 'replace' && !armReplace) {
+      setArmReplace(true)
+      return
+    }
+    setArmReplace(false)
+    setImportBusy(true)
+    // 覆盖导入会把旧章整批换掉，任何还没落库的单格补丁都必须先撤掉
+    cancelAllPending()
     let added = 0
     let skipped = 0
+    let oldRows: ChapterRow[] = []
+    const backupTrashIds: ID[] = []
+    const importedIds: ID[] = []
     try {
-      await db.transaction('rw', db.chapters, async () => {
+      await db.transaction('rw', db.chapters, db.trash, async () => {
         const rowsNow = await db.chapters.where('projectId').equals(projectId).toArray()
         const existing = new Set(rowsNow.map((c) => c.title.trim()))
 
@@ -1264,8 +1325,19 @@ function ChapterPlanInner() {
           }
           rows = kept
         }
-        // 覆盖：先清掉本书现有章，再从 1 编号写入
+        // 覆盖：旧章整行写进章节回收站（7 天可恢复），再清库从 1 编号写入。
+        // 不直接 delete() 是为了留后悔药；引用锚点不会自动搬迁，提示里说清楚。
         if (importMode === 'replace') {
+          oldRows = rowsNow
+          for (const r of rowsNow) {
+            const { id: _drop, ...snapshot } = r
+            backupTrashIds.push(await db.trash.add({
+              projectId,
+              index: r.index,
+              chapter: snapshot,
+              deletedAt: Date.now(),
+            }))
+          }
           await db.chapters.where('projectId').equals(projectId).delete()
         }
 
@@ -1287,17 +1359,32 @@ function ChapterPlanInner() {
           createdAt: now(),
           updatedAt: now(),
         }))
-        if (payload.length) await db.chapters.bulkAdd(payload)
+        for (const row of payload) {
+          const id = await db.chapters.add(row)
+          if (id != null) importedIds.push(id)
+        }
         added = payload.length
       })
+      // 整批覆盖进撤销栈：删新章 + 原样写回旧章（含 id）+ 清掉导入前的留底
+      if (importMode === 'replace' && oldRows.length) {
+        pushUndoEntry(`覆盖导入前 ${oldRows.length} 章`, [{
+          op: 'restoreBackup',
+          rows: oldRows,
+          deleteIds: importedIds,
+          trashIds: backupTrashIds,
+        }])
+      }
       setImportText('')
       setImporting(false)
-      if (importMode === 'replace') toast(`已覆盖并导入 ${added} 章`)
+      setImportBusy(false)
+      if (importMode === 'replace') toast(`已覆盖并导入 ${added} 章；旧章在回收站留了 7 天，引用锚点请核对`)
       else if (skipped > 0) toast(`导入 ${added} 章，按标题跳过 ${skipped} 条重复`)
       else toast(`已导入 ${added} 章`)
     } catch (err) {
       noteError(err, 'chapter-import')
       setImporting(false)
+      setImportBusy(false)
+      setArmReplace(false)
       toast('细纲导入失败，没写进本机；再试一次', 'error')
     }
   }
@@ -1350,38 +1437,47 @@ function ChapterPlanInner() {
     })
   }
 
-  /** 节奏带 / 缩略条共用的色块配色：空白 / 钩爽都有 / 只有一样 / 两样都空 */
-  const stripCls = (c: ChapterRow): string => {
+  /** 节奏带 / 缩略条共用的色块配色：空白 / 钩爽都有 / 只有一样 / 两样都空。单一真源，避免两处漂移 */
+  const stripInfo = (c: ChapterRow): { cls: string; blank: boolean } => {
     const hasHook = !!c.hookType
     const hasPle = !!c.pleasureType
     const blank =
       !(c.title ?? '').trim() && !(c.goal ?? '').trim() && !(c.conflict ?? '').trim() &&
       !hasHook && !hasPle && !(c.content ?? '').trim()
-    return blank
-      ? 'bg-line'
-      : hasHook && hasPle
-        ? 'bg-brand'
-        : hasHook || hasPle
-          ? 'bg-brand/40'
-          : 'bg-amber-400/70'
+    return {
+      blank,
+      cls: blank
+        ? 'bg-line'
+        : hasHook && hasPle
+          ? 'bg-brand'
+          : hasHook || hasPle
+            ? 'bg-brand/40'
+            : 'bg-amber-400/70',
+    }
+  }
+
+  /** 全局缩略条分桶：主表已窗口化，这里也别为万章建一万个按钮 */
+  const OVERVIEW_MAX = 600
+  const overviewStep = Math.max(1, Math.ceil(sorted.length / OVERVIEW_MAX))
+  const overviewBuckets: Array<{ first: ChapterRow; last: ChapterRow; count: number; cls: string }> = []
+  for (let i = 0; i < sorted.length; i += overviewStep) {
+    const chunk = sorted.slice(i, Math.min(sorted.length, i + overviewStep))
+    // 桶内取“最满”的一格颜色：空白 < 两样都空 < 只有一样 < 钩爽都有
+    const rank = (s: string) => ({ 'bg-line': 0, 'bg-amber-400/70': 1, 'bg-brand/40': 2, 'bg-brand': 3 })[s] ?? 0
+    const cls = chunk.reduce((best, c) => {
+      const s = stripInfo(c).cls
+      return rank(s) > rank(best) ? s : best
+    }, 'bg-line')
+    overviewBuckets.push({ first: chunk[0], last: chunk[chunk.length - 1], count: chunk.length, cls })
   }
 
   const stripPages = Math.max(1, Math.ceil(sorted.length / STRIP_MAX))
   const sp = Math.min(stripPage, stripPages - 1)
   const strip = sorted.slice(sp * STRIP_MAX, (sp + 1) * STRIP_MAX).map((c) => {
-    const hasHook = !!c.hookType
-    const hasPle = !!c.pleasureType
     const words = countWords(c.content)
     const target = c.wordTarget || 0
     const pct = target > 0 ? Math.min(1, words / target) : 0
-    const blank = !(c.title ?? '').trim() && !(c.goal ?? '').trim() && !(c.conflict ?? '').trim() && !hasHook && !hasPle && !(c.content ?? '').trim()
-    const cls = blank
-      ? 'bg-line'
-      : hasHook && hasPle
-        ? 'bg-brand'
-        : hasHook || hasPle
-          ? 'bg-brand/40'
-          : 'bg-amber-400/70'
+    const { cls } = stripInfo(c)
     const level = alarmLevelByIndex.get(c.index)
     const done = isDone(c.status)
     return {
@@ -1700,11 +1796,15 @@ function ChapterPlanInner() {
           desc="每行一章，用 |、｜、丨 或 Tab 分隔：标题 | 本章目标 | 核心冲突 | 钩子类型 | 爽点类型 | 出场人物（逗号 / 顿号分隔）| 目标字数。列可留空。"
           actions={
             <div className="flex gap-2">
-              <Btn variant="ghost" onClick={() => setImporting(false)}>
+              <Btn variant="ghost" onClick={() => { setImporting(false); setArmReplace(false) }}>
                 取消
               </Btn>
-              <Btn variant="primary" onClick={runImport} disabled={importing || previewRows.length === 0}>
-                导入
+              <Btn
+                variant={importMode === 'replace' && armReplace ? 'danger' : 'primary'}
+                onClick={runImport}
+                disabled={importBusy || previewRows.length === 0}
+              >
+                {importMode === 'replace' && armReplace ? '再点一次确认覆盖导入' : '导入'}
               </Btn>
             </div>
           }
@@ -1726,14 +1826,18 @@ function ChapterPlanInner() {
                 ['replace', '覆盖现有章'],
               ] as const
             ).map(([mode, label]) => (
-              <Btn key={mode} variant={importMode === mode ? 'primary' : 'ghost'} onClick={() => setImportMode(mode)}>
+              <Btn
+                key={mode}
+                variant={importMode === mode ? 'primary' : 'ghost'}
+                onClick={() => { setImportMode(mode); setArmReplace(false) }}
+              >
                 {label}
               </Btn>
             ))}
           </div>
           {importMode === 'replace' && (
             <p className="mt-2 text-xs text-red-600">
-              覆盖会先清空本书现有全部细纲章，再写入粘贴内容；确认无误后再导入。
+              覆盖会把本书现有细纲章整批移入回收站（7 天可恢复）再从第 1 章写入；需连点两次导入键确认。伏笔 / 追读等按章号锚定的引用不会自动搬迁，恢复旧章时章号可能顺延。
             </p>
           )}
 
@@ -2197,23 +2301,24 @@ function ChapterPlanInner() {
             </EmptyHint>
           ) : null}
 
-          {/* 全局缩略对照条：全量章节概览，不分页；高亮当前可视区间，点一格定位 */}
+          {/* 全局缩略对照条：按章数分桶，万章也只建 ~600 个按钮；点桶跳到首章 */}
           {sorted.length > 0 && (
             <div className="mb-2 rounded-xl border border-line bg-surface px-3 py-2">
               <div className="flex h-3 items-stretch gap-[1px]">
-                {sorted.map((c) => {
+                {overviewBuckets.map((b, i) => {
                   const inView =
                     visibleRange.first != null &&
-                    c.index >= visibleRange.first &&
-                    c.index <= (visibleRange.last ?? c.index)
+                    b.last.index >= visibleRange.first &&
+                    b.first.index <= (visibleRange.last ?? b.first.index)
                   return (
                     <button
-                      key={c.id}
+                      key={i}
                       type="button"
-                      onClick={() => jumpTo(c.index)}
-                      title={`第 ${c.index} 章 · ${c.title || '未命名'}`}
-                      aria-label={`第 ${c.index} 章`}
-                      className={`flex-1 rounded-[1px] ${stripCls(c)} ${inView ? 'ring-1 ring-inset ring-ink/50' : 'opacity-55'}`}
+                      onClick={() => jumpTo(b.first.index)}
+                      title={`第 ${b.first.index}–${b.last.index} 章（${b.count} 章）· 点此跳到首章`}
+                      aria-label={`第 ${b.first.index}–${b.last.index} 章`}
+                      style={{ flexGrow: b.count, flexBasis: 0 }}
+                      className={`rounded-[1px] ${b.cls} ${inView ? 'ring-1 ring-inset ring-ink/50' : 'opacity-55'}`}
                     />
                   )
                 })}
@@ -2558,7 +2663,7 @@ function ChapterPlanInner() {
                                 </button>
                                 <ConfirmButton
                                   title={`删除第 ${row.index} 章（进回收站，7 天内可恢复）`}
-                                  onConfirm={() => trashChapter(row.id!)}
+                                  onConfirm={() => { cancelPending(row.id!); return trashChapter(row.id!) }}
                                   confirmText="移至回收站"
                                   confirmClassName="inline-flex h-6 items-center whitespace-nowrap rounded-md border border-danger-line-strong bg-danger-bg px-2 text-xs text-danger-ink hover:bg-danger-bg-strong"
                                   className="inline-flex h-6 w-6 items-center justify-center rounded-md text-xs text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-danger-bg hover:text-danger-ink sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"

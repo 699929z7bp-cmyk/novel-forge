@@ -9,7 +9,7 @@ import { RequireProject } from '../components/RequireProject'
 import { RelationGraph } from '../components/RelationGraph'
 import { PageSkeleton, Badge, Btn, Card, EmptyHint, ProgressBar, ProgressRing, StatCard } from '../components/ui'
 import { useApp } from '../store/app'
-import { countWords } from '../lib/rules'
+import { countWords, computeAlarms, DEFAULT_ALARMS } from '../lib/rules'
 import { runChecks } from '../lib/checks'
 import { capacity, opsStats, retentionStats, todayStr, fmtDate, weekCompare } from '../lib/ops'
 import { getDirectionStatus } from '../lib/direction'
@@ -189,6 +189,7 @@ function AllBooksPanel({ currentId }: { currentId: number }) {
 
 function OverviewInner() {
   const projectId = useApp((s) => s.currentProjectId)!
+  const globalAlarms = useApp((s) => s.alarms)
   const checksCfg = useApp((s) => s.checks)
   const opsCfg = useApp((s) => s.ops)
   const lastExportAt = useApp((s) => s.lastExportAt)
@@ -270,7 +271,7 @@ function OverviewInner() {
       trashCount,
       lastLocalBackup,
     }
-  }, [projectId])
+  }, [projectId, globalAlarms])
 
   /**
    * 一致性校验要扫全书正文（2000 章 ≈ 300ms）：先让页面出画面，
@@ -395,6 +396,18 @@ function OverviewInner() {
       filled: g.filled,
     }))
 
+    // 红线口径与页面收口条同源：有矛盾时总览不得把大纲 / 细纲标成完成
+    const outlineIssues = volumeLint(volumes, sorted, {
+      targetWords: project.targetWords,
+      chapterWords: project.chapterWords,
+    })
+    const chapterRed = computeAlarms(sorted, characters, {
+      ...DEFAULT_ALARMS,
+      ...globalAlarms,
+      ...(project.alarms ?? {}),
+    }).filter((a) => a.level === 'red').length
+    const volumeRed = outlineIssues.filter((i) => i.level === 'red').length
+
     /** 九阶段状态统一走 stageStatus 纯函数（与侧栏圆点同一口径），这里只覆写大纲的动态佐证值 */
     const statuses = getStageStatuses({
       project,
@@ -404,6 +417,8 @@ function OverviewInner() {
       dirDone: dirStatus.completion.done,
       dirTotal: dirStatus.completion.total,
       dirBlocking: dirBlocking.length,
+      chapterBlocking: chapterRed,
+      volumeBlocking: volumeRed,
       opsDays: data.opsDaily.length,
       retentionCount: data.retention.length,
       foreshadowCount: foreshadows.length,
@@ -475,8 +490,7 @@ function OverviewInner() {
         tone: 'neutral',
       })
     }
-    // 大纲缺口：与大纲页同一套口径（volumeLint + outlineStatus），红灯优先，可直达 /outline
-    const outlineIssues = volumeLint(volumes, sorted, { targetWords: project.targetWords, chapterWords: project.chapterWords })
+    // 大纲缺口：与大纲页同一套口径（上面算好的 outlineIssues + outlineStatus），红灯优先，可直达 /outline
     const outline = outlineStatus(volumes, outlineIssues)
     if (outline.gaps.some((g) => g.key === 'no-volume')) {
       todos.push({ text: '还没分卷，先按目标字数把卷数定下来', to: '/outline', tone: 'neutral' })

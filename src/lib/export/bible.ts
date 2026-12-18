@@ -5,6 +5,7 @@ import type {
   DirectionProfile,
   FactionRow,
   GoldenFingerRow,
+  MaterialRow,
   NumericFactRow,
   PowerSystem,
   Project,
@@ -82,6 +83,8 @@ export interface BibleInput {
   constraints: ConstraintRow[]
   numericFacts: NumericFactRow[]
   timeline: TimelineRow[]
+  /** 素材库：可选，老调用方 / 测试不传也能导出 */
+  materials?: MaterialRow[]
 }
 
 const enc = new TextEncoder()
@@ -165,6 +168,7 @@ export function buildBibleDoc(input: BibleInput, now = Date.now()): BibleDoc {
     ['约束', `${input.constraints.filter((c) => c.enabled).length} 条在用`],
     ['数值', `${input.numericFacts.length} 条`],
     ['年表', `${input.timeline.length} 个节点`],
+    ['素材', `${input.materials?.length ?? 0} 条`],
     ['分卷', `${volCount} 卷`],
   ]
 
@@ -475,6 +479,40 @@ export function buildBibleDoc(input: BibleInput, now = Date.now()): BibleDoc {
     })
   }
 
+  /* ---------- 11. 素材库 ---------- */
+  if (input.materials?.length) {
+    // 按类型分组：桥段 / 灵感 / 资料各成一段，跟界面筛选口径一致
+    const byKind = new Map<string, MaterialRow[]>()
+    for (const m of input.materials) {
+      const key = clean(m.kind) || '未分类'
+      if (!byKind.has(key)) byKind.set(key, [])
+      byKind.get(key)!.push(m)
+    }
+    const blocks = [...byKind.entries()].map(([kind, list]) => ({
+      kind: 'items' as const,
+      items: [...list]
+        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+        .map((m) => ({
+          title: clean(m.title) || '未命名素材',
+          meta: [
+            kind,
+            m.chapterRef == null ? null : `第 ${m.chapterRef} 章引用`,
+            (m.tags ?? []).map(clean).filter(Boolean).length
+              ? (m.tags ?? []).map(clean).filter(Boolean).join(' · ')
+              : null,
+          ]
+            .filter(Boolean)
+            .join(' · '),
+          fields: kv([['内容 / 用法', m.content]]),
+        })),
+    }))
+    sections.push({
+      id: 'materials',
+      title: '素材库',
+      blocks,
+    })
+  }
+
   const title = clean(project.title) || '未命名作品'
   const meta = [
     [clean(project.genreGroup), (project.subGenres ?? []).map(clean).filter(Boolean).join(' / ')]
@@ -777,7 +815,7 @@ export function buildBibleFile(doc: BibleDoc, format: BibleFormat): BuiltFile {
 export async function loadBibleInput(projectId: number): Promise<BibleInput | null> {
   const project = await db.projects.get(projectId)
   if (!project) return null
-  const [direction, powerSystem, volumes, worldDims, goldenFingers, factions, characters, relations, terms, constraints, numericFacts, timeline] =
+  const [direction, powerSystem, volumes, worldDims, goldenFingers, factions, characters, relations, terms, constraints, numericFacts, timeline, materials] =
     await Promise.all([
       db.direction.get(projectId),
       db.powerSystems.get(projectId),
@@ -791,6 +829,7 @@ export async function loadBibleInput(projectId: number): Promise<BibleInput | nu
       db.constraints.where('projectId').equals(projectId).toArray(),
       db.numericFacts.where('projectId').equals(projectId).toArray(),
       db.timeline.where('projectId').equals(projectId).toArray(),
+      db.materials.where('projectId').equals(projectId).toArray(),
     ])
   return {
     project,
@@ -806,5 +845,6 @@ export async function loadBibleInput(projectId: number): Promise<BibleInput | nu
     constraints,
     numericFacts,
     timeline,
+    materials,
   }
 }

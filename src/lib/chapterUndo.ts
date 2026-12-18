@@ -8,7 +8,8 @@
  * 落 localStorage；执行由页面侧根据命令重建 db 调用（见 ChapterPlanPage 的 runUndo）。
  */
 
-import type { ID, ChapterStatus } from '../db/types'
+import type { ID, ChapterStatus, ChapterRow } from '../db/types'
+import { sanitizeChapterRow } from './chapterSanitize'
 
 /** 单步撤销命令 —— 全部是纯数据，JSON 可无损往返 */
 export type UndoStep =
@@ -27,8 +28,12 @@ export type UndoStep =
           status: ChapterStatus
           wordTarget: number
         }
+        /** 操作前该章的 updatedAt：执行撤销时别窗改过就跳过，不覆盖 */
+        beforeUpdatedAt?: number
       }>
     }
+  /** 覆盖导入的逆操作：删掉新导入的章、原样写回旧章（含 id）、清掉导入前留底 */
+  | { op: 'restoreBackup'; rows: ChapterRow[]; deleteIds: ID[]; trashIds: ID[] }
 
 export interface UndoEntry {
   /** 撤销按钮上显示的短说明，如「克隆第 5 章」 */
@@ -83,6 +88,7 @@ function sanitizeStep(raw: unknown): UndoStep | null {
     const out: Array<{
       id: ID
       patch: { hookType: string; pleasureType: string; status: ChapterStatus; wordTarget: number }
+      beforeUpdatedAt?: number
     }> = []
     for (const r of s.rows) {
       if (!r || typeof r !== 'object') return null
@@ -105,9 +111,27 @@ function sanitizeStep(raw: unknown): UndoStep | null {
           status: p.status as ChapterStatus,
           wordTarget: p.wordTarget,
         },
+        ...(typeof row.beforeUpdatedAt === 'number' && Number.isFinite(row.beforeUpdatedAt)
+          ? { beforeUpdatedAt: row.beforeUpdatedAt }
+          : {}),
       })
     }
     return { op: 'restore', rows: out }
+  }
+  if (s.op === 'restoreBackup') {
+    if (
+      !Array.isArray(s.rows) ||
+      !Array.isArray(s.deleteIds) || !s.deleteIds.every(isId) ||
+      !Array.isArray(s.trashIds) || !s.trashIds.every(isId)
+    ) return null
+    const rows: ChapterRow[] = []
+    for (const raw of s.rows) {
+      if (!raw || typeof raw !== 'object') return null
+      const r = raw as Record<string, unknown>
+      if (!isId(r.id) || typeof r.index !== 'number' || !Number.isFinite(r.index)) return null
+      rows.push(sanitizeChapterRow(r, 2000))
+    }
+    return { op: 'restoreBackup', rows, deleteIds: s.deleteIds, trashIds: s.trashIds }
   }
   return null
 }

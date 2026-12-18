@@ -93,6 +93,59 @@ test('坏库 / 旧版本 / 畸形命令一律读成空栈或丢弃坏条目', ()
   clearUndoStack(pid)
 })
 
+test('restore 带操作前时间戳：合法值往返保留，脏值忽略', () => {
+  const pid = 900006
+  localStorage.setItem(`nf:chapter-undo:${pid}`, JSON.stringify({
+    v: 2,
+    stack: [{
+      label: '批量改',
+      steps: [{
+        op: 'restore',
+        rows: [{
+          id: 1,
+          patch: { hookType: '悬念', pleasureType: '', status: 'done', wordTarget: 3000 },
+          beforeUpdatedAt: 12345,
+        }],
+      }],
+    }],
+  }))
+  const loaded = loadUndoStack(pid)
+  const step = loaded[0]?.steps[0]
+  assert.equal(step?.op, 'restore')
+  if (step?.op === 'restore') assert.equal(step.rows[0].beforeUpdatedAt, 12345)
+  clearUndoStack(pid)
+})
+
+test('restoreBackup（覆盖导入的逆操作）可序列化往返；坏行整条丢弃', () => {
+  const pid = 900007
+  const good = {
+    op: 'restoreBackup',
+    rows: [{
+      id: 3, projectId: pid, index: 3, title: '旧章', goal: '', conflict: '', hookType: '',
+      pleasureType: '', characterIds: [], tags: [], sideLine: '', viewpoint: '', wordTarget: 2000,
+      content: '', status: 'draft', storyDay: null, createdAt: 1, updatedAt: 2,
+    }],
+    deleteIds: [9, 10],
+    trashIds: [11],
+  }
+  localStorage.setItem(`nf:chapter-undo:${pid}`, JSON.stringify({ v: 2, stack: [{ label: '覆盖导入', steps: [good] }] }))
+  const loaded = loadUndoStack(pid)
+  assert.equal(loaded.length, 1)
+  const step = loaded[0].steps[0]
+  assert.equal(step?.op, 'restoreBackup')
+  if (step?.op === 'restoreBackup') {
+    assert.deepEqual(step.deleteIds, [9, 10])
+    assert.equal(step.rows[0].title, '旧章')
+  }
+
+  localStorage.setItem(`nf:chapter-undo:${pid}`, JSON.stringify({
+    v: 2,
+    stack: [{ label: '坏行', steps: [{ ...good, rows: [{ id: 'oops', index: 1 }] }] }],
+  }))
+  assert.deepEqual(loadUndoStack(pid), [])
+  clearUndoStack(pid)
+})
+
 test('restore 命令校验字段类型：status 非法整条丢弃', () => {
   const pid = 900005
   localStorage.setItem(`nf:chapter-undo:${pid}`, JSON.stringify({

@@ -1,8 +1,13 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge, Btn } from './ui'
 import { useApp } from '../store/app'
 import { aiCandidates, aiHealth, type AiError } from '../lib/ai'
+
+interface CandidateItem {
+  id: number
+  text: string
+}
 
 /**
  * 候选区：AI 唯一被允许出现的地方。
@@ -27,15 +32,18 @@ export function AiCandidates({
   const health = aiHealth(ai)
   const [loading, setLoading] = useState(false)
   const [err, setErr] = useState('')
-  const [items, setItems] = useState<string[]>([])
+  // 条目带稳定 id：采纳标记按 id 存，丢掉中间项后不会串位到别的候选上。
+  const [items, setItems] = useState<CandidateItem[]>([])
   const [taken, setTaken] = useState<number[]>([])
+  const nextId = useRef(0)
 
   const run = async () => {
     setLoading(true)
     setErr('')
     setTaken([])
     try {
-      setItems(await aiCandidates(ai, task, context(), count))
+      const texts = await aiCandidates(ai, task, context(), count)
+      setItems(texts.map((text) => ({ id: ++nextId.current, text })))
     } catch (e) {
       setItems([])
       setErr((e as AiError).message || '请求失败')
@@ -82,24 +90,24 @@ export function AiCandidates({
 
       {items.length > 0 && (
         <ul className="mt-2 space-y-1.5">
-          {items.map((text, i) => {
-            const used = taken.includes(i)
+          {items.map((item, i) => {
+            const used = taken.includes(item.id)
             return (
               <li
-                key={`${i}-${text.slice(0, 8)}`}
+                key={item.id}
                 className={`flex items-start gap-2 rounded-md border bg-surface px-2.5 py-1.5 ${
                   used ? 'border-brand/30 opacity-50' : 'border-line'
                 }`}
               >
                 <span className="mt-0.5 w-4 shrink-0 text-center text-xs text-ink-soft/85">{i + 1}</span>
-                <span className="min-w-0 flex-1 text-xs leading-relaxed">{text}</span>
+                <span className="min-w-0 flex-1 text-xs leading-relaxed">{item.text}</span>
                 <Btn
                   variant={used ? 'ghost' : 'primary'}
                   className="shrink-0 px-2 py-0.5 text-xs"
                   disabled={used}
                   onClick={() => {
-                    onAdopt(text)
-                    setTaken((t) => [...t, i])
+                    onAdopt(item.text)
+                    setTaken((t) => [...t, item.id])
                   }}
                 >
                   {used ? '已采纳' : '采纳'}
@@ -108,7 +116,7 @@ export function AiCandidates({
                   variant="ghost"
                   className="shrink-0 px-1.5 py-0.5 text-xs"
                   disabled={used}
-                  onClick={() => setItems((list) => list.filter((_, j) => j !== i))}
+                  onClick={() => setItems((list) => list.filter((x) => x.id !== item.id))}
                 >
                   丢掉
                 </Btn>

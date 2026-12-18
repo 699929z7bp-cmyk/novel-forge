@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { canonicalWindowsRoot } from './vite.config'
 
 /**
  * 单文件构建：把所有 JS/CSS/小资源塞进一个 index.html，
@@ -14,7 +15,7 @@ import tailwindcss from '@tailwindcss/vite'
  */
 export default defineConfig({
   base: './',
-  plugins: [react(), tailwindcss()],
+  plugins: [canonicalWindowsRoot(), react(), tailwindcss()],
   define: {
     __SINGLE_FILE__: JSON.stringify(true),
     __BUILD_ID__: JSON.stringify('single-file'),

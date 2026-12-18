@@ -1,13 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
-import type { BenchmarkRow } from '../db/types'
+import type { BenchmarkRow, MemberRole } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
 import { PageHeader, Section, EmptyHint, Badge, Chip, Btn } from '../components/ui'
 import { CoverThumb, RankMedal, MovementBadge, diffRank } from '../components/rankBits'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { DsImportPanel } from '../components/DsImportPanel'
+import { BenchManualEntry } from '../components/BenchManualEntry'
 import { readDsKey, dsBoardEntries } from '../lib/daosearch'
+import { can, loadRole, ROLE_HINT } from '../lib/permission'
 import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
 
@@ -23,6 +25,20 @@ function RankingsInner() {
     () => db.benchmarks.where('projectId').equals(projectId).toArray(),
     [projectId],
   )
+  // 对标书是按项目同步的共享调研数据：写操作（导入 / 删除 / 刷新）按角色裁决，
+  // 只读 / 运营只能看。身份在别的窗口改了，这里跟着变，不用刷新。
+  const [role, setRole] = useState<MemberRole>(() => loadRole())
+  useEffect(() => {
+    const sync = () => setRole(loadRole())
+    window.addEventListener('storage', sync)
+    window.addEventListener('focus', sync)
+    return () => {
+      window.removeEventListener('storage', sync)
+      window.removeEventListener('focus', sync)
+    }
+  }, [])
+  /** 对标书属选题 / 规划材料：作者、编辑可写，运营、只读只读 */
+  const canEdit = can(role, 'plan')
   const [refreshing, setRefreshing] = useState(false)
 
   /** 已有书名（去空格小写），联网导入时去重 */
@@ -44,6 +60,10 @@ function RankingsInner() {
   )
 
   const remove = async (b: BenchmarkRow) => {
+    if (!canEdit) {
+      toast(`当前身份「${role}」只能看调研数据，不能删除`, 'error')
+      return
+    }
     try {
       await db.benchmarks.delete(b.id!)
       toast(`已删除《${b.title || '未命名'}》`, 'ok')
@@ -52,8 +72,23 @@ function RankingsInner() {
     }
   }
 
+  /** 清空全部对标：二次确认由 ConfirmButton 承担，这里只做权限 + 事务删除 */
+  const clearAll = async () => {
+    if (!canEdit || !rows.length) return
+    try {
+      await db.benchmarks.bulkDelete(rows.map((r) => r.id!))
+      toast('已清空全部对标书', 'ok')
+    } catch {
+      toast('清空失败，请重试', 'error')
+    }
+  }
+
   /** 回查最新名次：按来源/榜单分组重拉，匹配 sourceBookId 更新 rank 与 movement */
   const refreshRanks = async () => {
+    if (!canEdit) {
+      toast(`当前身份「${role}」只能看调研数据，不能刷新名次`, 'error')
+      return
+    }
     const key = readDsKey()
     const mine = (benchmarks ?? []).filter((b) => b.source && b.sourceBookId && b.board)
     if (!key) {
@@ -82,10 +117,12 @@ function RankingsInner() {
           const oldRank = b.rank
           const newRank = pos.get(b.sourceBookId!)
           const d = diffRank(oldRank, newRank)
+          // 跌出榜单是「这份榜当前没有它」，不是「名次往下掉」。
+          // 保留 rank 作为历史（下次它重新上榜还能算出升降），只用 out 状态标记并让展示层显示「已下榜」。
           const movement: BenchmarkRow['movement'] = d
             ? d.kind
             : oldRank && !newRank
-              ? 'down'
+              ? 'out'
               : b.movement || ''
           await db.benchmarks.update(b.id!, {
             rank: newRank ?? oldRank,
@@ -110,11 +147,25 @@ function RankingsInner() {
         desc="可选调研，不占主线八步。从 DaoSearch 拉公开热度榜（月票 / 读者数 / 收藏），挑几本同类热门书对照题材与卖点。热度榜不含首订、均订。"
       />
 
+      {!canEdit && (
+        <div className="rounded-xl border border-warn-line bg-warn-bg/60 px-4 py-3 text-xs leading-relaxed text-warn-ink">
+          <span className="font-semibold">只读模式：</span>
+          {ROLE_HINT[role]} 对标书是项目共享的调研数据，当前身份只能看，不能导入、删除或刷新名次。切回作者 / 编辑即可操作。
+        </div>
+      )}
+
       <Section
         title="联网榜单"
         desc="选平台 → 取榜单 → 拉取条目，勾选后导入；已在库里的书自动跳过。"
       >
-        <DsImportPanel projectId={projectId} existingTitles={existingTitles} onImported={() => {}} />
+        <DsImportPanel projectId={projectId} existingTitles={existingTitles} canEdit={canEdit} />
+      </Section>
+
+      <Section
+        title="手动录入"
+        desc="联网拉不到时的退路：网页版被跨域拦截、旧桌面版、当日额度用尽，都可粘贴书单录入。"
+      >
+        <BenchManualEntry projectId={projectId} existingTitles={existingTitles} canEdit={canEdit} />
       </Section>
 
       <Section
@@ -122,9 +173,18 @@ function RankingsInner() {
         desc="来自热度榜的参考书目，按名次排列，只作人气对照，可随时移除。"
         actions={
           <div className="flex items-center gap-2">
-            <Btn size="sm" onClick={() => void refreshRanks()} disabled={refreshing || !rows.length}>
+            <Btn size="sm" onClick={() => void refreshRanks()} disabled={refreshing || !rows.length || !canEdit}>
               {refreshing ? '刷新中…' : '刷新名次'}
             </Btn>
+            {rows.length > 0 && canEdit && (
+              <ConfirmButton
+                title={`清空全部对标书（共 ${rows.length} 本）`}
+                onConfirm={() => void clearAll()}
+                className="inline-flex h-8 items-center rounded-md border border-danger-line/60 px-2 text-xs text-danger-ink transition-colors hover:bg-danger-bg"
+              >
+                清空
+              </ConfirmButton>
+            )}
             <Badge tone="brand">{rows.length} 本</Badge>
           </div>
         }
@@ -146,7 +206,7 @@ function RankingsInner() {
                   className="flex items-center gap-3 rounded-lg border border-line/70 bg-paper/70 px-3 py-2.5"
                 >
                   <CoverThumb cover={b.cover} title={b.title} size="lg" />
-                  <RankMedal rank={b.rank} />
+                  <RankMedal rank={b.movement === 'out' ? undefined : b.rank} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline gap-2">
                       <span className="font-sans text-[15px] font-semibold leading-snug text-ink">
@@ -175,15 +235,17 @@ function RankingsInner() {
                       </div>
                     )}
                   </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1.5">
-                    <ConfirmButton
-                      title={`删除《${b.title || '未命名'}》`}
-                      onConfirm={() => void remove(b)}
-                      className="inline-flex h-6 items-center rounded-md px-1.5 text-xs text-ink-soft/85 transition-colors hover:bg-danger-bg hover:text-danger-ink"
-                    >
-                      删除
-                    </ConfirmButton>
-                  </div>
+                  {canEdit && (
+                    <div className="flex shrink-0 flex-col items-end gap-1.5">
+                      <ConfirmButton
+                        title={`删除《${b.title || '未命名'}》`}
+                        onConfirm={() => void remove(b)}
+                        className="inline-flex h-6 items-center rounded-md px-1.5 text-xs text-ink-soft/85 transition-colors hover:bg-danger-bg hover:text-danger-ink"
+                      >
+                        删除
+                      </ConfirmButton>
+                    </div>
+                  )}
                 </div>
               )
             })}
@@ -194,6 +256,7 @@ function RankingsInner() {
       <div className="rounded-lg border border-line/70 bg-paper/60 px-4 py-3 text-xs leading-relaxed text-ink-soft">
         <span className="font-medium text-ink">怎么用：</span>
         挑几本同题材、同量级的热门书，对照题材、标签和简介看市场在追捧什么；热度不等于这本书能成，首订、均订不公开展示，需要自己到平台分类榜核对。
+        联网榜单拉不到时，用上面的「手动录入」粘贴书单即可。
       </div>
     </div>
   )

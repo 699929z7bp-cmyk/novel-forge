@@ -4,6 +4,26 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 /**
+ * Windows 盘符大小写归一化。
+ *
+ * Vite 6 把 index.html 内联 <style> 转成虚拟模块时，缓存键用的是 config.root
+ * （Git Bash 下是 `f:/...`），而 import-analysis 解析出来的模块 id 走的是
+ * fs.realpathSync.native（返回 `F:/...`）。两边只差盘符大小写，String.replace
+ * / Map 查找都区分大小写，于是构建必挂在 vite:html-inline-proxy：
+ *   No matching HTML proxy module found from .../index.html?html-proxy&inline-css
+ * 把 root 的盘符统一成大写（Windows 原生 realpath 的口径）即可对齐。
+ * 非 Windows 路径原样返回。
+ */
+export function canonicalWindowsRoot() {
+  return {
+    name: 'canonical-windows-root',
+    configResolved(config: { root: string }) {
+      config.root = config.root.replace(/^([a-z]):/, (_, drive: string) => drive.toUpperCase() + ':')
+    },
+  }
+}
+
+/**
  * 构建标识：线上出问题时一眼看出当前页面是哪次构建，
  * 不用再去抓 bundle 文件名反查（之前每轮验收都得这么做）。
  * CI 里用提交号前 7 位；本地构建用「月日-时分」，带上 local 前缀以示区别。
@@ -30,7 +50,7 @@ const vendorChunks = {
 
 export default defineConfig({
   base: './',
-  plugins: [react(), tailwindcss()],
+  plugins: [canonicalWindowsRoot(), react(), tailwindcss()],
   server: { host: '127.0.0.1', port: 5273 },
   preview: { host: '127.0.0.1', port: 4173 },
   define: {
