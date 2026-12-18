@@ -178,7 +178,8 @@ const listbox = (page) => page.locator('[role="listbox"]')
 {
   const { ctx, page, errors } = await open({ width: 1440, height: 900, terms: 3 })
   await page.goto(`${BASE}/#/setting?tab=${encodeURIComponent('名词表')}`, { waitUntil: 'domcontentloaded' })
-  await sleep(900)
+  // 固定 sleep 在多脚本串跑时会抢不到首屏；显式等列表行出现更稳
+  await rows(page).first().waitFor({ timeout: 15000 })
 
   check('1440：名词表有列表', (await rows(page).count()) > 0, true)
   const overflow = await page.evaluate(() => ({
@@ -209,7 +210,8 @@ const listbox = (page) => page.locator('[role="listbox"]')
 {
   const { ctx, page, errors } = await open({ width: 1024, height: 768, terms: 3 })
   await page.goto(`${BASE}/#/setting?tab=${encodeURIComponent('名词表')}`, { waitUntil: 'domcontentloaded' })
-  await sleep(900)
+  // 固定 sleep 在多脚本串跑时会抢不到首屏；显式等列表行出现更稳
+  await rows(page).first().waitFor({ timeout: 15000 })
   const overflow = await page.evaluate(() => ({
     doc: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     body: document.body.scrollWidth - document.body.clientWidth,
@@ -372,7 +374,8 @@ const listbox = (page) => page.locator('[role="listbox"]')
 {
   const { ctx, page, errors } = await open({ width: 1440, height: 900, terms: 3 })
   await page.goto(`${BASE}/#/setting?tab=${encodeURIComponent('名词表')}`, { waitUntil: 'domcontentloaded' })
-  await sleep(900)
+  // 固定 sleep 在多脚本串跑时会抢不到首屏；显式等列表行出现更稳
+  await rows(page).first().waitFor({ timeout: 15000 })
   await rows(page).first().click()
   await sleep(300)
 
