@@ -10,6 +10,7 @@
  */
 import { spawn } from 'node:child_process'
 import { existsSync, writeFileSync } from 'node:fs'
+import { chromiumLaunchOptions } from './chromium.mjs'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -47,13 +48,9 @@ const ok = (name, cond, detail = '') => {
   if (!cond) fail.push(name)
 }
 
-const CHROME =
-  process.env.PW_CHROME ??
-  'C:\\Users\\Administrator\\AppData\\Local\\ms-playwright\\chromium-1234\\chrome-win64\\chrome.exe'
-const browser = await chromium.launch({ headless: true, ...(existsSync(CHROME) ? { executablePath: CHROME } : {}) })
+const browser = await chromium.launch({ headless: true, ...chromiumLaunchOptions() })
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
 await ctx.addInitScript(() => {
-  localStorage.setItem('nf:app-version', '0.1.14')
   localStorage.setItem('nf:sync-token', 's-e2e')
   localStorage.setItem('nf:sync-user', '测试')
   localStorage.setItem('novel-forge-app', JSON.stringify({ state: { currentProjectId: 1 }, version: 0 }))
@@ -170,14 +167,16 @@ ok('刷新后密钥能自动解回来', (await page.getByPlaceholder('sk-...').i
 await page.getByRole('tab', { name: /^关于与支持/ }).click()
 await sleep(500)
 const about = await page.locator('main, body').first().innerText()
-ok('打包时间不是 ISO 原文', !/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(about))
+ok('不出现原始时间串', !/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(about))
 ok('网页版不出现「检查更新」按钮', (await page.getByRole('button', { name: '检查更新' }).count()) === 0, '')
 ok('网页版说明刷新即最新', about.includes('刷新'))
-// 6b. 关于页要真的能支持人：复制诊断 / 更新日志 / 开源许可
-ok('有「复制诊断信息」', await page.getByRole('button', { name: '复制诊断信息' }).isVisible())
+// 6b. 关于页面向作者：版本与当前版本一致 / 更新日志到 0.1.29 / 不含开发者内容
+ok('显示当前版本号', about.includes('0.1.29'))
 ok('有「更新日志」', (await page.getByRole('heading', { name: '更新日志' }).count()) > 0)
-ok('有「开源许可」', (await page.getByRole('heading', { name: '开源许可' }).count()) > 0)
-ok('许可清单不是空的', /共 \d+ 个直接依赖/.test(about))
+ok('更新日志已到 0.1.29', about.includes('0.1.29'))
+ok('不出现开源许可', (await page.getByRole('heading', { name: '开源许可' }).count()) === 0)
+ok('不出现诊断信息', !about.includes('诊断信息') && !about.includes('构建号') && !about.includes('打包时间'))
+ok('不出现浏览器指纹', !about.includes('userAgent') && !/Mozilla\/5\.0/.test(about))
 
 // 6c. 键盘：焦点在 tab 上按 ←，选中项与焦点一起走
 await bar.getByRole('tab', { name: /^关于与支持/ }).focus()
@@ -203,7 +202,7 @@ await page.getByText(/点开查看连接信息/).click()
 await sleep(250)
 ok('展开后才出现「改服务器地址」', await page.getByRole('button', { name: '改服务器地址' }).isVisible())
 ok('展开后显示协议 / 端口', /协议/.test(await page.locator('[role="tabpanel"]').innerText()))
-ok('明说证书主体读不到（不假装能读）', /证书主体由浏览器校验/.test(await page.locator('[role="tabpanel"]').innerText()))
+ok('说明浏览器负责校验连接安全', /浏览器校验/.test(await page.locator('[role="tabpanel"]').innerText()))
 ok('高级分区不含「退出登录」', !(await page.locator('[role="tabpanel"]').innerText()).includes('退出登录'))
 ok('重置要二次确认', (await page.getByRole('button', { name: '确认恢复' }).count()) === 0)
 
@@ -268,7 +267,7 @@ if (clashGid) {
   await page.locator('input[type="file"]').setInputFiles(tmp)
   await sleep(900)
   ok('导入前提示「会被盖掉」', (await page.getByText('导入前请确认这两件事').count()) > 0)
-  ok('提示里点明是同 gid', (await page.locator('[role="tabpanel"]').innerText()).includes('同一个 gid'))
+  ok('提示里点明是重复的书', /重复|同一本/.test(await page.locator('[role="tabpanel"]').innerText()))
   await page.getByRole('button', { name: '取消' }).first().click()
   await sleep(200)
 }

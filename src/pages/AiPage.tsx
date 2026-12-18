@@ -17,7 +17,7 @@ export function AiPage() {
     <div className="space-y-4">
       <PageHeader
         title="AI 辅助"
-        desc="可选模块，默认关闭。接的是 OpenAI 兼容接口，任何厂商都行；不开启时软件完全离线、功能不受影响。"
+        desc="可选功能，默认关闭。开启后可辅助生成草稿与修改建议；不开启时软件完全离线，写作功能不受影响。"
         actions={
           <div className="flex items-center gap-2">
             <Badge tone={ai.enabled && health.ok ? 'brand' : 'muted'}>

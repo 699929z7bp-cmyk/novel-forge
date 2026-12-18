@@ -898,7 +898,7 @@ function OpsInner() {
       {tab === 'schedule' && (
         <Section
           title="发布排期"
-          desc="手排哪天发哪一章。平台 API 接不到，这里只做本机排班；过了计划日还没勾已发布会标红。"
+          desc="安排哪天发布哪一章。过了计划日还没勾选「已发布」的，会自动标红提醒。"
         >
           <div className="mb-3 grid gap-2 sm:grid-cols-[110px_150px_1fr_auto]">
             <Field label="章号">

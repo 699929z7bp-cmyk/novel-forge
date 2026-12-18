@@ -344,7 +344,7 @@ export function AuthPage() {
 
                     {sent && channel === 'none' && (
                       <div className="mt-3 rounded-xl border border-warn-line bg-warn-bg px-3.5 py-2.5 text-xs leading-relaxed text-warn-ink">
-                        这台服务器没配邮件通道，验证码发不出去。自托管的话，让站长在服务端配好 NF_MAIL_KEY / NF_MAIL_FROM；临时应急可以开 NF_RESET_SHOW_CODE=1，把码直接显示给本人。
+                        验证码邮件暂时发不出去，请联系服务方开通邮件通知后再试。
                       </div>
                     )}
                     {sent && channel === 'mail' && (

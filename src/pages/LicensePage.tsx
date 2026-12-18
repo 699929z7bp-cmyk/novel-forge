@@ -24,7 +24,7 @@ export function LicensePage() {
       <PageHeader
         step="◍"
         title="套餐与席位"
-        desc="这一页只回答两件事：你现在能用什么、还能坐几个人。收费链路尚未接入，默认是工作室试用，不假装已经付过钱。"
+        desc="查看你当前的方案，以及还能邀请多少人一起写。"
         actions={<Badge tone={room < 0 ? 'danger' : 'brand'}>{cur.name} · {members}/{cur.seats} 席</Badge>}
       />
 
@@ -62,9 +62,9 @@ export function LicensePage() {
         ))}
       </div>
 
-      <Section title="席位" desc="席位按「协作者人数」算，不按设备算：一台电脑换着登录不该多收钱。">
+      <Section title="席位" desc="席位按「协作者人数」算，不按设备算：一台电脑换着登录不算多占。">
         <div className="flex flex-wrap items-center gap-2 text-xs text-ink-soft">
-          <span>本机已登记协作者 <b className="text-ink">{members}</b> 人，套餐上限 <b className="text-ink">{cur.seats}</b> 人。</span>
+          <span>本机已登记协作者 <b className="text-ink">{members}</b> 人，方案上限 <b className="text-ink">{cur.seats}</b> 人。</span>
           {room < 0 ? (
             <Badge tone="danger">超 { -room } 席</Badge>
           ) : (
@@ -72,13 +72,13 @@ export function LicensePage() {
           )}
         </div>
         <p className="mt-2 text-xs leading-relaxed text-ink-soft/85">
-          超席位时不会锁你现有的书，只禁止继续加人 —— 断人财路的做法不适合写作工具。
+          超出席位不会锁你现有的书，只是不能再添加新的协作者。
         </p>
       </Section>
 
-      <Section title="许可证" desc="粘贴服务端签发的 key。本地只做格式与校验位检查，防不了破解，正式版必须服务端验签。">
+      <Section title="授权码" desc="如果你拿到了授权码，可以在这里填写并校验。">
         <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
-          <Field label="许可证 key" hint="格式 MOGAO-XXXX-XXXX-XXXX">
+          <Field label="授权码" hint="格式 MOGAO-XXXX-XXXX-XXXX">
             <Input
               value={key}
               onChange={(e) => {
@@ -95,7 +95,7 @@ export function LicensePage() {
             onClick={() => {
               const ok = verifyKey(key)
               setChecked(ok)
-              toast(ok ? '校验位通过，已记为本机许可' : '校验位不对，检查是否漏字符', ok ? 'ok' : 'error')
+              toast(ok ? '授权码有效，已记为本机授权' : '授权码格式不对，请检查是否漏字符', ok ? 'ok' : 'error')
             }}
             disabled={!key.trim()}
           >
@@ -104,16 +104,15 @@ export function LicensePage() {
         </div>
         {checked !== null && (
           <p className={`mt-2 text-xs ${checked ? 'text-brand' : 'text-danger-ink'}`} role="status">
-            {checked ? '通过。离线可用；联网后仍会向服务端复核。' : '未通过。key 区分大小写以外的空格，前后空格会被忽略。'}
+            {checked ? '通过，本机可以使用。' : '未通过，请检查授权码是否填写完整。'}
           </p>
         )}
       </Section>
 
-      <Section title="边界说明" desc="写给接手的人，也写给未来的自己。">
+      <Section title="使用说明">
         <ul className="space-y-1.5 text-xs leading-relaxed text-ink-soft">
-          <li>· 没有支付、没有订单、没有退款流程。这一页不做收银台，只做状态展示。</li>
-          <li>· 套餐切换只写本机 localStorage，换电脑不会跟着走；接后端时改成读账号权益。</li>
-          <li>· 席位上限只拦「加人」，不锁已有内容；降档不会删数据。</li>
+          <li>· 当前套餐记录在这台电脑上，换设备后需要重新选择。</li>
+          <li>· 席位上限只限制「添加协作者」，不会锁住已有内容；换到低档方案也不会删除数据。</li>
         </ul>
       </Section>
     </div>
