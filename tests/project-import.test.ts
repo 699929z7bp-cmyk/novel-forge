@@ -65,6 +65,7 @@ function projectPayload() {
           pleasureType: '解谜',
           characterIds: [5],
           wordTarget: 2400,
+          storyDay: 7,
           content: '正文一',
           status: 'done',
           writtenAt: 1765700000000,
@@ -113,6 +114,9 @@ test('kind:project 回导：项目字段与章节业务字段不丢', () => {
   assert.equal(d.chapters[0].hookType, '危机悬置')
   assert.equal(d.chapters[0].pleasureType, '解谜')
   assert.equal(d.chapters[0].goal, '立规则')
+  assert.equal(d.chapters[0].conflict, '电梯里多了一个人')
+  assert.equal(d.chapters[0].wordTarget, 2400)
+  assert.equal(d.chapters[0].storyDay, 7)
   assert.deepEqual(d.chapters[0].characterIds, [5])
   assert.equal(d.volumes?.length, 1)
   assert.equal(d.characters?.length, 1)
@@ -164,6 +168,39 @@ test('schema:1 互操作文件：顶层 volumes 回读并保留四件事与区�
   assert.equal(v.hook, '秘境')
   assert.equal(v.fromChapter, 1)
   assert.equal(v.toChapter, 10)
+})
+
+test('schema:1 互操作文件：细纲字段解析回读', () => {
+  const r = parseProjectJson(
+    JSON.stringify({
+      schema: 1,
+      project: { title: '互操作书', genreGroup: '都市', subGenres: [], targetWords: 100000 },
+      chapters: [
+        {
+          index: 1,
+          title: '开端',
+          content: '正文',
+          goal: '入局',
+          conflict: '被追杀',
+          hookType: '危机悬置',
+          pleasureType: '解谜',
+          characterIds: [3],
+          wordTarget: 2200,
+          storyDay: 3,
+        },
+      ],
+    }),
+  )
+  assert.equal(r.ok, true)
+  if (!r.ok) return
+  const c = r.data.chapters[0]
+  assert.equal(c.goal, '入局')
+  assert.equal(c.conflict, '被追杀')
+  assert.equal(c.hookType, '危机悬置')
+  assert.equal(c.pleasureType, '解谜')
+  assert.deepEqual(c.characterIds, [3])
+  assert.equal(c.wordTarget, 2200)
+  assert.equal(c.storyDay, 3)
 })
 
 test('既不是 kind:project 也不是 schema:1 时明确拒绝', () => {

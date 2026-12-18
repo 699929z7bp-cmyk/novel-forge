@@ -34,6 +34,9 @@ const paragraphs = (text: string): string =>
     .filter(Boolean)
     .join('\n\n')
 
+/** front matter 里的长文本压成单行：换行留在 YAML 字符串里会把 front matter 截断 */
+const flatLine = (s: string): string => s.replace(/\s+/g, ' ').trim()
+
 const baseName = (c: ChapterRow): string =>
   `${String(c.index).padStart(3, '0')}${c.title ? ' ' + safe(c.title) : ''}`
 
@@ -80,14 +83,25 @@ export function buildObsidianZip(project: Project, chapters: ChapterRow[]): Buil
   files.push({ name: `${folder}/${folder}.md`, data: enc.encode(index.join('\n')) })
 
   for (const c of rows) {
+    const people = Array.isArray(c.characterIds) ? c.characterIds : []
     const head = [
       '---',
       `title: ${yaml('第 ' + c.index + ' 章' + (c.title ? '　' + c.title : ''))}`,
       `book: ${yaml(title)}`,
       `chapter: ${c.index}`,
-      `status: ${c.status === 'done' ? 'done' : 'draft'}`,
+      `status: ${c.status}`,
+      // 细纲字段随章带出，外部工具按钩子 / 爽点 / 人物检索时不至于只剩正文
+      `goal: ${yaml(flatLine(c.goal))}`,
+      `conflict: ${yaml(flatLine(c.conflict))}`,
+      `hook: ${yaml(c.hookType || '')}`,
+      `pleasure: ${yaml(c.pleasureType || '')}`,
+      `characters: [${people.join(', ')}]`,
+      `sideLine: ${yaml(c.sideLine || '')}`,
+      `viewpoint: ${yaml(c.viewpoint || '')}`,
+      `wordTarget: ${c.wordTarget ?? 0}`,
+      `storyDay: ${c.storyDay ?? 'null'}`,
       'tags:',
-      ...tags.map((t) => '  - ' + t),
+      ...[...tags, ...(c.tags ?? [])].map((t) => '  - ' + t),
       '---',
       '',
       `# 第 ${c.index} 章${c.title ? '　' + c.title : ''}`,
@@ -123,6 +137,7 @@ export function buildProjectJson(project: Project, chapters: ChapterRow[], volum
       topicLine: project.topicLine ?? '',
       pitch: project.pitch ?? '',
       pitchChecks: project.pitchChecks ?? [],
+      planViews: project.planViews ?? [],
       channel: project.channel || '',
       targetWords: project.targetWords ?? 0,
       chapterWords: project.chapterWords ?? 0,
@@ -154,6 +169,16 @@ export function buildProjectJson(project: Project, chapters: ChapterRow[], volum
       index: c.index,
       title: c.title || '',
       status: c.status,
+      // 细纲字段必须随结构一起带出：交接 JSON / 再导入往返一趟，目标 / 冲突 / 钩子 / 爽点 / 人物 / 目标字数不能丢
+      goal: c.goal || '',
+      conflict: c.conflict || '',
+      hookType: c.hookType || '',
+      pleasureType: c.pleasureType || '',
+      characterIds: Array.isArray(c.characterIds) ? [...c.characterIds] : [],
+      tags: Array.isArray(c.tags) ? [...c.tags] : [],
+      sideLine: c.sideLine ?? '',
+      viewpoint: c.viewpoint ?? '',
+      wordTarget: c.wordTarget ?? 0,
       words: words(c.content ?? ''),
       storyDay: c.storyDay ?? null,
       writtenAt: c.writtenAt ?? null,

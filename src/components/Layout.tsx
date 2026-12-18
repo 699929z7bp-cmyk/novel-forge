@@ -34,13 +34,6 @@ import { KeyCaps } from './KeyCaps'
 import { NavIcon } from './icons'
 
 
-/** 窄屏底部 4 个高频入口 + 「更多」开抽屉：手机上拇指够得着的地方只放真正每天用的 */
-const TABS = [
-  { to: '/overview', label: '总览' },
-  { to: '/chapters', label: '细纲' },
-  { to: '/manuscript', label: '正文' },
-  { to: '/ops', label: '运营' },
-]
 
 /** 「已存到云端 · 12 秒前」这类人话，别让人盯着一个图标猜 */
 function syncLabel(s: AutoSyncState): { text: string; tone: string } {
@@ -75,7 +68,6 @@ function SidebarContent({
   targetWords,
   done,
   sync,
-  onNavigate,
   onOpenPalette,
   backup,
   collapsed,
@@ -92,7 +84,6 @@ function SidebarContent({
   targetWords: number
   done: string[]
   sync: AutoSyncState
-  onNavigate?: () => void
   onOpenPalette?: () => void
   collapsed?: boolean
   onToggleCollapse?: () => void
@@ -128,7 +119,7 @@ function SidebarContent({
   return (
     <div className="flex h-full flex-col">
       <div className={`mx-2 mt-2 flex items-center gap-2 rounded-lg px-1.5 py-1.5 ${collapsed ? 'justify-center' : ''}`}>
-        <Link to="/overview" onClick={onNavigate} title="回到总览" className="flex items-center gap-2.5">
+        <Link to="/overview" title="回到总览" className="flex items-center gap-2.5">
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-brand text-[15px] font-semibold text-surface shadow-[0_8px_18px_-10px_rgba(0,0,0,.55)]">
             墨
           </span>
@@ -153,7 +144,7 @@ function SidebarContent({
       {projectTitle && !collapsed && (
         <div className="mx-2.5 mb-2.5 rounded-xl border border-line/70 bg-surface/55 px-3 py-2.5 transition-colors duration-150 hover:border-line hover:bg-surface">
           <div className="flex items-start gap-2">
-            <Link to="/overview" onClick={onNavigate} className="min-w-0 flex-1">
+            <Link to="/overview" className="min-w-0 flex-1">
               <div className="truncate text-body font-medium leading-snug text-ink">{projectTitle}</div>
               {projectMeta && <div className="mt-0.5 truncate text-xs text-ink-soft/85">{projectMeta}</div>}
             </Link>
@@ -192,7 +183,7 @@ function SidebarContent({
                   ))}
                   <Link
                     to="/projects"
-                    onClick={onNavigate}
+                   
                     className="menu-item flex w-full items-center px-2 py-1.5 text-left text-xs text-ink-soft/85"
                   >
                     项目库…
@@ -215,11 +206,11 @@ function SidebarContent({
       )}
 
       <div className={`space-y-0.5 px-2 pb-2 ${collapsed ? 'hidden' : ''}`}>
-        <NavLink to="/overview" onClick={onNavigate} className={link}>
+        <NavLink to="/overview" className={link}>
           <NavIcon to="/overview" className="w-3.5 h-3.5 shrink-0 text-ink-soft/85" />
           <span>总览</span>
         </NavLink>
-        <NavLink to="/projects" onClick={onNavigate} className={`${link} justify-between`}>
+        <NavLink to="/projects" className={`${link} justify-between`}>
           <span className="flex items-center gap-2">
             <NavIcon to="/projects" className="w-3.5 h-3.5 shrink-0 text-ink-soft/85" />
             <span>项目库</span>
@@ -294,7 +285,7 @@ function SidebarContent({
                   <NavLink
                     key={to}
                     to={to}
-                    onClick={onNavigate}
+                   
                     title={s.label}
                     className={`${link} ${g.dim ? 'opacity-60' : ''} ${collapsed ? 'justify-center px-2' : ''}`}
                   >
@@ -425,9 +416,8 @@ export function Layout() {
       alive = false
     }
   }, [setCurrentProject])
-  const [navOpen, setNavOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
-  // 侧栏折叠：桌面窄条只留图标，记忆在本机；移动抽屉不受影响
+  // 侧栏折叠：窄条只留图标，记忆在本机
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('mugong-nav-collapsed') === '1')
   const toggleCollapse = () =>
     setCollapsed((c) => {
@@ -460,33 +450,6 @@ export function Layout() {
     applyTheme(theme)
   }, [theme])
 
-  /**
-   * 新版本就绪提示：部署后 sw.js 一变，新 Service Worker 立刻接管（skipWaiting + claim），
-   * 但页面里跑的还是旧 JS —— 不提醒的话，人可能对着旧逻辑写一整晚。
-   * 只提示、不自动刷新：正在打字时被刷一下比旧版本更讨厌。
-   */
-  const [updateReady, setUpdateReady] = useState(false)
-  useEffect(() => {
-    if (!('serviceWorker' in navigator)) return
-    // 首次安装也会触发 controllerchange，进来时没有 controller 说明是第一次，跳过它
-    let first = !navigator.serviceWorker.controller
-    const onCtrl = () => {
-      if (first) {
-        first = false
-        return
-      }
-      setUpdateReady(true)
-    }
-    navigator.serviceWorker.addEventListener('controllerchange', onCtrl)
-    // GitHub Pages 上 sw.js 会被浏览器缓存约 10 分钟，光等导航不一定及时发现新版本
-    const timer = window.setInterval(() => {
-      void navigator.serviceWorker.getRegistration().then((r) => r?.update())
-    }, 30 * 60 * 1000)
-    return () => {
-      navigator.serviceWorker.removeEventListener('controllerchange', onCtrl)
-      window.clearInterval(timer)
-    }
-  }, [])
   const sync = useSyncState()
   /* 全库待推条数：不区分项目 —— 顶栏回答的是「这台机器还有多少字没上去」 */
   const pendingWrites = useLiveQuery(() => db.outbox.count(), [])
@@ -690,15 +653,6 @@ export function Layout() {
       to: '/manuscript',
     })
   }
-  if (updateReady) {
-    notifItems.push({
-      key: 'app|update',
-      tone: 'warn',
-      text: '有新版本可用',
-      hint: '去关于页看这次改了什么',
-      to: '/settings?tab=about',
-    })
-  }
 
   const done = [
     ...(stage?.statuses ?? []).filter((s) => s.started).map((s) => s.to),
@@ -762,12 +716,6 @@ export function Layout() {
   }
 
 
-  useEffect(() => {
-    if (!navOpen) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setNavOpen(false)
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [navOpen])
 
   /** Ctrl+S：先问过页面再说话 —— 存没存上、有没有冲突，由编辑器回话 */
   const saveViaShortcut = async () => {
@@ -863,13 +811,7 @@ export function Layout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="hdr-paper sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 px-3 print:hidden sm:px-7">
           <div className="flex min-w-0 items-center gap-2">
-            <button
-              onClick={() => setNavOpen(true)}
-              className="tap inline-flex h-7 items-center justify-center rounded-md px-1.5 text-[14px] leading-none text-ink-soft hover-solid active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 min-[880px]:hidden"
-              aria-label="打开导航"
-            >
-              ☰
-            </button>
+
             <nav aria-label="面包屑" className="flex min-w-0 items-center gap-1.5">
               <ol className="flex min-w-0 items-center gap-1.5">
                 <li className="flex min-w-0 items-center gap-0.5">
@@ -998,29 +940,6 @@ export function Layout() {
           </div>
         </header>
 
-        {/* 新版本提示贴在顶栏下沿、占一行高度。原来是 fixed 在右上角的浮层，
-            正好压在封面右上角的统计上，每次部署完还必出现一次。 */}
-        {updateReady && (
-          <div className="flex shrink-0 items-center gap-2 border-b border-warn-line bg-warn-bg px-3 py-1.5 text-xs leading-none text-warn-ink sm:px-5">
-            <span className="min-w-0 flex-1 truncate">
-              有新版本了 —— 这一页还是旧的，刷新后才用上新的。
-            </span>
-            <button
-              onClick={() => window.location.reload()}
-              className="shrink-0 rounded-md border border-warn-line-strong bg-surface px-2 py-1 text-xs font-medium text-warn-ink transition-[background-color,border-color,color] hover:bg-warn-bg-strong"
-            >
-              刷新
-            </button>
-            <button
-              onClick={() => setUpdateReady(false)}
-              className="shrink-0 rounded-md px-1 text-xs leading-none text-warn-ink/55 transition-colors hover:text-warn-ink"
-              aria-label="先不刷新"
-              title="先不刷新"
-            >
-              ×
-            </button>
-          </div>
-        )}
 
         <UpdateBanner />
 
@@ -1028,7 +947,7 @@ export function Layout() {
           id="main"
           tabIndex={-1}
           ref={mainRef}
-          className="thin-scroll min-h-0 flex-1 overflow-y-auto outline-none bg-[radial-gradient(circle_at_16%_-12%,var(--paper-glow)_0%,transparent_58%)] px-3 pb-20 pt-4 print:h-auto print:overflow-visible print:bg-white print:p-0 sm:px-7 sm:pt-6 min-[880px]:pb-6">
+          className="thin-scroll min-h-0 flex-1 overflow-y-auto outline-none bg-[radial-gradient(circle_at_16%_-12%,var(--paper-glow)_0%,transparent_58%)] px-3 pb-6 pt-4 print:h-auto print:overflow-visible print:bg-white print:p-0 sm:px-7 sm:pt-6">
           <div key={location.pathname} className="page-enter mx-auto max-w-[1320px]">
             <Outlet />
           </div>
@@ -1036,49 +955,12 @@ export function Layout() {
       </div>
 
       <aside
-        className={`tex-panel order-first hidden ${collapsed ? 'w-[52px]' : 'w-[228px]'} shrink-0 flex-col bg-paper-deep print:hidden min-[880px]:flex`}
+        className={`tex-panel order-first ${collapsed ? 'w-[52px]' : 'w-[228px]'} shrink-0 flex-col bg-paper-deep print:hidden`}
       >
         <SidebarContent {...sidebarProps} />
       </aside>
 
-      {navOpen && (
-        <div className="fixed inset-0 z-40 print:hidden min-[880px]:hidden">
-          <div className="absolute inset-0 bg-ink/30" onClick={() => setNavOpen(false)} />
-          <aside className="tex-panel relative h-full w-[228px] bg-paper-deep shadow-[var(--elev-3)]">
-            <SidebarContent {...sidebarProps} onNavigate={() => setNavOpen(false)} />
-          </aside>
-        </div>
-      )}
 
-      {/* 手机底部导航：只在窄屏出现，桌面靠左侧栏 */}
-      <nav className="foot-paper fixed inset-x-0 bottom-0 z-30 flex pb-[env(safe-area-inset-bottom)] min-[880px]:hidden">
-        {TABS.map((tab) => (
-          <NavLink
-            key={tab.to}
-            to={tab.to}
-            className={({ isActive }) =>
-              `flex flex-1 flex-col items-center gap-0.5 py-2 transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
-                isActive ? 'font-medium text-brand' : 'text-ink-soft/85 active:text-ink-soft'
-              }`
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <NavIcon to={tab.to} className={`w-4 h-4 ${isActive ? '' : 'opacity-70'}`} />
-                <span className="text-xs leading-none">{tab.label}</span>
-              </>
-            )}
-          </NavLink>
-        ))}
-        <button
-          onClick={() => setNavOpen(true)}
-          className="flex flex-1 flex-col items-center gap-0.5 py-2 text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] active:text-ink-soft"
-          aria-label="打开全部功能"
-        >
-          <span className="text-[13px] leading-none opacity-70">☰</span>
-          <span className="text-xs leading-none">更多</span>
-        </button>
-      </nav>
 
 
 

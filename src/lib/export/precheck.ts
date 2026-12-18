@@ -1,5 +1,6 @@
 import type { ChapterRow, VolumeRow } from '../../db/types'
 import { countWords } from '../../lib/rules'
+import { isDone } from '../../lib/chapterStatusValue'
 import {
   normalizeVolumes,
   overlappingPairs,
@@ -115,7 +116,7 @@ export function precheckExport(
   }
 
   // 草稿占比：有正文的章里八成以上还没定稿
-  const drafts = withText.filter((c) => c.status !== 'done')
+  const drafts = withText.filter((c) => !isDone(c.status))
   if (withText.length >= 3 && drafts.length / withText.length >= 0.8) {
     issues.push({
       level: 'warn',

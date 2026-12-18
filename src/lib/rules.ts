@@ -127,7 +127,8 @@ export function computeAlarms(
   }
 
   for (const c of sorted) {
-    if (!(c.content ?? '').trim() || !c.wordTarget) continue
+    // 目标字数非正（0 / 负数 / 脏值）不当分母，避免偏离比率失真
+    if (!(c.content ?? '').trim() || !c.wordTarget || c.wordTarget <= 0) continue
     const n = countWords(c.content)
     const dev = Math.abs(n - c.wordTarget) / c.wordTarget
     if (dev > cfg.wordDeviation) {

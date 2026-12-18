@@ -83,6 +83,10 @@ test('v19 老库升到 v22：老数据还在、删掉的字段搬进备注、「
   assert.equal(book.gid, 'g-old-book', 'gid 没被重写')
   assert.equal(await db.terms.count(), 1, '名词还在')
   assert.equal(await db.chapters.count(), 1, '正文还在')
+  const oldCh = (await db.chapters.toArray())[0] as unknown as Record<string, unknown>
+  assert.deepEqual(oldCh.tags, [], 'v26 回填章节标签空数组')
+  assert.equal(oldCh.sideLine, '', 'v26 回填支线空串')
+  assert.equal(oldCh.viewpoint, '', 'v26 回填视角空串')
   const oldVol = (await db.volumes.toArray())[0] as unknown as Record<string, unknown>
   assert.equal(oldVol.index, 2, '卷号还在')
   assert.equal(oldVol.order, 2, 'v24 回填展示序 order = index')

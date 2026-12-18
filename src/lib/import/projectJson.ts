@@ -21,7 +21,11 @@ export interface ImportedChapter {
   pleasureType?: string
   wordTarget?: number
   characterIds?: ID[]
+  tags?: string[]
+  sideLine?: string
+  viewpoint?: string
   writtenAt?: number
+  storyDay?: number
 }
 
 export type ImportedDirection = Omit<DirectionProfile, 'projectId'>
@@ -125,6 +129,10 @@ export function parseProjectJson(text: string): ImportResult {
         characterIds: Array.isArray(c.characterIds)
           ? c.characterIds.map((x) => Number(x)).filter((x) => Number.isFinite(x))
           : undefined,
+        tags: list(c.tags),
+        sideLine: str(c.sideLine) || undefined,
+        viewpoint: str(c.viewpoint) || undefined,
+        storyDay: num(c.storyDay) || undefined,
         writtenAt: num(c.writtenAt) || undefined,
       }
     })

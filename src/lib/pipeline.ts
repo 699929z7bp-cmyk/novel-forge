@@ -2,6 +2,7 @@ import type { ChapterRow, Project, VolumeRow } from '../db/types'
 import { countWords } from './rules'
 import { topicStatus } from './topic'
 import { outlineStatus } from './outlineStatus'
+import { chapterStatus } from './chapterStatus'
 
 /**
  * 项目库里每本书「现在该做哪一步」。
@@ -68,7 +69,7 @@ export function projectStage(i: StageInput): Stage {
         outline.volumeCount === 0 ? '去分卷' : `大纲待补：${outline.gaps.map((g) => g.label).join('、')}`
       return { n: '④', label: '大纲', to: '/outline', cta }
     }
-    if (!i.chapters.length) return { n: '⑤', label: '细纲', to: '/chapters', cta: '去拆章' }
+    if (!chapterStatus(i.chapters).started) return { n: '⑤', label: '细纲', to: '/chapters', cta: '去拆章' }
   }
   if (empty) {
     return {

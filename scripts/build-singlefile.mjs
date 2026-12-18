@@ -10,8 +10,6 @@ let html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8')
 let cssCount = 0
 let jsCount = 0
 
-html = html.replace(/<link[^>]+rel="manifest"[^>]*>/gi, '')
-html = html.replace(/<link[^>]+rel="apple-touch-icon"[^>]*>/gi, '')
 html = html.replace(/<link[^>]+rel="modulepreload"[^>]*>/gi, '')
 
 html = html.replace(/<link[^>]+rel="stylesheet"[^>]*href="([^"]+)"[^>]*>/gi, function (_m, href) {

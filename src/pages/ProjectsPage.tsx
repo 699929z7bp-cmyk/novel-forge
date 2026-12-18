@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
+import { isDone } from '../lib/chapterStatusValue'
 import { projectsByRecent } from '../db/queries'
 import { buildTopicCsv } from '../lib/export/topicCsv'
 import { downloadFile } from '../lib/export'
@@ -195,7 +196,7 @@ export function ProjectsPage() {
     for (const c of chapters ?? []) {
       const s = touch(c.projectId)
       s.total += 1
-      if (c.status === 'done') s.done += 1
+      if (isDone(c.status)) s.done += 1
       if (c.writtenAt && c.writtenAt > s.lastWrite) s.lastWrite = c.writtenAt
       if (c.updatedAt > s.lastEdit) s.lastEdit = c.updatedAt
       const arr = byProject.get(c.projectId)
@@ -424,7 +425,11 @@ export function ProjectsPage() {
         hookType: ch.hookType ?? '',
         pleasureType: ch.pleasureType ?? '',
         characterIds: (ch.characterIds ?? []).map((x) => charIdMap.get(x)).filter((x): x is number => typeof x === 'number'),
+        tags: ch.tags ?? [],
+        sideLine: ch.sideLine ?? '',
+        viewpoint: ch.viewpoint ?? '',
         wordTarget: ch.wordTarget ?? 0,
+        storyDay: ch.storyDay ?? null,
         content: ch.body,
         status: ch.status,
         writtenAt: ch.writtenAt ?? t,

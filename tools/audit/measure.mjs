@@ -22,18 +22,15 @@ const m = await page.evaluate(() => {
     if (tr.querySelector('td[colspan]')) headerH.push(h)
     else heights[h] = (heights[h] || 0) + 1
   }
-  const mobile = document.querySelector('main .md\\:hidden')
   const scroller = table.closest('div.overflow-auto')
   return {
     totalNodes: document.getElementsByTagName('*').length,
     tableNodes: table.getElementsByTagName('*').length,
-    mobileNodes: mobile ? mobile.getElementsByTagName('*').length : 0,
     rows: trs.length,
     chapterRowHeights: heights,
     headerRowHeights: headerH,
     scrollerClientH: scroller ? scroller.clientHeight : null,
     scrollerScrollH: scroller ? scroller.scrollHeight : null,
-    mobileDisplay: mobile ? getComputedStyle(mobile).display : null,
   }
 })
 console.log(JSON.stringify(m, null, 2))

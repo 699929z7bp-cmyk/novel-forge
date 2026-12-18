@@ -746,42 +746,6 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="flex min-w-0 flex-col gap-3 lg:gap-4">
-          {/* 移动端：把体检提到第一屏，只留一句「还差几项」和一个入口 */}
-          <div className="order-1 rounded-xl border border-line bg-surface px-3.5 py-3 lg:hidden">
-            <div className="flex items-baseline justify-between gap-2 text-xs">
-              <span className="font-medium text-ink">方向体检</span>
-              <span className="flex items-center gap-2 text-ink-soft">
-                {openGaps.length > 0 ? `还差 ${openGaps.length} 项` : reds.length > 0 ? `${reds.length} 处红线` : '已填满'}
-                <button
-                  onClick={copyDirection}
-                  className="inline-flex min-h-11 min-w-[7.5rem] items-center justify-center rounded border border-line px-2 py-1 text-[11px] text-ink-soft"
-                >
-                  <span role="status" aria-live="polite">{copied || '复制方向卡'}</span>
-                </button>
-              </span>
-            </div>
-            {openGaps.length > 0 ? (
-              <button
-                onClick={() => jumpTo(openGaps[0].id)}
-                className="mt-2.5 min-h-11 w-full rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-paper transition hover:opacity-90"
-              >
-                去填第一个缺口 · {openGaps[0].label}
-              </button>
-            ) : (
-              <p className="mt-2 text-xs leading-relaxed text-ink-soft/85">
-                {reds.length > 0 ? `${reds.length} 处红线在下面，改完再去 ③。` : '这一页该定的都定了，可以去 ③ 设定。'}
-              </p>
-            )}
-            <div className="mt-2 flex items-center gap-3 border-t border-line/70 pt-2 text-[11px] text-ink-soft">
-              <span>交付给编辑：</span>
-              <button onClick={downloadMarkdown} className="min-h-11 underline decoration-dotted underline-offset-2">
-                Markdown
-              </button>
-              <button onClick={printDirection} className="min-h-11 underline decoration-dotted underline-offset-2">
-                打印 / PDF
-              </button>
-            </div>
-          </div>
 
           {project?.verdict && (
             <details className="order-9 rounded-xl border border-line/80 bg-surface px-3.5 py-2.5 text-xs leading-relaxed shadow-[var(--shadow-card)]">
