@@ -20,6 +20,8 @@ export interface StageInput {
   dirTotal: number
   /** 红线数：和方向页同一个完成定义，填满但有红线也算没定好 */
   dirBlocking?: number
+  /** 大纲红线数：和大纲页收口条同一口径，有矛盾就不能放行细纲 */
+  volumeBlocking?: number
   opsDays: number
   /** 最近一次真正写正文的时间戳；识别停更书，把它拉回正文而不是带去运营 */
   lastWrite?: number
@@ -64,9 +66,11 @@ export function projectStage(i: StageInput): Stage {
       return { n: '③', label: '设定', to: '/setting', cta: `设定 ${i.settingFilled}/8 · 去补` }
     }
     const outline = outlineStatus(i.volumes)
-    if (!outline.done) {
-      const cta =
-        outline.volumeCount === 0 ? '去分卷' : `大纲待补：${outline.gaps.map((g) => g.label).join('、')}`
+    const red = i.volumeBlocking ?? 0
+    if (!outline.done || red > 0) {
+      const gaps = outline.gaps.map((g) => g.label)
+      if (red > 0) gaps.push(`${red} 处章范围矛盾`)
+      const cta = outline.volumeCount === 0 ? '去分卷' : `大纲待补：${gaps.join('、')}`
       return { n: '④', label: '大纲', to: '/outline', cta }
     }
     if (!chapterStatus(i.chapters).started) return { n: '⑤', label: '细纲', to: '/chapters', cta: '去拆章' }

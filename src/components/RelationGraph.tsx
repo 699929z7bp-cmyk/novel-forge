@@ -16,6 +16,7 @@ export function RelationGraph({
   width = 760,
   height = 340,
   focus = null,
+  onFocus,
 }: {
   characters: CharacterRow[]
   relations: RelationRow[]
@@ -23,10 +24,12 @@ export function RelationGraph({
   height?: number
   /** 页面上点选的人物：和悬停同一种高亮，先悬停后点选都算 */
   focus?: number | null
+  /** 点图上的节点 = 点下面的人名按钮；不传则节点只读不可点 */
+  onFocus?: (id: number | null) => void
 }) {
   const [hover, setHover] = useState<number | null>(null)
   const { nodes, edges, isolated, width: viewWidth } = useMemo(
-    () => layoutGraph(characters, relations, { width, height }),
+    () => layoutGraph(characters, relations, { width, height, includeIsolated: true }),
     [characters, relations, width, height],
   )
   const cov = useMemo(() => relationCoverage(characters, relations), [characters, relations])
@@ -153,27 +156,54 @@ export function RelationGraph({
           {nodes.map((n) => {
             const dim = neighbors != null && !neighbors.has(n.id)
             const hot = active === n.id
+            const pick = () => onFocus?.(focus === n.id ? null : n.id)
             return (
               <g
                 key={n.id}
                 opacity={dim ? 0.28 : 1}
                 onMouseEnter={() => setHover(n.id)}
                 onMouseLeave={() => setHover(null)}
-                style={{ cursor: 'default' }}
+                onClick={onFocus ? pick : undefined}
+                onKeyDown={
+                  onFocus
+                    ? (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          pick()
+                        }
+                      }
+                    : undefined
+                }
+                tabIndex={onFocus ? 0 : undefined}
+                role={onFocus ? 'button' : undefined}
+                aria-label={onFocus ? `只看${n.name}${n.isolated ? '（孤岛人物）' : ''}的关系` : undefined}
+                className={onFocus ? 'cursor-pointer focus:outline-none' : undefined}
               >
-                <title>{`${n.name} · ${n.role}`}</title>
+                <title>{`${n.name} · ${n.role}${n.isolated ? ' · 还没连线' : ''}`}</title>
                 <circle cx={n.x} cy={n.y} r={n.r + 3} fill="var(--color-surface)" opacity={0.9} />
                 {hot && (
                   <circle cx={n.x} cy={n.y} r={n.r + 6} fill="none" stroke="var(--color-brand)" strokeWidth={1.2} opacity={0.5} />
                 )}
-                <circle cx={n.x} cy={n.y} r={n.r} fill={roleColor(n.role)} />
+                {n.isolated ? (
+                  <circle
+                    cx={n.x}
+                    cy={n.y}
+                    r={n.r}
+                    fill="var(--color-surface)"
+                    stroke="var(--color-warn-line-strong, var(--color-line))"
+                    strokeWidth={1.4}
+                    strokeDasharray="4 3"
+                  />
+                ) : (
+                  <circle cx={n.x} cy={n.y} r={n.r} fill={roleColor(n.role)} />
+                )}
                 <text
                   x={n.x}
                   y={n.y}
                   textAnchor="middle"
                   dominantBaseline="central"
                   fontSize={n.name.length > 4 ? 7 : n.name.length > 3 ? 7.8 : n.name.length > 2 ? 9.5 : 12}
-                  fill="var(--color-surface)"
+                  fill={n.isolated ? 'var(--color-ink-soft)' : 'var(--color-surface)'}
                   className="select-none"
                   fontWeight={600}
                 >
@@ -202,6 +232,7 @@ export function RelationGraph({
         <span className="h-3 w-px bg-line" />
         <span>实线 一般关系</span>
         <span>虚线 对立 / 竞争</span>
+        {isolated.length > 0 && <span className="text-warn-ink-soft">灰虚线圆 = 还没连线</span>}
         {customRoles.length > 0 && (
           <span
             className="inline-flex items-center gap-1"

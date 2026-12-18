@@ -22,6 +22,7 @@ import {
 import { makeChapter, makeVolume } from './support'
 
 const full = { goal: '目标', conflict: '冲突', climax: '高潮', hook: '钩子' }
+const lintOpts = { targetWords: 0, chapterWords: 3000 }
 
 test('chapterRange：合法正整数闭区间通过，其余一律归 null', () => {
   assert.deepEqual(chapterRange({ fromChapter: 1, toChapter: 30 }), { from: 1, to: 30 })
@@ -410,4 +411,37 @@ test('sanitizeVolumeRow：合法记录字段原样保留', () => {
   assert.deepEqual([v.fromChapter, v.toChapter], [31, 60])
   assert.equal(v.status, '连载中')
   assert.deepEqual([v.storyDayFrom, v.storyDayTo], [5, 12])
+})
+
+test('volumeLint：只填一端报 partial，零章有区间报 no-chapters，补齐后消失', () => {
+  const partial = volumeLint(
+    [makeVolume(1, { index: 1, ...full, fromChapter: 1, toChapter: null })],
+    [],
+    lintOpts,
+  )
+  assert.ok(partial.some((i) => i.key === 'partial-1'))
+  assert.ok(!partial.some((i) => i.key === 'no-chapters'))
+
+  const ranged = makeVolume(1, { index: 1, ...full, fromChapter: 1, toChapter: 30 })
+  const noCh = volumeLint([ranged], [], lintOpts)
+  assert.ok(noCh.some((i) => i.key === 'no-chapters'))
+  const withCh = volumeLint([ranged], [makeChapter(1, { index: 1 })], lintOpts)
+  assert.ok(!withCh.some((i) => i.key === 'no-chapters'))
+})
+
+test('volumeLint：故事天 < 1 报黄；读取侧把负数 / 小数故事天归 null', () => {
+  const bad = makeVolume(1, {
+    index: 1,
+    ...full,
+    fromChapter: 1,
+    toChapter: 10,
+    storyDayFrom: -3,
+    storyDayTo: 12,
+  })
+  const issues = volumeLint([bad], [makeChapter(1, { index: 1, storyDay: 1 })], lintOpts)
+  assert.ok(issues.some((i) => i.key === 'story-day-invalid-1'))
+
+  const clean = sanitizeVolumeRow({ ...bad, storyDayFrom: -3, storyDayTo: 1.5 })
+  assert.equal(clean.storyDayFrom, null)
+  assert.equal(clean.storyDayTo, null)
 })

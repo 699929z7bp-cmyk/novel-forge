@@ -16,7 +16,7 @@ import { CharacterPicker } from './CharacterPicker'
 export interface FieldDef {
   key: string
   label: string
-  type: 'text' | 'textarea' | 'tags' | 'select' | 'number' | 'chapter' | 'checkbox' | 'character-picker'
+  type: 'text' | 'textarea' | 'tags' | 'select' | 'number' | 'chapter' | 'positiveInt' | 'checkbox' | 'character-picker'
   options?: readonly string[]
   placeholder?: string
   /** 占满整行 */
@@ -68,6 +68,7 @@ function EntityCard<T extends RowLike>({
   selected,
   onToggleSelect,
   characters,
+  rowExtra,
 }: {
   row: T
   table: Table<T, number>
@@ -75,6 +76,8 @@ function EntityCard<T extends RowLike>({
   badge?: (draft: T) => ReactNode
   titleKey?: string
   readOnly: boolean
+  /** 卡片字段区下方的附加内容（如「跳到正文第 N 章」链接）；拿到当前草稿 */
+  rowExtra?: (draft: T) => ReactNode
   onDelete: () => Promise<void>
   /** 上移 / 下移；不传则卡片不显示排序按钮 */
   onReorder?: (dir: -1 | 1) => void
@@ -95,9 +98,11 @@ function EntityCard<T extends RowLike>({
   const [open, setOpen] = useState(true)
   // 字段名是 <span>，控件是兄弟节点：不显式指过去，读屏只会念「编辑框」
   const uid = useId()
-  // chapter 类型字段和卷次一样，都是「从 1 起的整数」：入口与入库前都过一遍 clampVolume
-  const chapterKeys = new Set(fields.filter((f) => f.type === 'chapter').map((f) => f.key))
-  const sanitizeKey = (key: string) => isVolumeKey(key) || chapterKeys.has(key)
+  // chapter / positiveInt / 卷次都是「从 1 起的整数」：入口与入库前都过一遍 clampVolume
+  const intKeys = new Set(
+    fields.filter((f) => f.type === 'chapter' || f.type === 'positiveInt').map((f) => f.key),
+  )
+  const sanitizeKey = (key: string) => isVolumeKey(key) || intKeys.has(key)
   const pending = useRef<Record<string, unknown>>({})
   const timer = useRef<number | undefined>(undefined)
   const dirty = useRef(false)
@@ -291,6 +296,7 @@ function EntityCard<T extends RowLike>({
           })}
         </div>
       )}
+      {open && rowExtra?.(draft)}
     </div>
   )
 }
@@ -361,23 +367,26 @@ function renderField(
       )
     case 'number':
     case 'chapter':
+    case 'positiveInt': {
+      const positive = f.type === 'chapter' || f.type === 'positiveInt'
       return (
         <Input
           type="number"
           aria-labelledby={labelId}
           value={value == null || value === '' ? '' : String(value)}
           placeholder={f.placeholder}
-          min={f.min ?? (f.type === 'chapter' ? 1 : undefined)}
+          min={f.min ?? (positive ? 1 : undefined)}
           max={f.max}
-          step={f.step ?? (f.type === 'chapter' ? 1 : undefined)}
+          step={f.step ?? (positive ? 1 : undefined)}
           onChange={(e) => {
             if (e.target.value === '') return onChange(null)
-            // 卷次只收整数：1.5 会被取整，-1 直接按「没填」处理
-            onChange(f.type === 'chapter' ? clampVolume(e.target.value) : Number(e.target.value))
+            // 正整数只收整数：1.5 取整，-1 / 0 按「没填」处理
+            onChange(positive ? clampVolume(e.target.value) : Number(e.target.value))
           }}
           {...ro}
         />
       )
+    }
     case 'checkbox':
       return (
         <label className="flex items-center gap-2 py-2 text-xs text-ink">
@@ -415,10 +424,12 @@ export function EntityList<T extends RowLike>({
   readOnly = false,
   initialFilter,
   onReorder,
+  onAdd,
   cardId,
   collapsible,
   bulk,
   characters,
+  rowExtra,
 }: {
   table: Table<T, number>
   projectId: ID
@@ -437,6 +448,8 @@ export function EntityList<T extends RowLike>({
   readOnly?: boolean
   /** 卡片上移 / 下移回调；不传则不显示排序按钮 */
   onReorder?: (id: ID, dir: -1 | 1) => void
+  /** 自定义新增：需要事务内重查序号防并发重复时传；不传走 table.add(makeDefault(rows)) */
+  onAdd?: (rows: T[]) => Promise<void>
   /** 从 URL 带进来的筛选：'no-volume' = 只看未标释放卷 */
   initialFilter?: string
   /** 卡片锚点 id 生成器；不传则卡片不带锚点 */
@@ -447,6 +460,8 @@ export function EntityList<T extends RowLike>({
   bulk?: boolean
   /** character-picker 字段候选项 */
   characters?: CharacterRow[]
+  /** 卡片底部附加内容；拿到当前草稿，可放跳转链接等 */
+  rowExtra?: (draft: T) => ReactNode
 }) {
   const rows = useLiveQuery(
     () => table.where('projectId').equals(projectId).toArray(),
@@ -510,6 +525,10 @@ export function EntityList<T extends RowLike>({
 
   const add = async () => {
     if (readOnly) return
+    if (onAdd) {
+      await onAdd(rows)
+      return
+    }
     await table.add(makeDefault(rows) as T)
   }
 
@@ -626,6 +645,7 @@ export function EntityList<T extends RowLike>({
               selected={row.id != null && selected.has(row.id)}
               onToggleSelect={() => row.id != null && toggleSelect(row.id)}
               characters={characters}
+              rowExtra={rowExtra}
             />
           ))}
         </div>

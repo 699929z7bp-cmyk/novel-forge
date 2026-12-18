@@ -28,6 +28,43 @@ const isHook = (v: string) => (HOOK_TYPES as readonly string[]).includes(v)
 const isPleasure = (v: string) => (PLEASURE_TYPES as readonly string[]).includes(v)
 
 /**
+ * 引号感知的字段切分：双引号内的分隔符不当列界，"" 表示一个字面引号。
+ * 没加引号的自由文本仍可能含 |，列数超过 7 时把中间多余的列并回「核心冲突」
+ * （最常含分隔符的字段），并标记 overflow 让行内提示可见 —— 不再静默串行。
+ */
+function splitFields(line: string): { fields: string[]; overflow: boolean } {
+  const out: string[] = []
+  let cur = ''
+  let quoted = false
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]
+    if (ch === '"') {
+      if (quoted && line[i + 1] === '"') {
+        cur += '"'
+        i++
+      } else {
+        quoted = !quoted
+      }
+      continue
+    }
+    if (!quoted && SPLIT.test(ch)) {
+      out.push(cur.trim())
+      cur = ''
+      continue
+    }
+    cur += ch
+  }
+  out.push(cur.trim())
+  const TAIL = 4 // 钩子 / 爽点 / 人物 / 字数四列固定在末尾
+  if (out.length > 7) {
+    const cut = out.length - TAIL
+    out.splice(2, cut - 2, out.slice(2, cut).join(' '))
+    return { fields: out, overflow: true }
+  }
+  return { fields: out, overflow: false }
+}
+
+/**
  * 解析粘贴进来的细纲表，不落库。
  * 列：标题 | 本章目标 | 核心冲突 | 钩子类型 | 爽点类型 | 出场人物 | 目标字数。
  * 人物按姓名（含别名）匹配谱系；匹配不上的名字留在 `unmatchedNames` 并行内标注。
@@ -44,7 +81,7 @@ export function parseImportLines(
     .filter(Boolean)
 
   return lines.map((raw) => {
-    const p = raw.split(SPLIT).map((s) => s.trim())
+    const { fields: p, overflow } = splitFields(raw)
     const title = p[0] ?? ''
     const goal = p[1] ?? ''
     const conflict = p[2] ?? ''
@@ -56,6 +93,7 @@ export function parseImportLines(
 
     const issues: string[] = []
     if (!title) issues.push('标题为空')
+    if (overflow) issues.push('列数超过 7：多余的列已并入核心冲突，请核对（文本里的 | 建议用双引号包起来）')
 
     let hookType = ''
     if (hookRaw) {

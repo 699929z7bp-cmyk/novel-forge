@@ -101,7 +101,8 @@ test('默认值必须和真实读取处一致（抽查最容易漂的几项）',
 
   const manuscript = readFileSync(path.join(SRC, 'pages', 'ManuscriptPage.tsx'), 'utf8')
   for (const [k, v] of [['fs', '15'], ['lh', '1.95'], ['cw', '42']] as const) {
-    assert.ok(manuscript.includes(`getItem('nf:${k}') || ${v}`), `正文页 ${k} 的兜底应该还是 ${v}`)
+    // 裸 getItem 已换成安全封装 safeNum（隐私模式下不抛异常），兜底值必须与清单一致
+    assert.ok(manuscript.includes(`safeNum('nf:${k}', ${v})`), `正文页 ${k} 的兜底应该还是 ${v}`)
   }
 
   const license = readFileSync(path.join(SRC, 'lib', 'license.ts'), 'utf8')

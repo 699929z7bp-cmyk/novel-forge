@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
+import type { MemberRole } from '../db/types'
 import { EntityList } from '../components/EntityList'
 import { RelationEditor } from '../components/RelationEditor'
 import { RelationGraph } from '../components/RelationGraph'
@@ -10,6 +11,8 @@ import { NextStepBar } from '../components/NextStepBar'
 import { Badge, Btn, PageHeader, Section } from '../components/ui'
 import { useApp } from '../store/app'
 import { charFields } from '../lib/charFields'
+import { CHARACTER_ROLES } from '../lib/options'
+import { can, loadRole, ROLE_HINT } from '../lib/permission'
 import { roleColor } from '../lib/relations'
 import { pedigreeStats, pedigreeVerdict, arcOrder } from '../lib/pedigree'
 import { sanitizeVolumeRow } from '../lib/volumes'
@@ -17,6 +20,20 @@ import { sanitizeVolumeRow } from '../lib/volumes'
 function CharacterInner() {
   const projectId = useApp((s) => s.currentProjectId)!
   const t = now()
+  const [role, setRole] = useState<MemberRole>(() => loadRole())
+  /** 身份是本机 localStorage：别处切了，这页跟着变，不用刷新 */
+  useEffect(() => {
+    const sync = () => setRole(loadRole())
+    window.addEventListener('storage', sync)
+    window.addEventListener('focus', sync)
+    return () => {
+      window.removeEventListener('storage', sync)
+      window.removeEventListener('focus', sync)
+    }
+  }, [])
+  const canEdit = can(role, 'plan')
+  const readOnly = !canEdit
+
   /** 点一个人只看他那一圈；图上的高亮和下面的关系列表共用这一个状态 */
   const [focusId, setFocusId] = useState<number | null>(null)
   /** 设定页「人物功能位」跳过来时带 ?focus=roles：把功能位那一块顶到眼前，而不是让人自己找 */
@@ -56,8 +73,8 @@ function CharacterInner() {
   const ready = characters && relations
 
   const stats = useMemo(
-    () => pedigreeStats(characters ?? [], relations ?? []),
-    [characters, relations],
+    () => pedigreeStats(characters ?? [], relations ?? [], volumes.length),
+    [characters, relations, volumes.length],
   )
   const verdict = useMemo(() => pedigreeVerdict(stats), [stats])
   const linkedIds = useMemo(() => {
@@ -79,8 +96,15 @@ function CharacterInner() {
       <PageHeader
         step="❖"
         title="人物谱系"
-        desc="谁和谁是什么关系，一眼看清；一条线都没有的那个人，就是写到后半程会被你忘掉的人。人物档案也在这页，  设定里不再重复一份。"
+        desc="谁和谁是什么关系，一眼看清；一条线都没有的那个人，就是写到后半程会被你忘掉的人。人物档案也在这页，设定里不再重复一份。"
       />
+
+      {readOnly && (
+        <div role="status" className="rounded-xl border border-warn-line bg-warn-bg px-4 py-2.5 text-xs leading-relaxed text-warn-ink">
+          当前身份「{role}」只能查看：能看、能导出，不能改人物和关系。输入框已锁定，新增 / 删除 / 保存都在写库前再拦一次。
+          {ROLE_HINT[role]} 要改内容，去设置里把本机身份切回「作者」。
+        </div>
+      )}
 
       {/* 体检条：四个数 + 一句结论 + 功能位配额，一屏之内说完这一页的问题 */}
       <div
@@ -128,29 +152,39 @@ function CharacterInner() {
         </div>
         <p className="mt-1.5 text-xs leading-relaxed text-ink-soft">{verdict}</p>
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          {stats.roles.map((r) => (
-            <span
-              key={r.role}
-              title={`配额 ${r.label}`}
-              className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs tabular-nums ${
-                r.ok ? 'border-line text-ink-soft' : 'border-warn-line-strong bg-warn-bg text-warn-ink-soft'
-              }`}
-            >
-              <i className="h-1.5 w-1.5 rounded-full" style={{ background: roleColor(r.role) }} />
-              {r.role}
-              {r.count}
-              {!r.ok && <span>要 {r.label}</span>}
-            </span>
-          ))}
+          {stats.roles.map((r) => {
+            const over = r.count > r.max
+            return (
+              <span
+                key={r.role}
+                title={`配额 ${r.label}${over ? ` · 现有 ${r.count} 个，超了` : ''}`}
+                className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs tabular-nums ${
+                  r.ok ? 'border-line text-ink-soft' : 'border-warn-line-strong bg-warn-bg text-warn-ink-soft'
+                }`}
+              >
+                <i className="h-1.5 w-1.5 rounded-full" style={{ background: roleColor(r.role) }} />
+                {r.role}
+                {r.count}
+                {!r.ok && <span>{over ? `超了 · 要 ${r.label}` : `要 ${r.label}`}</span>}
+              </span>
+            )
+          })}
         </div>
       </div>
 
       <Section
         title="关系图"
-        desc="圆形布局是固定的：每次打开谁都在原位，才记得住。悬停或点下面的人名，只留他那一圈；虚线是对立 / 竞争，实线是其余。"
+        desc="圆形布局是固定的：每次打开谁都在原位，才记得住。灰虚线的圆点是一条关系都没有的人。悬停或点人，只留他那一圈；虚线是对立 / 竞争，实线是其余。"
       >
         {ready ? (
-          <RelationGraph characters={characters} relations={relations} width={760} height={340} focus={focusId} />
+          <RelationGraph
+            characters={characters}
+            relations={relations}
+            width={760}
+            height={340}
+            focus={focusId}
+            onFocus={(id) => setFocusId((cur) => (cur === id ? null : id))}
+          />
         ) : (
           <div className="h-[340px] animate-pulse rounded-xl bg-paper-deep" />
         )}
@@ -209,7 +243,14 @@ function CharacterInner() {
         }
       >
         {ready ? (
-          <RelationEditor projectId={projectId} characters={characters} focusId={focusId} />
+          <RelationEditor
+            projectId={projectId}
+            characters={characters}
+            focusId={focusId}
+            readOnly={readOnly}
+            issues={stats.issues}
+            onFixed={() => setFocusId((cur) => cur)}
+          />
         ) : (
           <div className="h-24 animate-pulse rounded-xl bg-paper-deep" />
         )}
@@ -298,6 +339,10 @@ function CharacterInner() {
             createdAt: t,
             updatedAt: t,
           })}
+          searchable
+          filter={{ key: 'role', label: '功能位', options: CHARACTER_ROLES }}
+          collapsible
+          readOnly={readOnly}
           badge={(d) => (
             <span className="inline-flex items-center gap-1.5">
               <Badge>{d.role || '未定功能位'}</Badge>
@@ -319,8 +364,8 @@ function CharacterInner() {
         to="/foreshadows"
         nextLabel="✦ 伏笔簿"
         items={[
-          { label: '主角 1 个', ok: (mainRole?.count ?? 0) === 1 },
-          { label: '对手两档都有', ok: foeRoles.every((r) => r.count > 0) },
+          { label: '主角 1 个', ok: mainRole?.ok === true },
+          { label: '对手两档都有', ok: foeRoles.every((r) => r.ok) },
           { label: '三件套写全', ok: stats.total > 0 && stats.threeMissing.length === 0 },
           { label: '没有孤岛人物', ok: stats.total > 0 && stats.isolated.length === 0 },
         ]}
@@ -336,4 +381,3 @@ export function CharacterPage() {
     </RequireProject>
   )
 }
-

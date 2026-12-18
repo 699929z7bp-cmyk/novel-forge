@@ -29,9 +29,20 @@ export const DEFAULT_AI: AiConfig = {
 
 export type AiHealth = { ok: true } | { ok: false; why: string }
 
+/** Base URL 必须是可解析的 http(s) 地址，别让「已开启」徽章配一个必然失败的地址 */
+export function validBaseUrl(value: string): boolean {
+  try {
+    const u = new URL(value.trim())
+    return (u.protocol === 'http:' || u.protocol === 'https:') && !!u.hostname
+  } catch {
+    return false
+  }
+}
+
 export function aiHealth(cfg: AiConfig): AiHealth {
   if (!cfg.enabled) return { ok: false, why: 'AI 辅助未开启' }
   if (!cfg.baseUrl.trim()) return { ok: false, why: '没填 Base URL' }
+  if (!validBaseUrl(cfg.baseUrl)) return { ok: false, why: 'Base URL 格式不对（要写成 http:// 或 https:// 开头）' }
   if (!cfg.apiKey.trim()) return { ok: false, why: '没填 API Key' }
   if (!cfg.model.trim()) return { ok: false, why: '没填模型名' }
   return { ok: true }
@@ -48,7 +59,7 @@ export interface AiMessage {
 export async function aiChat(
   cfg: AiConfig,
   messages: AiMessage[],
-  opts: { maxTokens?: number; timeoutMs?: number } = {},
+  opts: { maxTokens?: number; timeoutMs?: number; temperature?: number } = {},
 ): Promise<string> {
   const health = aiHealth(cfg)
   if (!health.ok) throw new AiError(health.why)
@@ -67,7 +78,7 @@ export async function aiChat(
       body: JSON.stringify({
         model: cfg.model.trim(),
         messages,
-        temperature: cfg.temperature,
+        temperature: opts.temperature ?? cfg.temperature,
         max_tokens: opts.maxTokens ?? 800,
         stream: false,
       }),
@@ -147,8 +158,10 @@ export async function aiCandidates(
 
 /** 测试连接：发一句最小请求，只关心通不通。 */
 export async function aiPing(cfg: AiConfig): Promise<string> {
+  // 测试连接就是在「还没开启」时验证配置通不通，不能被 enabled 开关挡在门外；
+  // 但 baseUrl / key / model 的合法性仍照常校验（那正是要测的东西）。
   const text = await aiChat(
-    cfg,
+    { ...cfg, enabled: true },
     [
       { role: 'system', content: '只回复两个字：可用' },
       { role: 'user', content: 'ping' },
@@ -165,6 +178,11 @@ export const REVISE_LABEL: Record<ReviseMode, string> = {
   polish: '润色',
   dedupe: '降重',
   deai: '降 AI 味',
+}
+
+/** 改写温度：候选可以发散，改写必须稳。抽成纯函数便于回归。 */
+export function reviseTemperature(global: number): number {
+  return Math.min(global, 0.5)
 }
 
 const REVISE_TASK: Record<ReviseMode, string> = {
@@ -218,6 +236,9 @@ export async function aiRevise(
   const raw = await aiChat(cfg, reviseMessages(mode, text, styleLines), {
     maxTokens: Math.min(2000, Math.max(400, Math.ceil(text.length * 1.6))),
     timeoutMs: 90000,
+    // 改写要稳：候选可以发散，但「只改写法不改原意」靠低温度才守得住。
+    // 用户把全局温度拉高是为了候选，不该把改写也带跑偏。
+    temperature: reviseTemperature(cfg.temperature),
   })
   const list = splitRevisions(raw)
   if (!list.length) throw new AiError('没拿到改写结果，重试一次或换个模型')

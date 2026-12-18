@@ -29,16 +29,36 @@ interface SaveStore {
   msg?: string
   /** 设定页：逐条状态 */
   map: Record<string, SaveEntry>
+  /** 正文页：每章各自的最后一次落盘。键是章 id，切章后互不覆盖 */
+  chapters: Record<number, SaveEntry>
   mark: (phase: SavePhase, at?: number, msg?: string) => void
   reset: () => void
   markRow: (id: string, phase: RowPhase) => void
   clearRow: (id: string) => void
+  markChapter: (id: number, phase: RowPhase, at?: number) => void
+  clearChapter: (id: number) => void
 }
 
 export const useSaveStatus = create<SaveStore>((set) => ({
   phase: 'idle',
   at: 0,
   map: {},
+  chapters: {},
+  markChapter: (id, phase, at) =>
+    set((s) => {
+      const prev = s.chapters[id]
+      // saving/error 保留上一次的 saved 时刻，免得「保存中」把已存时间抹成 0；
+      // 只有真正 saved 才推进时间戳（用落库返回的 at，不用 Date.now）。
+      const nextAt = phase === 'saved' ? (at ?? Date.now()) : (prev?.at ?? 0)
+      return { chapters: { ...s.chapters, [id]: { phase, at: nextAt } } }
+    }),
+  clearChapter: (id) =>
+    set((s) => {
+      if (!(id in s.chapters)) return s
+      const next = { ...s.chapters }
+      delete next[id]
+      return { chapters: next }
+    }),
   mark: (phase, at, msg) =>
     set((s) => ({
       phase,
@@ -72,6 +92,20 @@ export function markSaveError(table: string, id: number | undefined): void {
 
 export function clearSaveState(table: string, id: number | undefined): void {
   useSaveStatus.getState().clearRow(saveKey(table, id))
+}
+
+/** 正文页按章标记 / 读取：键是章 id，与设定页字符串键的 map 分开 */
+export function markChapterSaved(id: number, at?: number): void {
+  useSaveStatus.getState().markChapter(id, 'saved', at)
+}
+export function markChapterSaving(id: number): void {
+  useSaveStatus.getState().markChapter(id, 'saving')
+}
+export function markChapterError(id: number): void {
+  useSaveStatus.getState().markChapter(id, 'error')
+}
+export function clearChapter(id: number): void {
+  useSaveStatus.getState().clearChapter(id)
 }
 
 const clock = (at: number): string => {

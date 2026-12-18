@@ -11,6 +11,10 @@
     "typecheck": "tsc --noEmit",
     "test": "node scripts/test.mjs",
     "test:e2e": "node e2e/tally-two-pages.mjs",
+    "test:e2e:manuscript": "node e2e/verify-manuscript-audit.mjs",
+    "test:e2e:timeline-materials": "node e2e/verify-timeline-materials.mjs",
+    "test:e2e:outline-plan": "node e2e/verify-outline-plan-audit.mjs",
+    "test:e2e:ai-market": "node e2e/verify-ai-market-audit.mjs",
     "test:e2e:outline": "node e2e/outline-flow.mjs",
     "test:e2e:interactions": "node e2e/interactions.mjs",
     "test:e2e:j": "node e2e/j-batch.mjs",
@@ -26,7 +30,8 @@
     "audit": "node scripts/audit/run.mjs",
     "desktop": "pwsh -NoProfile -File scripts/build-installer.ps1",
     "desktop:installer": "tauri build --no-bundle && \"%LOCALAPPDATA%\\tauri\\NSIS\\Bin\\makensis.exe\" /V2 /INPUTCHARSET UTF8 installer/novel-forge.nsi",
-    "desktop:no-build": "pwsh -NoProfile -File scripts/build-installer.ps1 -SkipBuild"
+    "desktop:no-build": "pwsh -NoProfile -File scripts/build-installer.ps1 -SkipBuild",
+    "test:e2e:characters": "node e2e/verify-character-foreshadow.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",

@@ -1,4 +1,5 @@
-import type { ChapterRow, Project, VolumeRow } from '../../db/types'
+import type { ChapterRow, ForeshadowRow, Project, VolumeRow } from '../../db/types'
+import { foreshadowState, stateLabel } from '../foreshadow'
 import { volumeSortKey } from '../volumes'
 import { pickChapters } from './build'
 import type { BuiltFile } from './types'
@@ -122,9 +123,16 @@ export function buildObsidianZip(project: Project, chapters: ChapterRow[]): Buil
  * 这份给外面用（不含本地 id，章节按 index 排序，字段名稳定）。
  * 没有正文也能导：选题阶段就该能把结构交给排期表或外部看板。
  */
-export function buildProjectJson(project: Project, chapters: ChapterRow[], volumes: VolumeRow[]): BuiltFile {
+export function buildProjectJson(
+  project: Project,
+  chapters: ChapterRow[],
+  volumes: VolumeRow[],
+  foreshadows: ForeshadowRow[] = [],
+): BuiltFile {
   const rows = [...chapters].sort((a, b) => a.index - b.index)
   const total = rows.reduce((n, c) => n + words(c.content ?? ''), 0)
+  // 逾期基准与伏笔簿 / 总览一致：只认写了正文的章，细纲排到哪儿不算数
+  const writtenMax = rows.reduce((m, c) => (words(c.content ?? '') > 0 ? Math.max(m, c.index) : m), 0)
   const data = {
     app: '墨稿',
     schema: 1,
@@ -184,7 +192,18 @@ export function buildProjectJson(project: Project, chapters: ChapterRow[], volum
       writtenAt: c.writtenAt ?? null,
       content: c.content ?? '',
     })),
-    stats: { chapters: rows.length, words: total },
+    // 伏笔簿是唯一记录「未兑现承诺」的账本：交接 JSON 必须带出，字段与页面一一对应
+    foreshadows: [...foreshadows]
+      .sort((a, b) => (a.planChapter ?? 99999) - (b.planChapter ?? 99999))
+      .map((f) => ({
+        content: f.content ?? '',
+        plantChapter: f.plantChapter ?? null,
+        planChapter: f.planChapter ?? null,
+        resolvedChapter: f.resolvedChapter ?? null,
+        state: stateLabel(foreshadowState(f, writtenMax)),
+        note: f.note ?? '',
+      })),
+    stats: { chapters: rows.length, words: total, foreshadows: foreshadows.length },
   }
   const name = `${safe(project.title || '未命名作品')}-${stamp()}.json`
   return { name, bytes: enc.encode(JSON.stringify(data, null, 2)), mime: 'application/json;charset=utf-8' }

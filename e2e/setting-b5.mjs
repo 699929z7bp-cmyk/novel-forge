@@ -14,6 +14,7 @@ import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { enterWorkbench } from './enter.mjs'
+import { chromiumLaunchOptions } from './chromium.mjs'
 
 const root = path.resolve(import.meta.dirname, '..')
 const PORT = Number(process.env.NF_E2E_PORT ?? 4180)
@@ -52,13 +53,7 @@ const check = (name, actual, expected) => {
 }
 const note = (name, actual) => console.log(`INFO  ${name}: ${JSON.stringify(actual)}`)
 
-const CHROME =
-  process.env.PW_CHROME ??
-  'C:\\Users\\Administrator\\AppData\\Local\\ms-playwright\\chromium-1234\\chrome-win64\\chrome.exe'
-const browser = await chromium.launch({
-  headless: true,
-  ...(existsSync(CHROME) ? { executablePath: CHROME } : {}),
-})
+const browser = await chromium.launch({ headless: true, ...chromiumLaunchOptions() })
 
 const TERMS = 60
 

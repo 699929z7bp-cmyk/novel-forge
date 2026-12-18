@@ -10,6 +10,8 @@ export interface GraphNode {
   x: number
   y: number
   r: number
+  /** 一条关系都没有：画成灰虚线点，让「孤岛」在图上真的看得见 */
+  isolated?: boolean
 }
 
 export interface GraphEdge {
@@ -46,7 +48,7 @@ export interface GraphLayout {
 export function layoutGraph(
   characters: CharacterRow[],
   relations: RelationRow[],
-  opts: { width?: number; height?: number } = {},
+  opts: { width?: number; height?: number; includeIsolated?: boolean } = {},
 ): GraphLayout {
   const width = opts.width ?? 520
   const height = opts.height ?? 320
@@ -60,16 +62,21 @@ export function layoutGraph(
     linked.add(r.toId)
   })
 
-  const inGraph = characters.filter((c) => c.id != null && linked.has(c.id))
+  const connected = characters.filter((c) => c.id != null && linked.has(c.id))
   const isolated = characters.filter((c) => c.id == null || !linked.has(c.id))
+  // 默认不画孤岛（老行为）；谱系页显式打开——页面文案说「一条线都没有的人会被忘掉」，
+  // 那他至少得在图上占一个灰点，否则看图的人以为网络是完整的。
+  const inGraph = opts.includeIsolated ? [...connected, ...isolated] : connected
 
   const nodeCount = inGraph.length
   const cx = width / 2
   const cy = height / 2
   // 人少的时候收一收圆环，否则两个人被顶到画面上下两头，中间一条长线很空
-  const spread = nodeCount <= 2 ? 0.52 : nodeCount <= 4 ? 0.78 : 1
-  const rx = Math.max(56, (width / 2 - 74) * spread)
-  const ry = Math.max(44, (height / 2 - 62) * spread)
+  // 孤岛多的时候把半径放大一圈，灰点落在连边的人外面，不挤占主网络
+  const spread =
+    nodeCount <= 2 ? 0.52 : nodeCount <= 4 ? 0.78 : isolated.length > 0 && opts.includeIsolated ? 1.12 : 1
+  const rx = Math.min(width / 2 - 58, Math.max(56, (width / 2 - 74) * spread))
+  const ry = Math.min(height / 2 - 46, Math.max(44, (height / 2 - 62) * spread))
   const radius = nodeCount > 8 ? 17 : nodeCount > 4 ? 20 : 24
 
   const nodes: GraphNode[] = inGraph.map((c, i) => {
@@ -83,6 +90,7 @@ export function layoutGraph(
       x: single ? cx : cx + rx * Math.cos(angle),
       y: single ? cy : cy + ry * Math.sin(angle),
       r: radius,
+      isolated: c.id == null || !linked.has(c.id),
     }
   })
   const nodeById = new Map(nodes.map((n) => [n.id, n]))

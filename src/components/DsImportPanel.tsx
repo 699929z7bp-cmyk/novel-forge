@@ -34,7 +34,10 @@ interface Props {
   projectId: number
   /** 库里已有书名（小写去空格），导入时跳过，避免重复 */
   existingTitles: Set<string>
-  onImported: (n: number) => void
+  /** 只读身份能看榜但不能导入（导入写 benchmarks） */
+  canEdit: boolean
+  /** 导入成功后的可选回调；列表靠 useLiveQuery 自动刷新，调用方可借此做统计 */
+  onImported?: (n: number) => void
 }
 
 interface RowView {
@@ -52,7 +55,7 @@ interface RowView {
  * 榜单动向（↑↓NEW）靠两次拉取的名次快照比对；首次拉取无历史，不标动向。
  * 进面板有 Key 后自动拉取当前平台首个榜单（通常即月票榜），无需手动点。
  */
-export function DsImportPanel({ projectId, existingTitles, onImported }: Props) {
+export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }: Props) {
   const [key, setKey] = useState(() => readDsKey())
   const [keyDraft, setKeyDraft] = useState('')
   const [source, setSource] = useState<string>(DS_SOURCES[0].key)
@@ -236,7 +239,7 @@ export function DsImportPanel({ projectId, existingTitles, onImported }: Props) 
   )
 
   const importRows = async () => {
-    if (!rows.length) return
+    if (!rows.length || !canEdit) return
     const nowTs = now()
     const payload: BenchmarkRow[] = rows.map(({ book: b, kind }) => ({
       projectId,
@@ -269,7 +272,7 @@ export function DsImportPanel({ projectId, existingTitles, onImported }: Props) 
       toast('导入失败，请重试', 'error')
       return
     }
-    onImported(payload.length)
+    onImported?.(payload.length)
     setViewed([])
     setPicked(new Set())
     setMsg(`已导入 ${payload.length} 本。热度榜只反映当下人气，首订、均订需自己另查。`)
@@ -437,11 +440,13 @@ export function DsImportPanel({ projectId, existingTitles, onImported }: Props) 
           )}
 
           {viewed.length > 0 && (
-            <div className="flex items-center gap-3">
-              <Btn variant="primary" onClick={importRows} disabled={!rows.length || busy}>
+            <div className="flex flex-wrap items-center gap-3">
+              <Btn variant="primary" onClick={importRows} disabled={!rows.length || busy || !canEdit}>
                 导入选中（{rows.length}）
               </Btn>
-              <span className="text-xs text-ink-soft/85">已在库里的自动跳过，不会重复导入。</span>
+              <span className="text-xs text-ink-soft/85">
+                {canEdit ? '已在库里的自动跳过，不会重复导入。' : '当前身份只读，可看榜但不能导入。'}
+              </span>
             </div>
           )}
         </>

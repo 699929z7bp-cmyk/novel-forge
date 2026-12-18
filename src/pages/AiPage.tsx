@@ -34,11 +34,11 @@ export function AiPage() {
         <div className="font-semibold">它的边界（写死在代码里，不是建议）</div>
         <p className="mt-1.5">
           ① AI 只出草稿或候选；② 套用 / 采纳必须你点，不点就丢；③ 正文页只改写你选中的段落，不接「生成正文」。
-          方向可以整页起草，但逐项改、套用、撤销都在你手里；卖点、转折仍不代填。
+          方向、卷纲可以起草，但逐项改、套用、撤销都在你手里；卖点、转折仍不代填。
         </p>
       </div>
 
-      <Section title="现在能在哪用" desc="三处。共同点：AI 只出草稿或候选，套用与动笔都是你。">
+      <Section title="现在能在哪用" desc="四处。共同点：AI 只出草稿或候选，套用与动笔都是你。">
         <div className="space-y-2 text-xs leading-relaxed">
           <div className="flex items-start gap-2">
             <Badge tone="brand">② 方向</Badge>
@@ -49,6 +49,12 @@ export function AiPage() {
           <div className="flex items-start gap-2">
             <Badge tone="brand">② 方向</Badge>
             <span className="text-ink-soft">定位公式的「哪里不一样」仍可单独出 4 条候选，采纳只覆盖这一格。</span>
+          </div>
+          <div className="flex items-start gap-2">
+            <Badge tone="brand">③ 大纲</Badge>
+            <span className="text-ink-soft">
+              给已有卷补空白的四件事（目标 / 冲突 / 高潮 / 钩子），也能评审现有卷纲挑问题；只出候选，默认不碰你手写的内容，采纳才写进卷纲，采纳前还会再查一次有没有别处刚改过。
+            </span>
           </div>
           <div className="flex items-start gap-2">
             <Badge tone="brand">⑥ 正文</Badge>

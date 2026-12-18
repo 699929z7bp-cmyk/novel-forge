@@ -82,3 +82,24 @@ test('非法字数回兜底值', () => {
   const rows = parseImportLines('第一章|目标|冲突|悬念|升级|陈默|abc', characters, 3000)
   assert.equal(rows[0].wordTarget, 3000)
 })
+
+test('引号感知：双引号里的分隔符不切列，"" 还原成一个字面引号', () => {
+  const rows = parseImportLines('第一章|"目标里|有竖线"|冲突|危机|打脸|陈默|2000', characters, 3000)
+  const r = rows[0]
+  assert.equal(r.goal, '目标里|有竖线')
+  assert.equal(r.hookType, '危机')
+  assert.equal(r.pleasureType, '打脸')
+  assert.equal(r.wordTarget, 2000)
+
+  const quoted = parseImportLines('第二章|"目标 ""引号"" 测试"|冲突|危机|打脸|陈默|2000', characters, 3000)[0]
+  assert.equal(quoted.goal, '目标 "引号" 测试')
+})
+
+test('没加引号的超列并回冲突列并给出提示，不再静默串行', () => {
+  const r = parseImportLines('第二章|目标|冲突|里|有竖线|危机|打脸|陈默|2000', characters, 3000)[0]
+  assert.equal(r.conflict, '冲突 里 有竖线')
+  assert.equal(r.hookType, '危机')
+  assert.equal(r.pleasureType, '打脸')
+  assert.equal(r.wordTarget, 2000)
+  assert.ok(r.issues.some((i) => i.includes('列数超过 7')))
+})

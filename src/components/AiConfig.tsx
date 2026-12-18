@@ -40,6 +40,8 @@ export function AiConfig() {
     }
   })
   const [askEgress, setAskEgress] = useState(false)
+  /** 用户点了某个「会外发」动作但还没签知情书：记住动作，同意后原样继续，不用再点一次 */
+  const [pendingAction, setPendingAction] = useState<'toggle' | 'test' | null>(null)
   /** 设备加密是异步的：写完等半秒再回读一次，才知道是密文还是降级成了明文 */
   const [plainFallback, setPlainFallback] = useState(false)
 
@@ -60,11 +62,22 @@ export function AiConfig() {
     }
     setAck(true)
     setAskEgress(false)
+    // 知情之后把用户原本的动作补做完：开开关 / 继续这次测试连接。
+    // 这是全模块所有外发动作的唯一闸门——测试连接也会把 Key 发出去，不能绕过。
+    if (pendingAction === 'toggle') setAi({ enabled: true })
+    else if (pendingAction === 'test') void runTest()
+    setPendingAction(null)
+  }
+
+  const declineEgress = () => {
+    setAskEgress(false)
+    setPendingAction(null)
   }
 
   const toggle = (next: boolean) => {
     // 开启前必须先看一次「哪些内容会离开本机」，关掉不需要
     if (next && !ack) {
+      setPendingAction('toggle')
       setAskEgress(true)
       return
     }
@@ -87,19 +100,30 @@ export function AiConfig() {
     setResult(null)
   }
 
-  const test = async () => {
+  const runTest = async () => {
     setTesting(true)
     setResult(null)
     try {
       const t = await aiPing(ai)
       setResult({ ok: true, text: t || '可用' })
       // 能连通就顺手打开，省得用户再回来按一次开关
-      if (!ai.enabled && ack) setAi({ enabled: true })
+      if (!ai.enabled) setAi({ enabled: true })
     } catch (e) {
       setResult({ ok: false, text: e instanceof Error ? e.message : '连接失败' })
     } finally {
       setTesting(false)
     }
+  }
+
+  const test = () => {
+    // 测试连接会把 Key 和一次请求发到填写的 Base URL——同样属于「会外发」，
+    // 必须过知情闸门，不能因为用户还没点开关就偷偷放行。
+    if (!ack) {
+      setPendingAction('test')
+      setAskEgress(true)
+      return
+    }
+    void runTest()
   }
 
   return (
@@ -117,13 +141,16 @@ export function AiConfig() {
           <div className="text-xs font-medium text-ink">开启前先看清楚：哪些内容会离开这台电脑</div>
           <ul className="mt-2 space-y-1 text-xs leading-relaxed text-ink-soft">
             <li>· 会发送：你选中的正文片段、方向页的题材与关键词、以及你的提示词。</li>
+            <li>· 连「测试连接」也会把你在上面填的 API Key 发到填写的 Base URL 做一次最小请求。</li>
             <li>· 不会发送：书库全量、设定集、合同、账号密码。</li>
             <li>· 接收方：你上面填的模型服务商；对方是否留存、是否用于训练，取决于它的条款，本产品无法保证。</li>
             <li>· 想完全不外发：把 Base URL 指向本机的 Ollama 等本地模型。</li>
           </ul>
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            <Btn variant="primary" onClick={acceptEgress}>我已了解，继续开启</Btn>
-            <Btn variant="ghost" onClick={() => setAskEgress(false)}>先不开</Btn>
+            <Btn variant="primary" onClick={acceptEgress}>
+              我已了解，{pendingAction === 'test' ? '继续测试连接' : '继续开启'}
+            </Btn>
+            <Btn variant="ghost" onClick={declineEgress}>先不开</Btn>
           </div>
         </div>
       )}
@@ -133,6 +160,7 @@ export function AiConfig() {
           <button
             key={p.label}
             type="button"
+            aria-pressed={ai.baseUrl === p.baseUrl}
             onClick={() => setAi({ baseUrl: p.baseUrl, model: p.model })}
             className={`rounded-md border px-2 py-1 text-xs transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
               ai.baseUrl === p.baseUrl ? 'border-brand bg-brand/8 text-brand' : 'border-line bg-surface text-ink-soft hover:text-ink'
@@ -179,7 +207,7 @@ export function AiConfig() {
             </button>
           </div>
         </Field>
-        <Field label={`温度（${ai.temperature.toFixed(1)}）`} hint="越高越发散，范围 0–1.4；候选与润色建议 0.7–1.0">
+        <Field label={`温度（${ai.temperature.toFixed(1)}）`} hint="越高越发散，范围 0–1.4；候选建议 0.7–1.0。正文改写会自动用更稳的温度，不受这条影响。">
           <input
             type="range"
             min={0}

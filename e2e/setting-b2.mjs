@@ -23,6 +23,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { enterWorkbench } from './enter.mjs'
+import { chromiumLaunchOptions } from './chromium.mjs'
 
 const root = path.resolve(import.meta.dirname, '..')
 const PORT = Number(process.env.NF_E2E_PORT ?? 4177)
@@ -56,13 +57,7 @@ const check = (name, actual, expected) => {
   if (!ok) fail.push(name)
 }
 
-const CHROME =
-  process.env.PW_CHROME ??
-  'C:\\Users\\Administrator\\AppData\\Local\\ms-playwright\\chromium-1234\\chrome-win64\\chrome.exe'
-const browser = await chromium.launch({
-  headless: true,
-  ...(existsSync(CHROME) ? { executablePath: CHROME } : {}),
-})
+const browser = await chromium.launch({ headless: true, ...chromiumLaunchOptions() })
 const errors = []
 try {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
@@ -157,7 +152,8 @@ try {
   await page.goto(`${BASE}/#/setting?tab=人物`, { waitUntil: 'domcontentloaded' })
   await page.waitForURL(/#\/characters/, { timeout: 8000 }).catch(() => {})
   check('老链接 ?tab=人物 被送去 /characters', /#\/characters/.test(page.url()), true)
-  await page.getByText('李剑').first().waitFor({ timeout: 10000 })
+  // 人物谱系里关系图的 SVG <title> 也含名字且默认 hidden，必须只等可见文本
+  await page.getByText('李剑').filter({ visible: true }).first().waitFor({ timeout: 10000 })
   const charBody = await page.locator('main').first().innerText()
   for (const label of ['外貌形象', '性格', '口头禅 / 语言习惯', '信物 / 随身物', '所属阵营 / 势力', '人物弧光']) {
     check(`人物字段「${label}」在人物谱系可见`, charBody.includes(label), true)

@@ -223,6 +223,11 @@ const safeInt = (v: unknown): number | null => {
   const n = Number(v)
   return Number.isFinite(n) && Number.isInteger(n) ? n : null
 }
+/** 故事天这类「从 1 起的整数」：负数 / 0 / 小数在读取侧一并归 null */
+const safePositiveInt = (v: unknown): number | null => {
+  const n = safeInt(v)
+  return n != null && n >= 1 ? n : null
+}
 const safeIdList = (v: unknown): ID[] =>
   Array.isArray(v) ? v.map((x) => Number(x)).filter((x) => Number.isFinite(x)) : []
 const safeStrList = (v: unknown): string[] =>
@@ -255,8 +260,8 @@ export function sanitizeVolumeRow(raw: unknown): VolumeRow {
     status: safeStr(r.status) || '规划中',
     tags: safeStrList(r.tags),
     note: safeStr(r.note),
-    storyDayFrom: safeInt(r.storyDayFrom) ?? null,
-    storyDayTo: safeInt(r.storyDayTo) ?? null,
+    storyDayFrom: safePositiveInt(r.storyDayFrom),
+    storyDayTo: safePositiveInt(r.storyDayTo),
     createdAt: typeof r.createdAt === 'number' ? r.createdAt : Date.now(),
     updatedAt: typeof r.updatedAt === 'number' ? r.updatedAt : Date.now(),
   }
@@ -316,6 +321,18 @@ export function volumeLint(
     ranged.push({ ...v, fromChapter: n.range.from, toChapter: n.range.to })
   }
   ranged.sort((a, b) => a.fromChapter - b.fromChapter)
+
+  // 0a. 只填一端的区间：不进重叠 / 字量计算，但不能一声不吭当成已经处理过
+  for (const n of norm) {
+    if (n.reason !== 'partial') continue
+    const v = n.volume
+    out.push({
+      key: `partial-${v.index}`,
+      level: 'yellow',
+      title: `第 ${v.index} 卷只填了${v.fromChapter != null ? '起始章' : '结束章'}`,
+      detail: '另一端还空着，区间检查暂时用不上这一卷；把起始章 / 结束章都填上，或都清空。',
+    })
+  }
 
   // 0. 卷号重复：两卷共用同一个卷号，导出分组 / 正文导航会撞
   for (const group of duplicateIndexes(volumes)) {
@@ -386,6 +403,13 @@ export function volumeLint(
         detail: `区间尾超出当前已建章（最大第 ${maxCh} 章）。先把细纲章补上，或把区间收回到已有章内。`,
       })
     }
+  } else if (ranged.length) {
+    out.push({
+      key: 'no-chapters',
+      level: 'yellow',
+      title: '还没拆章，章区间暂时校验不了',
+      detail: '卷上填了区间但细纲表还是空的；等前 10 章排出来，这里会自动检查空档与悬空。',
+    })
   }
 
   // 3b. 卷故事时间跨度 vs 区间内已标时间的章（未标 storyDay 的章不参与比对）
@@ -395,6 +419,16 @@ export function volumeLint(
     const hasFrom = v.storyDayFrom != null && Number.isFinite(from)
     const hasTo = v.storyDayTo != null && Number.isFinite(to)
     if (!hasFrom || !hasTo) continue
+    // 旧库 / 绕过输入框的脏值：故事天从 1 起；非法值单独报，不拿去做区间比对
+    if (from < 1 || to < 1) {
+      out.push({
+        key: `story-day-invalid-${v.index}`,
+        level: 'yellow',
+        title: `第 ${v.index} 卷故事天不是从 1 起的正整数`,
+        detail: `当前填的是第 ${from}–${to} 天；故事天应是正整数，非法值已被忽略。`,
+      })
+      continue
+    }
     if (from > to) {
       out.push({
         key: `story-reverse-${v.index}`,

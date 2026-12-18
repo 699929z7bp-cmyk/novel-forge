@@ -310,6 +310,11 @@ export interface ForeshadowRow extends BaseRow {
    * 后加的字段，老数据没有这一列，读的时候按空串处理。
    */
   note?: string
+  /**
+   * 实际在第几章回收。勾「已回收」时按当时的写作进度自动填一次，之后可改。
+   * 后加的可选字段，老数据没有就按 null 处理：只显示「已回收」，不显示实收章。
+   */
+  resolvedChapter?: number | null
 }
 
 /* ---------------- M3 一致性校验 ---------------- */
@@ -387,8 +392,8 @@ export interface BenchmarkRow extends BaseRow {
   cover?: string
   /** 当前榜单名次（1 起），未记录为 undefined */
   rank?: number
-  /** 相对上次刷新的动向：up 升 / down 降 / flat 持平 / new 新晋；旧数据缺省为空 */
-  movement?: 'up' | 'down' | 'flat' | 'new' | ''
+  /** 相对上次刷新的动向：up 升 / down 降 / flat 持平 / new 新晋 / out 跌出榜单；旧数据缺省为空 */
+  movement?: 'up' | 'down' | 'flat' | 'new' | 'out' | ''
   /** 来源站点 key（qidian / fanqie 等） */
   source?: string
   /** 来源书目 ID，刷新名次时回查用 */
@@ -555,6 +560,7 @@ export type SettingTableName =
   | 'numericFacts'
   | 'timeline'
   | 'materials'
+  | 'foreshadows'
 
 /**
  * 设定条目被删时整行搬到这里，原样可恢复。

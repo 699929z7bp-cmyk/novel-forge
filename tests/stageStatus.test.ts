@@ -112,6 +112,29 @@ test('正文：有正文章算起步；细纲章数和有正文章数相等才�
   assert.equal(all['/manuscript'].done, true)
 })
 
+test('红线贯通：卷矛盾 / 细纲红警让侧栏与总览都不标完成', () => {
+  const vols: VolumeRow[] = [
+    makeVolume(1, { index: 1, goal: '目标', conflict: '冲突', climax: '高潮', hook: '钩子', fromChapter: 1, toChapter: 30 }),
+  ]
+  const outlineClean = byTo(getStageStatuses({ ...base, volumes: vols }))
+  assert.equal(outlineClean['/outline'].done, true)
+  const outlineRed = byTo(getStageStatuses({ ...base, volumes: vols, volumeBlocking: 1 }))
+  assert.equal(outlineRed['/outline'].done, false)
+  assert.equal(outlineRed['/outline'].started, true)
+
+  const chapters = [
+    {
+      projectId: 1, index: 1, title: '第一章', goal: '目标', conflict: '冲突',
+      hookType: '危机', pleasureType: '打脸', characterIds: [1], status: 'done', content: '',
+    } as ChapterRow,
+  ]
+  const chapterClean = byTo(getStageStatuses({ ...base, chapters }))
+  assert.equal(chapterClean['/chapters'].done, true)
+  const chapterRed = byTo(getStageStatuses({ ...base, chapters, chapterBlocking: 1 }))
+  assert.equal(chapterRed['/chapters'].done, false)
+  assert.equal(chapterRed['/chapters'].started, true)
+})
+
 test('运营：台账天数或追读记录任一存在，即视为起步并完成；都为空才未起步', () => {
   const none = byTo(getStageStatuses(base))
   assert.equal(none['/ops'].started, false)
