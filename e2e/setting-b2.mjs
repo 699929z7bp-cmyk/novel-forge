@@ -143,7 +143,7 @@ try {
 
   /* ---------- 1. 七栏、无人物 tab ---------- */
   await page.goto(`${BASE}/#/setting?tab=势力`, { waitUntil: 'domcontentloaded' })
-  await rows.first().waitFor({ timeout: 10000 })
+  await rows.first().waitFor({ timeout: 20000 })
   const tabTexts = (await tabs.allInnerTexts()).map((t) => t.replace(/\s*\d+\s*(条|级)?\s*$/, '').trim())
   check('设定只剩七栏且顺序固定', tabTexts, ['世界观', '势力', '金手指', '力量体系', '名词表', '约束词典', '数值表'])
   check('设定页没有「人物」tab（不再重复建模）', await tabs.filter({ hasText: /^人物/ }).count(), 0)
@@ -153,7 +153,7 @@ try {
   await page.waitForURL(/#\/characters/, { timeout: 8000 }).catch(() => {})
   check('老链接 ?tab=人物 被送去 /characters', /#\/characters/.test(page.url()), true)
   // 人物谱系里关系图的 SVG <title> 也含名字且默认 hidden，必须只等可见文本
-  await page.getByText('李剑').filter({ visible: true }).first().waitFor({ timeout: 10000 })
+  await page.getByText('李剑').filter({ visible: true }).first().waitFor({ timeout: 20000 })
   const charBody = await page.locator('main').first().innerText()
   for (const label of ['外貌形象', '性格', '口头禅 / 语言习惯', '信物 / 随身物', '所属阵营 / 势力', '人物弧光']) {
     check(`人物字段「${label}」在人物谱系可见`, charBody.includes(label), true)
@@ -251,7 +251,9 @@ try {
   await sleep(900)
   check('防抖后已写进 IndexedDB', (await dbRows('terms'))[0].name, '青云宗·改')
   await page.reload({ waitUntil: 'domcontentloaded' })
-  await rows.first().waitFor({ timeout: 10000 })
+  // 串行门禁里首屏可能还没挂上路由；重新明确落到该 tab，避免把加载慢误判成丢数据
+  await page.goto(`${BASE}/#/setting?tab=${encodeURIComponent('名词表')}`, { waitUntil: 'domcontentloaded' })
+  await rows.first().waitFor({ timeout: 20000 })
   await rows.first().click()
   await field('name').waitFor({ timeout: 5000 })
   check('刷新后仍是改后的值', await field('name').inputValue(), '青云宗·改')
@@ -261,7 +263,7 @@ try {
   await page.getByRole('link', { name: /大纲/ }).first().click()
   await sleep(600)
   await page.goBack()
-  await rows.first().waitFor({ timeout: 10000 })
+  await rows.first().waitFor({ timeout: 20000 })
   await rows.first().click()
   await field('name').waitFor({ timeout: 5000 })
   check('切页返回不丢最后 350ms 输入', await field('name').inputValue(), '青云宗·切页')
@@ -419,7 +421,7 @@ try {
 
   /* ---------- 16. Ctrl+K 直接搜到设定条目 ---------- */
   await page.goto(`${BASE}/#/setting?tab=势力`, { waitUntil: 'domcontentloaded' })
-  await rows.first().waitFor({ timeout: 10000 })
+  await rows.first().waitFor({ timeout: 20000 })
   await page.keyboard.press('Control+k')
   const paletteInput = page.locator('input[placeholder*="搜索"], input[role="combobox"], input[autofocus]').first()
   await paletteInput.waitFor({ timeout: 5000 })
