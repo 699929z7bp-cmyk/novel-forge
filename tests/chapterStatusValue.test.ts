@@ -1,7 +1,7 @@
 import './support'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isDone, isStarted, isPending, normalizeStatus, statusLabel, cycleStatus, STATUS_OPTIONS } from '../src/lib/chapterStatusValue'
+import { isDone, isStarted, isPending, normalizeStatus, statusLabel, cycleStatus, statusAfterWrite, statusAfterPublish, STATUS_OPTIONS } from '../src/lib/chapterStatusValue'
 
 test('五态齐备，标签可辨', () => {
   assert.deepEqual(STATUS_OPTIONS.map((o) => o.value), ['planning', 'draft', 'writing', 'done', 'published'])
@@ -46,4 +46,21 @@ test('cycleStatus：二态快捷切换兼容旧行为', () => {
   assert.equal(cycleStatus('published'), 'draft')
   assert.equal(cycleStatus('draft'), 'done')
   assert.equal(cycleStatus('writing'), 'done')
+})
+
+test('statusAfterWrite：首次落笔规划/待写→写作中，已动笔/已完成不回退', () => {
+  assert.equal(statusAfterWrite('planning'), 'writing')
+  assert.equal(statusAfterWrite('draft'), 'writing')
+  assert.equal(statusAfterWrite('todo'), 'writing')
+  assert.equal(statusAfterWrite(undefined), 'writing')
+  assert.equal(statusAfterWrite('writing'), 'writing')
+  assert.equal(statusAfterWrite('done'), 'done') // 不覆盖已定稿
+  assert.equal(statusAfterWrite('published'), 'published') // 不覆盖已发布
+})
+
+test('statusAfterPublish：勾已发布→已发布（幂等）', () => {
+  assert.equal(statusAfterPublish('draft'), 'published')
+  assert.equal(statusAfterPublish('writing'), 'published')
+  assert.equal(statusAfterPublish('done'), 'published')
+  assert.equal(statusAfterPublish('published'), 'published')
 })

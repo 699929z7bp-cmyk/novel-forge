@@ -14,7 +14,7 @@ import { loadRole } from '../lib/permission'
 import { authorLabel, canReview, isOpen } from '../lib/review'
 import { aiHealth, aiRevise, REVISE_LABEL, type ReviseMode } from '../lib/ai'
 import { countWords } from '../lib/rules'
-import { isDone, STATUS_OPTIONS } from '../lib/chapterStatusValue'
+import { isDone, STATUS_OPTIONS, statusAfterWrite } from '../lib/chapterStatusValue'
 import { directionBrief, disciplineChecks, type DisciplineResult } from '../lib/directionBrief'
 import { flushAllWrites, registerFlusher } from '../lib/flush'
 import { clearRescue, readRescue, writeRescue, type Rescue } from '../lib/rescue'
@@ -504,7 +504,13 @@ function Editor({
     baseStamp.current = at
     setSaving(true)
     try {
-      await db.chapters.update(chapter.id!, { content: mine, updatedAt: at, writtenAt: at })
+      // 首次落笔：规划/待写自动进「写作中」；已在写/已完成的不动，不覆盖作者手动选择
+      await db.chapters.update(chapter.id!, {
+        content: mine,
+        updatedAt: at,
+        writtenAt: at,
+        status: statusAfterWrite(row.status),
+      })
     } catch (e) {
       savedValue.current = prevSaved
       baseStamp.current = prevStamp

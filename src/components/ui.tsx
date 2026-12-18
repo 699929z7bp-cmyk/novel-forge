@@ -244,7 +244,7 @@ export function Card({
         level === 'inline' ? 'pb-2' : 'px-5 pb-2.5 pt-4',
       )}
     >
-      <div className="min-w-[10rem] flex-1">
+      <div className="min-w-0 flex-1 sm:min-w-[10rem]">
         <h2 className="flex items-center gap-2 text-h2 font-semibold text-ink">
           {index && (
             <span className="font-serif text-small tabular-nums text-accent" aria-hidden>

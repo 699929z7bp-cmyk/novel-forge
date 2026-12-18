@@ -54,6 +54,22 @@ export function cycleStatus(s: ChapterStatus | string | null | undefined): Chapt
   return isDone(s) ? 'draft' : 'done'
 }
 
+/**
+ * 正文首次落笔后的状态联动：规划/待写 → 写作中；已经在写或已完成的不动（不覆盖作者手动设的状态）。
+ * 只在「确实写进了正文内容」时调用，空内容/仅改标题不算。
+ */
+export function statusAfterWrite(s: ChapterStatus | string | null | undefined): ChapterStatus {
+  return isPending(s) ? 'writing' : normalizeStatus(s)
+}
+
+/**
+ * 运营排期勾「已发布」后的状态联动：置为已发布。
+ * 只有勾上时才联动；取消勾选不回退——发布是既成事实，别让误取消把状态打回去。
+ */
+export function statusAfterPublish(_s: ChapterStatus | string | null | undefined): ChapterStatus {
+  return 'published'
+}
+
 /** UI 可选的全部状态（含中文名），给下拉用 */
 export const STATUS_OPTIONS: { value: ChapterStatus; label: string }[] = [
   { value: 'planning', label: '规划' },

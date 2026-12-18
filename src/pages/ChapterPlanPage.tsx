@@ -16,11 +16,13 @@ import { NextStepBar } from '../components/NextStepBar'
 import { Dialog } from '../components/Dialog'
 import { PlanHistoryDrawer } from '../components/PlanHistoryDrawer'
 import { ChapterStats } from '../components/ChapterStats'
+import { TrashPanel } from '../components/TrashPanel'
+import { EmptyGuide } from '../components/EmptyGuide'
 import { ScrollFade } from '../components/ScrollFade'
 import { useApp } from '../store/app'
 import { HOOK_TYPES, PLEASURE_TYPES } from '../lib/options'
 import { countWords, computeAlarms, DEFAULT_ALARMS, type AlarmConfig, type Alarm } from '../lib/rules'
-import { TRASH_DAYS, daysLeft, listTrash, purgeTrash, restoreChapter, trashChapter } from '../lib/trash'
+import { listTrash, purgeTrash, restoreChapter, trashChapter } from '../lib/trash'
 import { volumeLabel, volumeRange, chapterVolume, chapterRange, volumeSortKey, chapterWordsFallback } from '../lib/volumes'
 import { sanitizeChapterRow, safeStoryDay, safeWordTarget } from '../lib/chapterSanitize'
 import { buildBatchPatch, EMPTY_BATCH_FORM } from '../lib/chapterBatch'
@@ -1794,64 +1796,19 @@ function ChapterPlanInner() {
       )}
 
       {showTrash && (
-        <Section
-          title="回收站"
-          desc={`删章不会真删，正文整章存在这里，${TRASH_DAYS} 天内随时可恢复。恢复时原章号空着就回原位，否则排到最后。`}
-          actions={<span className="text-xs text-ink-soft">{trash.length ? `${trash.length} 章` : '空的'}</span>}
-        >
-          {trash.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-line px-4 py-6 text-center text-xs text-ink-soft">
-              回收站是空的。
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {[...trash]
-                .sort((a, b) => b.deletedAt - a.deletedAt)
-                .map((t) => (
-                  <div
-                    key={t.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-2"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-xs">
-                        <span className="text-ink-soft/85">原第 {t.index} 章</span>
-                        <span className="ml-2 font-medium">{t.chapter.title || '未命名'}</span>
-                      </div>
-                      <div className="mt-0.5 text-xs text-ink-soft">
-                        {countWords(t.chapter.content).toLocaleString()} 字 · 删于{' '}
-                        {new Date(t.deletedAt).toLocaleString('zh-CN', { hour12: false })} · 还剩{' '}
-                        {daysLeft(t)} 天
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      {!readOnly && (
-                        <>
-                          <Btn
-                            variant="ghost"
-                            onClick={async () => {
-                              const at = await restoreChapter(t.id!)
-                              if (at != null) {
-                                setShowTrash(false)
-                                navigate(`/manuscript?index=${at}`)
-                              }
-                            }}
-                          >
-                            恢复到第 {t.index} 章
-                          </Btn>
-                          <ConfirmButton
-                            onConfirm={() => purgeTrash(t.id!)}
-                            confirmText="彻底删除"
-                            title="彻底删除这一章（不可恢复）"
-                            className="rounded-md px-1.5 py-0.5 text-xs text-ink-soft/85 hover:text-danger-ink"
-                          />
-                        </>
-                      )}
-                    </div>
-                  </div>
-                ))}
-            </div>
-          )}
-        </Section>
+        <TrashPanel
+          trash={trash}
+          readOnly={readOnly}
+          onRestore={async (id) => {
+            const at = await restoreChapter(id)
+            if (at != null) {
+              setShowTrash(false)
+              navigate(`/manuscript?index=${at}`)
+            }
+            return at
+          }}
+          onPurge={(id) => purgeTrash(id)}
+        />
       )}
 
       {insertNOpen && (
@@ -1998,49 +1955,13 @@ function ChapterPlanInner() {
       )}
 
       {sorted.length === 0 ? (
-        <Section
-          title="怎么填第一章细纲"
-          desc="一章一行：先写这一章要做什么、卡在哪，再挂人物和钩子爽点。下面是一条填好的范例，只是填写粒度参照，不是必须照搬的剧情。"
-        >
-          <div className="grid gap-4 lg:grid-cols-2">
-            <div className="rounded-xl border border-line bg-surface px-4 py-3">
-              <div className="text-xs text-ink-soft">范例 · {tpl.label}</div>
-              <div className="mt-1.5 text-sm font-medium text-ink">{tpl.example.title}</div>
-              <dl className="mt-2 space-y-1.5 text-xs">
-                <div className="flex gap-2">
-                  <dt className="w-9 shrink-0 text-ink-soft/85">目标</dt>
-                  <dd className="min-w-0 text-ink">{tpl.example.goal}</dd>
-                </div>
-                <div className="flex gap-2">
-                  <dt className="w-9 shrink-0 text-ink-soft/85">冲突</dt>
-                  <dd className="min-w-0 text-ink">{tpl.example.conflict}</dd>
-                </div>
-                <div className="flex gap-2">
-                  <dt className="w-9 shrink-0 text-ink-soft/85">钩子</dt>
-                  <dd className="min-w-0 text-ink">{tpl.example.hookType}</dd>
-                </div>
-                <div className="flex gap-2">
-                  <dt className="w-9 shrink-0 text-ink-soft/85">爽点</dt>
-                  <dd className="min-w-0 text-ink">{tpl.example.pleasureType}</dd>
-                </div>
-              </dl>
-            </div>
-            <div className="space-y-2 text-xs leading-relaxed text-ink-soft">
-              <p><span className="font-medium text-ink">目标</span>：{tpl.hints.goal}</p>
-              <p><span className="font-medium text-ink">冲突</span>：{tpl.hints.conflict}</p>
-              <p><span className="font-medium text-ink">钩子</span>：{tpl.hints.hook}</p>
-              <p><span className="font-medium text-ink">爽点</span>：{tpl.hints.pleasure}</p>
-            </div>
-          </div>
-          {!readOnly && (
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Btn variant="primary" onClick={addChapter} disabled={adding}>
-                + 新增一章
-              </Btn>
-              <Btn onClick={() => setImporting(true)}>批量粘贴 Excel 细纲表</Btn>
-            </div>
-          )}
-        </Section>
+        <EmptyGuide
+          tpl={tpl}
+          readOnly={readOnly}
+          adding={adding}
+          onAdd={addChapter}
+          onBatchImport={() => setImporting(true)}
+        />
       ) : (
         <>
           {/* 检索 + 多维筛选：卷 / 状态 / 缺字段 / 报警级 / 钩子 / 爽点 / 有无正文，互相叠加 */}
