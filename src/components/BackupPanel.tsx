@@ -384,12 +384,12 @@ export function BackupPanel() {
               <div className="space-y-1 rounded-lg border border-warn-line bg-warn-bg/70 px-2.5 py-2 text-warn-ink">
                 <div className="font-medium">导入前请确认这两件事</div>
                 {clash.local > 0 && (
-                  <div>· 有 {clash.local} 本书和这台电脑现有的是同一个 gid：会用文件里的版本盖掉本机那本。</div>
+                  <div>· 有 {clash.local} 本书和这台电脑上已有的书重复：导入后会用文件里的版本覆盖本机那一本。</div>
                 )}
                 {clash.cloud > 0 && (
                   <div>
-                    · 有 {clash.cloud} 本书的 gid 在你的云端书库里也存在。如果是同一本书的副本，没问题；
-                    如果那份其实属于另一个账号，推送时服务端会拒绝（浏览器看不到别人的书单，这里只能按 gid 提醒）。
+                    · 有 {clash.cloud} 本书在你的云端书库里也存在。如果是同一本书的副本，没问题；
+                    如果那本其实属于别的账号，同步时会被拒绝，请先确认书的归属。
                   </div>
                 )}
               </div>

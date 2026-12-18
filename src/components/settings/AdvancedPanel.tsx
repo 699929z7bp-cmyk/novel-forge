@@ -18,11 +18,8 @@ function describe(raw: string): { ok: boolean; proto: string; host: string; port
 }
 
 /**
- * 高级：普通作者一年也用不到一次的开关放这里，默认折叠在主区最底部。
- * 服务器地址尤其不该放在账号卡里 —— 它既能被社会工程学利用，也容易让用户误改后登出。
- *
- * 关于「证书主体」：浏览器不给网页读 TLS 证书，网页层只能看到实际连的协议与主机。
- * 所以这里显示协议 / 主机 / 端口和明文警告，并**明说**证书主体在哪看，不假装能读。
+ * 高级：平时用不到的连接设置放这里，默认折叠在主区最底部。
+ * 服务器地址尤其不该放在账号卡里 —— 改错会导致无法登录，所以单独收在这里并加二次确认。
  */
 export function AdvancedPanel({ onSignedOut }: { onSignedOut: () => void }) {
   const [editing, setEditing] = useState(false)
@@ -89,7 +86,7 @@ export function AdvancedPanel({ onSignedOut }: { onSignedOut: () => void }) {
     <div className="space-y-4">
       <Section
         title="服务器地址"
-        desc="只有用自托管服务（项目里 server/ 那套）时才需要改。改成别人的地址等于把账号密码交给对方，别照着聊天里发的链接填。"
+        desc="只有你自己搭建了专属服务时才需要改。改成他人的地址等于把账号信息交给对方，请勿随意填写来源不明的地址。"
       >
         <details className="text-xs text-ink-soft">
           <summary className="cursor-pointer select-none">
@@ -115,7 +112,7 @@ export function AdvancedPanel({ onSignedOut }: { onSignedOut: () => void }) {
               </div>
             )}
             <div className="leading-relaxed">
-              证书主体由浏览器校验，网页读不到；要看证书点地址栏左边的小锁。这里只显示浏览器实际连的协议与主机。
+              连接是否安全由浏览器校验；想查看证书，点浏览器地址栏左侧的小锁图标即可。这里显示的是当前实际连接的地址信息。
             </div>
 
             {!editing ? (

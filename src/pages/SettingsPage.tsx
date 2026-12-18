@@ -193,7 +193,7 @@ export function SettingsPage() {
                   <li>· 换电脑：同一个用户名密码登录，书自动落地，正文、细纲、设定都在。</li>
                   <li>· 一起写：所有者生成邀请码，对方用自己的账号加入同一本书，按字段留时间戳合并。</li>
                   <li>· 删除有墓碑：删掉的章不会因为别人还有旧稿就复活。</li>
-                  <li>· 忘了密码：绑了邮箱就能在登录页收验证码重设；没绑邮箱只能找管理员在服务器上开码。</li>
+                  <li>· 忘了密码：绑定邮箱后，可在登录页用验证码重设；未绑定邮箱请联系服务方协助找回。</li>
                 </ul>
               </Section>
 
@@ -238,7 +238,7 @@ export function SettingsPage() {
               <Section title="接口配置" desc="只在这个浏览器里保存，不随书同步，也不会出现在云端。">
                 <AiConfig />
               </Section>
-              <Section title="它只出草稿和候选，不写正文" desc="这条边界写死在代码里，四处都守着。">
+              <Section title="它只出草稿和候选，不写正文" desc="AI 只做辅助，最终落笔始终由你决定。">
                 <div className="space-y-1.5 text-xs leading-relaxed text-ink-soft">
                   <div>· 方向页：整页方向草稿（六维 / 定位 / 纪律）与「哪里不一样」的候选。</div>
                   <div>· 大纲页：给已有卷补空白四件事、评审现有卷纲；手写内容默认不动。</div>

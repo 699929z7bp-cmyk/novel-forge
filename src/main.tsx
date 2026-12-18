@@ -12,7 +12,7 @@ import './index.css'
 installFlushHooks()
 // 关页前把最后 300ms 内攒的改动落进待推送队列，不然那几笔要等下次改动才带出去
 installOutboxHooks()
-// 最近错误留一份在本机：出问题时「关于 → 复制诊断信息」才有东西可给
+// 最近错误留一份在本机，便于异常时从备份恢复
 installErrorRecorder()
 registerFlusher(() => flushOutbox())
 
