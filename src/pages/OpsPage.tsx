@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from '../lib/toast'
 import { db, now } from '../db/db'
-import { isDone } from '../lib/chapterStatusValue'
+import { isDone, statusAfterPublish } from '../lib/chapterStatusValue'
 import { chaptersOf, projectById } from '../db/queries'
 import { RequireProject } from '../components/RequireProject'
 import { PageSkeleton, Badge, Btn, EmptyHint, Field, Input, PageHeader, Section, Textarea, TableBox, THead, Th } from '../components/ui'
@@ -294,6 +294,15 @@ function OpsInner() {
     setPlanChapter('')
     setPlanNote('')
     toast('已排进发布表')
+  }
+
+  // 勾「已发布」：排期行标记 + 对应章状态联动到「已发布」。
+  // 取消勾选不回退章状态（发布是既成事实，别让误取消打回去）。
+  const togglePublish = async (id: number, chapterNo: number, next: boolean) => {
+    await db.publishPlans.update(id, { published: next, updatedAt: now() })
+    if (!next) return
+    const ch = (chapters ?? []).find((c) => c.index === chapterNo)
+    if (ch) await db.chapters.update(ch.id!, { status: statusAfterPublish(ch.status), updatedAt: now() })
   }
 
   return (
@@ -934,7 +943,7 @@ function OpsInner() {
                           <input
                             type="checkbox"
                             checked={r.published}
-                            onChange={() => db.publishPlans.update(r.id!, { published: !r.published, updatedAt: now() })}
+                            onChange={() => void togglePublish(r.id!, r.chapterNo, !r.published)}
                           />
                         </td>
                         <td className="px-1">
