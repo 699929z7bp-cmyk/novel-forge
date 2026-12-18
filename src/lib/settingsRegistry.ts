@@ -49,6 +49,8 @@ export const SETTINGS: SettingDef[] = [
   { key: 'nf:error-log', fallback: '[]', scope: 'device', reset: false, note: '最近 5 条错误，只给诊断用' },
   { key: 'nf:notif-read', fallback: '[]', scope: 'device', reset: false, note: '顶栏提醒已读的 key 列表；本机状态，不参与同步与重置' },
   { key: 'nf:setting-density', fallback: 'comfy', scope: 'device', reset: false, note: '设定列表密度：comfy / compact / tight；纯视图偏好，重置外观不清' },
+  { key: 'nf:chapter-density', fallback: 'comfortable', scope: 'device', reset: false, note: '细纲列表密度：comfortable / compact / tight；纯视图偏好，重置外观不清' },
+  { key: 'nf:chapter-group', fallback: 'volume', scope: 'device', reset: false, note: '细纲分组方式：volume / sideLine / viewpoint；纯视图偏好，重置外观不清' },
   { key: 'nf:setting-health-open', fallback: '1', scope: 'device', reset: false, note: '设定页体检区展开状态；第一次默认展开' },
   { key: 'nf:pref-chapter-words', fallback: '2000', scope: 'device', reset: true, note: '写作偏好：单章字数留空时的兜底字/章' },
   { key: 'nf:pref-target-words', fallback: '600000', scope: 'device', reset: true, note: '写作偏好：全书目标字数留空时的兜底估算' },
@@ -67,6 +69,12 @@ export const SETTING_PREFIXES = [
   'nf:dir-fold:',
   // 设定引用索引的脏标记，按 projectId 拼：脏了下次进设定页整本重扫
   'nf:refs-dirty:',
+  // 细纲常用视图，按 projectId 拼：本书筛选组合的本机偏好，不是全局设置
+  'nf:chapter-views:',
+  // 细纲宽表列宽，按 projectId 拼：本书各列宽的本机偏好
+  'nf:chapter-cols:',
+  // 细纲结构操作撤销栈，按 projectId 拼：本书的操作历史，不入库不随备份同步
+  'nf:chapter-undo:',
 ] as const
 
 /** 事件名 / 盐前缀：长得很像设置键，但不是 */

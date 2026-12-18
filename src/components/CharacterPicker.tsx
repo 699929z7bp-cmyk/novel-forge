@@ -11,16 +11,30 @@ export function CharacterPicker({
   value,
   onChange,
   label,
+  readOnly = false,
 }: {
   characters: CharacterRow[]
   value: ID[]
   onChange: (next: ID[]) => void
   /** 表格里一行一个，光念「+ 选人物」不知道是哪一章 */
   label?: string
+  /** 只读态：回退静态文本，不挂选择弹层 */
+  readOnly?: boolean
 }) {
   // 老行可能没有 characterIds（字段是后加的）：一律当空数组，别让一个格子崩掉整张表
   const picked = value ?? []
   const selected = characters.filter((c) => c.id != null && picked.includes(c.id))
+
+  if (readOnly) {
+    return (
+      <div
+        aria-label={label}
+        className="flex min-h-[30px] w-full items-center gap-1 rounded-md border border-line/60 bg-surface px-1.5 py-1 text-left text-xs text-ink-soft/85"
+      >
+        {selected.length === 0 ? '未选' : selected.map((c) => c.name).join('、')}
+      </div>
+    )
+  }
 
   const toggle = (id: ID) => {
     onChange(picked.includes(id) ? picked.filter((v) => v !== id) : [...picked, id])

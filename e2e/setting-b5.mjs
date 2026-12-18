@@ -219,7 +219,7 @@ const listbox = (page) => page.locator('[role="listbox"]')
     doc: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     body: document.body.scrollWidth - document.body.clientWidth,
   }))
-  check('1024：没有横向溢出（窄屏不许出滚动条）', overflow.doc <= 1 && overflow.body <= 1, true)
+  check('1024：没有横向溢出（页面不许出横向滚动条）', overflow.doc <= 1 && overflow.body <= 1, true)
   check('1024：列表还在（不许整栏被挤没）', (await rows(page).count()) > 0, true)
   const listW = await page.evaluate(() => {
     const list = document.querySelector('[role="listbox"]')

@@ -14,9 +14,9 @@ import { loadRole } from '../lib/permission'
 import { authorLabel, canReview, isOpen } from '../lib/review'
 import { aiHealth, aiRevise, REVISE_LABEL, type ReviseMode } from '../lib/ai'
 import { countWords } from '../lib/rules'
+import { isDone, STATUS_OPTIONS } from '../lib/chapterStatusValue'
 import { directionBrief, disciplineChecks, type DisciplineResult } from '../lib/directionBrief'
 import { flushAllWrites, registerFlusher } from '../lib/flush'
-import { useWideLayout } from '../lib/useMediaQuery'
 import { clearRescue, readRescue, writeRescue, type Rescue } from '../lib/rescue'
 import { listSnapshots, snapshotChapter } from '../lib/snapshots'
 import { diffText, summarizeDiff } from '../lib/diff'
@@ -105,8 +105,6 @@ function Editor({
 
   /** 排版三件套：字号、行距、栏宽。一天写几千字，字小行挤是真的会累 */
   const [typeOpen, setTypeOpen] = useState(false)
-  /** 窄屏用的底部抽屉：把随查那几块搬下来 */
-  const [drawer, setDrawer] = useState(false)
   /** 历史版本：误删整段之后唯一的退路 */
   const [histOpen, setHistOpen] = useState(false)
   /** 批注抽屉与新建批注输入 */
@@ -674,13 +672,12 @@ function Editor({
           setFindTerm('')
           setFindHit(null)
         }
-        if (drawer) setDrawer(false)
         if (histOpen) setHistOpen(false)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [findOpen, drawer, histOpen])
+  }, [findOpen, histOpen])
 
   // 另一个标签页改了同一章：自己没未保存内容就跟过去，有就交给冲突条处理
   useEffect(() => {
@@ -1246,19 +1243,19 @@ function Editor({
             <span aria-hidden>✦</span>
             {plantHere || collectHere ? `埋 ${plantHere} · 收 ${collectHere}` : `未回收 ${openAll}`}
           </Link>
-          <button onClick={() => db.chapters.update(chapter.id!, { status: chapter.status === 'done' ? 'draft' : 'done' })}>
-            {chapter.status === 'done' ? <Badge tone="brand">定稿</Badge> : <Badge>草稿</Badge>}
-          </button>
+          <select
+            aria-label="本章状态"
+            title="切换章节状态"
+            value={chapter.status}
+            onChange={(e) => void db.chapters.update(chapter.id!, { status: e.target.value as typeof chapter.status, updatedAt: Date.now() })}
+            className="h-7 rounded-md border border-line bg-surface px-1.5 text-xs text-ink"
+          >
+            {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
           <Btn size="sm" onClick={() => void saveNow()}>
             立即保存
           </Btn>
-          <button
-            onClick={() => setDrawer(true)}
-            title="随查：本章细纲、伏笔、人物、名词"
-            className="shrink-0 rounded-lg border border-line/70 px-1.5 py-1 text-xs text-ink-soft/85 transition-colors hover:border-brand/35 hover:text-brand xl:hidden"
-          >
-            随查
-          </button>
+
           <button
             onClick={() => setTypeOpen((v) => !v)}
             title="排版：字号、行距、栏宽"
@@ -1561,27 +1558,6 @@ function Editor({
       </div>
       {asideOn && !zen && aside}
 
-      {drawer && (
-        <div className="fixed inset-0 z-40 flex items-end bg-ink/25 xl:hidden" onClick={() => setDrawer(false)}>
-          <div
-            role="dialog"
-            aria-label="随查"
-            className="max-h-[72vh] w-full overflow-y-auto rounded-t-2xl border-t border-line bg-surface pb-3 shadow-2xl thin-scroll"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-surface px-4 py-2.5">
-              <span className="text-body font-medium">随查</span>
-              <button
-                onClick={() => setDrawer(false)}
-                className="tap rounded-md px-2 py-1 text-xs text-ink-soft hover:bg-paper-deep hover:text-ink"
-              >
-                收起
-              </button>
-            </div>
-            {asideCards}
-          </div>
-        </div>
-      )}
 
       {histOpen && (
         <div className="fixed inset-0 z-40 flex items-end bg-ink/25" onClick={() => setHistOpen(false)}>
@@ -1987,7 +1963,7 @@ function ChapterList({
           >
             <span className="w-6 shrink-0 text-xs text-ink-soft/85">{s.c.index}</span>
             <span className="min-w-0 flex-1 truncate text-xs">{s.c.title || '未命名'}</span>
-            {s.c.status === 'done' && <span className="h-1 w-1 shrink-0 rounded-full bg-brand" title="定稿" />}
+            {isDone(s.c.status) && <span className="h-1 w-1 shrink-0 rounded-full bg-brand" title="定稿" />}
             <span className="w-11 shrink-0 text-right text-xs tabular-nums text-ink-soft/85">
               {wordsById.get(s.c.id!) ? wordsById.get(s.c.id!)!.toLocaleString() : '—'}
             </span>
@@ -2009,7 +1985,7 @@ function ManuscriptInner() {
   const [activeId, setActiveId] = useState<number | null>(null)
   /** 带上目标章号一起记：换到别的章就不能再拿这个词去定位 */
   const [locate, setLocate] = useState<{ index: number; term: string } | null>(null)
-  const wide = useWideLayout()
+
   /** 专注：章节列表也让位，屏幕上只剩这一章 */
   const [zen, setZen] = useState(false)
   /** 目录筛选：六十章的长篇，找「还没写的」比从头翻快 */
@@ -2149,15 +2125,15 @@ function ManuscriptInner() {
   const counts = {
     all: sorted.length,
     empty: sorted.filter((c) => (wordsById.get(c.id!) ?? 0) === 0).length,
-    draft: sorted.filter((c) => c.status !== 'done' && (wordsById.get(c.id!) ?? 0) > 0).length,
-    done: sorted.filter((c) => c.status === 'done').length,
+    draft: sorted.filter((c) => !isDone(c.status) && (wordsById.get(c.id!) ?? 0) > 0).length,
+    done: sorted.filter((c) => isDone(c.status)).length,
   }
   const kw = q.trim().toLowerCase()
   const navList = sorted.filter((c) => {
     const words = wordsById.get(c.id!) ?? 0
     if (filter === 'empty' && words > 0) return false
-    if (filter === 'draft' && (c.status === 'done' || words === 0)) return false
-    if (filter === 'done' && c.status !== 'done') return false
+    if (filter === 'draft' && (isDone(c.status) || words === 0)) return false
+    if (filter === 'done' && !isDone(c.status)) return false
     if (kw && !`${c.index} ${c.title ?? ''}`.toLowerCase().includes(kw)) return false
     return true
   })
@@ -2182,45 +2158,6 @@ function ManuscriptInner() {
     e.preventDefault()
     if (next < 0 || next > last || next === cur) return
     pick(navList[next].id!)
-  }
-
-  // 窄屏：不摆双栏（双栏在 390px 上正文只剩 6 字一行），换成「章节选择器 + 满宽正文」
-  if (!wide) {
-    return (
-      <div className="-mx-3 -mb-20 -mt-4 flex h-[calc(100dvh-6.5rem)] flex-col sm:-mx-6 sm:-mt-5">
-        <div className="flex shrink-0 items-center gap-2 border-b border-line bg-paper px-3 py-2">
-          <select
-            value={active.id}
-            onChange={(e) => pick(Number(e.target.value))}
-            className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-2 py-1.5 text-[13px] text-ink outline-none"
-          >
-            {sorted.map((c) => (
-              <option key={c.id} value={c.id}>
-                第 {c.index} 章 · {c.title || '未命名'}（{wordsById.get(c.id!) ?? 0} 字）
-              </option>
-            ))}
-          </select>
-          {project && <ExportMenu project={project} chapters={sorted} />}
-          {/* 窄屏原来没有新建章的入口：写完最后一章得回细细纲加一行再翻回来 */}
-          <Btn variant="ghost" className="shrink-0 px-2 text-xs" onClick={() => void createNext()}>
-            ＋{nextIndex}
-          </Btn>
-        </div>
-        <div className="flex min-h-0 flex-1 flex-col bg-surface">
-          <Editor
-            key={active.id}
-            chapter={active}
-            hasPrev={!!prev}
-            hasNext={!!next}
-            onPrev={() => goto(prev)}
-            onNext={() => goto(next)}
-            locate={locate && locate.index === active.index ? locate.term : undefined}
-            pos={{ at: activeIdx + 1, total: sorted.length }}
-            focusAnn={focusAnn}
-          />
-        </div>
-      </div>
-    )
   }
 
   return (

@@ -22,7 +22,13 @@ const project: Project = {
   startDate: '2026-01-01',
 }
 
-const ch = (index: number, title: string, content: string, status: 'draft' | 'done' = 'draft'): ChapterRow => ({
+const ch = (
+  index: number,
+  title: string,
+  content: string,
+  status: 'draft' | 'done' = 'draft',
+  over: Partial<ChapterRow> = {},
+): ChapterRow => ({
   projectId: 1,
   index,
   title,
@@ -34,9 +40,11 @@ const ch = (index: number, title: string, content: string, status: 'draft' | 'do
   wordTarget: 2000,
   content,
   status,
+  storyDay: null,
   writtenAt: index * 1000,
   createdAt: 0,
   updatedAt: 0,
+  ...over,
 })
 
 test('Obsidian 包：一章一个 .md，带 front matter，文件名带零填充章号', () => {
@@ -115,4 +123,61 @@ test('JSON 导出：一章没写也能导，选题阶段就能交给外部', () 
   assert.equal(data.stats.chapters, 0)
   assert.equal(data.chapters.length, 0)
   assert.equal(data.project.channel, '短篇')
+})
+
+test('JSON 导出：细纲字段随结构带出，交接 / 往返不丢', () => {
+  const row = ch(1, '守夜', '正文。', 'draft', {
+    goal: '摸清值班表规律',
+    conflict: '电梯里多了一个人',
+    hookType: '危机悬置',
+    pleasureType: '解谜',
+    characterIds: [5, 9],
+    sideLine: '复仇线',
+    viewpoint: '第三人称 · 沈砚',
+    tags: ['铺垫'],
+    wordTarget: 2400,
+    storyDay: 7,
+  })
+  const file = buildProjectJson(project, [row], [])
+  const data = JSON.parse(dec(file.bytes))
+  const c = data.chapters[0]
+  assert.equal(c.goal, '摸清值班表规律')
+  assert.equal(c.conflict, '电梯里多了一个人')
+  assert.equal(c.hookType, '危机悬置')
+  assert.equal(c.pleasureType, '解谜')
+  assert.deepEqual(c.characterIds, [5, 9])
+  assert.equal(c.sideLine, '复仇线')
+  assert.equal(c.viewpoint, '第三人称 · 沈砚')
+  assert.deepEqual(c.tags, ['铺垫'])
+  assert.equal(c.wordTarget, 2400)
+  assert.equal(c.storyDay, 7)
+  assert.equal('id' in c, false)
+  assert.equal('projectId' in c, false)
+})
+
+test('Obsidian 包：front matter 带细纲字段', () => {
+  const row = ch(1, '守夜', '正文。', 'draft', {
+    goal: '摸清值班表规律',
+    conflict: '电梯里多了一个人',
+    hookType: '危机悬置',
+    pleasureType: '解谜',
+    characterIds: [5, 9],
+    sideLine: '复仇线',
+    viewpoint: '第三人称 · 沈砚',
+    tags: ['铺垫'],
+    wordTarget: 2400,
+    storyDay: 7,
+  })
+  const file = buildObsidianZip(project, [row])
+  const text = dec(file.bytes)
+  assert.match(text, /goal: "摸清值班表规律"/)
+  assert.match(text, /conflict: "电梯里多了一个人"/)
+  assert.match(text, /hook: "危机悬置"/)
+  assert.match(text, /pleasure: "解谜"/)
+  assert.match(text, /characters: \[5, 9\]/)
+  assert.match(text, /sideLine: "复仇线"/)
+  assert.match(text, /viewpoint: "第三人称 · 沈砚"/)
+  assert.match(text, /- 铺垫/)
+  assert.match(text, /wordTarget: 2400/)
+  assert.match(text, /storyDay: 7/)
 })

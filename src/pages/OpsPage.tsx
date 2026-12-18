@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from '../lib/toast'
 import { db, now } from '../db/db'
+import { isDone } from '../lib/chapterStatusValue'
 import { chaptersOf, projectById } from '../db/queries'
 import { RequireProject } from '../components/RequireProject'
 import { PageSkeleton, Badge, Btn, EmptyHint, Field, Input, PageHeader, Section, Textarea, TableBox, THead, Th } from '../components/ui'
@@ -87,7 +88,7 @@ function OpsInner() {
 
   const written = useMemo(() => (chapters ?? []).reduce((a, c) => a + countWords(c.content), 0), [chapters])
   const published = useMemo(
-    () => (chapters ?? []).filter((c) => c.status === 'done').reduce((a, c) => a + countWords(c.content), 0),
+    () => (chapters ?? []).filter((c) => isDone(c.status)).reduce((a, c) => a + countWords(c.content), 0),
     [chapters],
   )
 

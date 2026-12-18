@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
+import { isDone, statusLabel } from '../lib/chapterStatusValue'
 import { chaptersOf, projectById } from '../db/queries'
 import type { ChapterRow, CharacterRow, ForeshadowRow, Project } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
@@ -322,7 +323,7 @@ function OverviewInner() {
     const sorted = [...chapters].sort((a, b) => a.index - b.index)
     const written = wordsOf(sorted)
     const withText = sorted.filter((c) => countWords(c.content) > 0)
-    const done = sorted.filter((c) => c.status === 'done')
+    const done = sorted.filter((c) => isDone(c.status))
     const planned = project.chapterWords ? Math.ceil(project.targetWords / project.chapterWords) : 0
     const cap = capacity({
       targetWords: project.targetWords,
@@ -1575,7 +1576,7 @@ function OverviewInner() {
                         <span className="hidden w-14 shrink-0 text-right text-xs text-ink-soft/85 sm:inline">
                           {agoOf(c.updatedAt)}
                         </span>
-                        <Badge tone={c.status === 'done' ? 'brand' : 'neutral'}>{c.status === 'done' ? '定稿' : '草稿'}</Badge>
+                        <Badge tone={isDone(c.status) ? 'brand' : 'neutral'}>{statusLabel(c.status)}</Badge>
                       </Link>
                     </li>
                   )

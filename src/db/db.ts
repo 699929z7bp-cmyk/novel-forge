@@ -958,6 +958,66 @@ export class NovelDB extends Dexie {
           })
       })
 
+    /* v26：章节扩展字段（标签 tags / 支线 sideLine / 视角 viewpoint）。
+       新字段都不建索引；老库章行在 upgrade 里补默认，读侧再用 ?? 兜底。
+       stores 与 v25 逐表一致，一张都不能少。 */
+    this.version(26)
+      .stores({
+        projects: '++id, &gid, title, updatedAt, universeId',
+        worldDims: '++id, &gid, projectId, order',
+        goldenFingers: '++id, &gid, projectId',
+        characters: '++id, &gid, projectId, role',
+        factions: '++id, &gid, projectId, type',
+        powerSystems: 'projectId, &gid',
+        terms: '++id, &gid, projectId, name',
+        volumes: '++id, &gid, projectId, index',
+        chapters: '++id, &gid, projectId, index',
+        foreshadows: '++id, &gid, projectId, planChapter',
+        constraints: '++id, &gid, projectId',
+        numericFacts: '++id, &gid, projectId',
+        dismissed: '++id, &gid, &[projectId+key]',
+        benchmarks: '++id, &gid, projectId, firstOrder',
+        signals: '++id, &gid, projectId, sampleDate',
+        readers: 'projectId, &gid',
+        retention: '++id, &gid, projectId, chapterNo',
+        opsDaily: '++id, &gid, &[projectId+date]',
+        direction: 'projectId, &gid',
+        trash: '++id, &gid, projectId, deletedAt',
+        settingTrash: '++id, &gid, projectId, deletedAt',
+        relations: '++id, &gid, projectId, fromId, toId',
+        timeline: '++id, &gid, projectId, order',
+        snapshots: '++id, &gid, projectId, chapterId, at',
+        materials: '++id, &gid, projectId, order',
+        localBackups: '++id, createdAt, day',
+        publishPlans: '++id, &gid, projectId, chapterNo, date',
+        annotations: '++id, &gid, projectId, chapterNo',
+        outbox: '++id, projectId, &[tbl+gid], at',
+        syncMeta: 'projectId',
+        universes: '++id, name',
+        members: '++id, projectId, role',
+        contracts: '++id, projectId',
+        chapterMeta: '++id, &[projectId+chapterId], projectId, index',
+        settingRefs: '++id, projectId, [projectId+sourceTable], [projectId+sourceTable+sourceId], chapterId',
+        settingHistory: '++id, projectId, [projectId+table+rowId], at',
+        shares: 'token, projectId, createdAt',
+        shareNotes: '++id, token, [token+sectionId], at',
+      })
+      .upgrade(async (tx) => {
+        let chapters
+        try {
+          chapters = tx.table('chapters')
+        } catch {
+          return
+        }
+        await chapters
+          .toCollection()
+          .modify((row: Record<string, unknown>) => {
+            if (!Array.isArray(row.tags)) row.tags = []
+            if (typeof row.sideLine !== 'string') row.sideLine = ''
+            if (typeof row.viewpoint !== 'string') row.viewpoint = ''
+          })
+      })
+
     /* 新建行自动打 gid：24 张表的写入口太多，逐个改调用点既啰嗦又容易漏，
        统一在 Dexie 的 creating 钩子上兜住。已有 gid 的不动。 */
     for (const name of GID_TABLES) {

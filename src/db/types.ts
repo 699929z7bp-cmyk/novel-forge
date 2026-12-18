@@ -1,5 +1,9 @@
 export type ID = number
 
+/** 章节状态机（P2-5）：规划/待写/写作中/已定稿/已发布，另留旧别名 draft/todo。
+ *  判定口径见 lib/chapterStatusValue.ts 的 isDone() —— 别在这里写死比较。 */
+export type ChapterStatus = 'planning' | 'draft' | 'todo' | 'writing' | 'done' | 'published'
+
 export interface BaseRow {
   id?: ID
   /** 全局唯一身份，跨设备同步/协作用；本地自增 id 不出本机 */
@@ -30,6 +34,8 @@ export interface Project {
    * 以前放 localStorage，换设备就丢；跟着项目行走，同步时一起过去。
    */
   pitchChecks?: string[]
+  /** 细纲常用视图：本书已存的筛选组合；跟着项目行走，随备份 / 同步跨设备带走 */
+  planViews?: Array<{ id: string; name: string; filter: object; savedAt: number }>
   /** 频道，决定指标与节奏 */
   channel: string
   /** 挂到哪个「宇宙 / 系列」下；null = 独立单本 */
@@ -251,11 +257,18 @@ export interface ChapterRow extends BaseRow {
   characterIds: ID[]
   wordTarget: number
   content: string
-  status: 'draft' | 'done'
+  /** 章节状态：五态 + 旧别名 draft/todo，见 lib/chapterStatusValue.ts */
+  status: ChapterStatus
   /** 最后一次真正写正文的时间。改细纲、改状态都不动它，总览的「上次动笔」只认这个 */
   writtenAt?: number
   /** 故事内第几天，用于时间线校验；null / 未填 = 未标时间 */
   storyDay?: number | null
+  /** 章节标签（多值，自由文本）；v26 回填空数组 */
+  tags?: string[]
+  /** 支线归属（单选文本，如「主角线 / 复仇线」）；v26 回填空串 */
+  sideLine?: string
+  /** 叙事视角（单选文本，如「第三人称 · 沈砚视角」）；v26 回填空串 */
+  viewpoint?: string
 }
 
 /**
@@ -441,6 +454,26 @@ export interface SnapshotRow {
   at: number
   /** 为什么留这一版：手动保存前 / 删掉一大段前 / 恢复前 */
   reason: string
+  /** 'body'=正文快照（缺省，老行兼容）/ 'plan'=细纲字段快照 */
+  kind?: 'body' | 'plan'
+  /** 细纲快照的字段本体；仅 kind='plan' 时有值 */
+  plan?: PlanSnapshotFields
+}
+
+/** 细纲快照：一次把一章的规划字段留一版，让反复打磨的作者有后悔药 */
+export interface PlanSnapshotFields {
+  title: string
+  goal: string
+  conflict: string
+  hookType: string
+  pleasureType: string
+  characterIds: ID[]
+  wordTarget: number
+  status: ChapterStatus
+  storyDay: number | null
+  tags?: string[]
+  sideLine?: string
+  viewpoint?: string
 }
 
 export type MaterialKind = '桥段' | '灵感' | '资料'

@@ -1,12 +1,14 @@
 import { db } from '../../db/db'
-import type { ChapterRow, Project, VolumeRow } from '../../db/types'
+import type { ChapterRow, CharacterRow, Project, VolumeRow } from '../../db/types'
 import { buildExport, buildVolumeZip, pickChapters } from './build'
 import { buildBibleDoc, buildBibleFile, loadBibleInput, type BibleDoc, type BibleFormat } from './bible'
 import { buildObsidianZip, buildProjectJson } from './interop'
+import { buildChapterPlanCsv, buildChapterPlanMd, type ChapterPlanInput } from './chapterPlan'
 import type { BuiltFile, ExportFormat } from './types'
 
 export { buildExport, buildVolumeZip, pickChapters } from './build'
 export { buildObsidianZip, buildProjectJson } from './interop'
+export { buildChapterPlanCsv, buildChapterPlanMd } from './chapterPlan'
 export {
   buildBibleDoc,
   buildBibleFile,
@@ -57,6 +59,20 @@ export function exportObsidianZip(project: Project, chapters: ChapterRow[]): Bui
 /** 单本 JSON：不含本地 id，给外部工具读 */
 export function exportProjectJson(project: Project, chapters: ChapterRow[], volumes: VolumeRow[]): BuiltFile {
   const file = buildProjectJson(project, chapters, volumes)
+  downloadFile(file)
+  return file
+}
+
+/** 细纲表导出：CSV（表格软件打开）或 Markdown（按卷分段），人物按 id 绑姓名 */
+export function exportChapterPlan(
+  project: Project,
+  chapters: ChapterRow[],
+  volumes: VolumeRow[],
+  characters: CharacterRow[],
+  format: 'csv' | 'md',
+): BuiltFile {
+  const input: ChapterPlanInput = { project, chapters, volumes, characters }
+  const file = format === 'csv' ? buildChapterPlanCsv(input) : buildChapterPlanMd(input)
   downloadFile(file)
   return file
 }

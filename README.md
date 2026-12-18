@@ -28,12 +28,10 @@ npm run preview      # 本地起一份生产产物，http://localhost:4173
 | --- | --- |
 | 路由 | HashRouter（`#/revision`），刷新与深链接不依赖服务器 rewrite，静态托管不用配 try_files |
 | 子目录部署 | `vite.config.ts` 的 `base: './'`，可放在 `https://x.com/tools/novel/` 这类子路径 |
-| 离线 | 生产构建注册 `sw.js`（缓存优先的静态资源 + 网络优先的导航请求）。装好即预缓存壳子（`./`、`index.html`、`manifest.json`、两张图标），已在停掉静态服务后重载验证 |
-| `sw.js` 缓存 | 部署时给 `sw.js` 设 `Cache-Control: no-cache`，否则改了 SW 要等 CDN 过期才生效 |
-| 装到桌面 | `manifest.json` + 192/512 图标 + SW 齐了，Chrome/Edge 地址栏右侧会出现「安装」，装上后是独立窗口；手机可「添加到主屏幕」 |
+
 | 数据位置 | IndexedDB 按域名（含端口）隔离：换域名 = 换一个空库。**上线后不要再改域名**，搬家走导出 JSON |
 
-发布前三分钟自查：① `npm run build` 通过；② 打开构建产物，空库有引导、能新建项目；③ 载入示例数据 → 导出 JSON → 删项目 → 导入回来，数据一致；④ 断网重载仍能打开。
+发布前三分钟自查：① `npm run build` 通过；② 打开构建产物，空库有引导、能新建项目；③ 载入示例数据 → 导出 JSON → 删项目 → 导入回来，数据一致。
 
 ### 已经挂在 GitHub Pages 上了
 
@@ -53,7 +51,7 @@ gh run watch -R 699929z7bp-cmyk/novel-forge           # 盯着这一次
 部署成功后按下面这几条在线上真机走了一遍，结论都过了：
 
 - **十二个路由逐页打开**：`/overview` `/projects` `/setup` `/verify` `/direction` `/setting` `/outline` `/chapters` `/manuscript` `/ops` `/revision` `/ai`，无白屏、无 ErrorBoundary、`main` 内容均非空；控制台零 error/warning。
-- **子路径没漏**：`manifest.json` 解析到 `/novel-forge/manifest.json`，`navigator.serviceWorker.controller` 非空（SW 已接管），说明 `base` 与 PWA 路径在 `github.io/<repo>/` 下是对的。
+- **子路径没漏**：`base: `./`` 下静态资源（css / js / 图标）都解析到 `/novel-forge/` 相对路径，在 `github.io/<repo>/` 子路径下加载正常。
 - **导出实测**：线上下载的 DOCX 3 987 B，`[Content_Types].xml`、`_rels/.rels`、`word/document.xml`、`word/styles.xml`、`word/_rels/document.xml.rels` 五个部件齐全，书名/章标题/正文都在；再用同一份真实备份数据在本地跑导出层，产出文件与线上下载的 **SHA256 完全相同**（`88F62E3F…8909BF`）——线上导出的就是源码导出的。
 - **EPUB 合规**：`mimetype` 是第一个条目且 `stored`（20 B，内容 `application/epub+zip`），`META-INF/container.xml`、`OEBPS/content.opf`、`nav.xhtml`、`cover.xhtml`、`ch001.xhtml` 齐全，正文落在 `ch001.xhtml`。
 - **数据一致性**：迁移后线上与本机 20 张表计数逐表相同，项目/章节/人物/世界观的内容摘要逐字节相同。
@@ -74,20 +72,18 @@ gh run watch -R 699929z7bp-cmyk/novel-forge           # 盯着这一次
 已知限制（都是刻意的）：
 
 - 一份数据只在这台浏览器里。没有云同步、没有账号，清缓存/换设备就没了——所以首页有备份提醒，崩溃兜底页第一件事是「先导出备份」。
-- 手机能看能用（窄屏收成底栏 + 抽屉，正文页换成章节下拉 + 满宽单栏），表格类页面在手机上仍偏窄，适合临时查数据，不适合长时间录入。
+
 - AI 辅助的 Key 明文存在本机 `localStorage`，只适合自己用的电脑；未开启时软件不发任何网络请求。
 - 连着一口气导出多个文件时，Chrome 可能只放行第一个，第二个要在地址栏点一次「允许下载」。这是一次性授权，不是导出失败。
 - 多标签页改同一章：拦下来的是「后写的那一次」，不是实时协同。冲突中切章/关页时本地稿只进 `localStorage` 救生圈（仅这一台浏览器、只在当前域名下），所以别在这个状态清缓存。
 - 「恢复」的自动备份是一次浏览器下载：如果浏览器拦了下载，库仍会被覆盖。导完先确认 `下载` 里有 `novel-forge-before-import-*.json`。
-- `sw.js` 在 GitHub Pages 上带着约 10 分钟的 HTTP 缓存，新版本提示最多会晚这么久；页面开着时每 30 分钟会主动查一次。
+
 
 ### 版本与更新
 
 侧栏最底下有一行 `v0.1 · 构建号`：CI 部署的是提交号前 7 位（如 `44844d2`），本地 `npm run build` 是 `local-月日-时分`。怀疑线上是不是最新时，先看这一行，不用再去抓 bundle 文件名反查。
 
-部署完，已经打开的页面里跑的还是旧 JS。新 Service Worker 接管那一刻，右上角会浮出「有新版本了，这页还是旧的」+「刷新」；只提示、不自动刷——正在打字时被刷一下比用旧版本更烦。
 
-这条链路靠一件事成立：工作流在 `vite build` 之后往 `dist/sw.js` 末尾追加一行 `// build <sha>`。sw.js 字节不变的话，浏览器根本不会认为有新版本，也就不会触发提示。
 
 ## 已实现（M0–M6）
 
@@ -104,7 +100,7 @@ gh run watch -R 699929z7bp-cmyk/novel-forge           # 盯着这一次
 | ⑥ 正文 | 左右分栏写作，实时字数与目标进度条，**底部 ‹ › 翻章**（首章 / 末章自动禁用），**「本轮 +N 字」**（进这一章时的字数做基线，只如实说这一次坐下来写了多少；切章重置，不落库、不冒充日更），20ms 防抖自动保存 + 切章兜底 + 切标签/关页前 flush，草稿/定稿状态；**撤销/重做各留 200 步**（Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y，两者写库前都按 flush 的规则比一次 `updatedAt`，别人改过这一章时不动正文）；**深色下正文自动换黑体**（宋体的横画只有一像素，压在暗底上细到看不见）；**多标签页冲突保护**：同一章在两个窗口改，后写的那次不静默覆盖，先弹条让人选「保留我的 / 用对方的」；冲突中切走的话本地稿进救生圈（localStorage），回来时提示「上次没存上，用这份吗」；**导出全书**：TXT / Markdown / DOCX / EPUB（零依赖手写 ZIP，EPUB 导出前做结构自检；空章跳过、章号不乱） |
 | ⑦ 运营（M5） | 三个页签：产能测算（缺口 / 预计完本日期 / 存稿能撑几天 / 按档位对比 / 目标日期反推日更）、追读曲线（章级追读折线 + 断崖红点 + 完读率）、更新台账（每日字数/追读/收藏/收入 + 实际日均 vs 计划偏差 + 连续更新天数） |
 | ⑧ 修订（M3） | 四类一致性校验 + 问题清单：设定越界（能力词 × 禁区词同段命中）、称谓混用（同章超过 N 种称呼，可调）、时间线倒序（细纲「故事天」倒序）、数值冲突（登记值 vs 正文附近数字，支持中文数字）。每条可跳到对应章、可忽略、可恢复 |
-| 全局跳转 | **Ctrl / ⌘ + K** 唤起：一个输入框，按「章节 / 页面 / 项目」三组筛，↑↓ 选、↵ 打开、Esc 关，点遮罩也关。章节排在最前 —— 写的时候十次有九次是跳章；两千章的书只渲染前 30 条，不做模糊评分也不做拼音首字母（记不住谁打过什么，反而更难找）。顶栏有「⌕ Ctrl K」入口，手机上也能点 |
+| 全局跳转 | **Ctrl / ⌘ + K** 唤起：一个输入框，按「章节 / 页面 / 项目」三组筛，↑↓ 选、↵ 打开、Esc 关，点遮罩也关。章节排在最前 —— 写的时候十次有九次是跳章；两千章的书只渲染前 30 条，不做模糊评分也不做拼音首字母（记不住谁打过什么，反而更难找）。顶栏有「⌕ Ctrl K」入口 |
 | 备份 | 全库 JSON 导出（左下角「备份」）/ 恢复（左下角「恢复」）。**恢复前先弹窗报账**：要覆盖的项目数 / 章数 vs 当前库的家底，确认后**自动把当前库导出成 `novel-forge-before-import-*.json` 再动库**，导入后自动刷新 |
 
 ### M4 的验证怎么算
@@ -225,7 +221,6 @@ Relation     人物关系：fromId / toId / 类型 / 建立章 / 备注（无向
 2. 造 3 章无爽点 → 报警页红灯 ✅（已实测：第 11–13 章连续无爽点触发红色报警）
 3. 人名混用 → 定位到章 ✅（已实测：第 1 章「陈默」出现 3 种称呼，可跳到第 1 章）
 4. 导出 JSON → 清库 → 导入，数据一致 ✅（已实测往返，10 章 / 63 字完整回灌）
-5. 断网可用 ✅（生产构建注册 Service Worker；已实测：停掉静态服务后重载 `http://localhost:4173`，页面正常打开、数据与项目卡片都在，缓存内 index.html + css + js 共 3 项）
 6. 四类校验全命中 ✅（已实测：时间线红 1 / 设定黄 1 / 称谓黄 1 / 数值黄 1；忽略后计数下降，恢复后回升）
 7. v1 → v2 数据库升级 ✅（新增三张表，老数据与选中项目保留）
 8. M4 信号判定 ✅（已实测：18/50 同题材 + 120 万字 + 90 天 4 本新书 → 判定「窗口期」；补记一条全 0 记录后立刻翻成「蓝海（存疑）」，确认取最新一条）
@@ -248,7 +243,7 @@ Relation     人物关系：fromId / toId / 类型 / 建立章 / 备注（无向
 25. ③ 金手指代价 ✅（已实测：选「夜班表」出 3 条，采纳第 2 条后 `goldenFingers.cost` 被覆盖，面板提示文案随之变成「已有代价：…（采纳会覆盖）」）
 26. 首启引导 ✅（已实测：清空库后打开项目库，显示三步说明——新建 / 载入示例 / 导入旧备份，不再是空表格）
 27. 备份提醒 ✅（已实测：有项目且从没导出过时首页顶部黄条「还没导出过备份」，点「现在导出」后黄条消失、`lastExportAt` 落库；断网状态下也能导出）
-28. 窄屏导航 ✅（已实测：视口 946px 时侧栏显示、无横向溢出（11 个页面 `main.scrollWidth - clientWidth` 全为 0）；断点收到 880px 以下时侧栏收成抽屉，点「☰」打开、点任一项跳转并自动关闭）
+28. 桌面侧栏导航 ✅（已实测：各页面侧栏常驻显示、无横向溢出（11 个页面 `main.scrollWidth - clientWidth` 全为 0），点侧栏任一项跳转正常）
 29. 崩溃兜底 ✅（已加 `ErrorBoundary`：渲染异常时显示「页面出错了，但数据还在」+ 先导出备份 + 刷新，不再白屏）
 30. 章节回收站 ✅（已实测：新增空章 → 两步确认「移至回收站」→ 章数 11→10、按钮显示「回收站 (1)」→ 打开列表见「原第 11 章 · 还剩 7 天」→ 点恢复回到第 11 章、章数回 11；验证章事后已彻底删除，回收站归零）
 31. db v5 → v6 升级 ✅（已实测：真实项目库直接打开，10 章 / 63 字 / 人物 / 报警全部在，只是多了 trash 表；v6 里 19 张表整份重写，没有丢表）
@@ -264,13 +259,9 @@ Relation     人物关系：fromId / toId / 类型 / 建立章 / 备注（无向
 41. db v6 → v7 升级 ✅（已实测：真实库打开后 10 章 / 63 字 / 人物 / 伏笔全在，只是多出 relations 表；v7 同样是 20 张表整份声明）
 42. 全站卡片化 ✅（已实测：9 个阶段页 + 项目库 + AI 页统一成「页面标题 + 白卡分区」，页签从下划线改成胶囊；写作页保持整屏双栏不被卡片割裂）
 43. 骨架屏 ✅（`PageSkeleton` 按页面形状占位：页头 → 统计卡 → 主卡 → 行；9 个页面级加载占位全部换掉，不再是单个灰块闪一下）
-44. 手机底栏 ✅（<880px 固定底部「总览 / 细纲 / 正文 / 运营 / 更多」，更多开抽屉；正文页手机端换成「章节下拉 + 满宽正文」单栏）
-45. 手机统计卡 ✅（390px 下 4 张统计卡 2×2 排；细纲表横向滚动，不压扁列宽）
-46. 正文页双结构用 JS 断点 ✅（`useWideLayout()`，不用 CSS `hidden`——两套结构同时挂载会让两个 Editor 抢着写同一章）
 47. 深色模式 ✅（顶栏右上角 ☾ / ☀，初始跟随系统，存 `nf:theme`；首屏在 index.html 内联脚本里先定色，不闪白）
 48. 细纲表冻结 # 与标题 ✅（横滚 500px 后仍知道在看哪一章；为此把「故事天」挪到标题之后，让冻结区连续）
 49. 细纲表表头黏住 ✅（表格容器限高 calc(100vh-16rem) 自己滚，thead 单元格 sticky top-0；短表不触发，长表滚到第 50 章也知道这列是什么）
-50. 可安装为 PWA ✅（manifest + 192/512/maskable 图标 + SW 预缓存壳子；已核验 manifest 可解析、图标 200、SW 激活且缓存 5 个壳文件）
 
 ## 工程约定
 
@@ -281,7 +272,7 @@ Relation     人物关系：fromId / toId / 类型 / 建立章 / 备注（无向
 - 正文写作用 `max-w-[42rem]` 居中限宽：中文一行超过 40 来字回行就困难。数字全站 `tabular-nums`，表格里的字数、金额、日期不再左右跳
 - 实体一律 `{ id, projectId, createdAt, updatedAt }`，按 projectId 隔离，多项目互不串味
 - 加载态统一走 `PageSkeleton`（`ui.tsx`），页面只传 `stats / rows / main` 三个数，形状对齐真实页面；不要再用裸的 `animate-pulse` 灰块
-- 手机形态一条线：`<880px` 底栏（`Layout.tsx` 的 `TABS`）、`main` 让出 `pb-20`、toast 抬高到 `bottom-20`；需要换结构的页面（正文）用 `lib/useMediaQuery.ts` 的 `useWideLayout()` 在 JS 里分支，不要用 CSS 藏结构
+
 - 深色不做逐处 `dark:` 类，而是 `html.dark` 覆盖 `--color-paper / surface / ink / ink-soft / line / brand` 这几个变量：全站颜色只认这几个词，换值就是换皮肤。唯一的例外是 Tailwind 的浅色告警工具类（`bg-amber-50` / `text-red-700` 之类），它们在 `index.css` 末尾用 `html.dark` 规则压成薄层混色 + 提亮文字
 - 卡片底色统一 `bg-surface`（不再用 `bg-white`），否则深色下会出现白块；SVG 里的中性色也走 `var(--color-*)`，别写字面 hex
 - 表格冻结列：`#` 用 `w-10` + `sticky left-0`，标题列 `sticky left-10` + 右边框；冻结单元格必须带不透明底色（`bg-surface group-hover:bg-paper`），否则滚动内容会从字后面穿过去
@@ -299,7 +290,7 @@ src/
              ops.ts（M5 产能/追读/台账）  direction.ts（M6 完成度/一致性）  backup.ts（导入导出）  projects.ts（删项目级联清理）
              ai.ts（AI 辅助：OpenAI 兼容请求层 + 候选清洗，默认关闭）  trash.ts（回收站）  flush.ts（关页兜底落盘）
              rescue.ts（冲突未决时把本地正文暂存 localStorage，下次打开该章可恢复）
-             relations.ts（人物关系：圆形布局、角色配色、连线覆盖率）  useMediaQuery.ts（useMediaQuery / useWideLayout，桌面与手机两套结构的分支依据）
+             relations.ts（人物关系：圆形布局、角色配色、连线覆盖率）
   lib/export/ build.ts（四种格式入口，纯函数）  zip.ts（crc32 + store 打包）  docx.ts（OOXML）  epub.ts（EPUB3 + 自检）
   store/     app.ts（当前项目 + 四组阈值 + AI 配置 + 上次导出时间，持久化）
   components/ ui.tsx（含 Skeleton / PageSkeleton 骨架屏）  EntityList.tsx  TagInput.tsx  CharacterPicker.tsx  AiCandidates.tsx  SettingAssist.tsx  ErrorBoundary.tsx  Layout.tsx
@@ -309,7 +300,5 @@ src/
 scripts/
   verify-export.ts  导出层命令行验证（esbuild 打包后 node 直接跑）
 public/
-  manifest.json  可安装为应用：名称 / 主题色 / 三种图标 / 三个快捷入口
-  icon-192.png  icon-512.png  icon-maskable-512.png  apple-touch-icon.png
-  sw.js      离线缓存（仅生产构建注册，装好即预缓存壳子）
+  sources/   网文平台渠道 logo（来源图标）
 ```

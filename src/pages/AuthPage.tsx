@@ -259,15 +259,6 @@ export function AuthPage() {
 
         {/* 右：表单 */}
         <div className="mx-auto w-full max-w-[420px] lg:mx-0">
-          <div className="mb-7 flex items-center gap-3 lg:hidden">
-            <span className="grid h-10 w-10 place-items-center rounded-xl border border-brand/25 bg-brand/10 text-[17px] font-semibold text-brand">
-              墨
-            </span>
-            <div>
-              <div className="text-[16px] font-semibold leading-tight">墨稿</div>
-              <div className="mt-0.5 text-xs text-ink-soft/85">长篇小说的写作台</div>
-            </div>
-          </div>
 
           <div className="overflow-hidden rounded-[22px] border border-line bg-surface shadow-[0_18px_50px_-30px_rgba(31,29,26,0.45)]">
             {signed ? (

@@ -179,6 +179,23 @@ async fn check_update(current: String) -> Result<Option<UpdateManifest>, String>
         size: json.get("size").and_then(|v| v.as_u64()),
     }))
 }
+/// 更新包只允许来自 GitHub 官方域。check_update 已把下载地址改写成 api.github.com
+/// 资产端点；这里再校一次入参，是为了防止页面里的任意脚本（XSS）借这个命令
+/// 下恶意 exe 到临时目录，再经 launch_installer 静默执行 —— 那等于本地提权。
+const UPDATE_HOSTS: &[&str] = &["api.github.com", "github.com", "objects.githubusercontent.com"];
+
+fn allowed_update_url(url: &str) -> bool {
+    match reqwest::Url::parse(url) {
+        Ok(u) => {
+            u.scheme() == "https"
+                && u.host_str()
+                    .map(|h| UPDATE_HOSTS.iter().any(|allow| h.eq_ignore_ascii_case(allow)))
+                    .unwrap_or(false)
+        }
+        Err(_) => false,
+    }
+}
+
 /// 下载更新包到临时目录，边下边算 sha256，分块经 `update:progress` 回报进度。
 /// 校验通过返回临时文件路径；校验失败 / 网络错返回 Err。
 #[tauri::command]
@@ -191,6 +208,9 @@ async fn download_update(
     use sha2::Digest;
     use tokio::io::AsyncWriteExt;
 
+    if !allowed_update_url(&url) {
+        return Err("更新包地址不在允许范围内".to_string());
+    }
     let client = updater_client_builder(std::time::Duration::from_secs(600))
         .build()
         .map_err(|e| e.to_string())?;
@@ -223,16 +243,37 @@ async fn download_update(
     file.flush().await.map_err(|e| e.to_string())?;
     let digest = hasher.finalize();
     let hex: String = digest.iter().map(|b| format!("{:02x}", b)).collect();
-    if !sha256.is_empty() && hex != sha256.trim().to_lowercase() {
+    // 清单必须给出合法 sha256，空值 / 畸形值不接受 —— 否则等于「下载即执行」没有完整性校验。
+    let expected = sha256.trim().to_lowercase();
+    if expected.len() != 64 || !expected.bytes().all(|b| b.is_ascii_hexdigit()) {
+        let _ = tokio::fs::remove_file(&tmp).await;
+        return Err("更新清单缺少有效的 sha256，已中止，请改用手动下载".to_string());
+    }
+    if hex != expected {
+        let _ = tokio::fs::remove_file(&tmp).await;
         return Err("安装包校验失败（sha256 不符），已中止，请改用手动下载".to_string());
     }
     Ok(tmp.to_string_lossy().into_owned())
 }
 
 /// 静默启动安装包（/S），稍后退出当前程序，让安装器覆盖文件。
+///
+/// 只准启动本应用 download_update 落到固定临时路径的那份安装包：
+/// 这个命令对页面 JS 开放，若不校验，XSS 可以传任意 exe 路径实现本地代码执行。
+/// canonicalize 同时挡住「..」跳转和符号链接绕过，且要求文件真实存在。
 #[tauri::command]
 async fn launch_installer(app: tauri::AppHandle, path: String) -> Result<(), String> {
-    let mut cmd = std::process::Command::new(&path);
+    let expected = std::env::temp_dir().join("novel-forge-update.exe");
+    let expected_real = expected
+        .canonicalize()
+        .map_err(|_| "安装包不存在，请重新下载".to_string())?;
+    let given_real = std::path::PathBuf::from(&path)
+        .canonicalize()
+        .map_err(|_| "安装包路径无效".to_string())?;
+    if given_real != expected_real {
+        return Err("只允许运行本应用下载的安装包".to_string());
+    }
+    let mut cmd = std::process::Command::new(&given_real);
     cmd.arg("/S");
     // 脱离父进程：父进程退出时安装器不被连带，由安装器自己关闭旧实例并覆盖安装
     #[cfg(windows)]
@@ -314,7 +355,6 @@ fn take_install_mode() -> Option<String> {
     }
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // 这一步必须早于 tauri::Builder：晚一步，第二个实例会把窗口先画出来再退出，
     // 用户看到的就是「白屏闪一下没了」。

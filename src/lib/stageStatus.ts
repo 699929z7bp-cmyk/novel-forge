@@ -3,6 +3,7 @@ import { countWords } from './rules'
 import { STAGES } from './stages'
 import { topicStatus } from './topic'
 import { outlineStatus } from './outlineStatus'
+import { chapterStatus } from './chapterStatus'
 
 /**
  * 九阶段「做到哪一步」的唯一真源。
@@ -36,6 +37,8 @@ export interface StageStatusInput {
   foreshadowCount: number
   /** 设定八栏里填了几栏（0–8） */
   settingFilled: number
+  /** 细纲红报警数：填满也拦住「正文」这一步，和细纲页收口条同一个完成定义 */
+  chapterBlocking?: number
 }
 
 export interface StageStatus {
@@ -59,6 +62,8 @@ export function getStageStatuses(i: StageStatusInput): StageStatus[] {
   const opsStarted = i.opsDays > 0 || i.retentionCount > 0
   // 大纲完成口径与大纲页收口条、项目库主按钮同一个纯函数
   const outline = outlineStatus(i.volumes)
+  // 细纲完成口径与细纲页收口条同一个纯函数
+  const chapter = chapterStatus(sorted, i.chapterBlocking ?? 0)
 
   return [
     {
@@ -98,9 +103,10 @@ export function getStageStatuses(i: StageStatusInput): StageStatus[] {
       to: '/chapters',
       n: meta('/chapters').n,
       label: meta('/chapters').label,
-      started: sorted.length > 0,
-      done: sorted.length > 0,
-      val: `${sorted.length} 章`,
+      // 细纲完成口径与细纲页收口条、项目库主按钮同一个纯函数
+      started: chapter.started,
+      done: chapter.done,
+      val: chapter.val,
     },
     {
       to: '/manuscript',
