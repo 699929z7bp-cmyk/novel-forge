@@ -119,7 +119,7 @@ check('tablist 声明纵向', await bar.getAttribute('aria-orientation'), 'verti
 await bar.getByRole('tab', { name: /^账号与安全/ }).focus()
 await page.keyboard.press('ArrowDown')
 await sleep(350)
-check('↓ 切到套餐与账单', await bar.getByRole('tab', { name: /^套餐与账单/ }).getAttribute('aria-selected'), 'true')
+check('↓ 切到权益与席位', await bar.getByRole('tab', { name: /^权益与席位/ }).getAttribute('aria-selected'), 'true')
 check('URL 跟着分区走', page.url().includes('tab=plan'), true)
 
 await page.goBack()
@@ -186,13 +186,31 @@ ok('← 切到 AI 与模型', await bar.getByRole('tab', { name: /^AI 与模型/
 check('焦点跟着选中的 tab 走', await page.evaluate(() => document.activeElement?.getAttribute('role')), 'tab')
 ok('焦点落在 AI 这一项上', await page.evaluate(() => document.activeElement?.textContent?.includes('AI') ?? false))
 
-// 6d. 窄窗口（约等于 1440 下 200% 缩放的可用宽度）不出现横向滚动
+// 6d. 窄窗口不出现横向滚动；标签栏按宽度在「纵向侧栏 / 横向滚动条」之间切换
 await page.setViewportSize({ width: 720, height: 900 })
 await page.getByRole('tab', { name: /^数据与备份/ }).click()
 await sleep(400)
 ok('720 宽下没有横向溢出', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1))
+check('720 宽仍是纵向标签栏', await bar.getAttribute('aria-orientation'), 'vertical')
+await page.setViewportSize({ width: 390, height: 844 })
+await sleep(400)
+ok('390 宽下没有横向溢出', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1))
+check('390 宽标签栏切横向', await bar.getAttribute('aria-orientation'), 'horizontal')
+ok('390 宽内容区拿到全宽', await page.evaluate(() => {
+  const p = document.querySelector('[role="tabpanel"]')
+  return !!p && p.getBoundingClientRect().width >= 330
+}))
+ok('390 宽标签条可横向滑动', await bar.evaluate((el) => el.scrollWidth > el.clientWidth))
+await page.getByRole('tab', { name: /^高级/ }).click()
+await sleep(400)
+check('390 宽能点到最后一个分区', await page.getByRole('tab', { name: /^高级/ }).getAttribute('aria-selected'), 'true')
+await page.getByRole('tab', { name: /^高级/ }).focus()
+await page.keyboard.press('ArrowLeft')
+await sleep(300)
+check('390 宽方向键仍能换分区', await page.getByRole('tab', { name: /^关于与支持/ }).getAttribute('aria-selected'), 'true')
 await page.setViewportSize({ width: 1440, height: 900 })
 await sleep(300)
+check('回到 1440 恢复纵向标签栏', await bar.getAttribute('aria-orientation'), 'vertical')
 
 // 7. 高级：默认折叠；点开才看得到连接信息；改地址要二次确认；重置要两次
 await page.getByRole('tab', { name: /^高级/ }).click()

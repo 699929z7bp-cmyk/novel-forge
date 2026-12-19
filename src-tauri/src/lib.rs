@@ -355,6 +355,186 @@ fn take_install_mode() -> Option<String> {
     }
 }
 
+/// 磁盘备份目录：与 WebView2 的 IndexedDB 物理隔离。
+/// IndexedDB 里那份「每日快照」和主数据是同一个篮子，清浏览器数据 / 重装会一起没；
+/// 这里单独落到 %LOCALAPPDATA%\com.novelforge.app\backups，作者可以自己复制进网盘。
+const BACKUP_SUBDIR: &str = "backups";
+const BACKUP_KEEP: usize = 30;
+
+fn backup_dir() -> Result<std::path::PathBuf, String> {
+    let base = std::env::var_os("LOCALAPPDATA").ok_or("找不到本机应用数据目录")?;
+    Ok(std::path::PathBuf::from(base)
+        .join("com.novelforge.app")
+        .join(BACKUP_SUBDIR))
+}
+
+/// 页面 JS 只能给文件名，不能给路径：挡住 .. / 分隔符 / 盘符 / 非 ASCII 与控制字符。
+/// 这些命令对页面开放，若不校验等于把任意文件写入能力交出去（XSS 可覆盖系统文件）。
+fn check_backup_name(name: &str) -> Result<(), String> {
+    if name.is_empty() || name.len() > 120 || !name.ends_with(".json") {
+        return Err("备份文件名不合法（要以 .json 结尾）".into());
+    }
+    if !name
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+    {
+        return Err("备份文件名只能含字母、数字、-、_、.".into());
+    }
+    if name.contains("..") {
+        return Err("备份文件名不能带 ..".into());
+    }
+    Ok(())
+}
+
+#[derive(serde::Serialize)]
+struct DiskBackupRow {
+    name: String,
+    bytes: u64,
+    modified_at: u64,
+}
+
+/// 只留最近 BACKUP_KEEP 份：磁盘备份是保险，不该反过来把系统盘吃满。
+async fn prune_backups(dir: &std::path::Path) {
+    let Ok(mut rd) = tokio::fs::read_dir(dir).await else {
+        return;
+    };
+    let mut rows: Vec<(String, u64, std::path::PathBuf)> = Vec::new();
+    while let Ok(Some(e)) = rd.next_entry().await {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if !name.ends_with(".json") || check_backup_name(&name).is_err() {
+            continue;
+        }
+        if let Ok(m) = e.metadata().await {
+            let at = m
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0);
+            rows.push((name, at, e.path()));
+        }
+    }
+    rows.sort_by(|a, b| b.1.cmp(&a.1));
+    for (_, _, p) in rows.into_iter().skip(BACKUP_KEEP) {
+        let _ = tokio::fs::remove_file(p).await;
+    }
+}
+
+/// 把整库 JSON 落到磁盘。先写 .tmp 再改名：中途断电不会留下半截被当成有效备份的文件。
+#[tauri::command]
+async fn backup_save_to_disk(name: String, content: String) -> Result<String, String> {
+    check_backup_name(&name)?;
+    if content.len() > 200 * 1024 * 1024 {
+        return Err("备份内容过大（超过 200MB）".into());
+    }
+    let dir = backup_dir()?;
+    tokio::fs::create_dir_all(&dir)
+        .await
+        .map_err(|e| format!("建备份目录失败：{e}"))?;
+    let path = dir.join(&name);
+    let tmp = dir.join(format!("{name}.tmp"));
+    tokio::fs::write(&tmp, content.as_bytes())
+        .await
+        .map_err(|e| format!("写备份失败：{e}"))?;
+    // Windows 的 rename 不允许覆盖已存在的目标（同名「立即落盘」会撞上）
+    if tokio::fs::metadata(&path).await.is_ok() {
+        let _ = tokio::fs::remove_file(&path).await;
+    }
+    tokio::fs::rename(&tmp, &path)
+        .await
+        .map_err(|e| format!("备份落盘失败：{e}"))?;
+    prune_backups(&dir).await;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+async fn backup_list_on_disk() -> Result<Vec<DiskBackupRow>, String> {
+    let dir = backup_dir()?;
+    if tokio::fs::metadata(&dir).await.is_err() {
+        return Ok(Vec::new());
+    }
+    let mut rd = tokio::fs::read_dir(&dir)
+        .await
+        .map_err(|e| format!("读备份目录失败：{e}"))?;
+    let mut out = Vec::new();
+    while let Ok(Some(e)) = rd.next_entry().await {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if check_backup_name(&name).is_err() {
+            continue;
+        }
+        if let Ok(m) = e.metadata().await {
+            let at = m
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0);
+            out.push(DiskBackupRow { name, bytes: m.len(), modified_at: at });
+        }
+    }
+    out.sort_by(|a, b| b.modified_at.cmp(&a.modified_at));
+    Ok(out)
+}
+
+#[tauri::command]
+async fn backup_read_from_disk(name: String) -> Result<String, String> {
+    check_backup_name(&name)?;
+    let path = backup_dir()?.join(&name);
+    tokio::fs::read_to_string(&path)
+        .await
+        .map_err(|e| format!("读这份磁盘备份失败：{e}"))
+}
+
+#[tauri::command]
+fn backup_dir_path() -> Result<String, String> {
+    Ok(backup_dir()?.to_string_lossy().into_owned())
+}
+
+#[cfg(test)]
+mod backup_tests {
+    use super::*;
+
+    #[test]
+    fn name_whitelist_blocks_paths() {
+        assert!(check_backup_name("mogao-daily-2026-12-19.json").is_ok());
+        assert!(check_backup_name("mogao_manual.2026.json").is_ok());
+        for bad in [
+            "",
+            "a.txt",
+            "../evil.json",
+            "..\\evil.json",
+            "a/b.json",
+            "C:evil.json",
+            "中文.json",
+            "a..b.json",
+        ] {
+            assert!(check_backup_name(bad).is_err(), "{bad} 不该被接受");
+        }
+    }
+
+    /// 真落一次盘：把 LOCALAPPDATA 指到临时目录，写→读→列→清，不碰用户真实备份目录。
+    #[test]
+    fn save_read_list_roundtrip() {
+        let tmp = std::env::temp_dir().join("mogao-backup-roundtrip-test");
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::env::set_var("LOCALAPPDATA", &tmp);
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        rt.block_on(async {
+            let path = backup_save_to_disk("test-ok.json".into(), "{\"hello\":1}".into())
+                .await
+                .unwrap();
+            assert!(std::path::Path::new(&path).exists());
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), "{\"hello\":1}");
+            assert_eq!(backup_read_from_disk("test-ok.json".into()).await.unwrap(), "{\"hello\":1}");
+            let rows = backup_list_on_disk().await.unwrap();
+            assert_eq!(rows.len(), 1);
+            assert_eq!(rows[0].name, "test-ok.json");
+            assert!(backup_save_to_disk("../evil.json".into(), "x".into()).await.is_err());
+        });
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+}
+
 pub fn run() {
     // 这一步必须早于 tauri::Builder：晚一步，第二个实例会把窗口先画出来再退出，
     // 用户看到的就是「白屏闪一下没了」。
@@ -374,7 +554,11 @@ pub fn run() {
             check_update,
             download_update,
             launch_installer,
-            take_install_mode
+            take_install_mode,
+            backup_save_to_disk,
+            backup_list_on_disk,
+            backup_read_from_disk,
+            backup_dir_path
         ])
         .run(tauri::generate_context!())
         .expect("启动失败：无法创建窗口");

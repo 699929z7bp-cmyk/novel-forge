@@ -7,6 +7,7 @@ import type { DirectionProfile } from '../db/types'
 import { projectsByRecent } from '../db/queries'
 import { toast } from '../lib/toast'
 import { CloudError } from '../lib/cloud'
+import { CloudHealthCard } from './CloudHealthCard'
 import { tableCn } from '../lib/tableNames'
 import { saveDirection } from '../lib/directionSave'
 import { useApp } from '../store/app'
@@ -245,6 +246,8 @@ export function SyncPanel({ signed }: { signed: boolean }) {
 
   return (
     <div className="space-y-4">
+      <CloudHealthCard />
+
       {msg && (
         <div
           className={`rounded-xl border px-4 py-3 text-[12px] ${

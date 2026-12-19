@@ -14,9 +14,20 @@ import {
   type BackupEnvelope,
   type BackupPayload,
   type BackupStats,
+  type ReadBackupResult,
 } from '../lib/backup'
 import { pauseOutbox } from '../lib/outbox'
 import { deleteLocalBackup, listLocalBackups, restoreLocalBackup } from '../lib/localBackup'
+import {
+  daysSinceDiskBackup,
+  diskBackupDir,
+  isDesktop,
+  lastDiskBackupError,
+  listDiskBackups,
+  readDiskBackup,
+  saveDiskBackup,
+  type DiskBackupRow,
+} from '../lib/diskBackup'
 import { listRemoteProjects, readSettings } from '../lib/sync'
 import { countWords } from '../lib/rules'
 import { resetWordTally } from '../lib/wordTally'
@@ -58,8 +69,17 @@ export function BackupPanel() {
   const [encPw, setEncPw] = useState('')
   /** 导入前的 gid 撞车检查：本机哪几本会被盖、云端哪几本同 gid */
   const [clash, setClash] = useState<{ local: number; cloud: number } | null>(null)
+  /** 桌面版磁盘备份：目录、文件列表、上次落盘异常 */
+  const [diskDir, setDiskDir] = useState<string | null>(null)
+  const [diskRows, setDiskRows] = useState<DiskBackupRow[]>([])
+  const [diskErr, setDiskErr] = useState<string | null>(null)
 
   const refreshSnaps = async () => setSnaps(await listLocalBackups())
+  const refreshDisk = async () => {
+    setDiskRows(await listDiskBackups())
+    setDiskDir(await diskBackupDir())
+    setDiskErr(lastDiskBackupError())
+  }
 
   /**
    * 导入前的 gid 检查。两件事能真查：
@@ -102,6 +122,7 @@ export function BackupPanel() {
         /* 老 WebView 没有 estimate：不显示，不报错 */
       }
       await refreshSnaps()
+      await refreshDisk()
     })()
   }, [])
 
@@ -158,26 +179,56 @@ export function BackupPanel() {
     }
   }
 
-  /** 选文件只读不动库：明文包直接进待导入，加密包先要密码 */
+  /** 选文件/选磁盘备份共用：只读不动库，明文进待导入，加密包先要密码 */
+  const acceptResult = async (name: string, r: ReadBackupResult): Promise<void> => {
+    setMine(await localStats())
+    if (r.encrypted) {
+      setEnc({ env: r.encrypted, name })
+      setEncPw('')
+    } else if (r.payload) {
+      setPending({ name, payload: r.payload, stats: statsOf(r.payload) })
+      void checkClash(r.payload)
+      setEnc(null)
+    }
+  }
+
   const onPick = async (f: File | undefined): Promise<void> => {
     if (!f) return
     setBusy('read')
     try {
-      const r = await readBackupFile(f)
-      setMine(await localStats())
-      if (r.encrypted) {
-        setEnc({ env: r.encrypted, name: f.name })
-        setEncPw('')
-      } else if (r.payload) {
-        setPending({ name: f.name, payload: r.payload, stats: statsOf(r.payload) })
-        void checkClash(r.payload)
-        setEnc(null)
-      }
+      await acceptResult(f.name, await readBackupFile(f))
     } catch (e) {
       toast(e instanceof Error ? e.message : '读不了这份备份', 'error')
     } finally {
       setBusy('')
       if (fileRef.current) fileRef.current.value = ''
+    }
+  }
+
+  const doDiskSave = async (): Promise<void> => {
+    setBusy('export')
+    try {
+      const name = await saveDiskBackup()
+      toast(name ? `已落盘 ${name}` : '这一版没有磁盘备份能力', name ? 'ok' : 'error')
+      await refreshDisk()
+    } catch (e) {
+      toast(e instanceof Error ? e.message : '落盘失败', 'error')
+      await refreshDisk()
+    } finally {
+      setBusy('')
+    }
+  }
+
+  /** 从磁盘备份读入 → 走同一套报账/撞车确认/先备份再导入流程 */
+  const pickDisk = async (name: string): Promise<void> => {
+    setBusy('read')
+    try {
+      await acceptResult(name, await readDiskBackup(name))
+      toast('已读入这份磁盘备份，请在下方「用备份替换整库」确认', 'ok')
+    } catch (e) {
+      toast(e instanceof Error ? e.message : '读不了这份磁盘备份', 'error')
+    } finally {
+      setBusy('')
     }
   }
 
@@ -322,6 +373,80 @@ export function BackupPanel() {
           </ul>
         )}
       </Section>
+
+      {isDesktop() && (
+        <Section
+          title="磁盘备份"
+          desc="和浏览器数据分开存：每天进应用自动落一份到本机目录，最近 30 份轮转。清缓存、卸载重装时，这份文件不跟着没。"
+          actions={<Badge tone="muted">{diskRows.length} / 30</Badge>}
+        >
+          {diskDir && (
+            <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-ink-soft">
+              <span>目录：</span>
+              <code className="break-all rounded-md border border-line bg-paper/70 px-2 py-1 text-[12px] text-ink">{diskDir}</code>
+              <Btn
+                variant="ghost"
+                className="px-2 py-1"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(diskDir).then(
+                    () => toast('目录路径已复制', 'ok'),
+                    () => toast('复制失败，请手动选中上面的路径', 'error'),
+                  )
+                }}
+              >
+                复制路径
+              </Btn>
+            </div>
+          )}
+          {(() => {
+            const days = daysSinceDiskBackup()
+            const stale = days == null || days >= 7
+            return (
+              <div className={`mb-2 text-xs leading-relaxed ${stale ? 'text-warn-ink' : 'text-ink-soft/85'}`}>
+                {days == null
+                  ? '还没有落过盘：建议现在点一次「立即落盘」，之后每天会自动留一份。'
+                  : days === 0
+                    ? '今天已自动落盘。'
+                    : `距上次落盘 ${days} 天${stale ? '，建议现在点一次「立即落盘」' : ''}。`}
+              </div>
+            )
+          })()}
+          {diskErr && (
+            <div className="mb-2 rounded-lg border border-warn-line bg-warn-bg/70 px-3 py-2 text-xs leading-relaxed text-warn-ink">
+              自动落盘没成功：{diskErr}。稿子仍在本机，建议手动导出一份 JSON 或点「立即落盘」重试。
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Btn variant="primary" onClick={() => void doDiskSave()} disabled={busy !== ''}>
+              {busy === 'export' ? '落盘中…' : '立即落盘'}
+            </Btn>
+          </div>
+          {diskRows.length > 0 ? (
+            <ul className="mt-3 space-y-2">
+              {diskRows.map((row) => (
+                <li key={row.name} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-paper/60 px-3 py-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-xs font-medium">{row.name}</div>
+                    <div className="text-xs text-ink-soft/85">
+                      {new Date(row.modifiedAt).toLocaleString('zh-CN', { hour12: false })} · {size(row.bytes)}
+                    </div>
+                  </div>
+                  <Btn variant="ghost" className="px-2 py-1" onClick={() => void pickDisk(row.name)} disabled={busy !== ''}>
+                    读入
+                  </Btn>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-xs text-ink-soft/85">还没有磁盘备份，下次进应用会自动落第一份。</p>
+          )}
+          <div className="mt-3 rounded-lg border border-line/70 bg-paper/50 px-3 py-2 text-xs leading-relaxed text-ink-soft">
+            这是给「换电脑 / 重装系统」留的后路：把上面这个目录复制到网盘或移动硬盘即可。
+            换机后装好桌面版，在下面「用备份替换整库」选中目录里的 .json 文件导入；
+            云端账号仍然可用时，登录同一个账号也会自动把书拉回来。
+          </div>
+        </Section>
+      )}
 
       <Section
         title="用备份替换整库"

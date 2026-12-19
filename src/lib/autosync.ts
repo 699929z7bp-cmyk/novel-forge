@@ -113,6 +113,8 @@ let again = false
 let timer: ReturnType<typeof setTimeout> | null = null
 let started = false
 let lastPullAt = 0
+/** 网关临时抽风也可能回 401：连续两轮才认作登录过期，别一轮就把作者踢去登录页 */
+let authFailures = 0
 
 const PULL_EVERY_MS = 90_000
 
@@ -155,14 +157,17 @@ async function runOnce(pullAll: boolean): Promise<void> {
       }
     }
     lastPullAt = pullAll ? Date.now() : lastPullAt
+    authFailures = 0
     set({ phase: 'idle', at: Date.now(), error: undefined, merges, blocked })
   } catch (e) {
     /* 网络类失败不打扰作者：侧栏那行小字自己会沉下去，等下次焦点或 90 秒后重试 */
     const clear = { merges: [], blocked: 0 }
     if (e instanceof CloudError && e.status === 401) {
-      set({ phase: 'off', error: '登录已过期，重新登录一次', ...clear })
+      authFailures += 1
+      if (authFailures >= 2) set({ phase: 'off', error: '登录已过期，重新登录一次', ...clear })
+      else set({ phase: 'idle', error: '登录状态暂时没确认，下一轮再试；改动仍在本机', ...clear })
     } else if (e instanceof CloudError && e.status === 0) {
-      set({ phase: 'offline', error: e.message, ...clear })
+      set({ phase: 'offline', error: '连不上服务器，改动先攒在本机；可在「云端与协作」里检查服务器状态', ...clear })
     } else if (e instanceof CloudError && (e.status === 403 || /owner/i.test(e.message))) {
       // 这本书在云端属于别人：静默跳过，不在常驻状态条甩英文
       set({ phase: 'idle', error: undefined, ...clear })
