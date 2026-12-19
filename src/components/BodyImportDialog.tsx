@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import type { Project } from '../db/types'
 import { Dialog } from './Dialog'
-import { Btn, Field } from './ui'
+import { Btn, Field, Select } from './ui'
 import { toast } from '../lib/toast'
 import { parseDocx, parseEpub, parsePlainText, type ImportedChapter } from '../lib/import/bodyImport'
 import { importBodyChapters } from '../lib/import/importBodyChapters'
@@ -64,17 +64,16 @@ export function BodyImportDialog({ onClose }: { onClose: () => void }) {
       </p>
       <div className="mt-3 space-y-2">
         <Field label="导入到哪本书">
-          <select
+          <Select
             aria-label="导入到哪本书"
             value={projectId}
             onChange={(e) => setProjectId(e.target.value ? Number(e.target.value) : '')}
-            className="h-9 w-full rounded-md border border-line bg-surface px-2 text-sm text-ink"
           >
             <option value="">选一本书…</option>
             {projects.map((p: Project) => (
               <option key={p.id} value={p.id}>{p.title}</option>
             ))}
-          </select>
+          </Select>
         </Field>
         <label className="block cursor-pointer rounded-lg border border-dashed border-line bg-paper/50 px-3 py-4 text-center text-small text-ink-soft hover:border-brand/50">
           {busy ? '正在解析…' : fileName ? `已选：${fileName}（点这里换一个）` : '点这里选 .docx / .epub / .txt 文件'}

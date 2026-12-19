@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { db, now } from '../db/db'
 import type { BenchmarkRow } from '../db/types'
-import { Btn, Field, Input, Textarea } from './ui'
+import { Btn, Field, Input, Select, Textarea } from './ui'
 import { parseBenchmarkPaste, type ManualBenchmark } from '../lib/benchmarkPaste'
 import { toast } from '../lib/toast'
 
@@ -150,15 +150,16 @@ export function BenchManualEntry({
                       inputMode="numeric"
                       onChange={(e) => editRow(i, { words: Math.min(2000, Math.max(0, Math.round(Number(e.target.value) || 0))) })}
                     />
-                    <select
+                    <Select
+                      compact
                       aria-label="状态"
                       value={r.status}
                       onChange={(e) => editRow(i, { status: e.target.value as ManualBenchmark['status'] })}
-                      className="ctl-select rounded-md border border-line bg-surface px-2 text-small text-ink"
+                      className="rounded-md border border-line bg-surface px-2 text-small text-ink"
                     >
                       <option value="连载">连载</option>
                       <option value="完结">完结</option>
-                    </select>
+                    </Select>
                   </div>
                 </div>
                 {dup ? (

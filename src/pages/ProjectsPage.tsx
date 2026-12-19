@@ -1170,17 +1170,16 @@ export function ProjectsPage() {
                         </div>
                         {/* 书架分组（阶段 D 25）：把系列 / 宇宙做成书的可选归组，不必再跳独立页 */}
                         <Field label="归入书架" hint="可选：把同一系列的书放在一起，在书库按书架分组查看">
-                          <select
+                          <Select
                             aria-label="归入书架"
                             value={form.universeId ?? ''}
                             onChange={(e) => setForm({ ...form, universeId: e.target.value ? Number(e.target.value) : null })}
-                            className="h-9 w-full rounded-md border border-line bg-surface px-2 text-sm text-ink"
                           >
                             <option value="">不分组</option>
                             {universes.map((u) => (
                               <option key={u.id} value={u.id}>{u.name}</option>
                             ))}
-                          </select>
+                          </Select>
                         </Field>
                         <div className="flex flex-wrap items-center gap-2">
                           <input

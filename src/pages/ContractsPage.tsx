@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { db, now } from '../db/db'
 import type { ContractMode, ContractRow } from '../db/types'
 import { Badge, Btn, EmptyHint, Field, Input, PageHeader, Section, Select, Textarea } from '../components/ui'
+import { ConfirmButton } from '../components/ConfirmButton'
 import { contractTotals, daysUntil, expiryState, payByWords } from '../lib/contract'
 import { useApp } from '../store/app'
 
@@ -50,16 +51,14 @@ function ContractCard({ row, words }: { row: ContractRow; words: number }) {
       }
       desc={`签约 ${draft.signedAt || '未填'} · 按已写 ${words.toLocaleString()} 字可结 ${money(pay)}`}
       actions={
-        <button
-          type="button"
-          onClick={async () => {
-            if (!confirm('删除这条合同记录？书本身不动。')) return
-            await db.contracts.delete(row.id!)
-          }}
+        <ConfirmButton
+          onConfirm={() => db.contracts.delete(row.id!)}
+          itemName={draft.platform || '这条合同'}
+          title="删除合同记录（书本身不动）"
           className="text-small text-ink-soft/85 hover:text-danger-ink"
         >
           删除
-        </button>
+        </ConfirmButton>
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">

@@ -6,7 +6,7 @@ import { db, now } from '../db/db'
 import { chaptersOf, projectById } from '../db/queries'
 import type { AnnotationRow, ChapterRow, SnapshotRow } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
-import { PageSkeleton, Badge, Btn, EmptyHint, Textarea } from '../components/ui'
+import { PageSkeleton, Badge, Btn, EmptyHint, Select, Textarea } from '../components/ui'
 import { ExportMenu } from '../components/ExportMenu'
 import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
@@ -1109,7 +1109,7 @@ function Editor({
                   <li key={r.rule} className="flex items-start gap-1.5">
                     <span
                       className={`mt-[1px] shrink-0 ${
-                        r.status === 'hit' ? 'text-warn-ink-soft' : r.status === 'ok' ? 'text-emerald-600' : 'text-ink-soft/85'
+                        r.status === 'hit' ? 'text-warn-ink-soft' : r.status === 'ok' ? 'text-success-ink' : 'text-ink-soft/85'
                       }`}
                       aria-hidden
                     >
@@ -1480,7 +1480,8 @@ function Editor({
             <span aria-hidden>✦</span>
             {plantHere || collectHere ? `埋 ${plantHere} · 收 ${collectHere}` : `未回收 ${openAll}`}
           </Link>
-          <select
+          <Select
+            compact
             aria-label="本章状态"
             title={canEdit ? '切换章节状态' : `当前身份「${role}」不能改状态`}
             disabled={!canEdit}
@@ -1490,7 +1491,7 @@ function Editor({
             className="h-7 rounded-md border border-line bg-surface px-1.5 text-small text-ink disabled:opacity-50"
           >
             {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
+          </Select>
           {chapterSaveLabel.text && (
             <span
               className={`shrink-0 text-small tabular-nums ${
@@ -1896,7 +1897,8 @@ function Editor({
               <div className="border-b border-line/60 px-4 py-3">
                 <div className="text-small text-ink-soft/85">任选两版对照（自动按时间：旧 → 新）</div>
                 <div className="mt-2 flex items-center gap-2">
-                  <select
+                  <Select
+                    compact
                     aria-label="对照的旧版"
                     value={pairA ?? ''}
                     onChange={(e) => setPairA(e.target.value ? Number(e.target.value) : null)}
@@ -1910,9 +1912,10 @@ function Editor({
                         })} · {s.reason}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                   <span className="shrink-0 text-ink-soft/60">→</span>
-                  <select
+                  <Select
+                    compact
                     aria-label="对照的新版"
                     value={pairB ?? ''}
                     onChange={(e) => setPairB(e.target.value ? Number(e.target.value) : null)}
@@ -1926,7 +1929,7 @@ function Editor({
                         })} · {s.reason}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
                 {pairDiff && (
                   <>
@@ -2664,7 +2667,7 @@ function DiffLines({ rows }: { rows: DiffRow[] }) {
             r.op === 'del'
               ? 'rounded bg-danger-bg px-2 py-1 text-small leading-relaxed text-danger-ink-strong'
               : r.op === 'add'
-                ? 'rounded bg-emerald-50 px-2 py-1 text-small leading-relaxed text-emerald-900'
+                ? 'rounded bg-success-bg px-2 py-1 text-small leading-relaxed text-success-ink'
                 : 'px-2 py-1 text-small leading-relaxed text-ink-soft/70'
           }
         >

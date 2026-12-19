@@ -173,7 +173,7 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
         ) : (
           <div className="space-y-2">
             {/* 四列都填上值以后，placeholder 就看不见了 —— 没有表头，作者只能靠记忆认列 */}
-            <div className="grid items-center gap-2 px-2 text-micro text-ink-soft/85 sm:grid-cols-[28px_1fr_1.2fr_1.2fr_64px_auto]">
+            <div className="grid items-center gap-2 px-2 text-micro text-ink-soft/85 lg:grid-cols-[28px_1fr_1.2fr_1.2fr_64px_auto]">
               <span className="text-center">#</span>
               <span>等级名</span>
               <span>标志性能力</span>
@@ -182,7 +182,7 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
               <span className="w-8" />
             </div>
             {tiers.map((t, i) => (
-              <div key={i} className="grid items-center gap-2 rounded-lg border border-line p-2 sm:grid-cols-[28px_1fr_1.2fr_1.2fr_64px_auto]">
+              <div key={i} className="grid items-center gap-2 rounded-lg border border-line p-2 lg:grid-cols-[28px_1fr_1.2fr_1.2fr_64px_auto]">
                 <div className="text-center text-small text-ink-soft/85">{i + 1}</div>
                 <Input
                   placeholder="等级名，如：值守人"

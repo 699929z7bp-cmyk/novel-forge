@@ -18,6 +18,27 @@ import { toast } from '../lib/toast'
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
+/* 校验页忽略清单：键名收进 nf: 契约；顺手把老版本 novel-forge-checklist-* 的数据搬过来，别丢用户已忽略项 */
+const checklistKey = (projectId: number) => `nf:checklist-${projectId}`
+const legacyChecklistKey = (projectId: number) => `novel-forge-checklist-${projectId}`
+function readChecklist(projectId: number): string[] {
+  const key = checklistKey(projectId)
+  const legacy = legacyChecklistKey(projectId)
+  try {
+    const raw = localStorage.getItem(key)
+    if (raw !== null) return JSON.parse(raw) as string[]
+    // 新键没有 → 读旧键，搬到新键并删旧键（一次性迁移，幂等）
+    const old = localStorage.getItem(legacy)
+    if (old === null) return []
+    const parsed = JSON.parse(old) as string[]
+    localStorage.setItem(key, JSON.stringify(parsed))
+    localStorage.removeItem(legacy)
+    return parsed
+  } catch {
+    return []
+  }
+}
+
 function Highlight({ text, hits }: { text: string; hits: string[] }) {
   const real = hits.filter(Boolean)
   if (!text || !real.length) return <>{text}</>
@@ -162,7 +183,7 @@ function StyleCompare({ choice, line, chapters }: { choice: string; line?: strin
             </span>
           </div>
           {notes.length === 0 ? (
-            <p className="mt-2 text-small leading-relaxed text-emerald-700">
+            <p className="mt-2 text-small leading-relaxed text-success-ink">
               和「{choice}」对得上：没有需要提醒的地方。
             </p>
           ) : (
@@ -204,22 +225,12 @@ function RevisionInner() {
   const [showIgnored, setShowIgnored] = useState(false)
   /** 红黄分开看：黄色是候选，条数一多就把红的盖住了 */
   const [level, setLevel] = useState<'all' | 'red' | 'warn'>('all')
-  const [checklist, setChecklist] = useState<string[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(`novel-forge-checklist-${projectId}`) ?? '[]') as string[]
-    } catch {
-      return []
-    }
-  })
+  const [checklist, setChecklist] = useState<string[]>(() => readChecklist(projectId))
   const navigate = useNavigate()
 
   // 换项目要重读清单，不能把上一本的勾选带过来
   useEffect(() => {
-    try {
-      setChecklist(JSON.parse(localStorage.getItem(`novel-forge-checklist-${projectId}`) ?? '[]') as string[])
-    } catch {
-      setChecklist([])
-    }
+    setChecklist(readChecklist(projectId))
   }, [projectId])
 
   const chapters = useLiveQuery(() => chaptersOf(projectId), [projectId])
@@ -267,7 +278,7 @@ function RevisionInner() {
   const toggleCheck = (label: string) => {
     setChecklist((prev) => {
       const next = prev.includes(label) ? prev.filter((x) => x !== label) : [...prev, label]
-      localStorage.setItem(`novel-forge-checklist-${projectId}`, JSON.stringify(next))
+      localStorage.setItem(checklistKey(projectId), JSON.stringify(next))
       return next
     })
   }
