@@ -34,6 +34,7 @@ async function unzip(bytes: Uint8Array): Promise<Map<string, Uint8Array>> {
   const out = new Map<string, Uint8Array>()
   for (let n = 0; n < count; n++) {
     if (dv.getUint32(off, true) !== 0x02014b50) throw new Error('文件目录损坏，打不开')
+    const flags = dv.getUint16(off + 8, true)
     const method = dv.getUint16(off + 10, true)
     const compSize = dv.getUint32(off + 20, true)
     const nameLen = dv.getUint16(off + 28, true)
@@ -41,6 +42,8 @@ async function unzip(bytes: Uint8Array): Promise<Map<string, Uint8Array>> {
     const commentLen = dv.getUint16(off + 32, true)
     const localOff = dv.getUint32(off + 42, true)
     const name = new TextDecoder().decode(bytes.subarray(off + 46, off + 46 + nameLen))
+    // 加密位：解出来也是乱码，不如当场说清是文件加密，请作者另存一份未加密的
+    if (flags & 0x0001) throw new Error('文件加了密码，先另存为未加密的 Word / EPUB 再导入')
     // 本地头：30 字节 + 文件名 + 额外字段，之后才是数据
     const lNameLen = dv.getUint16(localOff + 26, true)
     const lExtraLen = dv.getUint16(localOff + 28, true)
@@ -66,9 +69,15 @@ async function inflateRaw(raw: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(buf)
 }
 
-/** 极简 XML 标签剥离：把 <w:p> 一段取出来、属性里的样式先记下，再取纯文本 */
+/**
+ * 极简 XML 实体还原：先数字实体再命名实体。
+ * 顺序有讲究：&amp;#x41; 要先保住字面的 `&#x41;`，不能被二次解码成 A。
+ * Word 常用 &#x201C; / &#8212; 表示引号和破折号，漏了会把实体原样带进正文。
+ */
 const decodeXml = (s: string): string =>
   s
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(Number(dec)))
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
@@ -169,11 +178,16 @@ export async function parseEpub(bytes: Uint8Array): Promise<ImportedChapter[]> {
   if (!opfPath || !files.has(opfPath)) throw new Error('EPUB 目录损坏，打不开')
   const opf = new TextDecoder().decode(files.get(opfPath)!)
   const base = dirname(opfPath)
-  // manifest: id → href
+  // manifest: id → href。属性顺序不固定（真实 EPUB 常把 href 写在 id 前面），逐个标签取属性，
+  // 不能靠一条「id 在前、href 在后」的正则——那会把正常书误判成空 EPUB。
   const manifest = new Map<string, string>()
-  const mRe = /<item\b[^>]*id="([^"]+)"[^>]*href="([^"]+)"[^>]*\/>/g
+  const mRe = /<item\b[^>]*>/g
   let m: RegExpExecArray | null
-  while ((m = mRe.exec(opf))) manifest.set(m[1], (base ? base + '/' : '') + m[2])
+  while ((m = mRe.exec(opf))) {
+    const id = (m[0].match(/\bid\s*=\s*"([^"]+)"/) ?? [])[1]
+    const href = (m[0].match(/\bhref\s*=\s*"([^"]+)"/) ?? [])[1]
+    if (id && href) manifest.set(id, (base ? base + '/' : '') + href)
+  }
   // spine: 按阅读顺序取 idref
   const spineRe = /<itemref\b[^>]*idref="([^"]+)"[^>]*\/>/g
   const allRows: Array<{ text: string; level: number }> = []

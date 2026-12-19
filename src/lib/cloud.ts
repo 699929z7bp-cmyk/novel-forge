@@ -86,6 +86,20 @@ export class CloudError extends Error {
   }
 }
 
+/**
+ * 服务端网关通、但某个 nf_* 函数没部署。
+ *
+ * 线上只部署了基础版 SQL 时，授权 / 分享会报 PGRST202 或 "Could not find the function"。
+ * 这和断网、登录过期是三回事：前者要提示「云端还没开通」，不能说成「离线」或「码无效」。
+ * 用错误码优先、消息兜底，兼容不同 PostgREST 版本回话不同的情况。
+ */
+export function isMissingFunction(e: unknown): boolean {
+  if (!(e instanceof CloudError)) return false
+  // 网关把 PostgREST 的 PGRST202 包成 DATABASE_PGRST202，两种都要认
+  if ((e.code ?? '').replace(/^DATABASE_/, '') === 'PGRST202') return true
+  return /could not find the function|function .* does not exist/i.test(e.message)
+}
+
 /** 把数据库抛出来的错误码翻成界面认得的 HTTP 语义 */
 function httpOfPg(code: string | undefined): number {
   const c = (code ?? '').replace(/^DATABASE_/, '')

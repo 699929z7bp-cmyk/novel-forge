@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import { readFileSync } from 'node:fs'
 import { redeemLicense, fetchLicenseStatus } from '../src/lib/licenseCloud'
+import { CloudError, isMissingFunction } from '../src/lib/cloud'
 
 // 测试打包后跑在临时目录，按 cwd 找项目根（同 settingsRegistry.test.ts）
 const root = process.cwd()
@@ -34,4 +35,32 @@ test('授权码：页面不再调用本地 verifyKey，改走服务端 RPC', () 
   const rpc = read('server/src/rpc.ts')
   assert.ok(rpc.includes('nf_license_redeem:'), 'redeem 要在白名单')
   assert.ok(rpc.includes('nf_license_status:'), 'status 要在白名单')
+})
+
+test('云端没部署授权函数：说清「还没开通」，不误报成码无效或断网', async () => {
+  localStorage.setItem('nf:sync-token', 'tok-missing-fn')
+  const saved = globalThis.fetch
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify({
+      code: 'PGRST202',
+      message: 'Could not find the function public.nf_license_status',
+    }), { status: 404, headers: { 'content-type': 'application/json' } })) as typeof fetch
+  try {
+    const status = await fetchLicenseStatus()
+    assert.equal(status.valid, false)
+    assert.equal(status.reason, 'unavailable')
+
+    const r = await redeemLicense('MOGAO-ABCD-EFGH-JKLM')
+    assert.equal(r.ok, false)
+    assert.match(r.message ?? '', /云端还没开通授权校验/)
+    assert.doesNotMatch(r.message ?? '', /Could not find|PGRST202/)
+
+    assert.equal(isMissingFunction(new CloudError(404, 'x', 'PGRST202')), true)
+    // 线上网关实际回的是 DATABASE_PGRST202（2026-12-19 匿名实测），不能只认裸码
+    assert.equal(isMissingFunction(new CloudError(404, 'x', 'DATABASE_PGRST202')), true)
+    assert.equal(isMissingFunction(new CloudError(0, '连不上云端')), false)
+  } finally {
+    globalThis.fetch = saved
+    localStorage.removeItem('nf:sync-token')
+  }
 })

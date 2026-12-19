@@ -23,6 +23,22 @@ test('分享：格式不对的 token 直接报 missing，不发云端请求（�
   if (!r.ok) assert.equal(r.reason, 'missing')
 })
 
+test('分享：云端函数没部署时说 unavailable，不误报成离线或链接作废', async () => {
+  const saved = globalThis.fetch
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify({
+      code: 'PGRST202',
+      message: 'Could not find the function public.nf_share_get',
+    }), { status: 404, headers: { 'content-type': 'application/json' } })) as typeof fetch
+  try {
+    const r = await loadShare('23456789abcdefgh')
+    assert.equal(r.ok, false)
+    if (!r.ok) assert.equal(r.reason, 'unavailable')
+  } finally {
+    globalThis.fetch = saved
+  }
+})
+
 test('分享上云：服务端表 / 函数 / grant 与 RPC 白名单齐全', () => {
   const sql = read('server/sql/cloud.sql')
   assert.ok(/create table if not exists nf_shares/.test(sql), '要有分享表')
@@ -62,4 +78,5 @@ test('分享上云：前端接线——建链接上云、本机没有回退云�
   const page = read('src/pages/SharePage.tsx')
   assert.ok(!page.includes('换设备打不开'), '不能再写换设备打不开')
   assert.ok(page.includes('offline'), '断网要说 offline，不能误报成作废')
+  assert.ok(page.includes('unavailable'), '云端函数没部署要说 unavailable，不能误报成断网')
 })

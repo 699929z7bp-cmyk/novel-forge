@@ -75,7 +75,7 @@ export async function createShare(
 
 export type ShareLoad =
   | { ok: true; row: ShareRow; doc: BibleDoc; fromCloud?: boolean }
-  | { ok: false; reason: 'missing' | 'revoked' | 'bad-version' | 'broken' | 'offline' }
+  | { ok: false; reason: 'missing' | 'revoked' | 'bad-version' | 'broken' | 'offline' | 'unavailable' }
 
 /**
  * 打开一条分享：先查本机，本机没有再回退云端（编辑在别的设备打开的就是这条路径）。

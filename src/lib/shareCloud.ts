@@ -1,4 +1,4 @@
-import { rpc } from './cloud'
+import { rpc, isMissingFunction } from './cloud'
 import { readSettings } from './sync'
 
 /**
@@ -25,7 +25,7 @@ export interface CloudShareMeta {
 
 export type CloudShareLoad =
   | { ok: true; doc: BibleDoc; meta: CloudShareMeta }
-  | { ok: false; reason: 'missing' | 'revoked' | 'bad-version' | 'broken' | 'offline' }
+  | { ok: false; reason: 'missing' | 'revoked' | 'bad-version' | 'broken' | 'offline' | 'unavailable' }
 
 /** 当前登录了才上云；没登录返回 false，调用方据此提示「仅本机可见」 */
 export async function publishShare(
@@ -74,7 +74,9 @@ export async function loadShareCloud(token: string): Promise<CloudShareLoad> {
         views: Number(r.views ?? 0),
       },
     }
-  } catch {
+  } catch (e) {
+    // 网关通、函数没部署 ≠ 断网。前者说「云端还没开通」，后者才说「连不上」。
+    if (isMissingFunction(e)) return { ok: false, reason: 'unavailable' }
     return { ok: false, reason: 'offline' }
   }
 }

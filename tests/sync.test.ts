@@ -424,6 +424,48 @@ test('大书分页：1200 行一次拉完，不留半本', async () => {
   assert.equal(again.pages, 1)
 })
 
+test('超过 40 页的大书：truncated=true，界面据此提示还有书没拉完', async () => {
+  writeSettings({ baseUrl: 'http://sync.test', token: 'tok-1' })
+  const gid = '88888888-7777-6666-5555-444444444444'
+  const projectId = (await db.projects.add(makeProject({ title: '两万章的书' }))) as number
+  await db.projects.update(projectId, { gid })
+  server.projects.set(gid, '两万章的书')
+  server.rev += 1
+  server.rows.set(`projects\u0000${gid}`, {
+    tbl: 'projects',
+    gid,
+    projectGid: gid,
+    payload: { title: '两万章的书', gid, updatedAt: 1 },
+    rev: server.rev,
+    deleted_at: null,
+  })
+  // 20001 行：40 页 × 500 刚好装不下，最后一页仍报 hasMore
+  for (let i = 1; i <= 20001; i += 1) {
+    const chGid = `00000000-0000-4000-9000-${String(i).padStart(12, '0')}`
+    server.rev += 1
+    server.rows.set(`chapters\u0000${chGid}`, {
+      tbl: 'chapters',
+      gid: chGid,
+      projectGid: gid,
+      payload: { title: `第${i}章`, projectId, index: i, updatedAt: i },
+      rev: server.rev,
+      deleted_at: null,
+    })
+  }
+
+  const r = await pullProject(projectId)
+  assert.equal(r.pages, 40, '页数封顶 40，不能为了拉完无限翻页')
+  assert.equal(r.truncated, true, '还有一行没拉完就必须报 truncated，不能静默当成同步完成')
+  const local = await db.chapters.where('projectId').equals(projectId).count()
+  // 40 页里混着 1 条项目行和少量测试共用的无 projectGid 行，所以本地章数略少于 20000
+  assert.ok(local >= 19990, `已拉到本地的章不该少于约 20000，实际 ${local}`)
+  assert.ok(local < 20001, '剩下的行要留到下一轮，不该在本轮硬塞')
+
+  const again = await pullProject(projectId)
+  assert.equal(again.truncated, false, '再点一次应把剩下的拉完')
+  assert.equal(await db.chapters.where('projectId').equals(projectId).count(), 20001)
+})
+
 
 test('墓碑：云端删掉的行，拉下来本地也清掉（比墓碑新的本地行留着）', async () => {
   const projectId = (await db.projects.add(makeProject({ title: '墓碑书' }))) as number

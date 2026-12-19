@@ -114,6 +114,11 @@ export function LicensePage() {
             {status.expiresAt ? `（有效期至 ${status.expiresAt.slice(0, 10)}）` : '（长期有效）'}
           </p>
         )}
+        {status?.reason === 'unavailable' && (
+          <p className="mb-2 text-xs leading-relaxed text-ink-soft/85" role="status">
+            云端还没开通授权校验，先按本机记录的档位显示；不影响写作、导出与同步。
+          </p>
+        )}
         <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
           <Field label="授权码" hint="格式 MOGAO-XXXX-XXXX-XXXX，漏写连字符也能识别">
             <Input

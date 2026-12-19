@@ -70,10 +70,34 @@ await hamburger.click()
 await page.locator('#shell-nav-drawer').waitFor()
 ok('800：抽屉打开', await page.locator('#shell-nav-drawer').isVisible())
 ok('800：抽屉里是完整导航', await page.locator('#shell-nav-drawer').getByRole('link', { name: /伏笔簿/ }).isVisible())
+ok('800：抽屉打开时背景整体 inert', await page.evaluate(() =>
+  [...document.querySelectorAll('[data-shell-bg]')].length > 0 &&
+  [...document.querySelectorAll('[data-shell-bg]')].every((el) => el.hasAttribute('inert')),
+))
+ok('800：焦点落在抽屉第一项', await page.evaluate(() => {
+  const d = document.getElementById('shell-nav-drawer')
+  const items = [...d.querySelectorAll('a[href],button:not([disabled]),[tabindex]:not([tabindex="-1"])')]
+    .filter((el) => el.getClientRects().length > 0)
+  return document.activeElement === items[0]
+}))
+await page.keyboard.press('Shift+Tab')
+ok('800：Shift+Tab 从首项绕到末项，不跑回正文', await page.evaluate(() => {
+  const d = document.getElementById('shell-nav-drawer')
+  const items = [...d.querySelectorAll('a[href],button:not([disabled]),[tabindex]:not([tabindex="-1"])')]
+    .filter((el) => el.getClientRects().length > 0)
+  return document.activeElement === items[items.length - 1]
+}))
+for (let i = 0; i < 4; i += 1) await page.keyboard.press('Tab')
+ok('800：连续 Tab 始终留在抽屉内', await page.evaluate(() =>
+  document.getElementById('shell-nav-drawer').contains(document.activeElement),
+))
 await page.keyboard.press('Escape')
 await sleep(250)
 ok('800：Esc 关闭抽屉', (await page.locator('#shell-nav-drawer').count()) === 0)
 ok('800：焦点归还汉堡', await hamburger.evaluate((el) => document.activeElement === el))
+ok('800：关闭后背景 inert 已撤销', await page.evaluate(() =>
+  [...document.querySelectorAll('[data-shell-bg]')].every((el) => !el.hasAttribute('inert')),
+))
 
 // 3. 手机：无内联侧栏，点导航跳页且抽屉自动关闭
 await page.setViewportSize({ width: 390, height: 844 })

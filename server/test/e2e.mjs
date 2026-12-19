@@ -33,6 +33,8 @@ async function rpc(fn, params, token, extraHeaders = {}) {
 /** nf_register / nf_signin 收的是客户端自己算好的 hash（服务端只做密封+比对，不碰明文） */
 const hash = (seed) => `pbkdf2$150000$${seed}${'a'.repeat(40)}`
 const uname = `w${Date.now().toString(36)}`
+/** 每个账号走独立来源 IP：重复跑 e2e 时不会被上一轮 10/分 的限流桶挡住 */
+const authIp = () => ({ 'x-forwarded-for': `198.51.100.${Math.floor(Math.random() * 200) + 1}` })
 
 console.log('1) 健康检查')
 const h = await fetch(`${BASE}/health`)
@@ -40,18 +42,18 @@ const hb = await h.json()
 ok('GET /health 200', h.status === 200 && hb.ok === true, JSON.stringify(hb))
 
 console.log('2) 账号：用户名 + 密码哈希（nf_register / nf_signin）')
-const reg = await rpc('nf_register', { p_username: uname, p_hash: hash('u1') })
+const reg = await rpc('nf_register', { p_username: uname, p_hash: hash('u1') }, undefined, authIp())
 ok('注册成功并直接给 token', reg.status === 200 && !!reg.data?.token, reg.data?.user?.username)
 const t1 = reg.data?.token
-const dup = await rpc('nf_register', { p_username: uname.toUpperCase(), p_hash: hash('u1') })
+const dup = await rpc('nf_register', { p_username: uname.toUpperCase(), p_hash: hash('u1') }, undefined, authIp())
 ok('同名（不分大小写）被拒 409', dup.status === 409, dup.data?.message)
-const shortPw = await rpc('nf_register', { p_username: 'x', p_hash: 'short' })
+const shortPw = await rpc('nf_register', { p_username: 'x', p_hash: 'short' }, undefined, authIp())
 ok('用户名或 hash 太短被拒 400', shortPw.status === 400, shortPw.data?.message)
-const back = await rpc('nf_signin', { p_username: uname, p_hash: hash('u1') })
+const back = await rpc('nf_signin', { p_username: uname, p_hash: hash('u1') }, undefined, authIp())
 ok('用注册的账号再登一次拿到 token', back.status === 200 && !!back.data?.token)
-const wrong = await rpc('nf_signin', { p_username: uname, p_hash: hash('nope') })
+const wrong = await rpc('nf_signin', { p_username: uname, p_hash: hash('nope') }, undefined, authIp())
 ok('密码错被拒 401', wrong.status === 401, wrong.data?.message)
-const ghost = await rpc('nf_signin', { p_username: 'no-such-user', p_hash: hash('u1') })
+const ghost = await rpc('nf_signin', { p_username: 'no-such-user', p_hash: hash('u1') }, undefined, authIp())
 ok('账号不存在与密码错同一句话（不泄露）', ghost.status === 401 && ghost.data?.message === wrong.data?.message)
 const noAuth = await rpc('nf_projects')
 ok('无 token 401', noAuth.status === 401)
@@ -102,7 +104,7 @@ console.log('7) 成员：邀请 reader → 能拉不能写（nf_invite / nf_join
 const inv = await rpc('nf_invite', { p_gid: gid, p_role: 'reader' }, t1)
 ok('生成邀请码', inv.status === 200 && inv.data?.code?.length === 16, inv.data?.code)
 const uname2 = uname + 'b'
-const v2 = await rpc('nf_register', { p_username: uname2, p_hash: hash('u2') })
+const v2 = await rpc('nf_register', { p_username: uname2, p_hash: hash('u2') }, undefined, authIp())
 const t2 = v2.data?.token
 const join = await rpc('nf_join', { p_code: inv.data.code }, t2)
 ok('用码加入项目', join.status === 200 && join.data?.role === 'reader')
@@ -156,12 +158,14 @@ const aud = await rpc('nf_audit_list', { p_gid: gid }, t1)
 ok('审计里有 push 记录', aud.status === 200 && (aud.data?.entries || []).some((e) => e.action === 'push'), `entries=${(aud.data?.entries || []).length}`)
 const audJson = JSON.stringify(aud.data?.entries || [])
 ok('审计只记条数，不记正文', !audJson.includes('正文') && !audJson.includes('content'), '不含正文关键字')
-const outReg = await rpc('nf_register', { p_username: 'out' + Date.now().toString(36), p_hash: hash('out') })
+const outReg = await rpc('nf_register', { p_username: 'out' + Date.now().toString(36), p_hash: hash('out') }, undefined, authIp())
 const audOut = await rpc('nf_audit_list', { p_gid: gid }, outReg.data?.token)
 ok('不相干的人查审计被拒', audOut.status === 403 || audOut.status === 404, `status=${audOut.status}`)
 
 console.log('12) 只读分享上云：匿名可读、登录才能写 / 作废、token 即能力凭证（阶段 D 23）')
-const shareToken = '23456789' + 'abcdefgh' // 16 位，全在合法字符表内
+// 每次跑换一个 token：PGlite 数据会留在本机，写死 token 第二次跑就撞 23505。
+// UUID 去掉横杠后只有 0-9a-f，把 0/1 换成 a 就落在合法字符表内。
+const shareToken = crypto.randomUUID().replace(/-/g, '').slice(0, 16).replace(/[01]/g, 'a')
 const shareDoc = { project: '青蚨记', meta: [], counts: [], sections: [{ id: 'terms', title: '名词', blocks: [] }], generatedAt: Date.now() }
 /* 没登录不能写 */
 const putAnon = await rpc('nf_share_put', { p_token: shareToken, p_project_title: '青蚨记', p_by: '作者', p_doc: shareDoc, p_doc_version: 1 })
@@ -177,7 +181,7 @@ ok('读回的是冻结快照', getAnon.data?.doc?.sections?.length === 1)
 const view = await rpc('nf_share_view', { p_token: shareToken })
 ok('浏览计数成功', view.status === 200 && view.data?.ok === true)
 /* 非本人不能作废 */
-const out2 = await rpc('nf_register', { p_username: 'rv' + Date.now().toString(36), p_hash: hash('rv') })
+const out2 = await rpc('nf_register', { p_username: 'rv' + Date.now().toString(36), p_hash: hash('rv') }, undefined, authIp())
 const rvOther = await rpc('nf_share_revoke', { p_token: shareToken }, out2.data?.token)
 ok('别人作废被拒', rvOther.status === 403, `status=${rvOther.status}`)
 /* 本人作废后匿名读不到 */

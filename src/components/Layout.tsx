@@ -509,18 +509,41 @@ export function Layout() {
   }, [location.pathname])
   useEffect(() => {
     if (!drawerOpen) return
+    const drawer = document.getElementById('shell-nav-drawer')
+    const background = () => Array.from(document.querySelectorAll<HTMLElement>('[data-shell-bg]'))
+    // 背景整块 inert：Tab、鼠标、读屏都进不去；关掉时统一还回来，别把正文永久锁死
+    background().forEach((el) => el.setAttribute('inert', ''))
+    const focusables = () =>
+      Array.from(
+        drawer?.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),[tabindex]:not([tabindex="-1"])') ?? [],
+      ).filter((el) => el.getClientRects().length > 0)
     // 焦点进抽屉的第一个可聚焦项，Tab 就不会先跑回正文
-    requestAnimationFrame(() => {
-      document.getElementById('shell-nav-drawer')?.querySelector<HTMLElement>('a,button')?.focus()
-    })
+    requestAnimationFrame(() => focusables()[0]?.focus())
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
         closeDrawer()
+        return
+      }
+      if (e.key !== 'Tab') return
+      const items = focusables()
+      if (!items.length) return
+      const first = items[0]
+      const last = items[items.length - 1]
+      const active = document.activeElement
+      if (e.shiftKey && (active === first || !drawer?.contains(active))) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && (active === last || !drawer?.contains(active))) {
+        e.preventDefault()
+        first.focus()
       }
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      background().forEach((el) => el.removeAttribute('inert'))
+    }
   }, [drawerOpen])
 
   /* 面板关掉后把光标还给打开它的人：从正文 Ctrl+K 查完，Esc 回到正文接着写 */
@@ -912,11 +935,12 @@ export function Layout() {
       {/* 键盘第一个 Tab 落在这里：一次跳过 15 项侧栏 + 9 项顶栏，直达正文 */}
       <a
         href="#main"
+        data-shell-bg
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:border focus:border-line focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-ink focus:shadow-[var(--elev-3)] focus:outline-2 focus:outline-offset-2 focus:outline-brand/60"
       >
         跳到主要内容
       </a>
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div data-shell-bg className="flex min-w-0 flex-1 flex-col">
         <header className="hdr-paper sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 px-3 print:hidden sm:px-7">
           <div className="flex min-w-0 items-center gap-2">
             <button
@@ -1077,6 +1101,7 @@ export function Layout() {
 
       {shellMode !== 'mobile' && (
         <aside
+          data-shell-bg
           className={`tex-panel order-first ${shellMode === 'compact' || collapsed ? 'w-[52px]' : 'w-[228px]'} shrink-0 flex-col bg-paper-deep print:hidden`}
         >
           <SidebarContent
