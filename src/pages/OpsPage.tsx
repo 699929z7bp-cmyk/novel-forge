@@ -782,7 +782,7 @@ function OpsInner() {
                             ? 'bg-line'
                             : d.words >= proj.dailyWords
                               ? 'bg-brand/70'
-                              : 'bg-warn-bg0/60'
+                              : 'bg-warn-bg/60'
                         }`}
                         style={{ height: `${Math.max(2, (d.words / barMax) * 64)}px` }}
                       />
