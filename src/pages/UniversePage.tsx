@@ -63,7 +63,7 @@ function UniverseCard({
       }
       desc={universeHint(books, note)}
       actions={
-        <Link to="/projects" className="text-xs text-brand hover:underline">
+        <Link to="/projects" className="text-small text-brand hover:underline">
           项目管理
         </Link>
       }
@@ -112,15 +112,15 @@ function UniverseCard({
           <div key={project.id} className="flex items-center justify-between gap-2 rounded-lg border border-line/70 bg-paper/50 px-2.5 py-1.5">
             <div className="flex min-w-0 items-center gap-2">
               <Badge tone={project.id === currentId ? 'brand' : 'muted'}>{project.channel || '未设频道'}</Badge>
-              <Link to="/setup" className="truncate text-xs text-ink hover:text-brand">
+              <Link to="/setup" className="truncate text-small text-ink hover:text-brand">
                 {project.title || '未命名作品'}
               </Link>
-              <span className="shrink-0 text-xs text-ink-soft/85">{words ? `${(words / 10000).toFixed(1)} 万字` : '还没写'}</span>
+              <span className="shrink-0 text-small text-ink-soft/85">{words ? `${(words / 10000).toFixed(1)} 万字` : '还没写'}</span>
             </div>
             <button
               type="button"
               onClick={() => void detach(project.id!)}
-              className="inline-flex h-7 shrink-0 items-center rounded-md px-1.5 text-xs text-ink-soft/85 hover:bg-danger-bg hover:text-danger-ink"
+              className="inline-flex h-7 shrink-0 items-center rounded-md px-1.5 text-small text-ink-soft/85 hover:bg-danger-bg hover:text-danger-ink"
             >
               移出
             </button>
@@ -135,7 +135,7 @@ function UniverseCard({
           await db.projects.where('universeId').equals(row.id!).modify({ universeId: null })
           await db.universes.delete(row.id!)
         }}
-        className="mt-3 text-xs text-ink-soft/85 hover:text-danger-ink"
+        className="mt-3 text-small text-ink-soft/85 hover:text-danger-ink"
       >
         删除这个宇宙
       </button>

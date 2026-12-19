@@ -52,10 +52,10 @@ export function AccountMenu() {
           aria-haspopup="menu"
           aria-expanded={open}
           title={signed ? `账号：${display}` : '未登录，当前只在本机'}
-          className="tap inline-flex h-7 items-center gap-1.5 rounded-md px-1 text-xs leading-none text-ink-soft transition-colors hover:text-ink hover-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
+          className="tap inline-flex h-7 items-center gap-1.5 rounded-md px-1 text-small leading-none text-ink-soft transition-colors hover:text-ink hover-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
         >
           <span
-            className={`grid h-5 w-5 place-items-center rounded-full text-xs font-semibold ${
+            className={`grid h-5 w-5 place-items-center rounded-full text-small font-semibold ${
               signed ? 'bg-brand text-surface' : 'bg-line text-ink-soft/85'
             }`}
             aria-hidden
@@ -69,7 +69,7 @@ export function AccountMenu() {
       {(close) => (
         <>
           <div className="px-2 pb-1 pt-1.5">
-            <div className="text-xs tracking-[0.12em] text-ink-soft/85">{signed ? '已登录' : '未登录'}</div>
+            <div className="text-small tracking-[0.12em] text-ink-soft/85">{signed ? '已登录' : '未登录'}</div>
             <div className="mt-0.5 truncate text-body font-medium">
               {signed ? display : '改动只保存在这台设备'}
             </div>
@@ -92,7 +92,7 @@ export function AccountMenu() {
               <div className={group}>
                 <Link to="/settings" onClick={close} role="menuitem" className={item}>
                   <span>偏好设置</span>
-                  <span className="flex items-center gap-0.5 text-xs text-ink-soft/80">
+                  <span className="flex items-center gap-0.5 text-small text-ink-soft/80">
                     <Kbd>Ctrl</Kbd>
                     <Kbd>,</Kbd>
                   </span>
@@ -146,7 +146,7 @@ export function AccountMenu() {
               </Link>
               <Link to="/settings" onClick={close} role="menuitem" className={item}>
                 <span>偏好设置</span>
-                <span className="flex items-center gap-0.5 text-xs text-ink-soft/80">
+                <span className="flex items-center gap-0.5 text-small text-ink-soft/80">
                   <Kbd>Ctrl</Kbd>
                   <Kbd>,</Kbd>
                 </span>

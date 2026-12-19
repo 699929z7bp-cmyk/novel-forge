@@ -167,7 +167,7 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
         }
       >
         {tiers.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-line px-4 py-6 text-center text-xs text-ink-soft">
+          <div className="rounded-lg border border-dashed border-line px-4 py-6 text-center text-small text-ink-soft">
             还没有等级。从最低一级开始加。
           </div>
         ) : (
@@ -183,7 +183,7 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
             </div>
             {tiers.map((t, i) => (
               <div key={i} className="grid items-center gap-2 rounded-lg border border-line p-2 sm:grid-cols-[28px_1fr_1.2fr_1.2fr_64px_auto]">
-                <div className="text-center text-xs text-ink-soft/85">{i + 1}</div>
+                <div className="text-center text-small text-ink-soft/85">{i + 1}</div>
                 <Input
                   placeholder="等级名，如：值守人"
                   value={t.name}
@@ -233,8 +233,8 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
                     onConfirm={() => patch({ tiers: tiers.filter((_, j) => j !== i) })}
                     title={`删除第 ${i + 1} 级${volCount ? `；计划 ${volCount} 卷，删等级会让后段没有级差` : ''}`}
                     confirmText="确认删"
-                    className="inline-flex h-8 min-h-11 items-center rounded-md px-2 text-xs text-ink-soft/85 hover:bg-danger-bg hover:text-danger-ink sm:min-h-0"
-                    confirmClassName="inline-flex h-8 min-h-11 items-center rounded-md bg-danger-bg px-2 text-xs font-medium text-danger-ink hover:bg-danger-bg-strong sm:min-h-0"
+                    className="inline-flex h-8 min-h-11 items-center rounded-md px-2 text-small text-ink-soft/85 hover:bg-danger-bg hover:text-danger-ink sm:min-h-0"
+                    confirmClassName="inline-flex h-8 min-h-11 items-center rounded-md bg-danger-bg px-2 text-small font-medium text-danger-ink hover:bg-danger-bg-strong sm:min-h-0"
                   >
                     删
                   </ConfirmButton>
@@ -246,7 +246,7 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
       </Section>
 
       {tiers.length > 0 && volCount != null && volCount > 0 && tiers.length < volCount && (
-        <p className="rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-xs leading-relaxed text-warn-ink">
+        <p className="rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-small leading-relaxed text-warn-ink">
           计划 {volCount} 卷，等级表只有 {tiers.length} 级 —— 每卷至少要有一次看得见的级差，否则升级感会在中段消失。补到 {volCount} 级以上，或者减一卷。
         </p>
       )}
@@ -419,14 +419,14 @@ function HealthTile({
       }`}
     >
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-xs text-ink-soft">{label}</span>
+        <span className="text-small text-ink-soft">{label}</span>
         <span className={`font-serif text-stat leading-none ${ok ? 'text-brand' : 'text-ink'}`}>
           {value}
-          <span className="text-xs text-ink-soft">/{total}</span>
+          <span className="text-small text-ink-soft">/{total}</span>
         </span>
       </div>
       <ProgressBar value={value} max={total} tone={ok ? 'brand' : 'warn'} className="mt-1.5" />
-      <div className="mt-1.5 text-xs leading-relaxed text-ink-soft">{note}</div>
+      <div className="mt-1.5 text-small leading-relaxed text-ink-soft">{note}</div>
     </button>
   )
 }
@@ -847,7 +847,7 @@ function SettingInner() {
             if (!name) return null
             const members = lists.chars.filter((c) => (c.faction ?? '').trim() === name)
             return (
-              <div className="rounded-lg border border-line/70 bg-paper/40 px-2.5 py-2 text-xs leading-relaxed">
+              <div className="rounded-lg border border-line/70 bg-paper/40 px-2.5 py-2 text-small leading-relaxed">
                 <div className="mb-1 font-medium text-ink-soft">成员（从人物档案反查）</div>
                 {members.length ? (
                   <div className="flex flex-wrap gap-1">
@@ -907,13 +907,13 @@ function SettingInner() {
             const tiers = lists.tiers
             if (!tiers.length) {
               return (
-                <p className="rounded-lg border border-dashed border-line px-2.5 py-2 text-xs leading-relaxed text-ink-soft">
+                <p className="rounded-lg border border-dashed border-line px-2.5 py-2 text-small leading-relaxed text-ink-soft">
                   力量体系还没有等级表 —— 成长路径写了几个阶段，那边就得有几级。
                 </p>
               )
             }
             return (
-              <div className="rounded-lg border border-line/70 bg-paper/40 px-2.5 py-2 text-xs leading-relaxed">
+              <div className="rounded-lg border border-line/70 bg-paper/40 px-2.5 py-2 text-small leading-relaxed">
                 <div className="mb-1 font-medium text-ink-soft">成长路径要对上的等级（力量体系）</div>
                 <div className="flex flex-wrap gap-1">
                   {tiers.map((x, i) => (
@@ -966,7 +966,7 @@ function SettingInner() {
             const sum = id != null ? refMaps.get('terms')?.get(id) : undefined
             if (!refsReady || !sum) {
               return (
-                <p className="rounded-lg border border-line/60 bg-paper/40 px-2.5 py-2 text-xs leading-relaxed text-ink-soft">
+                <p className="rounded-lg border border-line/60 bg-paper/40 px-2.5 py-2 text-small leading-relaxed text-ink-soft">
                   {refsReady
                     ? '状态：未登场 · 正文里还没出现过这个名字（或它的别名）'
                     : '正在扫正文，状态与首现章稍后给出…'}
@@ -974,7 +974,7 @@ function SettingInner() {
               )
             }
             return (
-              <p className="rounded-lg border border-line/60 bg-paper/40 px-2.5 py-2 text-xs leading-relaxed text-ink-soft">
+              <p className="rounded-lg border border-line/60 bg-paper/40 px-2.5 py-2 text-small leading-relaxed text-ink-soft">
                 状态：已登场 · 首现第 <span className="tabular-nums text-ink">{sum.firstIndex ?? '—'}</span> 章 · 共{' '}
                 <span className="tabular-nums text-ink">{sum.total}</span> 次（由正文索引算，不用手填）
               </p>
@@ -997,7 +997,7 @@ function SettingInner() {
           detailNote: (r: Record<string, unknown>) => {
             const hint = legacyTermHint(String(r.type ?? ''))
             return hint ? (
-              <p className="rounded-lg border border-warn-line bg-warn-bg px-2.5 py-2 text-xs leading-relaxed text-warn-ink">
+              <p className="rounded-lg border border-warn-line bg-warn-bg px-2.5 py-2 text-small leading-relaxed text-warn-ink">
                 {hint}
               </p>
             ) : null
@@ -1037,7 +1037,7 @@ function SettingInner() {
           hint: '只有两条都填了才会参与校验；判定结果一律是「候选」，最终由你确认。',
           detailTop: !readOnly ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3 py-2">
-              <p className="text-xs leading-relaxed text-ink-soft">一条 = 能力词 + 禁区词，词之间用 | 分隔可写多个。</p>
+              <p className="text-small leading-relaxed text-ink-soft">一条 = 能力词 + 禁区词，词之间用 | 分隔可写多个。</p>
               <Btn size="sm" onClick={() => void extractConstraints()}>
                 从金手指六问提取候选
               </Btn>
@@ -1095,7 +1095,7 @@ function SettingInner() {
             {save.text && (
               <span
                 aria-live="polite"
-                className={`text-xs tabular-nums ${
+                className={`text-small tabular-nums ${
                   save.tone === 'warn' ? 'text-danger-ink' : save.tone === 'ok' ? 'text-brand' : 'text-ink-soft'
                 }`}
               >
@@ -1109,7 +1109,7 @@ function SettingInner() {
       {readOnly && (
         <div
           role="status"
-          className="rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs leading-relaxed text-ink-soft"
+          className="rounded-xl border border-line bg-surface px-3.5 py-2.5 text-small leading-relaxed text-ink-soft"
         >
           当前身份「{role}」只能查看：能看、能导出，不能改。输入框已锁定，新增 / 删除 / 保存都在写库前再拦一次。
           {ROLE_HINT[role]} 要改内容，去设置里把本机身份切回「作者」。
@@ -1122,7 +1122,7 @@ function SettingInner() {
         title="地基体检"
         desc="只回答「有没有、够不够」，不评价好坏。点一格直接跳过去。"
         actions={
-          <div className="flex flex-wrap items-center gap-2 text-xs text-ink-soft">
+          <div className="flex flex-wrap items-center gap-2 text-small text-ink-soft">
             <span className="tabular-nums">
               设定 {status.score}/{status.total}
               {status.gaps > 0 ? ` · ${status.gaps} 处缺口` : ' · 全填了'}
@@ -1130,7 +1130,7 @@ function SettingInner() {
             <button
               type="button"
               onClick={() => pick('世界观', 'no-volume')}
-              className="inline-flex min-h-11 items-center rounded-md border border-line px-2 text-xs text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/35 hover:text-ink sm:min-h-0"
+              className="inline-flex min-h-11 items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/35 hover:text-ink sm:min-h-0"
               title="只看还没标释放卷的条目（不影响写作）"
             >
               未标释放卷 {status.unmarked} 条 →
@@ -1139,7 +1139,7 @@ function SettingInner() {
               <button
                 type="button"
                 onClick={() => pick('名词表', 'unused')}
-                className="inline-flex min-h-11 items-center rounded-md border border-line px-2 text-xs text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/35 hover:text-ink sm:min-h-0"
+                className="inline-flex min-h-11 items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/35 hover:text-ink sm:min-h-0"
                 title="正文里一次都没出现过的设定"
               >
                 从未引用 {auditN.unused} 条 →
@@ -1149,7 +1149,7 @@ function SettingInner() {
               type="button"
               onClick={toggleHealth}
               aria-expanded={healthOpen}
-              className="inline-flex min-h-11 items-center rounded-md border border-line px-2 text-xs text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/35 hover:text-ink sm:min-h-0"
+              className="inline-flex min-h-11 items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/35 hover:text-ink sm:min-h-0"
             >
               {healthOpen ? '收起' : '展开'}
             </button>
@@ -1195,7 +1195,7 @@ function SettingInner() {
                   key={g.key}
                   type="button"
                   onClick={() => pick(g.label as Tab)}
-                  className={`inline-flex min-h-11 items-center gap-1 rounded-md border px-2 text-xs transition-[color,border-color,background-color] sm:min-h-0 ${
+                  className={`inline-flex min-h-11 items-center gap-1 rounded-md border px-2 text-small transition-[color,border-color,background-color] sm:min-h-0 ${
                     g.filled
                       ? 'border-brand/30 bg-brand/[0.04] text-brand'
                       : 'border-line text-ink-soft hover:border-ink-soft/35 hover:text-ink'
@@ -1210,10 +1210,10 @@ function SettingInner() {
             </div>
 
             <details className="mt-2 rounded-lg border border-line bg-paper/50 px-3 py-2">
-              <summary className="cursor-pointer select-none text-xs text-ink-soft">
+              <summary className="cursor-pointer select-none text-small text-ink-soft">
                 卷一释放清单与分卷分布（{volKeys.length ? `${volKeys.length} 个卷次已标` : '还没标'}）
               </summary>
-              <div className="mt-2 space-y-1 text-xs leading-relaxed">
+              <div className="mt-2 space-y-1 text-small leading-relaxed">
                 {volKeys.length === 0 && (
                   <div className="text-ink-soft">还没有条目标了释放卷 —— 标了才知道卷一卷二各放什么，这一栏才叫「释放量」。</div>
                 )}
@@ -1239,7 +1239,7 @@ function SettingInner() {
             </details>
           </>
         ) : (
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-soft">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-small text-ink-soft">
             {status.groups.map((g) => (
               <span key={g.key} className={g.filled ? 'text-brand' : undefined}>
                 {g.label} {g.total > 1 ? `${g.done}/${g.total}` : g.filled ? '✓' : '—'}
@@ -1253,7 +1253,7 @@ function SettingInner() {
         title="设定自检"
         desc="只说对不上的地方，不评价写得好不好。每一条都能点回具体设定去改。"
         actions={
-          <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-soft">
+          <div className="flex flex-wrap items-center gap-1.5 text-small text-ink-soft">
             <span className="tabular-nums">
               {audit.length === 0 ? '没有发现对不上的地方' : `${audit.length} 处待确认`}
             </span>
@@ -1264,7 +1264,7 @@ function SettingInner() {
                 setAuditKind('all')
                 setParams(tab === '世界观' ? {} : { tab }, { replace: true })
               }}
-              className="inline-flex min-h-11 items-center rounded-md border border-line px-2 text-xs text-ink-soft transition-[color,border-color] hover:border-ink-soft/35 hover:text-ink sm:min-h-0"
+              className="inline-flex min-h-11 items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color] hover:border-ink-soft/35 hover:text-ink sm:min-h-0"
               title="清掉筛选，回到全部条目"
             >
               清空筛选
@@ -1277,7 +1277,7 @@ function SettingInner() {
             type="button"
             aria-pressed={auditKind === 'all'}
             onClick={() => setAuditKind('all')}
-            className={`inline-flex min-h-11 items-center gap-1 rounded-md border px-2 text-xs transition-[color,border-color,background-color] sm:min-h-0 ${
+            className={`inline-flex min-h-11 items-center gap-1 rounded-md border px-2 text-small transition-[color,border-color,background-color] sm:min-h-0 ${
               auditKind === 'all' ? 'border-brand/40 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
             }`}
           >
@@ -1293,7 +1293,7 @@ function SettingInner() {
                 aria-pressed={on}
                 onClick={() => setAuditKind(on ? 'all' : k)}
                 disabled={n === 0}
-                className={`inline-flex min-h-11 items-center gap-1 rounded-md border px-2 text-xs transition-[color,border-color,background-color] sm:min-h-0 ${
+                className={`inline-flex min-h-11 items-center gap-1 rounded-md border px-2 text-small transition-[color,border-color,background-color] sm:min-h-0 ${
                   n === 0
                     ? 'border-line/60 text-ink-soft/40'
                     : on
@@ -1316,7 +1316,7 @@ function SettingInner() {
                 <button
                   type="button"
                   onClick={() => jumpToAudit(it)}
-                  className="flex w-full items-start gap-2 px-0.5 py-1.5 text-left text-xs leading-relaxed hover:text-ink"
+                  className="flex w-full items-start gap-2 px-0.5 py-1.5 text-left text-small leading-relaxed hover:text-ink"
                 >
                   <span
                     className={`mt-0.5 shrink-0 rounded px-1 text-micro ${
@@ -1336,7 +1336,7 @@ function SettingInner() {
           </ul>
         )}
         {audit.length > 20 && (
-          <p className="mt-1.5 text-xs text-ink-soft/85">
+          <p className="mt-1.5 text-small text-ink-soft/85">
             只列前 20 条（按严重度与栏位排）。点上面的类型可以只看一类，或按类型逐栏清。
           </p>
         )}
@@ -1377,7 +1377,7 @@ function SettingInner() {
                 <span className="truncate">{x}</span>
                 {/* 光秃秃一个数会被读成「完成度」；带量词才知道是「这一栏有几条」。
                     力量体系数的是等级，不是条目，必须写「级」。 */}
-                <span className={`ml-auto shrink-0 text-xs tabular-nums ${on ? 'text-brand/70' : 'text-ink-soft/85'}`}>
+                <span className={`ml-auto shrink-0 text-small tabular-nums ${on ? 'text-brand/70' : 'text-ink-soft/85'}`}>
                   {n}
                   {x === '力量体系' ? ' 级' : ' 条'}
                 </span>
@@ -1395,11 +1395,11 @@ function SettingInner() {
             >
               <span className="min-w-0">
                 <span className="block text-h3 font-semibold text-ink">按五个维度一次建好</span>
-                <span className="mt-0.5 block text-xs text-ink-soft">
+                <span className="mt-0.5 block text-small text-ink-soft">
                   地理 / 历史 / 规则 / 经济 / 日常质感，内容空着，挑要写的填
                 </span>
               </span>
-              <span className="shrink-0 text-xs text-brand">建五条 →</span>
+              <span className="shrink-0 text-small text-brand">建五条 →</span>
             </button>
           )}
 
@@ -1442,7 +1442,7 @@ function SettingInner() {
       </div>
 
       {/* 「下一步」不在这页再喊一遍：体检总分里已经写了缺什么，这里只留出口 */}
-      <div className="rounded-xl border border-line bg-surface px-4 py-3 text-xs text-ink-soft">
+      <div className="rounded-xl border border-line bg-surface px-4 py-3 text-small text-ink-soft">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <span>
             设定 {status.score}/{status.total}
@@ -1459,7 +1459,7 @@ function SettingInner() {
               type="button"
               onClick={() => setTrashOpen((v) => !v)}
               aria-expanded={trashOpen}
-              className="inline-flex min-h-11 items-center rounded-md border border-line px-2 text-xs transition-[color,border-color] hover:border-ink-soft/35 hover:text-ink sm:min-h-0"
+              className="inline-flex min-h-11 items-center rounded-md border border-line px-2 text-small transition-[color,border-color] hover:border-ink-soft/35 hover:text-ink sm:min-h-0"
             >
               回收站{trashRows?.length ? `（${trashRows.length}）` : ''}
             </button>
@@ -1467,7 +1467,7 @@ function SettingInner() {
               type="button"
               onClick={() => setErrOpen((v) => !v)}
               aria-expanded={errOpen}
-              className="inline-flex min-h-11 items-center rounded-md border border-line px-2 text-xs transition-[color,border-color] hover:border-ink-soft/35 hover:text-ink sm:min-h-0"
+              className="inline-flex min-h-11 items-center rounded-md border border-line px-2 text-small transition-[color,border-color] hover:border-ink-soft/35 hover:text-ink sm:min-h-0"
             >
               本页错误{recentErrors().length ? `（${recentErrors().length}）` : ''}
             </button>
@@ -1476,15 +1476,15 @@ function SettingInner() {
 
         {trashOpen && (
           <div className="mt-3 space-y-2 border-t border-line pt-3">
-            <p className="text-xs text-ink-soft">删掉的设定在这里留 7 天。恢复时优先沿用原来的行，引用和关系不会断。</p>
+            <p className="text-small text-ink-soft">删掉的设定在这里留 7 天。恢复时优先沿用原来的行，引用和关系不会断。</p>
             {(trashRows?.length ?? 0) === 0 ? (
-              <p className="text-xs text-ink-soft/85">回收站是空的。</p>
+              <p className="text-small text-ink-soft/85">回收站是空的。</p>
             ) : (
               <div className="space-y-1.5">
                 {trashRows!.map((r) => (
                   <div key={r.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line px-2.5 py-1.5">
-                    <span className="min-w-0 flex-1 truncate text-xs text-ink">{r.label}</span>
-                    <span className="text-xs text-ink-soft">
+                    <span className="min-w-0 flex-1 truncate text-small text-ink">{r.label}</span>
+                    <span className="text-small text-ink-soft">
                       {settingTableLabel(r.table)} · 剩 {daysLeftAt(r.deletedAt)} 天
                     </span>
                     {!readOnly && (
@@ -1503,8 +1503,8 @@ function SettingInner() {
                           onConfirm={() => void removedTrash(r.id!)}
                           confirmText="彻底删除"
                           title="彻底删除后不能恢复"
-                          className="inline-flex h-8 min-h-11 items-center rounded-md px-2 text-xs text-ink-soft/85 hover:bg-danger-bg hover:text-danger-ink sm:min-h-0"
-                          confirmClassName="inline-flex h-8 min-h-11 items-center rounded-md bg-danger-bg px-2 text-xs font-medium text-danger-ink hover:bg-danger-bg-strong sm:min-h-0"
+                          className="inline-flex h-8 min-h-11 items-center rounded-md px-2 text-small text-ink-soft/85 hover:bg-danger-bg hover:text-danger-ink sm:min-h-0"
+                          confirmClassName="inline-flex h-8 min-h-11 items-center rounded-md bg-danger-bg px-2 text-small font-medium text-danger-ink hover:bg-danger-bg-strong sm:min-h-0"
                         >
                           彻底删除
                         </ConfirmButton>
@@ -1520,24 +1520,24 @@ function SettingInner() {
         {errOpen && (
           <div className="mt-3 space-y-2 border-t border-line pt-3">
             <div className="flex items-center justify-between">
-              <p className="text-xs text-ink-soft">最近 5 条本机错误，只在本机，不上报。</p>
+              <p className="text-small text-ink-soft">最近 5 条本机错误，只在本机，不上报。</p>
               <button
                 type="button"
                 onClick={() => {
                   clearErrors()
                   setErrOpen(false)
                 }}
-                className="text-xs text-ink-soft underline decoration-line underline-offset-2 hover:text-ink"
+                className="text-small text-ink-soft underline decoration-line underline-offset-2 hover:text-ink"
               >
                 清空
               </button>
             </div>
             {recentErrors().length === 0 ? (
-              <p className="text-xs text-ink-soft/85">没有记录。</p>
+              <p className="text-small text-ink-soft/85">没有记录。</p>
             ) : (
               <ul className="space-y-1">
                 {recentErrors().map((e, i) => (
-                  <li key={`${e.at}-${i}`} className="rounded-md bg-paper-deep/60 px-2 py-1 text-xs text-ink">
+                  <li key={`${e.at}-${i}`} className="rounded-md bg-paper-deep/60 px-2 py-1 text-small text-ink">
                     <span className="text-ink-soft">
                       {new Date(e.at).toLocaleTimeString()} · {e.where}
                     </span>{' '}

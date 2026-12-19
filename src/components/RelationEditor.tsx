@@ -174,11 +174,11 @@ function Row({
       </div>
       <div className="sm:col-span-2 sm:justify-self-end">
         {readOnly ? (
-          <span className="text-xs text-ink-soft/85">{label.text}</span>
+          <span className="text-small text-ink-soft/85">{label.text}</span>
         ) : (
           <ConfirmButton
             onConfirm={del}
-            className="text-xs text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:text-danger-ink"
+            className="text-small text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:text-danger-ink"
           >
             删除
           </ConfirmButton>
@@ -281,16 +281,16 @@ export function RelationEditor({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-2xl text-xs leading-relaxed text-ink-soft">
+        <p className="max-w-2xl text-small leading-relaxed text-ink-soft">
           关系是无向的，存一次就行；「第几章」记这条关系在哪一章建立或揭开，画图时会标在连线上。
         </p>
-        <Btn onClick={add} disabled={readOnly || characters.length < 2} className="px-2.5 py-1 text-xs">
+        <Btn onClick={add} disabled={readOnly || characters.length < 2} className="px-2.5 py-1 text-small">
           + 连一条关系
         </Btn>
       </div>
 
       {issues.length > 0 && (
-        <div className="space-y-1.5 rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-xs text-warn-ink-soft">
+        <div className="space-y-1.5 rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-small text-warn-ink-soft">
           <span className="font-medium">关系里有 {issues.length} 处硬伤，点一条删一条：</span>
           {issues.slice(0, 6).map((issue, i) => (
             <div key={`${issue.id}-${i}`} className="flex flex-wrap items-center gap-2">
@@ -323,13 +323,13 @@ export function RelationEditor({
       )}
 
       {broken.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-xs text-warn-ink-soft">
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-small text-warn-ink-soft">
           <span>有 {broken.length} 条关系指向已删除的人物，画图时会自动跳过；人物从回收站恢复后这些边会自己回来。</span>
           {!readOnly && (
             <ConfirmButton
               title="清理失效关系"
               onConfirm={() => void purgeBroken()}
-              className="ml-auto rounded-md border border-warn-line-strong bg-surface px-2 py-0.5 text-xs text-warn-ink-soft hover:bg-warn-bg-strong"
+              className="ml-auto rounded-md border border-warn-line-strong bg-surface px-2 py-0.5 text-small text-warn-ink-soft hover:bg-warn-bg-strong"
             >
               清理失效关系
             </ConfirmButton>

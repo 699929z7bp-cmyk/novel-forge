@@ -59,7 +59,7 @@ export function BodyImportDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog label="导入正文" onClose={onClose} panelClassName="w-full max-w-lg rounded-2xl border border-line bg-surface p-4">
       <h2 className="text-sm font-semibold text-ink">把 Word / EPUB / TXT 导成章节</h2>
-      <p className="mt-1.5 text-xs leading-relaxed text-ink-soft">
+      <p className="mt-1.5 text-small leading-relaxed text-ink-soft">
         按标题层级切章、按段落留空行；粗体斜体这类排版不保留（正文是纯文本）。只追加到选中的书，不动已有章节。
       </p>
       <div className="mt-3 space-y-2">
@@ -76,7 +76,7 @@ export function BodyImportDialog({ onClose }: { onClose: () => void }) {
             ))}
           </select>
         </Field>
-        <label className="block cursor-pointer rounded-lg border border-dashed border-line bg-paper/50 px-3 py-4 text-center text-xs text-ink-soft hover:border-brand/50">
+        <label className="block cursor-pointer rounded-lg border border-dashed border-line bg-paper/50 px-3 py-4 text-center text-small text-ink-soft hover:border-brand/50">
           {busy ? '正在解析…' : fileName ? `已选：${fileName}（点这里换一个）` : '点这里选 .docx / .epub / .txt 文件'}
           <input
             type="file"
@@ -92,7 +92,7 @@ export function BodyImportDialog({ onClose }: { onClose: () => void }) {
         </label>
         {preview && (
           <div className="rounded-lg border border-line bg-paper/60 px-3 py-2">
-            <div className="text-xs text-ink">读到 {preview.length} 章 · 前几章：</div>
+            <div className="text-small text-ink">读到 {preview.length} 章 · 前几章：</div>
             <ul className="mt-1 max-h-28 space-y-0.5 overflow-y-auto text-small text-ink-soft/85">
               {preview.slice(0, 6).map((c, i) => (
                 <li key={i}>{i + 1}. {c.title}（{c.content.replace(/\s/g, '').length} 字）</li>

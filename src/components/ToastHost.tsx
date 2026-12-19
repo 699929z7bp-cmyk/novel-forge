@@ -24,7 +24,7 @@ export function ToastHost() {
         <div
           key={t.id}
           role="status"
-          className="toast-in pointer-events-auto flex max-w-full items-center gap-2 rounded-lg bg-ink px-3.5 py-2 text-xs leading-relaxed text-surface shadow-lg"
+          className="toast-in pointer-events-auto flex max-w-full items-center gap-2 rounded-lg bg-ink px-3.5 py-2 text-small leading-relaxed text-surface shadow-lg"
         >
           <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot[t.tone]}`} />
           <button
@@ -42,7 +42,7 @@ export function ToastHost() {
                 dismiss(t.id)
                 t.action!.run()
               }}
-              className="-my-1 shrink-0 rounded-md border border-surface/25 px-2 py-1 text-xs font-medium text-surface transition-colors hover:bg-surface/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-surface/60"
+              className="-my-1 shrink-0 rounded-md border border-surface/25 px-2 py-1 text-small font-medium text-surface transition-colors hover:bg-surface/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-surface/60"
             >
               {t.action.label}
             </button>

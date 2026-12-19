@@ -144,7 +144,7 @@ export function SettingsPage() {
               }`}
             >
               <div className="font-medium">{t.label}</div>
-              <div className="mt-0.5 hidden text-xs text-ink-soft sm:block">{t.hint}</div>
+              <div className="mt-0.5 hidden text-small text-ink-soft sm:block">{t.hint}</div>
             </button>
           ))}
         </div>
@@ -163,9 +163,9 @@ export function SettingsPage() {
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-baseline gap-2">
                       <span className="text-body font-semibold">{who || '这个账号'}</span>
-                      <span className="text-xs text-ink-soft">云端已连接</span>
+                      <span className="text-small text-ink-soft">云端已连接</span>
                     </div>
-                    <div className="rounded-lg border border-line bg-paper/60 px-3 py-2 text-xs leading-relaxed text-ink-soft">
+                    <div className="rounded-lg border border-line bg-paper/60 px-3 py-2 text-small leading-relaxed text-ink-soft">
                       <div>登录状态会记住；关掉再开还是登录中，不用重输密码。</div>
                       <div className="mt-1">连的是哪台服务器，在「高级」里看。</div>
                     </div>
@@ -189,7 +189,7 @@ export function SettingsPage() {
               </Section>
 
               <Section title="这个账号能做什么" desc="一句话：一个账号 = 一份云端的书库。">
-                <ul className="space-y-1.5 text-xs leading-relaxed text-ink-soft">
+                <ul className="space-y-1.5 text-small leading-relaxed text-ink-soft">
                   <li>· 换电脑：同一个用户名密码登录，书自动落地，正文、细纲、设定都在。</li>
                   <li>· 一起写：所有者生成邀请码，对方用自己的账号加入同一本书，按字段留时间戳合并。</li>
                   <li>· 删除有墓碑：删掉的章不会因为别人还有旧稿就复活。</li>
@@ -201,7 +201,7 @@ export function SettingsPage() {
 
               <Section title="更多工具" desc="不在写作主流程里，需要时从这里进。">
                 <div className="flex flex-wrap gap-2">
-                  <Btn variant="ghost" className="px-2.5 py-1 text-xs" onClick={() => navigate('/verify')}>对标榜单</Btn>
+                  <Btn variant="ghost" className="px-2.5 py-1 text-small" onClick={() => navigate('/verify')}>对标榜单</Btn>
                 </div>
               </Section>
             </div>
@@ -225,14 +225,14 @@ export function SettingsPage() {
                 <AiConfig />
               </Section>
               <Section title="它只出草稿和候选，不写正文" desc="AI 只做辅助，最终落笔始终由你决定。">
-                <div className="space-y-1.5 text-xs leading-relaxed text-ink-soft">
+                <div className="space-y-1.5 text-small leading-relaxed text-ink-soft">
                   <div>· 方向页：整页方向草稿（六维 / 定位 / 纪律）与「哪里不一样」的候选。</div>
                   <div>· 大纲页：给已有卷补空白四件事、评审现有卷纲；手写内容默认不动。</div>
                   <div>· 正文页：选中一段可润色 / 降重 / 降 AI 味，换字换句，不换情节、不续写、不按细纲成章。</div>
                   <button
                     type="button"
                     onClick={() => navigate('/ai')}
-                    className="mt-1 text-xs text-brand underline-offset-2 hover:underline"
+                    className="mt-1 text-small text-brand underline-offset-2 hover:underline"
                   >
                     看完整说明 →
                   </button>

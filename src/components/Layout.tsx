@@ -158,7 +158,7 @@ function SidebarContent({
           {!collapsed && (
             <span className="min-w-0">
               <span className="block truncate text-body font-semibold leading-tight tracking-tight">墨稿</span>
-              <span className="mt-0.5 block truncate text-xs leading-none text-ink-soft/85">创作管理系统</span>
+              <span className="mt-0.5 block truncate text-small leading-none text-ink-soft/85">创作管理系统</span>
             </span>
           )}
         </Link>
@@ -167,7 +167,7 @@ function SidebarContent({
           onClick={onToggleCollapse}
           title={drawer ? '关闭导航' : collapsed ? '展开侧栏' : '折叠侧栏（窄条只留图标）'}
           aria-label={drawer ? '关闭导航' : collapsed ? '展开侧栏' : '折叠侧栏'}
-          className="shrink-0 rounded px-1 py-0.5 text-xs leading-none text-ink-soft/70 hover:text-ink"
+          className="shrink-0 rounded px-1 py-0.5 text-small leading-none text-ink-soft/70 hover:text-ink"
         >
           {drawer ? '×' : collapsed ? '›' : '‹'}
         </button>
@@ -178,7 +178,7 @@ function SidebarContent({
           <div className="flex items-start gap-2">
             <Link to="/overview" className="min-w-0 flex-1">
               <div className="truncate text-body font-medium leading-snug text-ink">{projectTitle}</div>
-              {projectMeta && <div className="mt-0.5 truncate text-xs text-ink-soft/85">{projectMeta}</div>}
+              {projectMeta && <div className="mt-0.5 truncate text-small text-ink-soft/85">{projectMeta}</div>}
             </Link>
             <Popover
               align="right"
@@ -188,7 +188,7 @@ function SidebarContent({
                 <button
                   type="button"
                   onClick={toggle}
-                  className="shrink-0 rounded px-1.5 py-0.5 text-xs leading-none text-ink-soft/85 hover:text-brand hover:underline underline-offset-2"
+                  className="shrink-0 rounded px-1.5 py-0.5 text-small leading-none text-ink-soft/85 hover:text-brand hover:underline underline-offset-2"
                   title="切换到其他项目"
                 >
                   切换
@@ -205,7 +205,7 @@ function SidebarContent({
                         onSwitchProject?.(p.id)
                         close()
                       }}
-                      className={`menu-item flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left text-xs ${
+                      className={`menu-item flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left text-small ${
                         p.id === currentProjectId ? 'text-brand' : 'text-ink-soft'
                       }`}
                     >
@@ -216,7 +216,7 @@ function SidebarContent({
                   <Link
                     to="/projects"
                    
-                    className="menu-item flex w-full items-center px-2 py-1.5 text-left text-xs text-ink-soft/85"
+                    className="menu-item flex w-full items-center px-2 py-1.5 text-left text-small text-ink-soft/85"
                   >
                     项目库…
                   </Link>
@@ -230,7 +230,7 @@ function SidebarContent({
               style={{ width: `${targetWords > 0 ? Math.max(pct, 0.6) : 0}%` }}
             />
           </div>
-          <div className="mt-1 flex items-center justify-between text-xs text-ink-soft/85">
+          <div className="mt-1 flex items-center justify-between text-small text-ink-soft/85">
             <span data-testid="sidebar-words">{words.toLocaleString()} 字</span>
             <span>{targetWords > 0 ? (pct < 0.1 && words > 0 ? '刚起头' : `${pct.toFixed(1)}%`) : '未设目标'}</span>
           </div>
@@ -247,7 +247,7 @@ function SidebarContent({
             <NavIcon to="/projects" className="w-3.5 h-3.5 shrink-0 text-ink-soft/85" />
             <span>项目库</span>
           </span>
-          <span className="text-xs text-ink-soft/85">{projectsCount}</span>
+          <span className="text-small text-ink-soft/85">{projectsCount}</span>
         </NavLink>
         <button
           type="button"
@@ -285,7 +285,7 @@ function SidebarContent({
                 type="button"
                 onClick={() => toggleGroup(g.label)}
                 aria-expanded={!closedGroups.has(g.label)}
-                className="flex w-full items-center gap-1.5 px-3 pb-1 pt-2.5 text-xs font-semibold tracking-[0.14em] text-ink-soft/85 hover:text-ink"
+                className="flex w-full items-center gap-1.5 px-3 pb-1 pt-2.5 text-small font-semibold tracking-[0.14em] text-ink-soft/85 hover:text-ink"
               >
                 <span aria-hidden="true" className="text-micro leading-none">
                   {closedGroups.has(g.label) ? '▸' : '▾'}
@@ -322,7 +322,7 @@ function SidebarContent({
                     className={`${link} ${collapsed ? 'justify-center px-2' : ''}`}
                   >
                     {!collapsed && isStage && (
-                      <span className="w-4 shrink-0 text-center text-xs text-ink-soft/70">{s.n}</span>
+                      <span className="w-4 shrink-0 text-center text-small text-ink-soft/70">{s.n}</span>
                     )}
                     <NavIcon to={to} className="w-3.5 h-3.5 shrink-0 text-ink-soft/85" />
                     {!collapsed && <span>{s.label}</span>}
@@ -355,7 +355,7 @@ function SidebarContent({
 
       {backup && !collapsed && (
         <div className="mx-2 mb-2 rounded-lg border border-brand/35 bg-brand/[0.06] px-2.5 py-2">
-          <div className="text-xs leading-relaxed text-ink">
+          <div className="text-small leading-relaxed text-ink">
             {backup.days === null ? '这本书还没整库导出过' : `上次整库导出在 ${backup.days} 天前`}
             <span className="text-ink-soft/85"> · 数据只在本机</span>
           </div>
@@ -364,14 +364,14 @@ function SidebarContent({
               type="button"
               onClick={backup.go}
               disabled={backup.busy}
-              className="rounded border border-brand/45 px-1.5 py-0.5 text-xs leading-none text-brand transition-colors hover:bg-brand/10 disabled:opacity-60"
+              className="rounded border border-brand/45 px-1.5 py-0.5 text-small leading-none text-brand transition-colors hover:bg-brand/10 disabled:opacity-60"
             >
               {backup.busy ? '导出中…' : '导出一份'}
             </button>
             <button
               type="button"
               onClick={backup.later}
-              className="rounded px-1 py-0.5 text-xs leading-none text-ink-soft/85 hover:text-ink"
+              className="rounded px-1 py-0.5 text-small leading-none text-ink-soft/85 hover:text-ink"
             >
               七天后再说
             </button>
@@ -380,7 +380,7 @@ function SidebarContent({
       )}
 
       <div className={`space-y-2 border-t border-line p-3 ${collapsed ? 'hidden' : ''}`}>
-        <div className="flex items-start gap-1.5 text-xs leading-relaxed text-ink-soft/85">
+        <div className="flex items-start gap-1.5 text-small leading-relaxed text-ink-soft/85">
           <span className={`mt-[3px] h-1.5 w-1.5 shrink-0 rounded-full ${syncTone}`} />
           <span>{syncText}</span>
         </div>
@@ -389,7 +389,7 @@ function SidebarContent({
             type="button"
             onClick={() => window.dispatchEvent(new Event('nf:help'))}
             title="键盘快捷键（按 ? 也能打开）"
-            className="tap shrink-0 rounded border border-line px-1.5 py-0.5 text-xs leading-none text-ink-soft/85 transition-[color,background-color,border-color] hover-row"
+            className="tap shrink-0 rounded border border-line px-1.5 py-0.5 text-small leading-none text-ink-soft/85 transition-[color,background-color,border-color] hover-row"
           >
             ?
           </button>
@@ -397,7 +397,7 @@ function SidebarContent({
           <button
             type="button"
             onClick={() => syncNow()}
-            className="w-full rounded border border-line px-2 py-1.5 text-xs leading-none text-ink-soft/85 transition-[color,background-color,border-color] hover-row"
+            className="w-full rounded border border-line px-2 py-1.5 text-small leading-none text-ink-soft/85 transition-[color,background-color,border-color] hover-row"
             title="不必等自动同步，立刻跟云端对一次"
           >
             立即对齐云端
@@ -965,17 +965,17 @@ export function Layout() {
                       <Link
                         to="/overview"
                         title={current.title || '未命名作品'}
-                        className="hidden max-w-[60px] truncate rounded-md px-1 py-0.5 text-xs leading-none text-ink-soft/85 transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 min-[360px]:block min-[380px]:max-w-[88px] sm:max-w-[170px] min-[1180px]:shrink-0"
+                        className="hidden max-w-[60px] truncate rounded-md px-1 py-0.5 text-small leading-none text-ink-soft/85 transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 min-[360px]:block min-[380px]:max-w-[88px] sm:max-w-[170px] min-[1180px]:shrink-0"
                       >
                         {current.title || '未命名作品'}
                       </Link>
                       <ProjectSwitcher projects={projects ?? []} currentId={currentProjectId} />
                     </>
                   ) : (
-                    <span className="truncate px-1 text-xs text-ink-soft/85">未选择项目</span>
+                    <span className="truncate px-1 text-small text-ink-soft/85">未选择项目</span>
                   )}
                 </li>
-                <li aria-hidden className="select-none text-xs text-ink-soft/40">
+                <li aria-hidden className="select-none text-small text-ink-soft/40">
                   /
                 </li>
                 <li className="min-w-0">
@@ -986,12 +986,12 @@ export function Layout() {
               </ol>
             </nav>
             {current && (
-              <span className="hidden max-w-[230px] shrink-0 truncate border-l border-line pl-2.5 text-xs text-ink-soft/85 min-[1180px]:inline">
+              <span className="hidden max-w-[230px] shrink-0 truncate border-l border-line pl-2.5 text-small text-ink-soft/85 min-[1180px]:inline">
                 {[current.genreGroup, (current.subGenres ?? []).join(' / '), current.channel].filter(Boolean).join(' · ')}
               </span>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-2.5 text-xs text-ink-soft/85">
+          <div className="flex shrink-0 items-center gap-2.5 text-small text-ink-soft/85">
             <button
               onClick={openPalette}
               className="tap inline-flex h-7 items-center justify-center gap-1 rounded-md px-1.5 leading-none text-ink-soft/85 transition-[color,background-color] hover-solid hover:text-ink active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
@@ -1092,7 +1092,7 @@ export function Layout() {
           id="main"
           tabIndex={-1}
           ref={mainRef}
-          className="thin-scroll min-h-0 flex-1 overflow-y-auto outline-none bg-[radial-gradient(circle_at_16%_-12%,var(--paper-glow)_0%,transparent_58%)] px-3 pb-6 pt-4 print:h-auto print:overflow-visible print:bg-white print:p-0 sm:px-7 sm:pt-6">
+          className="thin-scroll min-h-0 flex-1 overflow-y-auto outline-none bg-[radial-gradient(circle_at_16%_-12%,var(--paper-glow)_0%,transparent_58%)] px-[var(--main-pad)] pb-6 pt-4 print:h-auto print:overflow-visible print:bg-white print:p-0 sm:pt-6">
           <div key={location.pathname} className="page-enter mx-auto max-w-[1320px]">
             <Outlet />
           </div>

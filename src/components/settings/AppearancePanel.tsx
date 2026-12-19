@@ -109,7 +109,7 @@ export function AppearancePanel() {
               key={t.id}
               type="button"
               onClick={() => pickTheme(t.id)}
-              className={`rounded-lg border px-3 py-2 text-xs transition-[color,background-color,border-color] ${
+              className={`rounded-lg border px-3 py-2 text-small transition-[color,background-color,border-color] ${
                 theme === t.id ? 'border-brand/40 bg-brand/10 text-ink' : 'border-line text-ink-soft hover:text-ink'
               }`}
             >
@@ -141,8 +141,8 @@ export function AppearancePanel() {
                 <span className="h-0.5 w-3/4 rounded-full" style={{ background: swatch(p)[2], opacity: 0.55 }} />
               </span>
               <span className="min-w-0">
-                <span className="block text-xs font-medium">{p.name}</span>
-                <span className="mt-0.5 block text-xs text-ink-soft/85">{p.note}</span>
+                <span className="block text-small font-medium">{p.name}</span>
+                <span className="mt-0.5 block text-small text-ink-soft/85">{p.note}</span>
               </span>
             </button>
           ))}
@@ -154,14 +154,14 @@ export function AppearancePanel() {
           <button
             type="button"
             onClick={toggleFest}
-            className={`rounded-lg border px-3 py-2 text-xs transition-[color,background-color,border-color] ${
+            className={`rounded-lg border px-3 py-2 text-small transition-[color,background-color,border-color] ${
               festOn ? 'border-brand/40 bg-brand/10 text-ink' : 'border-line text-ink-soft hover:text-ink'
             }`}
           >
             {festOn ? '氛围已开启' : '氛围已关闭'}
           </button>
         </div>
-        <p className="mt-2 text-xs leading-relaxed text-ink-soft/85">
+        <p className="mt-2 text-small leading-relaxed text-ink-soft/85">
           {!festOn
             ? '氛围已关闭；重新开启后按日期自动换装。'
             : todayMeta
@@ -194,7 +194,7 @@ export function AppearancePanel() {
           </Field>
         </div>
         <div className="mt-3 rounded-lg border border-line bg-paper/60 p-3">
-          <div className="mb-1 text-xs text-ink-soft/85">按当前设置预览</div>
+          <div className="mb-1 text-small text-ink-soft/85">按当前设置预览</div>
           <p className="text-ink" style={{ fontSize: `${fs}px`, lineHeight: lh, maxWidth: `${cw}em` }}>
             雨停在屋檐上，像有人把整座城的呼吸放轻了一档。她把笔搁下，听见楼下有人推门进来，风把纸页翻过去一页。
           </p>
@@ -240,7 +240,7 @@ export function AppearancePanel() {
           </Field>
         </div>
         <div className="mt-3">
-          <Btn variant="ghost" className="px-2.5 py-1 text-xs" onClick={restorePref}>
+          <Btn variant="ghost" className="px-2.5 py-1 text-small" onClick={restorePref}>
             恢复默认兜底值
           </Btn>
         </div>

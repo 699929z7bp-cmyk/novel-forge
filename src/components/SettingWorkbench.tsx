@@ -168,7 +168,7 @@ function renderField(
             disabled={readOnly}
           />
           {pool.length > 0 && rest.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1 text-xs text-ink-soft/85">
+            <div className="flex flex-wrap items-center gap-1 text-small text-ink-soft/85">
               <span>从{f.suggestFrom ?? '现有条目'}选：</span>
               {rest.slice(0, 12).map((n) => (
                 <button
@@ -176,7 +176,7 @@ function renderField(
                   type="button"
                   disabled={readOnly}
                   onClick={() => onChange([...vals, n])}
-                  className="rounded border border-line px-1.5 py-0.5 text-xs text-ink-soft transition-[border-color,color] hover:border-brand/40 hover:text-brand disabled:opacity-50"
+                  className="rounded border border-line px-1.5 py-0.5 text-small text-ink-soft transition-[border-color,color] hover:border-brand/40 hover:text-brand disabled:opacity-50"
                 >
                   + {n}
                 </button>
@@ -184,7 +184,7 @@ function renderField(
             </div>
           )}
           {unknown.length > 0 && (
-            <p className="text-xs leading-relaxed text-warn-ink-soft">
+            <p className="text-small leading-relaxed text-warn-ink-soft">
               未登记：{unknown.join('、')} —— 先去{f.suggestFrom ?? '对应栏'}建条目，否则关系连不出来
             </p>
           )}
@@ -233,7 +233,7 @@ function renderField(
       )
     case 'checkbox':
       return (
-        <label className="flex items-center gap-2 py-1 text-xs text-ink">
+        <label className="flex items-center gap-2 py-1 text-small text-ink">
           <Checkbox
             checked={Boolean(value)}
             onChange={(e) => onChange(e.target.checked)}
@@ -435,7 +435,7 @@ function DetailPane<T extends RowLike>({
             {title || <span className="font-normal text-ink-soft/85">未命名</span>}
           </span>
           {label.text && (
-            <span aria-live="polite" className={`text-xs tabular-nums ${toneClass(label.tone)}`}>
+            <span aria-live="polite" className={`text-small tabular-nums ${toneClass(label.tone)}`}>
               {label.text}
             </span>
           )}
@@ -480,7 +480,7 @@ function DetailPane<T extends RowLike>({
                 // 只有第一个字段是 text 才接管焦点
                 title,
               )}
-              {f.hint && <p className="mt-1 text-xs leading-relaxed text-ink-soft/80">{f.hint}</p>}
+              {f.hint && <p className="mt-1 text-small leading-relaxed text-ink-soft/80">{f.hint}</p>}
             </div>
           )
         })}
@@ -497,7 +497,7 @@ function DetailPane<T extends RowLike>({
                   {refs.chapters ? `${refs.chapters} 章 · 共 ${refs.total} 次` : '还没出现过'}
                 </span>
               </span>
-              {refs.firstIndex != null && <span className="text-xs tabular-nums text-ink-soft/80">首现第 {refs.firstIndex} 章</span>}
+              {refs.firstIndex != null && <span className="text-small tabular-nums text-ink-soft/80">首现第 {refs.firstIndex} 章</span>}
             </div>
             {refs.chapters ? (
               <div className="flex flex-wrap gap-1">
@@ -507,15 +507,15 @@ function DetailPane<T extends RowLike>({
                     type="button"
                     onClick={() => onOpenChapter?.(h.chapterIndex, title)}
                     title={`第 ${h.chapterIndex} 章出现 ${h.count} 次，点开回正文`}
-                    className="rounded border border-line px-1.5 py-0.5 text-xs tabular-nums text-ink-soft hover:border-brand/40 hover:text-brand"
+                    className="rounded border border-line px-1.5 py-0.5 text-small tabular-nums text-ink-soft hover:border-brand/40 hover:text-brand"
                   >
                     {h.chapterIndex}
                   </button>
                 ))}
-                {refs.hits.length > 24 && <span className="text-xs text-ink-soft/70">…还有 {refs.hits.length - 24} 章</span>}
+                {refs.hits.length > 24 && <span className="text-small text-ink-soft/70">…还有 {refs.hits.length - 24} 章</span>}
               </div>
             ) : (
-              <p className="text-xs leading-relaxed text-ink-soft/85">
+              <p className="text-small leading-relaxed text-ink-soft/85">
                 正文里一次都没出现。要么找一章把它写进去，要么删掉——留着只会让设定表越来越不像自己的书。
               </p>
             )}
@@ -525,12 +525,12 @@ function DetailPane<T extends RowLike>({
         {/* 历史：只留最近 20 版，够退回「改坏之前」那一下（B3-8） */}
         {hist && hist.length > 0 && (
           <details className="rounded-lg border border-line/70 bg-paper/40 px-2.5 py-2">
-            <summary className="cursor-pointer text-xs text-ink-soft">
+            <summary className="cursor-pointer text-small text-ink-soft">
               改动历史 <span className="tabular-nums text-ink-soft/80">{hist.length} 版</span>
             </summary>
             <ul className="mt-1.5 space-y-1">
               {hist.slice(0, 6).map((h) => (
-                <li key={h.id} className="flex items-baseline gap-2 text-xs leading-relaxed text-ink-soft">
+                <li key={h.id} className="flex items-baseline gap-2 text-small leading-relaxed text-ink-soft">
                   <span className="tabular-nums text-ink-soft/70">
                     {new Date(h.at).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}
                   </span>
@@ -1045,7 +1045,7 @@ export function SettingWorkbench<T extends RowLike>({
                   type="button"
                   onClick={() => importRef.current?.click()}
                   title="导入 CSV / JSON：CSV 表头写字段名，JSON 写字段 key"
-                  className="inline-flex h-8 shrink-0 items-center rounded-md border border-line px-2 text-xs text-ink-soft hover:border-ink-soft/35 hover:text-ink"
+                  className="inline-flex h-8 shrink-0 items-center rounded-md border border-line px-2 text-small text-ink-soft hover:border-ink-soft/35 hover:text-ink"
                 >
                   导入
                 </button>
@@ -1055,7 +1055,7 @@ export function SettingWorkbench<T extends RowLike>({
               type="button"
               onClick={cycleDensity}
               title={`密度：${DENSITY_LABEL[density]}（D 切换）`}
-              className="inline-flex h-8 shrink-0 items-center rounded-md border border-line px-2 text-xs text-ink-soft hover:border-ink-soft/35 hover:text-ink"
+              className="inline-flex h-8 shrink-0 items-center rounded-md border border-line px-2 text-small text-ink-soft hover:border-ink-soft/35 hover:text-ink"
             >
               {DENSITY_LABEL[density]}
             </button>
@@ -1065,7 +1065,7 @@ export function SettingWorkbench<T extends RowLike>({
               <Select
                 value={typeVal}
                 onChange={(e) => setTypeVal(e.target.value)}
-                className="h-7 max-w-32 text-xs"
+                className="h-7 max-w-32 text-small"
                 aria-label={`按${config.typeFilter.label}筛选`}
               >
                 <option value="">全部{config.typeFilter.label}</option>
@@ -1080,7 +1080,7 @@ export function SettingWorkbench<T extends RowLike>({
               type="button"
               aria-pressed={quick === 'all'}
               onClick={() => setQuick('all')}
-              className={`inline-flex h-7 items-center rounded-md border px-2 text-xs ${
+              className={`inline-flex h-7 items-center rounded-md border px-2 text-small ${
                 quick === 'all' ? 'border-brand/40 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
               }`}
             >
@@ -1092,7 +1092,7 @@ export function SettingWorkbench<T extends RowLike>({
                 type="button"
                 aria-pressed={quick === c.key}
                 onClick={() => setQuick((v) => (v === c.key ? 'all' : c.key))}
-                className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs ${
+                className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-small ${
                   quick === c.key
                     ? 'border-warn-line-strong bg-warn-bg text-warn-ink'
                     : 'border-line text-ink-soft hover:border-ink-soft/35 hover:text-ink'
@@ -1102,7 +1102,7 @@ export function SettingWorkbench<T extends RowLike>({
                 <span className="tabular-nums opacity-80">{c.n}</span>
               </button>
             ))}
-            <span className="ml-auto text-xs tabular-nums text-ink-soft">
+            <span className="ml-auto text-small tabular-nums text-ink-soft">
               {visible.length}/{rows.length}
             </span>
           </div>
@@ -1176,7 +1176,7 @@ export function SettingWorkbench<T extends RowLike>({
                       {config.badge?.(r)}
                     </div>
                     {density !== 'tight' && summary && (
-                      <div className={`mt-0.5 truncate ${density === 'comfy' ? 'text-xs' : 'text-micro'} text-ink-soft/85`}>
+                      <div className={`mt-0.5 truncate ${density === 'comfy' ? 'text-small' : 'text-micro'} text-ink-soft/85`}>
                         <Highlight text={summary} q={query} />
                       </div>
                     )}
@@ -1219,7 +1219,7 @@ export function SettingWorkbench<T extends RowLike>({
           </div>
         )}
         {selectedCount > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 border-t border-line bg-paper/60 px-2 py-1.5 text-xs text-ink-soft">
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-line bg-paper/60 px-2 py-1.5 text-small text-ink-soft">
             <span className="tabular-nums">已选 {selectedCount} 条</span>
             {hasVolume && (
               <span className="flex items-center gap-1">
@@ -1228,7 +1228,7 @@ export function SettingWorkbench<T extends RowLike>({
                   aria-label="批量标释放卷"
                   defaultValue=""
                   onChange={(e) => void batchSetVolume(e.target.value === '' ? null : Number(e.target.value))}
-                  className="h-7 w-20 text-xs"
+                  className="h-7 w-20 text-small"
                 >
                   <option value="">—</option>
                   {Array.from({ length: 12 }, (_, i) => i + 1).map((v) => (
@@ -1244,7 +1244,7 @@ export function SettingWorkbench<T extends RowLike>({
                 aria-label="批量改类型"
                 defaultValue=""
                 onChange={(e) => e.target.value && void batchSetType(e.target.value)}
-                className="h-7 max-w-28 text-xs"
+                className="h-7 max-w-28 text-small"
               >
                 <option value="">改类型</option>
                 {config.typeFilter.options.map((o) => (
@@ -1293,7 +1293,7 @@ export function SettingWorkbench<T extends RowLike>({
 
       {/* 右栏：详情 */}
       <div className="min-w-0 space-y-3">
-        {config.hint && <p className="px-0.5 text-xs leading-relaxed text-ink-soft">{config.hint}</p>}
+        {config.hint && <p className="px-0.5 text-small leading-relaxed text-ink-soft">{config.hint}</p>}
         {config.detailTop}
         {selectedRow ? (
           <DetailPane

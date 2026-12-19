@@ -166,7 +166,7 @@ export function SyncLedgerPage() {
                       key={`${m.gid}:${i}`}
                       type="button"
                       onClick={() => void jump(m.tbl, m.gid)}
-                      className="rounded border border-line bg-paper/70 px-2 py-1 text-xs text-ink-soft transition-colors hover:border-brand hover:text-ink"
+                      className="rounded border border-line bg-paper/70 px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand hover:text-ink"
                       title="点开看这一处对应的原稿"
                     >
                       {tableCn(m.tbl)} · {m.sections.map(cnSection).join('、')} → 点开
@@ -217,7 +217,7 @@ export function SyncLedgerPage() {
                   {r.merges.length > 0 && (r.resolved ? <Badge tone="muted">已处置</Badge> : <Badge tone="warn">待处置</Badge>)}
                 </button>
                 {r.id != null && expanded.has(r.id) && (
-                  <div className="border-t border-line px-3 py-2 text-xs leading-relaxed text-ink-soft">
+                  <div className="border-t border-line px-3 py-2 text-small leading-relaxed text-ink-soft">
                     {r.merges.length === 0 ? (
                       <span>这一轮没有冲突。{r.archived > 0 ? `有 ${r.archived} 章正文在覆盖前留了底，可在正文页的历史版本里找回来。` : ''}</span>
                     ) : (

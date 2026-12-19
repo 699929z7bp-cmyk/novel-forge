@@ -15,7 +15,7 @@ import { useApp } from '../store/app'
 /** AI 未开启时，这块只值一行：想用的人自己点进去，不想用的人不用每次滑过它。 */
 function AiOff({ what }: { what: string }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-xl border border-dashed border-line/70 px-3 py-2 text-xs leading-relaxed text-ink-soft/85">
+    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-xl border border-dashed border-line/70 px-3 py-2 text-small leading-relaxed text-ink-soft/85">
       <span>{what}</span>
       <Link to="/ai" className="text-brand underline decoration-brand/30">
         AI 辅助未开启，去配置 →
@@ -90,11 +90,11 @@ export function WorldContentAi({ projectId }: { projectId: number }) {
   return (
     <div className="rounded-xl border border-line bg-surface px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-ink-soft">要给哪个维度出候选</span>
+        <span className="text-small font-medium text-ink-soft">要给哪个维度出候选</span>
         <Select
           value={dim}
           onChange={(e) => setDim(e.target.value)}
-          className="w-auto px-2 py-1 text-xs"
+          className="w-auto px-2 py-1 text-small"
         >
           {WORLD_DIMENSIONS.map((d) => (
             <option key={d} value={d}>
@@ -160,11 +160,11 @@ export function GoldenCostAi({ projectId }: { projectId: number }) {
   return (
     <div className="rounded-xl border border-line bg-surface px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-ink-soft">要给哪个金手指出「代价」</span>
+        <span className="text-small font-medium text-ink-soft">要给哪个金手指出「代价」</span>
         <Select
           value={String(current.id ?? '')}
           onChange={(e) => setPick(Number(e.target.value))}
-          className="w-auto px-2 py-1 text-xs"
+          className="w-auto px-2 py-1 text-small"
         >
           {gfs.map((g) => (
             <option key={g.id} value={String(g.id)}>
@@ -173,7 +173,7 @@ export function GoldenCostAi({ projectId }: { projectId: number }) {
           ))}
         </Select>
         {current.cost.trim() && (
-          <span className="text-xs text-ink-soft/85">已有代价：{current.cost.slice(0, 30)}…（采纳会覆盖）</span>
+          <span className="text-small text-ink-soft/85">已有代价：{current.cost.slice(0, 30)}…（采纳会覆盖）</span>
         )}
       </div>
       <AiCandidates

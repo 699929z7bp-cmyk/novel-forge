@@ -131,7 +131,7 @@ export function TeamPage() {
       />
 
       {me === '只读' && (
-        <div className="rounded-xl border border-warn-line-strong bg-warn-bg px-3.5 py-2.5 text-xs leading-relaxed text-warn-ink">
+        <div className="rounded-xl border border-warn-line-strong bg-warn-bg px-3.5 py-2.5 text-small leading-relaxed text-warn-ink">
           {ceiling.ceiling === '只读'
             ? '云端把这本书标成了「只读」：你在本机切什么身份都改不了它，只能看和导出。'
             : '当前本机身份是「只读」：选题页的写入会被拦下并提示，正文页请只导出、不要改稿。'}
@@ -154,7 +154,7 @@ export function TeamPage() {
               ))}
             </Select>
           </Field>
-          <div className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2 text-xs leading-relaxed text-ink-soft">
+          <div className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2 text-small leading-relaxed text-ink-soft">
             <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="text-ink">云端真实角色：{serverRoleLabel(ceiling.remote)}</span>
               <span className="text-ink-soft/70">本机视角：{me}</span>
@@ -196,7 +196,7 @@ export function TeamPage() {
 
             <div className="mt-3 space-y-1.5">
               {members.length === 0 && (
-                <p className="px-1 py-2 text-xs leading-relaxed text-ink-soft/85">
+                <p className="px-1 py-2 text-small leading-relaxed text-ink-soft/85">
                   还没有协作者。单人写不需要这一页；有责编、有运营时再加 —— 名字只是备注，只存本机。
                 </p>
               )}
@@ -204,12 +204,12 @@ export function TeamPage() {
                 <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line/70 bg-paper/50 px-2.5 py-1.5">
                   <div className="flex min-w-0 items-center gap-2">
                     <Badge tone={m.role === '作者' ? 'brand' : 'muted'}>{m.role}</Badge>
-                    <span className="truncate text-xs font-medium text-ink">{m.name}</span>
-                    {m.contact && <span className="truncate text-xs text-ink-soft/85">{m.contact}</span>}
+                    <span className="truncate text-small font-medium text-ink">{m.name}</span>
+                    {m.contact && <span className="truncate text-small text-ink-soft/85">{m.contact}</span>}
                   </div>
                   <div className="flex items-center gap-1.5">
                     <select
-                      className="h-7 rounded-md border border-line bg-surface px-1.5 text-xs text-ink-soft"
+                      className="h-7 rounded-md border border-line bg-surface px-1.5 text-small text-ink-soft"
                       value={m.role}
                       onChange={(e) => void db.members.update(m.id!, { role: e.target.value as MemberRole, updatedAt: now() })}
                     >
@@ -220,7 +220,7 @@ export function TeamPage() {
                     <button
                       type="button"
                       onClick={() => void db.members.delete(m.id!)}
-                      className="inline-flex h-7 items-center rounded-md px-1.5 text-xs text-ink-soft/85 hover:bg-danger-bg hover:text-danger-ink"
+                      className="inline-flex h-7 items-center rounded-md px-1.5 text-small text-ink-soft/85 hover:bg-danger-bg hover:text-danger-ink"
                     >
                       移除
                     </button>
@@ -244,14 +244,14 @@ export function TeamPage() {
             {queue.slice(0, 20).map((a) => (
               <li key={a.id} className="flex flex-wrap items-start justify-between gap-3 py-2.5">
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-baseline gap-2 text-xs">
+                  <div className="flex flex-wrap items-baseline gap-2 text-small">
                     <span className="font-medium text-ink">第 {a.chapterNo} 章</span>
                     <span className="text-ink-soft/85">{authorLabel(a)}</span>
                     <span className="text-ink-soft/70">「{a.anchor.slice(0, 16)}」</span>
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-ink">{a.body}</p>
+                  <p className="mt-1 text-small leading-relaxed text-ink">{a.body}</p>
                   {a.reply && (
-                    <p className="mt-1 text-xs leading-relaxed text-ink-soft">
+                    <p className="mt-1 text-small leading-relaxed text-ink-soft">
                       {a.replyBy || '本机'} 回复：{a.reply}
                     </p>
                   )}
@@ -260,13 +260,13 @@ export function TeamPage() {
                   <button
                     type="button"
                     onClick={() => void resolve(a)}
-                    className="rounded-md border border-line/70 px-2 py-1 text-xs text-ink-soft hover:border-brand/40 hover:text-brand"
+                    className="rounded-md border border-line/70 px-2 py-1 text-small text-ink-soft hover:border-brand/40 hover:text-brand"
                   >
                     标为已处理
                   </button>
                   <Link
                     to={`/manuscript?index=${a.chapterNo}&ann=${a.id}`}
-                    className="rounded-md bg-brand px-2.5 py-1 text-xs font-medium text-paper"
+                    className="rounded-md bg-brand px-2.5 py-1 text-small font-medium text-paper"
                   >
                     去处理
                   </Link>
@@ -282,13 +282,13 @@ export function TeamPage() {
           desc="同一本书两个人写：所有者生成一次性邀请码，对方在自己的工作台凭码加入，之后两边的改动互相拉取。"
         >
           {!signed ? (
-            <p className="text-xs leading-relaxed text-ink-soft">
+            <p className="text-small leading-relaxed text-ink-soft">
               还没登录。邀请码要连云端，先
               <Link to="/settings" className="mx-1 text-brand hover:underline">去设置里登录</Link>
               ，再把这本书推上云。
             </p>
           ) : !project?.gid ? (
-            <div className="space-y-2 text-xs leading-relaxed text-ink-soft">
+            <div className="space-y-2 text-small leading-relaxed text-ink-soft">
               <p>这本书还没上云。先点顶栏「立即对齐云端」，或在这里把云端条目建好，再来生成邀请码。</p>
               <Btn onClick={() => void linkNow()} disabled={busy || !currentProjectId}>
                 {busy ? '处理中…' : '把这本书记到云端'}
@@ -310,11 +310,11 @@ export function TeamPage() {
 
               {invite && (
                 <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-brand/30 bg-brand/5 px-3 py-2">
-                  <span className="text-xs text-ink-soft">邀请码</span>
+                  <span className="text-small text-ink-soft">邀请码</span>
                   <code className="rounded bg-surface px-2 py-1 font-mono text-sm tracking-widest text-ink">{invite.code}</code>
                   <Badge tone="brand">{invite.role === 'editor' ? '编辑' : '只读'}</Badge>
                   <Btn onClick={() => void copyCode()}>复制</Btn>
-                  <span className="text-xs text-ink-soft/80">7 天内有效，用一次作废</span>
+                  <span className="text-small text-ink-soft/80">7 天内有效，用一次作废</span>
                 </div>
               )}
 
@@ -338,7 +338,7 @@ export function TeamPage() {
         </Section>
       <Section title="权限矩阵" desc="同一张表既是说明，也是拦截依据；改矩阵要连写库一起改，别只改文案。">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] border-collapse text-xs">
+          <table className="w-full min-w-[560px] border-collapse text-small">
             <thead>
               <tr className="text-left text-ink-soft/85">
                 <th className="border-b border-line py-1.5 pr-3 font-medium">能力</th>
@@ -363,7 +363,7 @@ export function TeamPage() {
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-xs leading-relaxed text-ink-soft/85">
+        <p className="mt-2 text-small leading-relaxed text-ink-soft/85">
           「只读」是唯一会真的拦住写入的角色：选题页保存前会按矩阵校验，拦下时给一句人话提示，不会静默丢改动。
         </p>
       </Section>

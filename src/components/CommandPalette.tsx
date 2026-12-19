@@ -319,14 +319,14 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             className="min-w-0 flex-1 bg-transparent py-3 text-sm text-ink outline-none placeholder:text-ink-soft/85"
             spellCheck={false}
           />
-          <kbd className="shrink-0 rounded-md border border-line px-1.5 py-0.5 text-xs leading-none text-ink-soft/85">
+          <kbd className="shrink-0 rounded-md border border-line px-1.5 py-0.5 text-small leading-none text-ink-soft/85">
             Esc
           </kbd>
         </div>
 
         <div ref={listRef} className="thin-scroll max-h-[52vh] overflow-y-auto py-1">
           {!items.length && (
-            <div className="px-4 py-8 text-center text-xs text-ink-soft/85">
+            <div className="px-4 py-8 text-center text-small text-ink-soft/85">
               {q.trim() ? `没有和「${q.trim()}」对得上的` : '这里还什么都没有'}
             </div>
           )}
@@ -334,7 +334,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           {items.map((it, i) => (
             <div key={it.key}>
               {(i === 0 || items[i - 1].kind !== it.kind) && (
-                <div className="px-4 pb-1 pt-2 text-xs font-medium tracking-[0.1em] text-ink-soft/85">
+                <div className="px-4 pb-1 pt-2 text-small font-medium tracking-[0.1em] text-ink-soft/85">
                   {GROUP[it.kind]}
                 </div>
               )}
@@ -351,13 +351,13 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                 }`}
               >
                 <span className="min-w-0 flex-1 truncate">{it.label}</span>
-                {it.hint && <span className="shrink-0 text-xs text-ink-soft">{it.hint}</span>}
+                {it.hint && <span className="shrink-0 text-small text-ink-soft">{it.hint}</span>}
               </button>
             </div>
           ))}
         </div>
 
-        <div className="flex items-center gap-3 border-t border-line px-4 py-2 text-xs text-ink-soft/85">
+        <div className="flex items-center gap-3 border-t border-line px-4 py-2 text-small text-ink-soft/85">
           <span>↑ ↓ 选</span>
           <span>↵ 打开</span>
           <span className="ml-auto">Ctrl K 随时唤起</span>

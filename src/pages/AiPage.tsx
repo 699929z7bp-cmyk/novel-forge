@@ -30,7 +30,7 @@ export function AiPage() {
         }
       />
 
-      <div className="rounded-xl border border-warn-line bg-warn-bg/60 p-4 text-xs leading-relaxed text-warn-ink">
+      <div className="rounded-xl border border-warn-line bg-warn-bg/60 p-4 text-small leading-relaxed text-warn-ink">
         <div className="font-semibold">AI 的边界（始终生效，不用你记）</div>
         <p className="mt-1.5">
           ① AI 只出草稿或候选；② 套用 / 采纳必须你点，不点就丢；③ 正文页只改写你选中的段落，不接「生成正文」。
@@ -39,7 +39,7 @@ export function AiPage() {
       </div>
 
       <Section title="现在能在哪用" desc="四处。共同点：AI 只出草稿或候选，套用与动笔都是你。">
-        <div className="space-y-2 text-xs leading-relaxed">
+        <div className="space-y-2 text-small leading-relaxed">
           <div className="flex items-start gap-2">
             <Badge tone="brand">② 方向</Badge>
             <span className="text-ink-soft">
@@ -66,8 +66,8 @@ export function AiPage() {
         </div>
       </Section>
 
-      <div className="rounded-xl border border-line bg-surface p-4 text-xs leading-relaxed text-ink-soft">
-        <div className="mb-1.5 text-xs font-semibold text-ink">为什么只做这么点</div>
+      <div className="rounded-xl border border-line bg-surface p-4 text-small leading-relaxed text-ink-soft">
+        <div className="mb-1.5 text-small font-semibold text-ink">为什么只做这么点</div>
         <p>
           AI 在这里最容易犯的错不是写不好，而是「替你判断」。方向、卖点、转折是这本书能不能立住的原因，
           一旦整页交给模型、人不再改，产出的就是一本像所有书的东西。所以它只在草稿和候选的位置上打下手：

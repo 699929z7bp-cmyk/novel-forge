@@ -179,12 +179,12 @@ function ForeshadowItem({
             {draft.content || <span className="text-ink-soft/85">还没写这条伏笔是什么</span>}
           </span>
           {!expanded && draft.note ? (
-            <span className="mt-0.5 block truncate text-xs leading-relaxed text-ink-soft/85">
+            <span className="mt-0.5 block truncate text-small leading-relaxed text-ink-soft/85">
               回收思路：{draft.note}
             </span>
           ) : null}
         </span>
-        <span className="shrink-0 pl-1.5 text-right text-xs leading-[1.6] tabular-nums text-ink-soft/85">
+        <span className="shrink-0 pl-1.5 text-right text-small leading-[1.6] tabular-nums text-ink-soft/85">
           <span className={`block ${state === 'late' ? 'text-danger-ink' : ''}`}>
             {draft.planChapter != null ? `第${draft.planChapter}章收` : '未定回收'}
             {over > 0 ? <span className="ml-1 text-danger-ink">超{over}</span> : null}
@@ -202,7 +202,7 @@ function ForeshadowItem({
       {expanded && (
         <div className="grid gap-3 border-t border-line px-3.5 py-3 sm:grid-cols-2">
           <label className="sm:col-span-2">
-            <span className="mb-1 flex items-baseline justify-between gap-2 text-xs font-medium text-ink-soft">
+            <span className="mb-1 flex items-baseline justify-between gap-2 text-small font-medium text-ink-soft">
               <span>这条伏笔是什么</span>
               <span className="font-normal tabular-nums text-ink-soft/85">{label.text}</span>
             </span>
@@ -216,7 +216,7 @@ function ForeshadowItem({
             />
           </label>
           <label>
-            <span className="mb-1 block text-xs font-medium text-ink-soft">埋在第几章</span>
+            <span className="mb-1 block text-small font-medium text-ink-soft">埋在第几章</span>
             <Input
               type="number"
               min={1}
@@ -227,13 +227,13 @@ function ForeshadowItem({
             />
           </label>
           <label>
-            <span className="mb-1 flex items-baseline justify-between gap-2 text-xs font-medium text-ink-soft">
+            <span className="mb-1 flex items-baseline justify-between gap-2 text-small font-medium text-ink-soft">
               <span>计划在第几章回收</span>
               {draft.planChapter == null && !readOnly && (
                 <button
                   type="button"
                   onClick={() => patch('planChapter', nextFree)}
-                  className="rounded px-1 py-0.5 text-xs font-normal text-brand/85 transition-colors hover:bg-brand/10 hover:text-brand"
+                  className="rounded px-1 py-0.5 text-small font-normal text-brand/85 transition-colors hover:bg-brand/10 hover:text-brand"
                   title={`排到第 ${nextFree} 章，马上开始算逾期`}
                 >
                   排到第 {nextFree} 章
@@ -250,7 +250,7 @@ function ForeshadowItem({
             />
           </label>
           <label className="sm:col-span-2">
-            <span className="mb-1 block text-xs font-medium text-ink-soft">
+            <span className="mb-1 block text-small font-medium text-ink-soft">
               回收思路
               <span className="ml-1.5 font-normal text-ink-soft/85">想到就记，不用等到写那一章</span>
             </span>
@@ -264,7 +264,7 @@ function ForeshadowItem({
             />
           </label>
           <label className="sm:col-span-2">
-            <span className="mb-1 block text-xs font-medium text-ink-soft">
+            <span className="mb-1 block text-small font-medium text-ink-soft">
               实际在第几章回收
               <span className="ml-1.5 font-normal text-ink-soft/85">勾了「已回收」才有用；留空按当前进度算</span>
             </span>
@@ -278,7 +278,7 @@ function ForeshadowItem({
             />
           </label>
           <div className="flex items-center justify-between gap-2 sm:col-span-2">
-            <label className="flex items-center gap-2 text-xs text-ink">
+            <label className="flex items-center gap-2 text-small text-ink">
               <Checkbox
                 size="sm"
                 checked={draft.resolved}
@@ -293,7 +293,7 @@ function ForeshadowItem({
               已经回收了
             </label>
             {readOnly ? (
-              <span className="text-xs text-ink-soft/85">只读身份不能删除</span>
+              <span className="text-small text-ink-soft/85">只读身份不能删除</span>
             ) : (
               <button
                 type="button"
@@ -318,7 +318,7 @@ function ForeshadowItem({
                   }
                 }}
                 onBlur={() => setConfirming(false)}
-                className={`inline-flex h-6 items-center rounded-md px-1.5 text-xs transition-colors ${
+                className={`inline-flex h-6 items-center rounded-md px-1.5 text-small transition-colors ${
                   confirming ? 'bg-danger-bg text-danger-ink' : 'text-ink-soft/85 hover:bg-danger-bg hover:text-danger-ink'
                 }`}
                 title="移入回收站（7 天可恢复）"
@@ -371,7 +371,7 @@ function ForeshadowTimeline({
 
   return (
     <div className="space-y-1.5">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-soft/85">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-small text-ink-soft/85">
         <span className="tabular-nums">第 {from}–{Math.min(end, from + span - 1)} 章 · 共 {end} 章</span>
         <span className="inline-flex items-center gap-1">
           <button
@@ -407,7 +407,7 @@ function ForeshadowTimeline({
                 <div className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-line/35" aria-hidden />
                 <div className="relative flex h-[40px] w-full flex-col items-center justify-end">
                   {showNum && pv > 0 && (
-                    <span className="mb-0.5 text-xs leading-none tabular-nums text-brand/80">{pv}</span>
+                    <span className="mb-0.5 text-small leading-none tabular-nums text-brand/80">{pv}</span>
                   )}
                   <div className="w-[5px] rounded-t-sm bg-brand/45" style={{ height: `${h(pv)}px` }} />
                 </div>
@@ -419,7 +419,7 @@ function ForeshadowTimeline({
                   />
                   {showNum && rv > 0 && (
                     <span
-                      className={`mt-0.5 text-xs leading-none tabular-nums ${
+                      className={`mt-0.5 text-small leading-none tabular-nums ${
                         overdue ? 'text-danger-dot/85' : 'text-warn-ink-soft/85'
                       }`}
                     >
@@ -428,7 +428,7 @@ function ForeshadowTimeline({
                   )}
                 </div>
                 <span
-                  className={`relative mt-0.5 text-xs tabular-nums ${
+                  className={`relative mt-0.5 text-small tabular-nums ${
                     ch % 5 === 0 || ch === end ? 'text-ink-soft/85' : 'text-transparent'
                   }`}
                 >
@@ -439,7 +439,7 @@ function ForeshadowTimeline({
           })}
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft/85">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink-soft/85">
         <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-brand/40" />埋点</span>
         <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-amber-400/75" />还没到章</span>
         <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-danger-dot/85" />过了章没收</span>
@@ -592,7 +592,7 @@ function ForeshadowInner() {
                     toast('导出失败，再试一次', 'error')
                   }
                 }}
-                className="px-2.5 py-1 text-xs"
+                className="px-2.5 py-1 text-small"
               >
                 导出伏笔表 CSV
               </Btn>
@@ -605,7 +605,7 @@ function ForeshadowInner() {
       />
 
       {readOnly && (
-        <div role="status" className="rounded-xl border border-warn-line bg-warn-bg px-4 py-2.5 text-xs leading-relaxed text-warn-ink">
+        <div role="status" className="rounded-xl border border-warn-line bg-warn-bg px-4 py-2.5 text-small leading-relaxed text-warn-ink">
           当前身份「{role}」只能查看：能看、能导出，不能改伏笔。输入框已锁定，新增 / 删除 / 勾选回收都在写库前再拦一次。
           {ROLE_HINT[role]} 要改内容，去设置里把本机身份切回「作者」。
         </div>
@@ -633,7 +633,7 @@ function ForeshadowInner() {
         ) : (
           <ForeshadowTimeline rows={rows} progress={progress} page={timelinePage} onPage={setTimelinePage} />
         )}
-        <p className="mt-2.5 text-xs leading-relaxed text-ink-soft">
+        <p className="mt-2.5 text-small leading-relaxed text-ink-soft">
           {counts.late > 0
             ? `逾期 ${counts.late} 条：从第 ${nextFree} 章起每章收 1 条，${counts.late} 章之内能收完。`
             : counts.open > 0
@@ -657,7 +657,7 @@ function ForeshadowInner() {
               key={t.key}
               type="button"
               onClick={() => setFilter(t.key)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition-[color,background-color,border-color] ${
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-small transition-[color,background-color,border-color] ${
                 filter === t.key
                   ? 'border-brand/35 bg-brand/10 font-medium text-brand'
                   : 'border-line text-ink-soft hover:bg-surface hover:text-ink'
@@ -672,7 +672,7 @@ function ForeshadowInner() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder={`搜内容 / 思路 / 章号（共 ${rows.length} 条）`}
-          className="w-full max-w-[240px] py-1 text-xs"
+          className="w-full max-w-[240px] py-1 text-small"
         />
       </div>
 
@@ -691,16 +691,16 @@ function ForeshadowInner() {
           {groups.map((g) => (
             <div key={g.key} className="space-y-2">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5">
-                <span className={`text-xs font-medium ${g.key === 'late' ? 'text-danger-ink/85' : 'text-ink-soft/85'}`}>
+                <span className={`text-small font-medium ${g.key === 'late' ? 'text-danger-ink/85' : 'text-ink-soft/85'}`}>
                   {g.label}
                 </span>
-                <span className="text-xs tabular-nums text-ink-soft/85">{g.count} 条</span>
+                <span className="text-small tabular-nums text-ink-soft/85">{g.count} 条</span>
                 {g.key.startsWith('open|') && g.count >= 3 && (
-                  <span className="rounded bg-warn-bg-strong px-1 py-0.5 text-xs text-warn-ink-soft">
+                  <span className="rounded bg-warn-bg-strong px-1 py-0.5 text-small text-warn-ink-soft">
                     这一章收得有点挤
                   </span>
                 )}
-                {g.hint && <span className="text-xs text-ink-soft/85">{g.hint}</span>}
+                {g.hint && <span className="text-small text-ink-soft/85">{g.hint}</span>}
                 <span className="h-px flex-1 bg-line/60" />
               </div>
               {g.items.map((f) => (

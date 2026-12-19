@@ -188,13 +188,13 @@ export function SecurityPanel({
             <Btn variant="danger" onClick={() => setStep(1)}>
               开始注销
             </Btn>
-            <span className="text-xs text-ink-soft/85">建议先到「数据与备份」导出一份，注销后这里什么都不剩。</span>
+            <span className="text-small text-ink-soft/85">建议先到「数据与备份」导出一份，注销后这里什么都不剩。</span>
           </div>
         )}
 
         {step === 1 && (
           <div className="space-y-3">
-            <div className="rounded-lg border border-warn-line bg-warn-bg/70 px-3 py-2 text-xs leading-relaxed text-warn-ink">
+            <div className="rounded-lg border border-warn-line bg-warn-bg/70 px-3 py-2 text-small leading-relaxed text-warn-ink">
               第 1 步 / 共 2 步：确认你手上有备份，并输入用户名「{who}」。
             </div>
             <label className="flex cursor-pointer items-start gap-2 text-body">
@@ -226,7 +226,7 @@ export function SecurityPanel({
 
         {step === 2 && (
           <div className="space-y-3">
-            <div className="rounded-lg border border-danger-line bg-danger-bg/70 px-3 py-2 text-xs leading-relaxed text-danger-ink-strong">
+            <div className="rounded-lg border border-danger-line bg-danger-bg/70 px-3 py-2 text-small leading-relaxed text-danger-ink-strong">
               第 2 步 / 共 2 步：输入密码确认。点下去账号立刻停用，7 天内反悔还能登回来。
             </div>
             <Input

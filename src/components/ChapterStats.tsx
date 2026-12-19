@@ -59,9 +59,9 @@ export function ChapterStats({
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
       {cards.map((s) => (
         <div key={s.label} className="rounded-xl border border-line bg-surface px-4 py-3">
-          <div className="text-xs text-ink-soft">{s.label}</div>
+          <div className="text-small text-ink-soft">{s.label}</div>
           <div className={`mt-0.5 text-stat font-semibold tabular-nums ${s.tone}`}>{s.value}</div>
-          <div className="mt-0.5 text-xs text-ink-soft/85">{s.hint}</div>
+          <div className="mt-0.5 text-small text-ink-soft/85">{s.hint}</div>
         </div>
       ))}
     </div>

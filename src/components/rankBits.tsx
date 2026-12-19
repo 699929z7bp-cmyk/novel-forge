@@ -88,7 +88,7 @@ export function MovementBadge({ kind, delta }: { kind?: MoveKind; delta?: number
   const up = kind === 'up'
   return (
     <span
-      className={`inline-flex items-center gap-0.5 text-xs font-semibold tabular-nums ${
+      className={`inline-flex items-center gap-0.5 text-small font-semibold tabular-nums ${
         up ? 'text-danger-ink' : 'text-[#5b7a72]'
       }`}
       aria-label={up ? `上升 ${delta ?? ''} 位` : `下降 ${delta ?? ''} 位`}

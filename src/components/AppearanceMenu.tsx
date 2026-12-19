@@ -58,7 +58,7 @@ export function AppearanceMenu({ theme, onTheme }: { theme: Theme; onTheme: (nex
             setPalette(readPalette())
             toggle()
           }}
-          className="tap inline-flex h-7 items-center gap-1.5 rounded-md px-1.5 text-xs leading-none text-ink-soft transition-colors hover:text-ink hover-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
+          className="tap inline-flex h-7 items-center gap-1.5 rounded-md px-1.5 text-small leading-none text-ink-soft transition-colors hover:text-ink hover-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
           aria-haspopup="menu"
           aria-expanded={open}
           aria-label={`外观：${current.name}，${prefLabel}`}
@@ -75,7 +75,7 @@ export function AppearanceMenu({ theme, onTheme }: { theme: Theme; onTheme: (nex
     >
       {() => (
         <>
-          <div className="px-2 pb-1 pt-1.5 text-xs tracking-[0.12em] text-ink-soft/85">明暗</div>
+          <div className="px-2 pb-1 pt-1.5 text-small tracking-[0.12em] text-ink-soft/85">明暗</div>
           <div role="group" aria-label="明暗" className="grid grid-cols-3 gap-1 px-1">
             {(
               [
@@ -90,7 +90,7 @@ export function AppearanceMenu({ theme, onTheme }: { theme: Theme; onTheme: (nex
                 role="menuitemradio"
                 aria-checked={pref === key}
                 onClick={() => pickPref(key)}
-                className={`rounded-md px-1 py-1.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 ${
+                className={`rounded-md px-1 py-1.5 text-small transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 ${
                   pref === key ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover-solid hover:text-ink'
                 }`}
               >
@@ -98,7 +98,7 @@ export function AppearanceMenu({ theme, onTheme }: { theme: Theme; onTheme: (nex
               </button>
             ))}
           </div>
-          <div className="mt-1.5 border-t border-line px-2 pb-1 pt-1.5 text-xs tracking-[0.12em] text-ink-soft/85">调子</div>
+          <div className="mt-1.5 border-t border-line px-2 pb-1 pt-1.5 text-small tracking-[0.12em] text-ink-soft/85">调子</div>
           {PALETTES.map((p) => {
             const c = theme === 'dark' ? p.dark : p.light
             const on = p.id === palette
@@ -118,9 +118,9 @@ export function AppearanceMenu({ theme, onTheme }: { theme: Theme; onTheme: (nex
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className={`block text-h3 leading-tight ${on ? 'font-medium' : ''}`}>{p.name}</span>
-                  <span className="block text-xs leading-tight text-ink-soft/85">{p.note}</span>
+                  <span className="block text-small leading-tight text-ink-soft/85">{p.note}</span>
                 </span>
-                {on && <span className="text-xs text-brand">✓</span>}
+                {on && <span className="text-small text-brand">✓</span>}
               </button>
             )
           })}

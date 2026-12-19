@@ -33,9 +33,6 @@
   /* 角标、密排表格、字数角标：11px 是最小可读档，不再往下走 */
   --text-micro: 11px;
   --text-micro--line-height: 1.45;
-  /* text-xs 与 small 同义：辅助说明统一 12.5，别再多造一档 */
-  --text-xs: 12.5px;
-  --text-xs--line-height: 1.55;
   /* 页内次统计数字：横幅/存稿/金额等小数字，serif，统一这一档，不再各写 16/17/18/20 */
   --text-stat: 17px;
   --text-stat--line-height: 1.1;
@@ -72,6 +69,26 @@
   --color-danger-ink-strong: #6d2a23;
   --color-danger-dot: #cf4b3d;
   --color-danger-solid: #b4463a;
+
+  /* 成功/正向色板（与 warn、danger 同一套四用途词法）：
+     供修订页「和对得上」、正文两版对照的新增行等正向标记使用。
+     以前写死 emerald-50/700/900，深色下会冒出一块突兀的亮绿；现在换值即可。 */
+  --color-success-bg: #eef6f0;
+  --color-success-line: #cfe4d6;
+  --color-success-ink: #256b48;
+  --color-success-dot: #2f9e63;
+
+  /* 布局尺寸令牌：右栏宽度与弹窗三档，收敛过去 280/272/168px、512/560/660/680px 的多套写法。
+     --rail-w 是通用辅助栏，--rail-w-nav 是设置页窄标签栏（有意更窄，单独一档）。 */
+  --rail-w: 280px;
+  --rail-w-nav: 168px;
+  --dialog-w-sm: 400px;
+  --dialog-w-md: 560px;
+  --dialog-w-lg: 680px;
+
+  /* 主内容区左右内边距：Layout 的 main 与正文页负边距共用，避免 -mx-6 硬编码与响应式 padding 对不齐。
+     令牌定义在 :root/@theme，响应式覆盖走 sm 断点（见 main 的 px-[var(--main-pad)]）。 */
+  --main-pad: 0.75rem; /* 12px，对应原 px-3 */
 }
 
 /* 深色模式走变量覆盖，不走 dark: 类逐个改：
@@ -104,6 +121,11 @@ html.dark {
   --color-danger-ink-strong: #fbd6cf;
   --color-danger-dot: #e06a5a;
   --color-danger-solid: #c05a4c;
+  /* 成功：暗底上浅绿会荧光，压成薄绿底 + 提亮字（与 warn/danger 同一处理） */
+  --color-success-bg: #16281e;
+  --color-success-line: #2d4a39;
+  --color-success-ink: #9fd9b8;
+  --color-success-dot: #4cba7d;
   color-scheme: dark;
 }
 
@@ -116,6 +138,14 @@ html.dark {
   --shadow-card: 0 1px 2px rgba(31, 29, 26, 0.04), 0 10px 28px -20px rgba(31, 29, 26, 0.25);
   --shadow-card-hover: 0 2px 4px rgba(31, 29, 26, 0.05), 0 16px 36px -22px rgba(31, 29, 26, 0.35);
   --shadow-stat: 0 1px 2px rgba(31, 29, 26, 0.04);
+}
+
+/* 主内容区 padding 的 sm 断点覆盖（对应原 sm:px-7=28px）。
+   背景三块/顶栏/正文页共用这一变量，正文负边距取它的相反数即可对齐。 */
+@media (min-width: 640px) {
+  :root {
+    --main-pad: 1.75rem;
+  }
 }
 
 html.dark {

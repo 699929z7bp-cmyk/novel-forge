@@ -90,7 +90,7 @@ function MaterialsInner() {
             r.chapterRef != null ? (
               <Link
                 to={`/manuscript?index=${r.chapterRef}`}
-                className="mt-2 inline-block text-xs font-medium text-brand underline"
+                className="mt-2 inline-block text-small font-medium text-brand underline"
               >
                 跳到第 {r.chapterRef} 章 →
               </Link>

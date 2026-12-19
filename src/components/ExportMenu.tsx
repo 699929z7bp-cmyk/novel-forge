@@ -229,7 +229,7 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
             onClick={toggle}
             aria-haspopup="menu"
             aria-expanded={open}
-            className="tap active:bg-paper-deep inline-flex h-7 items-center justify-center rounded-md border border-line bg-surface px-2 text-xs text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-ink-soft/50 hover:text-ink"
+            className="tap active:bg-paper-deep inline-flex h-7 items-center justify-center rounded-md border border-line bg-surface px-2 text-small text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-ink-soft/50 hover:text-ink"
           >
             导出
           </button>
@@ -241,14 +241,14 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
               type="button"
               onClick={() => setOnlyDone((v) => !v)}
               aria-pressed={onlyDone}
-              className={`mb-1 flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs transition-[color,background-color] ${
+              className={`mb-1 flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-small transition-[color,background-color] ${
                 onlyDone ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover:bg-paper'
               }`}
             >
               <span>{onlyDone ? '只导定稿章' : '全部有正文的章'}</span>
               <span className="tabular-nums">{onlyDone ? `${doneCount} 章` : `共 ${chapters.filter((c) => (c.content ?? '').trim()).length} 章`}</span>
             </button>
-            <div className="px-2 py-1.5 text-xs text-ink-soft">
+            <div className="px-2 py-1.5 text-small text-ink-soft">
               {busy ? '导出中…' : ready ? `导出 ${ready} 章` : onlyDone ? '还没有定稿章，先写一章再标定稿' : '还没有正文，先写一章'}
             </div>
             {FORMATS.map((f) => (
@@ -262,12 +262,12 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
                 }}
                 className="block w-full rounded-lg px-2 py-1.5 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] hover-solid disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <div className="text-xs font-medium">{f.label}</div>
-                <div className="mt-0.5 text-xs text-ink-soft">{f.desc}</div>
+                <div className="text-small font-medium">{f.label}</div>
+                <div className="mt-0.5 text-small text-ink-soft">{f.desc}</div>
               </button>
             ))}
             <div className="mt-1 border-t border-line pt-1">
-              <div className="px-2 pb-0.5 text-xs text-ink-soft/70">细纲表（不依赖正文）</div>
+              <div className="px-2 pb-0.5 text-small text-ink-soft/70">细纲表（不依赖正文）</div>
               <button
                 type="button"
                 disabled={chapters.length === 0 || busy}
@@ -277,8 +277,8 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
                 }}
                 className="block w-full rounded-lg px-2 py-1.5 text-left transition-[color,background-color] hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <div className="text-xs font-medium">细纲表 CSV</div>
-                <div className="mt-0.5 text-xs text-ink-soft">章号 / 标题 / 故事天 / 目标 / 冲突 / 钩子 / 爽点 / 人物 / 字数 / 状态，按卷分组，Excel 可打开</div>
+                <div className="text-small font-medium">细纲表 CSV</div>
+                <div className="mt-0.5 text-small text-ink-soft">章号 / 标题 / 故事天 / 目标 / 冲突 / 钩子 / 爽点 / 人物 / 字数 / 状态，按卷分组，Excel 可打开</div>
               </button>
               <button
                 type="button"
@@ -289,8 +289,8 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
                 }}
                 className="block w-full rounded-lg px-2 py-1.5 text-left transition-[color,background-color] hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <div className="text-xs font-medium">细纲表 Markdown</div>
-                <div className="mt-0.5 text-xs text-ink-soft">按卷分段的表格，适合贴进文档或交给编辑</div>
+                <div className="text-small font-medium">细纲表 Markdown</div>
+                <div className="mt-0.5 text-small text-ink-soft">按卷分段的表格，适合贴进文档或交给编辑</div>
               </button>
             </div>
             {ranged.length > 0 && (
@@ -304,15 +304,15 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
                   }}
                   className="block w-full rounded-lg px-2 py-1.5 text-left transition-[color,background-color] hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  <div className="text-xs font-medium">按卷打包（ZIP）</div>
-                  <div className="mt-0.5 text-xs text-ink-soft">
+                  <div className="text-small font-medium">按卷打包（ZIP）</div>
+                  <div className="mt-0.5 text-small text-ink-soft">
                     {ranged.length} 卷 + 未分卷 · 一卷一个 TXT
                   </div>
                 </button>
               </div>
             )}
             <div className="mt-1 border-t border-line pt-1">
-              <div className="px-2 pb-0.5 text-xs text-ink-soft/70">给别的工具</div>
+              <div className="px-2 pb-0.5 text-small text-ink-soft/70">给别的工具</div>
               <button
                 type="button"
                 disabled={!ready || busy}
@@ -322,8 +322,8 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
                 }}
                 className="block w-full rounded-lg px-2 py-1.5 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <div className="text-xs font-medium">Obsidian 分章包（ZIP）</div>
-                <div className="mt-0.5 text-xs text-ink-soft">一章一个 .md，front matter 带目标 / 冲突 / 钩子 / 爽点 / 人物和目录页</div>
+                <div className="text-small font-medium">Obsidian 分章包（ZIP）</div>
+                <div className="mt-0.5 text-small text-ink-soft">一章一个 .md，front matter 带目标 / 冲突 / 钩子 / 爽点 / 人物和目录页</div>
               </button>
               <button
                 type="button"
@@ -334,11 +334,11 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
                 }}
                 className="block w-full rounded-lg px-2 py-1.5 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <div className="text-xs font-medium">JSON 结构化（选题 + 卷 + 章）</div>
-                <div className="mt-0.5 text-xs text-ink-soft">字段固定，含卷纲与细纲（目标 / 冲突 / 钩子 / 爽点 / 人物），给看板、脚本读</div>
+                <div className="text-small font-medium">JSON 结构化（选题 + 卷 + 章）</div>
+                <div className="mt-0.5 text-small text-ink-soft">字段固定，含卷纲与细纲（目标 / 冲突 / 钩子 / 爽点 / 人物），给看板、脚本读</div>
               </button>
             </div>
-            <div className="mt-1 border-t border-line px-2 pb-1 pt-1.5 text-xs leading-relaxed text-ink-soft/85">
+            <div className="mt-1 border-t border-line px-2 pb-1 pt-1.5 text-small leading-relaxed text-ink-soft/85">
               空章不导出，章号保持原编号，不会把第 6 章写成第 5 章。
             </div>
           </>
@@ -348,14 +348,14 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
       {issues && (
         <Dialog label="导出前体检" onClose={closeReview} panelClassName="w-full max-w-md rounded-2xl border border-line bg-surface p-4 shadow-2xl">
           <div className="text-body font-medium">导出前体检</div>
-          <p className="mt-1 text-xs leading-relaxed text-ink-soft/85">
+          <p className="mt-1 text-small leading-relaxed text-ink-soft/85">
             下面这些不拦导出，但交稿前值得看一眼。
           </p>
           <ul className="mt-3 space-y-2">
             {issues.map((it, i) => (
               <li
                 key={i}
-                className={`flex gap-2 rounded-lg border px-2.5 py-2 text-xs leading-relaxed ${
+                className={`flex gap-2 rounded-lg border px-2.5 py-2 text-small leading-relaxed ${
                   it.level === 'error'
                     ? 'border-danger-line bg-danger-bg text-danger-ink-strong'
                     : 'border-warn-line bg-warn-bg text-warn-ink'
@@ -384,14 +384,14 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
             <button
               type="button"
               onClick={closeReview}
-              className="rounded-md border border-line/70 px-2.5 py-1.5 text-xs text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+              className="rounded-md border border-line/70 px-2.5 py-1.5 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
             >
               回去改
             </button>
             <button
               type="button"
               onClick={confirmExport}
-              className="rounded-md bg-brand px-2.5 py-1.5 text-xs font-medium text-surface transition-colors hover:bg-brand/90"
+              className="rounded-md bg-brand px-2.5 py-1.5 text-small font-medium text-surface transition-colors hover:bg-brand/90"
             >
               仍要导出
             </button>
@@ -402,7 +402,7 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
       {msg && (
         <div
           role={msg.ok ? 'status' : 'alert'}
-          className={`fixed bottom-5 right-6 z-40 w-64 rounded-lg px-3 py-2 text-xs leading-relaxed shadow-lg ${
+          className={`fixed bottom-5 right-6 z-40 w-64 rounded-lg px-3 py-2 text-small leading-relaxed shadow-lg ${
             msg.ok ? 'bg-ink text-paper' : 'bg-danger-solid text-white'
           }`}
         >

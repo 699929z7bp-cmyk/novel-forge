@@ -80,7 +80,7 @@ export function BenchManualEntry({
 
   if (!canEdit) {
     return (
-      <div className="text-xs leading-relaxed text-ink-soft/85">
+      <div className="text-small leading-relaxed text-ink-soft/85">
         手动录入对标书 —— 当前身份只读，不能修改调研数据。切回作者 / 编辑即可录入。
       </div>
     )
@@ -88,7 +88,7 @@ export function BenchManualEntry({
 
   return (
     <div className="space-y-3">
-      <div className="rounded-md border border-line/70 bg-paper/60 px-3 py-2 text-xs leading-relaxed text-ink-soft">
+      <div className="rounded-md border border-line/70 bg-paper/60 px-3 py-2 text-small leading-relaxed text-ink-soft">
         联网拉不到时（网页版、旧桌面版、额度用尽）用这里。每行一本：
         <span className="mx-1 rounded bg-paper-deep px-1 font-mono text-micro">书名 | 作者 | 字数(万字) | 状态</span>
         只有书名必填，其余可省；状态写「完结」才标完结，其余按连载。
@@ -109,7 +109,7 @@ export function BenchManualEntry({
         </Btn>
         {rows.length > 0 && (
           <>
-            <span className="text-xs text-ink-soft/85">
+            <span className="text-small text-ink-soft/85">
               解析 {rows.length} 本 · 可导入 {fresh.length} 本
               {dupCount > 0 && ` · ${dupCount} 本已在库`}
             </span>
@@ -154,7 +154,7 @@ export function BenchManualEntry({
                       aria-label="状态"
                       value={r.status}
                       onChange={(e) => editRow(i, { status: e.target.value as ManualBenchmark['status'] })}
-                      className="ctl-select rounded-md border border-line bg-surface px-2 text-xs text-ink"
+                      className="ctl-select rounded-md border border-line bg-surface px-2 text-small text-ink"
                     >
                       <option value="连载">连载</option>
                       <option value="完结">完结</option>
@@ -162,7 +162,7 @@ export function BenchManualEntry({
                   </div>
                 </div>
                 {dup ? (
-                  <span className="shrink-0 text-xs text-ink-soft/70">已在库</span>
+                  <span className="shrink-0 text-small text-ink-soft/70">已在库</span>
                 ) : (
                   <Btn variant="ghost" size="sm" onClick={() => dropRow(i)} className="shrink-0">
                     移除

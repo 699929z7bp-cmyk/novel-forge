@@ -25,9 +25,9 @@ export function EmptyGuide({
     >
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-line bg-surface px-4 py-3">
-          <div className="text-xs text-ink-soft">范例 · {tpl.label}</div>
+          <div className="text-small text-ink-soft">范例 · {tpl.label}</div>
           <div className="mt-1.5 text-sm font-medium text-ink">{tpl.example.title}</div>
-          <dl className="mt-2 space-y-1.5 text-xs">
+          <dl className="mt-2 space-y-1.5 text-small">
             <div className="flex gap-2">
               <dt className="w-9 shrink-0 text-ink-soft/85">目标</dt>
               <dd className="min-w-0 text-ink">{tpl.example.goal}</dd>
@@ -46,7 +46,7 @@ export function EmptyGuide({
             </div>
           </dl>
         </div>
-        <div className="space-y-2 text-xs leading-relaxed text-ink-soft">
+        <div className="space-y-2 text-small leading-relaxed text-ink-soft">
           <p><span className="font-medium text-ink">目标</span>：{tpl.hints.goal}</p>
           <p><span className="font-medium text-ink">冲突</span>：{tpl.hints.conflict}</p>
           <p><span className="font-medium text-ink">钩子</span>：{tpl.hints.hook}</p>

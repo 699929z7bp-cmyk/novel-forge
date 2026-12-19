@@ -124,9 +124,9 @@ function ChoiceRow({
   return (
     <div>
       <div className="mb-1.5 flex items-baseline gap-2">
-        <span className="text-xs font-medium">{label}</span>
-        {hint && <span className="text-xs text-ink-soft/85">{hint}</span>}
-        <span className={`ml-auto text-xs ${value ? 'text-brand' : 'text-ink-soft/85'}`}>
+        <span className="text-small font-medium">{label}</span>
+        {hint && <span className="text-small text-ink-soft/85">{hint}</span>}
+        <span className={`ml-auto text-small ${value ? 'text-brand' : 'text-ink-soft/85'}`}>
           {value ? (disabled ? '已锁' : '已选') : '未选'}
         </span>
       </div>
@@ -167,7 +167,7 @@ function ChoiceRow({
               aria-disabled={disabled || undefined}
               onClick={() => onChange(on ? '' : v)}
               title={disabled ? '方向已锁定，先解锁才能改' : desc}
-              className={`flex min-h-11 w-full items-start gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-[color,background-color,border-color,box-shadow,transform,opacity] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0 ${
+              className={`flex min-h-11 w-full items-start gap-2 rounded-lg border px-3 py-2 text-left text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0 ${
                 on
                   ? 'border-brand bg-brand/8 text-brand ring-1 ring-brand/20'
                   : 'border-line bg-surface text-ink-soft hover:border-ink-soft/40 hover:text-ink'
@@ -175,7 +175,7 @@ function ChoiceRow({
             >
               <span className="min-w-0 flex-1">
                 <span className={on ? 'font-medium' : ''}>{v}</span>
-                {desc && <span className="mt-0.5 block text-xs leading-snug text-ink-soft/85">{desc}</span>}
+                {desc && <span className="mt-0.5 block text-small leading-snug text-ink-soft/85">{desc}</span>}
               </span>
               <span
                 aria-hidden
@@ -190,7 +190,7 @@ function ChoiceRow({
         })}
       </div>
       {means && value && means[value] && (
-        <p className="mt-2 border-l-2 border-brand/30 pl-2 text-xs leading-relaxed text-ink-soft">
+        <p className="mt-2 border-l-2 border-brand/30 pl-2 text-small leading-relaxed text-ink-soft">
           选了它意味着：{means[value]}
         </p>
       )}
@@ -289,7 +289,7 @@ function DirectionInner() {
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="mt-3 rounded-md border border-danger-line-strong px-3 py-1.5 text-xs font-medium hover:bg-danger-bg-strong"
+            className="mt-3 rounded-md border border-danger-line-strong px-3 py-1.5 text-small font-medium hover:bg-danger-bg-strong"
           >
             重新加载
           </button>
@@ -684,7 +684,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               onClick={() => setTplOpen(true)}
               disabled={locked}
               title={!canEdit ? `当前身份「${role}」不能改方向` : dir.lockedAt ? '方向已锁定：解锁后可套模板' : '按题材预填六维与纪律，只补空白，不覆盖已写内容'}
-              className="min-h-11 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs text-ink-soft transition hover:border-ink-soft/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0"
+              className="min-h-11 rounded-lg border border-line bg-surface px-3 py-1.5 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0"
             >
               用题材模板
             </button>
@@ -693,7 +693,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                 已锁定 · {new Date(dir.lockedAt).toLocaleDateString('zh-CN')}
               </Badge>
             )}
-            <div className="flex min-h-5 items-center gap-1.5 text-xs" aria-live="polite">
+            <div className="flex min-h-5 items-center gap-1.5 text-small" aria-live="polite">
               {saveStatus === 'saving' && <span className="text-ink-soft">保存中…</span>}
               {saveStatus === 'error' && (
                 <span className="flex items-center gap-1.5 text-danger" title={saveError}>
@@ -728,11 +728,11 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                   style={{ width: `${(progress.done / progress.total) * 100}%` }}
                 />
               </div>
-              <span className="text-xs text-ink-soft">
+              <span className="text-small text-ink-soft">
                 {progress.done}/{progress.total}
               </span>
               {progress.done === progress.total && reds.length > 0 && (
-                <span className="text-xs font-medium text-danger">· {reds.length} 处红线</span>
+                <span className="text-small font-medium text-danger">· {reds.length} 处红线</span>
               )}
             </div>
           </div>
@@ -740,7 +740,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
       />
 
       {!canEdit && (
-        <div className="rounded-xl border border-warn-line-strong bg-warn-bg px-3.5 py-2.5 text-xs leading-relaxed text-warn-ink" role="status">
+        <div className="rounded-xl border border-warn-line-strong bg-warn-bg px-3.5 py-2.5 text-small leading-relaxed text-warn-ink" role="status">
           当前身份是「{role}」：方向只读，六维、定位、纪律都不能改。要给意见请去正文页写批注；要改选题，在「协作与权限」切回作者。
         </div>
       )}
@@ -749,11 +749,11 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
         <div className="flex min-w-0 flex-col gap-3 lg:gap-4">
 
           {project?.verdict && (
-            <details className="order-9 rounded-xl border border-line/80 bg-surface px-3.5 py-2.5 text-xs leading-relaxed shadow-[var(--shadow-card)]">
+            <details className="order-9 rounded-xl border border-line/80 bg-surface px-3.5 py-2.5 text-small leading-relaxed shadow-[var(--shadow-card)]">
               <summary className="flex cursor-pointer list-none items-center gap-2 font-semibold text-ink [&::-webkit-details-marker]:hidden">
                 曾经的判断（只读）
                 <Badge tone="muted">{verdictLabel}</Badge>
-                <span className="ml-auto text-xs font-normal text-ink-soft/85">展开</span>
+                <span className="ml-auto text-small font-normal text-ink-soft/85">展开</span>
               </summary>
               <div className="mt-2 space-y-1.5">
                 <p className="text-ink-soft/85">这是旧记录，不影响分组和一致性检查；要清掉可以点下面的「清除旧决定」。</p>
@@ -774,7 +774,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                     onConfirm={clearVerdict}
                     title="清除这条旧决定"
                     confirmText="确认清除"
-                    className="ml-auto text-xs text-ink-soft underline decoration-dotted underline-offset-2 hover:text-danger"
+                    className="ml-auto text-small text-ink-soft underline decoration-dotted underline-offset-2 hover:text-danger"
                   >
                     清除旧决定
                   </ConfirmButton>
@@ -782,40 +782,40 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               </div>
             </details>
           )}
-          <div className="order-2 hidden flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-line/80 bg-surface px-3.5 py-2.5 text-xs shadow-[var(--shadow-card)] lg:order-none lg:flex">
-            <span className="text-xs font-medium text-ink-soft/85">当前方向</span>
+          <div className="order-2 hidden flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-line/80 bg-surface px-3.5 py-2.5 text-small shadow-[var(--shadow-card)] lg:order-none lg:flex">
+            <span className="text-small font-medium text-ink-soft/85">当前方向</span>
             {summary.map((s) => (
               <button
                 key={s.key}
                 onClick={() => jumpTo(s.id)}
                 className={`inline-flex min-h-11 items-center sm:min-h-0 ${s.value ? 'text-ink hover:text-brand' : 'text-ink-soft/85 underline decoration-dotted underline-offset-2 hover:text-ink'}`}
               >
-                <span className="text-xs text-ink-soft/85">{s.key}</span> {s.value || '未定'}
+                <span className="text-small text-ink-soft/85">{s.key}</span> {s.value || '未定'}
               </button>
             ))}
             <span className="ml-auto flex items-center gap-1.5">
               <button
                 onClick={copyDirection}
-                className="inline-flex min-h-11 min-w-[4.5rem] items-center justify-center rounded-lg border border-line px-2 py-1 text-xs text-ink-soft transition hover:border-ink-soft/40 hover:text-ink sm:min-h-0"
+                className="inline-flex min-h-11 min-w-[4.5rem] items-center justify-center rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink sm:min-h-0"
               >
                 <span role="status" aria-live="polite">{copied || '复制'}</span>
               </button>
               <button
                 onClick={downloadMarkdown}
-                className="min-h-11 rounded-lg border border-line px-2 py-1 text-xs text-ink-soft transition hover:border-ink-soft/40 hover:text-ink sm:min-h-0"
+                className="min-h-11 rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink sm:min-h-0"
               >
                 Markdown
               </button>
               <button
                 onClick={printDirection}
-                className="min-h-11 rounded-lg border border-line px-2 py-1 text-xs text-ink-soft transition hover:border-ink-soft/40 hover:text-ink sm:min-h-0"
+                className="min-h-11 rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink sm:min-h-0"
               >
                 打印 / PDF
               </button>
             </span>
           </div>
 
-          <div className="order-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-line/80 bg-surface px-3.5 py-2.5 text-xs lg:order-none">
+          <div className="order-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-line/80 bg-surface px-3.5 py-2.5 text-small lg:order-none">
             <span className="font-medium text-ink-soft/85">方向版本</span>
             <span className="text-ink">v{dir.version ?? 1}</span>
             <span className="text-ink-soft/85">
@@ -830,8 +830,8 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                   onConfirm={doUnlock}
                   title="解锁后可以改视角 / 结构等"
                   confirmText="确认解锁"
-                  className="min-h-11 rounded-lg border border-line px-2 py-1 text-xs text-ink-soft hover:text-ink sm:min-h-0"
-                  confirmClassName="min-h-11 rounded-lg border border-danger/40 bg-danger/10 px-2 py-1 text-xs text-danger sm:min-h-0"
+                  className="min-h-11 rounded-lg border border-line px-2 py-1 text-small text-ink-soft hover:text-ink sm:min-h-0"
+                  confirmClassName="min-h-11 rounded-lg border border-danger/40 bg-danger/10 px-2 py-1 text-small text-danger sm:min-h-0"
                 >
                   解锁
                 </ConfirmButton>
@@ -841,7 +841,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                 <span className="hidden text-ink-soft/85 sm:inline">锁定后六维只读，防止写到一半换方向</span>
                 <button
                   onClick={doLock}
-                  className="min-h-11 rounded-lg border border-line px-2 py-1 text-xs text-ink-soft transition hover:border-ink-soft/40 hover:text-ink sm:min-h-0"
+                  className="min-h-11 rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink sm:min-h-0"
                 >
                   锁定方向
                 </button>
@@ -855,12 +855,12 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               rows={6}
               autoFocus
               onFocus={(e) => e.currentTarget.select()}
-              className="w-full rounded-xl border border-line bg-paper/60 p-2.5 font-sans text-xs leading-relaxed whitespace-pre-wrap text-ink-soft"
+              className="w-full rounded-xl border border-line bg-paper/60 p-2.5 font-sans text-small leading-relaxed whitespace-pre-wrap text-ink-soft"
             />
           )}
 
           {progress.done > 0 && sortedIssues.length === 0 && (
-            <p className="order-8 rounded-xl border border-brand/25 bg-brand/[0.05] px-3 py-2 text-xs leading-relaxed text-brand lg:order-none">
+            <p className="order-8 rounded-xl border border-brand/25 bg-brand/[0.05] px-3 py-2 text-small leading-relaxed text-brand lg:order-none">
               ✓ 没有发现矛盾：方向和你写下的细纲、人物、频道约束对得上。
             </p>
           )}
@@ -870,16 +870,16 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
             desc="机器能查的部分：方向和已经写下的东西对不上，或者几个选择之间互相打架。"
             className={`order-8 lg:order-none ${progress.done === 0 || sortedIssues.length === 0 ? 'hidden' : ''}`}
             actions={
-              <span className="text-xs text-ink-soft" role="status" aria-live="polite" aria-label="一致性检查结果">
+              <span className="text-small text-ink-soft" role="status" aria-live="polite" aria-label="一致性检查结果">
                 {reds.length} 红 · {yellows.length} 黄
                 {infos.length > 0 ? ` · ${infos.length} 条样本提示` : ''}
               </span>
             }
           >
             {progress.done === 0 ? (
-              <p className="text-xs leading-relaxed text-ink-soft/80">方向还没开始填，填完后这里会自动对账。</p>
+              <p className="text-small leading-relaxed text-ink-soft/80">方向还没开始填，填完后这里会自动对账。</p>
             ) : sortedIssues.length === 0 ? (
-              <p className="text-xs leading-relaxed text-ink-soft">
+              <p className="text-small leading-relaxed text-ink-soft">
                 没有发现矛盾：方向和你写下的细纲、人物、频道约束是一致的。
               </p>
             ) : (
@@ -887,7 +887,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                 {sortedIssues.map((i) => (
                   <div
                     key={i.key}
-                    className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${
+                    className={`rounded-lg border px-3 py-2 text-small leading-relaxed ${
                       i.level === 'red'
                         ? 'border-danger-line bg-danger-bg text-danger-ink-strong'
                         : i.level === 'yellow'
@@ -1052,8 +1052,8 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
 
               <div className="mt-4 rounded-lg border border-line bg-paper/60 p-4">
                 <div className="space-y-1">
-                  <div className="text-xs text-ink-soft">一句话定位{dir.oneLine.trim() ? '（手写）' : '（自动拼接）'}</div>
-                  <div className={`text-xs leading-relaxed ${lineOk ? 'text-brand' : 'text-ink-soft/85'}`}>
+                  <div className="text-small text-ink-soft">一句话定位{dir.oneLine.trim() ? '（手写）' : '（自动拼接）'}</div>
+                  <div className={`text-small leading-relaxed ${lineOk ? 'text-brand' : 'text-ink-soft/85'}`}>
                     {oneLineState.complete ? '✓ 已完成 · ' : ''}
                     {oneLine ? `${lineLen} 字 · ` : ''}
                     {lineHint}
@@ -1087,7 +1087,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               <div className="space-y-2">
                 {Array.from({ length: slots }, (_, i) => (
                   <div key={i} className="flex items-start gap-2">
-                    <span className="mt-2.5 w-5 shrink-0 text-center text-xs text-ink-soft/85">{i + 1}</span>
+                    <span className="mt-2.5 w-5 shrink-0 text-center text-small text-ink-soft/85">{i + 1}</span>
                     <Textarea
                       value={dir.discipline[i] ?? ''}
                       grow
@@ -1114,14 +1114,14 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                 ))}
               </div>
               {slots > 3 && (
-                <p className="mt-2 text-xs leading-relaxed text-ink-soft/85">
+                <p className="mt-2 text-small leading-relaxed text-ink-soft/85">
                   这本书记着 {slots} 条纪律（旧的导入或同步留下的）。分母按实际条数算，{slots + 7} 格；清空几条就自动收回
                   3 格。
                 </p>
               )}
 
               <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                <span className="text-xs text-ink-soft/85">常用：</span>
+                <span className="text-small text-ink-soft/85">常用：</span>
                 {DISCIPLINE_TEMPLATES.map((t) => {
                   const used = dir.discipline.includes(t)
                   const full = ruleCount >= slots && !used
@@ -1136,7 +1136,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                       onClick={() => fillRule(t)}
                       disabled={used || full || locked}
                       title={title}
-                      className={`min-h-11 rounded-md border px-2 py-1 text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 sm:min-h-0 ${
+                      className={`min-h-11 rounded-md border px-2 py-1 text-small transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 sm:min-h-0 ${
                         used
                           ? 'border-brand/30 bg-brand/8 text-brand/70'
                           : full
@@ -1164,8 +1164,8 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
             </Section>
           </div>
 
-          <details className="order-10 rounded-xl border border-line bg-surface px-4 py-3 text-xs leading-relaxed text-ink-soft lg:order-none">
-            <summary className="cursor-pointer list-none text-xs font-semibold text-ink [&::-webkit-details-marker]:hidden">
+          <details className="order-10 rounded-xl border border-line bg-surface px-4 py-3 text-small leading-relaxed text-ink-soft lg:order-none">
+            <summary className="cursor-pointer list-none text-small font-semibold text-ink [&::-webkit-details-marker]:hidden">
               方向版本 · v{dir.version ?? 1} · {(dir.history ?? []).length} 次改动
               <span className="ml-2 font-normal text-ink-soft/85">点开看谁在什么时候改了什么</span>
             </summary>
@@ -1203,28 +1203,28 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                 <button
                   key={g.label}
                   onClick={() => jumpTo(g.id)}
-                  className="flex min-h-11 w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-xs hover:bg-paper-deep sm:min-h-0"
+                  className="flex min-h-11 w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-small hover:bg-paper-deep sm:min-h-0"
                 >
                   <span className={g.ok ? 'text-brand' : 'text-ink-soft/85'}>{g.ok ? '✓' : '○'}</span>
                   <span className={g.ok ? 'text-ink-soft' : 'text-ink'}>{g.label}</span>
-                  {!g.ok && <span className="ml-auto text-xs text-ink-soft/85">去填 →</span>}
+                  {!g.ok && <span className="ml-auto text-small text-ink-soft/85">去填 →</span>}
                 </button>
               ))}
             </div>
             {progress.done === progress.total && reds.length > 0 && (
-              <p className="mt-2 rounded-lg border border-danger-line bg-danger-bg px-2 py-1.5 text-xs leading-relaxed text-danger-ink-strong">
+              <p className="mt-2 rounded-lg border border-danger-line bg-danger-bg px-2 py-1.5 text-small leading-relaxed text-danger-ink-strong">
                 {progress.total} 格填满，但有 {reds.length} 处红线没改——还不算完成，去③也会带着矛盾走。
               </p>
             )}
             {progress.done === progress.total && reds.length === 0 && yellows.length > 0 && (
-              <p className="mt-2 text-xs leading-relaxed text-ink-soft/85">
+              <p className="mt-2 text-small leading-relaxed text-ink-soft/85">
                 填满了，另有 {yellows.length} 处要注意；黄线不挡你去③。
               </p>
             )}
             {openGaps.length > 0 && (
               <button
                 onClick={() => jumpTo(openGaps[0].id)}
-                className="mt-3 min-h-11 w-full rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-paper transition hover:opacity-90 sm:min-h-0"
+                className="mt-3 min-h-11 w-full rounded-lg bg-brand px-3 py-1.5 text-small font-medium text-paper transition hover:opacity-90 sm:min-h-0"
               >
                 去填第一个缺口 · {openGaps[0].label}
               </button>
@@ -1256,14 +1256,14 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
             onConfirm={clearPage}
             title="清空本页的选择、定位、纪律和备注"
             confirmText="确认清空"
-            className="min-h-11 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs text-ink-soft transition hover:border-danger/50 hover:text-danger sm:min-h-0"
+            className="min-h-11 rounded-lg border border-line bg-surface px-3 py-1.5 text-small text-ink-soft transition hover:border-danger/50 hover:text-danger sm:min-h-0"
           >
             清空本页
           </ConfirmButton>
         )}
         <button
           onClick={() => document.querySelector<HTMLElement>('main')?.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="ml-auto min-h-11 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs text-ink-soft transition hover:border-ink-soft/40 hover:text-ink sm:min-h-0"
+          className="ml-auto min-h-11 rounded-lg border border-line bg-surface px-3 py-1.5 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink sm:min-h-0"
         >
           回到顶部
         </button>
@@ -1275,13 +1275,13 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="text-base font-semibold text-ink">从题材模板开始</div>
-                <p className="mt-1 text-xs leading-relaxed text-ink-soft">
+                <p className="mt-1 text-small leading-relaxed text-ink-soft">
                   模板只预填六维、定位和三条纪律，省掉第一轮空白；套用后仍可逐项改。默认只补空白，已写过的内容不动。
                 </p>
               </div>
               <button
                 onClick={() => setTplOpen(false)}
-                className="shrink-0 rounded-lg border border-line px-2 py-1 text-xs text-ink-soft"
+                className="shrink-0 rounded-lg border border-line px-2 py-1 text-small text-ink-soft"
                 aria-label="关闭模板"
               >
                 关闭
@@ -1297,12 +1297,12 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                     <button
                       onClick={() => useTemplate(tpl)}
                       aria-label={`用「${tpl.name}」模板`}
-                      className="ml-auto min-h-11 rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-paper sm:min-h-0"
+                      className="ml-auto min-h-11 rounded-lg bg-brand px-3 py-1.5 text-small font-medium text-paper sm:min-h-0"
                     >
                       用这套
                     </button>
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-ink-soft">{tpl.pitch}</p>
+                  <p className="mt-1 text-small leading-relaxed text-ink-soft">{tpl.pitch}</p>
                   <div className="mt-2 flex flex-wrap gap-1.5 text-micro text-ink-soft">
                     {[tpl.values.pov, tpl.values.structure, tpl.values.tone, tpl.values.style, tpl.values.mainPleasure, tpl.values.mainHook].map((v) => (
                       <span key={v} className="rounded-full border border-line px-2 py-0.5">
@@ -1315,7 +1315,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               ))}
             </div>
 
-            <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-2 text-xs text-ink-soft">
+            <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-2 text-small text-ink-soft">
               <input
                 type="checkbox"
                 checked={tplOverwrite}
@@ -1334,18 +1334,18 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
             <div className="text-base font-semibold text-ink">
               把「{pendingChange.label}」改成「{pendingChange.value}」？
             </div>
-            <p className="mt-2 text-xs leading-relaxed text-ink-soft">
+            <p className="mt-2 text-small leading-relaxed text-ink-soft">
               这本书已经有：设定 {pendingChange.impact.settings} 条 · 大纲 {pendingChange.impact.volumes} 卷 · 细纲{' '}
               {pendingChange.impact.chapters} 章 · 正文 {pendingChange.impact.manuscript} 章。改完后这些内容可能和方向对不上，
               建议改完先跑一次一致性检查。
             </p>
-            <p className="mt-2 text-xs leading-relaxed text-ink-soft/85">
+            <p className="mt-2 text-small leading-relaxed text-ink-soft/85">
               原值：{(dir as unknown as Record<string, string>)[pendingChange.field] || '未定'} → 新值：{pendingChange.value}
             </p>
             <div className="mt-4 flex justify-end gap-2">
               <button
                 onClick={() => setPendingChange(null)}
-                className="min-h-11 rounded-lg border border-line px-3 py-1.5 text-xs text-ink-soft sm:min-h-0"
+                className="min-h-11 rounded-lg border border-line px-3 py-1.5 text-small text-ink-soft sm:min-h-0"
               >
                 先不改
               </button>
@@ -1354,7 +1354,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                   patch({ [pendingChange.field]: pendingChange.value } as Partial<DirectionProfile>)
                   setPendingChange(null)
                 }}
-                className="min-h-11 rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-paper sm:min-h-0"
+                className="min-h-11 rounded-lg bg-brand px-3 py-1.5 text-small font-medium text-paper sm:min-h-0"
               >
                 仍然要改
               </button>

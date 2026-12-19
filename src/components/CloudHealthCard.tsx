@@ -46,7 +46,7 @@ export function CloudHealthCard() {
         </Btn>
       }
     >
-      <div className="space-y-2 text-xs leading-relaxed">
+      <div className="space-y-2 text-small leading-relaxed">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-ink-soft">当前服务器</span>
           <code className="break-all rounded-md border border-line bg-paper/70 px-2 py-1 text-small text-ink">
@@ -64,7 +64,7 @@ export function CloudHealthCard() {
       </div>
 
       {down && (
-        <div className="mt-3 space-y-2 rounded-lg border border-warn-line-strong bg-warn-bg px-3 py-2.5 text-xs leading-relaxed text-warn-ink">
+        <div className="mt-3 space-y-2 rounded-lg border border-warn-line-strong bg-warn-bg px-3 py-2.5 text-small leading-relaxed text-warn-ink">
           <div className="font-semibold">连不上服务器，但你的稿子没有丢</div>
           <div>· 已经写下的内容都还在这台电脑上，可以继续写；联网后会自动补推。</div>
           <div>· 为防止清缓存或重装把本机数据一起带走，先去「数据与备份」落一份磁盘备份或导出 JSON{days != null && days >= 7 ? '（已经超过 7 天没备份了）' : ''}。</div>

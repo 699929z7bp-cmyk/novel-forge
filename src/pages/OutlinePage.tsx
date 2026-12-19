@@ -139,7 +139,7 @@ function OutlineAiPanel({ project, dir, volumes, canEdit }: {
 
   if (!health.ok) {
     return (
-      <div className="mb-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs leading-relaxed text-ink-soft/85">
+      <div className="mb-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-small leading-relaxed text-ink-soft/85">
         <span>AI 补卷纲 / 评审 —— AI 辅助未开启，</span>
         <Link to="/ai" className="text-brand underline decoration-brand/30">去配置 →</Link>
       </div>
@@ -158,7 +158,7 @@ function OutlineAiPanel({ project, dir, volumes, canEdit }: {
       <div className="flex flex-wrap items-center gap-2">
         <Btn
           variant="ghost"
-          className="border border-line bg-surface px-2.5 py-1 text-xs"
+          className="border border-line bg-surface px-2.5 py-1 text-small"
           disabled={drafting || volumes.length === 0}
           onClick={runDraft}
         >
@@ -166,17 +166,17 @@ function OutlineAiPanel({ project, dir, volumes, canEdit }: {
         </Btn>
         <Btn
           variant="ghost"
-          className="border border-line bg-surface px-2.5 py-1 text-xs"
+          className="border border-line bg-surface px-2.5 py-1 text-small"
           disabled={reviewing || volumes.length === 0}
           onClick={runReview}
         >
           {reviewing ? '评审中…' : 'AI 评审现有卷纲'}
         </Btn>
-        <span className="text-xs text-ink-soft/85">只出候选，不覆盖你手写的内容；采纳才写进卷纲。</span>
+        <span className="text-small text-ink-soft/85">只出候选，不覆盖你手写的内容；采纳才写进卷纲。</span>
       </div>
 
       {err && (
-        <div className="mt-2 rounded-md border border-danger-line bg-danger-bg px-2.5 py-1.5 text-xs leading-relaxed text-danger-ink">
+        <div className="mt-2 rounded-md border border-danger-line bg-danger-bg px-2.5 py-1.5 text-small leading-relaxed text-danger-ink">
           {err}
         </div>
       )}
@@ -190,7 +190,7 @@ function OutlineAiPanel({ project, dir, volumes, canEdit }: {
                 c.adopted ? 'border-brand/30 opacity-50' : 'border-line'
               }`}
             >
-              <div className="min-w-0 flex-1 text-xs leading-relaxed">
+              <div className="min-w-0 flex-1 text-small leading-relaxed">
                 <div className="font-medium">
                   第 {c.volume.index} 卷{c.draft.title ? ` · ${c.draft.title}` : ''}
                 </div>
@@ -207,8 +207,8 @@ function OutlineAiPanel({ project, dir, volumes, canEdit }: {
                 <Badge tone="brand">已采纳</Badge>
               ) : (
                 <span className="flex shrink-0 gap-1">
-                  <Btn variant="primary" className="px-2 py-0.5 text-xs" onClick={() => adopt(i)}>采纳补空白</Btn>
-                  <Btn variant="ghost" className="px-1.5 py-0.5 text-xs" onClick={() => drop(i)}>丢掉</Btn>
+                  <Btn variant="primary" className="px-2 py-0.5 text-small" onClick={() => adopt(i)}>采纳补空白</Btn>
+                  <Btn variant="ghost" className="px-1.5 py-0.5 text-small" onClick={() => drop(i)}>丢掉</Btn>
                 </span>
               )}
             </li>
@@ -221,7 +221,7 @@ function OutlineAiPanel({ project, dir, volumes, canEdit }: {
           {reviews.map((r, i) => (
             <li
               key={i}
-              className="rounded-md border border-warn-line bg-warn-bg px-2.5 py-1.5 text-xs leading-relaxed text-warn-ink"
+              className="rounded-md border border-warn-line bg-warn-bg px-2.5 py-1.5 text-small leading-relaxed text-warn-ink"
             >
               <div className="font-medium">
                 {r.volume}
@@ -463,20 +463,20 @@ function OutlineInner() {
       {(brief.filled || advice) && (
         <section className="rounded-xl border border-line/70 bg-surface/60 px-3.5 py-3">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span className="shrink-0 text-xs font-medium text-ink">方向与排卷建议</span>
+            <span className="shrink-0 text-small font-medium text-ink">方向与排卷建议</span>
             {brief.filled && (
               <span className="min-w-0 flex-1 leading-relaxed text-ink/85">{brief.line}</span>
             )}
-            <Link to={DIRECTION_ROUTE} className="shrink-0 text-xs text-brand/85 hover:underline">
+            <Link to={DIRECTION_ROUTE} className="shrink-0 text-small text-brand/85 hover:underline">
               改方向
             </Link>
           </div>
           {advice && (
             <details className="mt-1.5">
-              <summary className="cursor-pointer select-none text-xs leading-relaxed text-ink-soft/85">
+              <summary className="cursor-pointer select-none text-small leading-relaxed text-ink-soft/85">
                 按「{advice.structure}」排卷 · {advice.headline}
               </summary>
-              <ul className="mt-1.5 space-y-1 text-xs leading-[1.7] text-ink/85">
+              <ul className="mt-1.5 space-y-1 text-small leading-[1.7] text-ink/85">
                 {advice.points.map((p) => (
                   <li key={p} className="flex gap-1.5">
                     <span className="shrink-0 text-ink-soft/85">·</span>
@@ -484,7 +484,7 @@ function OutlineInner() {
                   </li>
                 ))}
               </ul>
-              <p className="mt-1.5 text-xs text-ink-soft/85">
+              <p className="mt-1.5 text-small text-ink-soft/85">
                 现在 {sorted.length} 卷 · 单卷 {wan(VOLUME_WORDS.idealMin)}–{wan(VOLUME_WORDS.idealMax)} 万字 · 四件事（目标 / 冲突 / 高潮 / 钩子）缺一件，分卷体检会报
               </p>
             </details>
@@ -496,7 +496,7 @@ function OutlineInner() {
         title="分卷体检"
         desc="机器只查数得出来的事：章范围有没有重叠、空档，卷的字量配比，四件事写全没有。"
         actions={sorted.length === 0 ? undefined : (
-          <span className="text-xs text-ink-soft">
+          <span className="text-small text-ink-soft">
             {noRange && <span className="mr-2">待检查</span>}
             {issues.filter((i) => i.level === 'red').length} 红 · {issues.filter((i) => i.level === 'yellow').length} 黄
           </span>
@@ -505,13 +505,13 @@ function OutlineInner() {
         {sorted.length === 0 ? (
           <EmptyHint>还没有卷。先按目标字数把卷数定下来，再往里填四件事。</EmptyHint>
         ) : issues.length === 0 && !noRange ? (
-          <div className="rounded-lg border border-brand/25 bg-brand/[0.05] px-3 py-2 text-xs leading-relaxed text-ink-soft">
+          <div className="rounded-lg border border-brand/25 bg-brand/[0.05] px-3 py-2 text-small leading-relaxed text-ink-soft">
             没有发现结构问题：章范围接得上，卷的字量在合理区间，四件事也都写了。
           </div>
         ) : (
           <div className="space-y-2">
             {noRange && (
-              <div className="rounded-lg border border-line/70 bg-paper-deep/35 px-3 py-2 text-xs leading-relaxed text-ink-soft">
+              <div className="rounded-lg border border-line/70 bg-paper-deep/35 px-3 py-2 text-small leading-relaxed text-ink-soft">
                 <Badge tone="muted">待检查</Badge>{' '}
                 还没标章范围，区间重叠 / 空档 / 字量配比这几项暂不生效；先填起始章 / 结束章。
               </div>
@@ -520,7 +520,7 @@ function OutlineInner() {
               issues.map((i) => (
                 <div
                   key={i.key}
-                  className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${
+                  className={`rounded-lg border px-3 py-2 text-small leading-relaxed ${
                     i.level === 'red' ? 'border-danger-line bg-danger-bg text-danger-ink-strong' : 'border-warn-line bg-warn-bg text-warn-ink'
                   }`}
                 >
@@ -532,7 +532,7 @@ function OutlineInner() {
                 </div>
               ))
             ) : (
-              <div className="text-xs text-ink-soft">四件事都写了；标完章范围再查区间与字量。</div>
+              <div className="text-small text-ink-soft">四件事都写了；标完章范围再查区间与字量。</div>
             )}
           </div>
         )}
@@ -543,7 +543,7 @@ function OutlineInner() {
         desc={`每卷 ${wan(VOLUME_WORDS.idealMin)}–${wan(VOLUME_WORDS.idealMax)} 万字，卷末必须有大高潮。填了「起始章 / 结束章」之后，导出就能按卷拆文件。`}
         actions={
           <>
-            <Link to="/characters" className="text-xs text-brand hover:underline">
+            <Link to="/characters" className="text-small text-brand hover:underline">
               人物谱 →
             </Link>
             {!readOnly && sorted.length > 1 ? (
@@ -551,7 +551,7 @@ function OutlineInner() {
                 type="button"
                 onClick={onRenumberClick}
                 title="按当前上下顺序，把卷号重置为 1、2、3…，消除中间空洞"
-                className={`text-xs underline decoration-line underline-offset-2 hover:text-ink ${
+                className={`text-small underline decoration-line underline-offset-2 hover:text-ink ${
                   armRenumber ? 'text-danger-ink' : 'text-ink-soft'
                 }`}
               >
@@ -563,7 +563,7 @@ function OutlineInner() {
       >
         {ranged.length > 0 && (
           <div className="mb-3">
-            <div className="mb-1.5 flex items-center justify-between text-xs text-ink-soft">
+            <div className="mb-1.5 flex items-center justify-between text-small text-ink-soft">
               <span>章量配比（按章数等比例）</span>
               <span>合计 {plannedChapters} 章 · 约 {wan(plannedWords)} 字</span>
             </div>
@@ -584,7 +584,7 @@ function OutlineInner() {
                     aria-label={label}
                     style={{ flex: `${Math.max(n, 1)} 1 0%` }}
                     title={`第 ${v.index} 卷 · 第 ${v.fromChapter}–${v.toChapter} 章 · ${n} 章 · 已写 ${wrote} 章 · 已写 ${(prog?.written ?? 0).toLocaleString()} 字 / 规划 ${wan(prog?.planned ?? 0)} 字 · ${prog?.pct ?? 0}%`}
-                    className="flex min-w-0 flex-col items-center justify-center border-r border-line bg-brand/8 px-1 text-xs leading-tight text-ink-soft last:border-r-0 hover:bg-brand/14"
+                    className="flex min-w-0 flex-col items-center justify-center border-r border-line bg-brand/8 px-1 text-small leading-tight text-ink-soft last:border-r-0 hover:bg-brand/14"
                   >
                     <span className="truncate font-medium text-ink">第 {v.index} 卷</span>
                     <span className="truncate">
@@ -606,28 +606,28 @@ function OutlineInner() {
             className="mb-3 flex w-full items-center justify-between gap-3 rounded-xl border border-dashed border-line bg-surface px-3.5 py-2.5 text-left transition hover:border-brand/45"
           >
             <span className="min-w-0">
-              <span className="block text-xs font-medium text-ink">按目标字数先建 {suggest} 卷</span>
-              <span className="mt-0.5 block text-xs text-ink-soft">
+              <span className="block text-small font-medium text-ink">按目标字数先建 {suggest} 卷</span>
+              <span className="mt-0.5 block text-small text-ink-soft">
                 目标 {wan(project.targetWords)}字，按每卷 {wan(VOLUME_WORDS.wordsPerVolume)} 万字估；四件事和章范围都空着，慢慢填
               </span>
-              <span className="mt-0.5 block text-xs text-ink-soft/70">
+              <span className="mt-0.5 block text-small text-ink-soft/70">
                 目标字数 / 单章字数留空时，按 {wan(pref.targetWords)} 字、{pref.chapterWords} 字/章兜底估算；可在设置 · 写作偏好里改。
               </span>
             </span>
-            <span className="shrink-0 text-xs text-brand">建 {suggest} 卷 →</span>
+            <span className="shrink-0 text-small text-brand">建 {suggest} 卷 →</span>
           </button>
         )}
 
         {sorted.length === 0 && (
           <details className="mb-3 rounded-xl border border-line bg-surface px-3.5 py-2.5">
-            <summary className="cursor-pointer text-xs font-medium text-ink">看一卷范例怎么填</summary>
+            <summary className="cursor-pointer text-small font-medium text-ink">看一卷范例怎么填</summary>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {VOLUME_TEMPLATES.map((t) => (
                 <button
                   key={t.key}
                   type="button"
                   onClick={() => setTplKey(t.key)}
-                  className={`rounded-md border px-2 py-1 text-xs transition ${
+                  className={`rounded-md border px-2 py-1 text-small transition ${
                     t.key === tpl.key
                       ? 'border-brand/40 bg-brand/8 text-brand'
                       : 'border-line text-ink-soft hover:border-ink-soft/35'
@@ -637,7 +637,7 @@ function OutlineInner() {
                 </button>
               ))}
             </div>
-            <div className="mt-2 text-xs leading-relaxed text-ink-soft">
+            <div className="mt-2 text-small leading-relaxed text-ink-soft">
               <div className="font-medium text-ink">
                 {tpl.example.title} · {tpl.blurb}
               </div>
@@ -695,17 +695,17 @@ function OutlineInner() {
         to="/foreshadows"
         className="flex items-center justify-between gap-3 rounded-xl border border-line/60 bg-surface/50 px-3.5 py-2.5 transition-[border-color,background-color] hover:border-brand/45 hover:bg-paper/60"
       >
-        <span className="min-w-0 text-xs leading-relaxed text-ink/85">
+        <span className="min-w-0 text-small leading-relaxed text-ink/85">
           伏笔：{openFs ? `${openFs} 条还等着回收` : fs?.length ? '全收干净了' : '还没埋过伏笔'}
           {fs?.length ? `（共 ${fs.length} 条）` : ''}
         </span>
-        <span className="shrink-0 text-xs font-medium text-brand">去伏笔簿 →</span>
+        <span className="shrink-0 text-small font-medium text-brand">去伏笔簿 →</span>
       </Link>
 
       {readOnly && (
         <div
           role="status"
-          className="rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs leading-relaxed text-ink-soft"
+          className="rounded-xl border border-line bg-surface px-3.5 py-2.5 text-small leading-relaxed text-ink-soft"
         >
           当前身份「{role}」只能查看大纲：卷目标 / 冲突 / 高潮 / 钩子不能改，新增、删除、建卷都在写库前再拦一次。
           {ROLE_HINT[role]} 要改卷纲，在「协作与权限」切回作者。

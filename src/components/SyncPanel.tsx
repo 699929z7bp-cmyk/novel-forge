@@ -265,7 +265,7 @@ export function SyncPanel({ signed }: { signed: boolean }) {
       )}
 
       {denied && target != null && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-warn-line-strong bg-warn-bg px-4 py-2.5 text-xs leading-relaxed text-warn-ink-soft">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-warn-line-strong bg-warn-bg px-4 py-2.5 text-small leading-relaxed text-warn-ink-soft">
           <span>这本书不属于当前账号。要在当前账号上传，先重新登记：</span>
           <Btn variant="primary" className="h-8" onClick={() => void relink()} disabled={busy !== ''}>
             {busy === 'sync' ? '登记中…' : '重新登记到当前账号'}
@@ -274,7 +274,7 @@ export function SyncPanel({ signed }: { signed: boolean }) {
       )}
 
       {waitingTotal > 0 && (
-        <div className="rounded-xl border border-warn-line-strong bg-warn-bg px-4 py-3 text-xs leading-relaxed">
+        <div className="rounded-xl border border-warn-line-strong bg-warn-bg px-4 py-3 text-small leading-relaxed">
           <div className="font-medium text-ink">这台电脑还有 {waitingTotal} 条改动没推上去</div>
           <div className="mt-1 text-ink-soft">
             {(waiting ?? []).map((x) => `${cn(x.tbl)} ${x.n} 条`).join(' · ')}
@@ -359,7 +359,7 @@ export function SyncPanel({ signed }: { signed: boolean }) {
                 </code>
               )}
             </div>
-            <div className="mt-2 text-xs leading-relaxed text-ink-soft">
+            <div className="mt-2 text-small leading-relaxed text-ink-soft">
               7 天有效、只能用一次。给谁就把码发给谁，对方在右边输入即可。
             </div>
           </div>
@@ -376,7 +376,7 @@ export function SyncPanel({ signed }: { signed: boolean }) {
                 {busy === 'join' ? '加入中…' : '加入'}
               </Btn>
             </div>
-            <div className="mt-2 text-xs leading-relaxed text-ink-soft">
+            <div className="mt-2 text-small leading-relaxed text-ink-soft">
               加入后这本书会出现在项目库里，是单独建的一本，不会覆盖你现有的书。
             </div>
           </div>

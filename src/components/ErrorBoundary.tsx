@@ -62,7 +62,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
       <div className="flex min-h-full items-start justify-center bg-paper px-4 py-16">
         <div className="w-full max-w-xl rounded-xl border border-line bg-surface p-6">
           <div className="text-sm font-semibold">这一页出了点问题，书稿没有丢</div>
-          <p className="mt-2 text-xs leading-relaxed text-ink-soft">{hint}</p>
+          <p className="mt-2 text-small leading-relaxed text-ink-soft">{hint}</p>
 
           <div className="mt-4 flex flex-wrap gap-2">
             <Btn variant="primary" onClick={() => window.location.reload()}>

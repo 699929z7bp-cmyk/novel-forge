@@ -64,7 +64,7 @@ export function RelationGraph({
 
   if (!characters.length) {
     return (
-      <div className="grid h-[150px] place-items-center rounded-xl border border-dashed border-line/80 px-4 text-center text-xs leading-relaxed text-ink-soft">
+      <div className="grid h-[150px] place-items-center rounded-xl border border-dashed border-line/80 px-4 text-center text-small leading-relaxed text-ink-soft">
         还没有人物。先建几个人，再回来画关系。
       </div>
     )
@@ -73,7 +73,7 @@ export function RelationGraph({
   if (!nodes.length) {
     return (
       <div className="space-y-2">
-        <div className="grid h-[136px] place-items-center rounded-xl border border-dashed border-line/80 px-4 text-center text-xs leading-relaxed text-ink-soft">
+        <div className="grid h-[136px] place-items-center rounded-xl border border-dashed border-line/80 px-4 text-center text-small leading-relaxed text-ink-soft">
           {characters.length} 个人物，还没有一条关系。
           <br />
           连两条关系，这里就成图了。
@@ -225,7 +225,7 @@ export function RelationGraph({
         </svg>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink-soft">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-small text-ink-soft">
         <span className="tabular-nums">
           关系 {edges.length} 条 · 连上 {cov.linked}/{cov.total} 人
         </span>
@@ -247,7 +247,7 @@ export function RelationGraph({
         )}
       </div>
 
-      <p className="text-xs text-ink-soft/85 sm:hidden">图上左右滑，能看到整圈的人</p>
+      <p className="text-small text-ink-soft/85 sm:hidden">图上左右滑，能看到整圈的人</p>
     </div>
   )
 }

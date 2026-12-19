@@ -281,7 +281,7 @@ export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }
 
   return (
     <div className="space-y-3">
-      <div className="rounded-md border border-warn-line/70 bg-warn-bg/60 px-3 py-2 text-xs leading-relaxed text-warn-ink">
+      <div className="rounded-md border border-warn-line/70 bg-warn-bg/60 px-3 py-2 text-small leading-relaxed text-warn-ink">
         只取月票 / 读者数 / 收藏等公开热度；首订、均订平台不公开，这里拉不到。
       </div>
 
@@ -299,7 +299,7 @@ export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }
           <Btn variant="primary" disabled={!keyDraft.trim() || busy} onClick={saveKey}>
             保存 Key
           </Btn>
-          <div className="text-xs text-ink-soft/85">
+          <div className="text-small text-ink-soft/85">
             没有 Key？到 daosearch.io 注册，新账号每天送 2000 单位额度；网页版无法直连（对方禁跨域），需用桌面版。
           </div>
         </div>
@@ -315,7 +315,7 @@ export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }
                   type="button"
                   onClick={() => pickSource(s.key)}
                   disabled={busy}
-                  className={`flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1.5 text-xs transition-colors ${
+                  className={`flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1.5 text-small transition-colors ${
                     active
                       ? 'border-warn-dot bg-warn-bg-strong text-warn-ink'
                       : 'border-line bg-paper text-ink-soft hover:bg-paper-deep'
@@ -338,7 +338,7 @@ export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }
                       type="button"
                       onClick={() => pickGender(g)}
                       disabled={busy}
-                      className={`px-3 py-1.5 text-xs transition-colors ${
+                      className={`px-3 py-1.5 text-small transition-colors ${
                         gender === g
                           ? 'bg-warn-bg-strong text-warn-ink'
                           : 'bg-paper text-ink-soft hover:bg-paper-deep'
@@ -378,17 +378,17 @@ export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }
               <Btn variant="primary" onClick={() => void pullEntries(source, board, channel)} disabled={busy}>
                 {busy ? '拉取…' : viewed.length ? '刷新' : '拉取'}
               </Btn>
-              <label className="flex items-center gap-1.5 text-xs text-ink-soft">
+              <label className="flex items-center gap-1.5 text-small text-ink-soft">
                 <Switch checked={auto} onChange={setAuto} label="每15分钟自动刷新" />
                 每15分钟自动刷新
               </label>
               {lastUpdated && (
-                <span className="text-xs tabular-nums text-ink-soft/80">数据更新于 {fmtHHMM(lastUpdated)}</span>
+                <span className="text-small tabular-nums text-ink-soft/80">数据更新于 {fmtHHMM(lastUpdated)}</span>
               )}
             </div>
           )}
           {board && auto && (
-            <p className="text-xs text-ink-soft/70">自动刷新会消耗 API 额度，仅在长时间挂着看榜时开；默认关闭，手动刷新为主。</p>
+            <p className="text-small text-ink-soft/70">自动刷新会消耗 API 额度，仅在长时间挂着看榜时开；默认关闭，手动刷新为主。</p>
           )}
 
           {viewed.length > 0 && (
@@ -415,14 +415,14 @@ export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }
                         </span>
                         <MovementBadge kind={kind} delta={delta} />
                       </div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-ink-soft">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-small text-ink-soft">
                         <span>{b.author || '佚名'}</span>
                         {b.words > 0 && <span className="tabular-nums">{b.words} 万字</span>}
                         <span>{b.status === 'completed' ? '完结' : '连载'}</span>
                         {b.hot && <span className="text-accent">{b.hot}</span>}
                       </div>
                       {b.synopsis && (
-                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-soft/80">{b.synopsis}</p>
+                        <p className="mt-1 line-clamp-2 text-small leading-relaxed text-ink-soft/80">{b.synopsis}</p>
                       )}
                       {b.tags.length > 0 && (
                         <div className="mt-1 flex flex-wrap gap-1">
@@ -432,7 +432,7 @@ export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }
                         </div>
                       )}
                     </div>
-                    {dup && <span className="shrink-0 text-xs text-ink-soft/70">已在库</span>}
+                    {dup && <span className="shrink-0 text-small text-ink-soft/70">已在库</span>}
                   </label>
                 )
               })}
@@ -444,7 +444,7 @@ export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }
               <Btn variant="primary" onClick={importRows} disabled={!rows.length || busy || !canEdit}>
                 导入选中（{rows.length}）
               </Btn>
-              <span className="text-xs text-ink-soft/85">
+              <span className="text-small text-ink-soft/85">
                 {canEdit ? '已在库里的自动跳过，不会重复导入。' : '当前身份只读，可看榜但不能导入。'}
               </span>
             </div>
@@ -452,8 +452,8 @@ export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }
         </>
       )}
 
-      {err && <div className="rounded-md border border-danger-line bg-danger-bg px-2.5 py-1.5 text-xs text-danger-ink">{err}</div>}
-      {msg && !err && <div className="text-xs text-ink-soft">{msg}</div>}
+      {err && <div className="rounded-md border border-danger-line bg-danger-bg px-2.5 py-1.5 text-small text-danger-ink">{err}</div>}
+      {msg && !err && <div className="text-small text-ink-soft">{msg}</div>}
     </div>
   )
 }

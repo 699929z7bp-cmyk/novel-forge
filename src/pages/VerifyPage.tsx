@@ -140,7 +140,7 @@ function RankingsInner() {
       />
 
       {!canEdit && (
-        <div className="rounded-xl border border-warn-line bg-warn-bg/60 px-4 py-3 text-xs leading-relaxed text-warn-ink">
+        <div className="rounded-xl border border-warn-line bg-warn-bg/60 px-4 py-3 text-small leading-relaxed text-warn-ink">
           <span className="font-semibold">只读模式：</span>
           {ROLE_HINT[role]} 对标书是项目共享的调研数据，当前身份只能看，不能导入、删除或刷新名次。切回作者 / 编辑即可操作。
         </div>
@@ -172,7 +172,7 @@ function RankingsInner() {
               <ConfirmButton
                 title={`清空全部对标书（共 ${rows.length} 本）`}
                 onConfirm={() => void clearAll()}
-                className="inline-flex h-8 items-center rounded-md border border-danger-line/60 px-2 text-xs text-danger-ink transition-colors hover:bg-danger-bg"
+                className="inline-flex h-8 items-center rounded-md border border-danger-line/60 px-2 text-small text-danger-ink transition-colors hover:bg-danger-bg"
               >
                 清空
               </ConfirmButton>
@@ -184,7 +184,7 @@ function RankingsInner() {
         {rows.length === 0 ? (
           <EmptyHint>
             <div className="text-sm font-semibold text-ink">还没有对标书</div>
-            <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-ink-soft">
+            <p className="mx-auto mt-2 max-w-md text-small leading-relaxed text-ink-soft">
               用上方「联网榜单」从 DaoSearch 挑几本同题材的热门书勾选导入。热度榜只反映当下人气，不含首订、均订。
             </p>
           </EmptyHint>
@@ -206,7 +206,7 @@ function RankingsInner() {
                       </span>
                       <MovementBadge kind={b.movement} />
                     </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-ink-soft">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-small text-ink-soft">
                       <span>{b.author || '佚名'}</span>
                       {b.words > 0 && <span className="tabular-nums">{b.words} 万字</span>}
                       {b.status ? (
@@ -217,7 +217,7 @@ function RankingsInner() {
                       {b.hot && <span className="text-accent">{b.hot}</span>}
                     </div>
                     {b.blurb && (
-                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-soft/80">{b.blurb}</p>
+                      <p className="mt-1 line-clamp-2 text-small leading-relaxed text-ink-soft/80">{b.blurb}</p>
                     )}
                     {b.tags.length > 0 && (
                       <div className="mt-1 flex flex-wrap gap-1">
@@ -232,7 +232,7 @@ function RankingsInner() {
                       <ConfirmButton
                         title={`删除《${b.title || '未命名'}》`}
                         onConfirm={() => void remove(b)}
-                        className="inline-flex h-6 items-center rounded-md px-1.5 text-xs text-ink-soft/85 transition-colors hover:bg-danger-bg hover:text-danger-ink"
+                        className="inline-flex h-6 items-center rounded-md px-1.5 text-small text-ink-soft/85 transition-colors hover:bg-danger-bg hover:text-danger-ink"
                       >
                         删除
                       </ConfirmButton>
@@ -245,7 +245,7 @@ function RankingsInner() {
         )}
       </Section>
 
-      <div className="rounded-lg border border-line/70 bg-paper/60 px-4 py-3 text-xs leading-relaxed text-ink-soft">
+      <div className="rounded-lg border border-line/70 bg-paper/60 px-4 py-3 text-small leading-relaxed text-ink-soft">
         <span className="font-medium text-ink">怎么用：</span>
         挑几本同题材、同量级的热门书，对照题材、标签和简介看市场在追捧什么；热度不等于这本书能成，首订、均订不公开展示，需要自己到平台分类榜核对。
         联网榜单拉不到时，用上面的「手动录入」粘贴书单即可。
