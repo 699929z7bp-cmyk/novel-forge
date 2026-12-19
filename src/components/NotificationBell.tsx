@@ -71,7 +71,7 @@ export function NotificationBell({ items, go }: { items: NotifItem[]; go: (to: s
           </svg>
           {unread.length > 0 && (
             <span
-              className={`absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-semibold leading-none ${
+              className={`absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full px-1 text-micro font-semibold leading-none ${
                 danger ? 'bg-accent text-surface' : 'bg-brand text-surface'
               }`}
               aria-hidden
@@ -101,7 +101,7 @@ export function NotificationBell({ items, go }: { items: NotifItem[]; go: (to: s
 
           {items.length === 0 ? (
             <div className="px-2 pb-2 pt-1">
-              <div className="text-[13px] leading-snug text-ink">今天没有要处理的事</div>
+              <div className="text-h3 leading-snug text-ink">今天没有要处理的事</div>
               <div className="mt-1 text-xs leading-relaxed text-ink-soft/85">
                 伏笔逾期、批注待处理、今日缺口、同步冲突，都会出现在这里
               </div>
@@ -128,7 +128,7 @@ export function NotificationBell({ items, go }: { items: NotifItem[]; go: (to: s
                       aria-hidden
                     />
                     <span className="min-w-0 flex-1">
-                      <span className={`block text-[13px] leading-snug ${isNew ? 'text-ink' : 'text-ink-soft'}`}>{it.text}</span>
+                      <span className={`block text-h3 leading-snug ${isNew ? 'text-ink' : 'text-ink-soft'}`}>{it.text}</span>
                       {it.hint && <span className="mt-0.5 block truncate text-xs leading-snug text-ink-soft/85">{it.hint}</span>}
                     </span>
                   </button>

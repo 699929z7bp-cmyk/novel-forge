@@ -253,12 +253,12 @@ export function AuthPage() {
             <span className="grid h-11 w-11 place-items-center rounded-[14px] border border-brand/25 bg-brand/10 text-[19px] font-semibold text-brand">
               墨
             </span>
-            <span className="text-[12px] tracking-[0.32em] text-ink-soft/80">M O G A O</span>
+            <span className="text-small tracking-[0.32em] text-ink-soft/80">M O G A O</span>
           </div>
 
           <h1 className="mt-12 text-[46px] font-semibold leading-none tracking-[0.04em]">墨稿</h1>
           <div className="mt-6 h-px w-14 bg-brand/60" />
-          <p className="mt-6 text-[13px] leading-7 text-ink-soft">
+          <p className="mt-6 text-h3 leading-7 text-ink-soft">
             长篇小说的写作台。
             <br />
             从选题、设定到成稿，九个阶段在同一张桌上。
@@ -273,7 +273,7 @@ export function AuthPage() {
               <div className="p-7">
                 <div className="text-xs tracking-[0.18em] text-ink-soft/80">已登录</div>
                 <div className="mt-4 flex items-center gap-3">
-                  <span className="grid h-11 w-11 place-items-center rounded-full bg-brand/12 text-[15px] font-semibold text-brand">
+                  <span className="grid h-11 w-11 place-items-center rounded-full bg-brand/12 text-h2 font-semibold text-brand">
                     {(who || '墨').slice(0, 1)}
                   </span>
                   <div className="min-w-0">
@@ -294,7 +294,7 @@ export function AuthPage() {
                     type="button"
                     onClick={logout}
                     disabled={busy}
-                    className="h-11 w-full rounded-xl border border-line text-[13px] text-ink-soft transition-colors hover:border-brand/40 hover:text-ink disabled:opacity-50"
+                    className="h-11 w-full rounded-xl border border-line text-h3 text-ink-soft transition-colors hover:border-brand/40 hover:text-ink disabled:opacity-50"
                   >
                     {busy ? '退出中…' : '退出登录'}
                   </button>
@@ -309,7 +309,7 @@ export function AuthPage() {
                 {mode === 'reset' ? (
                   <div>
                     <div className="flex items-baseline justify-between">
-                      <div className="text-[15px] font-semibold">找回密码</div>
+                      <div className="text-h2 font-semibold">找回密码</div>
                       <button
                         type="button"
                         onClick={() => {
@@ -343,7 +343,7 @@ export function AuthPage() {
                           type="button"
                           onClick={() => void sendCode()}
                           disabled={busy}
-                          className="h-11 shrink-0 rounded-xl border border-line px-3.5 text-[13px] text-ink-soft transition-colors hover:border-brand/40 hover:text-ink disabled:opacity-50"
+                          className="h-11 shrink-0 rounded-xl border border-line px-3.5 text-h3 text-ink-soft transition-colors hover:border-brand/40 hover:text-ink disabled:opacity-50"
                         >
                           {sent ? '重新发送' : '发送验证码'}
                         </button>
@@ -435,7 +435,7 @@ export function AuthPage() {
                         setMode(m)
                         setErr('')
                       }}
-                      className={`h-9 rounded-full text-[13px] transition-[color,background-color,box-shadow] ${
+                      className={`h-9 rounded-full text-h3 transition-[color,background-color,box-shadow] ${
                         mode === m
                           ? 'bg-surface font-medium text-ink shadow-[0_1px_6px_-2px_rgba(31,29,26,0.35)]'
                           : 'text-ink-soft/85 hover:text-ink'
@@ -589,7 +589,7 @@ export function AuthPage() {
                 type="button"
                 onClick={() => void finishLogin(switchTo.who, true)}
                 disabled={busy}
-                className="h-10 rounded-xl bg-brand text-[12px] font-medium text-paper transition-[background-color,box-shadow] hover:bg-brand-deep disabled:opacity-60"
+                className="h-10 rounded-xl bg-brand text-small font-medium text-paper transition-[background-color,box-shadow] hover:bg-brand-deep disabled:opacity-60"
               >
                 清掉本机缓存，只看云端
               </button>
@@ -597,7 +597,7 @@ export function AuthPage() {
                 type="button"
                 onClick={() => void finishLogin(switchTo.who, false)}
                 disabled={busy}
-                className="h-10 rounded-xl border border-line text-[12px] text-ink-soft transition-colors hover:text-ink disabled:opacity-60"
+                className="h-10 rounded-xl border border-line text-small text-ink-soft transition-colors hover:text-ink disabled:opacity-60"
               >
                 先留着本机的书，直接进入
               </button>

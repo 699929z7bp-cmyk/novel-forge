@@ -1176,7 +1176,7 @@ export function SettingWorkbench<T extends RowLike>({
                       {config.badge?.(r)}
                     </div>
                     {density !== 'tight' && summary && (
-                      <div className={`mt-0.5 truncate ${density === 'comfy' ? 'text-xs' : 'text-[11px]'} text-ink-soft/85`}>
+                      <div className={`mt-0.5 truncate ${density === 'comfy' ? 'text-xs' : 'text-micro'} text-ink-soft/85`}>
                         <Highlight text={summary} q={query} />
                       </div>
                     )}
@@ -1188,7 +1188,7 @@ export function SettingWorkbench<T extends RowLike>({
                           ? `正文里 ${refs.get(r.id)!.chapters} 章用到，共 ${refs.get(r.id)!.total} 次`
                           : '正文里一次都没出现'
                       }
-                      className={`mt-1 shrink-0 rounded px-1 text-[11px] tabular-nums ${
+                      className={`mt-1 shrink-0 rounded px-1 text-micro tabular-nums ${
                         refs.get(r.id) ? 'text-ink-soft/85' : 'text-warn-ink-soft/80'
                       }`}
                     >
@@ -1198,7 +1198,7 @@ export function SettingWorkbench<T extends RowLike>({
                   {hasVolume && (
                     <span
                       title={rec.revealVolume == null ? '还没标释放卷' : `第 ${rec.revealVolume} 卷释放`}
-                      className={`mt-1 shrink-0 rounded px-1 text-[11px] tabular-nums ${
+                      className={`mt-1 shrink-0 rounded px-1 text-micro tabular-nums ${
                         rec.revealVolume == null ? 'text-warn-ink-soft/80' : 'text-ink-soft'
                       }`}
                     >

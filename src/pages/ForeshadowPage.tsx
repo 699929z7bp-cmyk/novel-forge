@@ -172,7 +172,7 @@ function ForeshadowItem({
         <span className={`mt-[6px] h-2 w-2 shrink-0 rounded-full ${DOT[state]}`} />
         <span className="min-w-0 flex-1">
           <span
-            className={`block text-[13px] leading-relaxed ${
+            className={`block text-h3 leading-relaxed ${
               draft.resolved ? 'text-ink-soft line-through decoration-ink-soft/30' : 'text-ink'
             } ${expanded ? '' : 'line-clamp-2'}`}
           >

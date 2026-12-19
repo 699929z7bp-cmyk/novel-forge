@@ -113,7 +113,7 @@ export function FactionGraph({
                 <text
                   y={-14}
                   textAnchor="middle"
-                  className="fill-current text-[11px] text-ink"
+                  className="fill-current text-micro text-ink"
                   style={{ fontSize: 11 }}
                 >
                   {name.length > 8 ? `${name.slice(0, 8)}…` : name}

@@ -57,7 +57,7 @@ export function ProjectSwitcher({ projects, currentId }: { projects: Project[]; 
                 className="menu-item flex w-full items-center gap-2.5 px-2 py-1.5 text-left"
               >
                 <span className="min-w-0 flex-1">
-                  <span className={`block truncate text-[13px] leading-tight ${on ? 'font-medium' : ''}`}>
+                  <span className={`block truncate text-h3 leading-tight ${on ? 'font-medium' : ''}`}>
                     {p.title || '未命名作品'}
                   </span>
                   <span className="mt-0.5 block truncate text-xs leading-tight text-ink-soft/85">

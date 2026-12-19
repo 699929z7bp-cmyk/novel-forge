@@ -683,7 +683,7 @@ export function ProjectsPage() {
                   >
                     <Badge tone={t.tone}>{t.tone === 'danger' ? '搁置' : '待办'}</Badge>
                     <button
-                      className="min-w-0 flex-1 truncate text-left text-[12px] hover:text-brand"
+                      className="min-w-0 flex-1 truncate text-left text-small hover:text-brand"
                       onClick={() => proj && go(proj, t.route)}
                     >
                       <span className="font-medium">{t.title}</span>
@@ -714,7 +714,7 @@ export function ProjectsPage() {
                 >
                   <Badge tone={t.tone}>{t.tone === 'danger' ? '搁置' : '待办'}</Badge>
                   <button
-                    className="min-w-0 flex-1 truncate text-left text-[12px] hover:text-brand"
+                    className="min-w-0 flex-1 truncate text-left text-small hover:text-brand"
                     onClick={() => proj && go(proj, t.route)}
                   >
                     <span className="font-medium">{t.title}</span>
@@ -1356,7 +1356,7 @@ export function ProjectsPage() {
               {trashed!.map((t) => (
                 <li key={t.id} className="flex items-center gap-2 rounded-lg border border-line px-3 py-2">
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[12px] font-medium">{t.title}</div>
+                    <div className="truncate text-small font-medium">{t.title}</div>
                     <div className="text-xs text-ink-soft/85">
                       删于 {new Date(t.deletedAt!).toLocaleDateString('zh-CN')} · 7 天内可恢复
                     </div>

@@ -1566,7 +1566,7 @@ function ChapterPlanInner() {
             ))}
           </div>
           {volumeSegments.length > 0 && (
-            <div className="mt-1 flex h-4 items-stretch gap-[2px] text-[10px] text-ink-soft">
+            <div className="mt-1 flex h-4 items-stretch gap-[2px] text-micro text-ink-soft">
               {volumeSegments.map((seg, i) => (
                 <div
                   key={i}
@@ -1671,7 +1671,7 @@ function ChapterPlanInner() {
                     )
                   }
                 />
-                <span className="mt-1 block text-[11px] text-ink-soft/75">{alarmSourceLabel(f.key)}</span>
+                <span className="mt-1 block text-micro text-ink-soft/75">{alarmSourceLabel(f.key)}</span>
               </label>
             ))}
           </div>
@@ -2314,7 +2314,7 @@ function ChapterPlanInner() {
                   )
                 })}
               </div>
-              <div className="mt-1 flex items-center justify-between text-[10px] text-ink-soft">
+              <div className="mt-1 flex items-center justify-between text-micro text-ink-soft">
                 <span>第 {sorted[0].index} 章</span>
                 <span>
                   全局概览 · 共 {sorted.length} 章

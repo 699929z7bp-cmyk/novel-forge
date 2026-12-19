@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { db, now } from '../db/db'
 import type { AnnotationRow, MemberRole, MemberRow } from '../db/types'
 import { Badge, Btn, EmptyHint, Field, Input, PageHeader, Section, Select } from '../components/ui'
-import { CAP_CN, ROLE_HINT, can, roleCeiling, saveRole, type Capability } from '../lib/permission'
+import { CAP_CN, ROLE_HINT, can, roleCeiling, roleViewNote, saveRole, serverRoleLabel, type Capability } from '../lib/permission'
 import { useRole } from '../lib/useRole'
 import { authorLabel, reviewQueue } from '../lib/review'
 import { loadPlan, planOf, seatRoom } from '../lib/license'
@@ -140,10 +140,10 @@ export function TeamPage() {
 
       <Section
         title="我的身份"
-        desc="一台机器只有一个身份。切到编辑/运营，是为了用对方的视角看稿，不是给自己提权。"
+        desc="本机切的是「视角」（只决定这台机器显示成谁）；真实权限由云端角色决定，上传按真实权限判。"
       >
         <div className="grid gap-3 sm:grid-cols-[200px_1fr]">
-          <Field label="当前身份">
+          <Field label="本机视角">
             <Select
               value={me}
               disabled={ceiling.ceiling === '只读'}
@@ -155,7 +155,12 @@ export function TeamPage() {
             </Select>
           </Field>
           <div className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2 text-xs leading-relaxed text-ink-soft">
-            {ROLE_HINT[me]}
+            <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="text-ink">云端真实角色：{serverRoleLabel(ceiling.remote)}</span>
+              <span className="text-ink-soft/70">本机视角：{me}</span>
+            </div>
+            <div>{ROLE_HINT[me]}</div>
+            <div className="mt-1 block text-warn-ink">{roleViewNote()}</div>
             {ceiling.ceiling === '只读' && (
               <span className="mt-1 block text-warn-ink">这本书在云端是只读角色，身份由服务端决定，本机不能切换。</span>
             )}

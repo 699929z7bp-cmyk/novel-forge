@@ -170,12 +170,12 @@ function StyleCompare({ choice, line, chapters }: { choice: string; line?: strin
               {notes.map((n) => (
                 <li key={n.key} className="rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-xs leading-relaxed text-warn-ink">
                   <p>{n.text}</p>
-                  <p className="mt-0.5 text-[11px] opacity-75">{n.evidence}</p>
+                  <p className="mt-0.5 text-micro opacity-75">{n.evidence}</p>
                 </li>
               ))}
             </ul>
           )}
-          {line && <p className="mt-2 text-[11px] text-ink-soft/85">方向：{line}</p>}
+          {line && <p className="mt-2 text-micro text-ink-soft/85">方向：{line}</p>}
         </>
       )}
     </Section>

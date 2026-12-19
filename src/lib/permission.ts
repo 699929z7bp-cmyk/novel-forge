@@ -96,6 +96,35 @@ export function roleCeiling(): { gid: string | null; remote: string | null; ceil
   return { gid: activeGid, remote, ceiling: serverRoleToCeiling(remote ?? undefined) }
 }
 
+/** 服务端角色用作者看得懂的话说，不把 owner/editor/reader 甩给作者 */
+export function serverRoleLabel(remote: string | null | undefined): string {
+  if (remote === 'owner') return '作者（所有者）'
+  if (remote === 'editor') return '编辑'
+  if (remote === 'reader') return '只读'
+  return '未确认'
+}
+
+/** 本机想用的视角（不受服务端上限影响），用来解释「视角」和「真实权限」的差别 */
+export function viewRole(): MemberRole {
+  return loadRawRole()
+}
+
+/**
+ * 说清楚「本机视角」与「云端真实权限」的关系。
+ * editor 本机切作者能改稿，但上传仍按云端角色判，必须提前讲明白，
+ * 否则作者会改半天才发现推不上去。
+ */
+export function roleViewNote(): string {
+  const remote = roleCeiling().remote
+  if (!remote) return '这是本机视角；云端角色还没确认，暂时只按本机视角走。'
+  const real = serverRoleLabel(remote)
+  if (remote === 'reader') return `云端真实角色是${real}：本机切什么都是只读，改不了正文。`
+  if (remote === 'editor' && viewRole() === '作者') {
+    return `本机视角是作者，但云端真实角色是${real}：可以改本机稿，上传会按云端角色判，可能推不上去。`
+  }
+  return `本机视角与云端真实角色（${real}）一致；上传按云端角色执行。`
+}
+
 function loadRawRole(): MemberRole {
   try {
     const v = localStorage.getItem(KEY)

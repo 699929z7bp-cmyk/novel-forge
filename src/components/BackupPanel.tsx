@@ -383,7 +383,7 @@ export function BackupPanel() {
           {diskDir && (
             <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-ink-soft">
               <span>目录：</span>
-              <code className="break-all rounded-md border border-line bg-paper/70 px-2 py-1 text-[12px] text-ink">{diskDir}</code>
+              <code className="break-all rounded-md border border-line bg-paper/70 px-2 py-1 text-small text-ink">{diskDir}</code>
               <Btn
                 variant="ghost"
                 className="px-2 py-1"

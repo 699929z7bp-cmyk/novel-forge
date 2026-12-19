@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { isDone } from '../lib/chapterStatusValue'
-import type { ChapterRow, CharacterRow, Project } from '../db/types'
+import type { ChapterRow, CharacterRow, ForeshadowRow, Project } from '../db/types'
 import {
   exportChapterPlan,
   exportManuscript,
@@ -40,6 +41,7 @@ function exportFailure(e: unknown, step: string): string {
 }
 
 export function ExportMenu({ project, chapters }: { project: Project; chapters: ChapterRow[] }) {
+  const navigate = useNavigate()
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   /** 导出要先等正文页把最后一句刷进库，这期间按钮禁用，免得连点两份 */
   const [busy, setBusy] = useState(false)
@@ -61,6 +63,11 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
   const characters: CharacterRow[] =
     useLiveQuery(
       () => db.characters.where('projectId').equals(project.id!).toArray(),
+      [project.id],
+    ) ?? []
+  const foreshadows: ForeshadowRow[] =
+    useLiveQuery(
+      () => db.foreshadows.where('projectId').equals(project.id!).toArray(),
       [project.id],
     ) ?? []
 
@@ -179,7 +186,7 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
     setBusy(true)
     try {
       const rows = await freshRows()
-      const found = precheckExport(rows, volumes)
+      const found = precheckExport(rows, volumes, foreshadows)
       if (found.length) {
         setIssues(found)
         setPending(next)
@@ -355,7 +362,21 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
                 }`}
               >
                 <span className="mt-0.5 shrink-0">{it.level === 'error' ? '!' : '·'}</span>
-                <span>{it.message}</span>
+                <span className="min-w-0 flex-1">
+                  {it.message}
+                  {it.chapter != null && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeReview()
+                        navigate(`/manuscript?index=${it.chapter}`)
+                      }}
+                      className="mt-1 block text-brand underline-offset-2 hover:underline"
+                    >
+                      跳到第 {it.chapter} 章改
+                    </button>
+                  )}
+                </span>
               </li>
             ))}
           </ul>

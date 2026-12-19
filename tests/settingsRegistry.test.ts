@@ -114,3 +114,11 @@ test('重置清单不碰登录、套餐、服务器地址（清错了等于把�
     assert.equal(keysToReset().includes(k), false, `${k} 不该被「重置本机设置」清掉`)
   }
 })
+
+test('侧栏折叠旧品牌键只作为一次性迁移来源存在', () => {
+  assert.ok(SETTINGS.some((s) => s.key === 'nf:nav-collapsed'), '新键要登记进契约')
+  const layout = readFileSync(path.join(SRC, 'components', 'Layout.tsx'), 'utf8')
+  assert.ok(layout.includes("localStorage.getItem('mugong-nav-collapsed')"), '要读一次旧值')
+  assert.ok(layout.includes("localStorage.removeItem('mugong-nav-collapsed')"), '读完要删旧键')
+  assert.ok(!layout.includes("localStorage.setItem('mugong-nav-collapsed'"), '不能再写回旧键')
+})

@@ -769,7 +769,7 @@ function SetupInner() {
               {heroLine ? (
                 heroLine
               ) : (
-                <span className="text-[13px] font-normal text-ink-soft/85">
+                <span className="text-h3 font-normal text-ink-soft/85">
                   {pitchFirstLine ? (
                     <>
                       <span className="text-ink-soft/60">卖点摘句 · </span>

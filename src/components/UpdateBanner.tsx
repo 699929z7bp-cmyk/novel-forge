@@ -69,7 +69,7 @@ export function UpdateBanner() {
           onClick={() => setStatus('idle')}
           aria-label="关闭"
           title="关闭"
-          className="shrink-0 rounded-md px-1 text-[13px] leading-none text-ink-soft/60 hover:text-ink"
+          className="shrink-0 rounded-md px-1 text-h3 leading-none text-ink-soft/60 hover:text-ink"
         >
           ×
         </button>
@@ -118,7 +118,7 @@ export function UpdateBanner() {
           onClick={() => setStatus('idle')}
           aria-label="稍后提醒"
           title="稍后提醒"
-          className="shrink-0 rounded-md px-1 text-[13px] leading-none text-ink-soft/60 hover:text-ink"
+          className="shrink-0 rounded-md px-1 text-h3 leading-none text-ink-soft/60 hover:text-ink"
         >
           ×
         </button>

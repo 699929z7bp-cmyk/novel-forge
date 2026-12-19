@@ -139,6 +139,7 @@ async function runOnce(pullAll: boolean): Promise<void> {
     const projects = await db.projects.toArray()
     const merges: MergeNote[] = []
     let blocked = 0
+    let deniedThisRound = 0
     for (const p of projects) {
       try {
         const id = await ensureLinked(p)
@@ -151,6 +152,7 @@ async function runOnce(pullAll: boolean): Promise<void> {
         // 这本书在云端属于别人：记下来别再撞，别让它一条 403 拖垮整轮同步
         if (e instanceof CloudError && p.gid && (e.status === 403 || /owner/i.test(e.message))) {
           denied.add(p.gid)
+          deniedThisRound += 1
           continue
         }
         throw e
@@ -158,7 +160,16 @@ async function runOnce(pullAll: boolean): Promise<void> {
     }
     lastPullAt = pullAll ? Date.now() : lastPullAt
     authFailures = 0
-    set({ phase: 'idle', at: Date.now(), error: undefined, merges, blocked })
+    set({
+      phase: 'idle',
+      at: Date.now(),
+      // 本机「视角」不代表真实权限：把 403 说成人话，别让作者改半天才发现推不上去
+      error: deniedThisRound
+        ? `${deniedThisRound} 本书云端不给上传（换过账号，或真实角色不是作者）；本机视角不代表真实权限，改动仍在本机`
+        : undefined,
+      merges,
+      blocked,
+    })
   } catch (e) {
     /* 网络类失败不打扰作者：侧栏那行小字自己会沉下去，等下次焦点或 90 秒后重试 */
     const clear = { merges: [], blocked: 0 }
@@ -169,8 +180,8 @@ async function runOnce(pullAll: boolean): Promise<void> {
     } else if (e instanceof CloudError && e.status === 0) {
       set({ phase: 'offline', error: '连不上服务器，改动先攒在本机；可在「云端与协作」里检查服务器状态', ...clear })
     } else if (e instanceof CloudError && (e.status === 403 || /owner/i.test(e.message))) {
-      // 这本书在云端属于别人：静默跳过，不在常驻状态条甩英文
-      set({ phase: 'idle', error: undefined, ...clear })
+      // 云端拒绝了：说人话，不甩英文；本机视角不等于真实权限
+      set({ phase: 'idle', error: '这本书云端不给上传（真实角色不是作者或换过账号），改动仍在本机；到「协作与权限」看真实角色', ...clear })
     } else {
       set({ phase: 'idle', error: e instanceof Error ? e.message : '同步失败', ...clear })
     }

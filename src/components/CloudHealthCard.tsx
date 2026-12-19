@@ -49,7 +49,7 @@ export function CloudHealthCard() {
       <div className="space-y-2 text-xs leading-relaxed">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-ink-soft">当前服务器</span>
-          <code className="break-all rounded-md border border-line bg-paper/70 px-2 py-1 text-[12px] text-ink">
+          <code className="break-all rounded-md border border-line bg-paper/70 px-2 py-1 text-small text-ink">
             {hostOf(health?.base ?? '')}
           </code>
           {health?.custom && <span className="text-ink-soft/85">（你自己填的地址）</span>}
