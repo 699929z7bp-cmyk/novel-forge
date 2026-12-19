@@ -83,7 +83,7 @@ export function SettingBibleMenu({ projectId, disabled }: { projectId: number | 
                   void run(f)
                 }}
               >
-                <span className="block text-xs font-medium text-ink">{BIBLE_FORMAT_LABEL[f]}</span>
+                <span className="block text-small font-medium text-ink">{BIBLE_FORMAT_LABEL[f]}</span>
                 <span className="block text-small text-ink-soft/85">{DESC[f]}</span>
               </button>
             ))}
@@ -98,7 +98,7 @@ export function SettingBibleMenu({ projectId, disabled }: { projectId: number | 
                   setShareOpen(true)
                 }}
               >
-                <span className="block text-xs font-medium text-ink">分享只读链接…</span>
+                <span className="block text-small font-medium text-ink">分享只读链接…</span>
                 <span className="block text-small text-ink-soft/85">给编辑看的那份，冻结在发的这一刻</span>
               </button>
             </div>
@@ -166,7 +166,7 @@ function ShareDialog({ projectId, onClose }: { projectId: number; onClose: () =>
       onClose={onClose}
     >
       <h2 className="text-sm font-semibold text-ink">分享只读设定集</h2>
-      <p className="mt-1.5 text-xs leading-relaxed text-ink-soft">
+      <p className="mt-1.5 text-small leading-relaxed text-ink-soft">
         链接打开的是<strong className="font-medium text-ink">发出去那一刻的快照</strong>：作者之后改原稿，读者手里那份不会跟着变。要更新就再发一条。
       </p>
       <p className="mt-1.5 text-small leading-relaxed text-ink-soft/85">
@@ -183,14 +183,14 @@ function ShareDialog({ projectId, onClose }: { projectId: number; onClose: () =>
 
       <ul className="mt-3 max-h-64 space-y-1.5 overflow-y-auto">
         {shares.length === 0 && (
-          <li className="text-xs text-ink-soft/85">还没有分享过。生成第一条后，把链接发给编辑。</li>
+          <li className="text-small text-ink-soft/85">还没有分享过。生成第一条后，把链接发给编辑。</li>
         )}
         {shares.map((s) => {
           const mine = notes.filter((n) => n.token === s.token)
           const openCount = mine.filter((n) => !n.resolved).length
           return (
             <li key={s.token} className="rounded-lg border border-line px-2.5 py-2">
-              <div className="flex flex-wrap items-center gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2 text-small">
                 <span className="font-mono text-ink-soft">#{s.token.slice(0, 6)}</span>
                 <span className="text-ink-soft/85">
                   {new Date(s.createdAt).toLocaleString('zh-CN', { hour12: false })}

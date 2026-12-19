@@ -233,7 +233,7 @@ export function AuthPage() {
     }
   }
 
-  const label = 'mb-1.5 block text-xs font-medium tracking-wide text-ink-soft'
+  const label = 'mb-1.5 block text-small font-medium tracking-wide text-ink-soft'
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-paper text-ink">
@@ -274,14 +274,14 @@ export function AuthPage() {
           <div className="overflow-hidden rounded-[22px] border border-line bg-surface shadow-[0_18px_50px_-30px_rgba(31,29,26,0.45)]">
             {signed ? (
               <div className="p-7">
-                <div className="text-xs tracking-[0.18em] text-ink-soft/80">已登录</div>
+                <div className="text-small tracking-[0.18em] text-ink-soft/80">已登录</div>
                 <div className="mt-4 flex items-center gap-3">
                   <span className="grid h-11 w-11 place-items-center rounded-full bg-brand/12 text-h2 font-semibold text-brand">
                     {(who || '墨').slice(0, 1)}
                   </span>
                   <div className="min-w-0">
                     <div className="truncate text-[17px] font-semibold">{who || '这个账号'}</div>
-                    <div className="mt-0.5 text-xs text-ink-soft/85">云端已连接</div>
+                    <div className="mt-0.5 text-small text-ink-soft/85">云端已连接</div>
                   </div>
                 </div>
 
@@ -303,7 +303,7 @@ export function AuthPage() {
                   </button>
                 </div>
 
-                <div className="mt-6 border-t border-line pt-4 text-xs leading-relaxed text-ink-soft/85">
+                <div className="mt-6 border-t border-line pt-4 text-small leading-relaxed text-ink-soft/85">
                   想换账号：先退出，再用另一个用户名登录。换过去看到的，是那个账号云端自己的书。
                 </div>
               </div>
@@ -319,12 +319,12 @@ export function AuthPage() {
                           setMode('signin')
                           setErr('')
                         }}
-                        className="text-xs text-ink-soft/85 transition-colors hover:text-brand"
+                        className="text-small text-ink-soft/85 transition-colors hover:text-brand"
                       >
                         返回登录
                       </button>
                     </div>
-                    <p className="mt-2 text-xs leading-relaxed text-ink-soft">
+                    <p className="mt-2 text-small leading-relaxed text-ink-soft">
                       填用户名，给绑定邮箱发 6 位验证码。没绑邮箱收不到 —— 那就只能用「绑定过邮箱的那台设备」登录后在设置里补绑。
                     </p>
 
@@ -354,12 +354,12 @@ export function AuthPage() {
                     </div>
 
                     {sent && channel === 'none' && (
-                      <div className="mt-3 rounded-xl border border-warn-line bg-warn-bg px-3.5 py-2.5 text-xs leading-relaxed text-warn-ink">
+                      <div className="mt-3 rounded-xl border border-warn-line bg-warn-bg px-3.5 py-2.5 text-small leading-relaxed text-warn-ink">
                         验证码邮件暂时发不出去，请联系服务方开通邮件通知后再试。
                       </div>
                     )}
                     {sent && channel === 'mail' && (
-                      <div className="mt-3 text-xs leading-relaxed text-ink-soft/85">
+                      <div className="mt-3 text-small leading-relaxed text-ink-soft/85">
                         如果这个账号绑了邮箱，验证码会在几分钟内到达。收不到先看垃圾邮件。
                       </div>
                     )}
@@ -412,7 +412,7 @@ export function AuthPage() {
                     </div>
 
                     {err && (
-                      <div className="mt-4 rounded-xl border border-danger-line bg-danger-bg px-3.5 py-2.5 text-xs leading-relaxed text-danger-ink">
+                      <div className="mt-4 rounded-xl border border-danger-line bg-danger-bg px-3.5 py-2.5 text-small leading-relaxed text-danger-ink">
                         {err}
                       </div>
                     )}
@@ -468,13 +468,13 @@ export function AuthPage() {
 
                 <div className="mt-4">
                   <div className="mb-1.5 flex items-baseline justify-between">
-                    <label className="text-xs font-medium tracking-wide text-ink-soft" htmlFor="nf-pass">
+                    <label className="text-small font-medium tracking-wide text-ink-soft" htmlFor="nf-pass">
                       密码
                     </label>
                     <button
                       type="button"
                       onClick={() => setShow((v) => !v)}
-                      className="text-xs text-ink-soft/70 transition-colors hover:text-brand"
+                      className="text-small text-ink-soft/70 transition-colors hover:text-brand"
                     >
                       {show ? '隐藏' : '显示'}
                     </button>
@@ -499,7 +499,7 @@ export function AuthPage() {
                         setErr('')
                         setMode('reset')
                       }}
-                      className="text-xs text-ink-soft/85 underline-offset-2 transition-colors hover:text-brand hover:underline"
+                      className="text-small text-ink-soft/85 underline-offset-2 transition-colors hover:text-brand hover:underline"
                     >
                       忘记密码？
                     </button>
@@ -544,7 +544,7 @@ export function AuthPage() {
                 )}
 
                 {err && (
-                  <div className="mt-4 rounded-xl border border-danger-line bg-danger-bg px-3.5 py-2.5 text-xs leading-relaxed text-danger-ink">
+                  <div className="mt-4 rounded-xl border border-danger-line bg-danger-bg px-3.5 py-2.5 text-small leading-relaxed text-danger-ink">
                     {err}
                   </div>
                 )}
@@ -558,7 +558,7 @@ export function AuthPage() {
                   {busy ? (mode === 'signup' ? '正在建账号…' : '正在登录…') : mode === 'signup' ? '注册并进入' : '登录'}
                 </button>
 
-                <div className="mt-5 flex justify-center gap-4 text-xs text-ink-soft/85">
+                <div className="mt-5 flex justify-center gap-4 text-small text-ink-soft/85">
                   <button type="button" className="underline-offset-2 hover:text-brand hover:underline" onClick={() => navigate('/privacy')}>
                     隐私政策
                   </button>
@@ -578,12 +578,12 @@ export function AuthPage() {
         <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4">
           <div className="w-full max-w-[440px] rounded-2xl border border-line bg-surface p-5 shadow-xl">
             <div className="text-sm font-semibold">这台设备上还留着别的账号的书</div>
-            <p className="mt-2 text-xs leading-relaxed text-ink-soft">
+            <p className="mt-2 text-small leading-relaxed text-ink-soft">
               缓存里是「{switchTo.prev}」的 {switchTo.count} 本书。你要登录的「{switchTo.who}」
               只显示自己云端的书：清掉本机缓存最干净，云端那份不受影响（清之前会自动下载一份 JSON 备用）。
             </p>
             {wipeErr && (
-              <p role="alert" className="mt-2 rounded-lg border border-danger-line bg-danger-bg px-3 py-2 text-xs leading-relaxed text-danger-ink">
+              <p role="alert" className="mt-2 rounded-lg border border-danger-line bg-danger-bg px-3 py-2 text-small leading-relaxed text-danger-ink">
                 {wipeErr}
               </p>
             )}

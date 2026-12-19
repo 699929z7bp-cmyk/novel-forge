@@ -1579,14 +1579,14 @@ function ChapterPlanInner() {
               ))}
             </div>
           )}
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink-soft">
             <span>目标 {cover.goal}/{n}</span>
             <span>冲突 {cover.conflict}/{n}</span>
             <span>钩子 {cover.hook}/{n}</span>
             <span>爽点 {cover.pleasure}/{n}</span>
             <span>人物 {cover.people}/{n}</span>
           </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-soft/85">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-ink-soft/85">
             <span className="flex items-center gap-1">
               <i className="inline-block h-2 w-2 rounded-[1px] bg-brand" />
               钩 + 爽
@@ -1657,7 +1657,7 @@ function ChapterPlanInner() {
               { key: 'wordDeviation' as const, label: '字数偏离目标 ±%', raw: false },
             ].map((f) => (
               <label key={f.key} className="block">
-                <span className="mb-1 block text-xs text-ink-soft">{f.label}</span>
+                <span className="mb-1 block text-small text-ink-soft">{f.label}</span>
                 <Input
                   type="number"
                   min={1}
@@ -1694,7 +1694,7 @@ function ChapterPlanInner() {
                 <button
                   key={k}
                   onClick={() => setAlarmFilter(k)}
-                  className={`rounded-md px-2 py-0.5 text-xs transition-colors ${
+                  className={`rounded-md px-2 py-0.5 text-small transition-colors ${
                     alarmFilter === k ? 'bg-paper-deep text-ink' : 'text-ink-soft hover:text-ink'
                   }`}
                 >
@@ -1702,25 +1702,25 @@ function ChapterPlanInner() {
                 </button>
               ))}
             </div>
-            <span className="text-xs text-ink-soft">
+            <span className="text-small text-ink-soft">
               {alarms.length ? `${shownAlarms.length} 条` : '全部通过'}
             </span>
           </div>
         }
       >
         {alarms.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-line px-4 py-6 text-center text-xs text-ink-soft">
+          <div className="rounded-lg border border-dashed border-line px-4 py-6 text-center text-small text-ink-soft">
             没有报警。节奏干净。
           </div>
         ) : shownAlarms.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-line px-4 py-6 text-center text-xs text-ink-soft">
+          <div className="rounded-lg border border-dashed border-line px-4 py-6 text-center text-small text-ink-soft">
             这个筛选下没有条目。
           </div>
         ) : (
           <div className="space-y-4">
             {alarmGroups.map((g) => (
               <div key={g.label} className="space-y-2">
-                <div className="flex items-center gap-2 text-xs text-ink-soft">
+                <div className="flex items-center gap-2 text-small text-ink-soft">
                   <span className="font-medium text-ink">{g.label}</span>
                   <span className="tabular-nums">{g.alarms.length} 条</span>
                 </div>
@@ -1737,19 +1737,19 @@ function ChapterPlanInner() {
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <div
-                            className={`text-xs font-medium ${
+                            className={`text-small font-medium ${
                               a.level === 'red' ? 'text-danger-ink-strong' : 'text-warn-ink-soft'
                             }`}
                           >
                             {a.title}
                           </div>
-                          <div className="mt-0.5 text-xs leading-relaxed text-ink-soft">{a.detail}</div>
+                          <div className="mt-0.5 text-small leading-relaxed text-ink-soft">{a.detail}</div>
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
                           {hasCh && (
                             <button
                               onClick={() => jumpTo(a.chapterIndex!)}
-                              className="tap inline-flex h-6 items-center rounded-md bg-brand/10 px-2 text-xs font-medium text-brand transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-brand/15"
+                              className="tap inline-flex h-6 items-center rounded-md bg-brand/10 px-2 text-small font-medium text-brand transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-brand/15"
                             >
                               定位第 {a.chapterIndex} 章
                             </button>
@@ -1757,7 +1757,7 @@ function ChapterPlanInner() {
                           {hasCh && (
                             <button
                               onClick={() => navigate(`/manuscript?index=${a.chapterIndex}`)}
-                              className="tap active:bg-paper-deep inline-flex h-6 items-center rounded-md px-2 text-xs text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-surface hover:text-ink"
+                              className="tap active:bg-paper-deep inline-flex h-6 items-center rounded-md px-2 text-small text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-surface hover:text-ink"
                             >
                               去正文 →
                             </button>
@@ -1765,7 +1765,7 @@ function ChapterPlanInner() {
                           {goto && (
                             <button
                               onClick={() => navigate(goto.to)}
-                              className="tap active:bg-paper-deep inline-flex h-6 items-center rounded-md px-2 text-xs text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-surface hover:text-ink"
+                              className="tap active:bg-paper-deep inline-flex h-6 items-center rounded-md px-2 text-small text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-surface hover:text-ink"
                             >
                               {goto.label} →
                             </button>
@@ -1805,11 +1805,11 @@ function ChapterPlanInner() {
             value={importText}
             onChange={(e) => setImportText(e.target.value)}
             placeholder={'报修单上的名字|确立规则|陈默 vs 第一张报修单|危机|揭秘|陈默|2000\n721 户没有人|抛出核心谜团|陈默 vs 物业经理|悬念|揭秘|陈默,林岚|2000'}
-            className="font-mono text-xs"
+            className="font-mono text-small"
           />
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="text-xs text-ink-soft">导入方式</span>
+            <span className="text-small text-ink-soft">导入方式</span>
             {(
               [
                 ['append', '追加到末尾'],
@@ -1827,20 +1827,20 @@ function ChapterPlanInner() {
             ))}
           </div>
           {importMode === 'replace' && (
-            <p className="mt-2 text-xs text-red-600">
+            <p className="mt-2 text-small text-red-600">
               覆盖会把本书现有细纲章整批移入回收站（7 天可恢复）再从第 1 章写入；需连点两次导入键确认。伏笔 / 追读等按章号锚定的引用不会自动搬迁，恢复旧章时章号可能顺延。
             </p>
           )}
 
           {previewRows.length > 0 && (
             <div className="mt-3">
-              <div className="text-xs text-ink-soft">
+              <div className="text-small text-ink-soft">
                 解析出 {previewRows.length} 章
                 {previewRows.some((r) => r.issues.length) &&
                   `，其中 ${previewRows.filter((r) => r.issues.length).length} 行有提示（见右侧标注）`}
               </div>
               <div className="mt-2 overflow-x-auto rounded-lg border border-line">
-                <table className="w-full min-w-[720px] text-xs">
+                <table className="w-full min-w-[720px] text-small">
                   <thead>
                     <tr className="border-b border-line text-ink-soft">
                       <th className="px-2 py-1.5 text-left font-medium">标题</th>
@@ -1910,9 +1910,9 @@ function ChapterPlanInner() {
         <Dialog onClose={() => setInsertNOpen(false)} label="批量插入章节">
           <div className="w-[min(92vw,380px)] rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-card)]">
             <div className="text-base font-semibold text-ink">末尾批量插入章节</div>
-            <p className="mt-1 text-xs leading-relaxed text-ink-soft">在现有章末尾追加 N 条空白章，不打乱既有章号。</p>
+            <p className="mt-1 text-small leading-relaxed text-ink-soft">在现有章末尾追加 N 条空白章，不打乱既有章号。</p>
             <div className="mt-4 flex items-center gap-2">
-              <label className="shrink-0 text-xs text-ink-soft">数量</label>
+              <label className="shrink-0 text-small text-ink-soft">数量</label>
               <Input
                 type="number"
                 min={1}
@@ -1922,7 +1922,7 @@ function ChapterPlanInner() {
                 aria-label="插入章节数量"
                 className="h-8 w-24"
               />
-              <span className="text-xs text-ink-soft">章（1–50）</span>
+              <span className="text-small text-ink-soft">章（1–50）</span>
             </div>
             <div className="mt-5 flex justify-end gap-2">
               <Btn variant="ghost" onClick={() => setInsertNOpen(false)}>
@@ -1953,11 +1953,11 @@ function ChapterPlanInner() {
         <Dialog onClose={() => setSaveOpen(false)} label="保存常用视图">
           <div className="w-[min(92vw,380px)] rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-card)]">
             <div className="text-base font-semibold text-ink">保存当前筛选组合</div>
-            <p className="mt-1 text-xs leading-relaxed text-ink-soft">
+            <p className="mt-1 text-small leading-relaxed text-ink-soft">
               把现在的检索词和七组筛选存成视图，下次一键切回；同名会覆盖更新。
             </p>
             <div className="mt-4">
-              <label className="mb-1.5 block text-xs text-ink-soft">视图名称</label>
+              <label className="mb-1.5 block text-small text-ink-soft">视图名称</label>
               <Input
                 value={viewName}
                 onChange={(e) => setViewName(e.target.value)}
@@ -1989,19 +1989,19 @@ function ChapterPlanInner() {
                 <div className="text-base font-semibold text-ink">
                   第 {editorChapter.index} 章 · {editorChapter.title || '未命名'}
                 </div>
-                <p className="mt-1 text-xs leading-relaxed text-ink-soft">目标和冲突在这里完整写；改完保存回到表格。</p>
+                <p className="mt-1 text-small leading-relaxed text-ink-soft">目标和冲突在这里完整写；改完保存回到表格。</p>
               </div>
               <button
                 onClick={() => setEditorId(null)}
                 aria-label="关闭编辑"
-                className="shrink-0 rounded-lg border border-line px-2 py-1 text-xs text-ink-soft hover:bg-paper-deep"
+                className="shrink-0 rounded-lg border border-line px-2 py-1 text-small text-ink-soft hover:bg-paper-deep"
               >
                 ✕
               </button>
             </div>
             <div className="mt-4 space-y-4">
               <div>
-                <div className="mb-1.5 text-xs font-medium text-ink-soft">本章目标</div>
+                <div className="mb-1.5 text-small font-medium text-ink-soft">本章目标</div>
                 <Textarea
                   grow
                   rows={3}
@@ -2012,7 +2012,7 @@ function ChapterPlanInner() {
                 />
               </div>
               <div>
-                <div className="mb-1.5 text-xs font-medium text-ink-soft">核心冲突</div>
+                <div className="mb-1.5 text-small font-medium text-ink-soft">核心冲突</div>
                 <Textarea
                   grow
                   rows={3}
@@ -2061,7 +2061,7 @@ function ChapterPlanInner() {
         <>
           {/* 检索 + 多维筛选：卷 / 状态 / 缺字段 / 报警级 / 钩子 / 爽点 / 有无正文，互相叠加 */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-xs text-ink-soft">
+            <div className="text-small text-ink-soft">
               共 {sorted.length} 章
               {(kw || filterActive) && ` · 筛出 ${visible.length} 章`}
               {hasRanges && ' · 已按卷分段'}
@@ -2085,7 +2085,7 @@ function ChapterPlanInner() {
                 if (v) applyView(v)
               }}
               aria-label="常用视图"
-              className="h-7 max-w-[12rem] text-xs"
+              className="h-7 max-w-[12rem] text-small"
             >
               <option value="">当前筛选</option>
               {views.map((v) => (
@@ -2112,7 +2112,7 @@ function ChapterPlanInner() {
                 saveGroupMode(m)
               }}
               aria-label="分组方式"
-              className="h-7 max-w-[9rem] text-xs"
+              className="h-7 max-w-[9rem] text-small"
             >
               <option value="volume">按卷分组</option>
               <option value="sideLine">按支线分组</option>
@@ -2122,7 +2122,7 @@ function ChapterPlanInner() {
               value={fVolume}
               onChange={(e) => { setFVolume(e.target.value); touchFilter() }}
               aria-label="按卷筛选"
-              className="h-7 max-w-[12rem] text-xs"
+              className="h-7 max-w-[12rem] text-small"
             >
               <option value="all">全部卷</option>
               {(volumes ?? []).map((v) => (
@@ -2136,7 +2136,7 @@ function ChapterPlanInner() {
               value={fSideLine}
               onChange={(e) => { setFSideLine(e.target.value); touchFilter() }}
               aria-label="按支线筛选"
-              className="h-7 max-w-[10rem] text-xs"
+              className="h-7 max-w-[10rem] text-small"
             >
               <option value="all">全部支线</option>
               {sideLineOptions.map((s) => (
@@ -2147,7 +2147,7 @@ function ChapterPlanInner() {
               value={fViewpoint}
               onChange={(e) => { setFViewpoint(e.target.value); touchFilter() }}
               aria-label="按视角筛选"
-              className="h-7 max-w-[10rem] text-xs"
+              className="h-7 max-w-[10rem] text-small"
             >
               <option value="all">全部视角</option>
               {viewpointOptions.map((s) => (
@@ -2158,7 +2158,7 @@ function ChapterPlanInner() {
               value={fStatus}
               onChange={(e) => { setFStatus(e.target.value as typeof fStatus); touchFilter() }}
               aria-label="按状态筛选"
-              className="h-7 max-w-[10rem] text-xs"
+              className="h-7 max-w-[10rem] text-small"
             >
               <option value="all">全部状态</option>
               <option value="draft">未完成（待写/规划）</option>
@@ -2168,7 +2168,7 @@ function ChapterPlanInner() {
               value={fGap}
               onChange={(e) => { setFGap(e.target.value as typeof fGap); touchFilter() }}
               aria-label="按缺字段筛选"
-              className="h-7 max-w-[10rem] text-xs"
+              className="h-7 max-w-[10rem] text-small"
             >
               <option value="all">不限缺项</option>
               <option value="goal">缺目标</option>
@@ -2181,7 +2181,7 @@ function ChapterPlanInner() {
               value={fAlarm}
               onChange={(e) => { setFAlarm(e.target.value as typeof fAlarm); touchFilter() }}
               aria-label="按报警级筛选"
-              className="h-7 max-w-[10rem] text-xs"
+              className="h-7 max-w-[10rem] text-small"
             >
               <option value="all">全部报警级</option>
               <option value="red">仅红警</option>
@@ -2191,7 +2191,7 @@ function ChapterPlanInner() {
               value={fHook}
               onChange={(e) => { setFHook(e.target.value); touchFilter() }}
               aria-label="按钩子类型筛选"
-              className="h-7 max-w-[10rem] text-xs"
+              className="h-7 max-w-[10rem] text-small"
             >
               <option value="all">全部钩子</option>
               {HOOK_TYPES.map((h) => (
@@ -2202,7 +2202,7 @@ function ChapterPlanInner() {
               value={fPleasure}
               onChange={(e) => { setFPleasure(e.target.value); touchFilter() }}
               aria-label="按爽点类型筛选"
-              className="h-7 max-w-[10rem] text-xs"
+              className="h-7 max-w-[10rem] text-small"
             >
               <option value="all">全部爽点</option>
               {PLEASURE_TYPES.map((p) => (
@@ -2213,7 +2213,7 @@ function ChapterPlanInner() {
               value={fBody}
               onChange={(e) => { setFBody(e.target.value as typeof fBody); touchFilter() }}
               aria-label="按有无正文筛选"
-              className="h-7 max-w-[10rem] text-xs"
+              className="h-7 max-w-[10rem] text-small"
             >
               <option value="all">不限正文</option>
               <option value="has">已有正文</option>
@@ -2237,12 +2237,12 @@ function ChapterPlanInner() {
 
           {!readOnly && selectedVisible.length > 0 && (
             <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-brand/25 bg-brand/[0.05] px-3 py-2">
-              <span className="text-xs font-medium text-ink">已选 {selectedVisible.length} 章</span>
+              <span className="text-small font-medium text-ink">已选 {selectedVisible.length} 章</span>
               <Select
                 value={bHook}
                 onChange={(e) => setBHook(e.target.value)}
                 aria-label="批量设置钩子类型"
-                className="h-7 max-w-[9rem] text-xs"
+                className="h-7 max-w-[9rem] text-small"
               >
                 <option value="keep">钩子：不改</option>
                 <option value="">钩子：清空</option>
@@ -2254,7 +2254,7 @@ function ChapterPlanInner() {
                 value={bPleasure}
                 onChange={(e) => setBPleasure(e.target.value)}
                 aria-label="批量设置爽点类型"
-                className="h-7 max-w-[9rem] text-xs"
+                className="h-7 max-w-[9rem] text-small"
               >
                 <option value="keep">爽点：不改</option>
                 <option value="">爽点：清空</option>
@@ -2270,13 +2270,13 @@ function ChapterPlanInner() {
                 onChange={(e) => setBWordTarget(e.target.value)}
                 placeholder="目标字数（留空不改）"
                 aria-label="批量目标字数"
-                className="h-7 w-28 text-xs"
+                className="h-7 w-28 text-small"
               />
               <Select
                 value={bStatus}
                 onChange={(e) => setBStatus(e.target.value as typeof bStatus)}
                 aria-label="批量设置章节状态"
-                className="h-7 max-w-[8rem] text-xs"
+                className="h-7 max-w-[8rem] text-small"
               >
                 <option value="keep">状态：不改</option>
                 {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>状态：{o.label}</option>)}
@@ -2389,8 +2389,8 @@ function ChapterPlanInner() {
                     {headIn && (
                       <tr className="bg-paper-deep/45" style={{ height: HEAD_H }}>
                         <td colSpan={12} className="px-2 py-2">
-                          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-ink-soft">
-                            <span className="text-xs font-medium text-ink">{g.label}</span>
+                          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-small text-ink-soft">
+                            <span className="text-small font-medium text-ink">{g.label}</span>
                             {groupMode === 'volume' && g.volume ? (
                               <span className="text-ink-soft/85">{volumeRange(g.volume)}</span>
                             ) : groupMode === 'volume' ? (
@@ -2432,7 +2432,7 @@ function ChapterPlanInner() {
                           <td
                             data-drag-handle
                             onPointerDown={(e) => startDrag(e, row.id!)}
-                            className={`sticky left-0 z-10 bg-surface px-1 text-center text-xs text-ink-soft/85 group-hover-row touch-none ${
+                            className={`sticky left-0 z-10 bg-surface px-1 text-center text-small text-ink-soft/85 group-hover-row touch-none ${
                               kw || readOnly ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
                             }`}
                             title={kw ? '搜索时不能拖动排序' : '按住拖动排序；也可用行尾的上下移按钮'}
@@ -2496,7 +2496,7 @@ function ChapterPlanInner() {
                                   onClick={() => openEditor(row)}
                                   title="展开写目标"
                                   aria-label={`第 ${row.index} 章 展开写目标`}
-                                  className="shrink-0 rounded-md px-1 text-xs text-ink-soft/70 hover:bg-paper-deep hover:text-ink"
+                                  className="shrink-0 rounded-md px-1 text-small text-ink-soft/70 hover:bg-paper-deep hover:text-ink"
                                 >
                                   ⤢
                                 </button>
@@ -2520,7 +2520,7 @@ function ChapterPlanInner() {
                                   onClick={() => openEditor(row)}
                                   title="展开写冲突"
                                   aria-label={`第 ${row.index} 章 展开写冲突`}
-                                  className="shrink-0 rounded-md px-1 text-xs text-ink-soft/70 hover:bg-paper-deep hover:text-ink"
+                                  className="shrink-0 rounded-md px-1 text-small text-ink-soft/70 hover:bg-paper-deep hover:text-ink"
                                 >
                                   ⤢
                                 </button>
@@ -2588,7 +2588,7 @@ function ChapterPlanInner() {
                               onBlur={(e) => Number(e.target.value) !== row.wordTarget && save(row.id!, { wordTarget: Number(e.target.value) || 0 })}
                             />
                           </td>
-                          <td className="px-2 text-xs text-ink-soft">{words || '—'}</td>
+                          <td className="px-2 text-small text-ink-soft">{words || '—'}</td>
                           <td className="px-1">
                             {readOnly ? (
                               <span className="w-full">
@@ -2600,7 +2600,7 @@ function ChapterPlanInner() {
                                 onChange={(e) => save(row.id!, { status: e.target.value as typeof row.status })}
                                 aria-label={`第 ${row.index} 章 状态`}
                                 title="章节状态"
-                                className="h-7 w-full text-xs"
+                                className="h-7 w-full text-small"
                               >
                                 {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                               </Select>
@@ -2612,7 +2612,7 @@ function ChapterPlanInner() {
                                 onClick={() => void openPlanHistory(row)}
                                 title="看这一章的细纲历史版本"
                                 aria-label={`第 ${row.index} 章 细纲历史`}
-                                className="inline-flex h-6 w-6 items-center justify-center rounded-md text-xs text-ink-soft/85 hover:bg-paper-deep hover:text-brand focus-visible:opacity-100"
+                                className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep hover:text-brand focus-visible:opacity-100"
                               >
                                 ◷
                               </button>
@@ -2623,7 +2623,7 @@ function ChapterPlanInner() {
                                   disabled={row.id! === sorted[0]?.id || kw !== ''}
                                   title="上移一章"
                                   aria-label={`第 ${row.index} 章 上移一章`}
-                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-xs text-ink-soft/85 hover:bg-paper-deep disabled:opacity-20 focus-visible:opacity-100"
+                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep disabled:opacity-20 focus-visible:opacity-100"
                                 >
                                   ↑
                                 </button>
@@ -2632,7 +2632,7 @@ function ChapterPlanInner() {
                                   disabled={row.id! === sorted[sorted.length - 1]?.id || kw !== ''}
                                   title="下移一章"
                                   aria-label={`第 ${row.index} 章 下移一章`}
-                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-xs text-ink-soft/85 hover:bg-paper-deep disabled:opacity-20 focus-visible:opacity-100"
+                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep disabled:opacity-20 focus-visible:opacity-100"
                                 >
                                   ↓
                                 </button>
@@ -2640,7 +2640,7 @@ function ChapterPlanInner() {
                                   onClick={() => cloneChapter(row)}
                                   title="克隆本章（细纲复制，正文留空，插到后面）"
                                   aria-label={`第 ${row.index} 章 克隆本章`}
-                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-xs text-ink-soft/85 hover:bg-paper-deep focus-visible:opacity-100"
+                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep focus-visible:opacity-100"
                                 >
                                   ⧉
                                 </button>
@@ -2648,7 +2648,7 @@ function ChapterPlanInner() {
                                   onClick={() => insertAfter(row.id!)}
                                   title="在后面插入一章"
                                   aria-label={`第 ${row.index} 章 在后面插入一章`}
-                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-xs text-ink-soft/85 hover:bg-paper-deep focus-visible:opacity-100"
+                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep focus-visible:opacity-100"
                                 >
                                   ＋
                                 </button>
@@ -2656,8 +2656,8 @@ function ChapterPlanInner() {
                                   title={`删除第 ${row.index} 章（进回收站，7 天内可恢复）`}
                                   onConfirm={() => { cancelPending(row.id!); return trashChapter(row.id!) }}
                                   confirmText="移至回收站"
-                                  confirmClassName="inline-flex h-6 items-center whitespace-nowrap rounded-md border border-danger-line-strong bg-danger-bg px-2 text-xs text-danger-ink hover:bg-danger-bg-strong"
-                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-xs text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-danger-bg hover:text-danger-ink sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
+                                  confirmClassName="inline-flex h-6 items-center whitespace-nowrap rounded-md border border-danger-line-strong bg-danger-bg px-2 text-small text-danger-ink hover:bg-danger-bg-strong"
+                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-danger-bg hover:text-danger-ink sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
                                 />
                                 {(volumes ?? []).length > 0 && (
                                   <Select
@@ -2669,7 +2669,7 @@ function ChapterPlanInner() {
                                     }}
                                     aria-label={`第 ${row.index} 章 移到卷`}
                                     title="移到指定卷的卷尾"
-                                    className="h-6 max-w-[7rem] text-xs"
+                                    className="h-6 max-w-[7rem] text-small"
                                   >
                                     <option value="" disabled>移到卷…</option>
                                     {(volumes ?? []).map((v) => (
@@ -2713,7 +2713,7 @@ function ChapterPlanInner() {
           )}
 
           {kw && (
-            <div className="px-1 text-xs text-ink-soft/85">
+            <div className="px-1 text-small text-ink-soft/85">
               搜索时拖拽排序先关掉 —— 顺序只在全量列表里改才安全。
             </div>
           )}
@@ -2723,7 +2723,7 @@ function ChapterPlanInner() {
       {readOnly && (
         <div
           role="status"
-          className="rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs leading-relaxed text-ink-soft"
+          className="rounded-xl border border-line bg-surface px-3.5 py-2.5 text-small leading-relaxed text-ink-soft"
         >
           当前身份「{role}」只能查看细纲：目标 / 冲突 / 钩子 / 爽点 / 人物不能改，新增、删除、排序、批量粘贴都在写库前再拦一次。
           {ROLE_HINT[role]} 要改细纲，在「协作与权限」切回作者。

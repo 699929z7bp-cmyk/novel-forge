@@ -635,7 +635,7 @@ export function ProjectsPage() {
       />
 
       {/* 档案工具：跨书导入导出，不属于任何一本的正文流程，也不塞进左侧主列表 */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-line bg-surface px-3.5 py-2 text-xs">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-line bg-surface px-3.5 py-2 text-small">
         <span className="text-ink-soft/85">档案</span>
         {hasProjects && (
           <button
@@ -678,16 +678,16 @@ export function ProjectsPage() {
 
       {hasProjects && (
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 md:gap-x-6 rounded-xl border border-line bg-surface px-4 py-2.5 md:py-3">
-          <div className="text-xs text-ink-soft">
+          <div className="text-small text-ink-soft">
             <span className="text-stat font-semibold text-ink">{projects.length}</span> 本
           </div>
-          <div className="text-xs text-ink-soft">
+          <div className="text-small text-ink-soft">
             <span className="text-stat font-semibold text-ink tabular-nums">{totalWords.toLocaleString()}</span> 字
           </div>
-          <div className="text-xs text-ink-soft">
+          <div className="text-small text-ink-soft">
             <span className="text-stat font-semibold text-ink tabular-nums">{totalDone}</span> 章定稿
           </div>
-          <div className="text-xs text-ink-soft">
+          <div className="text-small text-ink-soft">
             <span className="text-stat font-semibold text-ink tabular-nums">{totalMonth.toLocaleString()}</span> 字 · 本月台账
           </div>
         </div>
@@ -695,7 +695,7 @@ export function ProjectsPage() {
 
       {batchMode && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-brand/30 bg-brand/5 px-4 py-2.5">
-          <span className="text-xs text-ink-soft">
+          <span className="text-small text-ink-soft">
             已选 <span className="font-semibold text-ink tabular-nums">{selected.size}</span> 本
           </span>
           <Btn variant="ghost" className="px-2 py-1" onClick={selectAllVisible}>全选可见</Btn>
@@ -719,10 +719,10 @@ export function ProjectsPage() {
         <div className="hidden md:block rounded-xl border border-line bg-surface p-4">
           <div className="mb-2 flex items-baseline justify-between gap-2">
             <span className="text-body font-medium">今日红灯</span>
-            <span className="text-xs text-ink-soft/85">跨书汇总：搁置、今日差字数、伏笔过回收章</span>
+            <span className="text-small text-ink-soft/85">跨书汇总：搁置、今日差字数、伏笔过回收章</span>
           </div>
           {todos.length === 0 ? (
-            <p className="text-xs text-ink-soft">各书都没有红灯，继续写就行。</p>
+            <p className="text-small text-ink-soft">各书都没有红灯，继续写就行。</p>
           ) : (
             <ul className="space-y-1.5">
               {todos.map((t) => {
@@ -753,7 +753,7 @@ export function ProjectsPage() {
         <details className="md:hidden rounded-xl border border-line bg-surface px-4 py-2.5">
           <summary className="flex cursor-pointer items-center gap-2 text-body font-medium">
             今日红灯 <Badge tone="danger">{todos.length}</Badge>
-            <span className="ml-auto text-xs text-ink-soft/85">点开看</span>
+            <span className="ml-auto text-small text-ink-soft/85">点开看</span>
           </summary>
           <ul className="mt-2 space-y-1.5">
             {todos.map((t) => {
@@ -778,7 +778,7 @@ export function ProjectsPage() {
         </details>
       )}
       {hasProjects && todos.length === 0 && (
-        <div className="md:hidden rounded-xl border border-line bg-surface px-4 py-2 text-xs text-ink-soft">
+        <div className="md:hidden rounded-xl border border-line bg-surface px-4 py-2 text-small text-ink-soft">
           各书都没有红灯，继续写就行。
         </div>
       )}
@@ -793,7 +793,7 @@ export function ProjectsPage() {
             className="flex w-full items-baseline justify-between gap-2 text-left"
           >
             <span className="text-body font-medium">排期一览</span>
-            <span className="flex items-center gap-2 text-xs text-ink-soft/85">
+            <span className="flex items-center gap-2 text-small text-ink-soft/85">
               按当前日更测算完本日与存稿风险
               <span>{showSchedule ? '收起 ▲' : '展开 ▼'}</span>
             </span>
@@ -921,11 +921,11 @@ export function ProjectsPage() {
               </Field>
             </div>
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-ink-soft/85">
+          <p className="mt-2 text-small leading-relaxed text-ink-soft/85">
             这三项都可留空，建好书后在 ① 选题里补；之后也只在 ① 选题改，项目库这里不重复编辑。
           </p>
           {dupAsk && (
-            <div className="mt-3 rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-xs leading-relaxed text-warn-ink">
+            <div className="mt-3 rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-small leading-relaxed text-warn-ink">
               已经有一本叫《{dupAsk}》了，两本同名在看板和顶部切换器里分不出来。
               <button className="ml-2 underline" onClick={() => void create(true)}>
                 还是新建
@@ -950,7 +950,7 @@ export function ProjectsPage() {
         <div className="space-y-3">
           <EmptyHint>
             <div className="text-sm font-semibold text-ink">还没有项目</div>
-            <ol className="mt-3 space-y-2 text-left text-xs leading-relaxed text-ink-soft">
+            <ol className="mt-3 space-y-2 text-left text-small leading-relaxed text-ink-soft">
               <li>1. 点右上角「+ 新建项目」，书名先随便写，后面在 ① 选题再定。</li>
               <li>2. 建好就自动存到云端，换一台电脑用同一个账号登录，书还在。</li>
             </ol>
@@ -960,7 +960,7 @@ export function ProjectsPage() {
               + 新建第一本
             </Btn>
           </div>
-          <p className="text-xs leading-relaxed text-ink-soft/85">
+          <p className="text-small leading-relaxed text-ink-soft/85">
             书存在你的云端账号里：建好书就自动上传，换电脑登录同一个账号就能接着写。
           </p>
         </div>
@@ -972,7 +972,7 @@ export function ProjectsPage() {
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="搜书名、标签、卖点"
-                className="w-full max-w-[240px] text-xs"
+                className="w-full max-w-[240px] text-small"
               />
               {/* 原生 select 被 controlBase 的 w-full 拉着走，只能外面套一层定宽 */}
               <div className="w-[128px] shrink-0">
@@ -980,7 +980,7 @@ export function ProjectsPage() {
                   aria-label="排序方式"
                   value={sort}
                   onChange={(e) => setSort(e.target.value as SortKey)}
-                  className="text-xs"
+                  className="text-small"
                 >
                   <option value="updated">最近写作</option>
                   <option value="words">字数最多</option>
@@ -994,19 +994,19 @@ export function ProjectsPage() {
                   aria-label="分组方式"
                   value={groupBy}
                   onChange={(e) => setGroupBy(e.target.value as 'status' | 'universe')}
-                  className="text-xs"
+                  className="text-small"
                 >
                   <option value="status">按状态</option>
                   <option value="universe">按书架</option>
                 </Select>
               </div>
-              <span className="text-xs text-ink-soft/85">
+              <span className="text-small text-ink-soft/85">
                 {q.trim() ? `匹配 ${list.length} 本` : `共 ${list.length} 本`}
               </span>
               {q.trim() && (
                 <button
                   onClick={() => setQ('')}
-                  className="text-xs text-ink-soft underline decoration-line underline-offset-2 hover:text-ink"
+                  className="text-small text-ink-soft underline decoration-line underline-offset-2 hover:text-ink"
                 >
                   清掉搜索
                 </button>
@@ -1015,13 +1015,13 @@ export function ProjectsPage() {
           )}
 
           {list.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-line px-4 py-10 text-center text-xs text-ink-soft">
+            <div className="rounded-xl border border-dashed border-line px-4 py-10 text-center text-small text-ink-soft">
               没有匹配「{q.trim()}」的书。
             </div>
           ) : (
             <div className="space-y-5">
               {genres.length > 1 && (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-line bg-surface px-4 py-3 text-xs text-ink-soft/85">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-line bg-surface px-4 py-3 text-small text-ink-soft/85">
                   <span className="text-ink-soft/70">题材分布</span>
                   {genres.map((g) => (
                     <span key={g.label} className="flex items-center gap-1">
@@ -1035,7 +1035,7 @@ export function ProjectsPage() {
                 const rows = grp.rows
                 return (
                   <section key={grp.key}>
-                    <div className="mb-2 flex items-center gap-2 text-xs text-ink-soft/85">
+                    <div className="mb-2 flex items-center gap-2 text-small text-ink-soft/85">
                       <span className="font-medium text-ink">{grp.label}</span>
                       <span className="tabular-nums text-ink-soft/60">{rows.length} 本</span>
                       <span className="h-px flex-1 bg-line/70" />
@@ -1086,7 +1086,7 @@ export function ProjectsPage() {
                     {edit ? (
                       <div className="space-y-3 p-4 pl-5">
                         <div>
-                          <div className="mb-1 text-xs text-ink-soft">封面（可选）</div>
+                          <div className="mb-1 text-small text-ink-soft">封面（可选）</div>
                           <div className="flex items-center gap-3">
                             {form.cover ? (
                               <img
@@ -1098,7 +1098,7 @@ export function ProjectsPage() {
                               <button
                                 type="button"
                                 onClick={() => coverFileRef.current?.click()}
-                                className="flex h-16 w-12 items-center justify-center rounded-lg border border-dashed border-line text-xs text-ink-soft transition-colors hover:border-brand hover:text-brand"
+                                className="flex h-16 w-12 items-center justify-center rounded-lg border border-dashed border-line text-small text-ink-soft transition-colors hover:border-brand hover:text-brand"
                               >
                                 上传
                               </button>
@@ -1107,7 +1107,7 @@ export function ProjectsPage() {
                               {form.cover && (
                                 <Btn
                                   variant="ghost"
-                                  className="px-2 py-1 text-xs"
+                                  className="px-2 py-1 text-small"
                                   onClick={() => coverFileRef.current?.click()}
                                 >
                                   更换
@@ -1116,7 +1116,7 @@ export function ProjectsPage() {
                               {form.cover && (
                                 <Btn
                                   variant="ghost"
-                                  className="px-2 py-1 text-xs"
+                                  className="px-2 py-1 text-small"
                                   onClick={() => setForm({ ...form, cover: '' })}
                                 >
                                   移除
@@ -1188,13 +1188,13 @@ export function ProjectsPage() {
                             onChange={(e) => setNewUniverseName(e.target.value)}
                             placeholder="新建书架名，如「长夜三部曲」"
                             maxLength={24}
-                            className="min-w-0 flex-1 rounded-md border border-line bg-paper px-2 py-1.5 text-xs text-ink outline-none focus:border-brand"
+                            className="min-w-0 flex-1 rounded-md border border-line bg-paper px-2 py-1.5 text-small text-ink outline-none focus:border-brand"
                           />
                           <Btn size="xs" variant="ghost" onClick={() => void createUniverseAndAttach(p)}>
                             新建并放入
                           </Btn>
                         </div>
-                        <label className="flex items-center gap-2 text-xs text-ink-soft">
+                        <label className="flex items-center gap-2 text-small text-ink-soft">
                           <Switch
                             checked={form.pinned}
                             onChange={(v) => setForm({ ...form, pinned: v })}
@@ -1202,7 +1202,7 @@ export function ProjectsPage() {
                           />
                           置顶：在所属分组内排到最前
                         </label>
-                        <label className="flex items-center gap-2 text-xs text-ink-soft">
+                        <label className="flex items-center gap-2 text-small text-ink-soft">
                           <Switch
                             checked={form.finished}
                             onChange={(v) => setForm({ ...form, finished: v })}
@@ -1210,7 +1210,7 @@ export function ProjectsPage() {
                           />
                           本书已完结，移入「完结」组，不再按搁置提醒
                         </label>
-                        <div className="text-xs text-ink-soft/85">
+                        <div className="text-small text-ink-soft/85">
                           题材分类、选题结论，以及目标字数 / 日更 / 单章 / 存稿等产能计划都在
                           <button className="mx-1 underline" onClick={() => go(p, '/setup')}>
                             ① 选题页
@@ -1275,7 +1275,7 @@ export function ProjectsPage() {
                               {p.finished && <Badge tone="brand">完结</Badge>}
                               <Badge>第 {stage.n} 步 · {stage.label}</Badge>
                             </div>
-                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-soft/85">
+                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-small text-ink-soft/85">
                               <span>{s.lastWrite ? `上次动笔 ${agoOf(s.lastWrite)}` : '还没动笔'}</span>
                               <span>·</span>
                               <span>改稿 {agoOf(Math.max(s.lastEdit, p.createdAt))}</span>
@@ -1347,7 +1347,7 @@ export function ProjectsPage() {
                           {s.volumes > 0 && <Badge tone="muted">{s.volumes} 卷</Badge>}
                         </div>
 
-                        <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-ink-soft">
+                        <p className="mt-3 line-clamp-2 text-small leading-relaxed text-ink-soft">
                           {p.pitch || '卖点还没写。到①选题把它压成一句话。'}
                         </p>
 
@@ -1365,7 +1365,7 @@ export function ProjectsPage() {
                               style={{ width: `${pct}%`, background: stripOf(p.id!) }}
                             />
                           </div>
-                          <div className="flex flex-wrap justify-between gap-x-3 text-xs text-ink-soft/85">
+                          <div className="flex flex-wrap justify-between gap-x-3 text-small text-ink-soft/85">
                             <span className="tabular-nums">
                               {s.words.toLocaleString()} / {p.targetWords ? p.targetWords.toLocaleString() : '未设'} 字 ·{' '}
                               {p.targetWords ? `${pct > 0 && pct < 1 ? pct.toFixed(2) : pct.toFixed(1)}%` : '目标待定'}
@@ -1377,7 +1377,7 @@ export function ProjectsPage() {
                         </div>
 
                         {!p.finished && s.words > 0 && cap && (
-                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-soft/85">
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-small text-ink-soft/85">
                             <span>预计完本 {cap.finishDate}</span>
                             <span>·</span>
                             <span>剩 {cap.calendarDays} 天</span>
@@ -1389,7 +1389,7 @@ export function ProjectsPage() {
                           </div>
                         )}
                         {!p.finished && p.dailyWords > 0 && (
-                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 text-xs text-ink-soft/85">
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 text-small text-ink-soft/85">
                             <span>
                               今日 {s.todayWords.toLocaleString()} / {p.dailyWords.toLocaleString()} 字
                             </span>
@@ -1435,7 +1435,7 @@ export function ProjectsPage() {
             className="flex w-full items-baseline justify-between gap-2 text-left"
           >
             <span className="text-body font-medium text-ink-soft">回收站（{trashed!.length}）</span>
-            <span className="text-xs text-ink-soft/85">{showTrash ? '收起 ▲' : '展开 ▼'}</span>
+            <span className="text-small text-ink-soft/85">{showTrash ? '收起 ▲' : '展开 ▼'}</span>
           </button>
           {showTrash && (
             <ul className="mt-2 space-y-1.5">
@@ -1443,13 +1443,13 @@ export function ProjectsPage() {
                 <li key={t.id} className="flex items-center gap-2 rounded-lg border border-line px-3 py-2">
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-small font-medium">{t.title}</div>
-                    <div className="text-xs text-ink-soft/85">
+                    <div className="text-small text-ink-soft/85">
                       删于 {new Date(t.deletedAt!).toLocaleDateString('zh-CN')} · 7 天内可恢复
                     </div>
                   </div>
                   <Btn
                     variant="ghost"
-                    className="px-2 py-1 text-xs"
+                    className="px-2 py-1 text-small"
                     aria-label={`恢复《${t.title}》`}
                     onClick={async () => {
                       await restoreProject(t.id!)
@@ -1460,7 +1460,7 @@ export function ProjectsPage() {
                   </Btn>
                   <Btn
                     variant={confirmTrashId === t.id ? 'danger' : 'ghost'}
-                    className="px-2 py-1 text-xs"
+                    className="px-2 py-1 text-small"
                     aria-label={confirmTrashId === t.id ? `确认彻底删除《${t.title}》` : `彻底删除《${t.title}》`}
                     onClick={async () => {
                       if (confirmTrashId !== t.id) {

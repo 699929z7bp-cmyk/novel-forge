@@ -234,7 +234,7 @@ function EntityCard<T extends RowLike>({
             </button>
           )}
           {label.text && (
-            <span aria-live="polite" className={`text-xs tabular-nums ${toneClass(label.tone)}`}>
+            <span aria-live="polite" className={`text-small tabular-nums ${toneClass(label.tone)}`}>
               {label.text}
             </span>
           )}
@@ -389,7 +389,7 @@ function renderField(
     }
     case 'checkbox':
       return (
-        <label className="flex items-center gap-2 py-2 text-xs text-ink">
+        <label className="flex items-center gap-2 py-2 text-small text-ink">
           <Checkbox checked={Boolean(value)} onChange={(e) => onChange(e.target.checked)} {...ro} />
           {f.placeholder ?? '是'}
         </label>
@@ -603,7 +603,7 @@ export function EntityList<T extends RowLike>({
               type="button"
               aria-pressed={onlyUnmarked}
               onClick={() => setOnlyUnmarked((v) => !v)}
-              className={`inline-flex min-h-11 items-center rounded-lg border px-2.5 text-xs transition-[color,background-color,border-color] sm:min-h-0 ${
+              className={`inline-flex min-h-11 items-center rounded-lg border px-2.5 text-small transition-[color,background-color,border-color] sm:min-h-0 ${
                 onlyUnmarked
                   ? 'border-brand/40 bg-brand/8 text-brand'
                   : 'border-line text-ink-soft hover:border-ink-soft/35 hover:text-ink'
@@ -612,12 +612,12 @@ export function EntityList<T extends RowLike>({
               只看未标卷
             </button>
           )}
-          <span className="ml-auto text-xs tabular-nums text-ink-soft">
+          <span className="ml-auto text-small tabular-nums text-ink-soft">
             {visible.length}/{rows.length}
           </span>
         </div>
       )}
-      {hint && <p className="text-xs leading-relaxed text-ink-soft">{hint}</p>}
+      {hint && <p className="text-small leading-relaxed text-ink-soft">{hint}</p>}
       {visible.length === 0 ? (
         <EmptyHint>
           {onlyUnmarked

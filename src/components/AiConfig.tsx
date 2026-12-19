@@ -133,13 +133,13 @@ export function AiConfig() {
           <Switch checked={ai.enabled} onChange={toggle} label="开启 AI 辅助" />
           <span className="text-small font-medium">开启 AI 辅助</span>
         </div>
-        <span className="mt-1 block text-xs text-ink-soft/85">关掉后，各页的 AI 候选区会提示先回来配置</span>
+        <span className="mt-1 block text-small text-ink-soft/85">关掉后，各页的 AI 候选区会提示先回来配置</span>
       </div>
 
       {askEgress && (
         <div className="rounded-xl border border-brand/35 bg-brand/[0.06] p-3">
-          <div className="text-xs font-medium text-ink">开启前先看清楚：哪些内容会离开这台电脑</div>
-          <ul className="mt-2 space-y-1 text-xs leading-relaxed text-ink-soft">
+          <div className="text-small font-medium text-ink">开启前先看清楚：哪些内容会离开这台电脑</div>
+          <ul className="mt-2 space-y-1 text-small leading-relaxed text-ink-soft">
             <li>· 会发送：你选中的正文片段、方向页的题材与关键词、以及你的提示词。</li>
             <li>· 连「测试连接」也会把你在上面填的 API Key 发到填写的 Base URL 做一次最小请求。</li>
             <li>· 不会发送：书库全量、设定集、合同、账号密码。</li>
@@ -162,7 +162,7 @@ export function AiConfig() {
             type="button"
             aria-pressed={ai.baseUrl === p.baseUrl}
             onClick={() => setAi({ baseUrl: p.baseUrl, model: p.model })}
-            className={`rounded-md border px-2 py-1 text-xs transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
+            className={`rounded-md border px-2 py-1 text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
               ai.baseUrl === p.baseUrl ? 'border-brand bg-brand/8 text-brand' : 'border-line bg-surface text-ink-soft hover:text-ink'
             }`}
           >
@@ -193,7 +193,7 @@ export function AiConfig() {
             <button
               type="button"
               onClick={() => setShowKey((v) => !v)}
-              className="shrink-0 rounded-md border border-line px-2 py-1 text-xs text-ink-soft hover:text-ink"
+              className="shrink-0 rounded-md border border-line px-2 py-1 text-small text-ink-soft hover:text-ink"
               aria-label={showKey ? '隐藏密钥' : '显示密钥'}
             >
               {showKey ? '隐藏' : '显示'}
@@ -201,7 +201,7 @@ export function AiConfig() {
             <button
               type="button"
               onClick={wipeKey}
-              className="shrink-0 rounded-md border border-line px-2 py-1 text-xs text-ink-soft hover:text-ink"
+              className="shrink-0 rounded-md border border-line px-2 py-1 text-small text-ink-soft hover:text-ink"
             >
               清除
             </button>
@@ -221,14 +221,14 @@ export function AiConfig() {
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 text-xs text-ink-soft/85">密钥保存策略</span>
+        <span className="mr-1 text-small text-ink-soft/85">密钥保存策略</span>
         {KEY_PREFS.map((p) => (
           <button
             key={p.id}
             type="button"
             onClick={() => changePref(p.id)}
             aria-pressed={pref === p.id}
-            className={`rounded-md border px-2 py-1 text-xs transition-[color,background-color,border-color] ${
+            className={`rounded-md border px-2 py-1 text-small transition-[color,background-color,border-color] ${
               pref === p.id ? 'border-brand/40 bg-brand/10 text-ink' : 'border-line text-ink-soft hover:text-ink'
             }`}
           >
@@ -238,7 +238,7 @@ export function AiConfig() {
       </div>
 
       {pref === 'device' && plainFallback && (
-        <div className="rounded-lg border border-warn-line bg-warn-bg/70 px-3 py-2 text-xs leading-relaxed text-warn-ink">
+        <div className="rounded-lg border border-warn-line bg-warn-bg/70 px-3 py-2 text-small leading-relaxed text-warn-ink">
           这台浏览器没给 WebCrypto，密钥只能明文存在本地。想更稳一点：改用「仅本次会话」，或换用桌面版 / 现代浏览器。
         </div>
       )}
@@ -247,9 +247,9 @@ export function AiConfig() {
         <Btn variant="primary" disabled={testing} onClick={test}>
           {testing ? '测试中…' : '测试连接'}
         </Btn>
-        {!health.ok && <span className="text-xs text-ink-soft/85">{health.why}</span>}
+        {!health.ok && <span className="text-small text-ink-soft/85">{health.why}</span>}
         {result && (
-          <span className={`text-xs ${result.ok ? 'text-brand' : 'text-danger-ink'}`}>
+          <span className={`text-small ${result.ok ? 'text-brand' : 'text-danger-ink'}`}>
             {result.ok ? `通了：${result.text}` : result.text}
           </span>
         )}

@@ -88,7 +88,7 @@ export function TagInput({
         {value.map((tag) => (
           <span
             key={tag}
-            className="inline-flex max-w-full items-center gap-1 rounded-md bg-brand/10 px-1.5 py-0.5 text-xs font-medium text-brand"
+            className="inline-flex max-w-full items-center gap-1 rounded-md bg-brand/10 px-1.5 py-0.5 text-small font-medium text-brand"
           >
             <span className="truncate">{tag}</span>
             {!disabled && (
@@ -137,18 +137,18 @@ export function TagInput({
           aria-invalid={ariaInvalid}
           aria-describedby={ariaDescribedBy}
           disabled={disabled}
-          className="min-h-11 min-w-[80px] flex-1 border-0 bg-transparent py-2 text-xs sm:min-h-0 sm:py-0.5 outline-none placeholder:text-ink-soft/85 disabled:cursor-default"
+          className="min-h-11 min-w-[80px] flex-1 border-0 bg-transparent py-2 text-small sm:min-h-0 sm:py-0.5 outline-none placeholder:text-ink-soft/85 disabled:cursor-default"
         />
       </div>
       {!disabled && left.length > 0 && (
         <div className="mt-1.5 flex flex-wrap items-center gap-1 border-t border-line/70 pt-1.5">
-          <span className="text-xs text-ink-soft/85">常用</span>
+          <span className="text-small text-ink-soft/85">常用</span>
           {left.map((s) => (
             <button
               key={s}
               type="button"
               onClick={() => commit(s)}
-              className="tap active:bg-paper-deep inline-flex h-11 items-center rounded-md px-2 text-xs text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover-solid hover:text-ink sm:h-8"
+              className="tap active:bg-paper-deep inline-flex h-11 items-center rounded-md px-2 text-small text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover-solid hover:text-ink sm:h-8"
             >
               {s}
             </button>
@@ -156,7 +156,7 @@ export function TagInput({
         </div>
       )}
       {max && (
-        <div className={`mt-1 text-right text-xs ${atMax ? 'text-brand' : 'text-ink-soft/85'}`}>
+        <div className={`mt-1 text-right text-small ${atMax ? 'text-brand' : 'text-ink-soft/85'}`}>
           {value.length} / {max}
           {atMax ? ' · 已满' : ''}
         </div>

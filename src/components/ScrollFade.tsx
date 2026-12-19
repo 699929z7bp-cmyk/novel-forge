@@ -58,7 +58,7 @@ export function ScrollFade({
           <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-surface/95 via-surface/60 to-transparent" />
           {hint && (
             <div
-              className={`pointer-events-none absolute bottom-2 right-2 rounded-md bg-surface/95 px-1.5 py-0.5 text-xs leading-none text-ink-soft/85 shadow-sm ring-1 ring-line/60 transition-opacity duration-200 group-hover/fade:opacity-0 ${scrolled ? "opacity-0" : "opacity-100"}`}
+              className={`pointer-events-none absolute bottom-2 right-2 rounded-md bg-surface/95 px-1.5 py-0.5 text-small leading-none text-ink-soft/85 shadow-sm ring-1 ring-line/60 transition-opacity duration-200 group-hover/fade:opacity-0 ${scrolled ? "opacity-0" : "opacity-100"}`}
             >
               {hint}
             </div>

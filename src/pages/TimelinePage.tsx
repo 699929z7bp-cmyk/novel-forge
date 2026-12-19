@@ -89,7 +89,7 @@ function TimelineInner() {
             r.chapter != null ? (
               <Link
                 to={`/manuscript?index=${r.chapter}`}
-                className="mt-2 inline-block text-xs font-medium text-brand underline"
+                className="mt-2 inline-block text-small font-medium text-brand underline"
               >
                 首次交代于第 {r.chapter} 章 →
               </Link>

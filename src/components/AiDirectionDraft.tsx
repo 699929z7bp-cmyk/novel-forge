@@ -85,7 +85,7 @@ export function AiDirectionDraft({
         disabled={!canEdit || locked}
         aria-haspopup="dialog"
         title={title}
-        className="min-h-11 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs text-ink-soft transition hover:border-ink-soft/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0"
+        className="min-h-11 rounded-lg border border-line bg-surface px-3 py-1.5 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0"
       >
         AI 起草方向
       </button>
@@ -96,14 +96,14 @@ export function AiDirectionDraft({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="text-base font-semibold text-ink">AI 起草方向</div>
-                <p className="mt-1 text-xs leading-relaxed text-ink-soft">
+                <p className="mt-1 text-small leading-relaxed text-ink-soft">
                   只生成一张草稿：六维从真实选项里选，定位和三条纪律一起给。按「套用草稿」才写入，写入后可撤销。
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="shrink-0 rounded-lg border border-line px-2 py-1 text-xs text-ink-soft"
+                className="shrink-0 rounded-lg border border-line px-2 py-1 text-small text-ink-soft"
                 aria-label="关闭 AI 起草"
               >
                 关闭
@@ -111,7 +111,7 @@ export function AiDirectionDraft({
             </div>
 
             {!health.ok && (
-              <div className="mt-4 rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-xs leading-relaxed text-warn-ink">
+              <div className="mt-4 rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-small leading-relaxed text-warn-ink">
                 {health.why}。开启后才能生成草稿。
                 <Link to="/ai" className="ml-1 underline decoration-amber-700/30 underline-offset-2">
                   去配置 API →
@@ -119,7 +119,7 @@ export function AiDirectionDraft({
               </div>
             )}
 
-            <div className="mt-4 rounded-lg border border-line bg-paper/60 px-3 py-2 text-xs leading-relaxed text-ink-soft">
+            <div className="mt-4 rounded-lg border border-line bg-paper/60 px-3 py-2 text-small leading-relaxed text-ink-soft">
               <div className="font-medium text-ink">这本书</div>
               <div className="mt-1">
                 {project.title} · {project.genreGroup} / {project.subGenres.join('、') || '未填'} · {project.channel}
@@ -136,14 +136,14 @@ export function AiDirectionDraft({
               <Btn variant="primary" disabled={!health.ok || loading} onClick={run}>
                 {loading ? '正在起草…' : plan ? '重新生成' : '生成方向草稿'}
               </Btn>
-              <span className="text-xs text-ink-soft/85">
+              <span className="text-small text-ink-soft/85">
                 一次只发这一本书的上下文；不写正文，不碰已写章节。
               </span>
-              {loading && <span role="status" className="text-xs text-ink-soft">模型返回可能要几十秒</span>}
+              {loading && <span role="status" className="text-small text-ink-soft">模型返回可能要几十秒</span>}
             </div>
 
             {err && (
-              <div className="mt-3 rounded-lg border border-danger-line bg-danger-bg px-3 py-2 text-xs leading-relaxed text-danger-ink" role="alert">
+              <div className="mt-3 rounded-lg border border-danger-line bg-danger-bg px-3 py-2 text-small leading-relaxed text-danger-ink" role="alert">
                 {err}
               </div>
             )}
@@ -153,14 +153,14 @@ export function AiDirectionDraft({
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-medium text-ink">草稿预览</span>
                   <Badge tone="muted">{next.filled} 处将写入</Badge>
-                  {next.filled === 0 && <span className="text-xs text-danger">没有空白可补</span>}
+                  {next.filled === 0 && <span className="text-small text-danger">没有空白可补</span>}
                 </div>
 
                 <div className="mt-2 overflow-hidden rounded-xl border border-line">
                   {FIELDS.map((f) => {
                     const keep = !overwrite && !!dir[f.key].trim()
                     return (
-                      <div key={f.key} className="grid grid-cols-[88px_minmax(0,1fr)] gap-2 border-b border-line/70 px-3 py-2 text-xs last:border-b-0">
+                      <div key={f.key} className="grid grid-cols-[88px_minmax(0,1fr)] gap-2 border-b border-line/70 px-3 py-2 text-small last:border-b-0">
                         <span className="text-ink-soft/85">{f.label}</span>
                         <div className="min-w-0">
                           <div className={keep ? 'text-ink-soft/70' : 'font-medium text-ink'}>{plan[f.key]}</div>
@@ -173,7 +173,7 @@ export function AiDirectionDraft({
                       </div>
                     )
                   })}
-                  <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-2 px-3 py-2 text-xs">
+                  <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-2 px-3 py-2 text-small">
                     <span className="text-ink-soft/85">写作纪律</span>
                     <div className="min-w-0 space-y-1">
                       {plan.discipline.map((d, i) => (
@@ -187,12 +187,12 @@ export function AiDirectionDraft({
                 </div>
 
                 {plan.reason && (
-                  <p className="mt-2 border-l-2 border-brand/30 pl-2 text-xs leading-relaxed text-ink-soft">
+                  <p className="mt-2 border-l-2 border-brand/30 pl-2 text-small leading-relaxed text-ink-soft">
                     为什么这样配：{plan.reason}
                   </p>
                 )}
 
-                <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-2 text-xs text-ink-soft">
+                <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-2 text-small text-ink-soft">
                   <input
                     type="checkbox"
                     checked={overwrite}
@@ -203,7 +203,7 @@ export function AiDirectionDraft({
                 </label>
 
                 {dir.oneLine.trim() && (
-                  <p className="mt-2 text-xs leading-relaxed text-warn-ink-soft">
+                  <p className="mt-2 text-small leading-relaxed text-warn-ink-soft">
                     一句话定位是手写的，AI 不会覆盖；套用后请对照新的「像什么 / 哪里不一样」检查这句是否还成立。
                   </p>
                 )}
@@ -225,7 +225,7 @@ export function AiDirectionDraft({
                   </Btn>
                 </div>
                 {next.filled === 0 && (
-                  <p className="mt-1 text-right text-xs text-ink-soft/85">要替换现有内容，请勾选上面的「覆盖已填」。</p>
+                  <p className="mt-1 text-right text-small text-ink-soft/85">要替换现有内容，请勾选上面的「覆盖已填」。</p>
                 )}
               </div>
             )}

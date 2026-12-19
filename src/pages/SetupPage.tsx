@@ -76,13 +76,13 @@ function Check({
       <span className={textColor}>{children}</span>
     </>
   )
-  if (!onClick) return <div className="flex items-start gap-2 text-xs leading-relaxed">{inner}</div>
+  if (!onClick) return <div className="flex items-start gap-2 text-small leading-relaxed">{inner}</div>
   return (
     <button
       type="button"
       onClick={onClick}
       title="跳到这一项"
-      className="flex w-full items-start gap-2 rounded-md text-left text-xs leading-relaxed transition-colors hover:bg-brand/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/40"
+      className="flex w-full items-start gap-2 rounded-md text-left text-small leading-relaxed transition-colors hover:bg-brand/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/40"
     >
       {inner}
     </button>
@@ -98,7 +98,7 @@ function Presets({ list, onPick, suffix }: { list: number[]; onPick: (v: number)
           key={v}
           type="button"
           onClick={() => onPick(v)}
-          className="tap min-h-11 rounded-md border border-line bg-paper/60 px-2 py-1 text-xs tabular-nums text-ink-soft transition-[color,background-color,border-color] hover:border-brand/40 hover:text-brand sm:min-h-0 sm:py-0.5"
+          className="tap min-h-11 rounded-md border border-line bg-paper/60 px-2 py-1 text-small tabular-nums text-ink-soft transition-[color,background-color,border-color] hover:border-brand/40 hover:text-brand sm:min-h-0 sm:py-0.5"
         >
           {v >= 10000 ? `${v / 10000} 万` : v.toLocaleString()}
           {suffix}
@@ -179,12 +179,12 @@ function normalizeProject(p: Project): Project {
 function ChannelGlossary({ def }: { def: ChannelDef }) {
   return (
     <details className="mt-2 border-t border-line/70 pt-2">
-      <summary className="cursor-pointer text-xs text-ink-soft marker:text-ink-soft/60">
+      <summary className="cursor-pointer text-small text-ink-soft marker:text-ink-soft/60">
         这些指标什么意思？
       </summary>
       <dl className="mt-1.5 space-y-1">
         {def.glossary.map((g) => (
-          <div key={g.term} className="text-xs leading-relaxed">
+          <div key={g.term} className="text-small leading-relaxed">
             <dt className="inline font-medium text-ink">{g.term}</dt>
             <dd className="inline text-ink-soft">：{g.note}</dd>
           </div>
@@ -206,10 +206,10 @@ const TERMS = [
 function TermBook() {
   return (
     <details className="rounded-xl border border-line bg-surface p-4">
-      <summary className="cursor-pointer text-xs font-semibold text-ink">这些词什么意思？</summary>
+      <summary className="cursor-pointer text-small font-semibold text-ink">这些词什么意思？</summary>
       <dl className="mt-2 space-y-1.5">
         {TERMS.map((t) => (
-          <div key={t.term} className="text-xs leading-relaxed">
+          <div key={t.term} className="text-small leading-relaxed">
             <dt className="inline font-medium text-ink">{t.term}</dt>
             <dd className="inline text-ink-soft">：{t.note}</dd>
           </div>
@@ -690,13 +690,13 @@ function SetupInner() {
       />
 
       {readOnly && (
-        <div className="rounded-xl border border-warn-line-strong bg-warn-bg px-3.5 py-2.5 text-xs leading-relaxed text-warn-ink" role="status">
+        <div className="rounded-xl border border-warn-line-strong bg-warn-bg px-3.5 py-2.5 text-small leading-relaxed text-warn-ink" role="status">
           当前身份是「只读」：本页改动不会保存。要给意见请用批注，要改稿请让这本书的所有者调整权限。
         </div>
       )}
 
       {/* 保存状态单独一行：放在卡片外，才有固定位置、不会被徽标挤走，也不会在按钮里套按钮 */}
-      <div className="flex min-h-5 items-center justify-end gap-2 text-xs" aria-live="polite">
+      <div className="flex min-h-5 items-center justify-end gap-2 text-small" aria-live="polite">
         {conflict && <span className="text-warn-ink-soft">已暂停自动保存</span>}
         {saveState === 'saving' && <span className="text-ink-soft/70">保存中…</span>}
         {/* 成功态不在这儿重复：顶栏已经有「本机 / 待推 / 已上云」。这里只负责「还没落地」和「落地失败」 */}
@@ -706,7 +706,7 @@ function SetupInner() {
             <button
               type="button"
               onClick={() => void flush()}
-              className="rounded-md border border-danger-line-strong bg-danger-bg px-2 py-0.5 text-xs font-medium text-danger-ink hover:bg-danger-bg-strong"
+              className="rounded-md border border-danger-line-strong bg-danger-bg px-2 py-0.5 text-small font-medium text-danger-ink hover:bg-danger-bg-strong"
             >
               重试
             </button>
@@ -719,7 +719,7 @@ function SetupInner() {
           <div
             role="alert"
             data-testid="setup-conflict"
-            className="fixed left-1/2 top-[4.5rem] z-40 max-h-[70vh] w-[calc(100%-1.5rem)] max-w-[680px] -translate-x-1/2 overflow-auto rounded-xl border border-warn-line-strong bg-warn-bg px-3.5 py-3 text-xs leading-relaxed text-warn-ink-strong shadow-[var(--elev-3)]"
+            className="fixed left-1/2 top-[4.5rem] z-40 max-h-[70vh] w-[calc(100%-1.5rem)] max-w-[680px] -translate-x-1/2 overflow-auto rounded-xl border border-warn-line-strong bg-warn-bg px-3.5 py-3 text-small leading-relaxed text-warn-ink-strong shadow-[var(--elev-3)]"
           >
           <div className="text-body font-medium">另一个窗口刚改过这本书，自动保存已暂停</div>
           <div className="mt-1">
@@ -732,14 +732,14 @@ function SetupInner() {
             <button
               type="button"
               onClick={keepMine}
-              className="min-h-11 rounded-md border border-warn-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-warn-ink-strong transition-colors hover:bg-warn-bg-strong sm:min-h-0"
+              className="min-h-11 rounded-md border border-warn-line-strong bg-surface px-2.5 py-1 text-small font-medium text-warn-ink-strong transition-colors hover:bg-warn-bg-strong sm:min-h-0"
             >
               用我这版
             </button>
             <button
               type="button"
               onClick={takeLatest}
-              className="min-h-11 rounded-md px-2 py-1 text-xs text-warn-ink transition-colors hover:bg-warn-bg-strong sm:min-h-0"
+              className="min-h-11 rounded-md px-2 py-1 text-small text-warn-ink transition-colors hover:bg-warn-bg-strong sm:min-h-0"
             >
               改用对方的
             </button>
@@ -817,7 +817,7 @@ function SetupInner() {
             <ProgressRing pct={(passed / checks.length) * 100} size={62} stroke={6}>
               <span className="font-serif text-body leading-none text-ink">
                 {passed}
-                <span className="text-xs text-ink-soft">/{checks.length}</span>
+                <span className="text-small text-ink-soft">/{checks.length}</span>
               </span>
             </ProgressRing>
           </div>
@@ -831,25 +831,25 @@ function SetupInner() {
         <button
           type="button"
           onClick={() => void copyTopicCard()}
-          className="min-h-11 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-brand/40 hover:text-brand sm:min-h-0 sm:py-1"
+          className="min-h-11 rounded-md border border-line bg-surface px-3 py-1.5 text-small font-medium text-ink transition-colors hover:border-brand/40 hover:text-brand sm:min-h-0 sm:py-1"
         >
           {copied ? '已复制' : '复制选题卡'}
         </button>
         <button
           type="button"
           onClick={() => setExamplesOpen(true)}
-          className="min-h-11 rounded-md px-3 py-1.5 text-xs text-ink-soft transition-colors hover:bg-brand/[0.05] hover:text-brand sm:min-h-0 sm:py-1"
+          className="min-h-11 rounded-md px-3 py-1.5 text-small text-ink-soft transition-colors hover:bg-brand/[0.05] hover:text-brand sm:min-h-0 sm:py-1"
         >
           看 5 个卖点示例
         </button>
-        <span className="w-full text-xs leading-relaxed text-ink-soft/70 sm:w-auto">
+        <span className="w-full text-small leading-relaxed text-ink-soft/70 sm:w-auto">
           一段话讲清这本书，直接发给编辑或朋友
         </span>
       </div>
 
       {blank && (
         <div className="rounded-xl border border-brand/25 bg-brand/[0.04] px-3 py-2.5">
-          <div className="text-xs font-medium text-ink">从这三步开始，不用一次填完</div>
+          <div className="text-small font-medium text-ink">从这三步开始，不用一次填完</div>
           <div className="mt-2 grid gap-2 sm:grid-cols-3">
             {[
               { n: '1', label: '选大类 + 频道', go: () => focusCheck('genre') },
@@ -860,7 +860,7 @@ function SetupInner() {
                 key={s.n}
                 type="button"
                 onClick={s.go}
-                className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-left text-xs text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+                className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-left text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
               >
                 <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-brand/10 text-micro font-semibold text-brand">
                   {s.n}
@@ -869,7 +869,7 @@ function SetupInner() {
               </button>
             ))}
           </div>
-          <p className="mt-1.5 text-xs leading-relaxed text-ink-soft/85">
+          <p className="mt-1.5 text-small leading-relaxed text-ink-soft/85">
             顺序点一遍直好：左边填，右边体检会实时告诉你还差哪几项。
           </p>
         </div>
@@ -907,10 +907,10 @@ function SetupInner() {
 
             <div id="field-sub" className="mt-4 scroll-mt-28">
               <div className="mb-1.5 flex items-baseline justify-between">
-                <span id="sub-label" className="text-xs font-medium text-ink-soft">
-                  子类（1–2 个）<span className="ml-1 text-xs font-normal">选三个以上说明没想清楚</span>
+                <span id="sub-label" className="text-small font-medium text-ink-soft">
+                  子类（1–2 个）<span className="ml-1 text-small font-normal">选三个以上说明没想清楚</span>
                 </span>
-                <span className="text-xs text-ink-soft/85">{subs.length} / 2</span>
+                <span className="text-small text-ink-soft/85">{subs.length} / 2</span>
               </div>
               {draft.genreGroup ? (
                 <div role="group" aria-labelledby="sub-label" aria-describedby={subError ? 'sub-error' : undefined} aria-invalid={!!subError} className="flex flex-wrap gap-1.5">
@@ -923,7 +923,7 @@ function SetupInner() {
                         type="button"
                         disabled={disabled}
                         onClick={() => toggleSub(s)}
-                        className={`tap min-h-11 rounded-lg border px-3 py-2 text-xs transition-[color,background-color,border-color,box-shadow,transform,opacity] sm:min-h-0 sm:px-2.5 sm:py-1.5 ${
+                        className={`tap min-h-11 rounded-lg border px-3 py-2 text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] sm:min-h-0 sm:px-2.5 sm:py-1.5 ${
                           on
                             ? 'border-brand bg-brand/10 font-medium text-brand'
                             : disabled
@@ -937,7 +937,7 @@ function SetupInner() {
                   })}
                 </div>
               ) : (
-                <p className="text-xs text-ink-soft/85">先选大类</p>
+                <p className="text-small text-ink-soft/85">先选大类</p>
               )}
               {subError && <p id="sub-error" className="mt-1 text-micro leading-relaxed text-danger-ink">{subError}</p>}
             </div>
@@ -992,7 +992,7 @@ function SetupInner() {
                 </p>
               )}
             </div>
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink-soft/85">
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-small text-ink-soft/85">
               <span className="tabular-nums">
                 {pitchLen} / 300 字
               </span>
@@ -1013,14 +1013,14 @@ function SetupInner() {
                     }),
                   )
                 }}
-                className="min-h-11 rounded-md border border-line bg-paper/60 px-2 py-1 text-xs text-ink-soft transition-[color,background-color,border-color] hover:border-brand/40 hover:text-brand disabled:cursor-not-allowed disabled:border-line/60 disabled:text-ink-soft/45 disabled:hover:border-line/60 disabled:hover:text-ink-soft/45 sm:min-h-0"
+                className="min-h-11 rounded-md border border-line bg-paper/60 px-2 py-1 text-small text-ink-soft transition-[color,background-color,border-color] hover:border-brand/40 hover:text-brand disabled:cursor-not-allowed disabled:border-line/60 disabled:text-ink-soft/45 disabled:hover:border-line/60 disabled:hover:text-ink-soft/45 sm:min-h-0"
               >
                 {hasSkeleton ? '骨架已插入' : '插入四要素骨架'}
               </button>
             </div>
 
             <details className="mt-3 rounded-lg border border-line bg-paper/50 p-3 group">
-              <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-medium">
+              <summary className="flex cursor-pointer list-none items-center justify-between text-small font-medium">
                 <span>自查：三条验收线（可选，自己勾，软件不评分）<span className="ml-1.5 tabular-nums text-ink-soft/70">{pitchOk.length}/{PITCH_LINES.length}</span></span>
                 <span className="text-ink-soft/70 transition-transform group-open:rotate-90">▸</span>
               </summary>
@@ -1028,14 +1028,14 @@ function SetupInner() {
                 {PITCH_LINES.map((line) => {
                   const on = pitchOk.includes(line.key)
                   return (
-                    <label key={line.key} className="flex cursor-pointer items-start gap-2 text-xs leading-relaxed">
+                    <label key={line.key} className="flex cursor-pointer items-start gap-2 text-small leading-relaxed">
                       <Checkbox size="sm" className="mt-0.5" checked={on} onChange={() => togglePitch(line.key)} />
                       <span className={on ? 'text-ink-soft/85 line-through' : 'text-ink'}>{line.label}</span>
                     </label>
                   )
                 })}
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-ink-soft/85">
+              <p className="mt-2 text-small leading-relaxed text-ink-soft/85">
                 这三条只能人来判。填完自己念一遍 —— 勾上是给自己留个记号，不参与评分。勾选跟着这本书走，换设备也在。
               </p>
             </details>
@@ -1059,7 +1059,7 @@ function SetupInner() {
                   onPick={(v) => patch({ targetWords: v })}
                 />
                 {targetOutside && (
-                  <p className="mt-1 text-xs leading-relaxed text-ink-soft">{targetOutside}</p>
+                  <p className="mt-1 text-small leading-relaxed text-ink-soft">{targetOutside}</p>
                 )}
               </Field>
               <Field
@@ -1089,7 +1089,7 @@ function SetupInner() {
                 />
                 <Presets list={[3000, 6000, 9000]} suffix=" 字" onPick={(v) => patch({ dailyWords: v })} />
                 {channelDef?.dailyHint && (
-                  <p className="mt-1 text-xs leading-relaxed text-ink-soft/85">{channelDef.dailyHint}</p>
+                  <p className="mt-1 text-small leading-relaxed text-ink-soft/85">{channelDef.dailyHint}</p>
                 )}
               </Field>
               <Field label="现有存稿字数">
@@ -1129,7 +1129,7 @@ function SetupInner() {
 
 
             {shortChapter && (
-              <div className="mt-3 rounded-lg border border-warn-line bg-warn-bg/60 px-3 py-2 text-xs leading-relaxed text-warn-ink">
+              <div className="mt-3 rounded-lg border border-warn-line bg-warn-bg/60 px-3 py-2 text-small leading-relaxed text-warn-ink">
                 日更 {draft.dailyWords} 字写不满单章 {draft.chapterWords} 字 —— 每天都在半章上断，节奏会散。要么把单章压到{' '}
                 {Math.max(500, Math.floor(draft.dailyWords / 500) * 500)} 字，要么把日更提到{' '}
                 {Math.ceil(draft.chapterWords / 100) * 100} 字。
@@ -1137,7 +1137,7 @@ function SetupInner() {
             )}
 
             {chaptersTooMany && (
-              <div className="mt-3 rounded-lg border border-warn-line bg-warn-bg/60 px-3 py-2 text-xs leading-relaxed text-warn-ink">
+              <div className="mt-3 rounded-lg border border-warn-line bg-warn-bg/60 px-3 py-2 text-small leading-relaxed text-warn-ink">
                 按这个字数与单章，要写 {chapters.toLocaleString()} 章 —— 单本很少有人在平台上追到一千章以上。
                 要么压目标字数，要么把单章加长。
               </div>
@@ -1153,16 +1153,16 @@ function SetupInner() {
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold">选题体检</span>
+              <span className="text-small font-semibold">选题体检</span>
               <span className="flex items-center gap-1.5">
                 {passed === checks.length && <Badge tone="brand">已通过</Badge>}
-                <span className={`text-xs tabular-nums ${passed === checks.length ? 'text-brand' : 'text-ink-soft/85'}`}>
+                <span className={`text-small tabular-nums ${passed === checks.length ? 'text-brand' : 'text-ink-soft/85'}`}>
                   {passed}/{checks.length}
                 </span>
               </span>
             </div>
             {checks.length > 7 && (
-              <p className="mt-1 text-xs leading-relaxed text-ink-soft/85">
+              <p className="mt-1 text-small leading-relaxed text-ink-soft/85">
                 通用 7 项 + 本频道 {checks.length - 7} 项硬口径，所以总数是 {checks.length} 项。
               </p>
             )}
@@ -1192,7 +1192,7 @@ function SetupInner() {
               )}
             </div>
             <div className="mt-3 border-t border-line pt-3">
-              <p className="text-xs leading-relaxed text-ink-soft/85">
+              <p className="text-small leading-relaxed text-ink-soft/85">
                 {passed === checks.length
                   ? `${checks.length} 项都过了。这只是最低门槛，不等于选题好 —— 往下走之前，自己把卖点念一遍。`
                   : '这里只检查「有没有想清楚」，不检查「好不好」。○ 是还没填，✗ 才是填了但不成立。'}
@@ -1206,10 +1206,10 @@ function SetupInner() {
           {channelDef && (
             <div className="rounded-xl border border-line bg-surface p-4">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold">频道硬约束</span>
+                <span className="text-small font-semibold">频道硬约束</span>
                 <Badge tone="brand">{channelDef.value}</Badge>
               </div>
-              <div className="mt-2 space-y-1.5 text-xs leading-relaxed">
+              <div className="mt-2 space-y-1.5 text-small leading-relaxed">
                 <div className="text-ink-soft">
                   核心指标：<span className="text-ink">{channelDef.metrics}</span>
                 </div>
@@ -1222,7 +1222,7 @@ function SetupInner() {
           )}
 
           <div
-            className={`rounded-xl border p-4 text-xs leading-relaxed ${
+            className={`rounded-xl border p-4 text-small leading-relaxed ${
               passed === checks.length
                 ? 'border-brand/30 bg-brand/[0.05] text-ink'
                 : 'border-warn-line bg-warn-bg/60 text-warn-ink'
@@ -1256,7 +1256,7 @@ function SetupInner() {
                   <div id="pitch-examples-title" className="text-sm font-semibold text-ink">
                     卖点长什么样
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-ink-soft">
+                  <p className="mt-1 text-small leading-relaxed text-ink-soft">
                     不是模板，是结构：谁 + 什么困境 + 什么独特手段 + 什么情绪回报。挑一条拆开看，别整句照抄。
                     {draft.genreGroup ? `（同「${draft.genreGroup}」的排前面）` : ''}
                   </p>
@@ -1275,19 +1275,19 @@ function SetupInner() {
                   <div key={x.line} className="rounded-lg border border-line bg-paper/50 p-3">
                     <div className="flex items-baseline gap-2">
                       <Badge tone={x.genre === draft.genreGroup ? 'brand' : 'muted'}>{x.genre || '通用'}</Badge>
-                      <span className="text-xs text-ink-soft/70">结构示例</span>
+                      <span className="text-small text-ink-soft/70">结构示例</span>
                     </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-ink">{x.line}</p>
-                    <p className="mt-1 text-xs leading-relaxed text-ink-soft/85">它为什么成立：{x.note}</p>
+                    <p className="mt-1.5 text-small leading-relaxed text-ink">{x.line}</p>
+                    <p className="mt-1 text-small leading-relaxed text-ink-soft/85">它为什么成立：{x.note}</p>
                   </div>
                 ))}
               </div>
               <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-3">
-                <span className="text-xs text-ink-soft/85">看完回来写自己的那一句，不用像示例那么长。</span>
+                <span className="text-small text-ink-soft/85">看完回来写自己的那一句，不用像示例那么长。</span>
                 <button
                   type="button"
                   onClick={() => setExamplesOpen(false)}
-                  className="min-h-11 shrink-0 rounded-md border border-line bg-surface px-3 py-1 text-xs font-medium text-ink transition-colors hover:border-brand/40 hover:text-brand sm:min-h-0"
+                  className="min-h-11 shrink-0 rounded-md border border-line bg-surface px-3 py-1 text-small font-medium text-ink transition-colors hover:border-brand/40 hover:text-brand sm:min-h-0"
                 >
                   知道了
                 </button>

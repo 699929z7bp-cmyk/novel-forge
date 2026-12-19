@@ -37,45 +37,45 @@ export function PlanHistoryDrawer({
           {!readOnly && (
             <button
               onClick={onSaveVersion}
-              className="rounded-md border border-line/70 px-2 py-0.5 text-xs text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+              className="rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
             >
               存一版
             </button>
           )}
           <button
             onClick={onClose}
-            className="rounded-md px-2 py-0.5 text-xs text-ink-soft hover:bg-paper-deep hover:text-ink"
+            className="rounded-md px-2 py-0.5 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
           >
             收起
           </button>
         </div>
       </div>
       {snaps.length === 0 ? (
-        <p className="px-4 py-7 text-center text-xs leading-relaxed text-ink-soft/85">
+        <p className="px-4 py-7 text-center text-small leading-relaxed text-ink-soft/85">
           还没有留过细纲版本。点开历史时会自动留一版当前状态，之后每次改动都能在这里回头。
         </p>
       ) : (
         <ul className="divide-y divide-line/60">
           {snaps.map((s, i) => (
             <li key={s.id} className="px-4 py-2.5">
-              <div className="flex items-baseline gap-2 text-xs">
+              <div className="flex items-baseline gap-2 text-small">
                 <span className="shrink-0 tabular-nums text-ink">
                   {new Date(s.at).toLocaleString('zh-CN', {
                     month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
                   })}
                 </span>
-                <span className="min-w-0 truncate text-xs text-ink-soft/85">{s.reason}</span>
+                <span className="min-w-0 truncate text-small text-ink-soft/85">{s.reason}</span>
                 {i === 0 && <span className="shrink-0 rounded bg-brand/10 px-1 text-micro text-brand">最近</span>}
               </div>
-              <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-soft/85">
+              <p className="mt-1 line-clamp-2 text-small leading-relaxed text-ink-soft/85">
                 {s.plan?.goal || s.plan?.title || '（空）'}
               </p>
               <div className="mt-1.5 flex items-center justify-end gap-2">
-                {confirmSnapId === s.id && <span className="text-xs text-danger-ink/80">当前版会先存下</span>}
+                {confirmSnapId === s.id && <span className="text-small text-danger-ink/80">当前版会先存下</span>}
                 {!readOnly && (
                   <button
                     onClick={() => (confirmSnapId === s.id ? void onRestore(s) : onConfirm(s.id!))}
-                    className={`rounded-md px-2 py-0.5 text-xs transition-colors ${
+                    className={`rounded-md px-2 py-0.5 text-small transition-colors ${
                       confirmSnapId === s.id
                         ? 'bg-danger-solid text-white'
                         : 'border border-line/70 text-ink-soft hover:border-brand/40 hover:text-brand'

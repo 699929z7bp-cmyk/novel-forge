@@ -118,7 +118,7 @@ export function AdvancedPanel({ onSignedOut }: { onSignedOut: () => void }) {
         title="服务器地址"
         desc="只有你自己搭建了专属服务时才需要改。改成他人的地址等于把账号信息交给对方，请勿随意填写来源不明的地址。"
       >
-        <details className="text-xs text-ink-soft">
+        <details className="text-small text-ink-soft">
           <summary className="cursor-pointer select-none">
             当前：<span className="break-all font-medium text-ink">{getBaseUrl()}</span>
             <span className="ml-1 text-ink-soft/80">（点开查看连接信息 / 修改）</span>
@@ -167,7 +167,7 @@ export function AdvancedPanel({ onSignedOut }: { onSignedOut: () => void }) {
                   placeholder="https://你的域名"
                   spellCheck={false}
                   autoComplete="off"
-                  className="w-full rounded-lg border border-line bg-paper px-3 py-2 text-xs text-ink outline-none focus:border-brand"
+                  className="w-full rounded-lg border border-line bg-paper px-3 py-2 text-small text-ink outline-none focus:border-brand"
                 />
                 <div className="flex flex-wrap items-baseline gap-2">
                   <span>将连到</span>
@@ -205,7 +205,7 @@ export function AdvancedPanel({ onSignedOut }: { onSignedOut: () => void }) {
 
         {/* 多环境：容灾时一键在几套网关之间切，不用每次手抄地址 */}
         <div className="mt-3 border-t border-line/60 pt-3">
-          <div className="text-xs font-medium text-ink">常用环境</div>
+          <div className="text-small font-medium text-ink">常用环境</div>
           <p className="mt-0.5 text-small leading-relaxed text-ink-soft/85">
             把用过的地址存成名字，线上网关不稳时一键切到备用。切换后要重新登录，书稿不会跟着搬。
           </p>
@@ -216,7 +216,7 @@ export function AdvancedPanel({ onSignedOut }: { onSignedOut: () => void }) {
                 return (
                   <li key={e.name} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-paper/60 px-2.5 py-1.5">
                     <span className="min-w-0 flex-1">
-                      <span className="text-xs font-medium text-ink">{e.name}</span>
+                      <span className="text-small font-medium text-ink">{e.name}</span>
                       {active && <span className="ml-1.5 text-small text-brand">· 正在用</span>}
                       <span className="block break-all text-small text-ink-soft/85">{e.url}</span>
                     </span>
@@ -244,7 +244,7 @@ export function AdvancedPanel({ onSignedOut }: { onSignedOut: () => void }) {
               onChange={(e) => setEnvName(e.target.value)}
               placeholder="给当前地址起个名字，如「备用网关」"
               maxLength={24}
-              className="min-w-0 flex-1 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-xs text-ink outline-none focus:border-brand"
+              className="min-w-0 flex-1 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-small text-ink outline-none focus:border-brand"
             />
             <Btn size="sm" variant="ghost" onClick={saveCurrentAsEnv}>
               存当前地址
@@ -257,7 +257,7 @@ export function AdvancedPanel({ onSignedOut }: { onSignedOut: () => void }) {
         <div className="flex flex-wrap items-center gap-2">
           {confirmReset ? (
             <>
-              <span className="text-xs text-warn">确认恢复默认？外观与 AI 密钥会一起清掉。</span>
+              <span className="text-small text-warn">确认恢复默认？外观与 AI 密钥会一起清掉。</span>
               <Btn variant="outline" onClick={resetLocalPrefs}>
                 确认恢复
               </Btn>

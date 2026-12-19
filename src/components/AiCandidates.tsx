@@ -56,7 +56,7 @@ export function AiCandidates({
   // 而且「出候选」这个动作根本按不动，说明不了任何事。
   if (!health.ok) {
     return (
-      <div className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs leading-relaxed text-ink-soft/85">
+      <div className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-small leading-relaxed text-ink-soft/85">
         <span>{label} —— AI 辅助未开启，</span>
         <Link to="/ai" className="text-brand underline decoration-brand/30">
           去配置 →
@@ -70,20 +70,20 @@ export function AiCandidates({
       <div className="flex flex-wrap items-center gap-2">
         <Btn
           variant="ghost"
-          className="border border-line bg-surface px-2.5 py-1 text-xs"
+          className="border border-line bg-surface px-2.5 py-1 text-small"
           disabled={loading}
           onClick={run}
         >
           {loading ? '生成中…' : items.length ? '再出一批' : label}
         </Btn>
-        <span className="text-xs text-ink-soft/85">
+        <span className="text-small text-ink-soft/85">
           {note ?? '只出候选，不会写进任何字段；你点「采纳」它才进这一格。'}
         </span>
         {items.length > 0 && <Badge tone="muted">{items.length - taken.length} 条待选</Badge>}
       </div>
 
       {err && (
-        <div className="mt-2 rounded-md border border-danger-line bg-danger-bg px-2.5 py-1.5 text-xs leading-relaxed text-danger-ink">
+        <div className="mt-2 rounded-md border border-danger-line bg-danger-bg px-2.5 py-1.5 text-small leading-relaxed text-danger-ink">
           {err}
         </div>
       )}
@@ -99,11 +99,11 @@ export function AiCandidates({
                   used ? 'border-brand/30 opacity-50' : 'border-line'
                 }`}
               >
-                <span className="mt-0.5 w-4 shrink-0 text-center text-xs text-ink-soft/85">{i + 1}</span>
-                <span className="min-w-0 flex-1 text-xs leading-relaxed">{item.text}</span>
+                <span className="mt-0.5 w-4 shrink-0 text-center text-small text-ink-soft/85">{i + 1}</span>
+                <span className="min-w-0 flex-1 text-small leading-relaxed">{item.text}</span>
                 <Btn
                   variant={used ? 'ghost' : 'primary'}
-                  className="shrink-0 px-2 py-0.5 text-xs"
+                  className="shrink-0 px-2 py-0.5 text-small"
                   disabled={used}
                   onClick={() => {
                     onAdopt(item.text)
@@ -114,7 +114,7 @@ export function AiCandidates({
                 </Btn>
                 <Btn
                   variant="ghost"
-                  className="shrink-0 px-1.5 py-0.5 text-xs"
+                  className="shrink-0 px-1.5 py-0.5 text-small"
                   disabled={used}
                   onClick={() => setItems((list) => list.filter((x) => x.id !== item.id))}
                 >
@@ -127,7 +127,7 @@ export function AiCandidates({
       )}
 
       {items.length > 0 && (
-        <div className="mt-2 text-xs leading-relaxed text-ink-soft/85">
+        <div className="mt-2 text-small leading-relaxed text-ink-soft/85">
           采纳后请自己改一版。AI 写出来的东西最大的问题是「像所有书」，改的过程就是把这句变成你的。
         </div>
       )}

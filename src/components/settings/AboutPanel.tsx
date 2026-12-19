@@ -64,7 +64,7 @@ export function AboutPanel() {
   return (
     <div className="space-y-4">
       <Section title="版本信息">
-        <div className="grid gap-2 text-xs text-ink-soft sm:grid-cols-2">
+        <div className="grid gap-2 text-small text-ink-soft sm:grid-cols-2">
           <div>
             当前版本 <span className="ml-1 font-medium text-ink">{APP_VERSION}</span>
           </div>
@@ -81,7 +81,7 @@ export function AboutPanel() {
           : '网页版刷新页面就是最新版本，无需在这里检查。'}
       >
         {!desktop ? (
-          <div className="text-xs text-ink-soft">刷新浏览器（Ctrl+R）即可使用最新版本。</div>
+          <div className="text-small text-ink-soft">刷新浏览器（Ctrl+R）即可使用最新版本。</div>
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2">
@@ -89,15 +89,15 @@ export function AboutPanel() {
                 {state === 'checking' && !applying ? '检查中…' : '检查更新'}
               </Btn>
               {state === 'uptodate' && <Badge tone="brand">已是最新版本</Badge>}
-              {state === 'error' && <span className="text-xs text-danger-ink">{err || '检查失败，请稍后再试'}</span>}
+              {state === 'error' && <span className="text-small text-danger-ink">{err || '检查失败，请稍后再试'}</span>}
             </div>
             {state === 'available' && info && (
               <div className="mt-3 space-y-2 rounded-lg border border-brand/20 bg-brand/5 px-3 py-2">
-                <div className="text-xs font-medium">发现新版本 {info.version}</div>
-                {info.notes && <div className="text-xs leading-relaxed text-ink-soft">{info.notes}</div>}
+                <div className="text-small font-medium">发现新版本 {info.version}</div>
+                {info.notes && <div className="text-small leading-relaxed text-ink-soft">{info.notes}</div>}
                 {applying ? (
                   <div className="space-y-1.5 pt-1">
-                    <div className="text-xs text-ink-soft">
+                    <div className="text-small text-ink-soft">
                       {dlTotal > 0
                         ? `正在下载 ${pct}%（${(dl / 1048576).toFixed(1)}MB / ${(dlTotal / 1048576).toFixed(1)}MB），安装完成后会自动重启`
                         : '正在准备更新…'}
@@ -121,7 +121,7 @@ export function AboutPanel() {
 
       {SUPPORT_EMAIL && (
         <Section title="联系我们" desc="遇到问题可以写信给我们，我们会尽快回复。">
-          <div className="text-xs leading-relaxed text-ink-soft">
+          <div className="text-small leading-relaxed text-ink-soft">
             邮箱：
             <a
               className="text-brand underline hover:no-underline"
@@ -134,7 +134,7 @@ export function AboutPanel() {
       )}
 
       <Section title="更新日志" desc="看看每个版本做了哪些改进。">
-        <ol className="space-y-2 text-xs leading-relaxed">
+        <ol className="space-y-2 text-small leading-relaxed">
           {CHANGELOG.map((c) => (
             <li key={c.version}>
               <div className="font-medium text-ink">
@@ -152,7 +152,7 @@ export function AboutPanel() {
       </Section>
 
       <Section title="数据与账号说明">
-        <ul className="space-y-1.5 text-xs leading-relaxed text-ink-soft">
+        <ul className="space-y-1.5 text-small leading-relaxed text-ink-soft">
           <li>· 书稿保存在本机浏览器数据库；换电脑可在「数据与备份」导出整库，或登录账号云端同步。</li>
           <li>· AI 密钥按你选的方式保存（默认仅本次会话），不随书上云，也不写进备份。</li>
           <li>· 快捷键：Ctrl+K 快速跳转，Ctrl+S 保存，Ctrl+Shift+D 切换深浅色；按 ? 查看全部键位。</li>

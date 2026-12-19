@@ -42,7 +42,7 @@ export function CompliancePage() {
           placeholder="例：《守夜人》——他能看见别人看不见的东西，直到那晚他看见了自己。"
           className="w-full resize-y rounded-lg border border-line bg-surface px-3 py-2 text-sm leading-relaxed text-ink outline-none focus:border-brand/60"
         />
-        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-soft/85">
+        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-small text-ink-soft/85">
           <span>{text.length} / 4000 字</span>
           <div className="flex gap-1.5">
             <Btn variant="ghost" className="h-7" onClick={() => setText('')} disabled={!text}>
@@ -56,7 +56,7 @@ export function CompliancePage() {
       {text.trim() && (
         <Section title="命中" desc={hits.length ? '按风险从高到低排，先改前三条就够' : '这一段没有命中已知风险词'}>
           {hits.length === 0 ? (
-            <p className="text-xs leading-relaxed text-ink-soft">
+            <p className="text-small leading-relaxed text-ink-soft">
               没有命中不代表一定过审：涉政、涉黄、涉暴的判定远比词表复杂，发布前仍要自己读一遍。
             </p>
           ) : (
@@ -65,11 +65,11 @@ export function CompliancePage() {
                 <li key={h.term} className="rounded-lg border border-line/70 bg-paper/50 px-2.5 py-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Badge tone={TONE[h.level]}>{levelText(h.level)}风险</Badge>
-                    <span className="text-xs font-medium text-ink">{h.term}</span>
-                    <span className="text-xs text-ink-soft/85">{h.category}</span>
+                    <span className="text-small font-medium text-ink">{h.term}</span>
+                    <span className="text-small text-ink-soft/85">{h.category}</span>
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-ink-soft">{h.advice}</p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-ink-soft/70">原文：{h.excerpt}</p>
+                  <p className="mt-1 text-small leading-relaxed text-ink-soft">{h.advice}</p>
+                  <p className="mt-0.5 text-small leading-relaxed text-ink-soft/70">原文：{h.excerpt}</p>
                 </li>
               ))}
             </ul>
@@ -81,12 +81,12 @@ export function CompliancePage() {
         <div className="grid gap-3 sm:grid-cols-2">
           {groups.map(([cat, list]) => (
             <div key={cat} className="rounded-lg border border-line/70 bg-paper/50 px-2.5 py-2">
-              <div className="text-xs font-medium text-ink">{cat}</div>
+              <div className="text-small font-medium text-ink">{cat}</div>
               <div className="mt-1 flex flex-wrap gap-1">
                 {list.map((t) => (
                   <span
                     key={t.term}
-                    className={`rounded px-1.5 py-0.5 text-xs ${
+                    className={`rounded px-1.5 py-0.5 text-small ${
                       t.level === 'high'
                         ? 'bg-danger-bg text-danger-ink'
                         : t.level === 'medium'

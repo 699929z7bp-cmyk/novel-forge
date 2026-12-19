@@ -58,7 +58,7 @@ export function FactionGraph({
 
   if (named.length === 0) {
     return (
-      <p className="rounded-lg border border-dashed border-line px-3 py-4 text-xs leading-relaxed text-ink-soft">
+      <p className="rounded-lg border border-dashed border-line px-3 py-4 text-small leading-relaxed text-ink-soft">
         还没有势力。先建两条（一方一敌），这张图才有边可画。
       </p>
     )
@@ -66,7 +66,7 @@ export function FactionGraph({
 
   if (nodes.length < named.length) {
     return (
-      <p className="rounded-lg border border-line bg-paper/40 px-3 py-2 text-xs leading-relaxed text-ink-soft">
+      <p className="rounded-lg border border-line bg-paper/40 px-3 py-2 text-small leading-relaxed text-ink-soft">
         势力有 {named.length} 条，超过 12 条时关系图会挤成一团 —— 先在图外按类型筛，或把次要势力并进备注。
       </p>
     )
@@ -131,7 +131,7 @@ export function FactionGraph({
           })}
         </svg>
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-soft">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-ink-soft">
         <span className="tabular-nums">
           盟友 {allies} 条 · 敌对 {enemies} 条
         </span>

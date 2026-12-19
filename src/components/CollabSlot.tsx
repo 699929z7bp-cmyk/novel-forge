@@ -26,7 +26,7 @@ export function CollabSlot({
         {s.shown.map((c) => (
           <span
             key={c.id}
-            className="relative grid h-5 w-5 place-items-center rounded-full border border-surface bg-line text-xs font-semibold text-ink-soft"
+            className="relative grid h-5 w-5 place-items-center rounded-full border border-surface bg-line text-small font-semibold text-ink-soft"
             title={c.name}
           >
             {c.name.slice(0, 1).toUpperCase()}
@@ -39,7 +39,7 @@ export function CollabSlot({
           </span>
         ))}
       </div>
-      {rest > 0 && <span className="ml-1 text-xs text-ink-soft/85">+{rest}</span>}
+      {rest > 0 && <span className="ml-1 text-small text-ink-soft/85">+{rest}</span>}
     </div>
   )
 }

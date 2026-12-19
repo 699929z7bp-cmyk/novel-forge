@@ -18,9 +18,9 @@ const controlBase = 'ctl min-h-11 w-full rounded-lg px-3 py-2 text-body text-ink
 
 /* ---------- 数据表格单元格样式（细纲宽表等自研表格共用，单一真源） ---------- */
 /** 行内输入框：透明底、聚焦才显边框，避免整表都是输入框框线 */
-export const tableCell = 'w-full rounded-md border border-transparent bg-transparent px-1.5 py-1 text-xs outline-none transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-line focus:border-brand focus:bg-surface placeholder:text-ink-soft/85'
+export const tableCell = 'w-full rounded-md border border-transparent bg-transparent px-1.5 py-1 text-small outline-none transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-line focus:border-brand focus:bg-surface placeholder:text-ink-soft/85'
 /** 表头基础样式；表头下沿的线与投影由 .head-sticky（index.css）提供 */
-export const tableTh = 'head-sticky whitespace-nowrap px-2 py-2 text-left text-xs font-medium text-ink-soft'
+export const tableTh = 'head-sticky whitespace-nowrap px-2 py-2 text-left text-small font-medium text-ink-soft'
 /** 黏住顶部的表头单元格：不透明底，否则行内容会从字下穿过 */
 export const tableThSticky = `${tableTh} sticky top-0 z-20 bg-paper`
 
@@ -148,9 +148,9 @@ type Size = 'xs' | 'sm' | 'md'
  * xs 专给表格行内、徽标旁的小操作；md 是默认档。
  */
 const sizes: Record<Size, string> = {
-  xs: 'h-6 gap-1 rounded-md px-1.5 text-xs',
-  sm: 'h-7 gap-1 rounded-md px-2 text-xs',
-  md: 'h-8 gap-1.5 rounded-lg px-3 text-xs',
+  xs: 'h-6 gap-1 rounded-md px-1.5 text-small',
+  sm: 'h-7 gap-1 rounded-md px-2 text-small',
+  md: 'h-8 gap-1.5 rounded-lg px-3 text-small',
 }
 
 const variants: Record<Variant, string> = {
@@ -777,7 +777,7 @@ export function Th({
     <th
       {...rest}
       className={cls(
-        'whitespace-nowrap px-2 py-2 text-left text-xs font-medium tracking-[0.04em] text-ink-soft',
+        'whitespace-nowrap px-2 py-2 text-left text-small font-medium tracking-[0.04em] text-ink-soft',
         className,
       )}
     >

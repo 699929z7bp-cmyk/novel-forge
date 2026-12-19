@@ -25,10 +25,10 @@ export function TrashPanel({
     <Section
       title="回收站"
       desc={`删章不会真删，正文整章存在这里，${TRASH_DAYS} 天内随时可恢复。恢复时原章号空着就回原位，否则排到最后。`}
-      actions={<span className="text-xs text-ink-soft">{trash.length ? `${trash.length} 章` : '空的'}</span>}
+      actions={<span className="text-small text-ink-soft">{trash.length ? `${trash.length} 章` : '空的'}</span>}
     >
       {trash.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-line px-4 py-6 text-center text-xs text-ink-soft">
+        <div className="rounded-lg border border-dashed border-line px-4 py-6 text-center text-small text-ink-soft">
           回收站是空的。
         </div>
       ) : (
@@ -41,11 +41,11 @@ export function TrashPanel({
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-2"
               >
                 <div className="min-w-0">
-                  <div className="text-xs">
+                  <div className="text-small">
                     <span className="text-ink-soft/85">原第 {t.index} 章</span>
                     <span className="ml-2 font-medium">{t.chapter.title || '未命名'}</span>
                   </div>
-                  <div className="mt-0.5 text-xs text-ink-soft">
+                  <div className="mt-0.5 text-small text-ink-soft">
                     {countWords(t.chapter.content).toLocaleString()} 字 · 删于{' '}
                     {new Date(t.deletedAt).toLocaleString('zh-CN', { hour12: false })} · 还剩{' '}
                     {daysLeft(t)} 天
@@ -61,7 +61,7 @@ export function TrashPanel({
                         onConfirm={() => onPurge(t.id!)}
                         confirmText="彻底删除"
                         title="彻底删除这一章（不可恢复）"
-                        className="rounded-md px-1.5 py-0.5 text-xs text-ink-soft/85 hover:text-danger-ink"
+                        className="rounded-md px-1.5 py-0.5 text-small text-ink-soft/85 hover:text-danger-ink"
                       />
                     </>
                   )}

@@ -57,11 +57,11 @@ export function UpdateBanner() {
 
   if (status === 'error') {
     return (
-      <div className="flex shrink-0 items-center gap-2 border-b border-line bg-surface px-3 py-1.5 text-xs leading-none text-ink-soft sm:px-5">
+      <div className="flex shrink-0 items-center gap-2 border-b border-line bg-surface px-3 py-1.5 text-small leading-none text-ink-soft sm:px-5">
         <span className="min-w-0 flex-1 truncate">检查更新失败：{errMsg || '请检查网络或代理后重试'}</span>
         <button
           onClick={() => void run()}
-          className="shrink-0 rounded-md border border-line bg-surface px-2 py-1 text-xs font-medium text-ink-soft hover:bg-line/40"
+          className="shrink-0 rounded-md border border-line bg-surface px-2 py-1 text-small font-medium text-ink-soft hover:bg-line/40"
         >
           重试
         </button>
@@ -78,7 +78,7 @@ export function UpdateBanner() {
   }
 
   return (
-    <div className="flex shrink-0 items-center gap-2 border-b border-brand/20 bg-brand/5 px-3 py-1.5 text-xs leading-none text-ink sm:px-5">
+    <div className="flex shrink-0 items-center gap-2 border-b border-brand/20 bg-brand/5 px-3 py-1.5 text-small leading-none text-ink sm:px-5">
       <span className="min-w-0 flex-1 truncate">
         {status === 'updating' ? (
           total > 0 ? (
@@ -108,7 +108,7 @@ export function UpdateBanner() {
       ) : (
         <button
           onClick={onApply}
-          className="shrink-0 rounded-md border border-brand/30 bg-surface px-2 py-1 text-xs font-medium text-brand hover:bg-brand/10"
+          className="shrink-0 rounded-md border border-brand/30 bg-surface px-2 py-1 text-small font-medium text-brand hover:bg-brand/10"
         >
           立即更新
         </button>

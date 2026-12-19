@@ -137,7 +137,7 @@ export function SharePage() {
       </header>
 
       {doc.counts.length > 0 && (
-        <section className="mt-6 grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs text-ink-soft sm:grid-cols-3">
+        <section className="mt-6 grid grid-cols-2 gap-x-6 gap-y-1.5 text-small text-ink-soft sm:grid-cols-3">
           {doc.counts.map(([k, v]) => (
             <div key={k} className="flex items-baseline justify-between border-b border-line/60 pb-1">
               <span>{k}</span>
@@ -148,7 +148,7 @@ export function SharePage() {
       )}
 
       <nav aria-label="目录" className="mt-6">
-        <ol className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+        <ol className="flex flex-wrap gap-x-4 gap-y-1 text-small">
           {doc.sections.map((s, i) => (
             <li key={s.id}>
               <a className="text-brand hover:underline" href={`#${s.id}`}>
@@ -185,14 +185,14 @@ export function SharePage() {
       </footer>
 
       {/* 读者名：批注要署名，否则编辑看到的是「读者说」 */}
-      <div className="mt-4 flex items-center gap-2 text-xs text-ink-soft">
+      <div className="mt-4 flex items-center gap-2 text-small text-ink-soft">
         <label htmlFor="share-name">署名</label>
         <input
           id="share-name"
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="怎么称呼你（可留空）"
-          className="w-40 rounded-md border border-line bg-surface px-2 py-1 text-xs text-ink outline-none focus:border-brand"
+          className="w-40 rounded-md border border-line bg-surface px-2 py-1 text-small text-ink outline-none focus:border-brand"
         />
       </div>
     </main>
@@ -219,7 +219,7 @@ function SectionBlock({
       <h2 className="border-b border-line pb-2 text-base font-semibold text-ink">
         {index + 1}. {section.title}
       </h2>
-      {section.intro && <p className="mt-2 text-xs leading-relaxed text-ink-soft">{section.intro}</p>}
+      {section.intro && <p className="mt-2 text-small leading-relaxed text-ink-soft">{section.intro}</p>}
       <div className="mt-4 space-y-2">
         {section.blocks.map((b, bi) => (
           <Block
@@ -252,13 +252,13 @@ function Block({
   onResolve: (id: number, v: boolean) => void
   onDelete: (id: number) => void
 }) {
-  if (block.kind === 'p') return <p className="text-xs text-ink-soft">{block.text}</p>
+  if (block.kind === 'p') return <p className="text-small text-ink-soft">{block.text}</p>
   if (block.kind === 'kv')
     return <Fields rows={block.rows} />
   if (block.kind === 'table')
     return (
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-xs">
+        <table className="w-full border-collapse text-small">
           <thead>
             <tr>
               {block.head.map((h) => (
@@ -302,7 +302,7 @@ function Block({
 function Fields({ rows }: { rows: [string, string][] }) {
   if (!rows.length) return null
   return (
-    <dl className="grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-1 text-xs">
+    <dl className="grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-1 text-small">
       {rows.map(([k, v]) => (
         <div key={k} className="contents">
           <dt className="text-ink-soft/85">{k}</dt>
@@ -364,7 +364,7 @@ function Item({
                   value={text}
                   onChange={(e) => setText(e.target.value)}
                   rows={3}
-                  className="w-full rounded-md border border-line bg-paper px-2 py-1.5 text-xs text-ink outline-none focus:border-brand"
+                  className="w-full rounded-md border border-line bg-paper px-2 py-1.5 text-small text-ink outline-none focus:border-brand"
                   placeholder="例：师承关系跟第三章对不上"
                 />
                 <div className="flex justify-end gap-1.5">
@@ -396,7 +396,7 @@ function Item({
       {notes.length > 0 && (
         <ul className="mt-2.5 space-y-1.5 border-t border-line/70 pt-2">
           {notes.map((n) => (
-            <li key={n.id} className="flex items-start gap-2 text-xs">
+            <li key={n.id} className="flex items-start gap-2 text-small">
               <span className={`mt-0.5 shrink-0 ${n.resolved ? 'text-ink-soft/60' : 'text-danger-ink'}`}>
                 {n.resolved ? '✓' : '●'}
               </span>

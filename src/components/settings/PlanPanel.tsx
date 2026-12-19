@@ -12,7 +12,7 @@ export function PlanPanel() {
           <span className="text-body font-semibold">{plan.name}</span>
           <Badge tone="brand">试用中</Badge>
         </div>
-        <div className="mt-2 text-xs leading-relaxed text-ink-soft">
+        <div className="mt-2 text-small leading-relaxed text-ink-soft">
           席位上限 {plan.seats} 人{plan.books ? ` · 最多 ${plan.books} 本书` : ' · 不限书数'}。试用期内全部功能开放，不限制导出与同步。
         </div>
       </Section>

@@ -13,7 +13,7 @@ export function DirectionRuler({ projectId, note }: { projectId: number; note?: 
   const brief = directionBrief(dir)
   if (!brief.filled) return null
   return (
-    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-xl border border-line/70 bg-paper-deep/35 px-3 py-2 text-xs">
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-xl border border-line/70 bg-paper-deep/35 px-3 py-2 text-small">
       <span className="shrink-0 text-ink-soft/85">方向</span>
       <span className="min-w-0 flex-1 leading-relaxed text-ink/85">{brief.line}</span>
       {note && <span className="shrink-0 text-ink-soft/85">{note}</span>}

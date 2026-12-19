@@ -85,24 +85,24 @@ export function NotificationBell({ items, go }: { items: NotifItem[]; go: (to: s
       {(close) => (
         <>
           <div className="flex items-center justify-between px-2 pb-1 pt-1.5">
-            <span className="text-xs tracking-[0.12em] text-ink-soft/85">提醒</span>
+            <span className="text-small tracking-[0.12em] text-ink-soft/85">提醒</span>
             {unread.length > 0 ? (
               <button
                 type="button"
                 onClick={() => mark(items.map((i) => i.key))}
-                className="rounded px-1 text-xs text-ink-soft/85 transition-colors hover:text-ink"
+                className="rounded px-1 text-small text-ink-soft/85 transition-colors hover:text-ink"
               >
                 全部已读
               </button>
             ) : (
-              <span className="text-xs text-ink-soft/60">都看过了</span>
+              <span className="text-small text-ink-soft/60">都看过了</span>
             )}
           </div>
 
           {items.length === 0 ? (
             <div className="px-2 pb-2 pt-1">
               <div className="text-h3 leading-snug text-ink">今天没有要处理的事</div>
-              <div className="mt-1 text-xs leading-relaxed text-ink-soft/85">
+              <div className="mt-1 text-small leading-relaxed text-ink-soft/85">
                 伏笔逾期、批注待处理、今日缺口、同步冲突，都会出现在这里
               </div>
             </div>
@@ -129,7 +129,7 @@ export function NotificationBell({ items, go }: { items: NotifItem[]; go: (to: s
                     />
                     <span className="min-w-0 flex-1">
                       <span className={`block text-h3 leading-snug ${isNew ? 'text-ink' : 'text-ink-soft'}`}>{it.text}</span>
-                      {it.hint && <span className="mt-0.5 block truncate text-xs leading-snug text-ink-soft/85">{it.hint}</span>}
+                      {it.hint && <span className="mt-0.5 block truncate text-small leading-snug text-ink-soft/85">{it.hint}</span>}
                     </span>
                   </button>
                 )

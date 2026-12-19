@@ -40,8 +40,8 @@ export function ProjectSwitcher({ projects, currentId }: { projects: Project[]; 
     >
       {(close) => (
         <>
-          <div className="px-2 pb-1 pt-1.5 text-xs tracking-[0.12em] text-ink-soft/85">最近打开</div>
-          {recent.length === 0 && <div className="px-2 py-1.5 text-xs leading-relaxed text-ink-soft/85">还没有项目，先新建一本</div>}
+          <div className="px-2 pb-1 pt-1.5 text-small tracking-[0.12em] text-ink-soft/85">最近打开</div>
+          {recent.length === 0 && <div className="px-2 py-1.5 text-small leading-relaxed text-ink-soft/85">还没有项目，先新建一本</div>}
           {recent.map((p) => {
             const on = p.id != null && p.id === currentId
             return (
@@ -60,11 +60,11 @@ export function ProjectSwitcher({ projects, currentId }: { projects: Project[]; 
                   <span className={`block truncate text-h3 leading-tight ${on ? 'font-medium' : ''}`}>
                     {p.title || '未命名作品'}
                   </span>
-                  <span className="mt-0.5 block truncate text-xs leading-tight text-ink-soft/85">
+                  <span className="mt-0.5 block truncate text-small leading-tight text-ink-soft/85">
                     {[p.genreGroup, p.channel].filter(Boolean).join(' · ') || '还没定题材'}
                   </span>
                 </span>
-                {on && <span className="shrink-0 text-xs text-brand">✓</span>}
+                {on && <span className="shrink-0 text-small text-brand">✓</span>}
               </button>
             )
           })}
@@ -76,7 +76,7 @@ export function ProjectSwitcher({ projects, currentId }: { projects: Project[]; 
               className="menu-item flex w-full items-center justify-between px-2 py-1.5 text-left"
             >
               <span>全部项目</span>
-              <span className="text-xs text-ink-soft/85">{projects.length} 本</span>
+              <span className="text-small text-ink-soft/85">{projects.length} 本</span>
             </Link>
             <Link to="/projects?new=1" onClick={close} role="menuitem" className="menu-item flex w-full items-center px-2 py-1.5 text-left text-brand">
               + 新建项目

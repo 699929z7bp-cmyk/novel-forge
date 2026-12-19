@@ -299,7 +299,7 @@ export function BackupPanel() {
                 onChange={(e) => setPw(e.target.value)}
                 placeholder="加密密码（至少 6 位）"
                 autoComplete="new-password"
-                className="h-9 max-w-[300px] flex-1 rounded-lg border border-line bg-paper px-3 text-xs text-ink outline-none focus:border-brand"
+                className="h-9 max-w-[300px] flex-1 rounded-lg border border-line bg-paper px-3 text-small text-ink outline-none focus:border-brand"
               />
               <Btn variant="ghost" size="sm" onClick={() => setPwShow((v) => !v)}>
                 {pwShow ? '隐藏' : '显示'}
@@ -313,7 +313,7 @@ export function BackupPanel() {
                 导出加密备份
               </Btn>
             </div>
-            <div className="text-xs leading-relaxed text-ink-soft/85">
+            <div className="text-small leading-relaxed text-ink-soft/85">
               密码忘了这份文件就打不开，我们这边也没有副本能帮你恢复 —— 建议顺手记在密码管理器里。
               设了密码之后，快照的「下载」也会一起加密。
             </div>
@@ -326,14 +326,14 @@ export function BackupPanel() {
         desc="每天进应用自动留一份，只保留最近 7 份。误改、误删之前可以从这里整库找回；快照只存在这台机器上。"
         actions={<Badge tone="muted">{snaps.length} / 7</Badge>}
       >
-        <div className="mb-2 text-xs text-ink-soft/85">
+        <div className="mb-2 text-small text-ink-soft/85">
           快照合计 {size(snaps.reduce((s, r) => s + (r.bytes || 0), 0))}
           {quota
             ? ` · 浏览器已用 ${size(quota.used)}${quota.total ? ` / 可用 ${(quota.total / 1073741824).toFixed(1)} GB` : ''}`
             : ' · 这一版浏览器不报配额'}
         </div>
         {snaps.length === 0 ? (
-          <p className="text-xs text-ink-soft/85">还没有快照，下次进应用会自动留第一份。</p>
+          <p className="text-small text-ink-soft/85">还没有快照，下次进应用会自动留第一份。</p>
         ) : (
           <ul className="space-y-2">
             {snaps.map((row) => {
@@ -341,10 +341,10 @@ export function BackupPanel() {
               return (
                 <li key={row.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-paper/60 px-3 py-2">
                   <div className="min-w-0 flex-1">
-                    <div className="text-xs font-medium">
+                    <div className="text-small font-medium">
                       {new Date(row.createdAt).toLocaleString('zh-CN', { hour12: false })}
                     </div>
-                    <div className="text-xs text-ink-soft/85">
+                    <div className="text-small text-ink-soft/85">
                       {fmt(st.projects)} 本 · {fmt(st.chapters)} 章 · {fmt(st.words)} 字 · {(row.bytes / 1024).toFixed(0)} KB
                     </div>
                   </div>
@@ -355,7 +355,7 @@ export function BackupPanel() {
                     title="会覆盖当前整库，系统会先自动留一份备份"
                     confirmText="确认恢复"
                     onConfirm={() => void runRestore(row.id!)}
-                    className="rounded-md border border-line bg-surface px-2 py-1 text-xs text-ink hover:border-ink-soft/40"
+                    className="rounded-md border border-line bg-surface px-2 py-1 text-small text-ink hover:border-ink-soft/40"
                   >
                     恢复
                   </ConfirmButton>
@@ -363,7 +363,7 @@ export function BackupPanel() {
                     title="删除这份快照"
                     confirmText="确认删除"
                     onConfirm={() => void removeSnap(row.id!)}
-                    className="rounded-md px-2 py-1 text-xs text-ink-soft/85 hover:text-danger-ink"
+                    className="rounded-md px-2 py-1 text-small text-ink-soft/85 hover:text-danger-ink"
                   >
                     删
                   </ConfirmButton>
@@ -381,7 +381,7 @@ export function BackupPanel() {
           actions={<Badge tone="muted">{diskRows.length} / 30</Badge>}
         >
           {diskDir && (
-            <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-ink-soft">
+            <div className="mb-2 flex flex-wrap items-center gap-2 text-small text-ink-soft">
               <span>目录：</span>
               <code className="break-all rounded-md border border-line bg-paper/70 px-2 py-1 text-small text-ink">{diskDir}</code>
               <Btn
@@ -402,7 +402,7 @@ export function BackupPanel() {
             const days = daysSinceDiskBackup()
             const stale = days == null || days >= 7
             return (
-              <div className={`mb-2 text-xs leading-relaxed ${stale ? 'text-warn-ink' : 'text-ink-soft/85'}`}>
+              <div className={`mb-2 text-small leading-relaxed ${stale ? 'text-warn-ink' : 'text-ink-soft/85'}`}>
                 {days == null
                   ? '还没有落过盘：建议现在点一次「立即落盘」，之后每天会自动留一份。'
                   : days === 0
@@ -412,7 +412,7 @@ export function BackupPanel() {
             )
           })()}
           {diskErr && (
-            <div className="mb-2 rounded-lg border border-warn-line bg-warn-bg/70 px-3 py-2 text-xs leading-relaxed text-warn-ink">
+            <div className="mb-2 rounded-lg border border-warn-line bg-warn-bg/70 px-3 py-2 text-small leading-relaxed text-warn-ink">
               自动落盘没成功：{diskErr}。稿子仍在本机，建议手动导出一份 JSON 或点「立即落盘」重试。
             </div>
           )}
@@ -426,8 +426,8 @@ export function BackupPanel() {
               {diskRows.map((row) => (
                 <li key={row.name} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-paper/60 px-3 py-2">
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs font-medium">{row.name}</div>
-                    <div className="text-xs text-ink-soft/85">
+                    <div className="truncate text-small font-medium">{row.name}</div>
+                    <div className="text-small text-ink-soft/85">
                       {new Date(row.modifiedAt).toLocaleString('zh-CN', { hour12: false })} · {size(row.bytes)}
                     </div>
                   </div>
@@ -438,9 +438,9 @@ export function BackupPanel() {
               ))}
             </ul>
           ) : (
-            <p className="mt-2 text-xs text-ink-soft/85">还没有磁盘备份，下次进应用会自动落第一份。</p>
+            <p className="mt-2 text-small text-ink-soft/85">还没有磁盘备份，下次进应用会自动落第一份。</p>
           )}
-          <div className="mt-3 rounded-lg border border-line/70 bg-paper/50 px-3 py-2 text-xs leading-relaxed text-ink-soft">
+          <div className="mt-3 rounded-lg border border-line/70 bg-paper/50 px-3 py-2 text-small leading-relaxed text-ink-soft">
             这是给「换电脑 / 重装系统」留的后路：把上面这个目录复制到网盘或移动硬盘即可。
             换机后装好桌面版，在下面「用备份替换整库」选中目录里的 .json 文件导入；
             云端账号仍然可用时，登录同一个账号也会自动把书拉回来。
@@ -464,7 +464,7 @@ export function BackupPanel() {
         </Btn>
 
         {enc && (
-          <div className="mt-3 space-y-2 rounded-lg border border-brand/35 bg-brand/[0.05] px-3 py-2 text-xs leading-relaxed">
+          <div className="mt-3 space-y-2 rounded-lg border border-brand/35 bg-brand/[0.05] px-3 py-2 text-small leading-relaxed">
             <div className="font-medium text-ink">{enc.name}</div>
             <div className="text-ink-soft">
               这是一份加密备份
@@ -482,7 +482,7 @@ export function BackupPanel() {
                 placeholder="备份密码"
                 autoComplete="off"
                 autoFocus
-                className="h-8 max-w-[260px] flex-1 rounded-lg border border-line bg-paper px-3 text-xs text-ink outline-none focus:border-brand"
+                className="h-8 max-w-[260px] flex-1 rounded-lg border border-line bg-paper px-3 text-small text-ink outline-none focus:border-brand"
               />
               <Btn variant="primary" size="sm" onClick={() => void unlock()} disabled={busy !== '' || encPw.length < 6}>
                 {busy === 'read' ? '解密中…' : '解锁'}
@@ -495,7 +495,7 @@ export function BackupPanel() {
         )}
 
         {pending && (
-          <div className="mt-3 space-y-2 rounded-lg border border-line bg-paper/60 px-3 py-2 text-xs leading-relaxed">
+          <div className="mt-3 space-y-2 rounded-lg border border-line bg-paper/60 px-3 py-2 text-small leading-relaxed">
             <div className="font-medium text-ink">{pending.name}</div>
             <div className="text-ink-soft">
               将导入 {fmt(pending.stats.projects)} 个项目 · {fmt(pending.stats.chapters)} 章 ·{' '}
