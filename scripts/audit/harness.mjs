@@ -3,7 +3,7 @@
  * 不依赖 tools/audit 里的临时脚本，仓库里自带就能跑。
  */
 import { spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
 export const ROOT = path.resolve(import.meta.dirname, '..', '..')
@@ -38,13 +38,37 @@ export function startPreview(port) {
   }
 }
 
+/**
+ * 找一个能用的 chromium。以前写死 chromium-1234，playwright 升到 1.65.2 后
+ * 它要 1255、机器上却装着 1260，于是 audit 开箱就报「Executable doesn't exist」。
+ * 现在按这个顺序找：① PW_CHROME 显式指定 → ② playwright 自己配套的默认路径 →
+ * ③ ms-playwright 目录下任意一个已装 chromium（版本号取最大的）。
+ * 都不传 executablePath 时让 playwright 用默认，能用就不用我们插手。
+ */
+function findChromium() {
+  if (process.env.PW_CHROME) return process.env.PW_CHROME
+  const cacheRoot = path.join(process.env.LOCALAPPDATA || process.env.HOME || '', 'ms-playwright')
+  try {
+    if (existsSync(cacheRoot)) {
+      const dirs = readdirSync(cacheRoot)
+        .filter((d) => /^chromium-\d+$/.test(d))
+        .sort((a, b) => Number(b.split('-')[1]) - Number(a.split('-')[1]))
+      for (const d of dirs) {
+        const exe = path.join(cacheRoot, d, 'chrome-win64', 'chrome.exe')
+        if (existsSync(exe)) return exe
+      }
+    }
+  } catch {
+    /* 发现失败就交给 playwright 默认路径 */
+  }
+  return ''
+}
+
 export async function openBrowser() {
   if (!existsSync(path.join(ROOT, 'dist', 'index.html'))) throw new Error('dist/ 不存在，先跑 npm run build')
   const { chromium } = await import('playwright')
-  const exe =
-    process.env.PW_CHROME ??
-    'C:\\Users\\Administrator\\AppData\\Local\\ms-playwright\\chromium-1234\\chrome-win64\\chrome.exe'
-  return chromium.launch({ headless: true, ...(existsSync(exe) ? { executablePath: exe } : {}) })
+  const exe = findChromium()
+  return chromium.launch({ headless: true, ...(exe ? { executablePath: exe } : {}) })
 }
 
 /** 带假 token 的上下文：跳过首启门禁，同时掐掉云端请求，只用本地库 */

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
@@ -28,7 +28,8 @@ import {
   Td,
 } from '../components/ui'
 import { Dialog } from '../components/Dialog'
-import { BodyImportDialog } from '../components/BodyImportDialog'
+/* Word/EPUB 解析要连带 ZIP 解压代码，按需加载——否则首屏 #/projects 白吃这几十 KB */
+const BodyImportDialog = lazy(() => import('../components/BodyImportDialog').then((m) => ({ default: m.BodyImportDialog })))
 import { wordsByProject, projectGroup, GROUP_LABEL, genreDistribution } from '../lib/stats'
 import { groupByUniverse } from '../lib/universe'
 import { deleteProject, exportProjectJson, softDeleteProject, restoreProject } from '../lib/projects'
@@ -669,7 +670,11 @@ export function ProjectsPage() {
         )}
       </div>
 
-      {bodyImportOpen && <BodyImportDialog onClose={() => setBodyImportOpen(false)} />}
+      {bodyImportOpen && (
+        <Suspense fallback={<div className="p-4 text-small text-ink-soft">正在打开导入工具…</div>}>
+          <BodyImportDialog onClose={() => setBodyImportOpen(false)} />
+        </Suspense>
+      )}
 
       {hasProjects && (
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 md:gap-x-6 rounded-xl border border-line bg-surface px-4 py-2.5 md:py-3">
