@@ -16,12 +16,12 @@ type Tab = 'account' | 'plan' | 'appearance' | 'sync' | 'data' | 'ai' | 'about' 
 
 /**
  * 分区按「用户要办什么事」分组，而不是把六块平铺：
- * 账号与安全 / 套餐与账单 / 写作偏好 / 云端与协作 / 数据与备份 / AI 与模型 / 关于与支持 / 高级。
+ * 账号与安全 / 权益与席位 / 写作偏好 / 云端与协作 / 数据与备份 / AI 与模型 / 关于与支持 / 高级。
  * 高级放最后：服务器地址这种一年用不到一次、改错还会被登出的东西，不该摆在账号卡里。
  */
 const TABS: { key: Tab; label: string; hint: string }[] = [
   { key: 'account', label: '账号与安全', hint: '谁在写、怎么退出' },
-  { key: 'plan', label: '套餐与账单', hint: '当前方案与席位' },
+  { key: 'plan', label: '权益与席位', hint: '当前档位与席位' },
   { key: 'appearance', label: '写作偏好', hint: '深浅 / 配色 / 排版' },
   { key: 'sync', label: '云端与协作', hint: '同步 / 邀请 / 冲突' },
   { key: 'data', label: '数据与备份', hint: '导出 / 快照 / 占用' },

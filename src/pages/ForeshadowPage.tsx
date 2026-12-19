@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import { chaptersOf } from '../db/queries'
-import type { ForeshadowRow, ID, MemberRole, VolumeRow } from '../db/types'
+import type { ForeshadowRow, ID, VolumeRow } from '../db/types'
 import { chapterVolume, volumeLabel } from '../lib/volumes'
 import { RequireProject } from '../components/RequireProject'
 import { Btn, Checkbox, EmptyHint, Input, PageHeader, Section, StatCard, Textarea } from '../components/ui'
@@ -19,7 +19,8 @@ import {
   writtenProgress,
 } from '../lib/foreshadow'
 import { clampVolume } from '../lib/volume'
-import { can, loadRole, ROLE_HINT } from '../lib/permission'
+import { can, ROLE_HINT } from '../lib/permission'
+import { useRole } from '../lib/useRole'
 import { noteError } from '../lib/errorLog'
 import { toast } from '../lib/toast'
 import { restoreSetting, trashSetting } from '../lib/trash'
@@ -449,16 +450,7 @@ function ForeshadowTimeline({
 
 function ForeshadowInner() {
   const projectId = useApp((s) => s.currentProjectId)!
-  const [role, setRole] = useState<MemberRole>(() => loadRole())
-  useEffect(() => {
-    const sync = () => setRole(loadRole())
-    window.addEventListener('storage', sync)
-    window.addEventListener('focus', sync)
-    return () => {
-      window.removeEventListener('storage', sync)
-      window.removeEventListener('focus', sync)
-    }
-  }, [])
+  const role = useRole()
   const canEdit = can(role, 'plan')
   const readOnly = !canEdit
 

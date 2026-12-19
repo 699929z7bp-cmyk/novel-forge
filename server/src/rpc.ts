@@ -33,6 +33,9 @@ const SPEC: Record<string, Array<[string, string]>> = {
   nf_set_email: [['p_email', 'text']],
   nf_change_password: [['p_old', 'text'], ['p_new', 'text']],
   nf_reset_confirm: [['p_username', 'text'], ['p_code', 'text'], ['p_hash', 'text']],
+  /* 授权码：服务端验签 */
+  nf_license_redeem: [['p_code', 'text']],
+  nf_license_status: [],
 }
 
 /** PG 错误码 → HTTP 语义，和云端网关返回的那套保持一致 */
@@ -81,6 +84,9 @@ const FN_LIMIT: Record<string, number> = {
   nf_audit_list: 120,
   nf_me: 600,
   nf_signout: 60,
+  /* 兑换是低频敏感操作，收紧；查状态随启动调用，放宽 */
+  nf_license_redeem: 10,
+  nf_license_status: 600,
 }
 const DEFAULT_FN_LIMIT = 120
 

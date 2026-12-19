@@ -5,8 +5,9 @@ import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import { chaptersOf, projectById } from '../db/queries'
-import type { ChapterRow, ID, MemberRole, TrashRow } from '../db/types'
-import { can, loadRole, ROLE_HINT } from '../lib/permission'
+import type { ChapterRow, ID, TrashRow } from '../db/types'
+import { can, ROLE_HINT } from '../lib/permission'
+import { useRole } from '../lib/useRole'
 import { RequireProject } from '../components/RequireProject'
 import { CharacterPicker } from '../components/CharacterPicker'
 import { ConfirmButton } from '../components/ConfirmButton'
@@ -74,17 +75,7 @@ function ChapterPlanInner() {
   const globalAlarms = useApp((s) => s.alarms)
   const navigate = useNavigate()
 
-  const [role, setRole] = useState<MemberRole>(() => loadRole())
-  /** 身份是 localStorage：别的窗口 / 设置页改了，这里跟着变，不用刷新 */
-  useEffect(() => {
-    const sync = () => setRole(loadRole())
-    window.addEventListener('storage', sync)
-    window.addEventListener('focus', sync)
-    return () => {
-      window.removeEventListener('storage', sync)
-      window.removeEventListener('focus', sync)
-    }
-  }, [])
+  const role = useRole()
   /** 细纲是规划产物：作者 / 编辑可写，运营 / 只读只看 */
   const canEdit = can(role, 'plan')
   const readOnly = !canEdit

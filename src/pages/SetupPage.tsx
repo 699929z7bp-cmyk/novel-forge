@@ -10,7 +10,8 @@ import { PITCH_GOOD, PITCH_MAX, PITCH_MIN, topicStatus } from '../lib/topic'
 import { registerFlusher } from '../lib/flush'
 import { changedProjectFields, conflictedProjectFields } from '../lib/projectConflict'
 import { toast } from '../lib/toast'
-import { isReadOnly, loadRole } from '../lib/permission'
+import { isReadOnly } from '../lib/permission'
+import { useRole } from '../lib/useRole'
 import { copyText, topicCardText } from '../lib/topicCard'
 import { examplesFor } from '../lib/pitchExamples'
 import { useApp } from '../store/app'
@@ -427,7 +428,7 @@ function SetupInner() {
   }, [examplesOpen])
 
   /** 只读身份：一行都不许写。拦在写入口，不靠在每个控件上撒 disabled —— 漏一个直是静默丢稿 */
-  const readOnly = isReadOnly(loadRole())
+  const readOnly = isReadOnly(useRole())
   const patch = (p: Partial<Project>) => {
     if (readOnly) {
       if (!readonlyWarned.current) {

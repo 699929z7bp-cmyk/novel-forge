@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { db, now } from '../db/db'
-import type { ID, MaterialKind, MaterialRow, MemberRole } from '../db/types'
+import type { ID, MaterialKind, MaterialRow } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
 import { Badge, PageHeader, Section } from '../components/ui'
 import { EntityList, type FieldDef } from '../components/EntityList'
-import { can, loadRole } from '../lib/permission'
+import { can } from '../lib/permission'
+import { useRole } from '../lib/useRole'
 import { noteError } from '../lib/errorLog'
 import { toast } from '../lib/toast'
 import { useApp } from '../store/app'
@@ -27,17 +27,7 @@ const materialFields: FieldDef[] = [
  */
 function MaterialsInner() {
   const projectId = useApp((s) => s.currentProjectId)!
-  const [role, setRole] = useState<MemberRole>(() => loadRole())
-
-  useEffect(() => {
-    const sync = () => setRole(loadRole())
-    window.addEventListener('storage', sync)
-    window.addEventListener('focus', sync)
-    return () => {
-      window.removeEventListener('storage', sync)
-      window.removeEventListener('focus', sync)
-    }
-  }, [])
+  const role = useRole()
   /** 素材是世界观/创作资料：作者 / 编辑可写，运营 / 只读只看（与设定页「改设定」口径一致） */
   const readOnly = !can(role, 'edit')
 

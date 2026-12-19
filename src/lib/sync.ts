@@ -16,6 +16,7 @@ import { hashPassword, CloudError, getBaseUrl, rpc } from './cloud'
 import { mergeFields, stampMap } from './fieldMerge'
 import type { ID, OutboxRow, Project, SyncMetaRow } from '../db/types'
 import { snapshotChapter } from './snapshots'
+import { applyServerRoles, setActiveGid } from './permission'
 
 /** 云端地址固定：这台 CloudBase 环境的网关，用户不用填也不用记 */
 export function defaultBaseUrl(): string {
@@ -854,11 +855,27 @@ export interface RemoteProject {
   role: string
 }
 
-/** 我这个账号在云端有哪些书 */
+/** 我这个账号在云端有哪些书；顺带把每个 gid 的真实角色交给权限层，供本机 UI 收紧 */
 export async function listRemoteProjects(): Promise<RemoteProject[]> {
   const s = mustSettings()
   const r = await call<{ projects: RemoteProject[] }>('nf_projects', {}, s.token)
-  return r.projects ?? []
+  const list = r.projects ?? []
+  applyServerRoles(list)
+  return list
+}
+
+/**
+ * 把「当前编辑的书」绑定到权限层：用本机项目 id 找到 gid，
+ * 让 loadRole() 按这本书在云端的真实角色收紧（reader → 只读）。
+ * 未登录 / 没上云 / 找不到 gid 时传 null，权限层回到本机自切，不误伤单机用法。
+ */
+export async function syncActiveRole(projectId: ID | null | undefined): Promise<void> {
+  if (projectId == null || !readSettings()) {
+    setActiveGid(null)
+    return
+  }
+  const p = await db.projects.get(projectId)
+  setActiveGid(p?.gid ?? null)
 }
 
 export interface RestoreResult {

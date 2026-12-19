@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom'
 import { db, now } from '../db/db'
 import type { AnnotationRow, MemberRole, MemberRow } from '../db/types'
 import { Badge, Btn, EmptyHint, Field, Input, PageHeader, Section, Select } from '../components/ui'
-import { CAP_CN, ROLE_HINT, can, loadRole, saveRole, type Capability } from '../lib/permission'
+import { CAP_CN, ROLE_HINT, can, roleCeiling, saveRole, type Capability } from '../lib/permission'
+import { useRole } from '../lib/useRole'
 import { authorLabel, reviewQueue } from '../lib/review'
 import { loadPlan, planOf, seatRoom } from '../lib/license'
 import { useApp } from '../store/app'
@@ -25,7 +26,8 @@ export function TeamPage() {
   const [name, setName] = useState('')
   const [contact, setContact] = useState('')
   const [role, setRole] = useState<MemberRole>('编辑')
-  const [me, setMe] = useState<MemberRole>(loadRole)
+  const me = useRole()
+  const ceiling = roleCeiling()
   /** 评审收件箱：全书未处理的批注，按章号排，直接从这里进正文 */
   const annotations: AnnotationRow[] =
     useLiveQuery(
@@ -130,7 +132,9 @@ export function TeamPage() {
 
       {me === '只读' && (
         <div className="rounded-xl border border-warn-line-strong bg-warn-bg px-3.5 py-2.5 text-xs leading-relaxed text-warn-ink">
-          当前本机身份是「只读」：选题页的写入会被拦下并提示，正文页请只导出、不要改稿。
+          {ceiling.ceiling === '只读'
+            ? '云端把这本书标成了「只读」：你在本机切什么身份都改不了它，只能看和导出。'
+            : '当前本机身份是「只读」：选题页的写入会被拦下并提示，正文页请只导出、不要改稿。'}
         </div>
       )}
 
@@ -142,11 +146,8 @@ export function TeamPage() {
           <Field label="当前身份">
             <Select
               value={me}
-              onChange={(e) => {
-                const next = e.target.value as MemberRole
-                setMe(next)
-                saveRole(next)
-              }}
+              disabled={ceiling.ceiling === '只读'}
+              onChange={(e) => saveRole(e.target.value as MemberRole)}
             >
               {ROLES.map((r) => (
                 <option key={r}>{r}</option>
@@ -155,6 +156,9 @@ export function TeamPage() {
           </Field>
           <div className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2 text-xs leading-relaxed text-ink-soft">
             {ROLE_HINT[me]}
+            {ceiling.ceiling === '只读' && (
+              <span className="mt-1 block text-warn-ink">这本书在云端是只读角色，身份由服务端决定，本机不能切换。</span>
+            )}
           </div>
         </div>
       </Section>

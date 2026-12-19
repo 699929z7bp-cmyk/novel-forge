@@ -21,8 +21,9 @@ import { FACTION_TYPES, TERM_TYPES, WORLD_DIMENSIONS } from '../lib/options'
 import { FactionGraph } from '../components/FactionGraph'
 import { clampVolume } from '../lib/volume'
 import { legacyTermHint, termTypeOptions } from '../lib/termTypes'
-import { can, loadRole, ROLE_HINT } from '../lib/permission'
-import type { MemberRole } from '../db/types'
+import { can, ROLE_HINT } from '../lib/permission'
+import { useRole } from '../lib/useRole'
+
 import { EMPTY_FACTS, groupOf, settingStatus } from '../lib/settingStatus'
 import { summarizeSave, useSaveStatus, clearSaveState, markSaveError, markSaved, markSaving } from '../lib/saveStatus'
 import { clearErrors, noteError, recentErrors } from '../lib/errorLog'
@@ -439,24 +440,13 @@ function SettingInner() {
   const q = params.get('q') ?? ''
   const urlId = Number(params.get('id')) || null
   const t = now()
-  const [role, setRole] = useState<MemberRole>(() => loadRole())
+  const role = useRole()
   const readOnly = !can(role, 'edit')
   const saveMap = useSaveStatus((s) => s.map)
   const save = summarizeSave(saveMap)
   const [trashOpen, setTrashOpen] = useState(false)
   const [errOpen, setErrOpen] = useState(false)
   const [healthOpen, setHealthOpen] = useState(() => localStorage.getItem(HEALTH_KEY) !== '0')
-
-  /** 身份是 localStorage：别的窗口 / 设置页改了，这里跟着变，不用刷新 */
-  useEffect(() => {
-    const sync = () => setRole(loadRole())
-    window.addEventListener('storage', sync)
-    window.addEventListener('focus', sync)
-    return () => {
-      window.removeEventListener('storage', sync)
-      window.removeEventListener('focus', sync)
-    }
-  }, [])
 
   /** 老深链 / 老书签：?tab=人物 直接送到人物谱系，不给 404 也不留空 tab */
   useEffect(() => {

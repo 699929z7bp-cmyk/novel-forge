@@ -11,6 +11,7 @@ import { ExportMenu } from '../components/ExportMenu'
 import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
 import { can, loadRole, ROLE_HINT } from '../lib/permission'
+import { useRole } from '../lib/useRole'
 import type { MemberRole } from '../db/types'
 import { safeGet, safeNum, safeSet } from '../lib/storage'
 import { scrollTextareaTo } from '../lib/scroll'
@@ -2299,16 +2300,7 @@ function ChapterList({
 function ManuscriptInner() {
   const projectId = useApp((s) => s.currentProjectId)!
   /** 身份从 localStorage 读，别的窗口/设置页改了这边跟着变，不用刷新 */
-  const [role, setRole] = useState<MemberRole>(() => loadRole())
-  useEffect(() => {
-    const sync = () => setRole(loadRole())
-    window.addEventListener('storage', sync)
-    window.addEventListener('focus', sync)
-    return () => {
-      window.removeEventListener('storage', sync)
-      window.removeEventListener('focus', sync)
-    }
-  }, [])
+  const role = useRole()
   /** 正文是创作产物：只有作者能写；编辑/运营/只读只能看和批注 */
   const canEdit = can(role, 'edit')
 

@@ -160,7 +160,7 @@ function ShareDialog({ projectId, onClose }: { projectId: number; onClose: () =>
         链接打开的是<strong className="font-medium text-ink">发出去那一刻的快照</strong>：作者之后改原稿，读者手里那份不会跟着变。要更新就再发一条。
       </p>
       <p className="mt-1.5 text-small leading-relaxed text-ink-soft/85">
-        快照存在这台机器上：同一台机器、同一个浏览器能打开。换设备打开需要服务端分享，这一版没接。
+        这条链接只在本机有效：同一台设备、同一个浏览器能打开。要把设定集发给别人，请用「导出设定集」存成文件再发。
       </p>
 
       <div className="mt-3">

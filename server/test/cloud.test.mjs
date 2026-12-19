@@ -185,3 +185,72 @@ test('正文 baseRev 冲突', async () => {
   await assert.rejects(() => db.query(`select nf_body_put('${gid}', '${ch}', ${rev}, '旧基线')`), /conflict/)
 })
 
+/* ===== 授权码：服务端验签 ===== */
+
+const CODE = 'MOGAO-ABCD-EFGH-JKLM'
+const issue = (db, code = CODE) =>
+  db.query(`insert into nf_licenses(code, plan, seats) values ('${code}', 'pro', 3)`)
+
+test('授权码：验签绑定、查状态、换设备认、串号拒绝', async () => {
+  const db = await boot()
+  await issue(db)
+
+  const a = await db.query(`select nf_register('码主', 'hash-lic-aaaaaaaaaaaaaaaaaaa') as r`)
+  const b = await db.query(`select nf_register('冒用者', 'hash-lic-bbbbbbbbbbbbbbbbbbb') as r`)
+
+  // 未登录查状态：valid:false，不报错
+  const anon = await db.query(`select nf_license_status() as r`)
+  assert.equal(anon.rows[0].r.valid, false)
+  assert.equal(anon.rows[0].r.reason, 'signed_out')
+
+  // 没码时查状态：valid:false
+  await setTok(db, a.rows[0].r.token)
+  const none = await db.query(`select nf_license_status() as r`)
+  assert.equal(none.rows[0].r.valid, false)
+  assert.equal(none.rows[0].r.reason, 'none')
+
+  // 格式不对 / 码不存在 → 报错
+  await assert.rejects(() => db.query(`select nf_license_redeem('乱写') as r`), /格式不对/)
+  await assert.rejects(() => db.query(`select nf_license_redeem('MOGAO-AAAA-BBBB-CCCC') as r`), /不存在/)
+
+  // 正确兑换：小写带空格也能过（规范化），返回套餐
+  const ok = await db.query(`select nf_license_redeem('  mogao-abcd efgh jklm ') as r`)
+  assert.equal(ok.rows[0].r.ok, true)
+  assert.equal(ok.rows[0].r.plan, 'pro')
+  assert.equal(ok.rows[0].r.seats, 3)
+
+  // 同一账号重复兑换幂等
+  const again = await db.query(`select nf_license_redeem('${CODE}') as r`)
+  assert.equal(again.rows[0].r.ok, true)
+
+  // 换设备（新 token，同账号）查状态仍有效
+  const device2 = await db.query(`select nf_signin('码主', 'hash-lic-aaaaaaaaaaaaaaaaaaa') as r`)
+  await setTok(db, device2.rows[0].r.token)
+  const st = await db.query(`select nf_license_status() as r`)
+  assert.equal(st.rows[0].r.valid, true)
+  assert.equal(st.rows[0].r.plan, 'pro')
+
+  // 别的账号拿同一个码：拒绝
+  await setTok(db, b.rows[0].r.token)
+  await assert.rejects(() => db.query(`select nf_license_redeem('${CODE}') as r`), /其他账号/)
+})
+
+test('授权码：撤销与过期即时失效', async () => {
+  const db = await boot()
+  await issue(db, 'MOGAO-AAAA-BBBB-CCCC')
+  await db.query(`insert into nf_licenses(code, plan, seats, expires_at)
+                  values ('MOGAO-DDDD-EEEE-FFFF', 'studio', 10, now() - interval '1 day')`)
+
+  const a = await db.query(`select nf_register('撤销测试', 'hash-lic-ccccccccccccccccccc') as r`)
+  await setTok(db, a.rows[0].r.token)
+
+  await assert.rejects(() => db.query(`select nf_license_redeem('MOGAO-DDDD-EEEE-FFFF') as r`), /过期/)
+
+  const ok = await db.query(`select nf_license_redeem('MOGAO-AAAA-BBBB-CCCC') as r`)
+  assert.equal(ok.rows[0].r.ok, true)
+  await db.query(`update nf_licenses set revoked_at = now() where code = 'MOGAO-AAAA-BBBB-CCCC'`)
+  await assert.rejects(() => db.query(`select nf_license_redeem('MOGAO-AAAA-BBBB-CCCC') as r`), /撤销/)
+  const st = await db.query(`select nf_license_status() as r`)
+  assert.equal(st.rows[0].r.valid, false)
+})
+

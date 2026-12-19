@@ -13,6 +13,7 @@ import { GROUP_EXTRAS, NAV_GROUPS, SHORTCUTS, STAGES, TOOL_PAGES } from '../lib/
 import { getStageStatuses } from '../lib/stageStatus'
 import { settingStatus } from '../lib/settingStatus'
 import { cloudStatus, type CloudStatus, type CloudTone } from '../lib/syncStatus'
+import { syncActiveRole } from '../lib/sync'
 import { getDirectionStatus } from '../lib/direction'
 import { styleOfContent } from '../lib/textSignals'
 import { computeAlarms, DEFAULT_ALARMS } from '../lib/rules'
@@ -390,6 +391,17 @@ const CLOUD_TONE: Record<CloudTone, { text: string; dot: string }> = {
 export function Layout() {
   const currentProjectId = useApp((s) => s.currentProjectId)
   const setCurrentProject = useApp((s) => s.setCurrentProject)
+
+  // 当前书的云端角色决定本机权限上限（reader → 只读）。换书就重绑，别拿上一本的权限管这一本。
+  useEffect(() => {
+    let alive = true
+    void syncActiveRole(currentProjectId).then(() => {
+      if (alive) window.dispatchEvent(new Event('nf:role'))
+    })
+    return () => {
+      alive = false
+    }
+  }, [currentProjectId])
 
   const location = useLocation()
   const navigate = useNavigate()

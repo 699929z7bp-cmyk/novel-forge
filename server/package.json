@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "node --watch src/index.ts",
-    "start": "node src/index.ts"
+    "start": "node src/index.ts",
+    "license:issue": "node scripts/issue-license.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.2.17",

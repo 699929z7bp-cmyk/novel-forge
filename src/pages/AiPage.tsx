@@ -31,7 +31,7 @@ export function AiPage() {
       />
 
       <div className="rounded-xl border border-warn-line bg-warn-bg/60 p-4 text-xs leading-relaxed text-warn-ink">
-        <div className="font-semibold">它的边界（写死在代码里，不是建议）</div>
+        <div className="font-semibold">AI 的边界（始终生效，不用你记）</div>
         <p className="mt-1.5">
           ① AI 只出草稿或候选；② 套用 / 采纳必须你点，不点就丢；③ 正文页只改写你选中的段落，不接「生成正文」。
           方向、卷纲可以起草，但逐项改、套用、撤销都在你手里；卖点、转折仍不代填。
