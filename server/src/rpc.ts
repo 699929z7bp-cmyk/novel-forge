@@ -1,7 +1,8 @@
 import type { Hono } from 'hono'
+import { getConnInfo } from '@hono/node-server/conninfo'
 import { callFn } from './db.ts'
 import { mailConfigured, resetMailText, sendMail } from './mail.ts'
-import { allowGateway } from './ratelimit.ts'
+import { allowGateway, pickClientIp } from './ratelimit.ts'
 
 /**
  * CloudBase 网关的替身。
@@ -90,12 +91,20 @@ const FN_LIMIT: Record<string, number> = {
 }
 const DEFAULT_FN_LIMIT = 120
 
-/** 取真实来源 IP：只认第一跳 x-forwarded-for，后面可被伪造的链不看 */
+/**
+ * 取真实来源 IP。XFF 只在「来自可信反代」时才采信（见 ratelimit.pickClientIp），
+ * 否则一律用 socket 对端地址——这样伪造的 XFF 换不了限流桶。
+ * Caddy 已用 header_up X-Forwarded-For {remote_host} 覆盖入站头，双保险。
+ */
 function clientIp(c: any): string {
-  const xf = c.req.header('x-forwarded-for')
-  const first = typeof xf === 'string' ? xf.split(',')[0].trim() : ''
-  const fallback = typeof c.env?.remote?.addr === 'string' ? c.env.remote.addr : ''
-  return first || fallback || 'unknown'
+  let socketAddr = ''
+  try {
+    socketAddr = getConnInfo(c).remote.address ?? ''
+  } catch {
+    /* 非 node-server 环境（单测里手搓的 ctx）取不到连接信息，按 unknown 处理 */
+  }
+  if (!socketAddr && typeof c.env?.remote?.addr === 'string') socketAddr = c.env.remote.addr
+  return pickClientIp(socketAddr, c.req.header('x-forwarded-for'))
 }
 
 export function mountRpc(app: Hono<any>): void {

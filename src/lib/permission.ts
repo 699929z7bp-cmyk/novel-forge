@@ -75,12 +75,26 @@ function notify(): void {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('nf:role'))
 }
 
+/** 服务端角色提升的专用事件：只有 reader → owner/editor 才派发，detail 是提升的 gid 列表。
+ *  自动同步订阅它来清掉「这本书不归我」的短期记忆并立刻重试，不用重启 App。
+ *  不复用 nf:role —— 那个每次拉列表、每次本机切视角都发，监听它重试会自我循环。 */
+export const ROLE_PROMOTED_EVENT = 'nf:role-promoted'
+
 /** 云端项目列表回来后调用：把每个 gid 的真实角色记下来 */
 export function applyServerRoles(projects: Array<{ gid: string; role?: string }>): void {
   const next: Record<string, string> = {}
   for (const p of projects) if (p.gid && p.role) next[p.gid] = p.role
+  /* 只有「原本是 reader、现在可写」才算真提升；新出现的 gid 不算（那是首次拉取，
+     自动同步本来就会推它，不需要额外重试）。避免首次登录就触发一轮多余同步。 */
+  const promoted: string[] = []
+  for (const [gid, role] of Object.entries(next)) {
+    if (serverRoles[gid] === 'reader' && (role === 'editor' || role === 'owner')) promoted.push(gid)
+  }
   serverRoles = next
   notify()
+  if (promoted.length && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(ROLE_PROMOTED_EVENT, { detail: promoted }))
+  }
 }
 
 /** 切换当前项目时调用：gid 决定用哪条服务端角色做上限 */

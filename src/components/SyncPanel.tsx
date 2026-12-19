@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useNavigate } from 'react-router-dom'
 import { Btn, Field, Section, Select } from '../components/ui'
 import { Input } from '../components/ui'
 import { db } from '../db/db'
@@ -76,6 +77,7 @@ type Busy = '' | 'sync' | 'invite' | 'join'
  * 账号、登录、AI 配置都不在这里，都归「设置」的其他分区。
  */
 export function SyncPanel({ signed }: { signed: boolean }) {
+  const navigate = useNavigate()
   const currentProjectId = useApp((s) => s.currentProjectId)
   const setCurrentProject = useApp((s) => s.setCurrentProject)
   const projects = useLiveQuery(() => projectsByRecent(), [])
@@ -296,9 +298,14 @@ export function SyncPanel({ signed }: { signed: boolean }) {
         title="同步这本书"
         desc="平时不用管：建好书会自动上传，改完一两秒就自动存到云端。这里只在你怀疑没对上时手动催一次。"
         actions={
-          <Btn variant="ghost" onClick={pullMine} disabled={!signed || busy !== ''}>
-            {busy === 'sync' ? '拉取中…' : '载入账号里全部的书'}
-          </Btn>
+          <div className="flex flex-wrap gap-2">
+            <Btn variant="ghost" onClick={() => navigate('/sync-ledger')}>
+              查看同步账本
+            </Btn>
+            <Btn variant="ghost" onClick={pullMine} disabled={!signed || busy !== ''}>
+              {busy === 'sync' ? '拉取中…' : '载入账号里全部的书'}
+            </Btn>
+          </div>
         }
       >
         <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">

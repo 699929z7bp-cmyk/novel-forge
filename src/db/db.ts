@@ -41,6 +41,7 @@ import type {
   SettingHistoryRow,
   ShareRow,
   ShareNoteRow,
+  SyncLedgerRow,
 } from './types'
 
 export class NovelDB extends Dexie {
@@ -89,6 +90,8 @@ export class NovelDB extends Dexie {
   shares!: Table<ShareRow, string>
   /** v23：读者在分享页上的批注（本机表） */
   shareNotes!: Table<ShareNoteRow, number>
+  /** v27：同步账本（本机派生表，不进备份 / 同步），按时间回看每次 push/pull */
+  syncLedger!: Table<SyncLedgerRow, number>
 
   constructor() {
     super('novel-forge')
@@ -1016,6 +1019,54 @@ export class NovelDB extends Dexie {
             if (typeof row.sideLine !== 'string') row.sideLine = ''
             if (typeof row.viewpoint !== 'string') row.viewpoint = ''
           })
+      })
+
+    /* v27：同步账本。纯新增一张本机表，不进备份 / 同步 / gid 体系；
+       stores 与 v26 逐表一致，一张都不能少，末尾加 syncLedger。 */
+    this.version(27)
+      .stores({
+        projects: '++id, &gid, title, updatedAt, universeId',
+        worldDims: '++id, &gid, projectId, order',
+        goldenFingers: '++id, &gid, projectId',
+        characters: '++id, &gid, projectId, role',
+        factions: '++id, &gid, projectId, type',
+        powerSystems: 'projectId, &gid',
+        terms: '++id, &gid, projectId, name',
+        volumes: '++id, &gid, projectId, index',
+        chapters: '++id, &gid, projectId, index',
+        foreshadows: '++id, &gid, projectId, planChapter',
+        constraints: '++id, &gid, projectId',
+        numericFacts: '++id, &gid, projectId',
+        dismissed: '++id, &gid, &[projectId+key]',
+        benchmarks: '++id, &gid, projectId, firstOrder',
+        signals: '++id, &gid, projectId, sampleDate',
+        readers: 'projectId, &gid',
+        retention: '++id, &gid, projectId, chapterNo',
+        opsDaily: '++id, &gid, &[projectId+date]',
+        direction: 'projectId, &gid',
+        trash: '++id, &gid, projectId, deletedAt',
+        settingTrash: '++id, &gid, projectId, deletedAt',
+        relations: '++id, &gid, projectId, fromId, toId',
+        timeline: '++id, &gid, projectId, order',
+        snapshots: '++id, &gid, projectId, chapterId, at',
+        materials: '++id, &gid, projectId, order',
+        localBackups: '++id, createdAt, day',
+        publishPlans: '++id, &gid, projectId, chapterNo, date',
+        annotations: '++id, &gid, projectId, chapterNo',
+        outbox: '++id, projectId, &[tbl+gid], at',
+        syncMeta: 'projectId',
+        universes: '++id, name',
+        members: '++id, projectId, role',
+        contracts: '++id, projectId',
+        chapterMeta: '++id, &[projectId+chapterId], projectId, index',
+        settingRefs: '++id, projectId, [projectId+sourceTable], [projectId+sourceTable+sourceId], chapterId',
+        settingHistory: '++id, projectId, [projectId+table+rowId], at',
+        shares: 'token, projectId, createdAt',
+        shareNotes: '++id, token, [token+sectionId], at',
+        syncLedger: '++id, at, projectId, kind',
+      })
+      .upgrade(async () => {
+        /* 纯新增表，没有要搬的数据 */
       })
 
     /* 新建行自动打 gid：24 张表的写入口太多，逐个改调用点既啰嗦又容易漏，

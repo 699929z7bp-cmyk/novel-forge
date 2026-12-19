@@ -48,6 +48,7 @@ export const GROUP_EXTRAS: Record<string, { n: string; label: string }> = {
   // 偏好设置不占主线，也不在侧栏：从头像菜单或 Ctrl+, 进。
   // 但 pageLabel 要能解析出中文名，否则面包屑与浏览器标题会兜底成「总览」
   '/settings': { n: '⚙', label: '偏好设置' },
+  '/sync-ledger': { n: '⇅', label: '同步账本' },
 }
 /**
  * 侧栏分组归属与顺序的单一真源：Layout 只负责渲染，不再手写路由数组。

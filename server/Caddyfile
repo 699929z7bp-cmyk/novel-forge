@@ -1,6 +1,12 @@
 {$DOMAIN} {
   encode gzip
-  reverse_proxy api:8787
+  # 覆盖（不是追加）入站的 X-Forwarded-For。
+  # 不这么做的话，任何人带一个假的 XFF 就能换一个全新的限流桶，
+  # 注册 / 登录的 10 次每分钟形同虚设。header_up 的等号写法是替换，
+  # 客户端自带的头会被 {remote_host} 顶掉，到达 api 的只剩可信的一跳。
+  reverse_proxy api:8787 {
+    header_up X-Forwarded-For {remote_host}
+  }
   log {
     output file /data/access.log {
       roll_size 20mb
