@@ -44,7 +44,7 @@ const TABS: { key: Filter; label: string }[] = [
 const DOT = {
   resolved: 'bg-brand',
   late: 'bg-danger-dot',
-  open: 'bg-warn-bg0',
+  open: 'bg-warn-dot',
 } as const
 
 /**

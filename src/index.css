@@ -36,6 +36,9 @@
   /* 页内次统计数字：横幅/存稿/金额等小数字，serif，统一这一档，不再各写 16/17/18/20 */
   --text-stat: 17px;
   --text-stat--line-height: 1.1;
+  /* StatCard 大数字：常规 22px、emphasis 主数字 40px，收进令牌不再硬编码 */
+  --text-stat-lg: 22px;
+  --text-stat-hero: 40px;
 
   /* 圆角收敛成四档：顺手把 Tailwind 的默认刻度改掉，全站的 lg/xl/2xl 一起变 */
   --radius-md: 6px;

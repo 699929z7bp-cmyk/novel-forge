@@ -42,16 +42,16 @@ import { NavIcon } from './icons'
 function syncLabel(s: AutoSyncState): { text: string; tone: string } {
   if (s.phase === 'off') return { text: '未登录，登录后写下的每一笔都存到账号里', tone: 'bg-line' }
   if (s.phase === 'syncing') return { text: '正在存到云端…', tone: 'bg-brand animate-pulse' }
-  if (s.phase === 'offline') return { text: '暂时离线，改动先攒着，联网后自动补上', tone: 'bg-warn-bg0' }
-  if (s.error) return { text: '同步失败：改动仍在本机，没丢（点开同步页看明细）', tone: 'bg-warn-bg0' }
+  if (s.phase === 'offline') return { text: '暂时离线，改动先攒着，联网后自动补上', tone: 'bg-warn-dot' }
+  if (s.error) return { text: '同步失败：改动仍在本机，没丢（点开同步页看明细）', tone: 'bg-warn-dot' }
   if (s.truncated > 0) {
-    return { text: `还有 ${s.truncated} 本没拉完，点一次「立即对齐云端」继续`, tone: 'bg-warn-bg0' }
+    return { text: `还有 ${s.truncated} 本没拉完，点一次「立即对齐云端」继续`, tone: 'bg-warn-dot' }
   }
   if (s.merges.length > 0 || s.blocked > 0) {
     const parts: string[] = []
     if (s.merges.length > 0) parts.push(`${s.merges.length} 处改动被云端新版本覆盖，原稿已留档`)
     if (s.blocked > 0) parts.push(`${s.blocked} 条旧稿因云端已删除而作废`)
-    return { text: `${parts.join('；')}，可到设置·同步查看明细`, tone: 'bg-warn-bg0' }
+    return { text: `${parts.join('；')}，可到设置·同步查看明细`, tone: 'bg-warn-dot' }
   }
   if (!s.at) return { text: '书都在云端，改完自动存', tone: 'bg-brand' }
   const sec = Math.max(0, Math.floor((Date.now() - s.at) / 1000))
@@ -215,7 +215,6 @@ function SidebarContent({
                   ))}
                   <Link
                     to="/projects"
-                   
                     className="menu-item flex w-full items-center px-2 py-1.5 text-left text-small text-ink-soft/85"
                   >
                     项目库…
@@ -317,7 +316,6 @@ function SidebarContent({
                   <NavLink
                     key={to}
                     to={to}
-                   
                     title={s.label}
                     className={`${link} ${collapsed ? 'justify-center px-2' : ''}`}
                   >
@@ -328,7 +326,7 @@ function SidebarContent({
                     {!collapsed && <span>{s.label}</span>}
                     {!collapsed && todoCount > 0 ? (
                       <span
-                        className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-warn-bg0 px-1 text-micro font-semibold leading-none text-white"
+                        className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-warn-dot px-1 text-micro font-semibold leading-none text-white"
                         title={to === '/foreshadows' ? `还有 ${todoCount} 条伏笔待回收` : `还有 ${todoCount} 条批注待处理`}
                       >
                         {todoCount > 99 ? '99+' : todoCount}
@@ -410,7 +408,7 @@ function SidebarContent({
 /** 顶栏状态只借颜色分轻重，不靠红黄绿三盏灯吓人：琥珀点 = 有一批字还压在本机 */
 const CLOUD_TONE: Record<CloudTone, { text: string; dot: string }> = {
   ok: { text: 'text-brand', dot: 'bg-brand' },
-  warn: { text: 'text-ink', dot: 'bg-warn-bg0' },
+  warn: { text: 'text-ink', dot: 'bg-warn-dot' },
   muted: { text: 'text-ink-soft/85', dot: 'bg-line' },
   busy: { text: 'text-brand', dot: 'bg-brand animate-pulse' },
 }

@@ -230,7 +230,7 @@ export function Card({
   /** 有信息含义的编号（步骤号、卷号）；纯装饰别传 */
   index?: string
 }) {
-  const bar = { brand: 'bg-brand', warn: 'bg-warn-bg0', neutral: 'bg-ink-soft/30' }[accent ?? 'brand']
+  const bar = { brand: 'bg-brand', warn: 'bg-warn-dot', neutral: 'bg-ink-soft/30' }[accent ?? 'brand']
   const shell =
     level === 'primary'
       ? 'card-primary tex bg-surface'
@@ -365,7 +365,7 @@ export function StatCard({
 }) {
   const dot = {
     brand: 'bg-brand',
-    warn: 'bg-warn-bg0',
+    warn: 'bg-warn-dot',
     danger: 'bg-danger-dot',
     neutral: 'bg-ink-soft/40',
   }[tone]
@@ -384,7 +384,7 @@ export function StatCard({
         <span
           className={cls(
             'font-serif leading-none tracking-tight text-ink',
-            emphasis ? 'text-[40px]' : 'text-[22px]',
+            emphasis ? 'text-stat-hero' : 'text-stat-lg',
           )}
         >
           {value}
@@ -470,7 +470,7 @@ export function Badge({
     neutral: 'bg-ink-soft/50',
     brand: 'bg-brand',
     accent: 'bg-accent',
-    warn: 'bg-warn-bg0',
+    warn: 'bg-warn-dot',
     danger: 'bg-danger-dot',
     muted: 'bg-ink-soft/50',
   }

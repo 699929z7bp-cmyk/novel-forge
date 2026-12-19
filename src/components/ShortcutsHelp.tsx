@@ -8,10 +8,10 @@ const GROUPS: { label: string; items: { keys: string[]; desc: string }[] }[] = [
   {
     label: '全局',
     items: [
+      { keys: ['Ctrl', ','], desc: '偏好设置（账号、外观、备份、AI）' },
       { keys: ['Ctrl', 'K'], desc: '跳转面板：页面、章节、项目都从这里直达' },
       { keys: ['Ctrl', 'S'], desc: '立即保存当前章（平时会自动保存）' },
       { keys: ['Ctrl', 'Shift', 'D'], desc: '切换深色 / 浅色' },
-      { keys: ['Ctrl', ','], desc: '偏好设置（账号、外观、备份、AI）' },
       { keys: ['g', '1–8'], desc: 'g 后按数字直达对应阶段页（非输入时）' },
       { keys: ['?'], desc: '打开这份速查' },
       { keys: ['Esc'], desc: '关闭面板、抽屉或弹窗' },

@@ -673,7 +673,7 @@ function OverviewInner() {
           : 'neutral',
     },
   ]
-  const healthDot: Record<HealthTone, string> = { brand: 'bg-brand', warn: 'bg-warn-bg0', neutral: 'bg-ink-soft/40' }
+  const healthDot: Record<HealthTone, string> = { brand: 'bg-brand', warn: 'bg-warn-dot', neutral: 'bg-ink-soft/40' }
 
   // 可拖拽排序的整行卡片；双栏卡（人物/伏笔/设定/最近/修订/排期）保持原配对布局，不进排序区
   const cards: SortableItem[] = [
@@ -1410,7 +1410,7 @@ function OverviewInner() {
                   <span
                     aria-hidden
                     className={`mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full ${
-                      t.tone === 'warn' ? 'bg-warn-bg0' : t.tone === 'brand' ? 'bg-brand' : 'bg-ink-soft/40'
+                      t.tone === 'warn' ? 'bg-warn-dot' : t.tone === 'brand' ? 'bg-brand' : 'bg-ink-soft/40'
                     }`}
                   />
                   <span className={`min-w-0 flex-1 ${i === 0 ? 'text-ink' : 'text-ink-soft'}`}>{t.text}</span>
