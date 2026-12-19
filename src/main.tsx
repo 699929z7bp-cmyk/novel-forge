@@ -5,7 +5,7 @@ import { applyInstallMode, takeInstallMode } from './lib/installMode'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { watchSystemTheme } from './lib/theme'
 import { installFlushHooks, registerFlusher } from './lib/flush'
-import { flushOutbox, installOutboxHooks, pauseOutbox } from './lib/outbox'
+import { flushOutbox, installOutboxHooks } from './lib/outbox'
 import { installErrorRecorder } from './lib/errorLog'
 import { ensureDailyDiskBackup } from './lib/diskBackup'
 import './index.css'
@@ -16,9 +16,6 @@ installOutboxHooks()
 // 最近错误留一份在本机，便于异常时从备份恢复
 installErrorRecorder()
 registerFlusher(() => flushOutbox())
-
-// 单文件离线版永远推不上云，就别攒待推队列了（越写越长，毫无用处）
-if (__SINGLE_FILE__) pauseOutbox()
 
 // 选了「跟随系统」时，系统换深浅要立刻跟上（没选 system 时监听器自己不做事）
 watchSystemTheme()

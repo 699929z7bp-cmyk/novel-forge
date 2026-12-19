@@ -433,7 +433,7 @@ function SetupInner() {
     if (readOnly) {
       if (!readonlyWarned.current) {
         readonlyWarned.current = true
-        toast('当前身份是只读，改动没有保存。要改稿请去「协作权限」切成作者。', 'error')
+        toast('当前身份是只读，改动没有保存。要改稿请让这本书的所有者把你的权限改成作者。', 'error')
       }
       return
     }
@@ -691,7 +691,7 @@ function SetupInner() {
 
       {readOnly && (
         <div className="rounded-xl border border-warn-line-strong bg-warn-bg px-3.5 py-2.5 text-xs leading-relaxed text-warn-ink" role="status">
-          当前身份是「只读」：本页改动不会保存。要给意见请用批注，要改稿请去「协作权限」切换身份。
+          当前身份是「只读」：本页改动不会保存。要给意见请用批注，要改稿请让这本书的所有者调整权限。
         </div>
       )}
 

@@ -51,7 +51,7 @@ export function AccountMenu() {
           onClick={toggle}
           aria-haspopup="menu"
           aria-expanded={open}
-          title={signed ? `账号：${display}` : __SINGLE_FILE__ ? '离线单文件版：数据只在这台电脑' : '未登录，当前只在本机'}
+          title={signed ? `账号：${display}` : '未登录，当前只在本机'}
           className="tap inline-flex h-7 items-center gap-1.5 rounded-md px-1 text-xs leading-none text-ink-soft transition-colors hover:text-ink hover-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
         >
           <span
@@ -62,16 +62,16 @@ export function AccountMenu() {
           >
             {signed ? initial : '·'}
           </span>
-          <span className="hidden max-w-[88px] truncate sm:inline">{signed ? display : __SINGLE_FILE__ ? '离线' : '本机'}</span>
+          <span className="hidden max-w-[88px] truncate sm:inline">{signed ? display : '本机'}</span>
         </button>
       )}
     >
       {(close) => (
         <>
           <div className="px-2 pb-1 pt-1.5">
-            <div className="text-xs tracking-[0.12em] text-ink-soft/85">{signed ? '已登录' : __SINGLE_FILE__ ? '离线单文件' : '未登录'}</div>
+            <div className="text-xs tracking-[0.12em] text-ink-soft/85">{signed ? '已登录' : '未登录'}</div>
             <div className="mt-0.5 truncate text-body font-medium">
-              {signed ? display : __SINGLE_FILE__ ? '数据只在这台电脑的浏览器里' : '改动只保存在这台设备'}
+              {signed ? display : '改动只保存在这台设备'}
             </div>
           </div>
 
@@ -79,7 +79,7 @@ export function AccountMenu() {
             <>
               <div className={group}>
                 <Link to="/settings?tab=plan" onClick={close} role="menuitem" className={item}>
-                  <span>套餐与用量</span>
+                  <span>权益与席位</span>
                 </Link>
                 <Link to="/settings?tab=sync" onClick={close} role="menuitem" className={item}>
                   <span>邀请成员</span>
@@ -133,33 +133,6 @@ export function AccountMenu() {
                 </button>
               </div>
             </>
-          ) : __SINGLE_FILE__ ? (
-            <div className={group}>
-              <span className="block px-2 py-1.5 text-xs leading-relaxed text-ink-soft/85">
-                离线版不连云端；换电脑时用「数据与备份」里的整库导出
-              </span>
-              <Link to="/settings?tab=data" onClick={close} role="menuitem" className={item}>
-                <span>数据与备份</span>
-              </Link>
-              <Link to="/settings" onClick={close} role="menuitem" className={item}>
-                <span>偏好设置</span>
-              </Link>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  close()
-                  window.dispatchEvent(new Event('nf:help'))
-                }}
-                className={item}
-              >
-                <span>键盘快捷键</span>
-                <Kbd>?</Kbd>
-              </button>
-              <Link to="/settings?tab=about" onClick={close} role="menuitem" className={item}>
-                <span>帮助与反馈</span>
-              </Link>
-            </div>
           ) : (
             <div className={group}>
               <Link to="/login" onClick={close} role="menuitem" className={item}>

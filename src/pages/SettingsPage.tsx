@@ -71,7 +71,7 @@ export function SettingsPage() {
     setParams(next)
   }
 
-  const visibleTabs = TABS.filter((t) => !__SINGLE_FILE__ || (t.key !== 'sync'))
+  const visibleTabs = TABS
 
   const onTabKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
@@ -119,15 +119,9 @@ export function SettingsPage() {
     <div className="space-y-4">
       <PageHeader
         title="偏好设置"
-        desc={__SINGLE_FILE__ ? '离线单文件版：数据、备份、AI 设置都在这一页，没有账号也没有云端。' : '账号、套餐、写作偏好、同步、数据、AI 都在这一页。写作相关的九个阶段不在这里。'}
-        actions={<Badge tone={signed ? 'brand' : 'muted'}>{__SINGLE_FILE__ ? '离线版' : signed ? `已登录 · ${who || '账号'}` : '未登录'}</Badge>}
+        desc="账号、权益、写作偏好、同步、数据、AI 都在这一页。写作相关的九个阶段不在这里。"
+        actions={<Badge tone={signed ? 'brand' : 'muted'}>{signed ? `已登录 · ${who || '账号'}` : '未登录'}</Badge>}
       />
-
-      {__SINGLE_FILE__ && (
-        <div className="rounded-xl border border-brand/35 bg-brand/[0.06] px-3 py-2.5 text-xs leading-relaxed text-ink">
-          单文件离线版：没有账号、不连云端，所有内容只存在这台电脑的浏览器里。换电脑或把工作台交给别人时，用「数据」里的整库导出，再在新电脑的同一份 html 里导入。
-        </div>
-      )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
         <div
@@ -164,20 +158,7 @@ export function SettingsPage() {
           tabIndex={0}
           className="min-w-0 flex-1 space-y-4 focus:outline-none"
         >
-          {tab === 'account' && (__SINGLE_FILE__ ? (
-            <Section
-              title="不需要账号"
-              desc="这是单文件离线版：没有账号系统，也没有云端服务，双击打开就能写。"
-            >
-              <div className="space-y-2 text-xs leading-relaxed text-ink-soft">
-                <div>书、设定、正文都存在这台电脑的浏览器里；关掉再打开，还是原样。</div>
-                <div>换电脑或把工作台交给别人：到「数据」导出整库 JSON，再在新电脑的同一份 html 里导入。</div>
-              </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Btn variant="primary" onClick={() => goTab('data')}>去「数据与备份」导出 / 导入</Btn>
-              </div>
-            </Section>
-          ) : (
+          {tab === 'account' && (
             <div className="space-y-4">
               <Section title="当前账号" desc="书都在云端：这台登录上，打开就是你的书库；换一台登录，同一份书库原样跟过去。">
                 {signed ? (
@@ -220,31 +201,17 @@ export function SettingsPage() {
 
               <SecurityPanel who={who} signed={signed} onSignedOut={() => setSigned(false)} />
 
-              <Section title="工作室与工具" desc="跨书管理页，不在写作主流程里，从这里进。">
+              <Section title="更多工具" desc="不在写作主流程里，需要时从这里进。">
                 <div className="flex flex-wrap gap-2">
-                  <Btn variant="ghost" className="px-2.5 py-1 text-xs" onClick={() => navigate('/universe')}>宇宙 / 系列</Btn>
-                  <Btn variant="ghost" className="px-2.5 py-1 text-xs" onClick={() => navigate('/contracts')}>合同台账</Btn>
-                  <Btn variant="ghost" className="px-2.5 py-1 text-xs" onClick={() => navigate('/team')}>协作权限</Btn>
-                  <Btn variant="ghost" className="px-2.5 py-1 text-xs" onClick={() => navigate('/license')}>套餐席位</Btn>
-                  <Btn variant="ghost" className="px-2.5 py-1 text-xs" onClick={() => navigate('/compliance')}>合规自查</Btn>
                   <Btn variant="ghost" className="px-2.5 py-1 text-xs" onClick={() => navigate('/verify')}>对标榜单</Btn>
                 </div>
               </Section>
-
-              <div className="flex flex-wrap gap-3 text-xs text-ink-soft">
-                <button type="button" className="underline-offset-2 hover:text-brand hover:underline" onClick={() => navigate('/privacy')}>
-                  隐私政策
-                </button>
-                <button type="button" className="underline-offset-2 hover:text-brand hover:underline" onClick={() => navigate('/terms')}>
-                  用户协议
-                </button>
-              </div>
             </div>
-          ))}
+          )}
 
           {tab === 'plan' && <PlanPanel />}
 
-          {tab === 'sync' && !__SINGLE_FILE__ && <SyncPanel signed={signed} />}
+          {tab === 'sync' && <SyncPanel signed={signed} />}
 
           {tab === 'data' && <BackupPanel />}
 

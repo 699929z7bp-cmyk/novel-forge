@@ -54,8 +54,6 @@ export default defineConfig({
   server: { host: '127.0.0.1', port: 5273 },
   preview: { host: '127.0.0.1', port: 4173 },
   define: {
-    // 正式构建不带单文件语义，免得把「离线版」分支误带进线上
-    __SINGLE_FILE__: JSON.stringify(false),
     __BUILD_ID__: JSON.stringify(buildId),
     __BUILD_TIME__: JSON.stringify(now.toISOString()),
   },

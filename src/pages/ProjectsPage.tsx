@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import { isDone } from '../lib/chapterStatusValue'
@@ -598,22 +598,9 @@ export function ProjectsPage() {
         }
       />
 
-      {/* 工作室入口挂在项目库：宇宙、合同、协作都是「跨书」的事，不属于任何一本的正文流程。
-          不塞进左侧主列表 —— 那会让 23 个入口把「成稿」挤到折叠线以下。 */}
+      {/* 档案工具：跨书导入导出，不属于任何一本的正文流程，也不塞进左侧主列表 */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-line bg-surface px-3.5 py-2 text-xs">
-        <span className="text-ink-soft/85">工作室</span>
-        {[
-          ['/universe', '宇宙 / 系列'],
-          ['/contracts', '合同台账'],
-          ['/team', '协作权限'],
-          ['/license', '套餐席位'],
-          ['/compliance', '合规自查'],
-        ].map(([to, label]) => (
-          <Link key={to} to={to} className="rounded px-1 py-0.5 text-ink-soft underline-offset-2 hover:text-brand hover:underline">
-            {label}
-          </Link>
-        ))}
-        <span className="ml-1 text-ink-soft/85">档案</span>
+        <span className="text-ink-soft/85">档案</span>
         {hasProjects && (
           <button
             type="button"
@@ -914,7 +901,7 @@ export function ProjectsPage() {
             <div className="text-sm font-semibold text-ink">还没有项目</div>
             <ol className="mt-3 space-y-2 text-left text-xs leading-relaxed text-ink-soft">
               <li>1. 点右上角「+ 新建项目」，书名先随便写，后面在 ① 选题再定。</li>
-              <li>{__SINGLE_FILE__ ? '2. 建好书就自动存在这台电脑上，双击就能接着写。' : '2. 建好就自动存到云端，换一台电脑用同一个账号登录，书还在。'}</li>
+              <li>2. 建好就自动存到云端，换一台电脑用同一个账号登录，书还在。</li>
             </ol>
           </EmptyHint>
           <div className="flex flex-wrap gap-2">
@@ -923,7 +910,7 @@ export function ProjectsPage() {
             </Btn>
           </div>
           <p className="text-xs leading-relaxed text-ink-soft/85">
-            {__SINGLE_FILE__ ? '书存在这台电脑的浏览器里：双击打开就能接着写，换电脑请用设置页的整库导出。' : '书存在你的云端账号里：建好书就自动上传，换电脑登录同一个账号就能接着写。'}
+            书存在你的云端账号里：建好书就自动上传，换电脑登录同一个账号就能接着写。
           </p>
         </div>
       ) : (

@@ -70,18 +70,6 @@ export function AdvancedPanel({ onSignedOut }: { onSignedOut: () => void }) {
     setTimeout(() => window.location.reload(), 400)
   }
 
-  if (__SINGLE_FILE__) {
-    return (
-      <div className="space-y-4">
-        <Section title="高级" desc="离线单文件版没有服务器，也没有需要调的高级项。">
-          <div className="text-xs leading-relaxed text-ink-soft">
-            数据、AI、外观都在前面的分区里；这一页留空是故意的。
-          </div>
-        </Section>
-      </div>
-    )
-  }
-
   return (
     <div className="space-y-4">
       <Section
