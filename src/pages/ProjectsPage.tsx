@@ -28,7 +28,9 @@ import {
   Td,
 } from '../components/ui'
 import { Dialog } from '../components/Dialog'
+import { BodyImportDialog } from '../components/BodyImportDialog'
 import { wordsByProject, projectGroup, GROUP_LABEL, genreDistribution } from '../lib/stats'
+import { groupByUniverse } from '../lib/universe'
 import { deleteProject, exportProjectJson, softDeleteProject, restoreProject } from '../lib/projects'
 import { getDirectionStatus, manuscriptStyleOf } from '../lib/direction'
 import { projectStage } from '../lib/pipeline'
@@ -142,10 +144,12 @@ export function ProjectsPage() {
     finished: false,
     pinned: false,
     cover: '',
+    universeId: null as number | null,
   })
   const coverFileRef = useRef<HTMLInputElement>(null)
   const [coverViewer, setCoverViewer] = useState<string | null>(null)
   const [showTrash, setShowTrash] = useState(false)
+  const [bodyImportOpen, setBodyImportOpen] = useState(false)
   const [confirmTrashId, setConfirmTrashId] = useState<number | null>(null)
 
   const projects = useLiveQuery(() => projectsByRecent(), [])
@@ -312,6 +316,25 @@ export function ProjectsPage() {
     return projectGroup({ hasContent: s.words > 0, lastWrite: s.lastWrite, finished: p.finished })
   }
 
+  /**
+   * 书架分组维度（阶段 D 25）：按「状态」还是按「宇宙 / 系列」书架分组。
+   * 宇宙是可选的组织方式，没挂宇宙的书归到「未分组」，不强迫作者一定要用系列。
+   */
+  const [groupBy, setGroupBy] = useState<'status' | 'universe'>('status')
+  const [newUniverseName, setNewUniverseName] = useState('')
+  const universes = useLiveQuery(() => db.universes.toArray(), [], []) ?? []
+  /** 两种维度归一成同一形状，下面只管渲染，不再分叉 */
+  const shelfGroups: Array<{ key: string; label: string; rows: Project[] }> = useMemo(() => {
+    const sortRows = (rows: Project[]) =>
+      rows.sort((a, b) => Number(b.pinned ?? false) - Number(a.pinned ?? false))
+    if (groupBy === 'universe') {
+      return groupByUniverse(list, universes).map((g) => ({ ...g, rows: sortRows(g.rows) }))
+    }
+    return (['writing', 'prep', 'stalled', 'done'] as const)
+      .map((g) => ({ key: g, label: GROUP_LABEL[g], rows: sortRows(list.filter((p) => groupOf(p) === g)) }))
+      .filter((x) => x.rows.length > 0)
+  }, [groupBy, universes, list, view])
+
   /** 已经占用的书名（trim 后比），用来挡重名——同名两本在看板和顶部切换器里分不出来 */
   const taken = new Set((projects ?? []).map((p) => p.title.trim()))
   const [dupAsk, setDupAsk] = useState('')
@@ -464,6 +487,7 @@ export function ProjectsPage() {
       finished: p.finished ?? false,
       pinned: p.pinned ?? false,
       cover: p.cover ?? '',
+      universeId: p.universeId ?? null,
     })
   }
 
@@ -483,10 +507,21 @@ export function ProjectsPage() {
       finished: form.finished,
       pinned: form.pinned,
       cover: form.cover,
+      universeId: form.universeId,
       updatedAt: now(),
     })
     setEditId(null)
     toast('已保存')
+  }
+
+  /** 编辑弹窗里直接新建书架并挂上，省得再跳回那个已隐藏的宇宙页 */
+  const createUniverseAndAttach = async (p: Project) => {
+    const name = (newUniverseName.trim() || '未命名书架').slice(0, 24)
+    const id = await db.universes.add({ name, note: '', createdAt: now(), updatedAt: now() })
+    await db.projects.update(p.id!, { universeId: id })
+    setForm((f) => ({ ...f, universeId: id }))
+    setNewUniverseName('')
+    toast(`已新建书架「${name}」并把《${p.title}》放进去`)
   }
 
   /** 封面压缩：最长边压到 240px，JPEG 0.82，免得大原图撑大 IndexedDB */
@@ -623,7 +658,18 @@ export function ProjectsPage() {
             }}
           />
         </label>
+        {hasProjects && (
+          <button
+            type="button"
+            onClick={() => setBodyImportOpen(true)}
+            className="rounded px-1 py-0.5 text-ink-soft underline-offset-2 hover:text-brand hover:underline"
+          >
+            导入 Word / EPUB 正文
+          </button>
+        )}
       </div>
+
+      {bodyImportOpen && <BodyImportDialog onClose={() => setBodyImportOpen(false)} />}
 
       {hasProjects && (
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 md:gap-x-6 rounded-xl border border-line bg-surface px-4 py-2.5 md:py-3">
@@ -937,6 +983,18 @@ export function ProjectsPage() {
                   <option value="created">最近开书</option>
                 </Select>
               </div>
+              {/* 书架分组维度：状态 / 宇宙（系列）；宇宙是可选组织方式 */}
+              <div className="w-[104px] shrink-0">
+                <Select
+                  aria-label="分组方式"
+                  value={groupBy}
+                  onChange={(e) => setGroupBy(e.target.value as 'status' | 'universe')}
+                  className="text-xs"
+                >
+                  <option value="status">按状态</option>
+                  <option value="universe">按书架</option>
+                </Select>
+              </div>
               <span className="text-xs text-ink-soft/85">
                 {q.trim() ? `匹配 ${list.length} 本` : `共 ${list.length} 本`}
               </span>
@@ -968,15 +1026,12 @@ export function ProjectsPage() {
                   ))}
                 </div>
               )}
-              {(['writing', 'prep', 'stalled', 'done'] as const).map((g) => {
-                const rows = list
-                  .filter((p) => groupOf(p) === g)
-                  .sort((a, b) => Number(b.pinned ?? false) - Number(a.pinned ?? false))
-                if (!rows.length) return null
+              {shelfGroups.map((grp) => {
+                const rows = grp.rows
                 return (
-                  <section key={g}>
+                  <section key={grp.key}>
                     <div className="mb-2 flex items-center gap-2 text-xs text-ink-soft/85">
-                      <span className="font-medium text-ink">{GROUP_LABEL[g]}</span>
+                      <span className="font-medium text-ink">{grp.label}</span>
                       <span className="tabular-nums text-ink-soft/60">{rows.length} 本</span>
                       <span className="h-px flex-1 bg-line/70" />
                     </div>
@@ -1107,6 +1162,32 @@ export function ProjectsPage() {
                               onChange={(e) => setForm({ ...form, channel: e.target.value })}
                             />
                           </Field>
+                        </div>
+                        {/* 书架分组（阶段 D 25）：把系列 / 宇宙做成书的可选归组，不必再跳独立页 */}
+                        <Field label="归入书架" hint="可选：把同一系列的书放在一起，在书库按书架分组查看">
+                          <select
+                            aria-label="归入书架"
+                            value={form.universeId ?? ''}
+                            onChange={(e) => setForm({ ...form, universeId: e.target.value ? Number(e.target.value) : null })}
+                            className="h-9 w-full rounded-md border border-line bg-surface px-2 text-sm text-ink"
+                          >
+                            <option value="">不分组</option>
+                            {universes.map((u) => (
+                              <option key={u.id} value={u.id}>{u.name}</option>
+                            ))}
+                          </select>
+                        </Field>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            value={newUniverseName}
+                            onChange={(e) => setNewUniverseName(e.target.value)}
+                            placeholder="新建书架名，如「长夜三部曲」"
+                            maxLength={24}
+                            className="min-w-0 flex-1 rounded-md border border-line bg-paper px-2 py-1.5 text-xs text-ink outline-none focus:border-brand"
+                          />
+                          <Btn size="xs" variant="ghost" onClick={() => void createUniverseAndAttach(p)}>
+                            新建并放入
+                          </Btn>
                         </div>
                         <label className="flex items-center gap-2 text-xs text-ink-soft">
                           <Switch

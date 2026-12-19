@@ -24,7 +24,7 @@ import { directionBrief, disciplineChecks, type DisciplineResult } from '../lib/
 import { flushAllWrites, registerFlusher } from '../lib/flush'
 import { clearRescue, readRescue, writeRescue, type Rescue } from '../lib/rescue'
 import { listSnapshots, snapshotChapter } from '../lib/snapshots'
-import { diffText, summarizeDiff } from '../lib/diff'
+import { diffText, diffTwoVersions, summarizeDiff, type DiffRow } from '../lib/diff'
 import { anchorAlive, relocateAnchor } from '../lib/annotation'
 import { registerSaveHandler, type SaveOutcome } from '../lib/save'
 import { changedByOther } from '../lib/writeGuard'
@@ -163,6 +163,9 @@ function Editor({
   const [confirmId, setConfirmId] = useState<number | null>(null)
   /** 正在和哪一版历史做对照；null = 只看列表 */
   const [compareId, setCompareId] = useState<number | null>(null)
+  /** 任选两版逐段对照：两个下拉各选一版，互相独立（第 22 项） */
+  const [pairA, setPairA] = useState<number | null>(null)
+  const [pairB, setPairB] = useState<number | null>(null)
   /** Ctrl+F 文内查找：浏览器自带的查找框看不见 textarea 里的字 */
   const [findOpen, setFindOpen] = useState(false)
   const [findTerm, setFindTerm] = useState('')
@@ -688,6 +691,8 @@ function Editor({
   const openHist = async () => {
     setConfirmId(null)
     setCompareId(null)
+    setPairA(null)
+    setPairB(null)
     setSnaps(await listSnapshots(chapter.id!))
     setHistOpen(true)
   }
@@ -736,6 +741,19 @@ function Editor({
     [compareSnap, text],
   )
   const compareSummary = summarizeDiff(compareRows)
+  /** 任选两版对照：按 at 自动定向，旧 → 新。两版都选了才算 */
+  const snapA = pairA == null ? null : snaps.find((s) => s.id === pairA) ?? null
+  const snapB = pairB == null ? null : snaps.find((s) => s.id === pairB) ?? null
+  const pairDiff = useMemo(
+    () =>
+      snapA && snapB
+        ? diffTwoVersions(
+            { id: snapA.id!, at: snapA.at, content: snapA.content },
+            { id: snapB.id!, at: snapB.at, content: snapB.content },
+          )
+        : null,
+    [snapA, snapB],
+  )
 
   useEffect(() => {
     // 切页/切标签/关窗口时，把还没落盘的字写回去
@@ -1870,22 +1888,56 @@ function Editor({
                   <span>对照：历史版 → 当前版</span>
                   <span>新增 {compareSummary.added} 段 · 删掉 {compareSummary.removed} 段</span>
                 </div>
-                <ul className="mt-2 space-y-1.5">
-                  {compareRows.map((r, i) => (
-                    <li
-                      key={i}
-                      className={
-                        r.op === 'del'
-                          ? 'rounded bg-danger-bg px-2 py-1 text-xs leading-relaxed text-danger-ink-strong'
-                          : r.op === 'add'
-                            ? 'rounded bg-emerald-50 px-2 py-1 text-xs leading-relaxed text-emerald-900'
-                            : 'px-2 py-1 text-xs leading-relaxed text-ink-soft/70'
-                      }
-                    >
-                      {r.text}
-                    </li>
-                  ))}
-                </ul>
+                <DiffLines rows={compareRows} />
+              </div>
+            )}
+            {/* 任选两版逐段对照：不局限于「历史 vs 当前」，任意两版都能比 */}
+            {snaps.length >= 2 && (
+              <div className="border-b border-line/60 px-4 py-3">
+                <div className="text-xs text-ink-soft/85">任选两版对照（自动按时间：旧 → 新）</div>
+                <div className="mt-2 flex items-center gap-2">
+                  <select
+                    aria-label="对照的旧版"
+                    value={pairA ?? ''}
+                    onChange={(e) => setPairA(e.target.value ? Number(e.target.value) : null)}
+                    className="h-8 min-w-0 flex-1 rounded-md border border-line bg-surface px-1.5 text-xs text-ink"
+                  >
+                    <option value="">选一版…</option>
+                    {snaps.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {new Date(s.at).toLocaleString('zh-CN', {
+                          month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
+                        })} · {s.reason}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="shrink-0 text-ink-soft/60">→</span>
+                  <select
+                    aria-label="对照的新版"
+                    value={pairB ?? ''}
+                    onChange={(e) => setPairB(e.target.value ? Number(e.target.value) : null)}
+                    className="h-8 min-w-0 flex-1 rounded-md border border-line bg-surface px-1.5 text-xs text-ink"
+                  >
+                    <option value="">选一版…</option>
+                    {snaps.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {new Date(s.at).toLocaleString('zh-CN', {
+                          month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
+                        })} · {s.reason}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {pairDiff && (
+                  <>
+                    <div className="mt-2 text-xs text-ink-soft/85">
+                      {new Date(pairDiff.older.at).toLocaleString('zh-CN', { hour12: false })} →{' '}
+                      {new Date(pairDiff.newer.at).toLocaleString('zh-CN', { hour12: false })} · 新增{' '}
+                      {pairDiff.summary.added} 段 · 删掉 {pairDiff.summary.removed} 段
+                    </div>
+                    <DiffLines rows={pairDiff.rows} />
+                  </>
+                )}
               </div>
             )}
             {snaps.length === 0 ? (
@@ -2598,6 +2650,28 @@ function ManuscriptInner() {
         />
       </div>
     </div>
+  )
+}
+
+/** 历史对照的逐段列表：单版对照与任选两版对照共用同一套配色 */
+function DiffLines({ rows }: { rows: DiffRow[] }) {
+  return (
+    <ul className="mt-2 space-y-1.5">
+      {rows.map((r, i) => (
+        <li
+          key={i}
+          className={
+            r.op === 'del'
+              ? 'rounded bg-danger-bg px-2 py-1 text-xs leading-relaxed text-danger-ink-strong'
+              : r.op === 'add'
+                ? 'rounded bg-emerald-50 px-2 py-1 text-xs leading-relaxed text-emerald-900'
+                : 'px-2 py-1 text-xs leading-relaxed text-ink-soft/70'
+          }
+        >
+          {r.text}
+        </li>
+      ))}
+    </ul>
   )
 }
 

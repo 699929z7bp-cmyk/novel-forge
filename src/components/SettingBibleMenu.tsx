@@ -5,6 +5,7 @@ import type { ShareNoteRow } from '../db/types'
 import { toast } from '../lib/toast'
 import { BIBLE_FORMAT_LABEL, exportSettingBible, type BibleFormat } from '../lib/export'
 import { copyShareLink, createShare, revokeShare, shareLink } from '../lib/share'
+import { readSettings } from '../lib/sync'
 import { Badge, Btn } from './ui'
 import { Dialog } from './Dialog'
 import { Popover } from './Popover'
@@ -20,8 +21,8 @@ import { Popover } from './Popover'
  *   docx —— 交给编辑、编剧、合作作者，他们会直接在上面批注；
  *   html —— 一个文件双击就开，发给不装任何软件的人看。
  *
- * 分享的边界写在弹层里，不写在海报上：快照存在本机，同一台机器同一个浏览器能打开，
- * 换设备要看到必须走服务端（见报告 P3 附录）。
+ * 分享的边界写在弹层里：登录同步账号时快照会推上云端，编辑在别的设备也能打开；
+ * 没登录则只在本机有效。批注始终只在本机（见阶段 D 23）。
  */
 const DESC: Record<BibleFormat, string> = {
   md: '纯文本带层级，进笔记软件或喂给 AI 查一致性',
@@ -115,6 +116,8 @@ export function SettingBibleMenu({ projectId, disabled }: { projectId: number | 
 
 function ShareDialog({ projectId, onClose }: { projectId: number; onClose: () => void }) {
   const [creating, setCreating] = useState(false)
+  /** 登录了才能把快照推上云端；没登录也能生成本机链接 */
+  const signed = !!readSettings()
   const shares = useLiveQuery(
     () =>
       db.shares
@@ -139,9 +142,14 @@ function ShareDialog({ projectId, onClose }: { projectId: number; onClose: () =>
     if (creating) return
     setCreating(true)
     try {
-      const { row } = await createShare(projectId, '作者')
+      const { row, cloud } = await createShare(projectId, '作者', true)
       const url = await copyShareLink(row.token)
-      toast(`已生成并复制链接：…${url.slice(-12)}`, 'ok')
+      toast(
+        cloud
+          ? `已生成并复制链接：…${url.slice(-12)}（已上云，可发给别的设备）`
+          : `已生成并复制链接：…${url.slice(-12)}（未登录，仅本机可打开）`,
+        'ok',
+      )
     } catch (err) {
       toast(err instanceof Error ? err.message : '生成失败：再试一次', 'error')
     } finally {
@@ -160,7 +168,9 @@ function ShareDialog({ projectId, onClose }: { projectId: number; onClose: () =>
         链接打开的是<strong className="font-medium text-ink">发出去那一刻的快照</strong>：作者之后改原稿，读者手里那份不会跟着变。要更新就再发一条。
       </p>
       <p className="mt-1.5 text-small leading-relaxed text-ink-soft/85">
-        这条链接只在本机有效：同一台设备、同一个浏览器能打开。要把设定集发给别人，请用「导出设定集」存成文件再发。
+        {signed
+          ? '已登录同步账号：链接会存到云端，编辑在别的设备打开也能读到这份快照。批注仍只在本机。'
+          : '未登录：链接只在本机有效。登录同步账号后再生成，链接才能发给别的设备的编辑。'}
       </p>
 
       <div className="mt-3">

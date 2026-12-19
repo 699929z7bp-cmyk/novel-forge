@@ -37,6 +37,14 @@ const SPEC: Record<string, Array<[string, string]>> = {
   /* 授权码：服务端验签 */
   nf_license_redeem: [['p_code', 'text']],
   nf_license_status: [],
+  /* 只读分享上云：token 即能力凭证，读匿名、写 / 作废要登录（权限在函数里判） */
+  nf_share_put: [
+    ['p_token', 'text'], ['p_project_title', 'text'], ['p_by', 'text'],
+    ['p_doc', 'jsonb'], ['p_doc_version', 'int'],
+  ],
+  nf_share_get: [['p_token', 'text']],
+  nf_share_view: [['p_token', 'text']],
+  nf_share_revoke: [['p_token', 'text']],
 }
 
 /** PG 错误码 → HTTP 语义，和云端网关返回的那套保持一致 */
@@ -88,6 +96,11 @@ const FN_LIMIT: Record<string, number> = {
   /* 兑换是低频敏感操作，收紧；查状态随启动调用，放宽 */
   nf_license_redeem: 10,
   nf_license_status: 600,
+  /* 分享：写收紧（防刷垃圾链接），读放宽（编辑打开链接），浏览计数随读走 */
+  nf_share_put: 30,
+  nf_share_get: 600,
+  nf_share_view: 600,
+  nf_share_revoke: 30,
 }
 const DEFAULT_FN_LIMIT = 120
 

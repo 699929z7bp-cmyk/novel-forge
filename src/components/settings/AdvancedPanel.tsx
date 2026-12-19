@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Btn, Section } from '../ui'
 import { getBaseUrl, isCustomBase, resetBaseUrl, setBaseUrl } from '../../lib/cloud'
+import { activeEnvName, listEnvs, removeEnv, switchEnv, upsertEnv } from '../../lib/cloudEnvs'
 import { clearSettings } from '../../lib/sync'
 import { clearKey } from '../../lib/keyvault'
 import { keysToReset } from '../../lib/settingsRegistry'
@@ -27,6 +28,10 @@ export function AdvancedPanel({ onSignedOut }: { onSignedOut: () => void }) {
   const [confirming, setConfirming] = useState(false)
   const [custom, setCustom] = useState(() => isCustomBase())
   const [confirmReset, setConfirmReset] = useState(false)
+  /** 多环境（阶段 D 24）：具名地址列表，一键在容灾网关之间切 */
+  const [envs, setEnvs] = useState(() => listEnvs())
+  const [envName, setEnvName] = useState('')
+  const [switching, setSwitching] = useState<string | null>(null)
 
   const current = describe(getBaseUrl())
   const next = describe(draft)
@@ -53,6 +58,43 @@ export function AdvancedPanel({ onSignedOut }: { onSignedOut: () => void }) {
     setDraft(getBaseUrl())
     onSignedOut()
     toast('已改回默认云端地址，请重新登录', 'ok')
+  }
+
+  /** 把「当前正在用的地址」存成一个具名环境，省得手抄一遍 */
+  const saveCurrentAsEnv = () => {
+    const name = envName.trim()
+    if (!name) {
+      toast('先给这条地址起个名字', 'error')
+      return
+    }
+    setEnvs(upsertEnv(name, getBaseUrl()))
+    setEnvName('')
+    toast(`已保存环境「${name}」`, 'ok')
+  }
+
+  /** 一键切换：和手填地址共用同一套善后——旧令牌只对旧服务器有效，必须重登 */
+  const doSwitchEnv = (name: string) => {
+    if (switching) return
+    setSwitching(name)
+    try {
+      if (!switchEnv(name)) throw new Error('找不到这个环境')
+      clearSettings()
+      setCustom(isCustomBase())
+      setDraft(getBaseUrl())
+      setEditing(false)
+      setConfirming(false)
+      onSignedOut()
+      toast(`已切到「${name}」，请重新登录一次`, 'ok')
+    } catch (e) {
+      toast(e instanceof Error ? e.message : '切换失败', 'error')
+    } finally {
+      setSwitching(null)
+    }
+  }
+
+  const doRemoveEnv = (name: string) => {
+    setEnvs(removeEnv(name))
+    toast(`已删除环境「${name}」`, 'ok')
   }
 
   const resetLocalPrefs = () => {
@@ -160,6 +202,55 @@ export function AdvancedPanel({ onSignedOut }: { onSignedOut: () => void }) {
             )}
           </div>
         </details>
+
+        {/* 多环境：容灾时一键在几套网关之间切，不用每次手抄地址 */}
+        <div className="mt-3 border-t border-line/60 pt-3">
+          <div className="text-xs font-medium text-ink">常用环境</div>
+          <p className="mt-0.5 text-small leading-relaxed text-ink-soft/85">
+            把用过的地址存成名字，线上网关不稳时一键切到备用。切换后要重新登录，书稿不会跟着搬。
+          </p>
+          {envs.length > 0 && (
+            <ul className="mt-2 space-y-1.5">
+              {envs.map((e) => {
+                const active = activeEnvName() === e.name
+                return (
+                  <li key={e.name} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-paper/60 px-2.5 py-1.5">
+                    <span className="min-w-0 flex-1">
+                      <span className="text-xs font-medium text-ink">{e.name}</span>
+                      {active && <span className="ml-1.5 text-small text-brand">· 正在用</span>}
+                      <span className="block break-all text-small text-ink-soft/85">{e.url}</span>
+                    </span>
+                    {!active && (
+                      <Btn size="xs" variant="outline" onClick={() => doSwitchEnv(e.name)} disabled={!!switching}>
+                        {switching === e.name ? '切换中…' : '切到这条'}
+                      </Btn>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => doRemoveEnv(e.name)}
+                      className="text-small text-ink-soft/70 hover:text-danger-ink"
+                      aria-label={`删除环境 ${e.name}`}
+                    >
+                      删除
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <input
+              value={envName}
+              onChange={(e) => setEnvName(e.target.value)}
+              placeholder="给当前地址起个名字，如「备用网关」"
+              maxLength={24}
+              className="min-w-0 flex-1 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-xs text-ink outline-none focus:border-brand"
+            />
+            <Btn size="sm" variant="ghost" onClick={saveCurrentAsEnv}>
+              存当前地址
+            </Btn>
+          </div>
+        </div>
       </Section>
 
       <Section title="重置本机设置" desc="只清外观与 AI 偏好，不碰书稿、不碰云端；清完自动刷新。">
