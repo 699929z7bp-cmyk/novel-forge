@@ -625,7 +625,7 @@ function OverviewInner() {
   const aiStatusText = aiHealthState.ok ? '已开启' : ai.enabled ? '已开启但没配全' : '已关闭'
   const syncText =
     sync.phase === 'off'
-      ? (__SINGLE_FILE__ ? '离线版，稿子只在这台电脑' : '未登录，稿子只在本机')
+      ? '未登录，稿子只在本机'
       : sync.phase === 'syncing'
       ? '正在存到云端…'
       : sync.phase === 'offline'
@@ -647,7 +647,7 @@ function OverviewInner() {
   type HealthTone = 'brand' | 'warn' | 'neutral'
   const healthItems: { label: string; value: string; tone: HealthTone; sub?: string }[] = [
     {
-      label: __SINGLE_FILE__ ? '数据位置' : '云端同步',
+      label: '云端同步',
       value: syncText,
       tone: syncWarn ? 'warn' : sync.phase === 'syncing' ? 'brand' : 'neutral',
     },

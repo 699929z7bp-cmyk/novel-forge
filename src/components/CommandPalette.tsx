@@ -7,7 +7,7 @@ import { projectsByRecent } from '../db/queries'
 import type { ChapterRow, VolumeRow } from '../db/types'
 import { countWords } from '../lib/rules'
 import { volumeSortKey } from '../lib/volumes'
-import { GROUP_EXTRAS, SHORTCUTS, STAGES } from '../lib/stages'
+import { GROUP_EXTRAS, HIDDEN_EXTRAS, SHORTCUTS, STAGES } from '../lib/stages'
 import { useApp } from '../store/app'
 
 type Kind = 'page' | 'chapter' | 'volume' | 'text' | 'setting' | 'project'
@@ -228,7 +228,9 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       })
     }
 
-    const extras = Object.entries(GROUP_EXTRAS).map(([to, v]) => ({ to, ...v }))
+    const extras = Object.entries(GROUP_EXTRAS)
+      .filter(([to]) => !HIDDEN_EXTRAS.includes(to))
+      .map(([to, v]) => ({ to, ...v }))
     for (const s of [...SHORTCUTS, ...STAGES, ...extras]) {
       if (!hit(s.label, s.n)) continue
       out.push({

@@ -40,7 +40,6 @@ import { NavIcon } from './icons'
 
 /** 「已存到云端 · 12 秒前」这类人话，别让人盯着一个图标猜 */
 function syncLabel(s: AutoSyncState): { text: string; tone: string } {
-  if (__SINGLE_FILE__) return { text: '离线版：改动只存在这台电脑', tone: 'bg-line' }
   if (s.phase === 'off') return { text: '未登录，登录后写下的每一笔都存到账号里', tone: 'bg-line' }
   if (s.phase === 'syncing') return { text: '正在存到云端…', tone: 'bg-brand animate-pulse' }
   if (s.phase === 'offline') return { text: '暂时离线，改动先攒着，联网后自动补上', tone: 'bg-warn-bg0' }
@@ -317,7 +316,7 @@ function SidebarContent({
                     to={to}
                    
                     title={s.label}
-                    className={`${link} ${g.dim ? 'opacity-60' : ''} ${collapsed ? 'justify-center px-2' : ''}`}
+                    className={`${link} ${collapsed ? 'justify-center px-2' : ''}`}
                   >
                     {!collapsed && isStage && (
                       <span className="w-4 shrink-0 text-center text-xs text-ink-soft/70">{s.n}</span>
@@ -392,7 +391,6 @@ function SidebarContent({
             ?
           </button>
         </div>
-{!__SINGLE_FILE__ && (
           <button
             type="button"
             onClick={() => syncNow()}
@@ -401,7 +399,6 @@ function SidebarContent({
           >
             立即对齐云端
           </button>
-        )}
       </div>
     </div>
   )
@@ -533,20 +530,12 @@ export function Layout() {
   const sync = useSyncState()
   /* 全库待推条数：不区分项目 —— 顶栏回答的是「这台机器还有多少字没上去」 */
   const pendingWrites = useLiveQuery(() => db.outbox.count(), [])
-  // 单文件离线版：没有云端也没有账号，顶栏不摆「本机 / 待推」，直接说清楚数据在哪
-  const cloud: CloudStatus = __SINGLE_FILE__
-    ? {
-        text: '离线版',
-        short: '离线',
-        title: '单文件离线版：所有内容只存在这台电脑的浏览器里，不上云、不用登录；换电脑请用设置页的整库导出',
-        tone: 'muted',
-      }
-    : cloudStatus({
-        phase: sync.phase,
-        error: sync.error,
-        pending: pendingWrites ?? null,
-        online: typeof navigator === 'undefined' ? undefined : navigator.onLine,
-      })
+  const cloud: CloudStatus = cloudStatus({
+    phase: sync.phase,
+    error: sync.error,
+    pending: pendingWrites ?? null,
+    online: typeof navigator === 'undefined' ? undefined : navigator.onLine,
+  })
 
   const projects = useLiveQuery(() => projectsByRecent(), [])
   // X4：本机台账登记的项目成员接进顶栏协作头像槽；在线/冲突无后端，一律按离线展示，不编造绿点
@@ -976,7 +965,7 @@ export function Layout() {
             </button>
             <NotificationBell items={notifItems} go={(to) => navigate(to)} />
             <Link
-              to={__SINGLE_FILE__ ? '/settings' : '/sync'}
+              to="/sync"
               data-testid="cloud-status"
               data-tone={cloud.tone}
               title={cloud.title}

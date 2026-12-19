@@ -126,7 +126,7 @@ export function TeamPage() {
       <PageHeader
         step="◍"
         title="协作与权限"
-        desc={__SINGLE_FILE__ ? '先定角色，再谈协作。角色决定「能改什么」，不是一个装饰标签；名单只是本机台账，不上云。' : '先定角色，再谈协作。角色决定「能改什么」，不是一个装饰标签；名单是本机台账，真正的共享仍靠云端项目授权。'}
+        desc="先定角色，再谈协作。角色决定「能改什么」，不是一个装饰标签；名单是本机台账，真正的共享仍靠云端项目授权。"
         actions={<Badge tone="muted">{planOf(plan).name} · 席位 {members.length}/{planOf(plan).seats}</Badge>}
       />
 
@@ -272,7 +272,6 @@ export function TeamPage() {
         )}
       </Section>
 
-      {!__SINGLE_FILE__ && (
         <Section
           title="云端协作（邀请码）"
           desc="同一本书两个人写：所有者生成一次性邀请码，对方在自己的工作台凭码加入，之后两边的改动互相拉取。"
@@ -332,7 +331,6 @@ export function TeamPage() {
             </>
           )}
         </Section>
-      )}
       <Section title="权限矩阵" desc="同一张表既是说明，也是拦截依据；改矩阵要连写库一起改，别只改文案。">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[560px] border-collapse text-xs">

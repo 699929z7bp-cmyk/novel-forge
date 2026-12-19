@@ -58,13 +58,9 @@ function PageFallback() {
   )
 }
 
-/**
- * 门：强制登录。离线单文件版（__SINGLE_FILE__）豁免；
- * 其余有令牌直接进，没令牌一律回登录页，不再因本机有稿放行。
- */
-
+/** 门：强制登录。有令牌直接进，没令牌一律回登录页，不再因本机有稿放行。 */
 function FirstRunGate({ children }: { children: React.ReactNode }) {
-  if (__SINGLE_FILE__ || !!readSettings()) return <>{children}</>
+  if (!!readSettings()) return <>{children}</>
   return <Navigate to="/login" replace />
 }
 
