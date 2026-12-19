@@ -420,7 +420,12 @@ async fn prune_backups(dir: &std::path::Path) {
     }
 }
 
-/// 把整库 JSON 落到磁盘。先写 .tmp 再改名：中途断电不会留下半截被当成有效备份的文件。
+/// 把整库 JSON 落到磁盘。
+///
+/// 两段安全：
+/// 1. 先写 .tmp 再改名，中途断电不会留下半截被当成有效备份的文件；
+/// 2. 同名覆盖时旧文件先改名 .bak，新文件就位后才删 .bak，中途失败还能回滚。
+///    绝不「先删旧、再写新」——那会留下一个短暂的无备份窗口。
 #[tauri::command]
 async fn backup_save_to_disk(name: String, content: String) -> Result<String, String> {
     check_backup_name(&name)?;
@@ -433,16 +438,31 @@ async fn backup_save_to_disk(name: String, content: String) -> Result<String, St
         .map_err(|e| format!("建备份目录失败：{e}"))?;
     let path = dir.join(&name);
     let tmp = dir.join(format!("{name}.tmp"));
+    let bak = dir.join(format!("{name}.bak"));
+    // 上次崩溃可能留下 .tmp/.bak，先清掉；这里只动这两个固定后缀，不碰有效备份。
+    let _ = tokio::fs::remove_file(&tmp).await;
+    let _ = tokio::fs::remove_file(&bak).await;
     tokio::fs::write(&tmp, content.as_bytes())
         .await
         .map_err(|e| format!("写备份失败：{e}"))?;
-    // Windows 的 rename 不允许覆盖已存在的目标（同名「立即落盘」会撞上）
-    if tokio::fs::metadata(&path).await.is_ok() {
-        let _ = tokio::fs::remove_file(&path).await;
+
+    // Windows 的 rename 不允许覆盖已存在的目标（同名「立即落盘」会撞上）。
+    let had_old = tokio::fs::metadata(&path).await.is_ok();
+    if had_old {
+        tokio::fs::rename(&path, &bak)
+            .await
+            .map_err(|e| format!("旧备份改名失败，已中止，原备份保留：{e}"))?;
     }
-    tokio::fs::rename(&tmp, &path)
-        .await
-        .map_err(|e| format!("备份落盘失败：{e}"))?;
+    if let Err(e) = tokio::fs::rename(&tmp, &path).await {
+        // 新文件没能就位：把旧备份改名回来，保证盘上至少还有一份完整备份。
+        if had_old {
+            let _ = tokio::fs::rename(&bak, &path).await;
+        }
+        let _ = tokio::fs::remove_file(&tmp).await;
+        return Err(format!("备份落盘失败，旧备份已保留：{e}"));
+    }
+    // 新备份已就位，旧的那份才可以从盘上抹掉。
+    let _ = tokio::fs::remove_file(&bak).await;
     prune_backups(&dir).await;
     Ok(path.to_string_lossy().into_owned())
 }
@@ -530,6 +550,31 @@ mod backup_tests {
             assert_eq!(rows.len(), 1);
             assert_eq!(rows[0].name, "test-ok.json");
             assert!(backup_save_to_disk("../evil.json".into(), "x".into()).await.is_err());
+
+            // 同名覆盖：旧备份先改名 .bak，新文件就位后才删 .bak，盘上始终只有一份有效备份
+            let dir = backup_dir().unwrap();
+            backup_save_to_disk("test-ok.json".into(), "{\"v\":2}".into())
+                .await
+                .unwrap();
+            assert_eq!(backup_read_from_disk("test-ok.json".into()).await.unwrap(), "{\"v\":2}");
+            assert!(!dir.join("test-ok.json.bak").exists(), ".bak 成功后必须清掉");
+            assert!(!dir.join("test-ok.json.tmp").exists(), ".tmp 成功后必须清掉");
+            assert_eq!(backup_list_on_disk().await.unwrap().len(), 1);
+            assert_eq!(backup_list_on_disk().await.unwrap()[0].name, "test-ok.json");
+
+            // 旧备份改名失败时必须中止，原备份一字不动（用目录占住 .bak 路径模拟冲突）
+            let bak = dir.join("test-ok.json.bak");
+            std::fs::create_dir_all(&bak).unwrap();
+            let err = backup_save_to_disk("test-ok.json".into(), "{\"v\":3}".into())
+                .await
+                .unwrap_err();
+            assert!(err.contains("旧备份改名失败"), "{err}");
+            assert_eq!(
+                backup_read_from_disk("test-ok.json".into()).await.unwrap(),
+                "{\"v\":2}",
+                "中止后原备份不能被改动"
+            );
+            std::fs::remove_dir_all(&bak).unwrap();
         });
         let _ = std::fs::remove_dir_all(&tmp);
     }

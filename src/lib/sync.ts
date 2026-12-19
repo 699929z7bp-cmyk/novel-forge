@@ -878,6 +878,12 @@ export async function syncActiveRole(projectId: ID | null | undefined): Promise<
   setActiveGid(p?.gid ?? null)
 }
 
+export interface RestoreFailure {
+  gid: string
+  title: string
+  reason: string
+}
+
 export interface RestoreResult {
   /** 云端一共几本 */
   total: number
@@ -885,28 +891,40 @@ export interface RestoreResult {
   created: number
   /** 一共应用了多少行 */
   applied: number
+  /** 拉失败的书：一本坏书不能让后面的书都拉不回来 */
+  failed: RestoreFailure[]
 }
 
 /**
  * 登录之后的「把账号里的书搬回这台电脑」：
  * 本地没有的整本落地，本地已有的只拉增量。
+ * 逐本兜底：单本失败只记进 failed，继续拉剩下的书。
  */
 export async function restoreAll(): Promise<RestoreResult> {
   const list = await listRemoteProjects()
   let created = 0
   let applied = 0
+  const failed: RestoreFailure[] = []
   for (const p of list) {
-    const local = await db.projects.where('gid').equals(p.gid).first()
-    if (local?.id != null) {
-      const r = await pullProject(local.id)
-      applied += r.applied
-      continue
+    try {
+      const local = await db.projects.where('gid').equals(p.gid).first()
+      if (local?.id != null) {
+        const r = await pullProject(local.id)
+        applied += r.applied
+        continue
+      }
+      const a = await adopt(p.gid)
+      if (a.created) created += 1
+      applied += a.applied
+    } catch (e) {
+      failed.push({
+        gid: p.gid,
+        title: p.title || '（未命名）',
+        reason: e instanceof Error && e.message ? e.message : '未知错误',
+      })
     }
-    const a = await adopt(p.gid)
-    if (a.created) created += 1
-    applied += a.applied
   }
-  return { total: list.length, created, applied }
+  return { total: list.length, created, applied, failed }
 }
 
 
