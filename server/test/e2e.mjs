@@ -160,6 +160,35 @@ const outReg = await rpc('nf_register', { p_username: 'out' + Date.now().toStrin
 const audOut = await rpc('nf_audit_list', { p_gid: gid }, outReg.data?.token)
 ok('不相干的人查审计被拒', audOut.status === 403 || audOut.status === 404, `status=${audOut.status}`)
 
+console.log('12) 只读分享上云：匿名可读、登录才能写 / 作废、token 即能力凭证（阶段 D 23）')
+const shareToken = '23456789' + 'abcdefgh' // 16 位，全在合法字符表内
+const shareDoc = { project: '青蚨记', meta: [], counts: [], sections: [{ id: 'terms', title: '名词', blocks: [] }], generatedAt: Date.now() }
+/* 没登录不能写 */
+const putAnon = await rpc('nf_share_put', { p_token: shareToken, p_project_title: '青蚨记', p_by: '作者', p_doc: shareDoc, p_doc_version: 1 })
+ok('没登录上云被拒', putAnon.status === 401, `status=${putAnon.status}`)
+/* 登录后上传 */
+const put = await rpc('nf_share_put', { p_token: shareToken, p_project_title: '青蚨记', p_by: '阿九', p_doc: shareDoc, p_doc_version: 1 }, t1)
+ok('登录后上传成功', put.status === 200 && put.data?.ok === true, JSON.stringify(put.data))
+/* 匿名读：编辑没有账号也能打开 */
+const getAnon = await rpc('nf_share_get', { p_token: shareToken })
+ok('匿名能读到分享', getAnon.status === 200 && getAnon.data?.ok === true && getAnon.data?.doc?.project === '青蚨记', JSON.stringify(getAnon.data?.doc?.project))
+ok('读回的是冻结快照', getAnon.data?.doc?.sections?.length === 1)
+/* 记一次浏览 */
+const view = await rpc('nf_share_view', { p_token: shareToken })
+ok('浏览计数成功', view.status === 200 && view.data?.ok === true)
+/* 非本人不能作废 */
+const out2 = await rpc('nf_register', { p_username: 'rv' + Date.now().toString(36), p_hash: hash('rv') })
+const rvOther = await rpc('nf_share_revoke', { p_token: shareToken }, out2.data?.token)
+ok('别人作废被拒', rvOther.status === 403, `status=${rvOther.status}`)
+/* 本人作废后匿名读不到 */
+const rv = await rpc('nf_share_revoke', { p_token: shareToken }, t1)
+ok('本人作废成功', rv.status === 200 && rv.data?.ok === true)
+const getRevoked = await rpc('nf_share_get', { p_token: shareToken })
+ok('作废后读回 revoked', getRevoked.data?.ok === false && getRevoked.data?.reason === 'revoked', JSON.stringify(getRevoked.data))
+/* 不存在的 token 报 missing */
+const getMissing = await rpc('nf_share_get', { p_token: 'zzzzzzzzzzzzzzzz' })
+ok('不存在的 token 报 missing', getMissing.data?.reason === 'missing', JSON.stringify(getMissing.data))
+
 console.log('11) 限流：同一来源一分钟登录太多次 → 429（网关按 IP+接口分桶，登录额度 10/分）')
 /* 用一个全新的假来源 IP 分桶，避免撞上前面测试用过的额度；
    请求从本机发出，XFF 被可信反代规则采信（见 ratelimit.pickClientIp）。 */

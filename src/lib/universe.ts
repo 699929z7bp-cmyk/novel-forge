@@ -30,6 +30,33 @@ export function universeLine(row: UniverseRow, books: UniverseBook[]): string {
   return parts.join(' · ')
 }
 
+/**
+ * 按宇宙（书架）给书分组，供书库「按书架」视图用。
+ * 没挂宇宙的书归「未分组」，不强迫作者建系列；空书架不显示。
+ * 返回 [{ key, label, rows }]，key 加前缀避免和「状态分组」的 key 撞。
+ */
+export function groupByUniverse(
+  projects: Project[],
+  universes: UniverseRow[],
+): Array<{ key: string; label: string; rows: Project[] }> {
+  const byName = new Map<string, Project[]>()
+  for (const u of [...universes]
+    .filter((u) => !!u.name?.trim())
+    .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))) {
+    byName.set(u.name, [])
+  }
+  for (const p of projects) {
+    const u = universes.find((x) => x.id === p.universeId)
+    const name = u ? u.name : '未分组'
+    const arr = byName.get(name) ?? []
+    arr.push(p)
+    byName.set(name, arr)
+  }
+  return [...byName.entries()]
+    .filter(([, rows]) => rows.length > 0)
+    .map(([label, rows]) => ({ key: `u:${label}`, label, rows }))
+}
+
 /** 跨书共享设定的体检：只有一本书挂进来，说明「系列」还没成立 */
 export function universeHint(books: UniverseBook[], note: string): string {
   if (!books.length) return '还没有书挂进来：先在下面「挂一本书」里选一本'

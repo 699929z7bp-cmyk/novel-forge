@@ -107,6 +107,22 @@ create table if not exists nf_licenses (
 );
 create index if not exists nf_licenses_bound on nf_licenses(bound_to);
 
+/* 只读分享（阶段 D 23）：快照上云，链接才能跨设备发给编辑。
+   token 是 16 位能力凭证（新建时本机随机生成），拿到 token 就能读——和本机版一致，
+   所以读接口刻意不查登录：编辑没有墨稿账号也该能打开。
+   写 / 作废要登录，且只有 owner 能作废自己的链接，别人塞不进来也撤不掉。 */
+create table if not exists nf_shares (
+  token text primary key,
+  owner_id uuid not null references nf_users(id) on delete cascade,
+  project_title text not null,
+  by_who text not null,
+  doc jsonb not null,
+  doc_version int not null,
+  views int not null default 0,
+  created_at timestamptz not null default now(),
+  revoked_at timestamptz
+);
+
 create or replace function nf_hdr() returns jsonb
 language sql stable as $$
   select coalesce(nullif(current_setting('request.headers', true), '')::jsonb, '{}'::jsonb)
@@ -779,8 +795,81 @@ begin
     'expiresAt', l.expires_at, 'note', l.note);
 end $$;
 
+/* ---- 只读分享上云（阶段 D 23）：token 即能力凭证，读匿名、写 / 作废要登录 ---- */
+create or replace function nf_share_put(
+  p_token text, p_project_title text, p_by text, p_doc jsonb, p_doc_version int
+) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare u uuid; owner uuid; payload text;
+begin
+  u := nf_need_uid();
+  if p_token is null or p_token !~ '^[2-9a-hj-km-np-z]{16}$' then
+    raise exception '链接码格式不对' using errcode = '22023';
+  end if;
+  if p_doc is null or p_doc = '{}'::jsonb then
+    raise exception '分享内容是空的' using errcode = '22023';
+  end if;
+  payload := p_doc::text;
+  if octet_length(payload) > 524288 then
+    raise exception '这份设定集太大，分享不了（上限 512 KB）' using errcode = '22023';
+  end if;
+  select owner_id into owner from nf_shares where token = p_token;
+  -- token 撞了只能是极小的概率，但撞到别人的链接绝不能覆盖
+  if owner is not null and owner <> u then
+    raise exception '这条链接已存在' using errcode = '23505';
+  end if;
+  insert into nf_shares(token, owner_id, project_title, by_who, doc, doc_version, revoked_at)
+  values (p_token, u, coalesce(p_project_title, '未命名作品'), coalesce(nullif(btrim(p_by), ''), '作者'),
+          p_doc, coalesce(p_doc_version, 1), null)
+  on conflict (token) do update set
+    project_title = excluded.project_title, by_who = excluded.by_who, doc = excluded.doc,
+    doc_version = excluded.doc_version, revoked_at = null, created_at = now();
+  return jsonb_build_object('ok', true, 'token', p_token);
+end $$;
+
+create or replace function nf_share_get(p_token text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare s nf_shares%rowtype;
+begin
+  if p_token is null or p_token !~ '^[2-9a-hj-km-np-z]{16}$' then
+    return jsonb_build_object('ok', false, 'reason', 'missing');
+  end if;
+  select * into s from nf_shares where token = p_token;
+  if s.token is null then return jsonb_build_object('ok', false, 'reason', 'missing'); end if;
+  if s.revoked_at is not null then return jsonb_build_object('ok', false, 'reason', 'revoked'); end if;
+  if s.doc_version <> 1 then return jsonb_build_object('ok', false, 'reason', 'bad-version'); end if;
+  if jsonb_typeof(s.doc) <> 'object' or not (s.doc ? 'sections') then
+    return jsonb_build_object('ok', false, 'reason', 'broken');
+  end if;
+  return jsonb_build_object('ok', true, 'doc', s.doc, 'docVersion', s.doc_version,
+    'projectTitle', s.project_title, 'by', s.by_who, 'createdAt', s.created_at, 'views', s.views);
+end $$;
+
+create or replace function nf_share_view(p_token text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  update nf_shares set views = views + 1 where token = p_token and revoked_at is null;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function nf_share_revoke(p_token text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare u uuid; owner uuid;
+begin
+  u := nf_need_uid();
+  select owner_id into owner from nf_shares where token = p_token;
+  if owner is null then return jsonb_build_object('ok', false, 'reason', 'missing'); end if;
+  if owner <> u then raise exception '只能作废自己发的链接' using errcode = '42501'; end if;
+  update nf_shares set revoked_at = now() where token = p_token and revoked_at is null;
+  return jsonb_build_object('ok', true);
+end $$;
+
 grant execute on function nf_license_redeem(text) to anon;
 grant execute on function nf_license_status() to anon;
+grant execute on function nf_share_put(text, text, text, jsonb, int) to anon;
+grant execute on function nf_share_get(text) to anon;
+grant execute on function nf_share_view(text) to anon;
+grant execute on function nf_share_revoke(text) to anon;
 grant execute on function nf_me() to anon;
 grant execute on function nf_set_email(text) to anon;
 grant execute on function nf_change_password(text, text) to anon;

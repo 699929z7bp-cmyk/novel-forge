@@ -21,6 +21,8 @@ export const SHARE_DOC_VERSION = 1
 
 /** 去掉容易看错的字符（0/O、1/l/I），链接经常被手抄、被微信折行 */
 const ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz'
+/** 合法 token 的形状：16 位、只用上面的字符。与服务端 nf_share_get 的格式校验一致 */
+const TOKEN_RE = new RegExp(`^[${ALPHABET}]{16}$`)
 
 export function newShareToken(len = 16): string {
   const buf = new Uint8Array(len)
@@ -33,13 +35,19 @@ export function newShareToken(len = 16): string {
 export interface CreatedShare {
   row: ShareRow
   doc: BibleDoc
+  /** 是否已推上云端：false = 只有本机可读（没登录或上云失败） */
+  cloud: boolean
 }
 
 /**
  * 生成一条分享：读库 → 建树 → 冻结。
  * 一条设定都没有时抛人话错误：空链接发出去只会让人以为「工具坏了」。
  */
-export async function createShare(projectId: number, by: string): Promise<CreatedShare> {
+export async function createShare(
+  projectId: number,
+  by: string,
+  publish = false,
+): Promise<CreatedShare> {
   const input = await loadBibleInput(projectId)
   if (!input) throw new Error('找不到这本书：先回项目库打开一本')
   const doc = buildBibleDoc(input)
@@ -56,26 +64,59 @@ export async function createShare(projectId: number, by: string): Promise<Create
     views: 0,
   }
   await db.shares.add(row)
-  return { row, doc }
+  // 上云是「有账号就顺手做」的增强：失败或没登录，本机链接照常能用（cloud=false）
+  let cloud = false
+  if (publish) {
+    const { publishShare } = await import('./shareCloud')
+    cloud = await publishShare(row.token, row.projectTitle, row.by, doc, SHARE_DOC_VERSION)
+  }
+  return { row, doc, cloud }
 }
 
 export type ShareLoad =
-  | { ok: true; row: ShareRow; doc: BibleDoc }
-  | { ok: false; reason: 'missing' | 'revoked' | 'bad-version' | 'broken' }
+  | { ok: true; row: ShareRow; doc: BibleDoc; fromCloud?: boolean }
+  | { ok: false; reason: 'missing' | 'revoked' | 'bad-version' | 'broken' | 'offline' }
 
-/** 打开一条分享：作废 / 不存在 / 版本不对，三种都要说人话，不能白屏 */
+/**
+ * 打开一条分享：先查本机，本机没有再回退云端（编辑在别的设备打开的就是这条路径）。
+ * 作废 / 不存在 / 版本不对 / 断网，都要说人话，不能白屏。
+ * `offline` 只表示「本机没有、云端也没连上」，和明确的 missing/revoked 分开，
+ * 免得把「没网」误报成「链接作废了」。
+ */
 export async function loadShare(token: string): Promise<ShareLoad> {
   const row = await db.shares.get(token)
-  if (!row) return { ok: false, reason: 'missing' }
-  if (row.revokedAt) return { ok: false, reason: 'revoked' }
-  if (row.docVersion !== SHARE_DOC_VERSION) return { ok: false, reason: 'bad-version' }
-  try {
-    const doc = JSON.parse(row.doc) as BibleDoc
-    if (!doc || !Array.isArray(doc.sections)) return { ok: false, reason: 'broken' }
-    return { ok: true, row, doc }
-  } catch {
-    return { ok: false, reason: 'broken' }
+  if (row) {
+    if (row.revokedAt) return { ok: false, reason: 'revoked' }
+    if (row.docVersion !== SHARE_DOC_VERSION) return { ok: false, reason: 'bad-version' }
+    try {
+      const doc = JSON.parse(row.doc) as BibleDoc
+      if (!doc || !Array.isArray(doc.sections)) return { ok: false, reason: 'broken' }
+      return { ok: true, row, doc }
+    } catch {
+      return { ok: false, reason: 'broken' }
+    }
   }
+  // 形状不对的 token 直接判 missing，不查云端（服务端的 nf_share_get 也是这么判的）
+  if (!TOKEN_RE.test(token)) return { ok: false, reason: 'missing' }
+  // 本机没有：查云端。token 是随机的，只有真拿到链接的人才有，不会撞到别人的设定集
+  const { loadShareCloud } = await import('./shareCloud')
+  const cloud = await loadShareCloud(token)
+  if (cloud.ok) {
+    // 造一条和本机同形的 row，UI 不用分支；projectId 用 -1 表示「来自云端、本机无此书」
+    const fake: ShareRow = {
+      token,
+      projectId: -1,
+      projectTitle: cloud.meta.projectTitle,
+      by: cloud.meta.by,
+      doc: JSON.stringify(cloud.doc),
+      docVersion: cloud.meta.docVersion,
+      createdAt: cloud.meta.createdAt,
+      revokedAt: null,
+      views: cloud.meta.views,
+    }
+    return { ok: true, row: fake, doc: cloud.doc, fromCloud: true }
+  }
+  return { ok: false, reason: cloud.reason }
 }
 
 /** 记一次打开：失败不影响阅读，所以吞掉异常 */
@@ -91,6 +132,9 @@ export async function noteShareView(token: string): Promise<void> {
 
 export async function revokeShare(token: string): Promise<void> {
   await db.shares.update(token, { revokedAt: Date.now() })
+  // 云端也作废：否则别人拿旧链接还能读到。失败不影响本机已作废（断网时仍要先挡住本机）
+  const { revokeShareCloud } = await import('./shareCloud')
+  void revokeShareCloud(token)
 }
 
 export async function listShares(projectId: number): Promise<ShareRow[]> {

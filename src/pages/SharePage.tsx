@@ -32,10 +32,11 @@ const T = (at: number): string => {
 }
 
 const REASON: Record<Exclude<ShareLoad, { ok: true }>['reason'], string> = {
-  missing: '这条链接在这台机器上不存在。分享快照只存在发起分享的那台机器 / 那个浏览器里，换设备打不开。',
+  missing: '找不到这条链接：本机没有，云端也没有。请确认链接没抄错，或让作者重新发一条。',
   revoked: '这条链接已经被作者作废了。要最新的设定，请找他要一条新的。',
   'bad-version': '这条链接来自更新版本的《墨稿》，当前版本读不了。升级后再打开。',
   broken: '这条链接里的内容坏了（快照解析失败）。请让作者重新发一条。',
+  offline: '本机没有这份快照，暂时也连不上云端。检查网络后再打开；若作者没登录同步账号，这条链接只在他本机有效。',
 }
 
 export function SharePage() {
@@ -58,6 +59,10 @@ export function SharePage() {
       setState(res)
       if (res.ok) {
         void noteShareView(token)
+        if (res.fromCloud) {
+          const { noteShareViewCloud } = await import('../lib/shareCloud')
+          void noteShareViewCloud(token)
+        }
         setNotes(await listShareNotes(token))
       }
     })()

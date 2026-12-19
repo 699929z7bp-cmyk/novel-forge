@@ -38,6 +38,7 @@ export const SETTINGS: SettingDef[] = [
   { key: 'nf:plan', fallback: 'studio', scope: 'device', reset: false, note: '套餐档位；重置本机设置不该把用户降级' },
   { key: 'nf:nav-collapsed', fallback: '0', scope: 'device', reset: true, note: '侧栏折叠状态；从旧品牌键 mugong-nav-collapsed 一次性迁入' },
   { key: 'nf:cloud-base', fallback: null, scope: 'device', reset: false, note: '自托管服务器地址；重置外观时不动' },
+  { key: 'nf:cloud-envs', fallback: null, scope: 'device', reset: false, note: '多环境地址列表（JSON）；切换环境不改书稿，重置外观时不动' },
   { key: 'nf:sync-token', fallback: null, scope: 'device', reset: false, note: '登录令牌' },
   { key: 'nf:sync-user', fallback: null, scope: 'device', reset: false, note: '上次登录的用户名（显示用）' },
   { key: 'nf:device-id', fallback: null, scope: 'device', reset: false, note: '本机设备标识，同步去重用' },

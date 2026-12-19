@@ -56,3 +56,25 @@ export function summarizeDiff(rows: DiffRow[]): { added: number; removed: number
   }
   return { added, removed }
 }
+
+/** 参与「任选两版对照」的最小快照信息；只依赖这几个字段，纯函数好测 */
+export interface VersionRef {
+  id: number
+  at: number
+  content: string
+}
+
+/**
+ * 任意两版逐段对照。调用方不需要管谁先谁后：这里按 at 排序，时间早的当「旧版」、
+ * 晚的当「新版」，diff 方向固定成 旧 → 新，作者读起来才顺。
+ * at 相同（同一毫秒存的两条）用 id 兜底，保证结果稳定可复现。
+ */
+export function diffTwoVersions(
+  a: VersionRef,
+  b: VersionRef,
+): { rows: DiffRow[]; summary: { added: number; removed: number }; older: VersionRef; newer: VersionRef } {
+  const older = a.at < b.at || (a.at === b.at && a.id < b.id) ? a : b
+  const newer = older === a ? b : a
+  const rows = diffText(older.content, newer.content)
+  return { rows, summary: summarizeDiff(rows), older, newer }
+}
