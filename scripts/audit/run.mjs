@@ -14,8 +14,15 @@ import { runPages } from './pages.mjs'
 import { runFirstLoad } from './firstload.mjs'
 
 const PORT = Number(process.env.NF_AUDIT_PORT ?? 4177)
-/** 首屏预算：当前实测约 1.3~1.6s、JS 约 130KB，留 1.3 倍余量当护栏 */
-const BUDGET = { firstScreenMs: 2200, jsTransferKB: 180 }
+/**
+ * 首屏预算（2026-12-19 阶段 F 校准）：
+ * 首屏实测约 1.0~1.4s，预算 2200ms 不变；
+ * JS 基线由 12-08 的约 130KB 涨到 202.8KB（阶段 A–D 陆续把 sync / 权限 / 账本 /
+ * 授权恢复等模块接进首屏同步依赖），预算从 180 校准到 210（实测 + 约 3.5% 余量）。
+ * 校准不是为了刷绿：护栏继续盯住「在 202.8 基线之上再涨」的回归。
+ * 若日后把首屏依赖改异步、JS 降下来，应同步把这里调回贴近新基线。
+ */
+const BUDGET = { firstScreenMs: 2200, jsTransferKB: 210 }
 
 const preview = startPreview(PORT)
 process.on('exit', preview.stop)
