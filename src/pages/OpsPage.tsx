@@ -59,8 +59,11 @@ function OpsInner() {
   const setOps = useApp((s) => s.setOps)
   const [params] = useSearchParams()
   const jumpDate = params.get('date')
-  const [tab, setTab] = useState<TabKey>(jumpDate ? 'daily' : 'capacity')
+  /** 顶栏「今日 N 字」跳来：直接落到更新台账，不让人再找第二层 */
+  const focusToday = params.get('focus') === 'today'
+  const [tab, setTab] = useState<TabKey>(jumpDate || focusToday ? 'daily' : 'capacity')
   const jumpRef = useRef<HTMLTableRowElement | null>(null)
+  const todayRef = useRef<HTMLDivElement | null>(null)
   const [importing, setImporting] = useState<'' | 'retention' | 'daily'>('')
   const [importText, setImportText] = useState('')
   const [deadline, setDeadline] = useState('')
@@ -125,7 +128,8 @@ function OpsInner() {
   // 从总览打卡格带 ?date= 跳来：落到更新台账页并滚到当天那一行
   useEffect(() => {
     if (jumpDate) jumpRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-  }, [jumpDate, dailyRows])
+    if (focusToday) todayRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [jumpDate, focusToday, dailyRows, tab])
 
   /** 台账里的真实日均：产能测算再准，也得拿现实校验一遍 */
   const actualDaily = ops.days > 0 ? Math.round(ops.avgWords) : 0
@@ -173,7 +177,7 @@ function OpsInner() {
     return (
       <div className="space-y-4">
         <PageHeader step="⑦" title="连载运营" desc="这一页靠日更字数推算完本日期。日更没设，先立个日更再来看。" />
-        <div className="rounded-xl border border-line/70 bg-surface px-4 py-8 text-center text-[12px] leading-relaxed text-ink-soft">
+        <div className="rounded-xl border border-line/70 bg-surface px-4 py-8 text-center text-small leading-relaxed text-ink-soft">
           这个项目还没设日更字数，算不出完本日期。
           <br />
           <Link to="/setup" className="mt-2 inline-block text-brand underline">
@@ -691,6 +695,7 @@ function OpsInner() {
 
       {tab === 'daily' && (
         <div className="space-y-4">
+          <div ref={focusToday ? todayRef : undefined} className="scroll-mt-4" aria-hidden />
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Stat label="记录天数" value={`${ops.days} 天`} sub={`连续更新 ${ops.streak} 天`} />
             <Stat

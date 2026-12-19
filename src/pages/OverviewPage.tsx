@@ -692,13 +692,13 @@ function OverviewInner() {
               ))}
             </div>
           ) : (
-            <Link to="/manuscript" className="block text-[12px] text-ink-soft underline decoration-brand/30 hover:text-ink">
+            <Link to="/manuscript" className="block text-small text-ink-soft underline decoration-brand/30 hover:text-ink">
               还没有达成的里程碑，从今天的第一段正文开始积累。→
             </Link>
           )}
           {nextMilestoneItem ? (
             <div className="mt-4">
-              <div className="mb-1 flex items-center justify-between text-[12px]">
+              <div className="mb-1 flex items-center justify-between text-small">
                 <span className="font-medium">下一个：{nextMilestoneItem.label}</span>
                 <span className="text-ink-soft">{gapText(nextMilestoneItem)}</span>
               </div>
@@ -712,7 +712,7 @@ function OverviewInner() {
               </div>
             </div>
           ) : (
-            <p className="mt-2 text-[12px] font-medium text-brand">已达成当前全部里程碑，继续保持。</p>
+            <p className="mt-2 text-small font-medium text-brand">已达成当前全部里程碑，继续保持。</p>
           )}
         </Card>
       ),
@@ -787,7 +787,7 @@ function OverviewInner() {
                   className="flex items-start gap-2 rounded-lg border border-line bg-surface px-3 py-2"
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="text-[12px] font-medium">{s.label}</div>
+                    <div className="text-small font-medium">{s.label}</div>
                     <div className="mt-0.5 text-xs leading-relaxed text-ink-soft">{s.desc}</div>
                   </div>
                   <Link to={s.route} className="shrink-0 self-center text-xs text-brand underline decoration-brand/30">
@@ -867,7 +867,7 @@ function OverviewInner() {
                   <span className={`h-1.5 w-1.5 rounded-full ${healthDot[it.tone]}`} aria-hidden />
                   {it.label}
                 </dt>
-                <dd className="mt-1 truncate text-[12px] font-medium text-ink" title={it.value}>
+                <dd className="mt-1 truncate text-small font-medium text-ink" title={it.value}>
                   {it.value}
                 </dd>
                 {it.sub && <dd className="mt-0.5 text-xs text-ink-soft/85">{it.sub}</dd>}
@@ -986,7 +986,7 @@ function OverviewInner() {
       <section className="hero-paper card-primary relative overflow-hidden px-6 py-5">
         {/* 右侧竖排书名 + 一枚朱印：书名是内容，印章是「这本已归档」的意思，都不是纯装饰 */}
         <div aria-hidden className="pointer-events-none absolute right-6 top-5 hidden sm:block">
-          <span className="stamp h-12 w-12 rotate-[-2deg] font-serif text-[13px] leading-none">
+          <span className="stamp h-12 w-12 rotate-[-2deg] font-serif text-h3 leading-none">
             <span className="[writing-mode:vertical-rl] tracking-[0.08em]">
               {(project.title || '未名').slice(0, 2)}
             </span>

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node --watch src/index.ts",
     "start": "node src/index.ts",
+    "test": "node --test test/*.test.mjs",
     "license:issue": "node scripts/issue-license.mjs"
   },
   "dependencies": {

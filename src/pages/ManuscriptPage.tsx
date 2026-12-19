@@ -18,6 +18,7 @@ import { scrollTextareaTo } from '../lib/scroll'
 import { authorLabel, canReview, isOpen } from '../lib/review'
 import { aiHealth, aiRevise, REVISE_LABEL, type ReviseMode } from '../lib/ai'
 import { countWords } from '../lib/rules'
+import { chapterQuery } from '../lib/chapterSearch'
 import { isDone, normalizeStatus, STATUS_OPTIONS, statusAfterWrite } from '../lib/chapterStatusValue'
 import { directionBrief, disciplineChecks, type DisciplineResult } from '../lib/directionBrief'
 import { flushAllWrites, registerFlusher } from '../lib/flush'
@@ -1099,7 +1100,7 @@ function Editor({
                     <span className="min-w-0">
                       <span className="text-ink/85">{r.rule}</span>
                       <span className="ml-1 text-ink-soft/85">{r.text}</span>
-                      {r.evidence && <span className="block text-[11px] text-ink-soft/85">{r.evidence}</span>}
+                      {r.evidence && <span className="block text-micro text-ink-soft/85">{r.evidence}</span>}
                     </span>
                   </li>
                 ))
@@ -1116,7 +1117,7 @@ function Editor({
             <Btn className="px-2 py-0.5 text-xs" onClick={runDiscipline}>
               {ruleResults ? '再查一次' : '检查本章'}
             </Btn>
-            <span className="text-[11px] text-ink-soft/85">只查说明文长度、连续被动、章末套话；其余自己对照</span>
+            <span className="text-micro text-ink-soft/85">只查说明文长度、连续被动、章末套话；其余自己对照</span>
           </div>
         </section>
       )}
@@ -1565,7 +1566,7 @@ function Editor({
                 findStep(findTerm, e.shiftKey ? -1 : 1)
               }
             }}
-            className="min-w-0 flex-1 rounded-md border border-line bg-paper/60 px-2 py-1 text-[13px] text-ink outline-none focus:border-brand"
+            className="min-w-0 flex-1 rounded-md border border-line bg-paper/60 px-2 py-1 text-h3 text-ink outline-none focus:border-brand"
           />
           <span className="shrink-0 text-xs tabular-nums text-ink-soft/85">
             {findTerm ? (findHit?.total ? `${findHit.nth}/${findHit.total}` : '没有') : ''}
@@ -1769,7 +1770,7 @@ function Editor({
             title="上一章"
             disabled={!hasPrev}
             onClick={onPrev}
-            className="text-[13px] leading-none disabled:opacity-25"
+            className="text-h3 leading-none disabled:opacity-25"
           >
             ‹
           </Btn>
@@ -1780,7 +1781,7 @@ function Editor({
             title="下一章"
             disabled={!hasNext}
             onClick={onNext}
-            className="text-[13px] leading-none disabled:opacity-25"
+            className="text-h3 leading-none disabled:opacity-25"
           >
             ›
           </Btn>
@@ -2463,7 +2464,8 @@ function ManuscriptInner() {
     draft: sorted.filter((c) => !isDone(c.status) && (wordsById.get(c.id!) ?? 0) > 0).length,
     done: sorted.filter((c) => isDone(c.status)).length,
   }
-  const kw = q.trim().toLowerCase()
+  // 搜「第12章」「12章」和搜「12」一视同仁；作者不会记得搜索框只认裸数字
+  const kw = chapterQuery(q)
   const navList = sorted.filter((c) => {
     const words = wordsById.get(c.id!) ?? 0
     if (filter === 'empty' && words > 0) return false
@@ -2534,9 +2536,10 @@ function ManuscriptInner() {
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="搜章号 / 标题"
+              placeholder="搜章号 / 标题（可写「第12章」）"
               className="w-full rounded-md border border-line/70 bg-surface px-2 py-1 text-xs text-ink outline-none focus:border-brand"
             />
+            {q.trim() && <div className="mt-1 text-xs text-ink-soft/85">{navList.length} 章匹配</div>}
           </div>
         )}
         {navList.length > 0 && !navList.some((c) => c.id === active.id) && (
@@ -2550,7 +2553,9 @@ function ManuscriptInner() {
             当前第 {active.index} 章被筛掉了 · 显示全部
           </button>
         )}
+        {/* 换关键词就重挂一次：虚拟窗口与滚动位置回到结果顶部，不然会停在上一轮的半截 */}
         <ChapterList
+          key={q}
           groups={groups}
           hasVols={hasVols}
           activeId={active.id!}

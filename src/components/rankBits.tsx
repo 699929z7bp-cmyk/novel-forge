@@ -37,7 +37,7 @@ export function CoverThumb({
           className="h-full w-full object-cover"
         />
       ) : (
-        <div className="grid h-full w-full place-items-center text-[10px] leading-tight text-ink-soft/40">
+        <div className="grid h-full w-full place-items-center text-micro leading-tight text-ink-soft/40">
           无图
         </div>
       )}
@@ -79,7 +79,7 @@ export function MovementBadge({ kind, delta }: { kind?: MoveKind; delta?: number
   }
   if (kind === 'out') {
     return (
-      <span className="inline-flex shrink-0 items-center rounded-[3px] border border-line bg-paper px-1 text-[10px] text-ink-soft/70" aria-label="已跌出榜单">
+      <span className="inline-flex shrink-0 items-center rounded-[3px] border border-line bg-paper px-1 text-micro text-ink-soft/70" aria-label="已跌出榜单">
         已下榜
       </span>
     )

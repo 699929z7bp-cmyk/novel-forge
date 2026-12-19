@@ -15,9 +15,8 @@
      等于没写。抬到 600：Mac 上 PingFang 给真 600，Windows 落到 700，两头都不再是「无效强调」。 */
   --font-weight-medium: 600;
 
-  /* 字号六档：正文 11–12.5 太碎是「单调」的根，正文统一 14 / 1.65（P1-B2）
-     13.5 → 14 是「1080p 下不眯眼」的下限；辅助 12 → 12.5 只为跟着正文一起抬，
-     别再往下加档——档位越多，页面越像没排版。 */
+  /* 字号分档：正文统一 14 / 1.65，辅助 12.5，角标/密排信息 11。
+     三档必须真的拉开：micro 11 / small 12.5 / body 14，否则长文与辅助信息在视觉上分不出来。 */
   --text-display: 30px;
   --text-display--line-height: 1.1;
   --text-h1: 22px;
@@ -31,10 +30,10 @@
   --text-body--line-height: 1.65;
   --text-small: 12.5px;
   --text-small--line-height: 1.55;
-  --text-micro: 12.5px;
+  /* 角标、密排表格、字数角标：11px 是最小可读档，不再往下走 */
+  --text-micro: 11px;
   --text-micro--line-height: 1.45;
-  /* 组件里大量 text-xs（辅助说明、徽标、行内提示）：默认 12 比正文小一档半，
-     1080p 下要凑近看。抬到 12.5，和 --text-small 一档，别再往下加半档（P1-B2） */
+  /* text-xs 与 small 同义：辅助说明统一 12.5，别再多造一档 */
   --text-xs: 12.5px;
   --text-xs--line-height: 1.55;
   /* 页内次统计数字：横幅/存稿/金额等小数字，serif，统一这一档，不再各写 16/17/18/20 */

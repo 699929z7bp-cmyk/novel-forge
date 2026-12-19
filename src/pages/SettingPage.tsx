@@ -173,7 +173,7 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
         ) : (
           <div className="space-y-2">
             {/* 四列都填上值以后，placeholder 就看不见了 —— 没有表头，作者只能靠记忆认列 */}
-            <div className="grid items-center gap-2 px-2 text-[11px] text-ink-soft/85 sm:grid-cols-[28px_1fr_1.2fr_1.2fr_64px_auto]">
+            <div className="grid items-center gap-2 px-2 text-micro text-ink-soft/85 sm:grid-cols-[28px_1fr_1.2fr_1.2fr_64px_auto]">
               <span className="text-center">#</span>
               <span>等级名</span>
               <span>标志性能力</span>
@@ -1319,7 +1319,7 @@ function SettingInner() {
                   className="flex w-full items-start gap-2 px-0.5 py-1.5 text-left text-xs leading-relaxed hover:text-ink"
                 >
                   <span
-                    className={`mt-0.5 shrink-0 rounded px-1 text-[11px] ${
+                    className={`mt-0.5 shrink-0 rounded px-1 text-micro ${
                       it.level === 'red' ? 'bg-danger-bg text-danger-ink' : 'bg-paper-deep text-ink-soft'
                     }`}
                   >

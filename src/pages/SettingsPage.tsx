@@ -71,12 +71,10 @@ export function SettingsPage() {
     setParams(next)
   }
 
-  const visibleTabs = TABS
-
   const onTabKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
     e.preventDefault()
-    const keys = visibleTabs.map((t) => t.key)
+    const keys = TABS.map((t) => t.key)
     const cur = keys.indexOf(tab)
     const forward = e.key === 'ArrowDown' || e.key === 'ArrowRight'
     const next =
@@ -131,7 +129,7 @@ export function SettingsPage() {
           onKeyDown={onTabKeyDown}
           className="thin-scroll sticky top-0 z-10 flex scroll-px-2 gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1.5 sm:top-4 sm:w-52 sm:shrink-0 sm:flex-col sm:gap-0 sm:overflow-visible"
         >
-          {visibleTabs.map((t) => (
+          {TABS.map((t) => (
             <button
               key={t.key}
               id={`settings-tab-${t.key}`}
@@ -182,7 +180,7 @@ export function SettingsPage() {
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    <div className="text-[12px] text-ink-soft">现在没有登录。登录后才能同步。</div>
+                    <div className="text-small text-ink-soft">现在没有登录。登录后才能同步。</div>
                     <Btn variant="primary" onClick={() => navigate('/login')}>
                       去登录
                     </Btn>

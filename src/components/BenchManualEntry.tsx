@@ -90,7 +90,7 @@ export function BenchManualEntry({
     <div className="space-y-3">
       <div className="rounded-md border border-line/70 bg-paper/60 px-3 py-2 text-xs leading-relaxed text-ink-soft">
         联网拉不到时（网页版、旧桌面版、额度用尽）用这里。每行一本：
-        <span className="mx-1 rounded bg-paper-deep px-1 font-mono text-[11px]">书名 | 作者 | 字数(万字) | 状态</span>
+        <span className="mx-1 rounded bg-paper-deep px-1 font-mono text-micro">书名 | 作者 | 字数(万字) | 状态</span>
         只有书名必填，其余可省；状态写「完结」才标完结，其余按连载。
       </div>
 

@@ -201,7 +201,7 @@ function RankingsInner() {
                   <RankMedal rank={b.movement === 'out' ? undefined : b.rank} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline gap-2">
-                      <span className="font-sans text-[15px] font-semibold leading-snug text-ink">
+                      <span className="font-sans text-h2 font-semibold leading-snug text-ink">
                         {b.title || '未命名'}
                       </span>
                       <MovementBadge kind={b.movement} />

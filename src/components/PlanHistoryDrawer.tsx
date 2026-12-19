@@ -65,7 +65,7 @@ export function PlanHistoryDrawer({
                   })}
                 </span>
                 <span className="min-w-0 truncate text-xs text-ink-soft/85">{s.reason}</span>
-                {i === 0 && <span className="shrink-0 rounded bg-brand/10 px-1 text-[10px] text-brand">最近</span>}
+                {i === 0 && <span className="shrink-0 rounded bg-brand/10 px-1 text-micro text-brand">最近</span>}
               </div>
               <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-soft/85">
                 {s.plan?.goal || s.plan?.title || '（空）'}

@@ -1,4 +1,4 @@
-import type { ChapterRow, VolumeRow } from '../../db/types'
+import type { ChapterRow, ForeshadowRow, VolumeRow } from '../../db/types'
 import { countWords } from '../../lib/rules'
 import { isDone } from '../../lib/chapterStatusValue'
 import {
@@ -18,11 +18,14 @@ export type PrecheckCode =
   | 'volume-overlap'
   | 'volume-duplicate-index'
   | 'draft-heavy'
+  | 'unresolved-foreshadow'
 
 export interface PrecheckIssue {
   level: PrecheckLevel
   code: PrecheckCode
   message: string
+  /** 能一键跳过去的章号：空章、未回收伏笔的埋设章 */
+  chapter?: number
 }
 
 /**
@@ -34,6 +37,7 @@ export interface PrecheckIssue {
 export function precheckExport(
   chapters: ChapterRow[],
   volumes: VolumeRow[] = [],
+  foreshadows: ForeshadowRow[] = [],
 ): PrecheckIssue[] {
   const issues: PrecheckIssue[] = []
   const sorted = [...chapters].sort((a, b) => a.index - b.index)
@@ -60,6 +64,7 @@ export function precheckExport(
       level: 'warn',
       code: 'empty-chapter',
       message: `${empties.length} 章还没写正文：${shown}${more}（导出时会自动跳过）`,
+      chapter: empties[0]?.index,
     })
   }
 
@@ -112,6 +117,26 @@ export function precheckExport(
       level: 'warn',
       code: 'volume-duplicate-index',
       message: `第 ${idx} 卷号被 ${group.length} 卷共用，按卷打包时会混在一起，先把卷号改开。`,
+    })
+  }
+
+  // 伏笔未回收：只在导出前提醒，不替作者判断「有意留白」还是「忘了收」
+  const pending = foreshadows.filter((f) => !f.resolved)
+  if (pending.length) {
+    const shown = pending
+      .slice(0, 5)
+      .map((f) => {
+        const at = f.plantChapter ? `第 ${f.plantChapter} 章` : '未标章'
+        const what = f.content ? `「${f.content.slice(0, 12)}」` : ''
+        return `${at}${what}`
+      })
+      .join('、')
+    const more = pending.length > 5 ? ` 等 ${pending.length} 条` : ''
+    issues.push({
+      level: 'warn',
+      code: 'unresolved-foreshadow',
+      message: `${pending.length} 条伏笔还没回收：${shown}${more}。导出前建议标成已回收，或确认是有意留白。`,
+      chapter: pending[0]?.plantChapter ?? undefined,
     })
   }
 

@@ -36,6 +36,7 @@ export const SETTINGS: SettingDef[] = [
   { key: 'nf:ai-key-remember', fallback: null, scope: 'device', reset: true, note: '记住时的密钥密文 enc:v1:…（降级时 plain:…）' },
   { key: 'nf:ai-egress-ack', fallback: null, scope: 'device', reset: true, note: "已读「数据外发说明」：'1'" },
   { key: 'nf:plan', fallback: 'studio', scope: 'device', reset: false, note: '套餐档位；重置本机设置不该把用户降级' },
+  { key: 'nf:nav-collapsed', fallback: '0', scope: 'device', reset: true, note: '侧栏折叠状态；从旧品牌键 mugong-nav-collapsed 一次性迁入' },
   { key: 'nf:cloud-base', fallback: null, scope: 'device', reset: false, note: '自托管服务器地址；重置外观时不动' },
   { key: 'nf:sync-token', fallback: null, scope: 'device', reset: false, note: '登录令牌' },
   { key: 'nf:sync-user', fallback: null, scope: 'device', reset: false, note: '上次登录的用户名（显示用）' },

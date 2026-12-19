@@ -7,7 +7,9 @@ import {
   roleCeiling,
   saveRole,
   serverRoleToCeiling,
+  serverRoleLabel,
   setActiveGid,
+  roleViewNote,
 } from '../src/lib/permission'
 
 /**
@@ -30,6 +32,20 @@ test('reader 上限：本机切作者也被压回只读', () => {
   }
   assert.equal(roleCeiling().ceiling, '只读')
   assert.equal(roleCeiling().remote, 'reader')
+})
+
+test('视角提示：editor 本机切作者要说明上传按真实角色判', () => {
+  applyServerRoles([{ gid: 'edit-gid', role: 'editor' }])
+  setActiveGid('edit-gid')
+  saveRole('作者')
+  assert.equal(serverRoleLabel('editor'), '编辑')
+  assert.match(roleViewNote(), /本机视角是作者/)
+  assert.match(roleViewNote(), /云端真实角色是编辑/)
+  assert.match(roleViewNote(), /上传会按云端角色判/)
+
+  applyServerRoles([{ gid: 'read-gid', role: 'reader' }])
+  setActiveGid('read-gid')
+  assert.match(roleViewNote(), /云端真实角色是只读/)
 })
 
 test('owner 上限：本机可自由切视角，不提权也不降权', () => {

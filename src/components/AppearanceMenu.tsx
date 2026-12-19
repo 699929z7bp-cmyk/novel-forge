@@ -117,7 +117,7 @@ export function AppearanceMenu({ theme, onTheme }: { theme: Theme; onTheme: (nex
                   ))}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className={`block text-[13px] leading-tight ${on ? 'font-medium' : ''}`}>{p.name}</span>
+                  <span className={`block text-h3 leading-tight ${on ? 'font-medium' : ''}`}>{p.name}</span>
                   <span className="block text-xs leading-tight text-ink-soft/85">{p.note}</span>
                 </span>
                 {on && <span className="text-xs text-brand">✓</span>}

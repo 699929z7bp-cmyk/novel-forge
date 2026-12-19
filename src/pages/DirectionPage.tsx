@@ -912,7 +912,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                       )}
                     </div>
                     <p className="mt-1 opacity-80">{i.detail}</p>
-                    {i.evidence && <p className="mt-1 text-[11px] text-ink-soft/85">{i.evidence}</p>}
+                    {i.evidence && <p className="mt-1 text-micro text-ink-soft/85">{i.evidence}</p>}
                   </div>
                 ))}
               </div>
@@ -1303,14 +1303,14 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                     </button>
                   </div>
                   <p className="mt-1 text-xs leading-relaxed text-ink-soft">{tpl.pitch}</p>
-                  <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] text-ink-soft">
+                  <div className="mt-2 flex flex-wrap gap-1.5 text-micro text-ink-soft">
                     {[tpl.values.pov, tpl.values.structure, tpl.values.tone, tpl.values.style, tpl.values.mainPleasure, tpl.values.mainHook].map((v) => (
                       <span key={v} className="rounded-full border border-line px-2 py-0.5">
                         {v}
                       </span>
                     ))}
                   </div>
-                  <div className="mt-2 text-[11px] leading-relaxed text-ink-soft/85">纪律：{tpl.discipline.join('；')}</div>
+                  <div className="mt-2 text-micro leading-relaxed text-ink-soft/85">纪律：{tpl.discipline.join('；')}</div>
                 </div>
               ))}
             </div>

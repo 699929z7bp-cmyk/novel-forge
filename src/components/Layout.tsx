@@ -149,7 +149,7 @@ function SidebarContent({
     <div className="flex h-full flex-col">
       <div className={`mx-2 mt-2 flex items-center gap-2 rounded-lg px-1.5 py-1.5 ${collapsed ? 'justify-center' : ''}`}>
         <Link to="/overview" title="回到总览" className="flex items-center gap-2.5">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-brand text-[15px] font-semibold text-surface shadow-[0_8px_18px_-10px_rgba(0,0,0,.55)]">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-brand text-h2 font-semibold text-surface shadow-[0_8px_18px_-10px_rgba(0,0,0,.55)]">
             墨
           </span>
           {!collapsed && (
@@ -284,12 +284,12 @@ function SidebarContent({
                 aria-expanded={!closedGroups.has(g.label)}
                 className="flex w-full items-center gap-1.5 px-3 pb-1 pt-2.5 text-xs font-semibold tracking-[0.14em] text-ink-soft/85 hover:text-ink"
               >
-                <span aria-hidden="true" className="text-[10px] leading-none">
+                <span aria-hidden="true" className="text-micro leading-none">
                   {closedGroups.has(g.label) ? '▸' : '▾'}
                 </span>
                 <span>{g.label}</span>
                 <span className="h-px flex-1 bg-line/70" />
-                <span className="text-[10px] font-normal tabular-nums text-ink-soft/70">
+                <span className="text-micro font-normal tabular-nums text-ink-soft/70">
                   {g.items.filter((to) => done.includes(to)).length}/{g.items.length}
                 </span>
               </button>
@@ -325,7 +325,7 @@ function SidebarContent({
                     {!collapsed && <span>{s.label}</span>}
                     {!collapsed && todoCount > 0 ? (
                       <span
-                        className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-warn-bg0 px-1 text-[10px] font-semibold leading-none text-white"
+                        className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-warn-bg0 px-1 text-micro font-semibold leading-none text-white"
                         title={to === '/foreshadows' ? `还有 ${todoCount} 条伏笔待回收` : `还有 ${todoCount} 条批注待处理`}
                       >
                         {todoCount > 99 ? '99+' : todoCount}
@@ -455,12 +455,30 @@ export function Layout() {
     }
   }, [setCurrentProject])
   const [paletteOpen, setPaletteOpen] = useState(false)
-  // 侧栏折叠：窄条只留图标，记忆在本机
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('mugong-nav-collapsed') === '1')
+  // 侧栏折叠：窄条只留图标，记忆在本机。旧品牌键读一次就迁走，别再留 mugong 字样。
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      const cur = localStorage.getItem('nf:nav-collapsed')
+      if (cur != null) return cur === '1'
+      const old = localStorage.getItem('mugong-nav-collapsed')
+      if (old != null) {
+        localStorage.setItem('nf:nav-collapsed', old === '1' ? '1' : '0')
+        localStorage.removeItem('mugong-nav-collapsed')
+        return old === '1'
+      }
+    } catch {
+      /* 隐私模式读不到，按展开处理 */
+    }
+    return false
+  })
   const toggleCollapse = () =>
     setCollapsed((c) => {
       const next = !c
-      localStorage.setItem('mugong-nav-collapsed', next ? '1' : '0')
+      try {
+        localStorage.setItem('nf:nav-collapsed', next ? '1' : '0')
+      } catch {
+        /* 存不下也不挡住折叠 */
+      }
       return next
     })
 
@@ -678,12 +696,12 @@ export function Layout() {
   // 所以这里比 todayLabel 更「字面」，但不丢信息
   const todayAria =
     dailyGoal > 0
-      ? `今日 ${todayWords.toLocaleString()} / ${dailyGoal.toLocaleString()} 字，日更目标 ${dailyGoal.toLocaleString()} 字；点开去写正文`
-      : `今日 ${todayWords.toLocaleString()} 字；点开去写正文`
+      ? `今日 ${todayWords.toLocaleString()} / ${dailyGoal.toLocaleString()} 字，日更目标 ${dailyGoal.toLocaleString()} 字；点开看运营台账`
+      : `今日 ${todayWords.toLocaleString()} 字；点开看运营台账`
   const todayLabel =
     dailyGoal > 0
-      ? `今日已写 ${todayWords.toLocaleString()} 字，日更目标 ${dailyGoal.toLocaleString()} 字；点开去写正文`
-      : '今天还没设日更目标，可在①选题里补；点开去写正文'
+      ? `今日已写 ${todayWords.toLocaleString()} 字，日更目标 ${dailyGoal.toLocaleString()} 字；点开看运营台账`
+      : '今天还没设日更目标，点开可去运营台账核对计划'
 
   /**
    * 顶栏提醒：只收这本书今天真要动手的事。跨书的红灯已经在项目库摊开，
@@ -977,7 +995,7 @@ export function Layout() {
             </Link>
             {current && (
               <Link
-                to="/manuscript"
+                to="/ops?focus=today"
                 title={todayLabel}
                 aria-label={todayAria}
                 className="hidden items-baseline gap-1.5 rounded-md px-1.5 py-0.5 tabular-nums transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 min-[1024px]:inline-flex"

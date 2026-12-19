@@ -303,7 +303,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-2 border-b border-line px-4">
-          <span aria-hidden className="shrink-0 text-[13px] text-ink-soft/85">
+          <span aria-hidden className="shrink-0 text-h3 text-ink-soft/85">
             ⌕
           </span>
           <input
@@ -346,7 +346,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                   jumped.current = true
                   it.pick()
                 }}
-                className={`flex w-full items-center gap-3 px-4 py-2 text-left text-[13px] transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
+                className={`flex w-full items-center gap-3 px-4 py-2 text-left text-h3 transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
                   i === sel ? 'bg-brand/10 text-ink' : 'text-ink-soft hover-solid'
                 }`}
               >

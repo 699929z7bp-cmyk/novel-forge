@@ -77,7 +77,7 @@ export function CompliancePage() {
         </Section>
       )}
 
-      <Section title="词库" desc={`${RISK_TERMS.length} 条，按类目分组。要加词就改 src/lib/compliance.ts，别在页面里硬写。`}>
+      <Section title="词库" desc={`${RISK_TERMS.length} 条，按类目分组。词库由维护者统一维护；发现漏词请在反馈里写清原词和场景。`}>
         <div className="grid gap-3 sm:grid-cols-2">
           {groups.map(([cat, list]) => (
             <div key={cat} className="rounded-lg border border-line/70 bg-paper/50 px-2.5 py-2">

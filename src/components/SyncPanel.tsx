@@ -253,7 +253,7 @@ export function SyncPanel({ signed }: { signed: boolean }) {
 
       {msg && (
         <div
-          className={`rounded-xl border px-4 py-3 text-[12px] ${
+          className={`rounded-xl border px-4 py-3 text-small ${
             msg.tone === 'ok' ? 'border-line bg-surface text-ink' : 'border-warn-line-strong bg-warn-bg text-warn-ink-soft'
           }`}
           role="status"
@@ -284,7 +284,7 @@ export function SyncPanel({ signed }: { signed: boolean }) {
       )}
 
       {signed && (projects ?? []).length === 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/30 bg-brand/5 px-4 py-3 text-[12px] text-ink">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/30 bg-brand/5 px-4 py-3 text-small text-ink">
           <span>项目库里还没有书。这个账号云端的书可以一次载入，载完就能接着写。</span>
           <Btn variant="primary" onClick={pullMine} disabled={busy !== ''}>
             {busy === 'sync' ? '载入中…' : '从云端载入'}
@@ -341,13 +341,13 @@ export function SyncPanel({ signed }: { signed: boolean }) {
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <div className="mb-2 text-[12px] font-medium text-ink">我是这本书的所有者</div>
+            <div className="mb-2 text-small font-medium text-ink">我是这本书的所有者</div>
             <div className="flex flex-wrap items-center gap-2">
               <Btn variant="outline" onClick={makeInvite} disabled={!signed || target == null || busy !== ''}>
                 {busy === 'invite' ? '生成中…' : '生成邀请码'}
               </Btn>
               {inviteCode && (
-                <code className="rounded-md border border-line bg-paper/70 px-2 py-1 text-[13px] tracking-wider">
+                <code className="rounded-md border border-line bg-paper/70 px-2 py-1 text-h3 tracking-wider">
                   {inviteCode}
                 </code>
               )}
@@ -357,7 +357,7 @@ export function SyncPanel({ signed }: { signed: boolean }) {
             </div>
           </div>
           <div>
-            <div className="mb-2 text-[12px] font-medium text-ink">我要加入别人的书</div>
+            <div className="mb-2 text-small font-medium text-ink">我要加入别人的书</div>
             <div className="flex flex-wrap items-center gap-2">
               <Input
                 value={joinCode}
@@ -378,7 +378,7 @@ export function SyncPanel({ signed }: { signed: boolean }) {
 
       {result && (
         <Section title="这次同步的结果" desc="数值来自服务端回执，不是本地估算。">
-          <div className="grid grid-cols-2 gap-2 text-[12px] sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 text-small sm:grid-cols-4">
             <div className="rounded-lg border border-line bg-paper/60 px-3 py-2">
               <div className="text-ink-soft">推上去</div>
               <div className="mt-1 text-stat font-semibold tabular-nums">{result.push.pushed}</div>
@@ -398,7 +398,7 @@ export function SyncPanel({ signed }: { signed: boolean }) {
           </div>
 
           {result.push.merges.filter((m) => !resolved.has(mergeKey(m))).length > 0 && (
-            <div className="mt-3 rounded-lg border border-warn-line-strong bg-warn-bg px-3 py-2 text-[12px] leading-relaxed">
+            <div className="mt-3 rounded-lg border border-warn-line-strong bg-warn-bg px-3 py-2 text-small leading-relaxed">
               <div className="font-medium">
                 你这次的改动有 {result.push.merges.filter((m) => !resolved.has(mergeKey(m))).length} 处被云端的新版本覆盖了
               </div>

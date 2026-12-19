@@ -410,7 +410,7 @@ export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }
                     <RankMedal rank={b.position} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline gap-2">
-                        <span className="font-sans text-[15px] font-semibold leading-snug text-ink">
+                        <span className="font-sans text-h2 font-semibold leading-snug text-ink">
                           {b.title}
                         </span>
                         <MovementBadge kind={kind} delta={delta} />
