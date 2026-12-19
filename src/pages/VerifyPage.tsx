@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
-import type { BenchmarkRow, MemberRole } from '../db/types'
+import type { BenchmarkRow } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
 import { PageHeader, Section, EmptyHint, Badge, Chip, Btn } from '../components/ui'
 import { CoverThumb, RankMedal, MovementBadge, diffRank } from '../components/rankBits'
@@ -9,7 +9,8 @@ import { ConfirmButton } from '../components/ConfirmButton'
 import { DsImportPanel } from '../components/DsImportPanel'
 import { BenchManualEntry } from '../components/BenchManualEntry'
 import { readDsKey, dsBoardEntries } from '../lib/daosearch'
-import { can, loadRole, ROLE_HINT } from '../lib/permission'
+import { can, ROLE_HINT } from '../lib/permission'
+import { useRole } from '../lib/useRole'
 import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
 
@@ -27,16 +28,7 @@ function RankingsInner() {
   )
   // 对标书是按项目同步的共享调研数据：写操作（导入 / 删除 / 刷新）按角色裁决，
   // 只读 / 运营只能看。身份在别的窗口改了，这里跟着变，不用刷新。
-  const [role, setRole] = useState<MemberRole>(() => loadRole())
-  useEffect(() => {
-    const sync = () => setRole(loadRole())
-    window.addEventListener('storage', sync)
-    window.addEventListener('focus', sync)
-    return () => {
-      window.removeEventListener('storage', sync)
-      window.removeEventListener('focus', sync)
-    }
-  }, [])
+  const role = useRole()
   /** 对标书属选题 / 规划材料：作者、编辑可写，运营、只读只读 */
   const canEdit = can(role, 'plan')
   const [refreshing, setRefreshing] = useState(false)

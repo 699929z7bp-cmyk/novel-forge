@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
-import type { MemberRole } from '../db/types'
+
 import { EntityList } from '../components/EntityList'
 import { RelationEditor } from '../components/RelationEditor'
 import { RelationGraph } from '../components/RelationGraph'
@@ -12,7 +12,8 @@ import { Badge, Btn, PageHeader, Section } from '../components/ui'
 import { useApp } from '../store/app'
 import { charFields } from '../lib/charFields'
 import { CHARACTER_ROLES } from '../lib/options'
-import { can, loadRole, ROLE_HINT } from '../lib/permission'
+import { can, ROLE_HINT } from '../lib/permission'
+import { useRole } from '../lib/useRole'
 import { roleColor } from '../lib/relations'
 import { pedigreeStats, pedigreeVerdict, arcOrder } from '../lib/pedigree'
 import { sanitizeVolumeRow } from '../lib/volumes'
@@ -20,17 +21,7 @@ import { sanitizeVolumeRow } from '../lib/volumes'
 function CharacterInner() {
   const projectId = useApp((s) => s.currentProjectId)!
   const t = now()
-  const [role, setRole] = useState<MemberRole>(() => loadRole())
-  /** 身份是本机 localStorage：别处切了，这页跟着变，不用刷新 */
-  useEffect(() => {
-    const sync = () => setRole(loadRole())
-    window.addEventListener('storage', sync)
-    window.addEventListener('focus', sync)
-    return () => {
-      window.removeEventListener('storage', sync)
-      window.removeEventListener('focus', sync)
-    }
-  }, [])
+  const role = useRole()
   const canEdit = can(role, 'plan')
   const readOnly = !canEdit
 

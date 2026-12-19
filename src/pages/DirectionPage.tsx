@@ -20,7 +20,8 @@ import { APP_VERSION } from '../lib/appInfo'
 import { downloadFile } from '../lib/export'
 import { CRITICAL_FIELDS, describeEntry, directionImpact, lockDirection, saveDirection, unlockDirection } from '../lib/directionSave'
 import { Dialog } from '../components/Dialog'
-import { can, loadRole } from '../lib/permission'
+import { can } from '../lib/permission'
+import { useRole } from '../lib/useRole'
 
 /** 每个选项的代价：选了它，等于放弃了什么。只写判断，不替人做判断。 */
 const MEANS_POV: Record<string, string> = {
@@ -210,7 +211,7 @@ function DirectionInner() {
     saveDirection(projectId, p).then(() => undefined),
   )
   /** 角色也是写保护的一部分：编辑 / 运营 / 只读只能看方向，不能改选题。 */
-  const [role] = useState(loadRole)
+  const role = useRole()
   const canEdit = can(role, 'edit')
   const locked = !!dir?.lockedAt || !canEdit
   const patch = (next: Partial<DirectionProfile>) => {

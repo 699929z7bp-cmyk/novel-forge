@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { db, now } from '../db/db'
-import type { ID, MemberRole, TimelineRow } from '../db/types'
+import type { ID, TimelineRow } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
 import { Badge, PageHeader, Section } from '../components/ui'
 import { EntityList, type FieldDef } from '../components/EntityList'
-import { can, loadRole } from '../lib/permission'
+import { can } from '../lib/permission'
+import { useRole } from '../lib/useRole'
 import { noteError } from '../lib/errorLog'
 import { toast } from '../lib/toast'
 import { useApp } from '../store/app'
@@ -25,18 +25,7 @@ const timelineFields: FieldDef[] = [
  */
 function TimelineInner() {
   const projectId = useApp((s) => s.currentProjectId)!
-  const [role, setRole] = useState<MemberRole>(() => loadRole())
-
-  /** 身份是 localStorage：别的窗口 / 设置页改了，这里跟着变，不用刷新 */
-  useEffect(() => {
-    const sync = () => setRole(loadRole())
-    window.addEventListener('storage', sync)
-    window.addEventListener('focus', sync)
-    return () => {
-      window.removeEventListener('storage', sync)
-      window.removeEventListener('focus', sync)
-    }
-  }, [])
+  const role = useRole()
   /** 年表是世界观规划产物：作者 / 编辑可写，运营 / 只读只看（与卷纲口径一致） */
   const readOnly = !can(role, 'plan')
 

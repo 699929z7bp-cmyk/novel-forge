@@ -92,6 +92,21 @@ create table if not exists nf_tombstones (
   primary key (project_gid, tbl, gid)
 );
 
+/* 授权码：码本身是随机串，不是可本地推算的校验和。验签 = 服务端查这张表。
+   码规范化后（去空格、转大写）作主键，库里没有的码一律无效；
+   bound_to 让一个码只能绑一个账号，换设备登录同账号仍认；撤销/过期即时生效。 */
+create table if not exists nf_licenses (
+  code text primary key,
+  plan text not null check (plan in ('free','pro','studio')),
+  seats int not null default 1,
+  bound_to uuid references nf_users(id) on delete set null,
+  note text,
+  issued_at timestamptz not null default now(),
+  expires_at timestamptz,
+  revoked_at timestamptz
+);
+create index if not exists nf_licenses_bound on nf_licenses(bound_to);
+
 create or replace function nf_hdr() returns jsonb
 language sql stable as $$
   select coalesce(nullif(current_setting('request.headers', true), '')::jsonb, '{}'::jsonb)
@@ -687,6 +702,85 @@ begin
     'user', jsonb_build_object('id', u, 'username', un));
 end $$;
 
+/* ============ 授权码：服务端验签 ============
+   码格式 MOGAO-XXXX-XXXX-XXXX，规范化 = 去空格 + 转大写。
+   验签只做三件事：码在库里、未被撤销、未过期；然后把它绑到当前账号。
+   绑定是「首次占用」语义：一个码只能归一个账号，换设备登录同号仍有效，
+   别的账号拿同一个码会被拒。这里只验真伪，不做功能门控（内测全功能开放）。 */
+
+/**
+ * 规范化授权码：剔掉所有非字母数字、转大写，再按 MOGAO-4-4-4 重新拼。
+ * 人工抄码常漏连字符或多打空格，这样都能过；只有 16 位且以 MOGAO 开头才算数。
+ */
+create or replace function nf_license_norm(p_code text) returns text
+language sql immutable as $$
+  select case
+    when length(v) = 17 and left(v, 5) = 'MOGAO'
+      then 'MOGAO-' || substr(v, 6, 4) || '-' || substr(v, 10, 4) || '-' || substr(v, 14, 4)
+    else null
+  end
+  from (
+    select upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g')) as v
+  ) t
+$$;
+
+/**
+ * 兑换 / 验签：把授权码绑到当前账号，返回该码的套餐信息。
+ * 未登录、码不存在、已撤销、已过期、已被别的账号占用都会拒绝。
+ * 同一账号重复兑换同一个码是幂等的，返回同样的结果。
+ */
+create or replace function nf_license_redeem(p_code text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare u uuid; c text; l nf_licenses%rowtype;
+begin
+  u := nf_need_uid();
+  c := nf_license_norm(p_code);
+  if c is null or c !~ '^MOGAO-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$' then
+    raise exception '授权码格式不对' using errcode = '22023';
+  end if;
+  select * into l from nf_licenses where code = c;
+  if not found then raise exception '授权码不存在' using errcode = '22023'; end if;
+  if l.revoked_at is not null then raise exception '授权码已撤销' using errcode = '42501'; end if;
+  if l.expires_at is not null and l.expires_at < now() then
+    raise exception '授权码已过期' using errcode = '42501';
+  end if;
+  if l.bound_to is not null and l.bound_to <> u then
+    raise exception '授权码已被其他账号使用' using errcode = '42501';
+  end if;
+  if l.bound_to is null then
+    update nf_licenses set bound_to = u where code = c;
+  end if;
+  return jsonb_build_object(
+    'ok', true,
+    'code', c,
+    'plan', l.plan,
+    'seats', l.seats,
+    'expiresAt', l.expires_at,
+    'note', l.note);
+end $$;
+
+/**
+ * 查当前账号的有效授权：换设备登录后用它恢复套餐显示。
+ * 未登录返回 {valid:false}；已登录但没码，也是 {valid:false}；都不报错。
+ * 只有当码已撤销或过期时才标 valid:false，让前端有依据提示。
+ */
+create or replace function nf_license_status() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare u uuid; l nf_licenses%rowtype;
+begin
+  u := nf_uid();
+  if u is null then return jsonb_build_object('valid', false, 'reason', 'signed_out'); end if;
+  select * into l from nf_licenses where bound_to = u
+   and revoked_at is null and (expires_at is null or expires_at >= now())
+   order by issued_at desc limit 1;
+  if not found then return jsonb_build_object('valid', false, 'reason', 'none'); end if;
+  return jsonb_build_object(
+    'valid', true, 'code', l.code, 'plan', l.plan, 'seats', l.seats,
+    'expiresAt', l.expires_at, 'note', l.note);
+end $$;
+
+grant execute on function nf_license_redeem(text) to anon;
+grant execute on function nf_license_status() to anon;
 grant execute on function nf_me() to anon;
 grant execute on function nf_set_email(text) to anon;
 grant execute on function nf_change_password(text, text) to anon;

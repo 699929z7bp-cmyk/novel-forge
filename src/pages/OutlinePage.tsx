@@ -4,8 +4,9 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { toast } from '../lib/toast'
 import { noteError } from '../lib/errorLog'
 import { db, now } from '../db/db'
-import type { DirectionProfile, ID, MemberRole, Project, VolumeRow } from '../db/types'
-import { can, loadRole, ROLE_HINT } from '../lib/permission'
+import type { DirectionProfile, ID, Project, VolumeRow } from '../db/types'
+import { can, ROLE_HINT } from '../lib/permission'
+import { useRole } from '../lib/useRole'
 import { chaptersOf, projectById } from '../db/queries'
 import type { FieldDef } from '../components/EntityList'
 import { EntityList } from '../components/EntityList'
@@ -237,17 +238,7 @@ function OutlineAiPanel({ project, dir, volumes, canEdit }: {
 
 function OutlineInner() {
   const projectId = useApp((s) => s.currentProjectId)!
-  const [role, setRole] = useState<MemberRole>(() => loadRole())
-  /** 身份是 localStorage：别的窗口 / 设置页改了，这里跟着变，不用刷新 */
-  useEffect(() => {
-    const sync = () => setRole(loadRole())
-    window.addEventListener('storage', sync)
-    window.addEventListener('focus', sync)
-    return () => {
-      window.removeEventListener('storage', sync)
-      window.removeEventListener('focus', sync)
-    }
-  }, [])
+  const role = useRole()
   /** 卷纲是规划产物：作者 / 编辑可写，运营 / 只读只看 */
   const canEdit = can(role, 'plan')
   const readOnly = !canEdit

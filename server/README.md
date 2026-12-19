@@ -56,7 +56,32 @@ curl https://$DOMAIN/health         # {"ok":true,"backend":"postgres",...}
 - 国内机房需域名备案；没备案可先用 IP + 自签证书，或者走 natapp 隧道联调。
 - `CODE_PEPPER` 现在混进密码哈希：上线后别改，改了老密码就都登不上了。
 
+## 授权码（服务端验签）
+
+授权码不是前端能算出来的校验和，而是数据库里的一行记录。验签在服务端完成：
+码不存在 / 已撤销 / 已过期 / 已被别的账号使用，都会被拒；同一账号换设备登录仍认。
+
+在**服务器本地**签发（不要暴露成公网接口）：
+
+```bash
+npm run license:issue -- --plan pro --seats 3 --note "张三 2026 年度"
+npm run license:issue -- --plan studio --seats 10 --expires 2027-12-31
+npm run license:issue -- --help          # 看全部参数
+```
+
+把生成的码发给作者，他登录后在「套餐与席位」页填码校验即可。
+撤销：`npm run license:issue -- --code MOGAO-XXXX-XXXX-XXXX --revoke`（撤销后立刻对所有人失效）。
+
+新增/撤销码后不用重启服务：验签每次都查库。`nf_licenses` 表随 `cloud.sql` 在启动时自动建好，已有库也兼容。
+
+对应的两个 RPC（供前端调用，都在白名单内）：
+- `nf_license_redeem(p_code)`——登录状态下兑换并绑定；未登录/无效/撤销/过期/串号都会报错。
+- `nf_license_status()`——查当前账号的有效授权，未登录返回 `valid:false`，不报错。
+
+> 内测阶段验签只验真伪、不做功能门控：套餐档位仍全功能开放。真收费时需另加功能门控与支付回调。
+
 ## 还没做
 
 - 正文按段推送（现在整章）、成员改动实时提示（现在是拉取时看到）。
 - 多实例部署时把限流换成 Redis（现在是单进程内存窗口）。
+- 支付的真实回调与套餐功能门控（当前只做授权码服务端验签，内测全功能开放）。
