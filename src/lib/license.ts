@@ -71,26 +71,6 @@ export function seatRoom(plan: PlanId, members: number): number {
   return planOf(plan).seats - members
 }
 
-/**
- * 旧版本地校验和（MOGAO-XXXX-XXXX-XXXX）——已废弃，页面不再使用。
- * 真正的验签走 lib/licenseCloud.ts 的 redeemLicense()（服务端查库）。
- * 这里保留仅供历史单测引用，不可再当作授权依据：造一个过校验的码毫无意义。
- */
-export function verifyKey(key: string): boolean {
-  const m = key.trim().toUpperCase().match(/^MOGAO-([A-Z0-9]{4})-([A-Z0-9]{4})-([A-Z0-9]{4})$/)
-  if (!m) return false
-  const body = m[1] + m[2]
-  let sum = 0
-  for (let i = 0; i < body.length; i++) sum = (sum * 31 + body.charCodeAt(i)) % 1296
-  const expect = sum.toString(36).toUpperCase().padStart(4, '0').slice(-4)
-  return expect === m[3]
-}
-
-/** 旧版演示用（造一个能过本地校验和的码）——已废弃，仅供历史单测引用 */
-export function makeKey(body: string): string {
-  const b = body.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8).padEnd(8, 'X')
-  let sum = 0
-  for (let i = 0; i < b.length; i++) sum = (sum * 31 + b.charCodeAt(i)) % 1296
-  const tail = sum.toString(36).toUpperCase().padStart(4, '0').slice(-4)
-  return `MOGAO-${b.slice(0, 4)}-${b.slice(4, 8)}-${tail}`
-}
+/* 旧版本地校验和与造码函数已删除（2026-12-19 阶段 E）：
+ * 它们能造出过校验的假码，留着只会误导。真正的验签走 lib/licenseCloud.ts 的
+ * redeemLicense()（服务端查库）；PLANS / loadPlan / savePlan 保留供席位展示。 */

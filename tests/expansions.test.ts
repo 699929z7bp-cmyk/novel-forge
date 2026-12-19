@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { booksOf, universeHint, UNIVERSE_NOTE_MIN } from '../src/lib/universe'
 import { contractTotals, daysUntil, expiryState, hasGuarantee, payByWords } from '../src/lib/contract'
 import { ROLE_MATRIX, can, isReadOnly } from '../src/lib/permission'
-import { PLANS, makeKey, planOf, seatRoom, verifyKey } from '../src/lib/license'
+import { PLANS, planOf, seatRoom } from '../src/lib/license'
 import { RISK_TERMS, scan, verdict } from '../src/lib/compliance'
 import { buildTopicCsv } from '../src/lib/export/topicCsv'
 import { parseProjectJson } from '../src/lib/import/projectJson'
@@ -102,14 +102,6 @@ test('套餐：席位余量可为负，说明是「超了」而不是报错', ()
   assert.equal(seatRoom('studio', 0), 10)
   assert.equal(planOf('pro').seats, 3)
   assert.equal(PLANS.length, 3)
-})
-
-test('许可证：自己生成的 key 能过，改一个字符过不了', () => {
-  const k = makeKey('MOGAO2026')
-  assert.equal(verifyKey(k), true)
-  assert.equal(verifyKey(k.toLowerCase()), true)
-  assert.equal(verifyKey(k.slice(0, -1) + 'Z'), false)
-  assert.equal(verifyKey('随便写的'), false)
 })
 
 test('合规：高风险排在前，同词只报一次', () => {
