@@ -2550,7 +2550,7 @@ function ManuscriptInner() {
   }
 
   return (
-    <div className="-mx-6 -my-6 flex h-[calc(100vh-3rem)]">
+    <div className="-mx-[var(--main-pad)] -my-6 flex h-[calc(100vh-3rem)]">
       <div className={`${zen ? 'hidden' : 'flex'} w-56 shrink-0 flex-col border-r border-line bg-paper-deep/40`}>
         <div className="flex items-start justify-between gap-2 border-b border-line px-4 py-3">
           <div className="min-w-0">
