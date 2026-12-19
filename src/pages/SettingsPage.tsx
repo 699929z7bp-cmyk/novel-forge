@@ -33,6 +33,20 @@ const TABS: { key: Tab; label: string; hint: string }[] = [
 /** 老链接（?tab=about 等）照旧能用；原来的六个 key 全部保留 */
 const isValidTab = (v: string | null): v is Tab => TABS.some((t) => t.key === v)
 
+/** 标签栏两档：窄屏横条（可横向滑）/ 宽屏纵向侧栏。aria-orientation 要跟着真实布局走 */
+function useVerticalTabRail(): boolean {
+  const [vertical, setVertical] = useState(
+    () => typeof window === 'undefined' || window.matchMedia('(min-width: 640px)').matches,
+  )
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 640px)')
+    const onChange = () => setVertical(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+  return vertical
+}
+
 /**
  * 设置：账号、套餐、外观、同步、数据、AI、关于、高级都收在这一页。
  * 同步分区里只放同步本身的东西 —— 登录、退出、AI 配置都不许混进来。
@@ -46,6 +60,7 @@ export function SettingsPage() {
   })()
   const [tab, setTab] = useState<Tab>(initial)
   const [params, setParams] = useSearchParams()
+  const verticalRail = useVerticalTabRail()
 
   /* 分区要进 URL：能分享、能刷新、后退回上一分区而不是直接离开设置页 */
   const goTab = (key: Tab) => {
@@ -78,6 +93,12 @@ export function SettingsPage() {
     setTab(isValidTab(t) ? t : 'account')
   }, [loc.search])
 
+  /* 窄屏横条里，选中的分区要滑进视野：从 ?tab=advanced 直接进来也能看见自己在哪 */
+  useEffect(() => {
+    if (verticalRail) return
+    document.getElementById(`settings-tab-${tab}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [tab, verticalRail])
+
   const [signed, setSigned] = useState(() => !!readSettings())
   const [who] = useState(() => lastUsername())
   const [busy, setBusy] = useState(false)
@@ -108,13 +129,13 @@ export function SettingsPage() {
         </div>
       )}
 
-      <div className="flex items-start gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
         <div
           role="tablist"
           aria-label="设置分区"
-          aria-orientation="vertical"
+          aria-orientation={verticalRail ? 'vertical' : 'horizontal'}
           onKeyDown={onTabKeyDown}
-          className="sticky top-4 w-52 shrink-0 rounded-xl border border-line bg-surface p-1.5"
+          className="thin-scroll sticky top-0 z-10 flex scroll-px-2 gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1.5 sm:top-4 sm:w-52 sm:shrink-0 sm:flex-col sm:gap-0 sm:overflow-visible"
         >
           {visibleTabs.map((t) => (
             <button
@@ -126,12 +147,12 @@ export function SettingsPage() {
               aria-controls={`settings-panel-${t.key}`}
               tabIndex={tab === t.key ? 0 : -1}
               onClick={() => goTab(t.key)}
-              className={`mb-0.5 block w-full rounded-lg px-3 py-2 text-left transition-[color,background-color,border-color,box-shadow] ${
+              className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-left text-small transition-[color,background-color,border-color,box-shadow] sm:mb-0.5 sm:w-full sm:px-3 sm:py-2 sm:text-body ${
                 tab === t.key ? 'bg-brand/10 text-ink' : 'text-ink-soft hover:bg-paper/70 hover:text-ink'
               }`}
             >
-              <div className="text-body font-medium">{t.label}</div>
-              <div className="mt-0.5 text-xs text-ink-soft">{t.hint}</div>
+              <div className="font-medium">{t.label}</div>
+              <div className="mt-0.5 hidden text-xs text-ink-soft sm:block">{t.hint}</div>
             </button>
           ))}
         </div>

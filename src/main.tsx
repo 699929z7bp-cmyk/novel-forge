@@ -7,6 +7,7 @@ import { watchSystemTheme } from './lib/theme'
 import { installFlushHooks, registerFlusher } from './lib/flush'
 import { flushOutbox, installOutboxHooks, pauseOutbox } from './lib/outbox'
 import { installErrorRecorder } from './lib/errorLog'
+import { ensureDailyDiskBackup } from './lib/diskBackup'
 import './index.css'
 
 installFlushHooks()
@@ -33,5 +34,7 @@ void (async () => {
       </ErrorBoundary>
     </StrictMode>,
   )
+  // 首屏画出来再落：每天一份磁盘备份，与 IndexedDB 主库物理隔离（桌面版专属）
+  void ensureDailyDiskBackup()
 })()
 

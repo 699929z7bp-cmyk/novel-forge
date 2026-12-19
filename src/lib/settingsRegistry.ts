@@ -80,7 +80,7 @@ export const SETTING_PREFIXES = [
 
 /** 事件名 / 盐前缀：长得很像设置键，但不是 */
 /** nf:share-name 是读者在只读分享页上的署名，不是本机设置：换一台机器不该带过去 */
-export const NOT_SETTINGS = ['nf:auth', 'nf:base', 'nf:help', 'nf:festival#event', 'nf:syncstate', 'nf:role', 'nf:v1', 'nf:nav-closed-groups', 'nf:share-name'] as const
+export const NOT_SETTINGS = ['nf:auth', 'nf:base', 'nf:help', 'nf:festival#event', 'nf:syncstate', 'nf:role', 'nf:disk-backup-day', 'nf:disk-backup-at', 'nf:disk-backup-error', 'nf:v1', 'nf:nav-closed-groups', 'nf:share-name'] as const
 
 export function findSetting(key: string): SettingDef | undefined {
   return SETTINGS.find((s) => s.key === key)

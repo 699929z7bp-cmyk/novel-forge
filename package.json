@@ -31,7 +31,8 @@
     "desktop": "pwsh -NoProfile -File scripts/build-installer.ps1",
     "desktop:installer": "tauri build --no-bundle && \"%LOCALAPPDATA%\\tauri\\NSIS\\Bin\\makensis.exe\" /V2 /INPUTCHARSET UTF8 installer/novel-forge.nsi",
     "desktop:no-build": "pwsh -NoProfile -File scripts/build-installer.ps1 -SkipBuild",
-    "test:e2e:characters": "node e2e/verify-character-foreshadow.mjs"
+    "test:e2e:characters": "node e2e/verify-character-foreshadow.mjs",
+    "test:e2e:shell": "node e2e/verify-responsive-shell.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",

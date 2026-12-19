@@ -63,6 +63,30 @@ function useSyncState(): AutoSyncState {
   return s
 }
 
+/** 壳层三档：wide=固定侧栏 / compact=窄条+抽屉 / mobile=纯抽屉 */
+type ShellMode = 'wide' | 'compact' | 'mobile'
+
+function readShellMode(): ShellMode {
+  if (typeof window === 'undefined' || window.matchMedia('(min-width: 1024px)').matches) return 'wide'
+  return window.matchMedia('(min-width: 768px)').matches ? 'compact' : 'mobile'
+}
+
+function useShellMode(): ShellMode {
+  const [mode, setMode] = useState<ShellMode>(readShellMode)
+  useEffect(() => {
+    const wide = window.matchMedia('(min-width: 1024px)')
+    const compact = window.matchMedia('(min-width: 768px)')
+    const onChange = () => setMode(readShellMode())
+    wide.addEventListener('change', onChange)
+    compact.addEventListener('change', onChange)
+    return () => {
+      wide.removeEventListener('change', onChange)
+      compact.removeEventListener('change', onChange)
+    }
+  }, [])
+  return mode
+}
+
 function SidebarContent({
   projectsCount,
   projectTitle,
@@ -75,6 +99,7 @@ function SidebarContent({
   backup,
   collapsed,
   onToggleCollapse,
+  drawer,
   projectsList,
   currentProjectId,
   onSwitchProject,
@@ -90,6 +115,8 @@ function SidebarContent({
   onOpenPalette?: () => void
   collapsed?: boolean
   onToggleCollapse?: () => void
+  /** 抽屉里的侧栏：折叠键改成关闭键，不再写 localStorage 偏好 */
+  drawer?: boolean
   projectsList?: { id: number; title: string }[]
   currentProjectId?: number | null
   onSwitchProject?: (id: number) => void
@@ -136,11 +163,11 @@ function SidebarContent({
         <button
           type="button"
           onClick={onToggleCollapse}
-          title={collapsed ? '展开侧栏' : '折叠侧栏（窄条只留图标）'}
-          aria-label={collapsed ? '展开侧栏' : '折叠侧栏'}
+          title={drawer ? '关闭导航' : collapsed ? '展开侧栏' : '折叠侧栏（窄条只留图标）'}
+          aria-label={drawer ? '关闭导航' : collapsed ? '展开侧栏' : '折叠侧栏'}
           className="shrink-0 rounded px-1 py-0.5 text-xs leading-none text-ink-soft/70 hover:text-ink"
         >
-          {collapsed ? '›' : '‹'}
+          {drawer ? '×' : collapsed ? '›' : '‹'}
         </button>
       </div>
 
@@ -439,6 +466,45 @@ export function Layout() {
       localStorage.setItem('mugong-nav-collapsed', next ? '1' : '0')
       return next
     })
+
+  // 窄屏导航：宽屏走固定侧栏；中屏留 52px 图标条 + 抽屉；手机只留抽屉。
+  // 抽屉不占正文宽度，关掉后焦点还给打开它的人（和 Ctrl+K 同一套规矩）。
+  const shellMode = useShellMode()
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const drawerInvoker = useRef<HTMLElement | null>(null)
+  const openDrawer = () => {
+    drawerInvoker.current = document.activeElement as HTMLElement | null
+    setDrawerOpen(true)
+  }
+  const closeDrawer = () => {
+    setDrawerOpen(false)
+    requestAnimationFrame(() => {
+      const el = drawerInvoker.current
+      if (el?.isConnected) el.focus()
+    })
+  }
+  useEffect(() => {
+    if (shellMode === 'wide') setDrawerOpen(false)
+  }, [shellMode])
+  useEffect(() => {
+    setDrawerOpen(false)
+  }, [location.pathname])
+  useEffect(() => {
+    if (!drawerOpen) return
+    // 焦点进抽屉的第一个可聚焦项，Tab 就不会先跑回正文
+    requestAnimationFrame(() => {
+      document.getElementById('shell-nav-drawer')?.querySelector<HTMLElement>('a,button')?.focus()
+    })
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        closeDrawer()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [drawerOpen])
+
   /* 面板关掉后把光标还给打开它的人：从正文 Ctrl+K 查完，Esc 回到正文接着写 */
   const paletteInvoker = useRef<HTMLElement | null>(null)
   const paletteOpenRef = useRef(false)
@@ -834,6 +900,19 @@ export function Layout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="hdr-paper sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 px-3 print:hidden sm:px-7">
           <div className="flex min-w-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={openDrawer}
+              aria-label="打开导航"
+              aria-expanded={drawerOpen}
+              aria-controls="shell-nav-drawer"
+              title="打开导航"
+              className="tap -ml-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-soft/85 transition-colors hover:bg-surface/70 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 lg:hidden"
+            >
+              <svg aria-hidden viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+                <path d="M3 5h14M3 10h14M3 15h14" />
+              </svg>
+            </button>
 
             <nav aria-label="面包屑" className="flex min-w-0 items-center gap-1.5">
               <ol className="flex min-w-0 items-center gap-1.5">
@@ -977,11 +1056,32 @@ export function Layout() {
         </main>
       </div>
 
-      <aside
-        className={`tex-panel order-first ${collapsed ? 'w-[52px]' : 'w-[228px]'} shrink-0 flex-col bg-paper-deep print:hidden`}
-      >
-        <SidebarContent {...sidebarProps} />
-      </aside>
+      {shellMode !== 'mobile' && (
+        <aside
+          className={`tex-panel order-first ${shellMode === 'compact' || collapsed ? 'w-[52px]' : 'w-[228px]'} shrink-0 flex-col bg-paper-deep print:hidden`}
+        >
+          <SidebarContent
+            {...sidebarProps}
+            collapsed={shellMode === 'compact' || collapsed}
+            onToggleCollapse={shellMode === 'compact' ? openDrawer : toggleCollapse}
+          />
+        </aside>
+      )}
+
+      {drawerOpen && shellMode !== 'wide' && (
+        <div className="fixed inset-0 z-40 print:hidden" role="presentation">
+          <div className="absolute inset-0 bg-ink/30" onClick={closeDrawer} aria-hidden />
+          <aside
+            id="shell-nav-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="导航"
+            className="tex-panel absolute inset-y-0 left-0 flex w-[min(84vw,288px)] flex-col bg-paper-deep shadow-[var(--elev-3)]"
+          >
+            <SidebarContent {...sidebarProps} collapsed={false} drawer onToggleCollapse={closeDrawer} />
+          </aside>
+        </div>
+      )}
 
 
 
