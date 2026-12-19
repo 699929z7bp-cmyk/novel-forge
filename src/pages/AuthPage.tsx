@@ -16,6 +16,7 @@ import {
 import { useApp } from '../store/app'
 import { syncNow } from '../lib/autosync'
 import { exportBackup } from '../lib/backup'
+import { backupThenClear } from '../lib/authWipe'
 import { clearLibrary, db } from '../db/db'
 import { projectsByRecent } from '../db/queries'
 
@@ -48,6 +49,8 @@ export function AuthPage() {
   const [who, setWho] = useState(() => lastUsername())
   /** 本机这份缓存归别的账号：登进来先问一句，别偷偷搬也别偷偷删 */
   const [switchTo, setSwitchTo] = useState<{ who: string; prev: string; count: number } | null>(null)
+  /** 清库前的备份失败：留在弹窗里说清楚，并让用户改选「先留着本机的书」 */
+  const [wipeErr, setWipeErr] = useState('')
 
   /** 登录/注册之后紧接着把账号云端的书全部载入 */
   const bringBack = async () => {
@@ -57,6 +60,10 @@ export function AuthPage() {
         toast('这个账号云端还没有书，登录后建一本就会自动存上去', 'info')
       } else {
         toast(`已从云端载入 ${r.total} 本，共应用 ${r.applied} 条数据`, 'ok')
+      }
+      if (r.failed.length > 0) {
+        const names = r.failed.map((f) => f.title).join('、')
+        toast(`${r.failed.length} 本没拉下来：${names}。其余书已载入，稍后可再点一次同步。`, 'error')
       }
     } catch (e) {
       toast(`登录成功，但读取云端书库时出错：${e instanceof Error ? e.message : '未知错误'}`, 'error')
@@ -120,15 +127,16 @@ export function AuthPage() {
   /** 真正落地一次登录：可选先把本机缓存清掉，再从云端载入 */
   const finishLogin = async (name: string, wipe = false) => {
     setBusy(true)
+    setWipeErr('')
     try {
       if (wipe) {
-        try {
-          const file = await exportBackup(`墨稿-${name}-接手前备份`)
-          toast(`本机旧数据已下载：${file}`, 'ok')
-        } catch {
-          /* 备份失败也继续：云端那份才是正本 */
+        const r = await backupThenClear({ exportBackup, clearLibrary }, `墨稿-${name}-接手前备份`)
+        if (!r.ok) {
+          setWipeErr(r.message)
+          toast(r.reason === 'backup_failed' ? '备份失败，已取消清库；本机旧稿还在' : '本机缓存没能清干净，旧书还在', 'error')
+          return
         }
-        await clearLibrary()
+        toast(`本机旧数据已下载：${r.file}`, 'ok')
       }
       try {
         localStorage.setItem('nf:lib-owner', name)
@@ -571,6 +579,11 @@ export function AuthPage() {
               缓存里是「{switchTo.prev}」的 {switchTo.count} 本书。你要登录的「{switchTo.who}」
               只显示自己云端的书：清掉本机缓存最干净，云端那份不受影响（清之前会自动下载一份 JSON 备用）。
             </p>
+            {wipeErr && (
+              <p role="alert" className="mt-2 rounded-lg border border-danger-line bg-danger-bg px-3 py-2 text-xs leading-relaxed text-danger-ink">
+                {wipeErr}
+              </p>
+            )}
             <div className="mt-4 flex flex-col gap-2">
               <button
                 type="button"

@@ -191,13 +191,16 @@ export function SyncPanel({ signed }: { signed: boolean }) {
   const pullMine = () =>
     run('sync', async () => {
       const r = await restoreAll()
-      setMsg({
-        tone: 'ok',
-        text:
-          r.total === 0
-            ? '这个账号云端还没有书'
-            : `账号里共 ${r.total} 本，这次新载入 ${r.created} 本、应用 ${r.applied} 条数据`,
-      })
+      const base =
+        r.total === 0
+          ? '这个账号云端还没有书'
+          : `账号里共 ${r.total} 本，这次新载入 ${r.created} 本、应用 ${r.applied} 条数据`
+      if (r.failed.length > 0) {
+        const names = r.failed.map((f) => `${f.title}（${f.reason}）`).join('、')
+        setMsg({ tone: 'err', text: `${base}；${r.failed.length} 本没拉下来：${names}` })
+        return
+      }
+      setMsg({ tone: 'ok', text: base })
     })
 
   const relink = () =>

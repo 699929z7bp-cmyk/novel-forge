@@ -15,6 +15,8 @@ const server = {
   calls: [] as string[],
   /** 墓碑：key = tbl\0gid，value = 删除时刻 + 项目，push 时拿来挡旧稿 */
   tombs: new Map<string, { at: number; projectGid: string }>(),
+  /** 测试用：让某一本在 nf_pull 时失败，验证逐本兜底 */
+  failPullGid: undefined as string | undefined,
 }
 
 /** 「别人的书」的 gid：加入协作那条用例里的目标 */
@@ -94,6 +96,9 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   if (fn === 'nf_pull') {
     const since = Number(body.p_since ?? 0)
     const want = String(body.p_gid ?? '')
+    if (server.failPullGid && want === server.failPullGid) {
+      return json({ code: 'DATABASE_TEST', message: '模拟这本书拉取失败' }, 500)
+    }
     const all = [...server.rows.values()]
       // 真实函数按项目过滤；这里对「带 projectGid 的行」照做，手工塞的行不带就照旧全给
       .filter((r) => !r.projectGid || r.projectGid === want)
@@ -310,6 +315,35 @@ test('登录后把账号里的书全搬回本机：云端多的那本要落地',
   assert.equal(p?.title, '只在云端的书')
   assert.equal(p?.pitch, '云端写的卖点', '内容要以云端为准，不能是空壳')
   assert.equal(await db.outbox.count(), 0, '搬回来不许入队')
+})
+
+test('restoreAll：一本拉失败不阻断后面的书，失败原因汇总给界面', async () => {
+  const badGid = '77777777-8888-7777-6666-555555555555'
+  const goodGid = '66666666-8888-7777-6666-555555555555'
+  for (const [gid, title] of [[badGid, '坏书'], [goodGid, '好书']] as const) {
+    server.projects.set(gid, title)
+    server.rev += 1
+    server.rows.set(`projects\u0000${gid}`, {
+      tbl: 'projects',
+      gid,
+      projectGid: gid,
+      payload: { title, pitch: `${title}的卖点`, gid, updatedAt: 600 },
+      rev: server.rev,
+      deleted_at: null,
+    })
+  }
+  server.failPullGid = badGid // 坏书排在前，好书排在后
+  try {
+    const r = await restoreAll()
+    const bad = r.failed.find((f) => f.gid === badGid)
+    assert.ok(bad, '坏书要记进 failed，不能静默')
+    assert.equal(bad.title, '坏书')
+    assert.match(bad.reason, /模拟这本书拉取失败/)
+    assert.ok(await db.projects.where('gid').equals(goodGid).first(), '后面的书必须落地')
+    assert.ok(r.created >= 1, '好书要计入新建数')
+  } finally {
+    server.failPullGid = undefined
+  }
 })
 
 test('记住登录：token 存在 localStorage，关掉浏览器也还在', () => {
