@@ -147,7 +147,9 @@ function ShareDialog({ projectId, onClose }: { projectId: number; onClose: () =>
       toast(
         cloud
           ? `已生成并复制链接：…${url.slice(-12)}（已上云，可发给别的设备）`
-          : `已生成并复制链接：…${url.slice(-12)}（未登录，仅本机可打开）`,
+          : signed
+            ? `已生成并复制链接：…${url.slice(-12)}（云端还没开通分享，暂只在本机可打开）`
+            : `已生成并复制链接：…${url.slice(-12)}（未登录，仅本机可打开）`,
         'ok',
       )
     } catch (err) {

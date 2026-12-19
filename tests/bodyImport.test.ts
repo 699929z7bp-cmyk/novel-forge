@@ -8,7 +8,7 @@ import { parseDocx, parseEpub, parsePlainText } from '../src/lib/import/bodyImpo
 const enc = new TextEncoder()
 
 /** 造一个 deflate 压缩的单 entry zip（真实 docx 多半是这种），验证解压分支 */
-function zipDeflate(name: string, text: string): Uint8Array {
+function zipDeflate(name: string, text: string, flags = 0): Uint8Array {
   const data = deflateRawSync(Buffer.from(text, 'utf8'))
   const nb = enc.encode(name)
   const crc = (() => {
@@ -22,11 +22,11 @@ function zipDeflate(name: string, text: string): Uint8Array {
   const u16 = (v: number) => [v & 255, (v >>> 8) & 255]
   const u32 = (v: number) => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]
   const local = [
-    ...u32(0x04034b50), ...u16(20), ...u16(0), ...u16(8), ...u16(0), ...u16(0),
+    ...u32(0x04034b50), ...u16(20), ...u16(flags), ...u16(8), ...u16(0), ...u16(0),
     ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nb.length), ...u16(0), ...nb,
   ]
   const central = [
-    ...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0), ...u16(8), ...u16(0), ...u16(0),
+    ...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(flags), ...u16(8), ...u16(0), ...u16(0),
     ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nb.length), ...u16(0), ...u16(0),
     ...u16(0), ...u16(0), ...u32(0), ...u32(0), ...nb,
   ]
@@ -116,4 +116,37 @@ test('坏文件给出人话错误，不白屏', async () => {
   await assert.rejects(() => parseDocx(enc.encode('这不是 zip')), /不是有效的 Word/)
   const zip = zipStore([{ name: 'META-INF/container.xml', data: enc.encode('<container/>') }])
   await assert.rejects(() => parseEpub(zip), /找不到容器说明|EPUB 目录损坏/)
+})
+
+test('DOCX：数字实体还原，&amp;#x41; 不被二次解码', async () => {
+  const xml = docxXml([
+    para('第一章 &#x201C;夜谈&#x201D;', 'Heading1'),
+    para('他说 &#8212; 走。 &amp;#x41; 是字面量。'),
+  ])
+  const chapters = await parseDocx(zipStore([{ name: 'word/document.xml', data: enc.encode(xml) }]))
+  assert.equal(chapters[0].title, '第一章 “夜谈”')
+  assert.ok(chapters[0].content.includes('他说 — 走。 &#x41; 是字面量。'))
+})
+
+test('DOCX：加密文件当场说明原因，不把乱码塞进正文', async () => {
+  const zip = zipDeflate('word/document.xml', docxXml([para('不该读出来')]), 0x0001)
+  await assert.rejects(() => parseDocx(zip), /加了密码|未加密/)
+})
+
+test('EPUB：manifest 属性顺序颠倒也能按 spine 读出正文', async () => {
+  const container = `<container><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>`
+  // href 在 id 前面、单标签不带自闭合斜杠，都是合规 OPF 的常见写法
+  const opf = `<package><manifest>
+    <item href="ch1.xhtml" id="c1"/><item href="ch2.xhtml" id="c2"/>
+  </manifest><spine><itemref idref="c1"/><itemref idref="c2"/></spine></package>`
+  const bytes = zipStore([
+    { name: 'META-INF/container.xml', data: enc.encode(container) },
+    { name: 'OEBPS/content.opf', data: enc.encode(opf) },
+    { name: 'OEBPS/ch1.xhtml', data: enc.encode('<h1>序章</h1><p>第一段。</p>') },
+    { name: 'OEBPS/ch2.xhtml', data: enc.encode('<h1>正文</h1><p>开始了。</p>') },
+  ])
+  const chapters = await parseEpub(bytes)
+  assert.equal(chapters.length, 2)
+  assert.equal(chapters[0].title, '序章')
+  assert.equal(chapters[1].title, '正文')
 })

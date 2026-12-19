@@ -37,6 +37,7 @@ const REASON: Record<Exclude<ShareLoad, { ok: true }>['reason'], string> = {
   'bad-version': '这条链接来自更新版本的《墨稿》，当前版本读不了。升级后再打开。',
   broken: '这条链接里的内容坏了（快照解析失败）。请让作者重新发一条。',
   offline: '本机没有这份快照，暂时也连不上云端。检查网络后再打开；若作者没登录同步账号，这条链接只在他本机有效。',
+  unavailable: '云端还没开通分享功能，这条链接在当前服务器上读不到。请让作者改用导出的设定集文件，或等云端更新后再打开。',
 }
 
 export function SharePage() {

@@ -8,7 +8,7 @@
  * 内测阶段只验真伪，不做功能门控：验签通过后把服务端返回的档位写回本机展示，
  * 但不会因此锁住任何功能。
  */
-import { rpc, CloudError } from './cloud'
+import { rpc, CloudError, isMissingFunction } from './cloud'
 import { readSettings } from './sync'
 import { savePlan, type PlanId } from './license'
 
@@ -59,7 +59,7 @@ export interface LicenseStatus {
   plan?: PlanId
   seats?: number
   expiresAt?: string | null
-  reason?: 'signed_out' | 'none' | 'invalid'
+  reason?: 'signed_out' | 'none' | 'invalid' | 'unavailable'
 }
 
 /**
@@ -86,12 +86,15 @@ export async function fetchLicenseStatus(): Promise<LicenseStatus> {
       seats: r.seats,
       expiresAt: r.expiresAt ?? null,
     }
-  } catch {
+  } catch (e) {
+    // 网关通但函数没上线：不是「没有授权码」，更不是断网。别把本机档位误抹成无效。
+    if (isMissingFunction(e)) return { valid: false, reason: 'unavailable' }
     return { valid: false, reason: 'invalid' }
   }
 }
 
 function licenseError(e: unknown): string {
+  if (isMissingFunction(e)) return '云端还没开通授权校验，码暂时无法核对；本机数据没动'
   if (e instanceof CloudError) {
     if (e.status === 401) return '登录已过期，请重新登录后再校验'
     if (e.status === 0) return '连不上云端，请检查网络后重试'

@@ -1,4 +1,4 @@
-import { CloudError, getBaseUrl, isCustomBase, rpc } from './cloud'
+import { CloudError, getBaseUrl, isCustomBase, isMissingFunction, rpc } from './cloud'
 import { readSettings } from './sync'
 
 /**
@@ -37,16 +37,14 @@ export async function probeCloud(): Promise<CloudHealth> {
   } catch (e) {
     const status = e instanceof CloudError ? e.status : 0
     const reachable = status !== 0
-    return {
-      ...meta,
-      reachable,
-      latencyMs: Date.now() - started,
-      reason: reachable
-        ? status === 401
+    const reason = !reachable
+      ? '连不上服务器：可能是本机没网，也可能是云端服务暂时不可用'
+      : isMissingFunction(e)
+        ? '服务器可达，但云端还没更新到最新版，部分功能暂时用不了；稿子仍在本机'
+        : status === 401
           ? '服务器有回应，但登录状态需要重新确认；稿子仍在本机'
           : `服务器有回应（HTTP ${status}），稍后再试；稿子仍在本机`
-        : '连不上服务器：可能是本机没网，也可能是云端服务暂时不可用',
-    }
+    return { ...meta, reachable, latencyMs: Date.now() - started, reason }
   }
 }
 
