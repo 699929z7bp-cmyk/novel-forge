@@ -208,7 +208,9 @@ export function TeamPage() {
                     {m.contact && <span className="truncate text-small text-ink-soft/85">{m.contact}</span>}
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <select
+                    <Select
+                      compact
+                      aria-label="成员角色"
                       className="h-7 rounded-md border border-line bg-surface px-1.5 text-small text-ink-soft"
                       value={m.role}
                       onChange={(e) => void db.members.update(m.id!, { role: e.target.value as MemberRole, updatedAt: now() })}
@@ -216,7 +218,7 @@ export function TeamPage() {
                       {ROLES.map((r) => (
                         <option key={r}>{r}</option>
                       ))}
-                    </select>
+                    </Select>
                     <button
                       type="button"
                       onClick={() => void db.members.delete(m.id!)}

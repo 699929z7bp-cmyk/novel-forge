@@ -78,6 +78,8 @@ export const SETTING_PREFIXES = [
   'nf:chapter-cols:',
   // 细纲结构操作撤销栈，按 projectId 拼：本书的操作历史，不入库不随备份同步
   'nf:chapter-undo:',
+  // 校验页忽略清单，按 projectId 拼：每本书各自忽略了哪些体检项，本机数据不随设置重置
+  'nf:checklist-',
 ] as const
 
 /** 事件名 / 盐前缀：长得很像设置键，但不是 */

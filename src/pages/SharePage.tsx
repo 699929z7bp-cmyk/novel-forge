@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { BIBLE_FORMAT_LABEL, type BibleBlock, type BibleItem, type BibleSection } from '../lib/export/bible'
 import {
@@ -288,7 +288,6 @@ function Block({
         <Item
           key={it.title}
           item={it}
-          sectionId={sectionId}
           notes={notesByItem.get(`${sectionId}|${it.title}`) ?? []}
           onAdd={onAdd}
           onResolve={onResolve}
@@ -315,20 +314,19 @@ function Fields({ rows }: { rows: [string, string][] }) {
 
 function Item({
   item,
-  sectionId,
   notes,
   onAdd,
   onResolve,
   onDelete,
 }: {
   item: BibleItem
-  sectionId: string
   notes: ShareNoteRow[]
   onAdd: (itemTitle: string, text: string) => void
   onResolve: (id: number, v: boolean) => void
   onDelete: (id: number) => void
 }) {
   const [text, setText] = useState('')
+  const noteInputId = useId()
   const pending = notes.filter((n) => !n.resolved).length
 
   return (
@@ -356,11 +354,11 @@ function Item({
           >
             {(close) => (
               <div className="space-y-2">
-                <label className="block text-small text-ink-soft" htmlFor={`note-${sectionId}-${item.title}`}>
+                <label className="block text-small text-ink-soft" htmlFor={noteInputId}>
                   这一段哪里不对、哪里没讲清？
                 </label>
                 <textarea
-                  id={`note-${sectionId}-${item.title}`}
+                  id={noteInputId}
                   value={text}
                   onChange={(e) => setText(e.target.value)}
                   rows={3}

@@ -414,7 +414,7 @@ function ForeshadowTimeline({
                 <div className="relative h-[2px] w-full bg-line/70" />
                 <div className="relative flex h-[40px] w-full flex-col items-center justify-start">
                   <div
-                    className={`w-[5px] rounded-b-sm ${overdue ? 'bg-danger-dot/90' : 'bg-amber-400/80'}`}
+                    className={`w-[5px] rounded-b-sm ${overdue ? 'bg-danger-dot/90' : 'bg-warn-dot/80'}`}
                     style={{ height: `${h(rv)}px` }}
                   />
                   {showNum && rv > 0 && (
@@ -441,7 +441,7 @@ function ForeshadowTimeline({
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink-soft/85">
         <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-brand/40" />埋点</span>
-        <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-amber-400/75" />还没到章</span>
+        <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-warn-dot/75" />还没到章</span>
         <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-danger-dot/85" />过了章没收</span>
       </div>
     </div>

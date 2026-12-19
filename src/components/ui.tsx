@@ -75,9 +75,11 @@ export function Textarea({
   )
 }
 
-export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+export function Select({ className, children, compact, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { compact?: boolean }) {
+  // compact：表格行内/工具栏等紧凑下拉，只要焦点态和自绘箭头（ctl + ctl-select），
+  // 不带 controlBase 的 w-full/px-3/text-body，避免撑破原尺寸。
   return (
-    <select {...rest} className={cls(controlBase, 'ctl-select', className)}>
+    <select {...rest} className={cls(compact ? 'ctl' : controlBase, 'ctl-select', className)}>
       {children}
     </select>
   )

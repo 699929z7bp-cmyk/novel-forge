@@ -3,7 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router-dom'
 import { db, now } from '../db/db'
 import type { Project, UniverseRow } from '../db/types'
-import { Badge, Btn, EmptyHint, Field, Input, PageHeader, Section, Textarea } from '../components/ui'
+import { Badge, Btn, EmptyHint, Field, Input, PageHeader, Section, Select, Textarea } from '../components/ui'
+import { ConfirmButton } from '../components/ConfirmButton'
 import { booksOf, universeHint, universeLine } from '../lib/universe'
 import { useApp } from '../store/app'
 
@@ -73,8 +74,8 @@ function UniverseCard({
           <Input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => void saveName()} maxLength={40} />
         </Field>
         <Field label="挂一本书" hint={currentId ? '当前项目排在最上面' : '选一本书挂到这个宇宙下'}>
-          <select
-            className="h-9 w-full rounded-md border border-line bg-surface px-2 text-sm text-ink"
+          <Select
+            aria-label="挂一本书"
             defaultValue=""
             onChange={(e) => {
               const v = Number(e.target.value)
@@ -91,7 +92,7 @@ function UniverseCard({
                   {p.title || '未命名作品'}
                 </option>
               ))}
-          </select>
+          </Select>
         </Field>
       </div>
 
@@ -128,17 +129,17 @@ function UniverseCard({
         ))}
       </div>
 
-      <button
-        type="button"
-        onClick={async () => {
-          if (!confirm(`删除宇宙「${row.name}」？挂在上面的书会变回独立单本，书本身不动。`)) return
+      <ConfirmButton
+        onConfirm={async () => {
           await db.projects.where('universeId').equals(row.id!).modify({ universeId: null })
           await db.universes.delete(row.id!)
         }}
+        itemName={row.name}
+        title="删除宇宙（挂在上面的书会变回独立单本，书本身不动）"
         className="mt-3 text-small text-ink-soft/85 hover:text-danger-ink"
       >
         删除这个宇宙
-      </button>
+      </ConfirmButton>
     </Section>
   )
 }
