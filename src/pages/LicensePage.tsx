@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { Badge, Btn, Field, Input, PageHeader, Section } from '../components/ui'
-import { loadPlan, planOf, savePlan, seatRoom, type PlanId } from '../lib/license'
+import { loadPlan, planOf, seatRoom, type PlanId } from '../lib/license'
 import { fetchLicenseStatus, redeemLicense, type LicenseStatus } from '../lib/licenseCloud'
+import { restorePlanFromCloud } from '../lib/licenseRestore'
 import { readSettings } from '../lib/sync'
 import { toast } from '../lib/toast'
 
@@ -18,15 +19,20 @@ export function LicensePage() {
   const room = seatRoom(plan, members)
   const signedIn = !!readSettings()
 
-  // 进页时拉一次服务端授权状态：换设备登录后把档位显示恢复成账号里的那一份
+  // 进页时拉一次服务端授权状态：换设备登录后把档位显示恢复成账号里的那一份。
+  // 恢复逻辑与启动 / 登录成功共用 licenseRestore，避免三处各写一遍各漂一点。
   useEffect(() => {
+    let alive = true
     void fetchLicenseStatus().then((s) => {
+      if (!alive) return
       setStatus(s)
-      if (s.valid && s.plan) {
-        setPlan(s.plan)
-        savePlan(s.plan)
-      }
+      void restorePlanFromCloud(s).then((ok) => {
+        if (alive && ok) setPlan(loadPlan())
+      })
     })
+    return () => {
+      alive = false
+    }
   }, [])
 
   const check = async () => {

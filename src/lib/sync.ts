@@ -17,6 +17,7 @@ import { mergeFields, stampMap } from './fieldMerge'
 import type { ID, OutboxRow, Project, SyncMetaRow } from '../db/types'
 import { snapshotChapter } from './snapshots'
 import { applyServerRoles, setActiveGid } from './permission'
+import { appendLedger } from './syncLedger'
 
 /** 云端地址固定：这台 CloudBase 环境的网关，用户不用填也不用记 */
 export function defaultBaseUrl(): string {
@@ -378,7 +379,14 @@ export async function pushProject(projectId: ID): Promise<PushResult> {
     }
     return { tbl: o?.tbl ?? '?', gid: o?.gid ?? '', sections: m.sections, local }
   })
-  return { pushed: ops.length, merged: merges.length, merges, blocked: (res.blocked ?? []).length, rev: res.rev }
+  const result: PushResult = { pushed: ops.length, merged: merges.length, merges, blocked: (res.blocked ?? []).length, rev: res.rev }
+  // 记账落失败不影响同步；空转轮次由 appendLedger 自己过滤
+  void appendLedger(projectId, 'push', {
+    pushed: result.pushed,
+    blocked: result.blocked,
+    merges: merges.map((m) => ({ tbl: m.tbl, gid: m.gid, sections: m.sections, local: m.local })),
+  })
+  return result
 }
 
 export interface PullResult {
@@ -564,7 +572,14 @@ export async function pullProject(projectId: ID): Promise<PullResult> {
   }
 
   await patchMeta(projectId, { lastRev: since, lastPullAt: Date.now() })
-  return { applied, skipped, removed, rev: since, pages, truncated: more, archived }
+  const result: PullResult = { applied, skipped, removed, rev: since, pages, truncated: more, archived }
+  void appendLedger(projectId, 'pull', {
+    pulled: applied,
+    removed,
+    archived,
+    truncated: more,
+  })
+  return result
 }
 
 /** 一轮完整同步：先推本地改动，再把别人的改动拉下来 */

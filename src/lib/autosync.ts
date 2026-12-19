@@ -11,6 +11,7 @@
  */
 import { db } from '../db/db'
 import { CloudError } from './cloud'
+import { ROLE_PROMOTED_EVENT } from './permission'
 import { onChange } from './outbox'
 import { linkProject, pullProject, pushProject, pushPendingDeletes, readSettings, restoreAll, lastUsername, type MergeNote } from './sync'
 import type { ID, Project } from '../db/types'
@@ -27,9 +28,11 @@ export interface AutoSyncState {
   merges: MergeNote[]
   /** 本轮被云端墓碑挡下的旧稿条数 */
   blocked: number
+  /** 拉取到了上限还没拉完的书本数（大书一页页拉，一次拉不完） */
+  truncated: number
 }
 
-let state: AutoSyncState = { phase: 'off', at: 0, merges: [], blocked: 0 }
+let state: AutoSyncState = { phase: 'off', at: 0, merges: [], blocked: 0, truncated: 0 }
 const listeners = new Set<(s: AutoSyncState) => void>()
 
 export function getSyncState(): AutoSyncState {
@@ -124,11 +127,11 @@ async function runOnce(pullAll: boolean): Promise<void> {
     return
   }
   if (!readSettings()) {
-    set({ phase: 'off', error: undefined, merges: [], blocked: 0 })
+    set({ phase: 'off', error: undefined, merges: [], blocked: 0, truncated: 0 })
     return
   }
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    set({ phase: 'offline', error: '没有网络，改动先攒着', merges: [], blocked: 0 })
+    set({ phase: 'offline', error: '没有网络，改动先攒着', merges: [], blocked: 0, truncated: 0 })
     return
   }
   running = true
@@ -139,6 +142,7 @@ async function runOnce(pullAll: boolean): Promise<void> {
     const projects = await db.projects.toArray()
     const merges: MergeNote[] = []
     let blocked = 0
+    let truncated = 0
     let deniedThisRound = 0
     for (const p of projects) {
       try {
@@ -147,7 +151,10 @@ async function runOnce(pullAll: boolean): Promise<void> {
         const pr = await pushProject(id)
         merges.push(...pr.merges)
         blocked += pr.blocked
-        if (pullAll) await pullProject(id)
+        if (pullAll) {
+          const pull = await pullProject(id)
+          if (pull.truncated) truncated += 1
+        }
       } catch (e) {
         // 这本书在云端属于别人：记下来别再撞，别让它一条 403 拖垮整轮同步
         if (e instanceof CloudError && p.gid && (e.status === 403 || /owner/i.test(e.message))) {
@@ -169,10 +176,11 @@ async function runOnce(pullAll: boolean): Promise<void> {
         : undefined,
       merges,
       blocked,
+      truncated,
     })
   } catch (e) {
     /* 网络类失败不打扰作者：侧栏那行小字自己会沉下去，等下次焦点或 90 秒后重试 */
-    const clear = { merges: [], blocked: 0 }
+    const clear = { merges: [] as MergeNote[], blocked: 0, truncated: 0 }
     if (e instanceof CloudError && e.status === 401) {
       authFailures += 1
       if (authFailures >= 2) set({ phase: 'off', error: '登录已过期，重新登录一次', ...clear })
@@ -235,7 +243,18 @@ export function startAutoSync(): void {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') wake()
   })
-  window.addEventListener('offline', () => set({ phase: 'offline', error: '没有网络，改动先攒着' }))
+  window.addEventListener('offline', () => set({ phase: 'offline', error: '没有网络，改动先攒着', truncated: 0 }))
+  /* 云端把某本书从只读提到可写后，之前记下的「这本不归我」就过期了。
+     用专用事件而不是 nf:role：后者每次拉列表/切视角都发，监听它重试会自我循环。 */
+  window.addEventListener(ROLE_PROMOTED_EVENT, (ev) => {
+    const gids = (ev as CustomEvent<string[]>).detail
+    if (!Array.isArray(gids) || !gids.length) return
+    let freed = false
+    for (const gid of gids) {
+      if (denied.delete(gid)) freed = true
+    }
+    if (freed) schedule(0, true)
+  })
   window.setInterval(() => schedule(0, true), PULL_EVERY_MS)
   void boot()
 }

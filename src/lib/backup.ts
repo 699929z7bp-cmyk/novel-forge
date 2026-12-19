@@ -56,6 +56,9 @@ export const LOCAL_ONLY = [
      带进备份 / 换台机器恢复，链接立刻是死的；要跨设备，走服务端分享，不走备份。 */
   'shares',
   'shareNotes',
+  /* 同步账本（v27）：本机派生的回看记录，冲突明细带的是本机行 id，
+     搬到另一台机器就对不上；换库就该从那一侧的同步重新开始记。 */
+  'syncLedger',
 ] as const
 
 export const BACKUP_APP = 'novel-forge'

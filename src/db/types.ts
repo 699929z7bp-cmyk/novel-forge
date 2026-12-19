@@ -693,6 +693,40 @@ export interface SyncMetaRow {
   /** 本机设备标识，首次同步时生成 */
   deviceId: string
 }
+
+/* ---------------- 同步账本 ---------------- */
+
+/** 账本里的一条冲突：字段被云端更晚的值顶掉，local 是本机没赢的那几段（可保留本机） */
+export interface LedgerMerge {
+  tbl: string
+  gid: string
+  sections: string[]
+  local?: Record<string, unknown>
+}
+
+/**
+ * 每次「有动作」的 push/pull 记一笔，按时间倒序供作者回看。
+ * 本机派生表：不进备份、不进同步，换账号清库时跟着清。
+ * 只记产生实际效果的同步（推/拉/冲突/留档/删除/作废/截断任一非 0），
+ * 自动同步那些空转轮次不入账，免得账本被每 90 秒一次的空拉刷爆。
+ */
+export interface SyncLedgerRow {
+  id?: ID
+  at: number
+  projectId: ID
+  kind: 'push' | 'pull'
+  pushed: number
+  pulled: number
+  removed: number
+  blocked: number
+  /** 被远端覆盖前自动留档的正文份数 */
+  archived: number
+  truncated: boolean
+  /** 冲突明细（push 时产生，带 local 值才能「保留本机」） */
+  merges: LedgerMerge[]
+  /** 批量处置后标记已处理，不再出现在待办里 */
+  resolved: boolean
+}
 /* ---------------- 本机自动快照 ---------------- */
 
 /** 每天一份整库快照，留在本机 IndexedDB，只留最近 7 份。

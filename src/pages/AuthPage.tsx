@@ -15,6 +15,7 @@ import {
 } from '../lib/sync'
 import { useApp } from '../store/app'
 import { syncNow } from '../lib/autosync'
+import { restorePlanFromCloud } from '../lib/licenseRestore'
 import { exportBackup } from '../lib/backup'
 import { backupThenClear } from '../lib/authWipe'
 import { clearLibrary, db } from '../db/db'
@@ -144,6 +145,8 @@ export function AuthPage() {
         /* 存不住不影响使用 */
       }
       await bringBack()
+      // 换账号登录：把新账号的授权档位写回本机展示层（权益页已隐藏，没人手动触发）
+      void restorePlanFromCloud()
       // 刚登录：让自动同步立刻开始盯本机遗留的书和后续改动
       syncNow()
       const first = (await projectsByRecent())[0]

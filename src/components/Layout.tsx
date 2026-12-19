@@ -44,6 +44,9 @@ function syncLabel(s: AutoSyncState): { text: string; tone: string } {
   if (s.phase === 'syncing') return { text: '正在存到云端…', tone: 'bg-brand animate-pulse' }
   if (s.phase === 'offline') return { text: '暂时离线，改动先攒着，联网后自动补上', tone: 'bg-warn-bg0' }
   if (s.error) return { text: '同步失败：改动仍在本机，没丢（点开同步页看明细）', tone: 'bg-warn-bg0' }
+  if (s.truncated > 0) {
+    return { text: `还有 ${s.truncated} 本没拉完，点一次「立即对齐云端」继续`, tone: 'bg-warn-bg0' }
+  }
   if (s.merges.length > 0 || s.blocked > 0) {
     const parts: string[] = []
     if (s.merges.length > 0) parts.push(`${s.merges.length} 处改动被云端新版本覆盖，原稿已留档`)
@@ -708,6 +711,15 @@ export function Layout() {
    * 再收进来就变成第二个待办清单。已读判断交给 NotificationBell（存本机）。
    */
   const notifItems: NotifItem[] = []
+  if (sync.truncated > 0) {
+    notifItems.push({
+      key: 'sync|truncated',
+      tone: 'warn',
+      text: `还有 ${sync.truncated} 本没拉完`,
+      hint: '大书一次拉不完，点「立即对齐云端」继续',
+      to: '/settings?tab=sync',
+    })
+  }
   if (sync.merges.length > 0 || sync.blocked > 0) {
     notifItems.push({
       key: `${currentProjectId}|sync`,

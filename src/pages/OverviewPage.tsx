@@ -632,17 +632,19 @@ function OverviewInner() {
         ? '离线，改动先攒着'
         : sync.error
           ? `云端同步失败：${sync.error}；改动仍在本机，没丢`
-          : sync.merges.length > 0 || sync.blocked > 0
-            ? `${sync.merges.length > 0 ? `${sync.merges.length} 处改动被云端新版本覆盖` : ''}${sync.merges.length > 0 && sync.blocked > 0 ? '；' : ''}${sync.blocked > 0 ? `${sync.blocked} 条旧稿作废` : ''}，原稿已留档`
-            : sync.at
-            ? `已存到云端 · ${agoOf(sync.at)}`
-            : '书都在云端，改完自动存'
+          : sync.truncated > 0
+            ? `还有 ${sync.truncated} 本没拉完，点一次「立即对齐云端」继续`
+            : sync.merges.length > 0 || sync.blocked > 0
+              ? `${sync.merges.length > 0 ? `${sync.merges.length} 处改动被云端新版本覆盖` : ''}${sync.merges.length > 0 && sync.blocked > 0 ? '；' : ''}${sync.blocked > 0 ? `${sync.blocked} 条旧稿作废` : ''}，原稿已留档`
+              : sync.at
+              ? `已存到云端 · ${agoOf(sync.at)}`
+              : '书都在云端，改完自动存'
   const syncTone =
-    sync.phase === 'offline' || sync.error || sync.merges.length > 0 || sync.blocked > 0 ? 'text-warn-ink-soft' : sync.phase === 'syncing' ? 'text-brand' : 'text-ink-soft'
+    sync.phase === 'offline' || sync.error || sync.truncated > 0 || sync.merges.length > 0 || sync.blocked > 0 ? 'text-warn-ink-soft' : sync.phase === 'syncing' ? 'text-brand' : 'text-ink-soft'
   const continueIndex = view.nextChapter?.index ?? view.lastWritten?.index ?? view.lastEdited?.index
 
   // 数据健康：备份 / 同步 / 快照 / 忽略项 / 回收站集中一处，只有 warn 才需要动手
-  const syncWarn = sync.phase === 'offline' || !!sync.error || sync.merges.length > 0 || sync.blocked > 0
+  const syncWarn = sync.phase === 'offline' || !!sync.error || sync.truncated > 0 || sync.merges.length > 0 || sync.blocked > 0
   const exportDays = lastExportAt ? Math.floor((Date.now() - lastExportAt) / DAY) : null
   type HealthTone = 'brand' | 'warn' | 'neutral'
   const healthItems: { label: string; value: string; tone: HealthTone; sub?: string }[] = [

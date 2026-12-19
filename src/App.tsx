@@ -9,6 +9,7 @@ import { purgeExpiredProjects } from './lib/projects'
 // 以前 14 个页面一起解析，冷启动要先吃掉整包 JS 才画得出第一屏
 import { readSettings } from './lib/sync'
 import { startAutoSync } from './lib/autosync'
+import { restorePlanFromCloud } from './lib/licenseRestore'
 import { ensureDailyBackup } from './lib/localBackup'
 import { getBootMode } from './lib/installMode'
 import { readPlace, rememberPlace } from './lib/lastPlace'
@@ -35,6 +36,7 @@ const OpsPage = page('OpsPage', () => import('./pages/OpsPage'))
 const AiPage = page('AiPage', () => import('./pages/AiPage'))
 const AuthPage = page('AuthPage', () => import('./pages/AuthPage'))
 const SettingsPage = page('SettingsPage', () => import('./pages/SettingsPage'))
+const SyncLedgerPage = page('SyncLedgerPage', () => import('./pages/SyncLedgerPage'))
 const UniversePage = page('UniversePage', () => import('./pages/UniversePage'))
 const ContractsPage = page('ContractsPage', () => import('./pages/ContractsPage'))
 const TeamPage = page('TeamPage', () => import('./pages/TeamPage'))
@@ -117,6 +119,8 @@ export default function App() {
     // 每天第一份本机快照：出事了在设置页能往回找
     // 云端为准：一进来就把账号里的书拉全，之后改动自动推
     startAutoSync()
+    // 权益页已从导航隐藏：启动时把账号里的授权档位写回本机展示层，换设备登录也认得
+    void restorePlanFromCloud()
     void ensureDailyBackup()
   }, [])
 
@@ -153,6 +157,7 @@ export default function App() {
             <Route path="revision" element={<RevisionPage />} />
             <Route path="ai" element={<AiPage />} />
             <Route path="settings" element={<SettingsPage />} />
+            <Route path="sync-ledger" element={<SyncLedgerPage />} />
         <Route path="universe" element={<UniversePage />} />
         <Route path="contracts" element={<ContractsPage />} />
         <Route path="team" element={<TeamPage />} />
