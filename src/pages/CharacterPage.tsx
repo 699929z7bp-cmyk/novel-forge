@@ -157,7 +157,7 @@ function CharacterInner() {
         </div>
         <p className="mt-1.5 text-small leading-relaxed text-ink-soft">{verdict}</p>
         {/* 第36项：功能位配额改小卡片，一眼看出每个位现有 / 要多少 / 补没补 */}
-        <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:grid-cols-3 xl:grid-cols-6">
+        <div className="mt-2.5 grid gap-1.5 grid-cols-3 xl:grid-cols-6">
           {stats.roles.map((r) => {
             const over = r.count > r.max
             return (
@@ -355,7 +355,7 @@ function CharacterInner() {
                     </span>
                   )}
                 </div>
-                <div className="grid gap-2 text-small sm:grid-cols-3">
+                <div className="grid gap-2 text-small grid-cols-3">
                   <div>
                     <div className="text-small text-ink-soft">目标</div>
                     <div className="text-ink-soft">{char.want || '—'}</div>

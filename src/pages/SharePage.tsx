@@ -178,7 +178,7 @@ export function SharePage() {
       </header>
 
       {doc.counts.length > 0 && (
-        <section className="mt-6 grid grid-cols-2 gap-x-6 gap-y-1.5 text-small text-ink-soft sm:grid-cols-3">
+        <section className="mt-6 grid gap-x-6 gap-y-1.5 text-small text-ink-soft grid-cols-3">
           {doc.counts.map(([k, v]) => (
             <div key={k} className="flex items-baseline justify-between border-b border-line/60 pb-1">
               <span>{k}</span>

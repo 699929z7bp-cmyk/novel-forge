@@ -1708,7 +1708,7 @@ function ChapterPlanInner() {
             ) : undefined
           }
         >
-          <div className="grid gap-4 sm:grid-cols-4">
+          <div className="grid gap-4 grid-cols-4">
             {[
               { key: 'noPleasure' as const, label: '连续 N 章无爽点 → 红', raw: true },
               { key: 'noHook' as const, label: '连续 N 章无钩子 → 红', raw: true },
@@ -2119,7 +2119,7 @@ function ChapterPlanInner() {
               {(kw || filterActive) && ` · 筛出 ${visible.length} 章`}
               {hasRanges && ' · 已按卷分段'}
             </div>
-            <div className="w-full sm:w-64">
+            <div className="w-64">
               <Input
                 value={q}
                 onChange={(e) => { setQ(e.target.value); touchFilter() }}
@@ -2721,7 +2721,7 @@ function ChapterPlanInner() {
                                 onClick={() => void openPlanHistory(row)}
                                 title="看这一章的细纲历史版本"
                                 aria-label={`第 ${row.index} 章 细纲历史`}
-                                className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep hover:text-brand sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
+                                className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep hover:text-brand opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                               >
                                 ◷
                               </button>
@@ -2749,7 +2749,7 @@ function ChapterPlanInner() {
                                   onClick={() => cloneChapter(row)}
                                   title="克隆本章（细纲复制，正文留空，插到后面）"
                                   aria-label={`第 ${row.index} 章 克隆本章`}
-                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
+                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                                 >
                                   ⧉
                                 </button>
@@ -2757,7 +2757,7 @@ function ChapterPlanInner() {
                                   onClick={() => insertAfter(row.id!)}
                                   title="在后面插入一章"
                                   aria-label={`第 ${row.index} 章 在后面插入一章`}
-                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
+                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                                 >
                                   ＋
                                 </button>
@@ -2766,7 +2766,7 @@ function ChapterPlanInner() {
                                   onConfirm={() => { cancelPending(row.id!); return trashChapter(row.id!) }}
                                   confirmText="移至回收站"
                                   confirmClassName="inline-flex h-6 items-center whitespace-nowrap rounded-md border border-danger-line-strong bg-danger-bg px-2 text-small text-danger-ink hover:bg-danger-bg-strong"
-                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-danger-bg hover:text-danger-ink sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
+                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-danger-bg hover:text-danger-ink opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                                 />
                                 {(volumes ?? []).length > 0 && (
                                   <Select
@@ -2778,7 +2778,7 @@ function ChapterPlanInner() {
                                     }}
                                     aria-label={`第 ${row.index} 章 移到卷`}
                                     title="移到指定卷的卷尾"
-                                    className="h-6 max-w-[7rem] text-small sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
+                                    className="h-6 max-w-[7rem] text-small opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                                   >
                                     <option value="" disabled>移到卷…</option>
                                     {(volumes ?? []).map((v) => (

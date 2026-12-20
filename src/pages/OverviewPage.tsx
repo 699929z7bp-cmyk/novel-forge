@@ -56,7 +56,7 @@ function FoldSection({
         </span>
         <span aria-hidden className={`text-small text-ink-soft/85 transition-transform ${collapsed ? '' : 'rotate-90'}`}>›</span>
       </button>
-      {!collapsed && <div className="space-y-3 border-t border-line/70 p-3 sm:p-4">{children}</div>}
+      {!collapsed && <div className="space-y-3 border-t border-line/70 p-4">{children}</div>}
     </section>
   )
 }
@@ -895,7 +895,7 @@ function OverviewInner() {
       span: 'lg:col-span-12',
       node: (
         <Card level="secondary" title="数据健康" desc="这本书现在安不安全、兜底还差什么，集中看一处；中性项只是状态，不必处理。">
-          <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+          <dl className="grid gap-2.5 grid-cols-3 lg:grid-cols-5">
             {healthItems.map((it) => (
               <div key={it.label} className="rounded-lg border border-line/70 bg-paper/40 px-2.5 py-2">
                 <dt className="flex items-center gap-1.5 text-small text-ink-soft/85">
@@ -1020,7 +1020,7 @@ function OverviewInner() {
       {/* 主视觉：书名 + 一条能直接开写的入口 + 备份状态 */}
       <section className="hero-paper card-primary relative overflow-hidden px-6 py-5">
         {/* 右侧竖排书名 + 一枚朱印：书名是内容，印章是「这本已归档」的意思，都不是纯装饰 */}
-        <div aria-hidden className="pointer-events-none absolute right-6 top-5 hidden sm:block">
+        <div aria-hidden className="pointer-events-none absolute right-6 top-5 block">
           <span className="stamp h-12 w-12 rotate-[-2deg] font-serif text-h3 leading-none">
             <span className="[writing-mode:vertical-rl] tracking-[0.08em]">
               {(project.title || '未名').slice(0, 2)}
@@ -1028,7 +1028,7 @@ function OverviewInner() {
           </span>
         </div>
 
-        <div className="relative flex gap-4 min-w-0 sm:pr-28">
+        <div className="relative flex gap-4 min-w-0 pr-28">
           {project.cover ? (
             <img
               src={project.cover}
@@ -1251,7 +1251,7 @@ function OverviewInner() {
           {stageList.map((s) => {
             const active = currentStage?.to === s.to
             return (
-              <li key={s.to} className="min-w-0 grow basis-[30%] sm:basis-[104px]">
+              <li key={s.to} className="min-w-0 grow basis-[104px]">
                 <Link
                   to={s.to}
                   aria-current={active ? 'step' : undefined}
@@ -1653,7 +1653,7 @@ function OverviewInner() {
                         <span className={`shrink-0 text-small tabular-nums ${short ? 'text-warn-ink-soft' : 'text-ink-soft/85'}`}>
                           {w ? `${w.toLocaleString()} 字` : '空'}
                         </span>
-                        <span className="hidden w-14 shrink-0 text-right text-small text-ink-soft/85 sm:inline">
+                        <span className="w-14 shrink-0 text-right text-small text-ink-soft/85 inline">
                           {agoOf(c.updatedAt)}
                         </span>
                         <Badge tone={isDone(c.status) ? 'brand' : 'neutral'}>{statusLabel(c.status)}</Badge>

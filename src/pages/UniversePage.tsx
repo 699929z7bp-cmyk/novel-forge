@@ -110,7 +110,7 @@ function UniverseCard({
         </Link>
       }
     >
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 grid-cols-2">
         <Field label="宇宙名" hint="系列总名，例如「长夜三部曲」">
           <Input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => void saveName()} maxLength={40} />
         </Field>
@@ -200,7 +200,7 @@ function UniverseCard({
         {filteredIndex.length === 0 ? (
           <EmptyHint>没有匹配的条目。给各书建人物、填名词后，这里会自动汇总。</EmptyHint>
         ) : (
-          <div className="grid gap-1.5 sm:grid-cols-2">
+          <div className="grid gap-1.5 grid-cols-2">
             {filteredIndex.map((e) => (
               <Link
                 key={`${e.kind}-${e.id}`}
@@ -280,7 +280,7 @@ export function UniversePage() {
       />
 
       <Section title="新建一个宇宙" desc="名字先起，设定可以后补；建完会自动把当前项目挂进去。">
-        <div className="grid gap-3 sm:grid-cols-[1fr_2fr_auto] sm:items-end">
+        <div className="grid gap-3 grid-cols-[1fr_2fr_auto] items-end">
           <Field label="宇宙名">
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="长夜三部曲" maxLength={40} />
           </Field>

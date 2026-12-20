@@ -38,7 +38,7 @@ export function StyleReport({ chapters }: { chapters: ChapterRow[] }) {
       desc={`三样机器只会数、不会判：重复句、出现得偏密的词、连着几段同一个开头。全本 ${data.words.toLocaleString()} 字，数出来只是提醒你回头看一眼。`}
       actions={<Badge tone={clean ? 'brand' : 'neutral'}>{clean ? '没抓到明显重复' : data.reps.length + data.pets.length + data.opens.length + ' 项可看'}</Badge>}
     >
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 grid-cols-3">
         <div className="space-y-2 rounded-lg border border-line bg-paper/50 p-3">
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-small font-medium">重复句</span>

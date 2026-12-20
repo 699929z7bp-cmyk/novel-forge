@@ -116,7 +116,7 @@ function IssueCard({
       }`}
     >
       {/* 窄屏两个按钮并排挤在右边会把正文压成一条：宽屏照旧右侧竖排，窄屏挪到正文下面一行 */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+      <div className="flex flex-row items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge tone={issue.level === 'red' ? 'danger' : 'warn'}>{TYPE_LABEL[issue.type]}</Badge>
@@ -134,7 +134,7 @@ function IssueCard({
             </p>
           )}
         </div>
-        <div className="flex shrink-0 flex-row items-center gap-1 self-start sm:flex-col sm:items-end sm:self-auto">
+        <div className="flex shrink-0 gap-1 flex-col items-end self-auto">
           {onGo && (
             <button onClick={onGo} className="tap active:bg-paper-deep inline-flex h-6 items-center rounded-md px-1.5 text-small text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-surface hover:text-ink">
               去第 {issue.chapterIndex} 章 →
@@ -395,7 +395,7 @@ function RevisionInner() {
         </EmptyHint>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid gap-3 grid-cols-4">
         {ISSUE_TYPES.filter((t) => t.card).map((t) => (
           <button
             key={t.key}
@@ -582,7 +582,7 @@ function RevisionInner() {
       )}
 
       <Section title="校验配置" desc="哪一类没生效，这里会直接说。">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 grid-cols-2">
           <div className="space-y-1.5 rounded-lg border border-line bg-paper/50 p-3">
             <div className="flex items-center justify-between">
               <span className="text-small font-medium">设定越界</span>

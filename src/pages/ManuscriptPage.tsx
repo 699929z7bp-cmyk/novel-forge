@@ -1098,7 +1098,7 @@ function Editor({
   )
   const liveRules = (rules ?? []).filter((r) => r.enabled)
 
-  /** 随查的内容本体：宽屏挂在右栏，窄屏从底部抽上来，两处共用同一份 */
+  /** 随查的内容本体：常驻右侧一栏，宽度由 asideW 拖拽控制；收起后工具栏「随查」可再叫出来 */
   const asideCards = (
     <>
 
@@ -1378,7 +1378,7 @@ function Editor({
         onPointerMove={onAsideDragMove}
         onPointerUp={onAsideDragEnd}
         onPointerCancel={onAsideDragEnd}
-        className="absolute left-0 top-0 z-10 h-full w-1.5 cursor-col-resize touch-none transition-colors hover:bg-brand/40"
+        className="absolute left-0 top-0 z-10 h-full w-1.5 cursor-col-resize transition-colors hover:bg-brand/40"
       />
       <div className="flex items-center justify-between border-b border-line px-3.5 py-3">
         <span className="text-small font-medium">随查</span>
@@ -1515,7 +1515,7 @@ function Editor({
                 ? `本章要埋 ${plantHere} 条、要收 ${collectHere} 条`
                 : `全书还有 ${openAll} 条没回收`
             }
-            className={`hidden shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-small tabular-nums transition-[color,border-color,background-color] sm:flex ${
+            className={`flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-small tabular-nums transition-[color,border-color,background-color] ${
               plantHere || collectHere
                 ? 'border-brand/35 bg-brand/5 text-brand'
                 : 'border-line/70 text-ink-soft/85 hover:border-brand/35 hover:text-brand'
@@ -1638,7 +1638,7 @@ function Editor({
       </div>
 
       {findOpen && (
-        <div className="flex items-center gap-2 border-b border-line bg-surface px-3 py-1.5 sm:px-5">
+        <div className="flex items-center gap-2 border-b border-line bg-surface py-1.5 px-5">
           <input
             id="nf-find"
             value={findTerm}
@@ -1850,7 +1850,7 @@ function Editor({
 
       {/* 第14/16项：底栏统计面板。窄窗口隐藏的本轮/位置/目标差在这里有统一入口 */}
       {statsOpen && (
-        <div id="manuscript-stats" className="border-t border-line bg-paper-deep/40 px-4 py-3 sm:px-5">
+        <div id="manuscript-stats" className="border-t border-line bg-paper-deep/40 py-3 px-5">
           <div className="mb-2 flex items-center justify-between">
             <span className="text-small font-medium">本轮写作</span>
             <button
@@ -1860,7 +1860,7 @@ function Editor({
               收起
             </button>
           </div>
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
+          <dl className="grid gap-x-4 gap-y-2 grid-cols-4">
             <div>
               <dt className="text-small text-ink-soft/85">章节位置</dt>
               <dd className="text-body font-medium tabular-nums">{pos ? `第 ${pos.at} / ${pos.total} 章` : `第 ${chapter.index} 章`}</dd>
@@ -1877,7 +1877,7 @@ function Editor({
               <dt className="text-small text-ink-soft/85">最长连续段</dt>
               <dd className="text-body font-medium tabular-nums">{streakRef.current.best.toLocaleString()} 字</dd>
             </div>
-            <div className="col-span-2 sm:col-span-4">
+            <div className="col-span-4">
               <dt className="text-small text-ink-soft/85">目标差</dt>
               <dd className="text-body font-medium tabular-nums">
                 {chapter.wordTarget
@@ -1893,7 +1893,7 @@ function Editor({
       )}
 
       {/* 底栏分三组，别把五段数字排成一条：翻章 / 进度（百分比跟着条走）/ 字数（数字比单位重） / 保存状态 */}
-      <div className="flex items-center gap-2 border-t border-line bg-surface px-3 py-2.5 sm:gap-3 sm:px-5">
+      <div className="flex items-center border-t border-line bg-surface py-2.5 gap-3 px-5">
         <div className="flex shrink-0 items-center gap-1">
           <Btn
             size="sm"
@@ -1921,7 +1921,7 @@ function Editor({
 
         {pos && (
           <span
-            className="hidden shrink-0 text-small tabular-nums text-ink-soft/85 sm:inline"
+            className="shrink-0 text-small tabular-nums text-ink-soft/85 inline"
             title={`第 ${pos.at} 章 / 共 ${pos.total} 章`}
           >
             {pos.at}/{pos.total}
@@ -1948,7 +1948,7 @@ function Editor({
           {chapter.wordTarget ? chapter.wordTarget.toLocaleString() : '未设目标'}
           <span className="ml-0.5">字</span>
           <span
-            className="ml-2 hidden text-brand sm:inline"
+            className="ml-2 text-brand inline"
             title={`本轮 ${formatDuration(sessionElapsed)} · 平均 ${sessionSpeed} 字/分（只在本机内存里算，不落库）`}
           >
             本轮 +{sessionDelta.toLocaleString()}

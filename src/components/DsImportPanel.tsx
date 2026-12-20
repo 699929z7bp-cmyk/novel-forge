@@ -349,7 +349,7 @@ export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }
                   ))}
                 </div>
               )}
-              <Field label="榜单" className="min-w-[10rem] flex-1 sm:flex-none">
+              <Field label="榜单" className="min-w-[10rem] flex-none">
                 <Select value={board} onChange={(e) => pickBoard(e.target.value)}>
                   <option value="">选一个榜</option>
                   {boards.map((b) => (
@@ -360,7 +360,7 @@ export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }
                 </Select>
               </Field>
               {catChannels.length > 0 && (
-                <Field label="全部分类" className="min-w-[10rem] flex-1 sm:flex-none">
+                <Field label="全部分类" className="min-w-[10rem] flex-none">
                   <Select value={catActive} onChange={(e) => pickChannel(e.target.value)}>
                     {catChannels.map((c) => (
                       <option key={c.channel} value={c.channel}>
