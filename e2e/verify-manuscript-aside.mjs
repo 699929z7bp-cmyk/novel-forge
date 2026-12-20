@@ -73,7 +73,17 @@ const probe = (page) => page.evaluate(() => {
     forced: btn?.getAttribute('data-forced') ?? null,
     title: btn?.getAttribute('title') ?? '',
     paperW: r ? Math.round(r.width) : 0,
-    colW: ta?.closest('.flex.min-w-0.flex-1.flex-col') ? Math.round(ta.closest('.flex.min-w-0.flex-1.flex-col').getBoundingClientRect().width) : 0,
+    /* 正文列 = 装着工具条（Aa）的那层，不是 textarea 外面那层底纹 wrapper（第 5 批新加） */
+    colW: (() => {
+      let el = ta
+      while (el && el !== document.body) {
+        if ([...el.querySelectorAll('button')].some((b) => (b.textContent || '').trim() === 'Aa')) {
+          return Math.round(el.getBoundingClientRect().width)
+        }
+        el = el.parentElement
+      }
+      return 0
+    })(),
     hOverflow: main ? main.scrollWidth - main.clientWidth : -1,
     pref: localStorage.getItem('nf:aside'),
   }

@@ -64,7 +64,17 @@ const probe = (page) => page.evaluate(() => {
   const fs = parseFloat(cs.fontSize)
   const lh = parseFloat(cs.lineHeight)
   const main = q('#main')
-  const col = ta.closest('.flex.min-w-0.flex-1.flex-col')
+  /* textarea 现在包在「底纹层 + 正文」的 wrapper 里（第 5 批），closest 会停在那层 wrapper 上，
+     它里面没有工具条按钮 —— 按类名找必然全「absent」假通过。
+     改成往上找第一个真的装着「Aa」按钮的祖先，结构再怎么套都不会失效。 */
+  const col = (() => {
+    let el = ta
+    while (el && el !== document.body) {
+      if ([...el.querySelectorAll('button')].some((b) => (b.textContent || '').trim() === 'Aa')) return el
+      el = el.parentElement
+    }
+    return document.querySelector('#main')
+  })()
   const labels = ['Aa', '专注', '随查', '统计', '批注']
   const hits = {}
   for (const t of labels) {
@@ -98,7 +108,7 @@ for (const [w, h] of [[1440, 900], [1280, 840], [960, 620]]) {
   console.log(`INFO  ${tag}: 纸面 ${m.taW}px×${m.taH}px，${m.chars} 字/行，${m.lines} 行/屏，列溢出 ${m.colOverflow}`)
   check(`${tag} 无横向溢出`, m.mainHOverflow === 0 && m.colOverflow === 0, { main: m.mainHOverflow, col: m.colOverflow })
   check(`${tag} 底部不溢出`, m.mainOverflow === 0, m.mainOverflow)
-  check(`${tag} 按钮都点得到`, Object.values(m.hits).every((v) => v === 'ok' || v === 'absent'), m.hits)
+  check(`${tag} 按钮都点得到`, Object.values(m.hits).every((v) => v === 'ok'), m.hits)
   const [minLines, minChars] = w >= 1440 ? [20, 38] : w >= 1280 ? [18, 33] : [10, 30]
   check(`${tag} 一屏 ≥${minLines} 行且 ≥${minChars} 字/行`, m.lines >= minLines && m.chars >= minChars, { lines: m.lines, chars: m.chars })
   await ctx.close()
