@@ -10,7 +10,7 @@
  * 底纹不会叠成一块脏色，也不会重复渲染同一段文字。
  */
 
-export type MarkTone = 'ann' | 'ann-drift' | 'find'
+export type MarkTone = 'ann' | 'ann-drift' | 'find' | 'speak'
 
 export interface Band {
   start: number

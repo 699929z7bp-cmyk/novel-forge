@@ -206,7 +206,9 @@ const TA = 'textarea[aria-label="正文编辑区"]'
   const cards = await page.evaluate(() => [...document.querySelectorAll('[aria-label="随查"] section[data-card]')].map((s) => s.dataset.card))
   check('9-4 卡片顺序：细纲 → 写到的人 → 本章伏笔 → 词/数值 → 约束 → 纪律',
     JSON.stringify(cards.filter((x) => ['goal', 'people', 'fores', 'terms'].includes(x))) === JSON.stringify(['goal', 'people', 'fores', 'terms']), cards)
-  check('9-4 「写作纪律」排在最后一卡', cards[cards.length - 1] === 'disc', cards)
+  /* 第 10 批 E-4 加了「章末自检」卡，它排在写作纪律之后，成为最后一卡 */
+  check('9-4 「写作纪律」在「章末自检」之前、自检是最后一卡',
+    cards.indexOf('disc') >= 0 && cards[cards.length - 1] === 'check' && cards.indexOf('disc') < cards.indexOf('check'), cards)
 
   const discClosed = await page.evaluate(() => {
     const s = document.querySelector('[aria-label="随查"] section[data-card="disc"]')
@@ -223,7 +225,14 @@ const TA = 'textarea[aria-label="正文编辑区"]'
     hasBody: !!document.querySelector('#aside-body-disc'),
     stored: localStorage.getItem('nf:aside-cards'),
   }))
-  check('9-4 点开展开：body 出现并落盘', opened.expanded === 'true' && opened.hasBody && opened.stored === '[]', opened)
+  /* 默认折叠是 ['disc','check']，展开 disc 后只剩 check 还折着 */
+  check('9-4 点开展开：body 出现并落盘',
+    opened.expanded === 'true' && opened.hasBody && (() => {
+      try {
+        const a = JSON.parse(opened.stored ?? '[]')
+        return Array.isArray(a) && !a.includes('disc') && a.includes('check')
+      } catch { return false }
+    })(), opened)
 
   await page.reload()
   await page.waitForSelector(TA, { timeout: 20000 })
