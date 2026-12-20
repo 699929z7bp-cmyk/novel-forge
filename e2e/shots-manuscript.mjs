@@ -67,7 +67,7 @@ const seed = (page, text, theme) => page.evaluate(([t, th]) => new Promise((res)
 }), [text, theme])
 
 const shots = []
-for (const [w, h] of [[1440, 900], [1280, 840], [960, 620]]) {
+for (const [w, h] of [[1440, 900], [1366, 768], [1280, 840], [960, 620]]) {
   for (const theme of ['light', 'dark']) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 })
     const page = await ctx.newPage()

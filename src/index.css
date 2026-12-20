@@ -19,6 +19,8 @@
   --color-brand-deep: #0a4f48;
   --font-sans: "PingFang SC", "Microsoft YaHei", -apple-system, "Segoe UI", sans-serif;
   --font-serif: "Songti SC", "SimSun", Georgia, serif;
+  /* 楷体：稿纸手写感的替代品，只给正文用（界面不用，界面用楷体显得软） */
+  --font-kai: "Kaiti SC", "KaiTi", "STKaiti", "Songti SC", serif;
   /* Windows 的微软雅黑只有 400 / 700 两档，font-medium(500) 会被直接降级成 Regular，
      等于没写。抬到 600：Mac 上 PingFang 给真 600，Windows 落到 700，两头都不再是「无效强调」。 */
   --font-weight-medium: 600;
@@ -256,11 +258,46 @@ input[type='number'] {
   letter-spacing: 0.02em;
 }
 
-/* 深色下正文换黑体：宋体的横画只有一像素，压在暗底上细到看不见，晚上根本没法写。
-   字距也收窄一点 —— 宋体要那点空隙才透气，黑体给了反而散。 */
-html.dark .paper-textarea {
+/* 深色下正文默认换黑体：宋体的横画只有一像素，压在暗底上细到看不见，晚上根本没法写。
+   字距也收窄一点 —— 宋体要那点空隙才透气，黑体给了反而散。
+   注意这只是「默认值」：用户显式选了字体就不再接管（:not([data-typeface])）。 */
+html.dark .paper-textarea:not([data-typeface]) {
   font-family: var(--font-sans);
   letter-spacing: 0.012em;
+}
+
+/* 字体三选（第 9 批 9-1）。清单写的第三档是 song，但中文里 Songti/SimSun 就是 serif 这一族，
+   三档里留一个和第一档重复的没有意义，换成楷体 —— 那是中文写稿里真实存在的第三个选择。
+   选择器特异性要压过 html.dark 那条，所以带属性的一条写在后面且带 html.dark 变体。 */
+.paper-textarea[data-typeface='serif'] {
+  font-family: var(--font-serif);
+  letter-spacing: 0.02em;
+}
+.paper-textarea[data-typeface='sans'] {
+  font-family: var(--font-sans);
+  letter-spacing: 0.012em;
+}
+.paper-textarea[data-typeface='kai'] {
+  font-family: var(--font-kai);
+  letter-spacing: 0.022em;
+}
+
+/* 纸面三色（9-2）：只改正文这一列的底色，别的页面一格都不动。
+   横竖方向零内边距 —— 一加 padding，绝对定位的底纹层就和正文错位了。 */
+.paper-sheet {
+  transition: background-color 0.18s ease;
+}
+.paper-sheet[data-sheet='cream'] {
+  background: #fbf4e3;
+}
+html.dark .paper-sheet[data-sheet='cream'] {
+  background: #1f1a11;
+}
+.paper-sheet[data-sheet='olive'] {
+  background: #edf2ec;
+}
+html.dark .paper-sheet[data-sheet='olive'] {
+  background: #15201a;
 }
 
 /* ---------- 动效：只做「看得见但不打扰」的那一层 ---------- */
