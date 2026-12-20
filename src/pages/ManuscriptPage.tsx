@@ -19,7 +19,8 @@ import { safeGet, safeNum, safeSet } from '../lib/storage'
 import { scrollTextareaTo } from '../lib/scroll'
 import { authorLabel, canReview, isOpen } from '../lib/review'
 import { aiHealth, aiRevise, REVISE_LABEL, type ReviseMode } from '../lib/ai'
-import { countWords } from '../lib/rules'
+import { countWords, countWordsNoPunct } from '../lib/rules'
+import { goalReading } from '../lib/goalText'
 import { bandAt, segmentText, type Band } from '../lib/marks'
 import { chapterQuery } from '../lib/chapterSearch'
 import { isDone, normalizeStatus, STATUS_OPTIONS, statusAfterWrite } from '../lib/chapterStatusValue'
@@ -33,7 +34,7 @@ import { registerSaveHandler, type SaveOutcome } from '../lib/save'
 import { changedByOther } from '../lib/writeGuard'
 import { copyText } from '../lib/topicCard'
 import { downloadFile } from '../lib/export'
-import { chapterPlainText, chapterMd, normalizeBody } from '../lib/singleChapter'
+import { chapterPlainText, chapterMd, normalizeBody, type IndentMode } from '../lib/singleChapter'
 import { characterBrief } from '../lib/characterBrief'
 import { formatDuration, charsPerMinute } from '../lib/sessionStats'
 import { insertSceneBreak } from '../lib/sceneBreak'
@@ -122,6 +123,8 @@ function Editor({
   const [saving, setSaving] = useState(false)
   // 写库真的抛错时才亮：顶栏要把「没存上」说出来，不能让作者以为存好了
   const [saveFailed, setSaveFailed] = useState(false)
+  // 失败横幅只允许作者自己关：失败之后每一次新的失败都重新弹出来
+  const [failDismissed, setFailDismissed] = useState(false)
   const markSave = useSaveStatus((s) => s.mark)
   /** 本章自己的落盘状态：切章后顶栏显示的是全书最后一笔，这里给读者一个「本章」的准数 */
   const chapterSave = useSaveStatus((s) => s.chapters[chapter.id!] as SaveEntry | undefined)
@@ -648,6 +651,7 @@ function Editor({
     } catch (e) {
       savedValue.current = prevSaved
       baseStamp.current = prevStamp
+      setFailDismissed(false)
       setSaveFailed(true)
       return { status: 'failed', message: e instanceof Error ? e.message : '写入失败' }
     } finally {
@@ -672,6 +676,27 @@ function Editor({
     else if (r.status === 'clean') toast(r.snapshotted ? '内容没变，已留一个存档点' : '没有新的改动')
     else if (r.status === 'conflict') toast('另一处已经改过这一章，先处理下面的冲突', 'error')
     else toast(`保存失败：${r.message}`, 'error')
+  }
+
+  /**
+   * 失败横幅上的「重试保存」：和 Ctrl+S 走同一条 flush。
+   * 不复用 saveNow 是因为这里不该再弹「没有新的改动」这种安慰话 ——
+   * 人在焦虑状态，只要两种回答：写进去了 / 还是没写进去。
+   */
+  const retrySave = async () => {
+    if (!canEditRef.current) {
+      toast(`当前身份「${role}」不能改正文`, 'error')
+      return
+    }
+    const r = await flush({ reason: '手动保存前' })
+    if (r.status === 'saved' || r.status === 'clean') {
+      setFailDismissed(false)
+      toast(r.status === 'clean' && r.snapshotted ? '已经写进数据库了，顺手留了一个存档点' : '已经写进数据库了', 'ok')
+    } else if (r.status === 'conflict') {
+      toast('另一处改过这一章，先处理下面的冲突', 'error')
+    } else {
+      toast(`还是没存上：${r.message}`, 'error')
+    }
   }
 
   /** 场景分隔：在光标处插入分隔线，走正常 onChange 记一步撤销、20ms 落盘 */
@@ -700,13 +725,16 @@ function Editor({
     toast(ok ? `已复制本章 ${text.length.toLocaleString()} 字` : '复制失败，请手动选中正文复制', ok ? 'ok' : 'error')
   }
 
-  const exportChapter = async () => {
+  const exportChapter = async (indent: IndentMode = 'strip') => {
     const r = await flush()
     if (r.status === 'conflict') {
       toast('这一章有冲突，先处理再导出', 'error')
       return
     }
-    const body = chapterMd({ index: chapter.index, title: chapter.title, content: latest.current })
+    const body = chapterMd(
+      { index: chapter.index, title: chapter.title, content: latest.current },
+      { indent, tally: true },
+    )
     if (!normalizeBody(latest.current)) {
       toast('这一章还没有正文', 'error')
       return
@@ -714,7 +742,12 @@ function Editor({
     const enc = new TextEncoder()
     const name = `第${chapter.index}章${chapter.title ? '-' + chapter.title.replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 30) : ''}.md`
     downloadFile({ name, bytes: enc.encode(body), mime: 'text/markdown;charset=utf-8' })
-    toast('已导出本章 Markdown', 'ok')
+    toast(
+      indent === 'keep' ? '已导出本章（段首缩进按原样）'
+        : indent === 'pad2' ? '已导出本章（每段补了两个全角空格）'
+          : '已导出本章 Markdown',
+      'ok',
+    )
   }
 
   const openHist = async () => {
@@ -1019,8 +1052,13 @@ function Editor({
   const sessionElapsed = Math.max(0, sessionNow - sessionStart)
   const sessionSpeed = charsPerMinute(Math.max(0, sessionDelta), sessionElapsed)
   /** 原始百分比用于判断超标；显示/进度条的宽度才 clamp 到 100 */
-  const rawPct = chapter.wordTarget ? (words / chapter.wordTarget) * 100 : 0
-  const pct = Math.min(100, rawPct)
+  // 「本次已存」可能是 null（刚打开这一章、这一轮还没写过），但库里有 updatedAt。
+  // 底栏显示「未改动」会让作者以为没保存过；这里只影响显示，不动 savedAt 的语义
+  // （它一旦被填上就会去推全局保存状态，不该由「打开页面」触发）。
+  const shownSavedAt = savedAt ?? (chapter.updatedAt || null)
+  const goal = goalReading(words, chapter.wordTarget)
+  const rawPct = goal.rawPct
+  const pct = goal.barPct
 
   /** 第一次写到目标字数弹一次：不用一直低头看底栏那个百分比 */
   const hitRef = useRef(false)
@@ -1552,6 +1590,24 @@ function Editor({
         </div>
       )}
 
+      {saveFailed && !failDismissed && (
+        <div
+          data-testid="save-failed-banner"
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-danger-line bg-danger-bg px-5 py-2 text-small text-danger-ink-strong"
+        >
+          <span className="min-w-0">
+            这一章没写进本机数据库 —— 字还在窗口里，但关掉窗口就没了。先别关，点右边重试。
+          </span>
+          <span className="flex shrink-0 items-center gap-2">
+            <Btn size="sm" variant="danger" onClick={() => void retrySave()}>重试保存</Btn>
+            <Btn size="sm" variant="ghost" className="text-danger-ink/70" onClick={() => setFailDismissed(true)}>
+              知道了，先继续写
+            </Btn>
+          </span>
+        </div>
+      )}
+
       {/* 章节标题是可编辑 input，没法直接当 h1；给读屏留一个真正的页面标题 */}
       <h1 className="sr-only">{`第 ${chapter.index} 章 ${chapter.title || '未命名'}`}</h1>
       {!canEdit && (
@@ -1639,7 +1695,7 @@ function Editor({
             <Popover
               align="right"
               label="更多章节操作"
-              panelClassName="w-40 p-1"
+              panelClassName="w-52 p-1"
               trigger={({ open, toggle }) => (
                 <button
                   onClick={toggle}
@@ -1655,6 +1711,12 @@ function Editor({
                 <div className="flex flex-col">
                   <button className="menu-item" onClick={() => { close(); void copyChapter() }}>复制本章</button>
                   <button className="menu-item" onClick={() => { close(); void exportChapter() }}>导出本章</button>
+                  <button className="menu-item" onClick={() => { close(); void exportChapter('keep') }} title="手打的全角空格原样保留">
+                    导出（保留段首缩进）
+                  </button>
+                  <button className="menu-item" onClick={() => { close(); void exportChapter('pad2') }} title="每段统一补两个全角空格">
+                    导出（段首补两字符）
+                  </button>
                   <button className="menu-item" onClick={() => { close(); insertBreak() }} disabled={!canEdit}>场景分隔</button>
                 </div>
               )}
@@ -2043,14 +2105,22 @@ function Editor({
             />
           </div>
           <span
-            className={`w-8 shrink-0 text-right text-small tabular-nums ${rawPct > 100 ? 'text-danger-ink' : 'text-ink-soft/85'}`}
+            data-testid="manuscript-goal"
+            title={chapter.wordTarget ? `目标 ${chapter.wordTarget.toLocaleString()} 字 · 现在 ${words.toLocaleString()} 字` : '这一章还没设目标字数'}
+            className={`shrink-0 whitespace-nowrap text-right text-small tabular-nums ${goal.over ? 'text-danger-ink' : 'text-ink-soft/85'} ${rawPct > 200 ? '' : 'w-8'}`}
           >
-            {chapter.wordTarget ? `${Math.round(pct)}%` : ''}
+            {goal.label}
           </span>
         </div>
 
         <div className="shrink-0 whitespace-nowrap text-small tabular-nums text-ink-soft/85">
-          <span data-testid="manuscript-words" className="text-body font-medium text-ink">{words.toLocaleString()}</span>
+          <span
+            data-testid="manuscript-words"
+            title={`含标点、不含空格（不含标点 ${countWordsNoPunct(text).toLocaleString()} 字）· 与平台后台口径可能略有差异`}
+            className="text-body font-medium text-ink"
+          >
+            {words.toLocaleString()}
+          </span>
           <span className="mx-0.5 text-ink-soft/85">/</span>
           {chapter.wordTarget ? chapter.wordTarget.toLocaleString() : '未设目标'}
           <span className="ml-0.5">字</span>
@@ -2058,7 +2128,7 @@ function Editor({
             className="ml-2 text-brand inline"
             title={`本轮 ${formatDuration(sessionElapsed)} · 平均 ${sessionSpeed} 字/分（只在本机内存里算，不落库）`}
           >
-            本轮 +{sessionDelta.toLocaleString()}
+            本轮 {sessionDelta < 0 ? '−' : '+'}{Math.abs(sessionDelta).toLocaleString()}
             <span className="ml-1 text-ink-soft/60">· {formatDuration(sessionElapsed)} · {sessionSpeed} 字/分</span>
           </span>
         </div>
@@ -2068,7 +2138,15 @@ function Editor({
           title="看这一章的历史版本"
           className="shrink-0 whitespace-nowrap text-right text-small tabular-nums text-ink-soft/85 transition-colors hover:text-brand"
         >
-          {saving ? '保存中…' : savedAt ? `已存 ${new Date(savedAt).toLocaleTimeString('zh-CN', { hour12: false })}` : '未改动'}
+          <span
+            aria-hidden
+            data-testid="save-dot"
+            data-state={saving ? 'saving' : saveFailed ? 'failed' : shownSavedAt ? 'saved' : 'idle'}
+            className={`mr-1 inline-block h-1.5 w-1.5 rounded-full align-middle ${
+              saving ? 'animate-pulse bg-warn-dot' : saveFailed ? 'bg-danger-dot' : shownSavedAt ? 'bg-success-dot' : 'bg-line'
+            }`}
+          />
+          {saving ? '保存中…' : saveFailed ? '没存上 · 点此重试' : shownSavedAt ? `已存 ${new Date(shownSavedAt).toLocaleTimeString('zh-CN', { hour12: false })}` : '未改动'}
           <span className="ml-1 text-ink-soft/85">· 历史</span>
         </button>
         <button
