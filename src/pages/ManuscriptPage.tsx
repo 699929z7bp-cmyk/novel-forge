@@ -1018,25 +1018,6 @@ function Editor({
   const sessionDelta = words - baseline
   const sessionElapsed = Math.max(0, sessionNow - sessionStart)
   const sessionSpeed = charsPerMinute(Math.max(0, sessionDelta), sessionElapsed)
-  /**
-   * 第16项：最长连续段。两次落笔间隔超过 GAP 就算断了，重新计一段。
-   * 纯 ref 累计、不进 state——每个字都 setState 会把编辑器拖垮；开面板时读一次即可。
-   * sessionDelta 是「本轮累计」，这里存上一次的累计值，用差值得本次净增。
-   */
-  const STREAK_GAP = 90_000
-  const streakRef = useRef({ lastAt: 0, prevDelta: 0, chars: 0, best: 0 })
-  useEffect(() => {
-    const s = streakRef.current
-    const inc = Math.max(0, sessionDelta - s.prevDelta)
-    s.prevDelta = sessionDelta
-    if (inc <= 0) return
-    const now = Date.now()
-    if (s.lastAt && now - s.lastAt > STREAK_GAP) s.chars = 0
-    s.chars += inc
-    s.best = Math.max(s.best, s.chars)
-    s.lastAt = now
-  }, [sessionDelta])
-  const [statsOpen, setStatsOpen] = useState(false)
   /** 原始百分比用于判断超标；显示/进度条的宽度才 clamp 到 100 */
   const rawPct = chapter.wordTarget ? (words / chapter.wordTarget) * 100 : 0
   const pct = Math.min(100, rawPct)
@@ -1193,6 +1174,9 @@ function Editor({
     () => (fores ?? []).filter((f) => f.plantChapter === chapter.index || f.planChapter === chapter.index),
     [fores, chapter.index],
   )
+  /* 工具条徽标已经报了「本章该埋 / 该收」的条数，随查卡不再重复计数；
+     收完的条目也不再占位置——那是「待办」，不是「日志」。 */
+  const openFores = useMemo(() => chapterFores.filter((f) => !f.resolved), [chapterFores])
 
   /** 数值登记：正文里写到「灵石」时，旁边直接给出登记的数是 100 枚 */
   const facts = useLiveQuery(
@@ -1290,16 +1274,18 @@ function Editor({
 
       <section className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45 px-3 py-2.5">
         <div className="mb-1.5 flex items-baseline justify-between">
-          <span className="flex items-baseline gap-1.5"><span className="text-small text-ink-soft/85">本章伏笔</span><span className="text-small tabular-nums text-ink-soft/85">{chapterFores.length}</span></span>
+          <span className="text-small text-ink-soft/85">本章伏笔</span>
           <Link to="/foreshadows" className="text-small text-brand hover:underline">
             全部
           </Link>
         </div>
-        {chapterFores.length === 0 ? (
-          <p className="text-small leading-[1.65] text-ink-soft/85">这一章没安排埋或收。</p>
+        {openFores.length === 0 ? (
+          <p className="text-small leading-[1.65] text-ink-soft/85">
+            {chapterFores.length ? '这一章的伏笔都收完了。' : '这一章没安排埋或收。'}
+          </p>
         ) : (
           <ul className="space-y-2">
-            {chapterFores.slice(0, 5).map((f) => {
+            {openFores.slice(0, 5).map((f) => {
               const plant = f.plantChapter === chapter.index
               return (
                 <li key={f.id} className="flex items-start gap-1.5">
@@ -1440,31 +1426,6 @@ function Editor({
         </section>
       )}
 
-      <div className="mx-2.5 mt-2.5 mb-3 rounded-xl border border-line/50 px-3 py-2.5">
-        <div className="mb-1.5 text-small text-ink-soft/85">快捷键</div>
-        <ul className="space-y-1 text-small text-ink-soft/85">
-          <li className="flex items-baseline justify-between gap-2">
-            <span>上一章 / 下一章</span>
-            <span className="shrink-0 tabular-nums text-ink-soft/85">Alt ← →</span>
-          </li>
-          <li className="flex items-baseline justify-between gap-2">
-            <span>立即保存</span>
-            <span className="shrink-0 tabular-nums text-ink-soft/85">Ctrl S</span>
-          </li>
-          <li className="flex items-baseline justify-between gap-2">
-            <span>全局搜索</span>
-            <span className="shrink-0 tabular-nums text-ink-soft/85">Ctrl K</span>
-          </li>
-          <li className="flex items-baseline justify-between gap-2">
-            <span>文内查找</span>
-            <span className="shrink-0 tabular-nums text-ink-soft/85">Ctrl F</span>
-          </li>
-          <li className="flex items-baseline justify-between gap-2">
-            <span>场景分隔</span>
-            <span className="shrink-0 tabular-nums text-ink-soft/85">Ctrl ⇧ Enter</span>
-          </li>
-        </ul>
-      </div>
     </>
   )
 
@@ -2038,50 +1999,6 @@ function Editor({
         </div>
       </div>
 
-      {/* 第14/16项：底栏统计面板。窄窗口隐藏的本轮/位置/目标差在这里有统一入口 */}
-      {statsOpen && (
-        <div id="manuscript-stats" className="border-t border-line bg-paper-deep/40 py-3 px-5">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-small font-medium">本轮写作</span>
-            <button
-              onClick={() => setStatsOpen(false)}
-              className="tap rounded-md px-1.5 py-0.5 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
-            >
-              收起
-            </button>
-          </div>
-          <dl className="grid gap-x-4 gap-y-2 grid-cols-4">
-            <div>
-              <dt className="text-small text-ink-soft/85">章节位置</dt>
-              <dd className="text-body font-medium tabular-nums">{pos ? `第 ${pos.at} / ${pos.total} 章` : `第 ${chapter.index} 章`}</dd>
-            </div>
-            <div>
-              <dt className="text-small text-ink-soft/85">本轮字数</dt>
-              <dd className="text-body font-medium tabular-nums text-brand">+{sessionDelta.toLocaleString()}</dd>
-            </div>
-            <div>
-              <dt className="text-small text-ink-soft/85">耗时 · 平均速度</dt>
-              <dd className="text-body font-medium tabular-nums">{formatDuration(sessionElapsed)} · {sessionSpeed} 字/分</dd>
-            </div>
-            <div>
-              <dt className="text-small text-ink-soft/85">最长连续段</dt>
-              <dd className="text-body font-medium tabular-nums">{streakRef.current.best.toLocaleString()} 字</dd>
-            </div>
-            <div className="col-span-4">
-              <dt className="text-small text-ink-soft/85">目标差</dt>
-              <dd className="text-body font-medium tabular-nums">
-                {chapter.wordTarget
-                  ? words >= chapter.wordTarget
-                    ? `已超目标 ${(words - chapter.wordTarget).toLocaleString()} 字`
-                    : `距目标还差 ${(chapter.wordTarget - words).toLocaleString()} 字`
-                  : '本章未设字数目标'}
-              </dd>
-            </div>
-          </dl>
-          <p className="mt-2 text-small text-ink-soft/85">这些都只在本机内存里算，不落库、不上传；切章即清零。</p>
-        </div>
-      )}
-
       {/* 底栏分三组，别把五段数字排成一条：翻章 / 进度（百分比跟着条走）/ 字数（数字比单位重） / 保存状态 */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line bg-surface px-5 py-2.5">
         <div className="flex shrink-0 items-center gap-1">
@@ -2168,17 +2085,6 @@ function Editor({
           className="shrink-0 whitespace-nowrap text-right text-small tabular-nums text-ink-soft/85 transition-colors hover:text-brand"
         >
           批注{(annotations && annotations.length > 0) ? ` ${annotations.length}` : ''}
-        </button>
-        <button
-          onClick={() => setStatsOpen((v) => !v)}
-          title="本轮写作统计：位置、速度、目标差、最长连续段"
-          aria-expanded={statsOpen}
-          aria-controls="manuscript-stats"
-          className={`shrink-0 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-small transition-colors ${
-            statsOpen ? 'border-brand/40 bg-brand/5 text-brand' : 'border-line/70 text-ink-soft/85 hover:border-brand/35 hover:text-brand'
-          }`}
-        >
-          统计
         </button>
       </div>
       </div>
@@ -2552,19 +2458,32 @@ const ChapterListItem = memo(
     active: boolean
     onPick: (id: number) => void
   }) {
+    /* 状态不能只靠颜色：色弱、灰度截图、深色底下都分不出来。
+       左边一条 2px 竖条 —— 定稿实心品牌色 / 草稿灰色实心 / 空章虚线；读屏另有状态词。 */
+    const done = isDone(c.status)
+    const empty = !c.wordCount
+    const stateWord = done ? '已完稿' : empty ? '空章' : '草稿'
     return (
       <button
         tabIndex={-1}
         role="option"
         aria-selected={active}
+        aria-label={`第 ${c.index} 章 ${c.title || '未命名'}，${stateWord}，${c.wordCount ? `${c.wordCount} 字` : '还没写'}`}
         data-active={active}
+        data-state={done ? 'done' : empty ? 'empty' : 'draft'}
         onClick={() => onPick(c.chapterId)}
         style={{ height: LIST_ROW }}
         className={`flex w-full items-center gap-2 rounded-lg px-2 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] ${active ? 'bg-surface shadow-sm' : 'hover:bg-surface/60'}`}
       >
+        {done ? (
+          <span aria-hidden className="h-4 w-[2px] shrink-0 rounded-full bg-brand" />
+        ) : empty ? (
+          <span aria-hidden className="h-4 w-0 shrink-0 border-l-2 border-dashed border-ink-soft/45" />
+        ) : (
+          <span aria-hidden className="h-4 w-[2px] shrink-0 rounded-full bg-ink-soft/30" />
+        )}
         <span className="w-6 shrink-0 text-small text-ink-soft/85">{c.index}</span>
         <span className="min-w-0 flex-1 truncate text-small">{c.title || '未命名'}</span>
-        {isDone(c.status) && <span className="h-1 w-1 shrink-0 rounded-full bg-brand" title="定稿" />}
         <span className="w-11 shrink-0 text-right text-small tabular-nums text-ink-soft/85">
           {c.wordCount ? c.wordCount.toLocaleString() : '—'}
         </span>
@@ -3031,9 +2950,6 @@ function ManuscriptInner() {
             onClick={() => void createNext()}
           >
             + 续写第 {nextIndex} 章
-          </Btn>
-          <Btn variant="ghost" className="w-full text-small" onClick={() => pick(sorted[0].chapterId)}>
-            回到第 1 章
           </Btn>
         </div>
       </div>

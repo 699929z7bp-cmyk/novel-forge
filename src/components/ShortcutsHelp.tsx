@@ -23,6 +23,9 @@ const GROUPS: { label: string; items: { keys: string[]; desc: string }[] }[] = [
     items: [
       { keys: ['Alt', '←'], desc: '上一章' },
       { keys: ['Alt', '→'], desc: '下一章' },
+      { keys: ['Ctrl', 'F'], desc: '文内查找（命中处留一条底纹）' },
+      { keys: ['Ctrl', 'Shift', 'Enter'], desc: '插入场景分隔（空一行加一条分界线）' },
+      { keys: ['Home'], desc: '目录里按：跳第一章（End 跳最后一章）' },
     ],
   },
   {

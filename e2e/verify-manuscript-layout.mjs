@@ -75,7 +75,8 @@ const probe = (page) => page.evaluate(() => {
     }
     return document.querySelector('#main')
   })()
-  const labels = ['Aa', '专注', '随查', '统计', '批注']
+  /* 「统计」按钮第 6 批已删（底栏本来就有本轮/字数/位置），这里不再检查它 */
+  const labels = ['Aa', '专注', '随查', '批注']
   const hits = {}
   for (const t of labels) {
     const b = [...col.querySelectorAll('button')].find((x) => (x.textContent || '').trim() === t)
