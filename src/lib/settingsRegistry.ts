@@ -28,6 +28,7 @@ export const SETTINGS: SettingDef[] = [
   { key: 'nf:fs', fallback: '15', scope: 'device', reset: true, note: '正文字号（px）' },
   { key: 'nf:lh', fallback: '1.95', scope: 'device', reset: true, note: '正文行高（倍）' },
   { key: 'nf:cw', fallback: '40', scope: 'device', reset: true, note: '正文行宽（字）' },
+  { key: 'nf:marks', fallback: 'review', scope: 'device', reset: true, note: '正文底纹：off 关 / review 仅审阅 / on 常开' },
   { key: 'nf:typewriter', fallback: '0', scope: 'device', reset: true, note: '打字机滚动模式：光标固定在视口 1/3（1 开 / 0 关）' },
   { key: 'nf:aside', fallback: '1', scope: 'device', reset: false, note: '正文右侧栏开合；不算偏好，重置不清' },
   { key: 'nf:festival', fallback: 'on', scope: 'device', reset: false, note: '节日氛围开关（on / off）' },

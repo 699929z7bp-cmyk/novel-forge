@@ -20,6 +20,7 @@ import { scrollTextareaTo } from '../lib/scroll'
 import { authorLabel, canReview, isOpen } from '../lib/review'
 import { aiHealth, aiRevise, REVISE_LABEL, type ReviseMode } from '../lib/ai'
 import { countWords } from '../lib/rules'
+import { bandAt, segmentText, type Band } from '../lib/marks'
 import { chapterQuery } from '../lib/chapterSearch'
 import { isDone, normalizeStatus, STATUS_OPTIONS, statusAfterWrite } from '../lib/chapterStatusValue'
 import { directionBrief, disciplineChecks, type DisciplineResult } from '../lib/directionBrief'
@@ -172,8 +173,22 @@ function Editor({
   const [findOpen, setFindOpen] = useState(false)
   const [findTerm, setFindTerm] = useState('')
   const [findHit, setFindHit] = useState<{ total: number; nth: number } | null>(null)
+  /* 命中词的持久底纹：选中会随「点别处」消失，这条不会，改完字才清。
+     清单原本想画全部命中，但一章里「他」能命中几百处，满屏黄斑反而看不清正文，
+     所以只标当前这一条 —— 查找的正事是「知道刚才跳到哪」。 */
+  const [findRange, setFindRange] = useState<{ start: number; end: number; term: string } | null>(null)
   const [fs, setFs] = useState(() => safeNum('nf:fs', 15))
   const [lh, setLh] = useState(() => safeNum('nf:lh', 1.95))
+  /* 正文底纹开关：all 常开 / review 仅审阅 / off 关。默认仅审阅 ——
+     作者自己写的时候纸面要干净，编辑进来审稿时该一眼看到意见落在哪一句。 */
+  const [markPref, setMarkPref] = useState<'off' | 'review' | 'on'>(() => {
+    const v = safeGet('nf:marks')
+    return v === 'off' || v === 'on' ? v : 'review'
+  })
+  const pickMark = (v: 'off' | 'review' | 'on') => {
+    setMarkPref(v)
+    safeSet('nf:marks', v)
+  }
   /* 栏宽的单位是「字」，旧版存的是 rem（42/50），这里一次性归一到新三档，老偏好别停在档外 */
   const [cw, setCw] = useState(() => {
     const v = Math.round(safeNum('nf:cw', 40))
@@ -463,6 +478,7 @@ function Editor({
     // 正文里已经改掉了那句话：就别再摆一条「已选中」的假提示
     if (at < 0) return
     setLocateTerm(locate)
+    setFindRange({ start: at, end: at + locate.length, term: locate })
     el.focus()
     el.setSelectionRange(at, at + locate.length)
     // 选完还要把它滚到画面中间：比例估算在中文长章里会差几屏，用镜像精确量
@@ -804,6 +820,7 @@ function Editor({
     const el = document.getElementById('manuscript-body') as HTMLTextAreaElement | null
     if (!el || !term) {
       setFindHit(null)
+      setFindRange(null)
       return
     }
     const hits: number[] = []
@@ -814,6 +831,7 @@ function Editor({
     }
     if (!hits.length) {
       setFindHit({ total: 0, nth: 0 })
+      setFindRange(null)
       return
     }
     const caret = dir === 0 ? -1 : dir === 1 ? (el.selectionEnd ?? 0) : (el.selectionStart ?? 0) - 1
@@ -835,6 +853,7 @@ function Editor({
     el.setSelectionRange(hits[idx], hits[idx] + term.length)
     if (focusEditor) scrollTextareaTo(el, hits[idx])
     setFindHit({ total: hits.length, nth: idx + 1 })
+    setFindRange({ start: hits[idx], end: hits[idx] + term.length, term })
   }
 
   useEffect(() => {
@@ -1103,6 +1122,58 @@ function Editor({
     const t = window.setTimeout(() => setScanText(text), 300)
     return () => window.clearTimeout(t)
   }, [text, scanText])
+  const roleName = useRole()
+  /* 底纹层宽度必须等于 textarea 的**内容宽**（clientWidth，不含滚动条）：
+     差一个滚动条的宽度，换行点就挪一个字，底纹会整段错位。 */
+  const hlRef = useRef<HTMLDivElement | null>(null)
+  const [hlW, setHlW] = useState(0)
+  const markOn = markPref === 'on' || (markPref === 'review' && roleName !== '作者')
+  /** 滚动跟随：直接改 transform，不进 state —— 每帧 setState 会把打字拖慢 */
+  const hlScroll = () => {
+    const el = bodyEl()
+    const box = hlRef.current
+    if (el && box) box.style.transform = `translateY(${-el.scrollTop}px)`
+  }
+  const bands = useMemo<Band[]>(() => {
+    if (!markOn) return []
+    const out: Band[] = []
+    for (const a of annotations ?? []) {
+      if (!a.id) continue
+      // 锚点漂了就别装作对得上：虚线画出来，作者自己判断这句话还对不对
+      out.push({
+        start: a.start,
+        end: a.end,
+        tone: anchorAlive(latest.current, a) ? 'ann' : 'ann-drift',
+        key: String(a.id),
+      })
+    }
+    if (findRange) out.push({ start: findRange.start, end: findRange.end, tone: 'find', key: 'find' })
+    return out
+  }, [annotations, findRange, markOn])
+  /* 用防抖后的 scanText 而不是 text：底纹慢半拍（300ms）没关系，
+     每个键都重渲几千个字符的镜像层才是真的卡。 */
+  const segs = useMemo(() => (markOn && bands.length ? segmentText(scanText, bands) : []), [scanText, bands, markOn])
+  useEffect(() => {
+    const el = bodyEl()
+    if (!el) return
+    const sync = () => {
+      setHlW(el.clientWidth)
+      hlScroll()
+    }
+    const ro = new ResizeObserver(sync)
+    ro.observe(el)
+    sync()
+    return () => ro.disconnect()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => {
+    hlScroll()
+  }, [segs])
+  /* 改完那个词就撤底纹：区间还在原文里才留，还留着一条指向已删文字的底纹是骗人 */
+  useEffect(() => {
+    if (!findRange) return
+    if (scanText.slice(findRange.start, findRange.end) !== findRange.term) setFindRange(null)
+  }, [scanText, findRange])
   const hitPeople = useMemo(
     () =>
       (people ?? []).filter(
@@ -1746,6 +1817,36 @@ function Editor({
           <TypeGroup label="字号" value={fs} opts={[14, 15, 16, 17, 18]} unit="px" onPick={(v) => pickType('fs', v)} />
           <TypeGroup label="行距" value={lh} opts={[1.7, 1.95, 2.2]} onPick={(v) => pickType('lh', v)} />
           <TypeGroup label="栏宽" value={cw} opts={[34, 40, 46]} unit="字" onPick={(v) => pickType('cw', v)} />
+          <div className="flex items-center gap-1.5">
+            <span>标记</span>
+            <div className="flex overflow-hidden rounded-md border border-line/70">
+              {(
+                [
+                  ['off', '关'],
+                  ['review', '仅审阅'],
+                  ['on', '常开'],
+                ] as const
+              ).map(([v, label]) => (
+                <button
+                  key={v}
+                  onClick={() => pickMark(v)}
+                  aria-pressed={markPref === v}
+                  title={
+                    v === 'off'
+                      ? '正文不画任何底纹'
+                      : v === 'review'
+                        ? '编辑 / 审稿身份打开时画底纹，作者自己写时不画'
+                        : '不管什么身份都画底纹'
+                  }
+                  className={`px-1.5 py-0.5 transition-colors ${
+                    markPref === v ? 'bg-brand/10 text-brand' : 'text-ink-soft/85 hover:bg-surface hover:text-ink'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
           <button
             onClick={() => {
               const next = !typewriter
@@ -1845,6 +1946,39 @@ function Editor({
           </div>
         ) : null}
 
+        {/* 底纹层与正文同框渲染同一份文本，换行交给浏览器 —— 手算像素矩形会差一两个像素。
+            文字色透明、pointer-events 全关：一个像素都不许挡住输入。 */}
+        <div className="relative mx-auto flex w-full min-w-0 flex-1 flex-col" style={{ maxWidth: `${paperW}px` }}>
+          {segs.length > 0 && (
+            <div aria-hidden className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+              <div
+                ref={hlRef}
+                data-testid="manuscript-marks"
+                className="paper-textarea whitespace-pre-wrap break-words text-transparent select-none"
+                style={{ fontSize: `${fs}px`, lineHeight: lh, width: hlW ? `${hlW}px` : '100%' }}
+              >
+                {segs.map((sg) =>
+                  sg.tone ? (
+                    <span
+                      key={`m${sg.start}`}
+                      data-mark={sg.tone}
+                      className={
+                        sg.tone === 'find'
+                          ? 'rounded-[2px] bg-brand/15'
+                          : sg.tone === 'ann-drift'
+                            ? 'bg-warn-bg/45 outline outline-1 outline-dashed outline-warn-ink/35 [box-decoration-break:clone]'
+                            : 'bg-warn-bg/55 shadow-[inset_2px_0_0_0_var(--color-warn-ink)] [box-decoration-break:clone]'
+                      }
+                    >
+                      {sg.text}
+                    </span>
+                  ) : (
+                    <span key={`t${sg.start}`}>{sg.text}</span>
+                  ),
+                )}
+              </div>
+            </div>
+          )}
         <textarea
           id="manuscript-body"
           aria-label="正文编辑区"
@@ -1891,13 +2025,17 @@ function Editor({
           onSelect={readSel}
           onMouseUp={readSel}
           onKeyUp={readSel}
-          onScroll={touchPos}
+          onScroll={() => {
+            touchPos()
+            hlScroll()
+          }}
           placeholder="正文。这一页只管写，校验和统计在别处。"
           /* 一行别拉太长：中文正文超过 40 来字眼睛就回行困难，这里限宽并居中 */
-          className="paper-textarea mx-auto block min-h-[240px] w-full min-w-0 flex-1 resize-none border-0 bg-transparent text-ink outline-none placeholder:text-ink-soft/85"
-          style={{ fontSize: `${fs}px`, lineHeight: lh, maxWidth: `${paperW}px` }}
+          className="paper-textarea relative z-10 block min-h-[240px] w-full min-w-0 flex-1 resize-none border-0 bg-transparent text-ink outline-none placeholder:text-ink-soft/85"
+          style={{ fontSize: `${fs}px`, lineHeight: lh }}
           spellCheck={false}
         />
+        </div>
       </div>
 
       {/* 第14/16项：底栏统计面板。窄窗口隐藏的本轮/位置/目标差在这里有统一入口 */}
@@ -2017,7 +2155,15 @@ function Editor({
           <span className="ml-1 text-ink-soft/85">· 历史</span>
         </button>
         <button
-          onClick={() => setAnnOpen(true)}
+          onClick={() => {
+            const el = bodyEl()
+            const at = el?.selectionStart ?? 0
+            const hit = bands.length ? bandAt(bands.filter((b) => b.tone !== 'find'), at) : null
+            setAnnOpen(true)
+            if (hit?.key) {
+              setTimeout(() => document.getElementById(`ann-${hit.key}`)?.scrollIntoView({ block: 'center' }), 80)
+            }
+          }}
           title="本章批注"
           className="shrink-0 whitespace-nowrap text-right text-small tabular-nums text-ink-soft/85 transition-colors hover:text-brand"
         >
