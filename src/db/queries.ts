@@ -57,8 +57,42 @@ const metaOfRow = (r: ChapterMetaRow): ChapterBrief => ({
   signals: r.signals,
 })
 
-const metaRowsOf = (rows: ChapterMetaRow[]): ChapterBrief[] =>
-  [...rows].sort((a, b) => a.index - b.index).map(metaOfRow)
+const briefCache = new Map<number, ChapterBrief[]>()
+
+const sameBrief = (a: ChapterBrief, b: ChapterBrief): boolean =>
+  a.chapterId === b.chapterId &&
+  a.index === b.index &&
+  a.title === b.title &&
+  a.status === b.status &&
+  a.wordCount === b.wordCount &&
+  a.wordTarget === b.wordTarget &&
+  a.writtenAt === b.writtenAt &&
+  a.updatedAt === b.updatedAt &&
+  a.pleasureType === b.pleasureType &&
+  a.hookType === b.hookType &&
+  a.signals?.words === b.signals?.words &&
+  a.signals?.sentences === b.signals?.sentences &&
+  a.signals?.avgSentence === b.signals?.avgSentence &&
+  a.signals?.dePer100 === b.signals?.dePer100 &&
+  a.signals?.first === b.signals?.first &&
+  a.signals?.third === b.signals?.third
+
+/**
+ * 行对象复用：值没变就还回上一次那个对象。
+ * 目录行是 memo 的，靠引用稳定才能跳过「没改的那 1499 行」。
+ * 只做「同位置 + 同 chapterId」的替换，章节增删时自然退化成全新建。
+ */
+const metaRowsOf = (projectId: number, rows: ChapterMetaRow[]): ChapterBrief[] => {
+  const next = [...rows].sort((a, b) => a.index - b.index).map(metaOfRow)
+  const prev = briefCache.get(projectId)
+  if (prev && prev.length === next.length) {
+    for (let i = 0; i < next.length; i++) {
+      if (prev[i].chapterId === next[i].chapterId && sameBrief(prev[i], next[i])) next[i] = prev[i]
+    }
+  }
+  briefCache.set(projectId, next)
+  return next
+}
 
 /** 全量扫描：只在「投影表还是空的」或「不知道哪几章变了」时走一次 */
 const scanChapterMeta = async (projectId: number): Promise<ChapterMetaRow[]> => {
@@ -141,7 +175,7 @@ export async function rebuildChapterMeta(projectId: number): Promise<ChapterBrie
     if (rows.length) await db.chapterMeta.bulkPut(rows)
   })
   if (token) clearChapterMetaDirty(projectId, token)
-  return rows.map(metaOfRow)
+  return metaRowsOf(projectId, rows)
 }
 
 /**
@@ -158,7 +192,7 @@ export const chapterMetaOf = async (projectId: number): Promise<ChapterBrief[]> 
     // 稳定态也得「订阅」正文表：只 count（走 projectId 索引，不反序列化正文），
     // 否则 liveQuery 的依赖里没有 chapters，改完字目录字数不会跟着变。
     await db.chapters.where('projectId').equals(projectId).count()
-    return metaRowsOf(cached)
+    return metaRowsOf(projectId, cached)
   }
 
   // 表是空的（新书、刚升级、或投影被清过）：必须扫全量一次，并且要把结果落下来，
@@ -166,14 +200,14 @@ export const chapterMetaOf = async (projectId: number): Promise<ChapterBrief[]> 
   if (!cached.length) {
     const rows = await scanChapterMeta(projectId)
     enqueue(projectId, dirty?.token ?? null, { replace: true, ups: rows })
-    return metaRowsOf(rows)
+    return metaRowsOf(projectId, rows)
   }
 
   // 知道有改动但不知道是哪几章（别的窗口改的 / 刷新后残留标记）：全量重建
   if (!dirty || dirty.ids === null) {
     const rows = await scanChapterMeta(projectId)
     if (dirty) enqueue(projectId, dirty.token, { replace: true, ups: rows })
-    return metaRowsOf(rows)
+    return metaRowsOf(projectId, rows)
   }
 
   // 精确增量：只把改过的那几章读出来
@@ -202,7 +236,7 @@ export const chapterMetaOf = async (projectId: number): Promise<ChapterBrief[]> 
   for (const id of del) byId.delete(id)
 
   enqueue(projectId, dirty.token, { ups, del })
-  return metaRowsOf([...byId.values()])
+  return metaRowsOf(projectId, [...byId.values()])
 }
 
 /**
