@@ -164,14 +164,15 @@ try {
   has('条目在', body, '青蚨')
   has('定义在', body, '会飞的铜钱，母子相寻。')
   check('没有侧栏（不进工作台外壳）', await page.locator('aside').count(), 0)
-  check('没有可改设定的输入框', await page.locator('main textarea:not([id^="note-"])').count(), 0)
+  check('条目内没有可改设定的输入框', await page.locator('article input, article textarea').count(), 0)
   check('没有「导出设定集」按钮', await page.getByRole('button', { name: '导出设定集' }).count(), 0)
 
-  /* ---------- 留批注 ---------- */
-  await page.getByRole('button', { name: '批注「青蚨」' }).click()
+  /* ---------- 留批注（新 UI 常驻提交条：先填署名，再选条目、写、提交） ---------- */
+  await page.locator('#share-name').fill('读者')
+  await page.getByRole('button', { name: '写批注「青蚨」' }).click()
   await sleep(250)
-  await page.locator('#note-terms-青蚨').fill('跟第三章的师承对不上')
-  await page.getByRole('button', { name: '留批注' }).click()
+  await page.locator('main textarea').fill('跟第三章的师承对不上')
+  await page.getByRole('button', { name: '提交批注' }).click()
   await page.waitForTimeout(600)
   const afterNote = await page.locator('main').first().innerText()
   has('批注出现在条目下', afterNote, '跟第三章的师承对不上')
