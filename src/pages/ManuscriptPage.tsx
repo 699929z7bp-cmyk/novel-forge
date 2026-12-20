@@ -1397,9 +1397,39 @@ function Editor({
   }, [])
   /* 判据用「正文列宽」而不是「纸面宽」：纸面有栏宽上限（约 600px），
      窗口拉到 2000 也还是 600，永远达不到 620 —— 拿它判断会导致随查永远开不起来。 */
-  const colIfAside = workW - asideWidth
-  const asideNarrow = !!asideOn && workW > 0 && colIfAside < 620
+  /* 打开随查后正文列至少留这么多：低于 540（约 34 字/行）就别开了。
+     原来卡 620（40 字/行）——等于在 1280 这个 Tauri 默认窗口下随查永远开不了，
+     一个功能被阈值砍掉半边。现在把「栏宽」也当变量：窄窗口自动压到 240 再判断能不能塞。 */
+  const FIT_MIN = 540
+  const ASIDE_MIN = 240
+  /** 最多能给随查多少（正文先占 540） */
+  const room = workW > 0 ? workW - FIT_MIN : Number.POSITIVE_INFINITY
+  /** 这次实际用多宽：偏好的宽度与「能给的」取小，下限 240 */
+  const asideFit = Math.min(Math.max(ASIDE_MIN, asideWidth), Math.max(ASIDE_MIN, room))
+  /** 这个窗口开不了随查（连 240 都腾不出来） */
+  const canOpen = room >= ASIDE_MIN
+  const asideNarrow = !!asideOn && !canOpen
   const asideShown = !!asideOn && !zen && !asideNarrow
+  /* 窄窗点「随查」的诚实反馈（3-1 遗留）：
+     原来点了只会亮灯、栏不出现，作者以为坏了。现在这种「开了也看不见」的点击
+     不改偏好、不亮灯，只在工具条下给一条 1.8 秒提示，说清怎么才能用上。
+     1.8 秒是按「中文约 15 字/秒」估的可读时长，不是随手定的 1.2。 */
+  const wouldNarrow = workW > 0 && !canOpen
+  const [asideHint, setAsideHint] = useState<string | null>(null)
+  const asideHintTimer = useRef<number | null>(null)
+  const flashAsideHint = () => {
+    setAsideHint(
+      `窗口太窄：开随查要给正文留 540px，这里只有 ${Math.max(0, workW)}px。拉宽窗口，或收起左侧章节列表再来。`,
+    )
+    if (asideHintTimer.current) window.clearTimeout(asideHintTimer.current)
+    asideHintTimer.current = window.setTimeout(() => setAsideHint(null), 1800)
+  }
+  useEffect(
+    () => () => {
+      if (asideHintTimer.current) window.clearTimeout(asideHintTimer.current)
+    },
+    [],
+  )
   /* 随查不需要跟着每个键走：每敲一个字就把人物、词条、数值各扫一遍全文，
      9000 字 × N 个实体是这一页最贵的一步。用一份 300ms 防抖后的正文去匹配，
      打字时右栏慢半拍，编辑器不受影响。 */
@@ -2025,7 +2055,7 @@ function Editor({
   const aside = (
     <aside
       aria-label="随查"
-      style={{ width: asideWidth }}
+      style={{ width: asideFit }}
       className="relative flex shrink-0 flex-col overflow-y-auto border-l border-line bg-paper-deep/25 thin-scroll">
       <div
         role="separator"
@@ -2377,12 +2407,17 @@ function Editor({
           {!zen && (
             <button
               onClick={() => {
+                /* 开了也看不见的时候别改偏好：亮着灯却没栏，比不给开更让人怀疑软件坏了 */
+                if (!asideOn && wouldNarrow) {
+                  flashAsideHint()
+                  return
+                }
                 setAsideOn(!asideOn)
                 safeSet('nf:aside', asideOn ? '0' : '1')
               }}
               title={
                 asideNarrow
-                  ? `窗口太窄，随查已临时收起（打开后正文只剩 ${Math.max(0, colIfAside)}px）；拉宽窗口或收起章节列表会自动恢复`
+                  ? `窗口太窄：开随查要给正文留 540px，这里只有 ${Math.max(0, workW)}px；拉宽窗口或收起章节列表就能开`
                   : asideOn
                     ? '收起右侧随查栏'
                     : '打开随查栏（细纲 / 伏笔 / 人物 / 名词 / 数值）；可拖左缘调宽'
@@ -2406,6 +2441,18 @@ function Editor({
           )}
         </div>
       </div>
+
+      {asideHint && (
+        <div
+          data-testid="aside-hint"
+          role="status"
+          aria-live="polite"
+          className="flex items-start gap-2 border-b border-warn-line bg-warn-bg px-5 py-1.5 text-small text-warn-ink-strong"
+        >
+          <span aria-hidden className="mt-[3px] h-1.5 w-1.5 shrink-0 rounded-full bg-warn-dot" />
+          <span className="min-w-0">{asideHint}</span>
+        </div>
+      )}
 
       {findOpen && (
         <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface py-1.5 px-5">

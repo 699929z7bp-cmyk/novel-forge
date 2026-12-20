@@ -112,6 +112,40 @@ for (const [w, h] of [[1440, 900], [1280, 840], [960, 620]]) {
   check(`${tag} 按钮都点得到`, Object.values(m.hits).every((v) => v === 'ok'), m.hits)
   const [minLines, minChars] = w >= 1440 ? [20, 38] : w >= 1280 ? [18, 33] : [10, 30]
   check(`${tag} 一屏 ≥${minLines} 行且 ≥${minChars} 字/行`, m.lines >= minLines && m.chars >= minChars, { lines: m.lines, chars: m.chars })
+
+  /* 3-1 遗留：窄窗点「随查」不能只亮灯。960 太窄（开了正文只剩 460px 左右），
+     应当给一条 1.8s 提示且不亮灯、不出栏；1280 够宽，点了要真的出栏。 */
+  const clickAside = () =>
+    page.evaluate(() => {
+      const b = [...document.querySelectorAll('button')].find((x) => (x.textContent || '').trim() === '随查')
+      if (!b) return 'absent'
+      b.click()
+      return b.getAttribute('aria-pressed')
+    })
+
+  if (w === 960) {
+    const before = await clickAside()
+    await sleep(150)
+    const st = await page.evaluate(() => ({
+      hint: document.querySelector('[data-testid="aside-hint"]')?.textContent?.trim() ?? null,
+      aside: !!document.querySelector('aside[aria-label="随查"]'),
+    }))
+    check('960 点随查：给提示、不亮灯、不出栏', !!st.hint && !st.aside && before !== 'true', { ...st, pressed: before })
+    await sleep(2200)
+    const gone = await page.evaluate(() => !document.querySelector('[data-testid="aside-hint"]'))
+    check('960 提示 1.8 秒后自动消失', gone, gone)
+  } else {
+    /* 1440 默认就常驻着，第一次点击是「收起」；1280 是「打开」。只断言翻转，不假设初始态 */
+    const was = await page.evaluate(() => !!document.querySelector('aside[aria-label="随查"]'))
+    await clickAside()
+    await sleep(250)
+    const now = await page.evaluate(() => ({
+      aside: !!document.querySelector('aside[aria-label="随查"]'),
+      hint: !!document.querySelector('[data-testid="aside-hint"]'),
+    }))
+    check(`${tag} 点随查能真的开/关`, now.aside !== was && !now.hint, { was, now })
+  }
+
   await ctx.close()
 }
 
