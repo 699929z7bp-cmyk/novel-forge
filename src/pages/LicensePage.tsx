@@ -2,11 +2,22 @@ import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { Badge, Btn, Field, Input, PageHeader, Section } from '../components/ui'
-import { loadPlan, planOf, seatRoom, type PlanId } from '../lib/license'
+import { appendPlanActivity, loadPlan, planOf, readPlanActivity, seatRoom, type PlanId } from '../lib/license'
 import { fetchLicenseStatus, redeemLicense, type LicenseStatus } from '../lib/licenseCloud'
 import { restorePlanFromCloud } from '../lib/licenseRestore'
 import { readSettings } from '../lib/sync'
 import { toast } from '../lib/toast'
+
+/** 把服务端一句笼统的「无效」翻成人话：过期 / 已用 / 设备上限各有各的下一步 */
+function refineError(message?: string): string {
+  const m = (message ?? '').trim()
+  if (!m) return '授权码无效：请核对码是否抄错，或联系服务方'
+  if (/过期|expired/i.test(m)) return `${m}。这个码已过有效期，找服务方换一个新码`
+  if (/已用|已绑定|used|occupied/i.test(m)) return `${m}。一个码只能绑一个账号，换设备请登录同一账号，不要重复绑`
+  if (/设备|device|席位|seat/i.test(m)) return `${m}。设备 / 席位已满，先解绑旧设备或升级席位`
+  if (/撤销|revoked|无效|不存在|invalid/i.test(m)) return `${m}。请确认码没抄错，或联系服务方重新发放`
+  return m
+}
 
 export function LicensePage() {
   const [plan, setPlan] = useState<PlanId>(loadPlan)
@@ -14,6 +25,7 @@ export function LicensePage() {
   const [checking, setChecking] = useState(false)
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null)
   const [status, setStatus] = useState<LicenseStatus | null>(null)
+  const [activity, setActivity] = useState(() => readPlanActivity())
   const members = useLiveQuery(() => db.members.count(), []) ?? 0
   const cur = planOf(plan)
   const room = seatRoom(plan, members)
@@ -49,10 +61,14 @@ export function LicensePage() {
       ok: r.ok,
       message: r.ok
         ? `校验通过，已绑定到你当前账号（${planOf(r.plan!).name}）`
-        : r.message ?? '授权码无效',
+        : refineError(r.message),
     })
     if (r.ok) {
       setPlan(r.plan!)
+      // 只记后四位，完整码不落地
+      const tail = key.trim().replace(/-/g, '').slice(-4)
+      appendPlanActivity({ at: Date.now(), plan: r.plan!, tail })
+      setActivity(readPlanActivity())
       void fetchLicenseStatus().then(setStatus)
       toast('授权码校验通过', 'ok')
     }
@@ -144,6 +160,22 @@ export function LicensePage() {
         <p className="mt-2 text-small leading-relaxed text-ink-soft/85">
           一个授权码只能绑定一个账号；换设备登录同一账号仍然有效。码不存在、已撤销、已过期或被别的账号占用，都会被拒绝。
         </p>
+      </Section>
+
+      <Section title="激活历史" desc="本机成功校验过的授权码记录，只留后四位与时间，完整码不落地。换设备出问题可对一对什么时候绑过。">
+        {activity.length === 0 ? (
+          <p className="text-small leading-relaxed text-ink-soft/85">还没有在本机激活过。校验通过一条授权码后，这里会记一笔。</p>
+        ) : (
+          <ul className="space-y-1">
+            {activity.map((a, i) => (
+              <li key={i} className="flex flex-wrap items-center gap-2 rounded-lg border border-line/70 bg-paper/50 px-2.5 py-1.5 text-small">
+                <span className="tabular-nums text-ink-soft">{new Date(a.at).toLocaleString('zh-CN', { hour12: false })}</span>
+                <Badge tone="brand">{planOf(a.plan).name}</Badge>
+                <span className="font-mono text-ink-soft/85">••••{a.tail}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </Section>
 
       <Section title="使用说明">

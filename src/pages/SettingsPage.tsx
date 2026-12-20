@@ -1,6 +1,6 @@
-import { useEffect, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { Badge, Btn, PageHeader, Section } from '../components/ui'
+import { Badge, Btn, Input, PageHeader, Section } from '../components/ui'
 import { AiConfig } from '../components/AiConfig'
 import { SyncPanel } from '../components/SyncPanel'
 import { BackupPanel } from '../components/BackupPanel'
@@ -33,20 +33,6 @@ const TABS: { key: Tab; label: string; hint: string }[] = [
 /** 老链接（?tab=about 等）照旧能用；原来的六个 key 全部保留 */
 const isValidTab = (v: string | null): v is Tab => TABS.some((t) => t.key === v)
 
-/** 标签栏两档：窄屏横条（可横向滑）/ 宽屏纵向侧栏。aria-orientation 要跟着真实布局走 */
-function useVerticalTabRail(): boolean {
-  const [vertical, setVertical] = useState(
-    () => typeof window === 'undefined' || window.matchMedia('(min-width: 640px)').matches,
-  )
-  useEffect(() => {
-    const mq = window.matchMedia('(min-width: 640px)')
-    const onChange = () => setVertical(mq.matches)
-    mq.addEventListener('change', onChange)
-    return () => mq.removeEventListener('change', onChange)
-  }, [])
-  return vertical
-}
-
 /**
  * 设置：账号、套餐、外观、同步、数据、AI、关于、高级都收在这一页。
  * 同步分区里只放同步本身的东西 —— 登录、退出、AI 配置都不许混进来。
@@ -60,7 +46,25 @@ export function SettingsPage() {
   })()
   const [tab, setTab] = useState<Tab>(initial)
   const [params, setParams] = useSearchParams()
-  const verticalRail = useVerticalTabRail()
+  /** 设置搜索：按分区名 / 提示 / 关键词定位到分区，八个分区不用滚动找 */
+  const [query, setQuery] = useState('')
+  const KEYWORDS: Record<Tab, string> = {
+    account: '账号 登录 退出 注销 安全 密码',
+    plan: '权益 席位 套餐 档位 版本',
+    appearance: '外观 主题 深浅 配色 排版 字号 密度 专注 高对比',
+    sync: '同步 云端 邀请 协作 冲突 服务器',
+    data: '数据 备份 导出 快照 占用 清空',
+    ai: 'ai 模型 接口 密钥 外发 温度',
+    about: '关于 版本 更新 协议 隐私 条款 帮助',
+    advanced: '高级 服务器地址 重置 危险',
+  }
+  const matched = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return TABS
+    return TABS.filter((t) =>
+      `${t.label} ${t.hint} ${KEYWORDS[t.key]}`.toLowerCase().includes(q),
+    )
+  }, [query])
 
   /* 分区要进 URL：能分享、能刷新、后退回上一分区而不是直接离开设置页 */
   const goTab = (key: Tab) => {
@@ -91,12 +95,6 @@ export function SettingsPage() {
     setTab(isValidTab(t) ? t : 'account')
   }, [loc.search])
 
-  /* 窄屏横条里，选中的分区要滑进视野：从 ?tab=advanced 直接进来也能看见自己在哪 */
-  useEffect(() => {
-    if (verticalRail) return
-    document.getElementById(`settings-tab-${tab}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [tab, verticalRail])
-
   const [signed, setSigned] = useState(() => !!readSettings())
   const [who] = useState(() => lastUsername())
   const [busy, setBusy] = useState(false)
@@ -118,18 +116,34 @@ export function SettingsPage() {
       <PageHeader
         title="偏好设置"
         desc="账号、权益、写作偏好、同步、数据、AI 都在这一页。写作相关的九个阶段不在这里。"
-        actions={<Badge tone={signed ? 'brand' : 'muted'}>{signed ? `已登录 · ${who || '账号'}` : '未登录'}</Badge>}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={signed ? 'brand' : 'muted'}>{signed ? `已登录 · ${who || '账号'}` : '未登录'}</Badge>
+            <Btn variant="outline" onClick={() => navigate('/overview')}>返回工作台</Btn>
+          </div>
+        }
       />
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
-        <div
-          role="tablist"
-          aria-label="设置分区"
-          aria-orientation={verticalRail ? 'vertical' : 'horizontal'}
-          onKeyDown={onTabKeyDown}
-          className="thin-scroll sticky top-0 z-10 flex scroll-px-2 gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1.5 sm:top-4 sm:w-52 sm:shrink-0 sm:flex-col sm:gap-0 sm:overflow-visible"
-        >
-          {TABS.map((t) => (
+      <div className="flex items-start gap-4">
+        <div className="sticky top-4 w-52 shrink-0 space-y-2">
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="搜设置…"
+            aria-label="搜索设置分区"
+            className="h-9 text-small"
+          />
+          <div
+            role="tablist"
+            aria-label="设置分区"
+            aria-orientation="vertical"
+            onKeyDown={onTabKeyDown}
+            className="rounded-xl border border-line bg-surface p-1.5"
+          >
+          {matched.length === 0 && (
+            <div className="px-3 py-4 text-center text-small text-ink-soft/85">没找到相关分区</div>
+          )}
+          {matched.map((t) => (
             <button
               key={t.key}
               id={`settings-tab-${t.key}`}
@@ -139,14 +153,17 @@ export function SettingsPage() {
               aria-controls={`settings-panel-${t.key}`}
               tabIndex={tab === t.key ? 0 : -1}
               onClick={() => goTab(t.key)}
-              className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-left text-small transition-[color,background-color,border-color,box-shadow] sm:mb-0.5 sm:w-full sm:px-3 sm:py-2 sm:text-body ${
+              className={`group mb-0.5 w-full rounded-lg px-3 py-2 text-left text-body transition-[color,background-color,border-color,box-shadow] ${
                 tab === t.key ? 'bg-brand/10 text-ink' : 'text-ink-soft hover:bg-paper/70 hover:text-ink'
               }`}
             >
               <div className="font-medium">{t.label}</div>
-              <div className="mt-0.5 hidden text-small text-ink-soft sm:block">{t.hint}</div>
+              <div className={`mt-0.5 text-small text-ink-soft transition-opacity ${tab === t.key ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
+                {t.hint}
+              </div>
             </button>
           ))}
+          </div>
         </div>
 
         <div

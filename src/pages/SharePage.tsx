@@ -13,7 +13,6 @@ import {
 } from '../lib/share'
 import type { ShareNoteRow, ShareRow } from '../db/types'
 import { Badge, Btn, EmptyHint, PageSkeleton } from '../components/ui'
-import { Popover } from '../components/Popover'
 
 /**
  * 只读设定集（D2 + D3）。
@@ -23,6 +22,9 @@ import { Popover } from '../components/Popover'
  * 唯一能写的是批注 —— 而且批注只存在这份快照上，改不到原稿。
  *
  * 页面自己读库（不依赖 Layout 里的当前项目），因为链接里只有 token。
+ *
+ * 版式：署名前置到页头、即时持久化；批注走一条常驻的提交条（先选条目、再写、再提交），
+ * 避免每条各弹一个输入框导致「写了却忘点提交」。
  */
 
 const T = (at: number): string => {
@@ -40,6 +42,9 @@ const REASON: Record<Exclude<ShareLoad, { ok: true }>['reason'], string> = {
   unavailable: '云端还没开通分享功能，这条链接在当前服务器上读不到。请让作者改用导出的设定集文件，或等云端更新后再打开。',
 }
 
+/** 批注目标：定位到某一条目，提交时挂到它下面 */
+type DraftTarget = { sectionId: string; itemTitle: string }
+
 export function SharePage() {
   const { token = '' } = useParams()
   const [state, setState] = useState<ShareLoad | null>(null)
@@ -51,6 +56,10 @@ export function SharePage() {
       return ''
     }
   })
+  /** 统一提交条的状态：当前批注目标 + 草稿 */
+  const [target, setTarget] = useState<DraftTarget | null>(null)
+  const [draft, setDraft] = useState('')
+  const draftInputId = useId()
 
   useEffect(() => {
     let on = true
@@ -72,6 +81,17 @@ export function SharePage() {
     }
   }, [token])
 
+  /** 署名即时持久化：写批注前一定已经填好，作者看到的不是「读者说」 */
+  const changeName = (v: string) => {
+    setName(v)
+    try {
+      if (v.trim()) localStorage.setItem('nf:share-name', v.trim())
+      else localStorage.removeItem('nf:share-name')
+    } catch {
+      /* 隐私模式存不了，不影响本次批注 */
+    }
+  }
+
   const notesByItem = useMemo(() => {
     const map = new Map<string, ShareNoteRow[]>()
     for (const n of notes) {
@@ -86,12 +106,17 @@ export function SharePage() {
   const addNote = async (sectionId: string, itemTitle: string, text: string) => {
     const row = await addShareNote(token, { sectionId, itemTitle }, text, name)
     if (!row) return
-    try {
-      if (name.trim()) localStorage.setItem('nf:share-name', name.trim())
-    } catch {
-      /* 隐私模式存不了，不影响这次批注 */
-    }
+    changeName(name.trim())
     setNotes((prev) => [...prev, row])
+  }
+
+  /** 提交条：署名缺失时先挡住，草稿清空，避免「写了却没提交」 */
+  const submitDraft = () => {
+    if (!target || !draft.trim()) return
+    if (!name.trim()) return
+    void addNote(target.sectionId, target.itemTitle, draft.trim())
+    setDraft('')
+    setTarget(null)
   }
 
   if (state == null) return <PageSkeleton />
@@ -110,7 +135,7 @@ export function SharePage() {
   const open = notes.filter((n) => !n.resolved).length
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-6 py-10">
+    <main className="mx-auto w-full max-w-3xl px-6 py-10 pb-40">
       <header className="border-b border-line pb-5">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="warn">只读</Badge>
@@ -121,18 +146,34 @@ export function SharePage() {
         </div>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink">{doc.project} · 设定集</h1>
         <p className="mt-1 text-small text-ink-soft/85">{doc.meta.join(' · ')}</p>
+
+        {/* 署名前置：写批注前就被看到，并即时存住 */}
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-surface px-3.5 py-2.5">
+          <label htmlFor="share-name" className="text-small font-medium text-ink-soft">
+            我的署名
+          </label>
+          <input
+            id="share-name"
+            value={name}
+            onChange={(e) => changeName(e.target.value)}
+            placeholder="怎么称呼你（作者会看到）"
+            className="min-w-[12rem] flex-1 rounded-md border border-line bg-paper px-2 py-1.5 text-small text-ink outline-none focus:border-brand"
+          />
+          <span className="text-small text-ink-soft/85">
+            {name.trim() ? '已记下，换设备也会带上' : '写给作者前先填一下'}
+          </span>
+        </div>
+
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <Btn
-            size="sm"
-            variant="outline"
-            onClick={() => downloadShareDoc(doc, 'md')}
-          >
+          <Btn size="sm" variant="outline" onClick={() => downloadShareDoc(doc, 'md')}>
             下载 {BIBLE_FORMAT_LABEL.md}
           </Btn>
           <Btn size="sm" variant="ghost" onClick={() => downloadShareDoc(doc, 'html')}>
             下载 {BIBLE_FORMAT_LABEL.html}
           </Btn>
-          <span className="text-small text-ink-soft/85">这份设定集冻结在分享那一刻，作者之后改的原稿不会影响它。</span>
+          <span className="text-small text-ink-soft/85">
+            下载到本机，格式见按钮；这份设定集冻结在分享那一刻，作者之后改的原稿不会影响它。
+          </span>
         </div>
       </header>
 
@@ -165,7 +206,10 @@ export function SharePage() {
           index={i}
           section={s}
           notesByItem={notesByItem}
-          onAdd={(itemTitle, text) => addNote(s.id, itemTitle, text)}
+          onStartNote={(itemTitle) => {
+            setTarget({ sectionId: s.id, itemTitle })
+            setDraft('')
+          }}
           onResolve={(id, v) => {
             void resolveShareNote(id, v)
             setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, resolved: v } : n)))
@@ -184,16 +228,39 @@ export function SharePage() {
         </p>
       </footer>
 
-      {/* 读者名：批注要署名，否则编辑看到的是「读者说」 */}
-      <div className="mt-4 flex items-center gap-2 text-small text-ink-soft">
-        <label htmlFor="share-name">署名</label>
-        <input
-          id="share-name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="怎么称呼你（可留空）"
-          className="w-40 rounded-md border border-line bg-surface px-2 py-1 text-small text-ink outline-none focus:border-brand"
-        />
+      {/* 统一提交条：常驻底部，选条目 → 写 → 提交，显式提示未提交草稿 */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur">
+        <div className="mx-auto flex w-full max-w-3xl flex-wrap items-end gap-2 px-6 py-3">
+          <div className="min-w-0 flex-1">
+            <div className="mb-1 flex items-center gap-2 text-small">
+              <span className="font-medium text-ink-soft">
+                {target ? `批注：${target.itemTitle}` : '给某一条写批注'}
+              </span>
+              {draft.trim() && <span className="text-warn-ink">草稿未提交</span>}
+            </div>
+            <label className="sr-only" htmlFor={draftInputId}>
+              批注内容
+            </label>
+            <textarea
+              id={draftInputId}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              rows={2}
+              disabled={!target}
+              className="w-full resize-none rounded-md border border-line bg-paper px-2.5 py-1.5 text-small text-ink outline-none focus:border-brand disabled:opacity-60"
+              placeholder={target ? '例：师承关系跟第三章对不上' : '先点某一条右侧的「写批注」'}
+            />
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {!name.trim() && <span className="text-small text-warn-ink">先填上方署名</span>}
+            <Btn size="sm" variant="ghost" onClick={() => { setTarget(null); setDraft('') }} disabled={!target}>
+              取消
+            </Btn>
+            <Btn size="sm" onClick={submitDraft} disabled={!target || !draft.trim() || !name.trim()}>
+              提交批注
+            </Btn>
+          </div>
+        </div>
       </div>
     </main>
   )
@@ -203,14 +270,14 @@ function SectionBlock({
   index,
   section,
   notesByItem,
-  onAdd,
+  onStartNote,
   onResolve,
   onDelete,
 }: {
   index: number
   section: BibleSection
   notesByItem: Map<string, ShareNoteRow[]>
-  onAdd: (itemTitle: string, text: string) => void
+  onStartNote: (itemTitle: string) => void
   onResolve: (id: number, v: boolean) => void
   onDelete: (id: number) => void
 }) {
@@ -227,7 +294,7 @@ function SectionBlock({
             block={b}
             sectionId={section.id}
             notesByItem={notesByItem}
-            onAdd={onAdd}
+            onStartNote={onStartNote}
             onResolve={onResolve}
             onDelete={onDelete}
           />
@@ -241,14 +308,14 @@ function Block({
   block,
   sectionId,
   notesByItem,
-  onAdd,
+  onStartNote,
   onResolve,
   onDelete,
 }: {
   block: BibleBlock
   sectionId: string
   notesByItem: Map<string, ShareNoteRow[]>
-  onAdd: (itemTitle: string, text: string) => void
+  onStartNote: (itemTitle: string) => void
   onResolve: (id: number, v: boolean) => void
   onDelete: (id: number) => void
 }) {
@@ -289,7 +356,7 @@ function Block({
           key={it.title}
           item={it}
           notes={notesByItem.get(`${sectionId}|${it.title}`) ?? []}
-          onAdd={onAdd}
+          onStartNote={onStartNote}
           onResolve={onResolve}
           onDelete={onDelete}
         />
@@ -315,22 +382,20 @@ function Fields({ rows }: { rows: [string, string][] }) {
 function Item({
   item,
   notes,
-  onAdd,
+  onStartNote,
   onResolve,
   onDelete,
 }: {
   item: BibleItem
   notes: ShareNoteRow[]
-  onAdd: (itemTitle: string, text: string) => void
+  onStartNote: (itemTitle: string) => void
   onResolve: (id: number, v: boolean) => void
   onDelete: (id: number) => void
 }) {
-  const [text, setText] = useState('')
-  const noteInputId = useId()
   const pending = notes.filter((n) => !n.resolved).length
 
   return (
-    <article className="rounded-xl border border-line bg-surface px-3.5 py-3">
+    <article className="panel px-3.5 py-3">
       <div className="flex flex-wrap items-baseline gap-x-2">
         <h3 className="text-sm font-medium text-ink">{item.title}</h3>
         {item.meta && <span className="text-small text-ink-soft/85">{item.meta}</span>}
@@ -341,49 +406,9 @@ function Item({
               {pending > 0 ? ` · ${pending} 未处理` : ''}
             </span>
           )}
-          <Popover
-            align="right"
-            panelRole="dialog"
-            label={`批注「${item.title}」`}
-            panelClassName="w-72 p-2.5"
-            trigger={({ toggle }) => (
-              <Btn size="xs" variant="ghost" onClick={toggle} aria-label={`批注「${item.title}」`}>
-                批注
-              </Btn>
-            )}
-          >
-            {(close) => (
-              <div className="space-y-2">
-                <label className="block text-small text-ink-soft" htmlFor={noteInputId}>
-                  这一段哪里不对、哪里没讲清？
-                </label>
-                <textarea
-                  id={noteInputId}
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  rows={3}
-                  className="w-full rounded-md border border-line bg-paper px-2 py-1.5 text-small text-ink outline-none focus:border-brand"
-                  placeholder="例：师承关系跟第三章对不上"
-                />
-                <div className="flex justify-end gap-1.5">
-                  <Btn size="xs" variant="ghost" onClick={close}>
-                    算了
-                  </Btn>
-                  <Btn
-                    size="xs"
-                    onClick={() => {
-                      if (!text.trim()) return
-                      onAdd(item.title, text)
-                      setText('')
-                      close()
-                    }}
-                  >
-                    留批注
-                  </Btn>
-                </div>
-              </div>
-            )}
-          </Popover>
+          <Btn size="xs" variant="ghost" onClick={() => onStartNote(item.title)} aria-label={`写批注「${item.title}」`}>
+            写批注
+          </Btn>
         </span>
       </div>
 

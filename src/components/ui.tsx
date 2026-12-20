@@ -14,7 +14,7 @@ const cls = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).
 
 /* ---------- 表单控件 ---------- */
 
-const controlBase = 'ctl min-h-11 w-full rounded-lg px-3 py-2 text-body text-ink outline-none placeholder:text-ink-soft/85 sm:min-h-0'
+const controlBase = 'ctl w-full rounded-lg px-3 py-2 text-body text-ink outline-none placeholder:text-ink-soft/85 '
 
 /* ---------- 数据表格单元格样式（细纲宽表等自研表格共用，单一真源） ---------- */
 /** 行内输入框：透明底、聚焦才显边框，避免整表都是输入框框线 */
@@ -128,13 +128,13 @@ export function Field({
       <span id={uid} className="mb-1.5 flex items-baseline gap-1 text-small font-medium tracking-[0.02em] text-ink-soft">
         {label}
         {required && <span className="text-danger-dot">*</span>}
-        {ok && !error && <span className="ml-auto text-micro font-normal text-brand">✓</span>}
+        {ok && !error && <span className="ml-auto text-label font-normal text-brand">✓</span>}
       </span>
       {items.map((item, i) => (i === 0 ? control : item))}
       {error ? (
-        <span id={errId} className="mt-1 block text-micro leading-relaxed text-danger-ink">{error}</span>
+        <span id={errId} className="mt-1 block text-label leading-relaxed text-danger-ink">{error}</span>
       ) : hint ? (
-        <span className="mt-1 block text-micro leading-relaxed text-ink-soft/85">{hint}</span>
+        <span className="mt-1 block text-label leading-relaxed text-ink-soft/85">{hint}</span>
       ) : null}
     </div>
   )
@@ -143,18 +143,25 @@ export function Field({
 /* ---------- 按钮 ---------- */
 
 type Variant = 'primary' | 'outline' | 'ghost' | 'danger'
-type Size = 'xs' | 'sm' | 'md'
+type Size = 'xs' | 'toolbar' | 'sm' | 'md'
 
 /**
  * 尺寸用固定高度而不是 py：高度一致，排在一行才不会一高一低。
  * xs 专给表格行内、徽标旁的小操作；md 是默认档。
+ * toolbar 与 sm 同高但左右更紧、圆角更小——密集工具栏里一排放五六个按钮时不显得松散。
  */
 const sizes: Record<Size, string> = {
   xs: 'h-6 gap-1 rounded-md px-1.5 text-small',
+  toolbar: 'h-7 gap-1 rounded-md px-1.5 text-small',
   sm: 'h-7 gap-1 rounded-md px-2 text-small',
   md: 'h-8 gap-1.5 rounded-lg px-3 text-small',
 }
 
+/**
+ * outline 与 ghost 的差别要一眼可辨：outline 有常驻纸面 + 描边（是个「块」），
+ * ghost 没有常驻边界，只在 hover/按下时浮出一条淡边（是个「动作」）。
+ * 密集工具栏里靠这个区分「能点的按钮」和「次要动作」，不再全靠颜色深浅猜。
+ */
 const variants: Record<Variant, string> = {
   primary: 'btn-solid text-surface',
   outline: 'btn-paper text-ink',
@@ -180,14 +187,14 @@ export function Btn({
     <button
       {...rest}
       className={cls(
-        // after 是给自己扩的点击热区：视觉不变，手指按得中
+        // after 是给自己扩的点击热区：视觉不变，鼠标和键盘之外的点选也更容易命中
         'relative inline-flex shrink-0 items-center justify-center whitespace-nowrap font-medium',
         'after:absolute after:-inset-1 after:content-[""]',
         'transition-[color,background-color,border-color,box-shadow,transform] duration-150',
         'active:translate-y-px disabled:pointer-events-none disabled:opacity-40',
         sizes[size],
         icon && 'px-0',
-        icon && (size === 'md' ? 'w-8' : size === 'sm' ? 'w-7' : 'w-6'),
+        icon && (size === 'md' ? 'w-8' : size === 'sm' || size === 'toolbar' ? 'w-7' : 'w-6'),
         variants[variant],
         className,
       )}
@@ -202,9 +209,16 @@ export function Btn({
 /**
  * 卡片：全站统一的承载单元。三级高度，纸面一层纹理。
  *
- * primary   抬起来的主卡（elev-2），一屏里只该有一两张
- * secondary 贴合的次卡（elev-1 + 半透明纸面），用来衬托主卡
- * inline    没有卡片壳，只有一条上分隔线，用于「同一组里继续往下看」的段落
+ * 使用边界（资深作者项目的硬规矩，别再裸写 div.rounded-xl）：
+ *   primary   抬起来的主卡（elev-2）+ 半透明纸面。每页最多 1–2 张，放这一页的主对象。
+ *             典型：Hero、正文编辑器、章节表、运营主面板。
+ *   secondary 贴合的次卡（elev-1 + 半透明纸面），衬托主卡，放并列的信息区块。
+ *             典型：统计卡、体检区、辅助说明条。
+ *   inline    没有卡片壳，只有一条上分隔线，用于「同一组里继续往下看」的段落。
+ *             典型：列表项内嵌、折叠详情、连续的小节。
+ *
+ * 判断口诀：这页的主角是谁 → primary；和主角并列的块 → secondary；
+ * 主角内部的连续段落 → inline。只是「一块浅底说明」够不上卡片语义时，用 .panel 原子类。
  */
 export function Card({
   title,
@@ -217,6 +231,7 @@ export function Card({
   interactive,
   level = 'primary',
   index,
+  id,
 }: {
   title?: ReactNode
   desc?: ReactNode
@@ -231,6 +246,8 @@ export function Card({
   level?: 'primary' | 'secondary' | 'inline'
   /** 有信息含义的编号（步骤号、卷号）；纯装饰别传 */
   index?: string
+  /** 锚点 id：长文档（法律页等）用它做目录跳转 */
+  id?: string
 }) {
   const bar = { brand: 'bg-brand', warn: 'bg-warn-dot', neutral: 'bg-ink-soft/30' }[accent ?? 'brand']
   const shell =
@@ -274,6 +291,7 @@ export function Card({
   )
   return (
     <section
+      id={id}
       className={cls(
         shell,
         level === 'inline' && 'rounded-none',
@@ -287,21 +305,31 @@ export function Card({
   )
 }
 
-/** 兼容旧调用：原来的 Section 现在就是卡片 */
+/** 兼容旧调用：原来的 Section 现在就是卡片。属性与 Card 对齐，页面不必绕过它另写裸卡片 */
 export function Section({
   title,
   desc,
   actions,
   children,
   className,
+  bodyClassName,
+  accent,
+  interactive,
   level,
+  index,
+  id,
 }: {
   title: ReactNode
   desc?: ReactNode
   actions?: ReactNode
   children: ReactNode
   className?: string
+  bodyClassName?: string
+  accent?: 'brand' | 'warn' | 'neutral'
+  interactive?: boolean
   level?: 'primary' | 'secondary' | 'inline'
+  index?: string
+  id?: string
 }) {
   return (
     <Card
@@ -309,7 +337,12 @@ export function Section({
       desc={desc}
       actions={actions}
       className={className}
+      bodyClassName={bodyClassName}
+      accent={accent}
+      interactive={interactive}
       level={level}
+      index={index}
+      id={id}
     >
       {children}
     </Card>
@@ -378,7 +411,7 @@ export function StatCard({
         emphasis ? 'card-primary bg-surface px-5 py-4' : 'card-secondary px-4 py-3.5',
       )}
     >
-      <div className="flex items-center gap-1.5 text-micro tracking-[0.04em] text-ink-soft">
+      <div className="flex items-center gap-1.5 text-label tracking-[0.04em] text-ink-soft">
         <span className={cls('h-1.5 w-1.5 rounded-full', dot)} />
         {label}
       </div>
@@ -394,7 +427,7 @@ export function StatCard({
         {unit && <span className="text-micro text-ink-soft">{unit}</span>}
       </div>
       {hint && (
-        <div className={cls('text-micro leading-relaxed text-ink-soft/85', emphasis ? 'mt-2' : 'mt-1.5')}>
+        <div className={cls('text-label leading-relaxed text-ink-soft/85', emphasis ? 'mt-2' : 'mt-1.5')}>
           {hint}
         </div>
       )}
@@ -454,11 +487,14 @@ export function Badge({
   children,
   tone = 'neutral',
   dot,
+  title,
 }: {
   children: ReactNode
   tone?: 'neutral' | 'brand' | 'accent' | 'warn' | 'danger' | 'muted'
   /** 左边加一个状态点：只在「这条有动静」时用，纯装饰别开 */
   dot?: boolean
+  /** 被折叠的次要信息放这里，鼠标悬停可见，不占视觉位 */
+  title?: string
 }) {
   const tones = {
     neutral: 'bg-paper-deep text-ink-soft',
@@ -478,6 +514,7 @@ export function Badge({
   }
   return (
     <span
+      title={title}
       className={cls(
         'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[6px] px-1.5 py-0.5 text-micro font-medium tracking-[0.06em]',
         tones[tone],

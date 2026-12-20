@@ -18,8 +18,8 @@ const today = (): string => {
 
 const money = (n: number): string => '¥' + n.toLocaleString('zh-CN')
 
-const expiryBadge = (date: string) => {
-  const st = expiryState(date, today())
+const expiryBadge = (date: string, remindDays = 60) => {
+  const st = expiryState(date, today(), remindDays)
   const d = daysUntil(date, today())
   if (st === 'none') return <Badge tone="muted">未定期</Badge>
   if (st === 'expired') return <Badge tone="danger">已到期 {Math.abs(d!)} 天</Badge>
@@ -30,15 +30,52 @@ const expiryBadge = (date: string) => {
 function ContractCard({ row, words }: { row: ContractRow; words: number }) {
   const [draft, setDraft] = useState<ContractRow>(row)
   const [saved, setSaved] = useState(false)
+  const [showAttach, setShowAttach] = useState(false)
+  const [showPay, setShowPay] = useState(false)
+  const [attName, setAttName] = useState('')
+  const [attSource, setAttSource] = useState<'local' | 'cloud'>('local')
+  const [payDate, setPayDate] = useState(today())
+  const [payAmount, setPayAmount] = useState('')
+  const [payNote, setPayNote] = useState('')
   const patch = (p: Partial<ContractRow>) => setDraft((d) => ({ ...d, ...p }))
 
-  const save = async () => {
-    await db.contracts.update(row.id!, { ...draft, platform: draft.platform.trim(), note: draft.note.trim(), updatedAt: now() })
+  const persist = async (next: ContractRow) => {
+    await db.contracts.update(row.id!, { ...next, updatedAt: now() })
+    setDraft(next)
     setSaved(true)
     window.setTimeout(() => setSaved(false), 1600)
   }
+  const save = async () => {
+    await persist({ ...draft, platform: draft.platform.trim(), note: draft.note.trim() })
+  }
+
+  const addAttachment = async () => {
+    const name = attName.trim()
+    if (!name) return
+    await persist({ ...draft, attachments: [...(draft.attachments ?? []), { name, source: attSource }] })
+    setAttName('')
+  }
+  const removeAttachment = async (i: number) => {
+    await persist({ ...draft, attachments: (draft.attachments ?? []).filter((_, k) => k !== i) })
+  }
+  const addPayment = async () => {
+    const amount = Math.max(0, Number(payAmount) || 0)
+    if (amount <= 0) return
+    await persist({ ...draft, payments: [...(draft.payments ?? []), { at: payDate, amount, note: payNote.trim() }] })
+    setPayAmount('')
+    setPayNote('')
+  }
+  const removePayment = async (i: number) => {
+    await persist({ ...draft, payments: (draft.payments ?? []).filter((_, k) => k !== i) })
+  }
 
   const pay = payByWords(words, draft.perThousand)
+  const payments = draft.payments ?? []
+  const paidTotal = payments.reduce((n, p) => n + p.amount, 0)
+  const remind = draft.remindDays ?? 60
+  /** 到期状态用 Badge 单列显示，不再埋在数字里；提醒天数可调 */
+  const dLeft = daysUntil(draft.copyrightUntil, today())
+  const dueBadge = expiryBadge(draft.copyrightUntil, remind)
 
   return (
     <Section
@@ -46,10 +83,10 @@ function ContractCard({ row, words }: { row: ContractRow; words: number }) {
         <span className="flex flex-wrap items-center gap-2">
           <span className="truncate">{draft.platform || '未填平台'}</span>
           <Badge tone="muted">{draft.mode}</Badge>
-          {expiryBadge(draft.copyrightUntil)}
+          {dueBadge}
         </span>
       }
-      desc={`签约 ${draft.signedAt || '未填'} · 按已写 ${words.toLocaleString()} 字可结 ${money(pay)}`}
+      desc={`签约 ${draft.signedAt || '未填'} · 按已写 ${words.toLocaleString()} 字可结 ${money(pay)} · 已到账 ${money(paidTotal)}`}
       actions={
         <ConfirmButton
           onConfirm={() => db.contracts.delete(row.id!)}
@@ -100,13 +137,106 @@ function ContractCard({ row, words }: { row: ContractRow; words: number }) {
         <Field label="签约日期">
           <Input type="date" value={draft.signedAt} onChange={(e) => patch({ signedAt: e.target.value })} />
         </Field>
-        <Field label="版权 / 授权到期" hint="到期前 60 天会标黄">
+        <Field label="版权 / 授权到期" hint={`到期前 ${remind} 天提醒`}>
           <Input type="date" value={draft.copyrightUntil} onChange={(e) => patch({ copyrightUntil: e.target.value })} />
         </Field>
+        <Field label="提前提醒天数" hint="到期前多少天开始标黄">
+          <Input
+            type="number"
+            min={1}
+            max={365}
+            value={remind}
+            onChange={(e) => patch({ remindDays: Math.min(365, Math.max(1, Number(e.target.value) || 60)) })}
+          />
+        </Field>
+        {dLeft != null && (
+          <div className="sm:col-span-2">
+            <div className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2 text-small leading-relaxed text-ink-soft">
+              到期提醒：{dueBadge}　·　{dLeft < 0 ? '已过期，续约或另签一条' : dLeft <= remind ? '进入提醒窗口，尽早联系平台' : '时间充裕，到期前再处理'}
+            </div>
+          </div>
+        )}
         <Field label="备注" className="sm:col-span-2">
           <Textarea grow rows={2} value={draft.note} onChange={(e) => patch({ note: e.target.value })} placeholder="结算方式、扣税、续约条件、编辑口头承诺…" />
         </Field>
       </div>
+
+      {/* 附件：本机 / 云端状态分开登记；本体不进本机台账，只留落点说明 */}
+      <div className="mt-4 border-t border-line/60 pt-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-small font-medium text-ink">附件</div>
+          <Btn size="sm" variant="ghost" onClick={() => setShowAttach((v) => !v)}>
+            {showAttach ? '收起' : '登记附件'}
+          </Btn>
+        </div>
+        {(draft.attachments ?? []).length === 0 ? (
+          <p className="mt-1 text-small text-ink-soft/85">合同扫描件 / PDF 放你本机或网盘，这里只记一个名字和位置，方便回查。</p>
+        ) : (
+          <ul className="mt-1.5 space-y-1">
+            {(draft.attachments ?? []).map((a, i) => (
+              <li key={i} className="flex flex-wrap items-center gap-2 rounded-lg border border-line/70 bg-paper/50 px-2.5 py-1.5 text-small">
+                <Badge tone={a.source === 'cloud' ? 'brand' : 'muted'}>{a.source === 'cloud' ? '云端' : '本机'}</Badge>
+                <span className="min-w-0 flex-1 truncate text-ink">{a.name}</span>
+                {a.note && <span className="text-ink-soft/85">{a.note}</span>}
+                <button type="button" onClick={() => void removeAttachment(i)} className="text-ink-soft/70 hover:text-danger-ink">移除</button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {showAttach && (
+          <div className="mt-2 flex flex-wrap items-end gap-2 rounded-lg border border-line/70 bg-paper/50 px-3 py-2.5">
+            <Field label="文件名 / 位置" className="min-w-[200px] flex-1">
+              <Input value={attName} onChange={(e) => setAttName(e.target.value)} placeholder="例：起点-买断合同-扫描件.pdf" />
+            </Field>
+            <Field label="存在哪">
+              <Select value={attSource} onChange={(e) => setAttSource(e.target.value as 'local' | 'cloud')}>
+                <option value="local">本机</option>
+                <option value="cloud">云端网盘</option>
+              </Select>
+            </Field>
+            <Btn size="sm" variant="primary" onClick={() => void addAttachment()} disabled={!attName.trim()}>登记</Btn>
+          </div>
+        )}
+      </div>
+
+      {/* 稿费流水：每笔到账挂在这条合同下，和保底 / 千字价对照 */}
+      <div className="mt-3 border-t border-line/60 pt-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-small font-medium text-ink">稿费流水 · 已记 {money(paidTotal)}</div>
+          <Btn size="sm" variant="ghost" onClick={() => setShowPay((v) => !v)}>
+            {showPay ? '收起' : '记一笔到账'}
+          </Btn>
+        </div>
+        {payments.length === 0 ? (
+          <p className="mt-1 text-small text-ink-soft/85">还没记账。每次结算到账记一笔，就能看出这条合同实际结了多少。</p>
+        ) : (
+          <ul className="mt-1.5 space-y-1">
+            {payments.map((p, i) => (
+              <li key={i} className="flex flex-wrap items-center gap-2 rounded-lg border border-line/70 bg-paper/50 px-2.5 py-1.5 text-small">
+                <span className="tabular-nums text-ink-soft">{p.at}</span>
+                <span className="font-medium tabular-nums text-ink">{money(p.amount)}</span>
+                {p.note && <span className="min-w-0 flex-1 truncate text-ink-soft/85">{p.note}</span>}
+                <button type="button" onClick={() => void removePayment(i)} className="ml-auto text-ink-soft/70 hover:text-danger-ink">移除</button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {showPay && (
+          <div className="mt-2 flex flex-wrap items-end gap-2 rounded-lg border border-line/70 bg-paper/50 px-3 py-2.5">
+            <Field label="到账日期">
+              <Input type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} />
+            </Field>
+            <Field label="金额（元）">
+              <Input type="number" min={0} value={payAmount} onChange={(e) => setPayAmount(e.target.value)} placeholder="0" className="w-28" />
+            </Field>
+            <Field label="备注（选填）" className="min-w-[160px] flex-1">
+              <Input value={payNote} onChange={(e) => setPayNote(e.target.value)} placeholder="例：8 月稿费，扣税后" />
+            </Field>
+            <Btn size="sm" variant="primary" onClick={() => void addPayment()} disabled={!payAmount || Number(payAmount) <= 0}>记一笔</Btn>
+          </div>
+        )}
+      </div>
+
       <div className="mt-3 flex items-center gap-2">
         <Btn variant="primary" onClick={() => void save()}>
           {saved ? '已保存' : '保存这条'}
@@ -146,6 +276,9 @@ export function ContractsPage() {
       signedAt: today(),
       copyrightUntil: '',
       note: '',
+      remindDays: 60,
+      attachments: [],
+      payments: [],
       createdAt: now(),
       updatedAt: now(),
     }
@@ -173,7 +306,7 @@ export function ContractsPage() {
       <PageHeader
         step="◫"
         title="合同与稿费"
-        desc="签约、保底、千字价、分成、版权到期，都记在这里。到期前 60 天会标黄，别等平台来提醒。"
+        desc="签约、保底、千字价、分成、版权到期、附件与到账，都记在这里。到期前会标黄，别等平台来提醒。"
         actions={<Badge tone="muted">本机台账 · 暂不同步</Badge>}
       />
 

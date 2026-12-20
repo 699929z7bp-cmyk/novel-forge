@@ -1,15 +1,23 @@
 import { useState, type ChangeEvent } from 'react'
 import { Btn, Field, Input, Section, Select } from '../ui'
 import {
+  applyDensity,
   applyPalette,
   applyTheme,
+  applyViewMode,
   PALETTES,
+  readDensity,
   readPalette,
   readThemePref,
+  readViewMode,
+  saveDensity,
   savePalette,
   saveTheme,
+  saveViewMode,
+  type Density,
   type Palette,
   type ThemePref,
+  type ViewMode,
 } from '../../lib/theme'
 import { detectFestival, getFestivalMeta, readFestivalEnabled, saveFestivalEnabled } from '../../lib/festival'
 import { readWritingPref, resetWritingPref, saveWritingPref, type WritingPref } from '../../lib/writingPref'
@@ -45,6 +53,8 @@ function readNum(key: string, fallback: number): number {
 export function AppearancePanel() {
   const [theme, setTheme] = useState<ThemePref>(readThemePref)
   const [palette, setPalette] = useState<Palette>(readPalette)
+  const [viewMode, setViewMode] = useState<ViewMode>(readViewMode)
+  const [density, setDensity] = useState<Density>(readDensity)
   const [fs, setFs] = useState(() => readNum('nf:fs', 15))
   const [lh, setLh] = useState(() => readNum('nf:lh', 1.95))
   const [cw, setCw] = useState(() => readNum('nf:cw', 42))
@@ -65,6 +75,18 @@ export function AppearancePanel() {
     setPalette(p)
     savePalette(p)
     applyPalette(p)
+  }
+
+  const pickViewMode = (m: ViewMode) => {
+    setViewMode(m)
+    saveViewMode(m)
+    applyViewMode(m)
+  }
+
+  const pickDensity = (d: Density) => {
+    setDensity(d)
+    saveDensity(d)
+    applyDensity(d)
   }
 
   const saveLayout = (key: 'fs' | 'lh' | 'cw', value: number) => {
@@ -147,6 +169,56 @@ export function AppearancePanel() {
             </button>
           ))}
         </div>
+      </Section>
+
+      <Section title="校对 / 专注主题" desc="和明暗、配色正交的两套专用皮肤：校对加重对比，专注弱化界面噪音。切换即时生效，刷新后保持。">
+        <div className="grid gap-2 sm:grid-cols-3">
+          {(
+            [
+              { id: 'normal', label: '常规', note: '默认外观，纸感与阴影都在' },
+              { id: 'contrast', label: '高对比校对', note: '加深正文与描边，逐字校对不费眼' },
+              { id: 'focus', label: '写作专注', note: '弱化边框与装饰，只留字' },
+            ] as const
+          ).map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => pickViewMode(m.id)}
+              className={`rounded-lg border p-3 text-left transition-[color,background-color,border-color] ${
+                viewMode === m.id ? 'border-brand/40 bg-brand/10' : 'border-line hover:bg-paper/60'
+              }`}
+            >
+              <span className="block text-small font-medium">{m.label}</span>
+              <span className="mt-0.5 block text-small text-ink-soft/85">{m.note}</span>
+            </button>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="布局密度" desc="舒适 / 标准 / 紧凑，统一影响所有页面的卡片内边距和表格行高；不改字号，960px 桌面布局不受影响。">
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              { id: 'comfortable', label: '舒适' },
+              { id: 'standard', label: '标准' },
+              { id: 'compact', label: '紧凑' },
+            ] as const
+          ).map((d) => (
+            <button
+              key={d.id}
+              type="button"
+              onClick={() => pickDensity(d.id)}
+              className={`rounded-lg border px-3 py-2 text-small transition-[color,background-color,border-color] ${
+                density === d.id ? 'border-brand/40 bg-brand/10 text-ink' : 'border-line text-ink-soft hover:text-ink'
+              }`}
+            >
+              {d.label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-small leading-relaxed text-ink-soft/85">
+          追求一屏看更多用紧凑，长时间阅读用舒适。切换后所有页面立刻同步，不用逐页设置。
+        </p>
       </Section>
 
       <Section title="节日氛围" desc="跟随真实日期自动换上节日配色与装饰；不影响你选的明暗与配色调子。">

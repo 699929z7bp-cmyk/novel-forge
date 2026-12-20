@@ -23,21 +23,25 @@ export interface CheckConfig {
 
 export const DEFAULT_CHECKS: CheckConfig = { aliasForms: 3 }
 
-export const TYPE_LABEL: Record<IssueType, string> = {
-  setting: '设定',
-  alias: '称谓',
-  timeline: '时间线',
-  numeric: '数值',
-  tier: '境界',
-}
+/**
+ * 校验类型单一真源：标签、说明、是否上统计卡。
+ * 新增一个校验类型时，标签/描述/统计卡在这里一处登记即可（检测分支仍在 runChecks 内）。
+ */
+export const ISSUE_TYPES = [
+  { key: 'setting', label: '设定', card: true, desc: '金手指约束：同一段里既出现了能力词，又出现了禁区条件 → 疑似越界，交人确认' },
+  { key: 'alias', label: '称谓', card: true, desc: '同一章里同一个人用了多种称呼 → 读者容易认错人' },
+  { key: 'timeline', label: '时间线', card: true, desc: '故事天数倒序 → 昨天刚入门，今天说入门三年' },
+  { key: 'numeric', label: '数值', card: true, desc: '正文数字与设定表登记值不一致 → 十万大军下一章变一万' },
+  { key: 'tier', label: '境界', card: false, desc: '同一章里出现的境界跨度太大 → 越级是爽点，但没写清过程就是崩盘点' },
+] as const satisfies ReadonlyArray<{ key: IssueType; label: string; desc: string; card: boolean }>
 
-export const TYPE_DESC: Record<IssueType, string> = {
-  setting: '金手指约束：同一段里既出现了能力词，又出现了禁区条件 → 疑似越界，交人确认',
-  alias: '同一章里同一个人用了多种称呼 → 读者容易认错人',
-  timeline: '故事天数倒序 → 昨天刚入门，今天说入门三年',
-  numeric: '正文数字与设定表登记值不一致 → 十万大军下一章变一万',
-  tier: '同一章里出现的境界跨度太大 → 越级是爽点，但没写清过程就是崩盘点',
-}
+export const TYPE_LABEL: Record<IssueType, string> = Object.fromEntries(
+  ISSUE_TYPES.map((t) => [t.key, t.label]),
+) as Record<IssueType, string>
+
+export const TYPE_DESC: Record<IssueType, string> = Object.fromEntries(
+  ISSUE_TYPES.map((t) => [t.key, t.desc]),
+) as Record<IssueType, string>
 
 /* ---------------- 工具 ---------------- */
 

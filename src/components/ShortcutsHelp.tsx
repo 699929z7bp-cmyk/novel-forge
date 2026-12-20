@@ -9,6 +9,7 @@ const GROUPS: { label: string; items: { keys: string[]; desc: string }[] }[] = [
     label: '全局',
     items: [
       { keys: ['Ctrl', ','], desc: '偏好设置（账号、外观、备份、AI）' },
+      { keys: ['Ctrl', '\\'], desc: '折叠 / 展开侧栏（写作时多留一点正文宽度）' },
       { keys: ['Ctrl', 'K'], desc: '跳转面板：页面、章节、项目都从这里直达' },
       { keys: ['Ctrl', 'S'], desc: '立即保存当前章（平时会自动保存）' },
       { keys: ['Ctrl', 'Shift', 'D'], desc: '切换深色 / 浅色' },

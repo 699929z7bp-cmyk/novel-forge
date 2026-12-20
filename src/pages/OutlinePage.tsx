@@ -246,6 +246,17 @@ function OutlineInner() {
   const [armRenumber, setArmRenumber] = useState(false)
   /** 范例卷模板选中项；空字符串表示按题材自动匹配 */
   const [tplKey, setTplKey] = useState('')
+  /** 第49项：被忽略的体检项 key（项目维度持久化，忽略后不再重复提出） */
+  const ignoreKey = `nf:outline-ignored:${projectId}`
+  const [ignoredIssues, setIgnoredIssues] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem(ignoreKey) ?? '[]') } catch { return [] }
+  })
+  const toggleIgnore = (key: string) =>
+    setIgnoredIssues((cur) => {
+      const next = cur.includes(key) ? cur.filter((x) => x !== key) : [...cur, key]
+      try { localStorage.setItem(ignoreKey, JSON.stringify(next)) } catch { /* 存不下也不挡忽略 */ }
+      return next
+    })
   const t = now()
 
   const project = useLiveQuery(() => projectById(projectId), [projectId])
@@ -498,7 +509,7 @@ function OutlineInner() {
         actions={sorted.length === 0 ? undefined : (
           <span className="text-small text-ink-soft">
             {noRange && <span className="mr-2">待检查</span>}
-            {issues.filter((i) => i.level === 'red').length} 红 · {issues.filter((i) => i.level === 'yellow').length} 黄
+            {issues.filter((i) => !ignoredIssues.includes(i.key) && i.level === 'red').length} 红 · {issues.filter((i) => !ignoredIssues.includes(i.key) && i.level === 'yellow').length} 黄
           </span>
         )}
       >
@@ -516,8 +527,8 @@ function OutlineInner() {
                 还没标章范围，区间重叠 / 空档 / 字量配比这几项暂不生效；先填起始章 / 结束章。
               </div>
             )}
-            {issues.length > 0 ? (
-              issues.map((i) => (
+            {issues.filter((i) => !ignoredIssues.includes(i.key)).length > 0 ? (
+              issues.filter((i) => !ignoredIssues.includes(i.key)).map((i) => (
                 <div
                   key={i.key}
                   className={`rounded-lg border px-3 py-2 text-small leading-relaxed ${
@@ -527,12 +538,36 @@ function OutlineInner() {
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge tone={i.level === 'red' ? 'danger' : 'warn'}>{i.level === 'red' ? '矛盾' : '注意'}</Badge>
                     <span className="font-medium">{i.title}</span>
+                    {/* 第49项：忽略后不再重复提出；可恢复 */}
+                    <button
+                      type="button"
+                      onClick={() => toggleIgnore(i.key)}
+                      className="ml-auto text-small text-ink-soft/70 underline decoration-dotted underline-offset-2 hover:text-ink"
+                    >
+                      忽略
+                    </button>
                   </div>
                   <p className="mt-1 opacity-80">{i.detail}</p>
                 </div>
               ))
             ) : (
               <div className="text-small text-ink-soft">四件事都写了；标完章范围再查区间与字量。</div>
+            )}
+            {ignoredIssues.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 pt-1 text-small text-ink-soft/85">
+                <span>已忽略 {ignoredIssues.filter((k) => issues.some((i) => i.key === k)).length} 项</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next: string[] = []
+                    try { localStorage.setItem(ignoreKey, JSON.stringify(next)) } catch { /* 忽略 */ }
+                    setIgnoredIssues(next)
+                  }}
+                  className="text-brand/85 hover:text-brand"
+                >
+                  全部恢复
+                </button>
+              </div>
             )}
           </div>
         )}
@@ -581,10 +616,11 @@ function OutlineInner() {
                   <div
                     key={v.id}
                     role="listitem"
+                    tabIndex={0}
                     aria-label={label}
                     style={{ flex: `${Math.max(n, 1)} 1 0%` }}
                     title={`第 ${v.index} 卷 · 第 ${v.fromChapter}–${v.toChapter} 章 · ${n} 章 · 已写 ${wrote} 章 · 已写 ${(prog?.written ?? 0).toLocaleString()} 字 / 规划 ${wan(prog?.planned ?? 0)} 字 · ${prog?.pct ?? 0}%`}
-                    className="flex min-w-0 flex-col items-center justify-center border-r border-line bg-brand/8 px-1 text-small leading-tight text-ink-soft last:border-r-0 hover:bg-brand/14"
+                    className="flex min-w-0 flex-col items-center justify-center border-r border-line bg-brand/8 px-1 text-small leading-tight text-ink-soft last:border-r-0 hover:bg-brand/14 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand"
                   >
                     <span className="truncate font-medium text-ink">第 {v.index} 卷</span>
                     <span className="truncate">
@@ -592,6 +628,49 @@ function OutlineInner() {
                       {prog && prog.planned > 0 ? ` · ${prog.pct}%` : ''}
                     </span>
                   </div>
+                )
+              })}
+            </div>
+            {/* 第48项：配比条图例配文字，不只靠颜色；Tab 可聚焦每段读到章数/进度 */}
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink-soft/85">
+              <span className="inline-flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm bg-brand/20" />每卷占比 = 章数</span>
+              <span>段内文字为「卷号 / 章数 / 已写 / 完成%」</span>
+              <span className="text-ink-soft/70">Tab 聚焦每段可听读完整数据</span>
+            </div>
+          </div>
+        )}
+
+        {/* 第48项：分卷健康摘要卡 —— 直接判断「先看哪一卷」 */}
+        {ranged.length > 0 && (
+          <div className="mb-3">
+            <div className="mb-1.5 text-small font-medium text-ink-soft/85">先看哪一卷</div>
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              {ranged.map((v) => {
+                const prog = progressByVol.get(v.id)
+                const four = fourOf(v)
+                const pct = prog?.pct ?? 0
+                const needAttention = four < 4 || (Number(v.toChapter) - Number(v.fromChapter) + 1 > 20 && pct < 30)
+                return (
+                  <a
+                    key={v.id}
+                    href={`#vol-${v.id}`}
+                    className={`rounded-lg border px-2.5 py-2 text-small transition-colors ${
+                      needAttention
+                        ? 'border-warn-line bg-warn-bg/40 hover:border-warn-line-strong'
+                        : 'border-line bg-surface hover:border-brand/35'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <b className="font-medium text-ink">第 {v.index} 卷</b>
+                      <span className="tabular-nums text-ink-soft/85">{pct}%</span>
+                    </div>
+                    <div className="mt-0.5 text-ink-soft/85">
+                      四件 {four}/4 · 已写 {prog?.written?.toLocaleString() ?? '0'} 字
+                    </div>
+                    <div className={`mt-0.5 ${needAttention ? 'text-warn-ink-soft' : 'text-brand/80'}`}>
+                      {needAttention ? '先看：四件事或进度待补' : '结构齐，进度正常'}
+                    </div>
+                  </a>
                 )
               })}
             </div>
@@ -705,7 +784,7 @@ function OutlineInner() {
       {readOnly && (
         <div
           role="status"
-          className="rounded-xl border border-line bg-surface px-3.5 py-2.5 text-small leading-relaxed text-ink-soft"
+          className="panel px-3.5 py-2.5 text-small leading-relaxed text-ink-soft"
         >
           当前身份「{role}」只能查看大纲：卷目标 / 冲突 / 高潮 / 钩子不能改，新增、删除、建卷都在写库前再拦一次。
           {ROLE_HINT[role]} 要改卷纲，在「协作与权限」切回作者。

@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { applyInstallMode, takeInstallMode } from './lib/installMode'
 import { ErrorBoundary } from './components/ErrorBoundary'
-import { watchSystemTheme } from './lib/theme'
+import { applyDensity, applyViewMode, readDensity, readViewMode, watchSystemTheme } from './lib/theme'
 import { installFlushHooks, registerFlusher } from './lib/flush'
 import { flushOutbox, installOutboxHooks } from './lib/outbox'
 import { installErrorRecorder } from './lib/errorLog'
@@ -19,6 +19,9 @@ registerFlusher(() => flushOutbox())
 
 // 选了「跟随系统」时，系统换深浅要立刻跟上（没选 system 时监听器自己不做事）
 watchSystemTheme()
+// 校对 / 专注主题与布局密度：首屏脚本已先落一次，这里兜底，保证刷新后保持
+applyViewMode(readViewMode())
+applyDensity(readDensity())
 
 // 安装态必须在第一帧之前定下来：自己双击安装包装的 → 落登录页；软件内更新的 → 回原处。
 // 放在 render 之前，是为了不出现「先闪一下工作台再跳登录」。

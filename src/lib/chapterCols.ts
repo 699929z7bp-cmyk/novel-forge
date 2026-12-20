@@ -70,3 +70,26 @@ export function saveCols(projectId: number, cols: Record<ColKey, number>): void 
     /* 隐私模式存不住：下次打开回默认 */
   }
 }
+
+const visKey = (projectId: number) => `nf:chapter-cols-visible:${projectId}`
+/** 列显隐：只记隐藏的列；至少留一列内容，不允许全隐藏 */
+export function readHiddenCols(projectId: number): ColKey[] {
+  try {
+    const raw = localStorage.getItem(visKey(projectId))
+    if (!raw) return []
+    const arr = JSON.parse(raw)
+    if (!Array.isArray(arr)) return []
+    const all = Object.keys(COL_DEFAULTS) as ColKey[]
+    const valid = arr.filter((k): k is ColKey => all.includes(k))
+    return valid.length >= all.length ? [] : valid
+  } catch {
+    return []
+  }
+}
+export function saveHiddenCols(projectId: number, hidden: ColKey[]): void {
+  try {
+    localStorage.setItem(visKey(projectId), JSON.stringify(hidden))
+  } catch {
+    /* 隐私模式存不住：下次打开回默认全显 */
+  }
+}

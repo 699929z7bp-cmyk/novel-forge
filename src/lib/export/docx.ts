@@ -3,7 +3,7 @@ import type { ExportChapter, ExportMeta } from './types'
 
 /**
  * 最小但合规的 DOCX（OOXML + ZIP store），不依赖第三方库。
- * 四个部件 + 一个 rels，Word / WPS / 手机端都能直接打开。
+ * 四个部件 + 一个 rels，Word / WPS 都能直接打开。
  * 不用「HTML 改后缀冒充 .doc」：那会让 Word 弹「格式与扩展名不匹配」。
  */
 

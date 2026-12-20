@@ -54,9 +54,38 @@ export function loadPlan(): PlanId {
   return 'studio'
 }
 
+export const PLAN_CHANGED = 'nf:plan-changed'
+export const PLAN_ACTIVITY_KEY = 'nf:plan-activity'
+
 export function savePlan(id: PlanId): void {
   try {
     localStorage.setItem(KEY, id)
+  } catch {
+    /* ignore */
+  }
+  // 档位变更后通知同页其他组件（设置页权益卡 / 授权页）刷新，避免两处数字不一致
+  window.dispatchEvent(new CustomEvent(PLAN_CHANGED, { detail: id }))
+}
+
+/** 激活历史：只记成功校验的授权码后四位与时间，供授权页回看；不存完整码 */
+export interface PlanActivity {
+  at: number
+  plan: PlanId
+  tail: string
+}
+export function readPlanActivity(): PlanActivity[] {
+  try {
+    const raw = localStorage.getItem(PLAN_ACTIVITY_KEY)
+    return raw ? (JSON.parse(raw) as PlanActivity[]) : []
+  } catch {
+    return []
+  }
+}
+export function appendPlanActivity(entry: PlanActivity): void {
+  try {
+    const list = readPlanActivity()
+    list.unshift(entry)
+    localStorage.setItem(PLAN_ACTIVITY_KEY, JSON.stringify(list.slice(0, 20)))
   } catch {
     /* ignore */
   }

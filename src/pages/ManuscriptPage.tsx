@@ -8,6 +8,7 @@ import type { AnnotationRow, ChapterRow, SnapshotRow } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
 import { PageSkeleton, Badge, Btn, EmptyHint, Select, Textarea } from '../components/ui'
 import { ExportMenu } from '../components/ExportMenu'
+import { Popover } from '../components/Popover'
 import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
 import { can, loadRole, ROLE_HINT } from '../lib/permission'
@@ -86,7 +87,7 @@ function Editor({
   onZen?: (v: boolean) => void
   /** 这是第几章 / 共几章：底栏给一个位置感 */
   pos?: { at: number; total: number }
-  /** 评审台点进来要看的批注 id：直接打开批注抽屉并高亮 */
+  /** 评审台点进来要看的批注 id：直接打开批注面板并高亮 */
   focusAnn?: number
 }) {
   // 权限要用 ref 读：flush / unmount 的闭包是首次渲染时注册的，
@@ -151,7 +152,7 @@ function Editor({
   const [typeOpen, setTypeOpen] = useState(false)
   /** 历史版本：误删整段之后唯一的退路 */
   const [histOpen, setHistOpen] = useState(false)
-  /** 批注抽屉与新建批注输入 */
+  /** 批注面板与新建批注输入 */
   const [annOpen, setAnnOpen] = useState(false)
   /** 批注列表筛选：评审台口径一致，默认看全部，可只看未处理 */
   const [annFilter, setAnnFilter] = useState<'all' | 'open'>('all')
@@ -229,7 +230,7 @@ function Editor({
         .toArray(),
     [chapter.projectId, chapter.index],
   )
-  /** 从评审台点「去处理」进来：把对应的批注抽屉打开，不用自己再翻。 */
+  /** 从评审台点「去处理」进来：把对应的批注面板打开，不用自己再翻。 */
   useEffect(() => {
     if (focusAnn && annotations?.some((a) => a.id === focusAnn)) {
       setAnnOpen(true)
@@ -833,7 +834,7 @@ function Editor({
     return () => window.removeEventListener('keydown', onEsc)
   }, [zen, onZen])
 
-  /** Ctrl/⌘+F 开文内查找；Esc 先关抽屉和查找条，再交给专注模式那个监听 */
+  /** Ctrl/⌘+F 开文内查找；Esc 先关面板和查找条，再交给专注模式那个监听 */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey
@@ -982,6 +983,25 @@ function Editor({
   const sessionDelta = words - baseline
   const sessionElapsed = Math.max(0, sessionNow - sessionStart)
   const sessionSpeed = charsPerMinute(Math.max(0, sessionDelta), sessionElapsed)
+  /**
+   * 第16项：最长连续段。两次落笔间隔超过 GAP 就算断了，重新计一段。
+   * 纯 ref 累计、不进 state——每个字都 setState 会把编辑器拖垮；开面板时读一次即可。
+   * sessionDelta 是「本轮累计」，这里存上一次的累计值，用差值得本次净增。
+   */
+  const STREAK_GAP = 90_000
+  const streakRef = useRef({ lastAt: 0, prevDelta: 0, chars: 0, best: 0 })
+  useEffect(() => {
+    const s = streakRef.current
+    const inc = Math.max(0, sessionDelta - s.prevDelta)
+    s.prevDelta = sessionDelta
+    if (inc <= 0) return
+    const now = Date.now()
+    if (s.lastAt && now - s.lastAt > STREAK_GAP) s.chars = 0
+    s.chars += inc
+    s.best = Math.max(s.best, s.chars)
+    s.lastAt = now
+  }, [sessionDelta])
+  const [statsOpen, setStatsOpen] = useState(false)
   /** 原始百分比用于判断超标；显示/进度条的宽度才 clamp 到 100 */
   const rawPct = chapter.wordTarget ? (words / chapter.wordTarget) * 100 : 0
   const pct = Math.min(100, rawPct)
@@ -1016,7 +1036,26 @@ function Editor({
     () => db.terms.where('projectId').equals(chapter.projectId).toArray(),
     [chapter.projectId],
   )
-  const [asideOn, setAsideOn] = useState(() => safeGet('nf:aside') !== '0')
+  /* 第13项：随查是可停靠的右侧窄栏。窄窗口默认收起，避免一进来正文只剩一条；
+     显式偏好优先——用户手动开过之后，切章/重进都保持他的选择。 */
+  const [asideOn, setAsideOn] = useState(() => window.innerWidth >= 1280 && safeGet('nf:aside') !== '0')
+  /** 随查栏宽度：左缘可拖拽，240–460px，偏好存本机 */
+  const [asideWidth, setAsideWidth] = useState(() => Math.max(240, Math.min(460, safeNum('nf:aside-w', 272))))
+  const asideDrag = useRef<{ x: number; w: number } | null>(null)
+  const onAsideDragStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    asideDrag.current = { x: e.clientX, w: asideWidth }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  const onAsideDragMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = asideDrag.current
+    if (!d) return
+    setAsideWidth(Math.max(240, Math.min(460, d.w - (e.clientX - d.x))))
+  }
+  const onAsideDragEnd = () => {
+    if (!asideDrag.current) return
+    asideDrag.current = null
+    safeSet('nf:aside-w', String(asideWidth))
+  }
   /* 随查不需要跟着每个键走：每敲一个字就把人物、词条、数值各扫一遍全文，
      9000 字 × N 个实体是这一页最贵的一步。用一份 300ms 防抖后的正文去匹配，
      打字时右栏慢半拍，编辑器不受影响。 */
@@ -1320,40 +1359,45 @@ function Editor({
     </>
   )
 
+  /**
+   * 第13项：随查是可停靠的右侧栏，不再有浮层形态。
+   * 窗口宽度 >=1280 时按偏好常驻；960–1279px 下由工具条按钮打开后同样停靠在右侧，
+   * 正文区缩窄但仍可编辑——边看边写。左缘拖拽手柄调宽度，标题栏可关闭。
+   */
   const aside = (
     <aside
       aria-label="随查"
-      className="hidden w-[17rem] shrink-0 flex-col overflow-y-auto border-l border-line bg-paper-deep/25 thin-scroll xl:flex">
-      <div className="flex items-baseline justify-between border-b border-line px-3.5 py-3">
-        <span className="text-small font-medium">随查</span>
-        <span className="text-small text-ink-soft/85">跟着正文变</span>
-      </div>
-      {asideCards}
-    </aside>
-  )
-
-  /** 窄屏（<xl）：同一份随查内容从底部抽屉里打开，不再「宽屏有、窄屏什么都没有」 */
-  const [asideSheet, setAsideSheet] = useState(false)
-  const asideSheetView = asideSheet && !zen && (
-    <div className="fixed inset-0 z-40 flex items-end bg-ink/25 xl:hidden" onClick={() => setAsideSheet(false)}>
+      style={{ width: asideWidth }}
+      className="relative flex shrink-0 flex-col overflow-y-auto border-l border-line bg-paper-deep/25 thin-scroll">
       <div
-        role="dialog"
-        aria-label="随查"
-        className="max-h-[78vh] w-full overflow-y-auto rounded-t-2xl border-t border-line bg-paper pb-4 shadow-2xl thin-scroll"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-surface px-4 py-2.5">
-          <span className="text-body font-medium">随查 · 跟着正文变</span>
+        role="separator"
+        aria-label="拖动调整随查栏宽度"
+        aria-orientation="vertical"
+        title="拖动调整随查栏宽度"
+        onPointerDown={onAsideDragStart}
+        onPointerMove={onAsideDragMove}
+        onPointerUp={onAsideDragEnd}
+        onPointerCancel={onAsideDragEnd}
+        className="absolute left-0 top-0 z-10 h-full w-1.5 cursor-col-resize touch-none transition-colors hover:bg-brand/40"
+      />
+      <div className="flex items-center justify-between border-b border-line px-3.5 py-3">
+        <span className="text-small font-medium">随查</span>
+        <div className="flex items-center gap-2">
+          <span className="text-small text-ink-soft/85">跟着正文变</span>
           <button
-            onClick={() => setAsideSheet(false)}
-            className="tap rounded-md px-2 py-1 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
+            onClick={() => {
+              setAsideOn(false)
+              safeSet('nf:aside', '0')
+            }}
+            title="收起随查栏，正文占满宽度"
+            className="tap rounded-md px-1.5 py-0.5 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
           >
             收起
           </button>
         </div>
-        {asideCards}
       </div>
-    </div>
+      {asideCards}
+    </aside>
   )
 
   return (
@@ -1492,38 +1536,68 @@ function Editor({
           >
             {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </Select>
-          {chapterSaveLabel.text && (
+          {/* 组 1 · 章节状态 / 保存：状态文本与「立即保存」合成一个出口，只留一个语义入口 */}
+          <button
+            onClick={() => void saveNow()}
+            disabled={!canEdit}
+            title={saving ? '正在写入本机数据库' : '本章落盘状态；点这里立即保存（Ctrl S）'}
+            className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border px-2 text-small tabular-nums transition-colors disabled:opacity-50 ${
+              chapterSaveLabel.tone === 'warn'
+                ? 'border-danger-line bg-danger-bg text-danger-ink'
+                : 'border-line/70 text-ink-soft/85 hover:border-brand/35 hover:text-brand'
+            }`}
+          >
             <span
-              className={`shrink-0 text-small tabular-nums ${
-                chapterSaveLabel.tone === 'warn'
-                  ? 'text-danger-ink'
-                  : chapterSaveLabel.tone === 'ok'
-                    ? 'text-ink-soft/85'
-                    : 'text-ink-soft/60'
+              aria-hidden
+              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                saving ? 'animate-pulse bg-brand' : chapterSaveLabel.tone === 'warn' ? 'bg-danger-dot' : 'bg-brand/70'
               }`}
-              title="本章的落盘状态（与顶栏全书最后一笔分开）"
-            >
-              本章{chapterSaveLabel.text}
-            </span>
-          )}
-          <Btn size="sm" disabled={!canEdit} onClick={() => void saveNow()}>
-            立即保存
-          </Btn>
-          <Btn size="sm" variant="ghost" title="复制本章正文（不带标题，直接贴投稿框）" onClick={() => void copyChapter()}>
-            复制本章
-          </Btn>
-          <Btn size="sm" variant="ghost" title="导出本章为 Markdown（导出前先落盘）" onClick={() => void exportChapter()}>
-            导出本章
-          </Btn>
-          <Btn size="sm" variant="ghost" title="在光标处插入场景分隔（Ctrl+Shift+Enter）" disabled={!canEdit} onClick={insertBreak}>
-            场景分隔
-          </Btn>
+            />
+            {saving ? '保存中…' : chapterSaveLabel.text ? `本章${chapterSaveLabel.text}` : '未改动 · 点此保存'}
+          </button>
 
+          <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-line" />
+
+          {/* 组 2 · 导出 / 复制：宽屏平铺，窄窗口收进「更多」 */}
+          <div className="hidden items-center gap-1 min-[1280px]:flex">
+            <Btn size="toolbar" variant="ghost" title="复制本章正文（不带标题，直接贴投稿框）" onClick={() => void copyChapter()}>复制本章</Btn>
+            <Btn size="toolbar" variant="ghost" title="导出本章为 Markdown（导出前先落盘）" onClick={() => void exportChapter()}>导出本章</Btn>
+            <Btn size="toolbar" variant="ghost" title="在光标处插入场景分隔（Ctrl+Shift+Enter）" disabled={!canEdit} onClick={insertBreak}>场景分隔</Btn>
+          </div>
+          <div className="min-[1280px]:hidden">
+            <Popover
+              align="right"
+              label="更多章节操作"
+              panelClassName="w-40 p-1"
+              trigger={({ open, toggle }) => (
+                <button
+                  onClick={toggle}
+                  aria-expanded={open}
+                  title="复制、导出、场景分隔"
+                  className="inline-flex h-7 shrink-0 items-center rounded-md border border-line/70 px-2 text-small text-ink-soft/85 transition-colors hover:border-brand/35 hover:text-brand"
+                >
+                  更多
+                </button>
+              )}
+            >
+              {(close) => (
+                <div className="flex flex-col">
+                  <button className="menu-item" onClick={() => { close(); void copyChapter() }}>复制本章</button>
+                  <button className="menu-item" onClick={() => { close(); void exportChapter() }}>导出本章</button>
+                  <button className="menu-item" onClick={() => { close(); insertBreak() }} disabled={!canEdit}>场景分隔</button>
+                </div>
+              )}
+            </Popover>
+          </div>
+
+          <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-line" />
+
+          {/* 组 3 · 排版 / 专注 / 随查 */}
           <button
             onClick={() => setTypeOpen((v) => !v)}
             title="排版：字号、行距、栏宽"
             aria-expanded={typeOpen}
-            className={`shrink-0 rounded-lg border px-1.5 py-1 text-small transition-colors ${
+            className={`inline-flex h-7 shrink-0 items-center rounded-md border px-1.5 text-small transition-colors ${
               typeOpen
                 ? 'border-brand/40 bg-brand/5 text-brand'
                 : 'border-line/70 text-ink-soft/85 hover:border-brand/35 hover:text-brand'
@@ -1535,7 +1609,7 @@ function Editor({
             onClick={() => onZen?.(!zen)}
             title={zen ? '退出专注（Esc）' : '专注：只留正文'}
             aria-pressed={!!zen}
-            className={`shrink-0 rounded-lg border px-1.5 py-1 text-small transition-colors ${
+            className={`inline-flex h-7 shrink-0 items-center rounded-md border px-1.5 text-small transition-colors ${
               zen
                 ? 'border-brand/40 bg-brand/5 text-brand'
                 : 'border-line/70 text-ink-soft/85 hover:border-brand/35 hover:text-brand'
@@ -1544,26 +1618,21 @@ function Editor({
             {zen ? '退出专注' : '专注'}
           </button>
           {!zen && (
-            <>
-              <button
-                onClick={() => {
-                  setAsideOn(!asideOn)
-                  safeSet('nf:aside', asideOn ? '0' : '1')
-                }}
-                title={asideOn ? '收起右侧随查' : '打开右侧随查'}
-                className="hidden shrink-0 rounded-lg border border-line/70 px-1.5 py-1 text-small text-ink-soft/85 transition-colors hover:border-brand/35 hover:text-brand xl:block"
-              >
-                {asideOn ? '随查 ›' : '‹ 随查'}
-              </button>
-              {/* 窄屏入口：宽屏那条是 xl:block，这里必须 xl:hidden，否则两边都看不见 */}
-              <button
-                onClick={() => setAsideSheet(true)}
-                title="打开随查（细纲 / 伏笔 / 人物 / 名词 / 数值）"
-                className="shrink-0 rounded-lg border border-line/70 px-1.5 py-1 text-small text-ink-soft/85 transition-colors hover:border-brand/35 hover:text-brand xl:hidden"
-              >
-                随查
-              </button>
-            </>
+            <button
+              onClick={() => {
+                setAsideOn(!asideOn)
+                safeSet('nf:aside', asideOn ? '0' : '1')
+              }}
+              title={asideOn ? '收起右侧随查栏' : '打开随查栏（细纲 / 伏笔 / 人物 / 名词 / 数值）；可拖左缘调宽'}
+              aria-pressed={!!asideOn}
+              className={`inline-flex h-7 shrink-0 items-center rounded-md border px-1.5 text-small transition-colors ${
+                asideOn
+                  ? 'border-brand/40 bg-brand/5 text-brand'
+                  : 'border-line/70 text-ink-soft/85 hover:border-brand/35 hover:text-brand'
+              }`}
+            >
+              随查
+            </button>
           )}
         </div>
       </div>
@@ -1779,6 +1848,50 @@ function Editor({
         />
       </div>
 
+      {/* 第14/16项：底栏统计面板。窄窗口隐藏的本轮/位置/目标差在这里有统一入口 */}
+      {statsOpen && (
+        <div id="manuscript-stats" className="border-t border-line bg-paper-deep/40 px-4 py-3 sm:px-5">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-small font-medium">本轮写作</span>
+            <button
+              onClick={() => setStatsOpen(false)}
+              className="tap rounded-md px-1.5 py-0.5 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
+            >
+              收起
+            </button>
+          </div>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
+            <div>
+              <dt className="text-small text-ink-soft/85">章节位置</dt>
+              <dd className="text-body font-medium tabular-nums">{pos ? `第 ${pos.at} / ${pos.total} 章` : `第 ${chapter.index} 章`}</dd>
+            </div>
+            <div>
+              <dt className="text-small text-ink-soft/85">本轮字数</dt>
+              <dd className="text-body font-medium tabular-nums text-brand">+{sessionDelta.toLocaleString()}</dd>
+            </div>
+            <div>
+              <dt className="text-small text-ink-soft/85">耗时 · 平均速度</dt>
+              <dd className="text-body font-medium tabular-nums">{formatDuration(sessionElapsed)} · {sessionSpeed} 字/分</dd>
+            </div>
+            <div>
+              <dt className="text-small text-ink-soft/85">最长连续段</dt>
+              <dd className="text-body font-medium tabular-nums">{streakRef.current.best.toLocaleString()} 字</dd>
+            </div>
+            <div className="col-span-2 sm:col-span-4">
+              <dt className="text-small text-ink-soft/85">目标差</dt>
+              <dd className="text-body font-medium tabular-nums">
+                {chapter.wordTarget
+                  ? words >= chapter.wordTarget
+                    ? `已超目标 ${(words - chapter.wordTarget).toLocaleString()} 字`
+                    : `距目标还差 ${(chapter.wordTarget - words).toLocaleString()} 字`
+                  : '本章未设字数目标'}
+              </dd>
+            </div>
+          </dl>
+          <p className="mt-2 text-small text-ink-soft/85">这些都只在本机内存里算，不落库、不上传；切章即清零。</p>
+        </div>
+      )}
+
       {/* 底栏分三组，别把五段数字排成一条：翻章 / 进度（百分比跟着条走）/ 字数（数字比单位重） / 保存状态 */}
       <div className="flex items-center gap-2 border-t border-line bg-surface px-3 py-2.5 sm:gap-3 sm:px-5">
         <div className="flex shrink-0 items-center gap-1">
@@ -1848,11 +1961,8 @@ function Editor({
           title="看这一章的历史版本"
           className="shrink-0 whitespace-nowrap text-right text-small tabular-nums text-ink-soft/85 transition-colors hover:text-brand"
         >
-          <span className="hidden sm:inline">
-            {saving ? '保存中…' : savedAt ? `已存 ${new Date(savedAt).toLocaleTimeString('zh-CN', { hour12: false })}` : '未改动'}
-            <span className="ml-1 text-ink-soft/85">· 历史</span>
-          </span>
-          <span className="sm:hidden">历史</span>
+          {saving ? '保存中…' : savedAt ? `已存 ${new Date(savedAt).toLocaleTimeString('zh-CN', { hour12: false })}` : '未改动'}
+          <span className="ml-1 text-ink-soft/85">· 历史</span>
         </button>
         <button
           onClick={() => setAnnOpen(true)}
@@ -1861,17 +1971,27 @@ function Editor({
         >
           批注{(annotations && annotations.length > 0) ? ` ${annotations.length}` : ''}
         </button>
+        <button
+          onClick={() => setStatsOpen((v) => !v)}
+          title="本轮写作统计：位置、速度、目标差、最长连续段"
+          aria-expanded={statsOpen}
+          aria-controls="manuscript-stats"
+          className={`shrink-0 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-small transition-colors ${
+            statsOpen ? 'border-brand/40 bg-brand/5 text-brand' : 'border-line/70 text-ink-soft/85 hover:border-brand/35 hover:text-brand'
+          }`}
+        >
+          统计
+        </button>
       </div>
       </div>
       {asideOn && !zen && aside}
-      {asideSheetView}
 
       {histOpen && (
-        <div className="fixed inset-0 z-40 flex items-end bg-ink/25" onClick={() => setHistOpen(false)}>
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-ink/25 p-6" onClick={() => setHistOpen(false)}>
           <div
             role="dialog"
             aria-label="历史版本"
-            className="max-h-[72vh] w-full overflow-y-auto rounded-t-2xl border-t border-line bg-surface pb-3 shadow-2xl thin-scroll sm:mx-auto sm:mb-8 sm:max-w-md sm:rounded-2xl sm:border"
+            className="max-h-[72vh] w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-surface pb-3 shadow-2xl thin-scroll"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-surface px-4 py-2.5">
@@ -2003,15 +2123,20 @@ function Editor({
       )}
 
       {annOpen && (
-        <div className="fixed inset-0 z-40 flex items-end bg-ink/25" onClick={() => setAnnOpen(false)}>
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-ink/25 p-6" onClick={() => setAnnOpen(false)}>
           <div
             role="dialog"
             aria-label="本章批注"
-            className="max-h-[72vh] w-full overflow-y-auto rounded-t-2xl border-t border-line bg-surface pb-3 shadow-2xl thin-scroll sm:mx-auto sm:mb-8 sm:max-w-md sm:rounded-2xl sm:border"
+            className="max-h-[72vh] w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-surface pb-3 shadow-2xl thin-scroll"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-line bg-surface px-4 py-2.5">
               <span className="text-body font-medium">第 {chapter.index} 章 · 批注</span>
+              {focusAnn != null && (
+                <Link to="/team" className="text-small text-brand hover:underline" title="回到评审收件箱">
+                  ← 返回评审台
+                </Link>
+              )}
               <div className="flex items-center gap-2">
                 <div className="flex rounded-md border border-line/70 p-0.5 text-small" role="group" aria-label="批注筛选">
                   <button
@@ -2363,7 +2488,7 @@ function ManuscriptInner() {
   const [params, setParams] = useSearchParams()
   const targetIndex = params.get('index')
   const hitTerm = params.get('hit')
-  /** 评审台带过来的批注 id：到了这一章就把抽屉打开 */
+  /** 评审台带过来的批注 id：到了这一章就把面板打开 */
   const focusAnn = Number(params.get('ann') || 0) || undefined
   const [activeId, setActiveId] = useState<number | null>(null)
   /** 带上目标章号一起记：换到别的章就不能再拿这个词去定位 */

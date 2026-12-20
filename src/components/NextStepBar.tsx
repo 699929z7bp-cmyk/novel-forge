@@ -116,7 +116,7 @@ export function NextStepBar({
         {complete ? (
           <Link
             to={to}
-            className="inline-flex w-full shrink-0 items-center justify-center gap-1 rounded-lg bg-brand px-3 py-1.5 min-h-11 sm:min-h-0 text-small font-medium text-paper hover:opacity-90 sm:w-auto"
+            className="inline-flex w-full shrink-0 items-center justify-center gap-1 rounded-lg bg-brand px-3 py-1.5 text-small font-medium text-paper hover:opacity-90 sm:w-auto"
           >
             {`去${nextLabel}`}
             <span aria-hidden>→</span>
@@ -124,14 +124,14 @@ export function NextStepBar({
         ) : locked ? (
           <span
             aria-disabled="true"
-            className="inline-flex w-full shrink-0 items-center justify-center gap-1 rounded-lg border border-line/60 px-3 py-1.5 min-h-11 sm:min-h-0 text-small font-medium text-ink-soft/50 sm:w-auto"
+            className="inline-flex w-full shrink-0 items-center justify-center gap-1 rounded-lg border border-line/60 px-3 py-1.5 text-small font-medium text-ink-soft/50 sm:w-auto"
           >
             {lockReason}
           </span>
         ) : (
           <Link
             to={to}
-            className="inline-flex w-full shrink-0 items-center justify-center gap-1 rounded-lg border border-line text-ink-soft hover:border-ink-soft/40 hover:text-ink px-3 py-1.5 min-h-11 sm:min-h-0 text-small font-medium transition-[color,background-color,border-color,box-shadow,transform,opacity] sm:w-auto"
+            className="inline-flex w-full shrink-0 items-center justify-center gap-1 rounded-lg border border-line text-ink-soft hover:border-ink-soft/40 hover:text-ink px-3 py-1.5 text-small font-medium transition-[color,background-color,border-color,box-shadow,transform,opacity] sm:w-auto"
           >
             {override && !complete ? `已豁免 · 去${nextLabel}` : hasCount ? `先去${nextLabel}看看` : `下一步 · ${nextLabel}`}
             <span aria-hidden>→</span>

@@ -24,6 +24,13 @@ import { projectsByRecent } from '../db/queries'
 type Mode = 'signin' | 'signup' | 'reset'
 
 /**
+ * 本机运维开关：找回密码时是否把服务端回传的验证码直接显示出来。
+ * 正式包默认关闭，走界面上「联系服务方」的兜底路径，不暴露开发后门；
+ * 本机需要自助找回时，构建/启动前设 VITE_OPS_RESET_CODE=1 再开启。
+ */
+const SHOW_OPS_RESET_CODE = import.meta.env.VITE_OPS_RESET_CODE === '1'
+
+/**
  * 注册登录页（#/login）。
  * 只收用户名和密码；密码在本机派生成哈希再发出，明文不离开。
  * 登录成功后把账号云端的书全部载入，然后进总览。
@@ -40,6 +47,8 @@ export function AuthPage() {
   const [show, setShow] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  /** 表单校验错误集中收集，一次看清；err 只放服务端/网络错误 */
+  const [fieldErrors, setFieldErrors] = useState<string[]>([])
   /** 找回密码：验证码、新密码、发信通道 */
   const [code, setCode] = useState('')
   const [newPw, setNewPw] = useState('')
@@ -74,19 +83,13 @@ export function AuthPage() {
   const submit = async () => {
     if (busy) return
     setErr('')
+    const problems: string[] = []
     const name = username.trim()
-    if (name.length < 2) {
-      setErr('用户名至少 2 个字')
-      return
-    }
-    if (password.length < 6) {
-      setErr('密码至少 6 位')
-      return
-    }
-    if (mode === 'signup' && password !== confirm) {
-      setErr('两次输入的密码不一样')
-      return
-    }
+    if (name.length < 2) problems.push('用户名至少 2 个字')
+    if (password.length < 6) problems.push('密码至少 6 位')
+    if (mode === 'signup' && password !== confirm) problems.push('两次输入的密码不一样')
+    setFieldErrors(problems)
+    if (problems.length > 0) return
     setBusy(true)
     try {
       const r = mode === 'signup' ? await register(name, password) : await signin(name, password)
@@ -185,8 +188,9 @@ export function AuthPage() {
   const sendCode = async () => {
     if (busy) return
     setErr('')
+    setFieldErrors([])
     if (username.trim().length < 2) {
-      setErr('先填用户名')
+      setFieldErrors(['先填用户名'])
       return
     }
     setBusy(true)
@@ -195,7 +199,7 @@ export function AuthPage() {
       setChannel(r.channel)
       setSent(true)
       setCode(r.code ?? '')
-      if (r.code) {
+      if (r.code && SHOW_OPS_RESET_CODE) {
         toast(`本机运维模式：验证码 ${r.code}`, 'info')
       } else if (r.channel === 'mail') {
         toast('如果这个账号绑了邮箱，验证码几分钟内会到', 'ok')
@@ -211,8 +215,9 @@ export function AuthPage() {
   const submitReset = async () => {
     if (busy) return
     setErr('')
+    setFieldErrors([])
     if (newPw !== newPw2) {
-      setErr('两次输入的新密码不一样')
+      setFieldErrors(['两次输入的新密码不一样'])
       return
     }
     setBusy(true)
@@ -235,23 +240,31 @@ export function AuthPage() {
 
   const label = 'mb-1.5 block text-small font-medium tracking-wide text-ink-soft'
 
+  /** 所有校验错误集中到表单顶部一处，读屏也按「先汇总、后字段」的顺序 */
+  const allErrors = [...fieldErrors, ...(err ? [err] : [])]
+  const switchMode = (m: Mode) => {
+    setMode(m)
+    setErr('')
+    setFieldErrors([])
+  }
+
   return (
     <div className="relative min-h-screen overflow-hidden bg-paper text-ink">
       {/* 背景那一笔「墨」，只在宽屏出现，压得很淡 */}
       <div
         aria-hidden
-        className="pointer-events-none absolute -bottom-40 -left-24 hidden select-none text-[340px] font-semibold leading-none text-ink/[0.035] lg:block"
+        className="pointer-events-none absolute -bottom-40 -left-24 hidden select-none text-[340px] font-semibold leading-none text-ink/[0.035] md:block"
       >
         墨
       </div>
       <div
         aria-hidden
-        className="pointer-events-none absolute -right-32 -bottom-24 hidden h-[420px] w-[420px] rounded-full bg-brand/[0.06] blur-3xl lg:block"
+        className="pointer-events-none absolute -right-32 -bottom-24 hidden h-[420px] w-[420px] rounded-full bg-brand/[0.06] blur-3xl md:block"
       />
 
-      <div className="relative mx-auto grid min-h-screen w-full max-w-[1120px] items-center gap-10 px-5 py-10 lg:grid-cols-[1fr_420px] lg:gap-16 lg:px-10">
-        {/* 左：品牌 */}
-        <div className="hidden lg:block">
+      <div className="relative mx-auto grid min-h-screen w-full max-w-[1120px] items-center gap-8 px-5 py-10 md:grid-cols-[1fr_420px] md:gap-10 md:px-8 lg:gap-16 lg:px-10">
+        {/* 左：品牌（960px 起显示，桌面窗口不会再小下去） */}
+        <div className="hidden md:block">
           <div className="flex items-center gap-3">
             <span className="grid h-11 w-11 place-items-center rounded-[14px] border border-brand/25 bg-brand/10 text-[19px] font-semibold text-brand">
               墨
@@ -259,9 +272,9 @@ export function AuthPage() {
             <span className="text-small tracking-[0.32em] text-ink-soft/80">M O G A O</span>
           </div>
 
-          <h1 className="mt-12 text-[46px] font-semibold leading-none tracking-[0.04em]">墨稿</h1>
-          <div className="mt-6 h-px w-14 bg-brand/60" />
-          <p className="mt-6 text-h3 leading-7 text-ink-soft">
+          <h1 className="mt-8 text-[38px] font-semibold leading-none tracking-[0.04em] lg:mt-12 lg:text-[46px]">墨稿</h1>
+          <div className="mt-5 h-px w-14 bg-brand/60 lg:mt-6" />
+          <p className="mt-5 text-h3 leading-7 text-ink-soft lg:mt-6">
             长篇小说的写作台。
             <br />
             从选题、设定到成稿，九个阶段在同一张桌上。
@@ -309,16 +322,29 @@ export function AuthPage() {
               </div>
             ) : (
               <div className="p-7">
+                {allErrors.length > 0 && (
+                  <div
+                    role="alert"
+                    aria-live="assertive"
+                    className="mb-5 rounded-xl border border-danger-line bg-danger-bg px-3.5 py-3 text-small leading-relaxed text-danger-ink"
+                  >
+                    <div className="mb-1 font-semibold">
+                      {allErrors.length > 1 ? `请先看这几处（共 ${allErrors.length} 条）：` : '请先处理这一处：'}
+                    </div>
+                    <ul className="ml-4 list-disc space-y-0.5">
+                      {allErrors.map((e, i) => (
+                        <li key={i}>{e}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 {mode === 'reset' ? (
                   <div>
                     <div className="flex items-baseline justify-between">
                       <div className="text-h2 font-semibold">找回密码</div>
                       <button
                         type="button"
-                        onClick={() => {
-                          setMode('signin')
-                          setErr('')
-                        }}
+                        onClick={() => switchMode('signin')}
                         className="text-small text-ink-soft/85 transition-colors hover:text-brand"
                       >
                         返回登录
@@ -411,12 +437,6 @@ export function AuthPage() {
                       />
                     </div>
 
-                    {err && (
-                      <div className="mt-4 rounded-xl border border-danger-line bg-danger-bg px-3.5 py-2.5 text-small leading-relaxed text-danger-ink">
-                        {err}
-                      </div>
-                    )}
-
                     <button
                       type="button"
                       onClick={() => void submitReset()}
@@ -434,10 +454,7 @@ export function AuthPage() {
                     <button
                       key={m}
                       type="button"
-                      onClick={() => {
-                        setMode(m)
-                        setErr('')
-                      }}
+                      onClick={() => switchMode(m)}
                       className={`h-9 rounded-full text-h3 transition-[color,background-color,box-shadow] ${
                         mode === m
                           ? 'bg-surface font-medium text-ink shadow-[0_1px_6px_-2px_rgba(31,29,26,0.35)]'
@@ -495,10 +512,7 @@ export function AuthPage() {
                   <div className="mt-2 text-right">
                     <button
                       type="button"
-                      onClick={() => {
-                        setErr('')
-                        setMode('reset')
-                      }}
+                      onClick={() => switchMode('reset')}
                       className="text-small text-ink-soft/85 underline-offset-2 transition-colors hover:text-brand hover:underline"
                     >
                       忘记密码？
@@ -540,12 +554,6 @@ export function AuthPage() {
                       spellCheck={false}
                       className="h-11 rounded-xl"
                     />
-                  </div>
-                )}
-
-                {err && (
-                  <div className="mt-4 rounded-xl border border-danger-line bg-danger-bg px-3.5 py-2.5 text-small leading-relaxed text-danger-ink">
-                    {err}
                   </div>
                 )}
 

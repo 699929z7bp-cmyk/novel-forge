@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import { chapterMetaOf, projectById } from '../db/queries'
@@ -167,7 +168,7 @@ function ChoiceRow({
               aria-disabled={disabled || undefined}
               onClick={() => onChange(on ? '' : v)}
               title={disabled ? '方向已锁定，先解锁才能改' : desc}
-              className={`flex min-h-11 w-full items-start gap-2 rounded-lg border px-3 py-2 text-left text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0 ${
+              className={`flex w-full items-start gap-2 rounded-lg border px-3 py-2 text-left text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-60 ${
                 on
                   ? 'border-brand bg-brand/8 text-brand ring-1 ring-brand/20'
                   : 'border-line bg-surface text-ink-soft hover:border-ink-soft/40 hover:text-ink'
@@ -200,6 +201,9 @@ function ChoiceRow({
 
 function DirectionInner() {
   const projectId = useApp((s) => s.currentProjectId)!
+  /** 从对标页「与我的书对比」跳来时，带上书名做对照上下文 */
+  const [searchParams] = useSearchParams()
+  const compareTitle = searchParams.get('compare')?.trim() || ''
 
   const project = useLiveQuery(() => projectById(projectId), [projectId])
   // 只要 index / 爽点 / 钩子：不要把整本正文挂在 liveQuery 上（P1-12）
@@ -658,6 +662,14 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
 
   return (
     <div className="space-y-4">
+      {compareTitle && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-brand/30 bg-brand/6 px-3.5 py-2.5 text-small leading-relaxed text-ink-soft">
+          <Badge tone="brand">对标对照</Badge>
+          <span>
+            你正在对照《{compareTitle}》定方向。把它的题材、爽点、基调填进下面六维，再自查能不能写出差别——对标只是参照，不是答案。
+          </span>
+        </div>
+      )}
       <PageHeader
         step="②"
         title="创作方向"
@@ -684,7 +696,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               onClick={() => setTplOpen(true)}
               disabled={locked}
               title={!canEdit ? `当前身份「${role}」不能改方向` : dir.lockedAt ? '方向已锁定：解锁后可套模板' : '按题材预填六维与纪律，只补空白，不覆盖已写内容'}
-              className="min-h-11 rounded-lg border border-line bg-surface px-3 py-1.5 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0"
+              className="rounded-lg border border-line bg-surface px-3 py-1.5 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 "
             >
               用题材模板
             </button>
@@ -745,7 +757,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
+      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_280px]">
         <div className="flex min-w-0 flex-col gap-3 lg:gap-4">
 
           {project?.verdict && (
@@ -782,13 +794,13 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               </div>
             </details>
           )}
-          <div className="order-2 hidden flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-line/80 bg-surface px-3.5 py-2.5 text-small shadow-[var(--shadow-card)] lg:order-none lg:flex">
+          <div className="order-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-line/80 bg-surface px-3.5 py-2.5 text-small shadow-[var(--shadow-card)] md:sticky md:top-2 md:z-10 md:order-none">
             <span className="text-small font-medium text-ink-soft/85">当前方向</span>
             {summary.map((s) => (
               <button
                 key={s.key}
                 onClick={() => jumpTo(s.id)}
-                className={`inline-flex min-h-11 items-center sm:min-h-0 ${s.value ? 'text-ink hover:text-brand' : 'text-ink-soft/85 underline decoration-dotted underline-offset-2 hover:text-ink'}`}
+                className={`inline-flex items-center ${s.value ? 'text-ink hover:text-brand' : 'text-ink-soft/85 underline decoration-dotted underline-offset-2 hover:text-ink'}`}
               >
                 <span className="text-small text-ink-soft/85">{s.key}</span> {s.value || '未定'}
               </button>
@@ -796,19 +808,19 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
             <span className="ml-auto flex items-center gap-1.5">
               <button
                 onClick={copyDirection}
-                className="inline-flex min-h-11 min-w-[4.5rem] items-center justify-center rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink sm:min-h-0"
+                className="inline-flex min-w-[4.5rem] items-center justify-center rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink "
               >
                 <span role="status" aria-live="polite">{copied || '复制'}</span>
               </button>
               <button
                 onClick={downloadMarkdown}
-                className="min-h-11 rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink sm:min-h-0"
+                className="rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink "
               >
                 Markdown
               </button>
               <button
                 onClick={printDirection}
-                className="min-h-11 rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink sm:min-h-0"
+                className="rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink "
               >
                 打印 / PDF
               </button>
@@ -830,8 +842,8 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                   onConfirm={doUnlock}
                   title="解锁后可以改视角 / 结构等"
                   confirmText="确认解锁"
-                  className="min-h-11 rounded-lg border border-line px-2 py-1 text-small text-ink-soft hover:text-ink sm:min-h-0"
-                  confirmClassName="min-h-11 rounded-lg border border-danger/40 bg-danger/10 px-2 py-1 text-small text-danger sm:min-h-0"
+                  className="rounded-lg border border-line px-2 py-1 text-small text-ink-soft hover:text-ink "
+                  confirmClassName="rounded-lg border border-danger/40 bg-danger/10 px-2 py-1 text-small text-danger "
                 >
                   解锁
                 </ConfirmButton>
@@ -841,7 +853,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                 <span className="hidden text-ink-soft/85 sm:inline">锁定后六维只读，防止写到一半换方向</span>
                 <button
                   onClick={doLock}
-                  className="min-h-11 rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink sm:min-h-0"
+                  className="rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink "
                 >
                   锁定方向
                 </button>
@@ -924,7 +936,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               title="视角与结构"
               desc="谁在讲、故事怎么铺。这两项定了就别中途换——换视角等于换一本书。"
             >
-              <div className="grid gap-4 lg:grid-cols-2">
+              <div className="grid gap-4 md:grid-cols-2">
                 <ChoiceRow
                   label="叙事视角"
                   options={POVS}
@@ -950,7 +962,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               title="基调与文风"
               desc="读起来是什么味道、句子长什么样。基调影响读者情绪，文风影响阅读速度。"
             >
-              <div className="grid gap-4 lg:grid-cols-2">
+              <div className="grid gap-4 md:grid-cols-2">
                 <ChoiceRow
                   label="情绪基调"
                   options={TONES}
@@ -976,7 +988,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               title="爽点与钩子"
               desc="读者为什么追、章末靠什么留人。这两项会在 ⑤ 细纲里逐章对账。"
             >
-              <div className="grid gap-4 lg:grid-cols-2">
+              <div className="grid gap-4 md:grid-cols-2">
                 <ChoiceRow
                   label="主线爽点"
                   hint="读者为什么追更"
@@ -1136,7 +1148,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                       onClick={() => fillRule(t)}
                       disabled={used || full || locked}
                       title={title}
-                      className={`min-h-11 rounded-md border px-2 py-1 text-small transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 sm:min-h-0 ${
+                      className={`rounded-md border px-2 py-1 text-small transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 ${
                         used
                           ? 'border-brand/30 bg-brand/8 text-brand/70'
                           : full
@@ -1192,7 +1204,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
           </details>
         </div>
 
-        <div className="hidden space-y-4 lg:sticky lg:top-4 lg:flex lg:flex-col lg:self-start">
+        <div className="hidden space-y-4 md:sticky md:top-4 md:flex md:flex-col md:self-start">
 
           <Section
             title="方向体检"
@@ -1203,7 +1215,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                 <button
                   key={g.label}
                   onClick={() => jumpTo(g.id)}
-                  className="flex min-h-11 w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-small hover:bg-paper-deep sm:min-h-0"
+                  className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-small hover:bg-paper-deep "
                 >
                   <span className={g.ok ? 'text-brand' : 'text-ink-soft/85'}>{g.ok ? '✓' : '○'}</span>
                   <span className={g.ok ? 'text-ink-soft' : 'text-ink'}>{g.label}</span>
@@ -1224,7 +1236,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
             {openGaps.length > 0 && (
               <button
                 onClick={() => jumpTo(openGaps[0].id)}
-                className="mt-3 min-h-11 w-full rounded-lg bg-brand px-3 py-1.5 text-small font-medium text-paper transition hover:opacity-90 sm:min-h-0"
+                className="mt-3 w-full rounded-lg bg-brand px-3 py-1.5 text-small font-medium text-paper transition hover:opacity-90 "
               >
                 去填第一个缺口 · {openGaps[0].label}
               </button>
@@ -1256,14 +1268,14 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
             onConfirm={clearPage}
             title="清空本页的选择、定位、纪律和备注"
             confirmText="确认清空"
-            className="min-h-11 rounded-lg border border-line bg-surface px-3 py-1.5 text-small text-ink-soft transition hover:border-danger/50 hover:text-danger sm:min-h-0"
+            className="rounded-lg border border-line bg-surface px-3 py-1.5 text-small text-ink-soft transition hover:border-danger/50 hover:text-danger "
           >
             清空本页
           </ConfirmButton>
         )}
         <button
           onClick={() => document.querySelector<HTMLElement>('main')?.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="ml-auto min-h-11 rounded-lg border border-line bg-surface px-3 py-1.5 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink sm:min-h-0"
+          className="ml-auto rounded-lg border border-line bg-surface px-3 py-1.5 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink "
         >
           回到顶部
         </button>
@@ -1297,7 +1309,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                     <button
                       onClick={() => useTemplate(tpl)}
                       aria-label={`用「${tpl.name}」模板`}
-                      className="ml-auto min-h-11 rounded-lg bg-brand px-3 py-1.5 text-small font-medium text-paper sm:min-h-0"
+                      className="ml-auto rounded-lg bg-brand px-3 py-1.5 text-small font-medium text-paper "
                     >
                       用这套
                     </button>
@@ -1345,7 +1357,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
             <div className="mt-4 flex justify-end gap-2">
               <button
                 onClick={() => setPendingChange(null)}
-                className="min-h-11 rounded-lg border border-line px-3 py-1.5 text-small text-ink-soft sm:min-h-0"
+                className="rounded-lg border border-line px-3 py-1.5 text-small text-ink-soft "
               >
                 先不改
               </button>
@@ -1354,7 +1366,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                   patch({ [pendingChange.field]: pendingChange.value } as Partial<DirectionProfile>)
                   setPendingChange(null)
                 }}
-                className="min-h-11 rounded-lg bg-brand px-3 py-1.5 text-small font-medium text-paper sm:min-h-0"
+                className="rounded-lg bg-brand px-3 py-1.5 text-small font-medium text-paper "
               >
                 仍然要改
               </button>

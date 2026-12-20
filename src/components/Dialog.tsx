@@ -2,21 +2,20 @@ import { useEffect, useRef, type ReactNode } from 'react'
 
 const cls = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(' ')
 
-type Mode = 'center' | 'top' | 'bottom' | 'left'
+type Mode = 'center' | 'top' | 'left'
 
 /**
  * 弹层：遮罩 + 一块面板，内容怎么排不管，只负责「从哪儿来、怎么关」。
  *
  * 全站原来有五种写法：命令面板（自带 backdrop-blur 的 fixed）、速查（.scrim）、
  * 导入确认（grid place-items-center，点外面不关）、导航抽屉（左侧 aside）、
- * 正文页两个底部抽屉（各自 stopPropagation）。行为细节各不相同：
+ * 正文页两个浮层（各自 stopPropagation）。行为细节各不相同：
  * 有的 Esc 能关有的不能，有的点遮罩关有的不关，有的锁了背后滚动有的没锁。
  * 收成一处之后，这四件事只有一套答案。
  */
 const SHELL: Record<Mode, string> = {
   center: 'items-center justify-center p-4',
   top: 'items-start justify-center px-4 pt-[11vh]',
-  bottom: 'items-end justify-center',
   left: 'items-stretch justify-start',
 }
 
@@ -24,7 +23,6 @@ const SHELL: Record<Mode, string> = {
 const ENTER: Record<Mode, string> = {
   center: 'dlg-pop',
   top: 'dlg-drop',
-  bottom: 'dlg-rise',
   left: 'dlg-slide',
 }
 

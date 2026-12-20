@@ -98,7 +98,7 @@ function Presets({ list, onPick, suffix }: { list: number[]; onPick: (v: number)
           key={v}
           type="button"
           onClick={() => onPick(v)}
-          className="tap min-h-11 rounded-md border border-line bg-paper/60 px-2 py-1 text-small tabular-nums text-ink-soft transition-[color,background-color,border-color] hover:border-brand/40 hover:text-brand sm:min-h-0 sm:py-0.5"
+          className="tap rounded-md border border-line bg-paper/60 px-2 py-1 text-small tabular-nums text-ink-soft transition-[color,background-color,border-color] hover:border-brand/40 hover:text-brand sm:py-0.5"
         >
           {v >= 10000 ? `${v / 10000} 万` : v.toLocaleString()}
           {suffix}
@@ -732,14 +732,14 @@ function SetupInner() {
             <button
               type="button"
               onClick={keepMine}
-              className="min-h-11 rounded-md border border-warn-line-strong bg-surface px-2.5 py-1 text-small font-medium text-warn-ink-strong transition-colors hover:bg-warn-bg-strong sm:min-h-0"
+              className="rounded-md border border-warn-line-strong bg-surface px-2.5 py-1 text-small font-medium text-warn-ink-strong transition-colors hover:bg-warn-bg-strong "
             >
               用我这版
             </button>
             <button
               type="button"
               onClick={takeLatest}
-              className="min-h-11 rounded-md px-2 py-1 text-small text-warn-ink transition-colors hover:bg-warn-bg-strong sm:min-h-0"
+              className="rounded-md px-2 py-1 text-small text-warn-ink transition-colors hover:bg-warn-bg-strong "
             >
               改用对方的
             </button>
@@ -831,14 +831,14 @@ function SetupInner() {
         <button
           type="button"
           onClick={() => void copyTopicCard()}
-          className="min-h-11 rounded-md border border-line bg-surface px-3 py-1.5 text-small font-medium text-ink transition-colors hover:border-brand/40 hover:text-brand sm:min-h-0 sm:py-1"
+          className="rounded-md border border-line bg-surface px-3 py-1.5 text-small font-medium text-ink transition-colors hover:border-brand/40 hover:text-brand sm:py-1"
         >
           {copied ? '已复制' : '复制选题卡'}
         </button>
         <button
           type="button"
           onClick={() => setExamplesOpen(true)}
-          className="min-h-11 rounded-md px-3 py-1.5 text-small text-ink-soft transition-colors hover:bg-brand/[0.05] hover:text-brand sm:min-h-0 sm:py-1"
+          className="rounded-md px-3 py-1.5 text-small text-ink-soft transition-colors hover:bg-brand/[0.05] hover:text-brand sm:py-1"
         >
           看 5 个卖点示例
         </button>
@@ -923,7 +923,7 @@ function SetupInner() {
                         type="button"
                         disabled={disabled}
                         onClick={() => toggleSub(s)}
-                        className={`tap min-h-11 rounded-lg border px-3 py-2 text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] sm:min-h-0 sm:px-2.5 sm:py-1.5 ${
+                        className={`tap rounded-lg border px-3 py-2 text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] sm:px-2.5 sm:py-1.5 ${
                           on
                             ? 'border-brand bg-brand/10 font-medium text-brand'
                             : disabled
@@ -1013,7 +1013,7 @@ function SetupInner() {
                     }),
                   )
                 }}
-                className="min-h-11 rounded-md border border-line bg-paper/60 px-2 py-1 text-small text-ink-soft transition-[color,background-color,border-color] hover:border-brand/40 hover:text-brand disabled:cursor-not-allowed disabled:border-line/60 disabled:text-ink-soft/45 disabled:hover:border-line/60 disabled:hover:text-ink-soft/45 sm:min-h-0"
+                className="rounded-md border border-line bg-paper/60 px-2 py-1 text-small text-ink-soft transition-[color,background-color,border-color] hover:border-brand/40 hover:text-brand disabled:cursor-not-allowed disabled:border-line/60 disabled:text-ink-soft/45 disabled:hover:border-line/60 disabled:hover:text-ink-soft/45 "
               >
                 {hasSkeleton ? '骨架已插入' : '插入四要素骨架'}
               </button>
@@ -1239,7 +1239,7 @@ function SetupInner() {
       {examplesOpen &&
         createPortal(
           <div
-            className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 sm:items-center sm:p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
             onClick={() => setExamplesOpen(false)}
           >
             <div
@@ -1249,7 +1249,7 @@ function SetupInner() {
               aria-labelledby="pitch-examples-title"
               data-testid="pitch-examples"
               onClick={(e) => e.stopPropagation()}
-              className="flex max-h-[85vh] w-full max-w-[660px] flex-col rounded-t-2xl bg-surface p-4 shadow-[var(--elev-3)] sm:rounded-2xl"
+              className="flex max-h-[85vh] w-full max-w-[660px] flex-col rounded-2xl border border-line bg-surface p-4 shadow-[var(--elev-3)]"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -1287,7 +1287,7 @@ function SetupInner() {
                 <button
                   type="button"
                   onClick={() => setExamplesOpen(false)}
-                  className="min-h-11 shrink-0 rounded-md border border-line bg-surface px-3 py-1 text-small font-medium text-ink transition-colors hover:border-brand/40 hover:text-brand sm:min-h-0"
+                  className="shrink-0 rounded-md border border-line bg-surface px-3 py-1 text-small font-medium text-ink transition-colors hover:border-brand/40 hover:text-brand "
                 >
                   知道了
                 </button>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
@@ -24,9 +25,41 @@ import { wordsOf, wordsByProject, projectGroup, GROUP_LABEL, milestones, nextMil
 import { aiHealth } from '../lib/ai'
 import { checkinGrid } from '../lib/checkin'
 import { aiSuggestions } from '../lib/aiSuggest'
-import { HIDEABLE_CARDS, isHidden, orderedKeys } from '../lib/overviewPref'
+import { HIDEABLE_CARDS, isHidden, orderedKeys, toggleSection, isCollapsed } from '../lib/overviewPref'
 import { SortableCards, type SortableItem } from '../components/SortableCards'
 import { Popover } from '../components/Popover'
+
+/**
+ * 第22项：可折叠分区。首屏只展开「今天」，其余三区默认收起；
+ * 折叠偏好由父级的 pref.collapsed 持久化，标题栏常驻、点击即展开。
+ */
+function FoldSection({
+  title, hint, collapsed, onToggle, children,
+}: {
+  title: string
+  hint?: string
+  collapsed: boolean
+  onToggle: () => void
+  children: ReactNode
+}) {
+  return (
+    <section className="overflow-hidden rounded-xl border border-line bg-surface/40">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={!collapsed}
+        className="flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors hover:bg-paper-deep/40"
+      >
+        <span className="flex items-baseline gap-2">
+          <span className="text-body font-medium text-ink">{title}</span>
+          {hint && <span className="text-small text-ink-soft/85">{hint}</span>}
+        </span>
+        <span aria-hidden className={`text-small text-ink-soft/85 transition-transform ${collapsed ? '' : 'rotate-90'}`}>›</span>
+      </button>
+      {!collapsed && <div className="space-y-3 border-t border-line/70 p-3 sm:p-4">{children}</div>}
+    </section>
+  )
+}
 
 const DAY = 86400000
 /** 打卡格子四档深浅：0 未记，1–4 由低到高 */
@@ -958,8 +991,8 @@ function OverviewInner() {
                     </div>
                     <svg
                       viewBox={`0 0 ${W} ${H}`}
-                      className="h-14 w-full"
-                      preserveAspectRatio="none"
+                      className="w-full"
+                      style={{ aspectRatio: `${W} / ${H}`, maxHeight: '5rem' }}
                       role="img"
                       aria-label="追读人数折线，红点为断崖章"
                     >
@@ -1155,6 +1188,13 @@ function OverviewInner() {
         </Popover>
       </div>
 
+      {/* 第22项：四区折叠。写作区常驻展开（首屏能直接回答「今天做什么」），结构/运营区默认收起 */}
+      <FoldSection
+        title="写作"
+        hint="起步 · 流水线 · 进度"
+        collapsed={isCollapsed(pref.collapsed, 'writing')}
+        onToggle={() => setPref({ collapsed: toggleSection(pref.collapsed, 'writing') })}
+      >
       {/* 新项目起步：三步可行动指引，三步都完成后就不再占首屏 */}
       {view.activeStep && (
         <Card level="secondary" title="起步三步" desc="先把开头定下来，再往细纲和正文走；点哪一步就进哪一页。">
@@ -1196,6 +1236,7 @@ function OverviewInner() {
       )}
 
       {/* 写作流水线：总览先说清「这本书走到哪一步了」（市场验证为可选调研，不计入必经序列） */}
+      {!isHidden(pref.hidden, 'pipeline') && (
       <Card
         title="写作流水线"
         desc="机器只记录，判断留给你。点哪一步就进哪一页。"
@@ -1238,6 +1279,7 @@ function OverviewInner() {
           })}
         </ol>
       </Card>
+      )}
 
       {/* 四个数：一个主数字撑场面，其余三个只做佐证 */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
@@ -1247,7 +1289,14 @@ function OverviewInner() {
             label="累计正文"
             value={view.written.toLocaleString()}
             unit="字"
-            hint={project.targetWords > 0 ? `目标 ${project.targetWords.toLocaleString()} 字 · 已完成 ${((view.cap?.progress ?? 0) * 100).toFixed(2)}%` : '还没设目标字数'}
+            hint={
+              <>
+                {project.targetWords > 0 ? `目标 ${project.targetWords.toLocaleString()} 字 · 已完成 ${((view.cap?.progress ?? 0) * 100).toFixed(2)}%` : '还没设目标字数'}
+                {view.ops.last7AvgWords > 0 && view.weekGapPct != null && (
+                  <span className="ml-1.5 tabular-nums">· 较上周 {view.weekGapPct > 0 ? '+' : ''}{view.weekGapPct}%</span>
+                )}
+              </>
+            }
           />
         </div>
         <StatCard
@@ -1277,6 +1326,15 @@ function OverviewInner() {
         />
       </div>
 
+      </FoldSection>
+
+      {/* 第22项：结构区——卡片排序、进度、谱系、伏笔、设定、最近 */}
+      <FoldSection
+        title="结构"
+        hint="卡片 · 进度 · 谱系"
+        collapsed={isCollapsed(pref.collapsed, 'structure')}
+        onToggle={() => setPref({ collapsed: toggleSection(pref.collapsed, 'structure') })}
+      >
       {/* 可拖拽排序的整行卡片（顺序由偏好持久化；双栏卡保持原配对布局） */}
       <SortableCards items={visibleCards} onReorder={moveCard} />
 
@@ -1414,6 +1472,12 @@ function OverviewInner() {
                     }`}
                   />
                   <span className={`min-w-0 flex-1 ${i === 0 ? 'text-ink' : 'text-ink-soft'}`}>{t.text}</span>
+                  {/* 第25项：优先级一眼可判——红灯先办、待办次之、其余建议 */}
+                  <span className={`shrink-0 text-small ${
+                    t.tone === 'warn' ? 'text-danger-ink' : t.tone === 'brand' ? 'text-brand' : 'text-ink-soft/85'
+                  }`}>
+                    {t.tone === 'warn' ? '红灯' : t.tone === 'brand' ? '建议' : '待办'}
+                  </span>
                   {i === 0 && <span className="shrink-0 text-small text-brand">去 →</span>}
                 </Link>
               </li>
@@ -1611,15 +1675,22 @@ function OverviewInner() {
         </Card>
         )}
       </div>
+      </FoldSection>
 
-
+      {/* 第22项：运营区——校验、排期、连载表现 */}
+      <FoldSection
+        title="运营"
+        hint="校验 · 排期 · 表现"
+        collapsed={isCollapsed(pref.collapsed, 'ops')}
+        onToggle={() => setPref({ collapsed: toggleSection(pref.collapsed, 'ops') })}
+      >
       {/* 校验 + 排期 */}
       <div className="grid gap-3 lg:grid-cols-12">
         {!isHidden(pref.hidden, 'revision') && (
         <Card
           level="secondary"
           title="修订清单"
-          desc="四类规则化校验，机器只负责找出来，是不是错你判断。"
+          desc="四类规则化校验，命中项按章列在这里。"
           className="lg:col-span-7"
           actions={
             <Link to="/revision">
@@ -1707,6 +1778,7 @@ function OverviewInner() {
         </Card>
         )}
       </div>
+      </FoldSection>
 
     </div>
   )

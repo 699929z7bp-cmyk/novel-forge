@@ -351,6 +351,8 @@ export interface DismissedRow {
   projectId: ID
   key: string
   createdAt: number
+  /** 忽略时写的理由，修订页复盘时能看到「当初为什么判它不算错」；旧记录缺省为空 */
+  reason?: string
 }
 
 /* ---------------- M4 选题验证 ---------------- */
@@ -790,6 +792,12 @@ export interface ContractRow {
   note: string
   createdAt: number
   updatedAt: number
+  /** 提前多少天提醒到期；缺省 60 */
+  remindDays?: number
+  /** 附件登记：只记名字和来源，正文/扫描件本体留在用户本机或云端 */
+  attachments?: { name: string; source: 'local' | 'cloud'; note?: string }[]
+  /** 稿费流水：每笔到账挂在这条合同下 */
+  payments?: { at: string; amount: number; note?: string }[]
 }
 /* ---------------- 只读分享与批注（D2 / D3） ---------------- */
 

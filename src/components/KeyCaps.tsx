@@ -11,7 +11,7 @@ const MAP: Record<string, string> = {
  * 按住 Ctrl / Shift / Alt / ⌘ 时，页面上对应的键帽真的沉下去。
  *
  * 快捷键提示最大的问题是「看见了但摸不到」：要换页才想起 Ctrl+K。
- * 按住 Ctrl 的那一秒，全站的 Ctrl 键帽一起凹下去，手指和屏幕对上一次，
+ * 按住 Ctrl 的那一秒，全站的 Ctrl 键帽一起凹下去，视觉反馈和按键动作对上一次，
  * 比再写一行说明有用。只改 body 上的一个 data 属性，不碰 React 状态。
  */
 export function KeyCaps() {

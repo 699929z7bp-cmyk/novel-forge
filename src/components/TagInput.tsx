@@ -95,7 +95,7 @@ export function TagInput({
               <button
                 type="button"
                 onClick={() => remove(tag)}
-                className="tap -my-1 -mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-brand/60 sm:h-6 sm:w-6 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-brand/10 hover:text-brand"
+                className="tap -my-1 -mr-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-brand/60 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-brand/10 hover:text-brand"
                 aria-label={`删除 ${tag}`}
               >
                 ×
@@ -137,7 +137,7 @@ export function TagInput({
           aria-invalid={ariaInvalid}
           aria-describedby={ariaDescribedBy}
           disabled={disabled}
-          className="min-h-11 min-w-[80px] flex-1 border-0 bg-transparent py-2 text-small sm:min-h-0 sm:py-0.5 outline-none placeholder:text-ink-soft/85 disabled:cursor-default"
+          className="min-w-[80px] flex-1 border-0 bg-transparent py-2 text-small sm:py-0.5 outline-none placeholder:text-ink-soft/85 disabled:cursor-default"
         />
       </div>
       {!disabled && left.length > 0 && (
@@ -148,7 +148,7 @@ export function TagInput({
               key={s}
               type="button"
               onClick={() => commit(s)}
-              className="tap active:bg-paper-deep inline-flex h-11 items-center rounded-md px-2 text-small text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover-solid hover:text-ink sm:h-8"
+              className="tap active:bg-paper-deep inline-flex h-8 items-center rounded-md px-2 text-small text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover-solid hover:text-ink"
             >
               {s}
             </button>

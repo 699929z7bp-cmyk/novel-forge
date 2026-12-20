@@ -603,7 +603,7 @@ export function EntityList<T extends RowLike>({
               type="button"
               aria-pressed={onlyUnmarked}
               onClick={() => setOnlyUnmarked((v) => !v)}
-              className={`inline-flex min-h-11 items-center rounded-lg border px-2.5 text-small transition-[color,background-color,border-color] sm:min-h-0 ${
+              className={`inline-flex items-center rounded-lg border px-2.5 text-small transition-[color,background-color,border-color] ${
                 onlyUnmarked
                   ? 'border-brand/40 bg-brand/8 text-brand'
                   : 'border-line text-ink-soft hover:border-ink-soft/35 hover:text-ink'

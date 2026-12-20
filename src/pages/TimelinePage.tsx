@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import type { ID, TimelineRow } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
@@ -20,6 +22,79 @@ const timelineFields: FieldDef[] = [
 ]
 
 /**
+ * 第39/40项：横向时间轴视图。
+ * 上排 = 故事内时间（when，青绿），下排 = 披露章节（chapter，琥珀），两轴分色不混淆。
+ * 披露章比前一个节点更早 = 倒叙披露，给出提示（不是错误，倒叙是合法手法）。
+ */
+function TimelineAxis({ rows }: { rows: TimelineRow[] }) {
+  const sorted = [...rows].sort((a, b) => a.order - b.order)
+  if (sorted.length === 0) {
+    return (
+      <div className="rounded-xl border border-dashed border-line px-4 py-10 text-center text-small text-ink-soft">
+        还没有历史节点。先在列表视图加一个，再回来看时间轴。
+      </div>
+    )
+  }
+  let prevChapter: number | null = null
+  return (
+    <div className="space-y-2">
+      <div className="overflow-x-auto rounded-xl border border-line bg-paper/40 px-4 py-5 thin-scroll">
+        <div className="flex items-stretch gap-0" style={{ minWidth: `${sorted.length * 168}px` }}>
+          {sorted.map((r, i) => {
+            const flashback = r.chapter != null && prevChapter != null && r.chapter < prevChapter
+            if (r.chapter != null) prevChapter = r.chapter
+            return (
+              <div key={r.id ?? i} className="relative flex w-[168px] shrink-0 flex-col items-center px-2">
+                {/* 故事时间（上） */}
+                <div className="flex h-10 w-full items-end justify-center">
+                  <span className="max-w-full truncate text-center text-small font-medium text-brand" title={r.when || '未填时间锚点'}>
+                    {r.when || '—'}
+                  </span>
+                </div>
+                <div className="text-small text-ink-soft/60">故事时间</div>
+                {/* 轴点 */}
+                <div className="relative my-1 flex w-full items-center justify-center">
+                  <span className="absolute left-0 right-0 top-1/2 h-px -translate-y-1/2 bg-line" aria-hidden />
+                  <span className={`relative z-10 h-3 w-3 rounded-full ring-2 ring-surface ${flashback ? 'bg-warn-dot' : 'bg-brand'}`} />
+                  <span className="absolute -top-1 right-3 text-small tabular-nums text-ink-soft/70">{r.order}</span>
+                </div>
+                {/* 披露章节（下） */}
+                <div className="text-small text-ink-soft/60">披露章</div>
+                <div className="flex h-10 w-full items-start justify-center">
+                  {r.chapter != null ? (
+                    <Link
+                      to={`/manuscript?index=${r.chapter}`}
+                      className={`max-w-full truncate rounded-md px-1.5 py-0.5 text-small font-medium ${
+                        flashback ? 'bg-warn-bg text-warn-ink-soft' : 'bg-paper-deep text-ink-soft'
+                      }`}
+                      title={`第 ${r.chapter} 章首次交代${flashback ? '（倒叙披露）' : ''}`}
+                    >
+                      第 {r.chapter} 章 →
+                    </Link>
+                  ) : (
+                    <span className="text-small text-ink-soft/50">未定</span>
+                  )}
+                </div>
+                <div className="mt-1 w-full rounded-lg border border-line bg-surface px-2 py-1.5 text-center">
+                  <div className="truncate text-small font-medium text-ink" title={r.name}>{r.name || '未命名'}</div>
+                  {flashback && <div className="text-small text-warn-ink-soft/85">倒叙披露</div>}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink-soft/85">
+        <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-brand" />故事内时间（青绿）</span>
+        <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-warn-dot" />披露章节（琥珀）</span>
+        <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-warn-dot" />倒叙披露</span>
+        <span className="text-ink-soft/70">横向滚动看完全部节点；披露章比前一节点早，说明这段历史是倒着讲出来的。</span>
+      </div>
+    </div>
+  )
+}
+
+/**
  * 架空年表：一条 = 一个历史节点。order 决定先后，跟章节号无关。
  * 与正文校验里的「故事天」是两回事：那边管章节内时间先后，这边管世界观的来龙去脉。
  */
@@ -28,6 +103,12 @@ function TimelineInner() {
   const role = useRole()
   /** 年表是世界观规划产物：作者 / 编辑可写，运营 / 只读只看（与卷纲口径一致） */
   const readOnly = !can(role, 'plan')
+  /** 第39项：列表 / 时间轴双视图 */
+  const [view, setView] = useState<'list' | 'axis'>('axis')
+  const rows = useLiveQuery(
+    () => db.timeline.where('projectId').equals(projectId).toArray(),
+    [projectId],
+  )
 
   /** 相邻交换展示序；order 归一到 1..n 之外的空洞不影响排序 */
   const move = async (id: ID, dir: -1 | 1) => {
@@ -56,8 +137,38 @@ function TimelineInner() {
         step="◷"
         title="架空年表"
         desc="对现在影响最大的历史节点：什么时候发生、留下了什么。读者卷一看到的矛盾，多半能在这里找到根。"
-        actions={readOnly ? <Badge tone="warn">只读 · {role}</Badge> : undefined}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {readOnly && <Badge tone="warn">只读 · {role}</Badge>}
+            <div className="inline-flex rounded-lg border border-line bg-surface p-0.5" role="group" aria-label="年表视图">
+              <button
+                type="button"
+                aria-pressed={view === 'axis'}
+                onClick={() => setView('axis')}
+                className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'axis' ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
+              >
+                时间轴
+              </button>
+              <button
+                type="button"
+                aria-pressed={view === 'list'}
+                onClick={() => setView('list')}
+                className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'list' ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
+              >
+                列表
+              </button>
+            </div>
+          </div>
+        }
       />
+      {view === 'axis' ? (
+        <Section
+          title="历史时间轴"
+          desc="上排是故事里的真实时间，下排是读者第几章才看到 —— 两轴分色，倒着讲的节点会标出来。"
+        >
+          <TimelineAxis rows={rows ?? []} />
+        </Section>
+      ) : (
       <Section
         title="历史节点"
         desc="按 order 排序；没填时间锚点也能先记事件，之后再补。"
@@ -97,6 +208,7 @@ function TimelineInner() {
           }
         />
       </Section>
+      )}
     </div>
   )
 }

@@ -14,7 +14,7 @@ import { charFields } from '../lib/charFields'
 import { CHARACTER_ROLES } from '../lib/options'
 import { can, ROLE_HINT } from '../lib/permission'
 import { useRole } from '../lib/useRole'
-import { roleColor } from '../lib/relations'
+import { roleColor, RELATION_TYPES } from '../lib/relations'
 import { pedigreeStats, pedigreeVerdict, arcOrder } from '../lib/pedigree'
 import { sanitizeVolumeRow } from '../lib/volumes'
 
@@ -27,6 +27,9 @@ function CharacterInner() {
 
   /** 点一个人只看他那一圈；图上的高亮和下面的关系列表共用这一个状态 */
   const [focusId, setFocusId] = useState<number | null>(null)
+  /** 第35项：关系图降噪筛选 */
+  const [graphTypes, setGraphTypes] = useState<string[]>([])
+  const [isolatedOnly, setIsolatedOnly] = useState(false)
   /** 设定页「人物功能位」跳过来时带 ?focus=roles：把功能位那一块顶到眼前，而不是让人自己找 */
   const [params] = useSearchParams()
   const rolesSpot = useRef<HTMLDivElement>(null)
@@ -79,6 +82,17 @@ function CharacterInner() {
 
   const focusName = characters?.find((c) => c.id === focusId)?.name || '这个人'
   const arcs = useMemo(() => arcOrder(characters ?? []), [characters])
+  /** 第36项：每个角色最近一次关系推进章（弧线进度） */
+  const lastRelChapter = useMemo(() => {
+    const m = new Map<number, number>()
+    ;(relations ?? []).forEach((r) => {
+      if (r.sinceChapter == null) return
+      ;[r.fromId, r.toId].forEach((id) => {
+        m.set(id, Math.max(m.get(id) ?? 0, r.sinceChapter!))
+      })
+    })
+    return m
+  }, [relations])
   const mainRole = stats.roles.find((r) => r.role === '主角')
   const foeRoles = stats.roles.filter((r) => r.role === '主要对手' || r.role === '终极对手')
 
@@ -142,22 +156,32 @@ function CharacterInner() {
           {stats.issues.length > 0 && <span className="text-danger-ink/85">关系硬伤 {stats.issues.length} 处</span>}
         </div>
         <p className="mt-1.5 text-small leading-relaxed text-ink-soft">{verdict}</p>
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        {/* 第36项：功能位配额改小卡片，一眼看出每个位现有 / 要多少 / 补没补 */}
+        <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:grid-cols-3 xl:grid-cols-6">
           {stats.roles.map((r) => {
             const over = r.count > r.max
             return (
-              <span
+              <button
                 key={r.role}
-                title={`配额 ${r.label}${over ? ` · 现有 ${r.count} 个，超了` : ''}`}
-                className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-small tabular-nums ${
-                  r.ok ? 'border-line text-ink-soft' : 'border-warn-line-strong bg-warn-bg text-warn-ink-soft'
+                type="button"
+                onClick={() => setFocusId(null)}
+                title={`${r.role}：现有 ${r.count} 人，配额 ${r.label}${over ? '（超了）' : ''}`}
+                className={`rounded-lg border px-2 py-1.5 text-left transition-colors ${
+                  r.ok
+                    ? 'border-line bg-surface hover:border-brand/35'
+                    : 'border-warn-line-strong bg-warn-bg hover:border-warn-line-strong'
                 }`}
               >
-                <i className="h-1.5 w-1.5 rounded-full" style={{ background: roleColor(r.role) }} />
-                {r.role}
-                {r.count}
-                {!r.ok && <span>{over ? `超了 · 要 ${r.label}` : `要 ${r.label}`}</span>}
-              </span>
+                <div className="flex items-center gap-1 text-small">
+                  <i className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: roleColor(r.role) }} />
+                  <span className="truncate font-medium text-ink">{r.role}</span>
+                </div>
+                <div className="mt-0.5 flex items-baseline gap-1 tabular-nums">
+                  <b className={`text-h2 font-semibold ${r.ok ? 'text-ink' : 'text-warn-ink-soft'}`}>{r.count}</b>
+                  <span className="text-small text-ink-soft/85">/ 要 {r.label}</span>
+                </div>
+                {!r.ok && <div className="text-small text-warn-ink-soft">{over ? '超了' : '还缺'}</div>}
+              </button>
             )
           })}
         </div>
@@ -175,9 +199,63 @@ function CharacterInner() {
             height={340}
             focus={focusId}
             onFocus={(id) => setFocusId((cur) => (cur === id ? null : id))}
+            relationTypes={graphTypes.length ? graphTypes : null}
+            isolatedOnly={isolatedOnly}
           />
         ) : (
           <div className="h-[340px] animate-pulse rounded-xl bg-paper-deep" />
+        )}
+
+        {/* 第35项：图降噪筛选 —— 按关系类型、只看孤立节点 */}
+        {ready && relations.length > 0 && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-lg border border-line bg-paper/50 px-2.5 py-2">
+            <span className="text-small text-ink-soft/85">图上只看</span>
+            <button
+              type="button"
+              aria-pressed={graphTypes.length === 0 && !isolatedOnly}
+              onClick={() => { setGraphTypes([]); setIsolatedOnly(false) }}
+              className={`rounded-md border px-2 py-0.5 text-small transition-colors ${
+                graphTypes.length === 0 && !isolatedOnly
+                  ? 'border-brand/40 bg-brand/10 text-brand'
+                  : 'border-line text-ink-soft hover:text-ink'
+              }`}
+            >
+              全部
+            </button>
+            {RELATION_TYPES.filter((t) => relations.some((r) => r.type === t)).map((t) => {
+              const on = graphTypes.includes(t)
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => {
+                    setIsolatedOnly(false)
+                    setGraphTypes((cur) => (on ? cur.filter((x) => x !== t) : [...cur, t]))
+                  }}
+                  className={`rounded-md border px-2 py-0.5 text-small transition-colors ${
+                    on ? 'border-brand/40 bg-brand/10 text-brand' : 'border-line text-ink-soft hover:text-ink'
+                  }`}
+                >
+                  {t}
+                </button>
+              )
+            })}
+            <span className="h-3 w-px bg-line" />
+            <button
+              type="button"
+              aria-pressed={isolatedOnly}
+              onClick={() => { setIsolatedOnly((v) => !v); setGraphTypes([]) }}
+              className={`rounded-md border px-2 py-0.5 text-small transition-colors ${
+                isolatedOnly
+                  ? 'border-warn-line-strong bg-warn-bg text-warn-ink-soft'
+                  : 'border-line text-ink-soft hover:text-ink'
+              }`}
+              title="只画一条关系都没有的人"
+            >
+              只看孤立
+            </button>
+          </div>
         )}
 
         {ready && characters.length > 0 && (
@@ -257,7 +335,9 @@ function CharacterInner() {
           </div>
         ) : (
           <div className="space-y-2">
-            {arcs.map(({ char, firstChapter, onStage, three }) => (
+            {arcs.map(({ char, firstChapter, onStage, three }) => {
+              const lastCh = char.id != null ? lastRelChapter.get(char.id) : undefined
+              return (
               <div key={char.id} className="rounded-xl border border-line bg-paper/40 p-3">
                 <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
                   <Badge tone={onStage ? 'brand' : 'warn'}>
@@ -266,6 +346,14 @@ function CharacterInner() {
                   <span className="font-medium text-ink">{char.name || '未命名'}</span>
                   <Badge>{char.role || '未定功能位'}</Badge>
                   {three.filled < 3 && <span className="text-small text-warn-ink-soft">三件套缺 {3 - three.filled}</span>}
+                  {/* 第36项：章节区间 + 当前推进到哪 */}
+                  {onStage && (
+                    <span className="ml-auto text-small tabular-nums text-ink-soft/85">
+                      {lastCh != null && lastCh > firstChapter!
+                        ? `第 ${firstChapter}–${lastCh} 章 · 推进到第 ${lastCh} 章`
+                        : `第 ${firstChapter} 章起 · 关系尚未推进`}
+                    </span>
+                  )}
                 </div>
                 <div className="grid gap-2 text-small sm:grid-cols-3">
                   <div>
@@ -282,7 +370,8 @@ function CharacterInner() {
                   </div>
                 </div>
               </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </Section>

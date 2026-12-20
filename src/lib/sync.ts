@@ -658,7 +658,7 @@ export async function signout(): Promise<void> {
 }
 /**
  * 注销账号 = 打删除时间戳 + 清掉全部令牌，7 天内用原密码登录可撤销（见服务端 nf_signin）。
- * 必须给用户名与密码：光拿着一个登录令牌就能删号，等于手机被借走就没了。
+ * 必须给用户名与密码：光拿着一个登录令牌就能删号，等于设备被借走就没了。
  * 成功后清掉本机登录态；本机库与本地备份是否清理由调用方决定。
  */
 export async function deleteAccount(username: string, password: string): Promise<{ purgeAfter?: string }> {

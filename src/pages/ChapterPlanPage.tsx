@@ -12,9 +12,10 @@ import { RequireProject } from '../components/RequireProject'
 import { CharacterPicker } from '../components/CharacterPicker'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { DirectionRuler } from '../components/DirectionRuler'
-import { PageSkeleton, Badge, Btn, Checkbox, EmptyHint, Input, PageHeader, Section, Select, Textarea, tableCell as cell, tableTh as th, tableThSticky as ths } from '../components/ui'
+import { PageSkeleton, Badge, Btn, Checkbox, EmptyHint, Input, PageHeader, Section, Select, TableBox, THead, Td, Th, Tr, Textarea, tableCell as cell, tableTh as th, tableThSticky as ths } from '../components/ui'
 import { NextStepBar } from '../components/NextStepBar'
 import { Dialog } from '../components/Dialog'
+import { Popover } from '../components/Popover'
 import { PlanHistoryDrawer } from '../components/PlanHistoryDrawer'
 import { ChapterStats } from '../components/ChapterStats'
 import { TrashPanel } from '../components/TrashPanel'
@@ -46,7 +47,8 @@ import {
 } from '../lib/chapterViews'
 import { readDensity, saveDensity, nextDensity, DENSITY_LABEL, rowHeight, type ChapterDensity } from '../lib/chapterDensity'
 import { groupChapters, fieldOptions, readGroupMode, saveGroupMode, type GroupMode } from '../lib/chapterGroup'
-import { readCols, saveCols, clampCol, type ColKey } from '../lib/chapterCols'
+import { readCols, saveCols, clampCol, readHiddenCols, saveHiddenCols, COL_DEFAULTS, type ColKey } from '../lib/chapterCols'
+import { safeGet, safeSet } from '../lib/storage'
 import {
   pushUndo,
   popUndo,
@@ -279,6 +281,26 @@ function ChapterPlanInner() {
     setDensity(next)
     saveDensity(next)
   }
+  /** 第18项：筛选分两层。常用 3 个常驻，其余收进「高级筛选」；视图保存逻辑不动 */
+  const [advancedOpen, setAdvancedOpen] = useState(false)
+  /** 第21项：节奏带图例首次看到时高亮一次，之后收进常规说明 */
+  const [legendSeen, setLegendSeen] = useState(() => safeGet('nf:rhythm-legend') === '1')
+  /** 高级筛选里是否有非默认值：给按钮一个小红点，避免收起后忘了还在生效 */
+  const advancedActive = fSideLine !== 'all' || fViewpoint !== 'all' || fAlarm !== 'all' || fHook !== 'all' || fPleasure !== 'all' || fBody !== 'all'
+
+  /** 第20项：列显隐。隐藏的列用 CSS nth-child 收起，不碰虚拟滚动的列宽合计（行高不受影响） */
+  const [hiddenCols, setHiddenCols] = useState<ColKey[]>(() => readHiddenCols(projectId))
+  const toggleCol = (k: ColKey) => {
+    const all = Object.keys(COL_DEFAULTS) as ColKey[]
+    const next = hiddenCols.includes(k) ? hiddenCols.filter((x) => x !== k) : [...hiddenCols, k]
+    // 至少留一列内容：全隐藏时拒绝
+    if (next.length >= all.length) return
+    setHiddenCols(next)
+    saveHiddenCols(projectId, next)
+  }
+  /** 列 → 表格 nth-child 序号（勾选=1、标题=2、操作=12 固定，其余按表头顺序） */
+  const COL_NTH: Record<ColKey, number> = { storyDay: 3, goal: 4, conflict: 5, hook: 6, pleasure: 7, people: 8, wordTarget: 9, words: 10, status: 11 }
+  const hideRule = hiddenCols.map((k) => `n${COL_NTH[k]}`).join(' ')
 
   /** 宽表列宽：本机按项目隔离；拖表头右缘改宽，松手保存回 localStorage */
   const [cols, setCols] = useState<Record<ColKey, number>>(() => readCols(projectId))
@@ -321,7 +343,7 @@ function ChapterPlanInner() {
   const colHandle = (key: ColKey) => (
     <span
       onPointerDown={(e) => onColDown(e, key)}
-      className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize touch-none"
+      className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize"
       aria-hidden
     />
   )
@@ -1496,15 +1518,31 @@ function ChapterPlanInner() {
             {readOnly && <Badge tone="warn">只读 · {role}</Badge>}
             {!readOnly && (
               <>
-                <Btn onClick={() => void doUndo()} disabled={undoCount === 0} title="撤销上一步结构操作（Ctrl+Z）">
-                  ↩ 撤销{undoCount > 0 ? ` (${undoCount})` : ''}
-                </Btn>
-                <Btn onClick={() => setShowTrash((v) => !v)}>
-                  回收站{trash.length ? ` (${trash.length})` : ''}
-                </Btn>
-                <Btn onClick={() => setShowCfg((v) => !v)}>报警阈值</Btn>
-                <Btn onClick={() => setImporting(true)}>批量粘贴</Btn>
-                <Btn onClick={() => setInsertNOpen(true)}>批量插 N 章</Btn>
+                {/* 第17项：页头只留一个主按钮。次级操作收进「更多」，按使用频率从高到低排 */}
+                <Popover
+                  align="right"
+                  label="更多章节操作"
+                  panelClassName="w-44 p-1"
+                  trigger={({ open, toggle }) => (
+                    <Btn onClick={toggle} aria-expanded={open} title="撤销、回收站、阈值、批量操作">
+                      更多
+                    </Btn>
+                  )}
+                >
+                  {(close) => (
+                    <div className="flex flex-col">
+                      <button className="menu-item" disabled={undoCount === 0} onClick={() => { close(); void doUndo() }}>
+                        ↩ 撤销{undoCount > 0 ? ` (${undoCount})` : ''}
+                      </button>
+                      <button className="menu-item" onClick={() => { close(); setShowCfg((v) => !v) }}>报警阈值</button>
+                      <button className="menu-item" onClick={() => { close(); setImporting(true) }}>批量粘贴细纲</button>
+                      <button className="menu-item" onClick={() => { close(); setInsertNOpen(true) }}>批量插 N 章</button>
+                      <button className="menu-item" onClick={() => { close(); setShowTrash((v) => !v) }}>
+                        回收站{trash.length ? ` (${trash.length})` : ''}
+                      </button>
+                    </div>
+                  )}
+                </Popover>
                 <Btn variant="primary" onClick={addChapter} disabled={adding}>
                   + 新增章节
                 </Btn>
@@ -1539,6 +1577,27 @@ function ChapterPlanInner() {
             ) : undefined
           }
         >
+          {/* 第21项：颜色配文字图例，首次使用高亮一次，不看文档也能读懂节奏带 */}
+          <div
+            className={`mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-1.5 text-small ${
+              legendSeen ? 'text-ink-soft/85' : 'bg-brand/5 text-ink ring-1 ring-brand/25'
+            }`}
+          >
+            <span className="font-medium">图例</span>
+            <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-[1px] bg-brand" />钩爽都有</span>
+            <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-[1px] bg-brand/40" />只有一样</span>
+            <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-[1px] bg-amber-400/70" />两样都空</span>
+            <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-[1px] bg-line" />空白章</span>
+            <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-[1px] bg-ink" />顶部白条=定稿 · 红框/黄条=报警</span>
+            {!legendSeen && (
+              <button
+                className="ml-auto rounded-md px-1.5 py-0.5 text-brand hover:bg-brand/10"
+                onClick={() => { setLegendSeen(true); safeSet('nf:rhythm-legend', '1') }}
+              >
+                知道了
+              </button>
+            )}
+          </div>
           <div className="flex h-7 items-stretch justify-start gap-[2px]">
             {strip.map((s) => (
               <button
@@ -1839,52 +1898,46 @@ function ChapterPlanInner() {
                 {previewRows.some((r) => r.issues.length) &&
                   `，其中 ${previewRows.filter((r) => r.issues.length).length} 行有提示（见右侧标注）`}
               </div>
-              <div className="mt-2 overflow-x-auto rounded-lg border border-line">
-                <table className="w-full min-w-[720px] text-small">
-                  <thead>
-                    <tr className="border-b border-line text-ink-soft">
-                      <th className="px-2 py-1.5 text-left font-medium">标题</th>
-                      <th className="px-2 py-1.5 text-left font-medium">目标</th>
-                      <th className="px-2 py-1.5 text-left font-medium">冲突</th>
-                      <th className="px-2 py-1.5 text-left font-medium">钩子</th>
-                      <th className="px-2 py-1.5 text-left font-medium">爽点</th>
-                      <th className="px-2 py-1.5 text-left font-medium">人物</th>
-                      <th className="px-2 py-1.5 text-right font-medium">字数</th>
-                      <th className="px-2 py-1.5 text-left font-medium">提示</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {previewRows.map((r, i) => (
-                      <tr key={i} className="border-b border-line/60 last:border-0">
-                        <td className="px-2 py-1.5">{r.title || <span className="text-ink-soft">空标题</span>}</td>
-                        <td className="px-2 py-1.5 text-ink-soft">{r.goal}</td>
-                        <td className="px-2 py-1.5 text-ink-soft">{r.conflict}</td>
-                        <td className="px-2 py-1.5">{r.hookType || '—'}</td>
-                        <td className="px-2 py-1.5">{r.pleasureType || '—'}</td>
-                        <td className="px-2 py-1.5">
-                          {r.characterIds
-                            .map((id) => characters?.find((c) => c.id === id)?.name)
-                            .filter(Boolean)
-                            .join('、')}
-                          {r.unmatchedNames.map((n) => (
-                            <span key={n} className="ml-1 text-red-600">
-                              {n}?
-                            </span>
-                          ))}
-                        </td>
-                        <td className="px-2 py-1.5 text-right">{r.wordTarget}</td>
-                        <td className="px-2 py-1.5">
-                          {r.issues.map((iss, j) => (
-                            <span key={j} className="block text-amber-600">
-                              {iss}
-                            </span>
-                          ))}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <TableBox minWidth={720} className="mt-2 rounded-lg border border-line">
+                <THead>
+                  <Tr>
+                    <Th>标题</Th>
+                    <Th>目标</Th>
+                    <Th>冲突</Th>
+                    <Th>钩子</Th>
+                    <Th>爽点</Th>
+                    <Th>人物</Th>
+                    <Th className="text-right">字数</Th>
+                    <Th>提示</Th>
+                  </Tr>
+                </THead>
+                <tbody>
+                  {previewRows.map((r, i) => (
+                    <Tr key={i}>
+                      <Td>{r.title || <span className="text-ink-soft">空标题</span>}</Td>
+                      <Td className="text-ink-soft">{r.goal}</Td>
+                      <Td className="text-ink-soft">{r.conflict}</Td>
+                      <Td>{r.hookType || '—'}</Td>
+                      <Td>{r.pleasureType || '—'}</Td>
+                      <Td>
+                        {r.characterIds
+                          .map((id) => characters?.find((c) => c.id === id)?.name)
+                          .filter(Boolean)
+                          .join('、')}
+                        {r.unmatchedNames.map((n) => (
+                          <span key={n} className="ml-1 text-danger-ink">{n}?</span>
+                        ))}
+                      </Td>
+                      <Td className="text-right">{r.wordTarget}</Td>
+                      <Td>
+                        {r.issues.map((iss, j) => (
+                          <span key={j} className="block text-warn-ink">{iss}</span>
+                        ))}
+                      </Td>
+                    </Tr>
+                  ))}
+                </tbody>
+              </TableBox>
             </div>
           )}
         </Section>
@@ -2104,6 +2157,17 @@ function ChapterPlanInner() {
                 )}
               </>
             )}
+            {/* 第18项：高级筛选开关。收起时只是 hidden，筛选状态/视图保存逻辑一概不动 */}
+            <Btn
+              size="xs"
+              variant={advancedOpen ? undefined : 'ghost'}
+              onClick={() => setAdvancedOpen((v) => !v)}
+              aria-expanded={advancedOpen}
+              title="更多筛选：分组、支线、视角、报警级、钩子、爽点、正文"
+              className={advancedActive && !advancedOpen ? 'ring-1 ring-brand/40' : undefined}
+            >
+              高级筛选{advancedActive && !advancedOpen ? ' ·' : ''}
+            </Btn>
             <Select
               value={groupMode}
               onChange={(e) => {
@@ -2112,7 +2176,7 @@ function ChapterPlanInner() {
                 saveGroupMode(m)
               }}
               aria-label="分组方式"
-              className="h-7 max-w-[9rem] text-small"
+              className={`h-7 max-w-[9rem] text-small ${advancedOpen ? '' : 'hidden'}`}
             >
               <option value="volume">按卷分组</option>
               <option value="sideLine">按支线分组</option>
@@ -2136,7 +2200,7 @@ function ChapterPlanInner() {
               value={fSideLine}
               onChange={(e) => { setFSideLine(e.target.value); touchFilter() }}
               aria-label="按支线筛选"
-              className="h-7 max-w-[10rem] text-small"
+              className={`h-7 max-w-[10rem] text-small ${advancedOpen ? '' : 'hidden'}`}
             >
               <option value="all">全部支线</option>
               {sideLineOptions.map((s) => (
@@ -2147,7 +2211,7 @@ function ChapterPlanInner() {
               value={fViewpoint}
               onChange={(e) => { setFViewpoint(e.target.value); touchFilter() }}
               aria-label="按视角筛选"
-              className="h-7 max-w-[10rem] text-small"
+              className={`h-7 max-w-[10rem] text-small ${advancedOpen ? '' : 'hidden'}`}
             >
               <option value="all">全部视角</option>
               {viewpointOptions.map((s) => (
@@ -2181,7 +2245,7 @@ function ChapterPlanInner() {
               value={fAlarm}
               onChange={(e) => { setFAlarm(e.target.value as typeof fAlarm); touchFilter() }}
               aria-label="按报警级筛选"
-              className="h-7 max-w-[10rem] text-small"
+              className={`h-7 max-w-[10rem] text-small ${advancedOpen ? '' : 'hidden'}`}
             >
               <option value="all">全部报警级</option>
               <option value="red">仅红警</option>
@@ -2191,7 +2255,7 @@ function ChapterPlanInner() {
               value={fHook}
               onChange={(e) => { setFHook(e.target.value); touchFilter() }}
               aria-label="按钩子类型筛选"
-              className="h-7 max-w-[10rem] text-small"
+              className={`h-7 max-w-[10rem] text-small ${advancedOpen ? '' : 'hidden'}`}
             >
               <option value="all">全部钩子</option>
               {HOOK_TYPES.map((h) => (
@@ -2202,7 +2266,7 @@ function ChapterPlanInner() {
               value={fPleasure}
               onChange={(e) => { setFPleasure(e.target.value); touchFilter() }}
               aria-label="按爽点类型筛选"
-              className="h-7 max-w-[10rem] text-small"
+              className={`h-7 max-w-[10rem] text-small ${advancedOpen ? '' : 'hidden'}`}
             >
               <option value="all">全部爽点</option>
               {PLEASURE_TYPES.map((p) => (
@@ -2213,7 +2277,7 @@ function ChapterPlanInner() {
               value={fBody}
               onChange={(e) => { setFBody(e.target.value as typeof fBody); touchFilter() }}
               aria-label="按有无正文筛选"
-              className="h-7 max-w-[10rem] text-small"
+              className={`h-7 max-w-[10rem] text-small ${advancedOpen ? '' : 'hidden'}`}
             >
               <option value="all">不限正文</option>
               <option value="has">已有正文</option>
@@ -2236,7 +2300,8 @@ function ChapterPlanInner() {
           </div>
 
           {!readOnly && selectedVisible.length > 0 && (
-            <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-brand/25 bg-brand/[0.05] px-3 py-2">
+            /* 第19项：批量条改底部悬浮，不再占用表格上方一行的高度 */
+            <div className="fixed bottom-4 left-1/2 z-30 flex max-w-[calc(100vw-3rem)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-brand/30 bg-surface px-3 py-2 shadow-[var(--elev-3)]">
               <span className="text-small font-medium text-ink">已选 {selectedVisible.length} 章</span>
               <Select
                 value={bHook}
@@ -2336,13 +2401,22 @@ function ChapterPlanInner() {
           {/* 表头要黏住就得让表格自己滚：外层限高 + overflow-auto，thead 的单元格 sticky top-0。
               页面滚动照常，只是鼠标停在表上时滚的是表——长表时不用一路滚回顶部看列名。 */}
           {/* 高度跟着视口走，但不许小于 16rem（约 7 行）也不许高过 48rem：
-              矮窗口下拉大留白会把表体挤成两三行，宽屏上又没必要一路滚下去。
-              用 dvh 而不是 vh，高度跟随视口变化。 */}
+              矮窗口下拉大留白会把表体挤成两三行，宽屏上又没必要一路滚下去。 */}
           <ScrollFade
             onScroll={onTableScroll}
-            className="max-h-[clamp(16rem,calc(100dvh-18rem),48rem)] overflow-auto overscroll-contain thin-scroll"
+            className="max-h-[clamp(16rem,calc(100vh-18rem),48rem)] overflow-auto overscroll-contain thin-scroll"
           >
-            <table className="w-full min-w-[1180px] table-fixed border-collapse" onKeyDown={onGridKey}>
+            {/* 第20项：列显隐用作用域内的 nth-child 规则实现，不碰虚拟滚动列宽合计 */}
+            {hiddenCols.length > 0 && (
+              <style>{hiddenCols
+                .map((k) => `.chapter-grid[data-hide] :is(th,td):nth-child(${COL_NTH[k]})`)
+                .join(',') + '{display:none}'}</style>
+            )}
+            <table
+              className="chapter-grid w-full min-w-[1180px] table-fixed border-collapse"
+              data-hide={hideRule || undefined}
+              onKeyDown={onGridKey}
+            >
               <thead className="border-b border-line">
                 <tr>
                   <th className={`${th} sticky top-0 left-0 z-30 w-10 bg-paper`}>
@@ -2366,7 +2440,42 @@ function ChapterPlanInner() {
                   <th className={`${ths} relative`} style={{ width: cols.words }}>实写{colHandle('words')}</th>
                   <th className={`${ths} relative`} style={{ width: cols.status }}>状态{colHandle('status')}</th>
                   <th className={`${ths} w-32`}>
-                    <span className="sr-only">操作</span>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="sr-only">操作</span>
+                      {/* 第20项：列显隐配置 */}
+                      <Popover
+                        align="right"
+                        label="显示或隐藏列"
+                        panelClassName="w-44 p-1.5"
+                        trigger={({ open, toggle }) => (
+                          <button
+                            onClick={toggle}
+                            aria-expanded={open}
+                            title="显示 / 隐藏列"
+                            className="ml-auto rounded-md border border-line/70 px-1.5 py-0.5 text-small text-ink-soft/85 hover:border-brand/35 hover:text-brand"
+                          >
+                            列
+                          </button>
+                        )}
+                      >
+                        {() => (
+                          <div className="space-y-0.5">
+                            <div className="px-1 pb-1 text-small text-ink-soft/85">显示列</div>
+                            {(Object.keys(COL_DEFAULTS) as ColKey[]).map((k) => (
+                              <label key={k} className="flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-small hover:bg-paper-deep">
+                                <input
+                                  type="checkbox"
+                                  checked={!hiddenCols.includes(k)}
+                                  onChange={() => toggleCol(k)}
+                                  className="accent-brand"
+                                />
+                                {{ storyDay: '故事天', goal: '本章目标', conflict: '核心冲突', hook: '钩子', pleasure: '爽点', people: '出场人物', wordTarget: '目标字数', words: '实写', status: '状态' }[k]}
+                              </label>
+                            ))}
+                          </div>
+                        )}
+                      </Popover>
+                    </div>
                   </th>
                 </tr>
               </thead>
@@ -2432,7 +2541,7 @@ function ChapterPlanInner() {
                           <td
                             data-drag-handle
                             onPointerDown={(e) => startDrag(e, row.id!)}
-                            className={`sticky left-0 z-10 bg-surface px-1 text-center text-small text-ink-soft/85 group-hover-row touch-none ${
+                            className={`sticky left-0 z-10 bg-surface px-1 text-center text-small text-ink-soft/85 group-hover-row ${
                               kw || readOnly ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
                             }`}
                             title={kw ? '搜索时不能拖动排序' : '按住拖动排序；也可用行尾的上下移按钮'}
@@ -2612,7 +2721,7 @@ function ChapterPlanInner() {
                                 onClick={() => void openPlanHistory(row)}
                                 title="看这一章的细纲历史版本"
                                 aria-label={`第 ${row.index} 章 细纲历史`}
-                                className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep hover:text-brand focus-visible:opacity-100"
+                                className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep hover:text-brand sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
                               >
                                 ◷
                               </button>
@@ -2640,7 +2749,7 @@ function ChapterPlanInner() {
                                   onClick={() => cloneChapter(row)}
                                   title="克隆本章（细纲复制，正文留空，插到后面）"
                                   aria-label={`第 ${row.index} 章 克隆本章`}
-                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep focus-visible:opacity-100"
+                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
                                 >
                                   ⧉
                                 </button>
@@ -2648,7 +2757,7 @@ function ChapterPlanInner() {
                                   onClick={() => insertAfter(row.id!)}
                                   title="在后面插入一章"
                                   aria-label={`第 ${row.index} 章 在后面插入一章`}
-                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep focus-visible:opacity-100"
+                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
                                 >
                                   ＋
                                 </button>
@@ -2669,7 +2778,7 @@ function ChapterPlanInner() {
                                     }}
                                     aria-label={`第 ${row.index} 章 移到卷`}
                                     title="移到指定卷的卷尾"
-                                    className="h-6 max-w-[7rem] text-small"
+                                    className="h-6 max-w-[7rem] text-small sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
                                   >
                                     <option value="" disabled>移到卷…</option>
                                     {(volumes ?? []).map((v) => (
@@ -2723,7 +2832,7 @@ function ChapterPlanInner() {
       {readOnly && (
         <div
           role="status"
-          className="rounded-xl border border-line bg-surface px-3.5 py-2.5 text-small leading-relaxed text-ink-soft"
+          className="panel px-3.5 py-2.5 text-small leading-relaxed text-ink-soft"
         >
           当前身份「{role}」只能查看细纲：目标 / 冲突 / 钩子 / 爽点 / 人物不能改，新增、删除、排序、批量粘贴都在写库前再拦一次。
           {ROLE_HINT[role]} 要改细纲，在「协作与权限」切回作者。

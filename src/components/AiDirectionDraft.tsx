@@ -85,7 +85,7 @@ export function AiDirectionDraft({
         disabled={!canEdit || locked}
         aria-haspopup="dialog"
         title={title}
-        className="min-h-11 rounded-lg border border-line bg-surface px-3 py-1.5 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0"
+        className="rounded-lg border border-line bg-surface px-3 py-1.5 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 "
       >
         AI 起草方向
       </button>

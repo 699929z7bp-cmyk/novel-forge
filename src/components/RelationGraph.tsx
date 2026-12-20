@@ -1,7 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CharacterRow, RelationRow } from '../db/types'
 import { layoutGraph, relationCoverage, roleColor } from '../lib/relations'
 import { CHARACTER_ROLES } from '../lib/options'
+
+/** 缩放档位：放大看密集关系，缩小看全貌 */
+const ZOOM_STEPS = [0.8, 1, 1.3, 1.6, 2] as const
 
 /**
  * 人物谱系图：纯 SVG，零依赖。
@@ -17,6 +20,8 @@ export function RelationGraph({
   height = 340,
   focus = null,
   onFocus,
+  relationTypes,
+  isolatedOnly = false,
 }: {
   characters: CharacterRow[]
   relations: RelationRow[]
@@ -26,24 +31,65 @@ export function RelationGraph({
   focus?: number | null
   /** 点图上的节点 = 点下面的人名按钮；不传则节点只读不可点 */
   onFocus?: (id: number | null) => void
+  /** 第35项：只看指定关系类型（undefined = 全部） */
+  relationTypes?: string[] | null
+  /** 第35项：只看孤立节点 */
+  isolatedOnly?: boolean
 }) {
   const [hover, setHover] = useState<number | null>(null)
-  const { nodes, edges, isolated, width: viewWidth } = useMemo(
-    () => layoutGraph(characters, relations, { width, height, includeIsolated: true }),
-    [characters, relations, width, height],
+  /** 第34项：缩放 + 拖拽平移。纯视图变换，不改布局坐标，圆形布局仍然固定 */
+  const [zoomIdx, setZoomIdx] = useState(1)
+  const [pan, setPan] = useState({ x: 0, y: 0 })
+  const dragRef = useRef<{ x: number; y: number; px: number; py: number } | null>(null)
+  const zoom = ZOOM_STEPS[zoomIdx]
+
+  /** 第34项：画布宽度跟随容器。传入的 width 只作首屏种子，挂载后量真实宽度 */
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const [autoWidth, setAutoWidth] = useState(width)
+  useEffect(() => {
+    const el = wrapRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver((entries) => {
+      const w = Math.round(entries[0]?.contentRect.width ?? 0)
+      if (w > 0) setAutoWidth(Math.max(580, w))
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  // 第35项：按关系类型 / 只看孤立筛出参与绘制的边与人
+  const shownRelations = useMemo(
+    () => (relationTypes ? relations.filter((r) => relationTypes.includes(r.type)) : relations),
+    [relations, relationTypes],
   )
+  // 高度跟随人数：人越多圆布局越需要纵向空间，避免节点和角色名挤在一起
+  const autoHeight = Math.max(height, Math.min(560, 260 + characters.length * 14))
+  const { nodes, edges, isolated, width: viewWidth } = useMemo(
+    () => layoutGraph(characters, shownRelations, { width: autoWidth, height: autoHeight, includeIsolated: true }),
+    [characters, shownRelations, autoWidth, autoHeight],
+  )
+  // 只看孤立节点：过滤掉有连线的普通节点
+  const shownNodes = useMemo(
+    () => (isolatedOnly ? nodes.filter((n) => n.isolated) : nodes),
+    [nodes, isolatedOnly],
+  )
+  const shownEdges = useMemo(() => {
+    if (!isolatedOnly) return edges
+    const ids = new Set(shownNodes.map((n) => n.id))
+    return edges.filter((e) => ids.has(e.from.id) && ids.has(e.to.id))
+  }, [edges, isolatedOnly, shownNodes])
   const cov = useMemo(() => relationCoverage(characters, relations), [characters, relations])
 
   const active = hover ?? focus
   const neighbors = useMemo(() => {
     if (active == null) return null
     const set = new Set<number>([active])
-    relations.forEach((r) => {
+    shownRelations.forEach((r) => {
       if (r.fromId === active) set.add(r.toId)
       if (r.toId === active) set.add(r.fromId)
     })
     return set
-  }, [active, relations])
+  }, [active, shownRelations])
 
   const customRoles = useMemo(() => {
     const custom: string[] = []
@@ -82,17 +128,90 @@ export function RelationGraph({
     )
   }
 
+  // 视图变换：缩放改 viewBox 尺寸，拖拽改 viewBox 原点；画布尺寸固定，布局坐标不变
+  const vbW = viewWidth / zoom
+  const vbH = autoHeight / zoom
+  const vbX = (viewWidth - vbW) / 2 + pan.x
+  const vbY = (autoHeight - vbH) / 2 + pan.y
+  const canZoomIn = zoomIdx < ZOOM_STEPS.length - 1
+  const canZoomOut = zoomIdx > 0
+
+  const resetView = () => {
+    setZoomIdx(1)
+    setPan({ x: 0, y: 0 })
+  }
+
   return (
     <div className="space-y-2.5">
+      {/* 第34项：缩放 / 拖拽 / 重置。桌面有明确按钮，鼠标拖动画布平移 */}
+      <div className="flex flex-wrap items-center gap-1.5 text-small text-ink-soft">
+        <span className="mr-auto text-small text-ink-soft/85">
+          {isolatedOnly ? `只看孤立 ${shownNodes.length} 人` : `关系 ${shownEdges.length} 条 · 连上 ${cov.linked}/${cov.total} 人`}
+          <span className="ml-1.5 opacity-70">· 拖动画布可平移</span>
+        </span>
+        <button
+          type="button"
+          onClick={() => setZoomIdx((i) => Math.max(0, i - 1))}
+          disabled={!canZoomOut}
+          aria-label="缩小关系图"
+          title="缩小"
+          className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-line transition-colors hover:border-brand/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          −
+        </button>
+        <span className="w-9 shrink-0 text-center tabular-nums text-ink-soft/85">{Math.round(zoom * 100)}%</span>
+        <button
+          type="button"
+          onClick={() => setZoomIdx((i) => Math.min(ZOOM_STEPS.length - 1, i + 1))}
+          disabled={!canZoomIn}
+          aria-label="放大关系图"
+          title="放大"
+          className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-line transition-colors hover:border-brand/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          +
+        </button>
+        <button
+          type="button"
+          onClick={resetView}
+          aria-label="重置关系图视图"
+          title="重置视图"
+          className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-brand/40 hover:text-ink"
+        >
+          重置
+        </button>
+      </div>
+
       <div
+        ref={wrapRef}
         tabIndex={0}
         role="group"
-        aria-label="人物关系图，可横向滚动"
-        className="overflow-x-auto rounded-xl bg-[radial-gradient(circle_at_30%_20%,var(--graph-bg-1)_0%,var(--graph-bg-2)_60%)] ring-1 ring-line/70"
+        aria-label="人物关系图，可拖拽平移、按钮缩放"
+        className="cursor-grab overflow-x-auto rounded-xl bg-[radial-gradient(circle_at_30%_20%,var(--graph-bg-1)_0%,var(--graph-bg-2)_60%)] ring-1 ring-line/70 active:cursor-grabbing"
+        onPointerDown={(e) => {
+          // 只在处理「拖拽画布」时记录起点；节点上的点选由节点自己处理
+          dragRef.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y }
+          ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
+        }}
+        onPointerMove={(e) => {
+          const d = dragRef.current
+          if (!d) return
+          // 屏幕像素换算到 viewBox 单位
+          const rect = e.currentTarget.getBoundingClientRect()
+          const scaleX = vbW / Math.max(1, rect.width)
+          const scaleY = vbH / Math.max(1, rect.height)
+          setPan({ x: d.px - (e.clientX - d.x) * scaleX, y: d.py - (e.clientY - d.y) * scaleY })
+        }}
+        onPointerUp={(e) => {
+          dragRef.current = null
+          ;(e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId)
+        }}
+        onPointerCancel={() => {
+          dragRef.current = null
+        }}
       >
         <svg
-          viewBox={`0 0 ${viewWidth} ${height}`}
-          className="h-auto w-full min-w-[580px]"
+          viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`}
+          className="h-auto w-full min-w-[580px] select-none"
           role="img"
           aria-label="人物关系图"
         >
@@ -102,7 +221,7 @@ export function RelationGraph({
             </marker>
           </defs>
 
-          {edges.map((e) => {
+          {shownEdges.map((e) => {
             const look = edgeLook(e.from.id, e.to.id)
             const dash = e.type === '对立' || e.type === '竞争' ? '5 4' : undefined
             return (
@@ -153,7 +272,7 @@ export function RelationGraph({
             )
           })}
 
-          {nodes.map((n) => {
+          {shownNodes.map((n) => {
             const dim = neighbors != null && !neighbors.has(n.id)
             const hot = active === n.id
             const pick = () => onFocus?.(focus === n.id ? null : n.id)
@@ -163,6 +282,7 @@ export function RelationGraph({
                 opacity={dim ? 0.28 : 1}
                 onMouseEnter={() => setHover(n.id)}
                 onMouseLeave={() => setHover(null)}
+                onPointerDown={(e) => e.stopPropagation()}
                 onClick={onFocus ? pick : undefined}
                 onKeyDown={
                   onFocus
@@ -226,10 +346,6 @@ export function RelationGraph({
       </div>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-small text-ink-soft">
-        <span className="tabular-nums">
-          关系 {edges.length} 条 · 连上 {cov.linked}/{cov.total} 人
-        </span>
-        <span className="h-3 w-px bg-line" />
         <span>实线 一般关系</span>
         <span>虚线 对立 / 竞争</span>
         {isolated.length > 0 && <span className="text-warn-ink-soft">灰虚线圆 = 还没连线</span>}
@@ -246,8 +362,6 @@ export function RelationGraph({
           <span className="text-warn-ink-soft">没连线的：{isolated.map((c) => c.name || '未命名').join('、')}</span>
         )}
       </div>
-
-      <p className="text-small text-ink-soft/85 sm:hidden">图上左右滑，能看到整圈的人</p>
     </div>
   )
 }

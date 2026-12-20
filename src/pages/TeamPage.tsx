@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router-dom'
 import { db, now } from '../db/db'
@@ -14,6 +14,31 @@ import { toast } from '../lib/toast'
 
 const ROLES: MemberRole[] = ['作者', '编辑', '运营', '只读']
 const CAPS: Capability[] = ['edit', 'plan', 'ops', 'export', 'invite', 'deleteBook']
+
+/** 可折叠区块：协作者名单与权限矩阵默认收起，评审路径优先 */
+function FoldBlock({ title, summary, defaultOpen = false, children }: {
+  title: string
+  summary?: ReactNode
+  defaultOpen?: boolean
+  children: ReactNode
+}) {
+  const [open, setOpen] = useState(defaultOpen)
+  return (
+    <div className="rounded-xl border border-line bg-surface">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-2 px-4 py-3 text-left"
+      >
+        <span className={`text-ink-soft/70 transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden>▸</span>
+        <span className="text-h3 font-semibold text-ink">{title}</span>
+        {summary && <span className="ml-auto text-small text-ink-soft">{summary}</span>}
+      </button>
+      {open && <div className="border-t border-line px-4 py-3">{children}</div>}
+    </div>
+  )
+}
 
 export function TeamPage() {
   const { currentProjectId, setCurrentProject } = useApp()
@@ -138,6 +163,52 @@ export function TeamPage() {
         </div>
       )}
 
+      {/* 评审路径优先：处理批注是来这一页最要做的事，放最上面 */}
+      <Section
+        title="评审收件箱"
+        desc="批注是评审意见，不是装饰。这里只列未处理的，按章号排；点「去处理」会直接打开那一章的批注面板，处理完可返回这里。"
+        actions={<Badge tone={queue.length ? 'warn' : 'muted'}>{queue.length} 条待处理</Badge>}
+      >
+        {queue.length === 0 ? (
+          <EmptyHint>没有待处理的批注。编辑在正文里圈段写的意见会出现在这里。</EmptyHint>
+        ) : (
+          <ul className="divide-y divide-line/60">
+            {queue.slice(0, 20).map((a) => (
+              <li key={a.id} className="flex flex-wrap items-start justify-between gap-3 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline gap-2 text-small">
+                    <span className="font-medium text-ink">第 {a.chapterNo} 章</span>
+                    <span className="text-ink-soft/85">{authorLabel(a)}</span>
+                    <span className="text-ink-soft/70">「{a.anchor.slice(0, 16)}」</span>
+                  </div>
+                  <p className="mt-1 text-small leading-relaxed text-ink">{a.body}</p>
+                  {a.reply && (
+                    <p className="mt-1 text-small leading-relaxed text-ink-soft">
+                      {a.replyBy || '本机'} 回复：{a.reply}
+                    </p>
+                  )}
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void resolve(a)}
+                    className="rounded-md border border-line/70 px-2 py-1 text-small text-ink-soft hover:border-brand/40 hover:text-brand"
+                  >
+                    标为已处理
+                  </button>
+                  <Link
+                    to={`/manuscript?index=${a.chapterNo}&ann=${a.id}`}
+                    className="rounded-md bg-brand px-2.5 py-1 text-small font-medium text-paper"
+                  >
+                    去处理
+                  </Link>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
       <Section
         title="我的身份"
         desc="本机切的是「视角」（只决定这台机器显示成谁）；真实权限由云端角色决定，上传按真实权限判。"
@@ -168,7 +239,10 @@ export function TeamPage() {
         </div>
       </Section>
 
-      <Section title="协作者" desc={room < 0 ? `超出套餐席位 ${-room} 个：请升级套餐或移除成员` : `还能加 ${room} 个席位`}>
+      <FoldBlock
+        title="协作者"
+        summary={room < 0 ? `超出套餐席位 ${-room} 个` : `还能加 ${room} 个席位`}
+      >
         {!currentProjectId ? (
           <EmptyHint>
             先去<Link to="/projects" className="mx-1 text-brand hover:underline">项目库</Link>选一本书，再邀请协作者。
@@ -232,52 +306,7 @@ export function TeamPage() {
             </div>
           </>
         )}
-      </Section>
-
-      <Section
-        title="评审收件箱"
-        desc="批注是评审意见，不是装饰。这里只列未处理的，按章号排；点「去处理」会直接打开那一章的批注抽屉。"
-        actions={<Badge tone={queue.length ? 'warn' : 'muted'}>{queue.length} 条待处理</Badge>}
-      >
-        {queue.length === 0 ? (
-          <EmptyHint>没有待处理的批注。编辑在正文里圈段写的意见会出现在这里。</EmptyHint>
-        ) : (
-          <ul className="divide-y divide-line/60">
-            {queue.slice(0, 20).map((a) => (
-              <li key={a.id} className="flex flex-wrap items-start justify-between gap-3 py-2.5">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-baseline gap-2 text-small">
-                    <span className="font-medium text-ink">第 {a.chapterNo} 章</span>
-                    <span className="text-ink-soft/85">{authorLabel(a)}</span>
-                    <span className="text-ink-soft/70">「{a.anchor.slice(0, 16)}」</span>
-                  </div>
-                  <p className="mt-1 text-small leading-relaxed text-ink">{a.body}</p>
-                  {a.reply && (
-                    <p className="mt-1 text-small leading-relaxed text-ink-soft">
-                      {a.replyBy || '本机'} 回复：{a.reply}
-                    </p>
-                  )}
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void resolve(a)}
-                    className="rounded-md border border-line/70 px-2 py-1 text-small text-ink-soft hover:border-brand/40 hover:text-brand"
-                  >
-                    标为已处理
-                  </button>
-                  <Link
-                    to={`/manuscript?index=${a.chapterNo}&ann=${a.id}`}
-                    className="rounded-md bg-brand px-2.5 py-1 text-small font-medium text-paper"
-                  >
-                    去处理
-                  </Link>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
+      </FoldBlock>
 
         <Section
           title="云端协作（邀请码）"
@@ -338,7 +367,10 @@ export function TeamPage() {
             </>
           )}
         </Section>
-      <Section title="权限矩阵" desc="同一张表既是说明，也是拦截依据；改矩阵要连写库一起改，别只改文案。">
+      <FoldBlock title="权限矩阵" summary="谁改什么，一张表看清">
+        <p className="mb-2 text-small leading-relaxed text-ink-soft/85">
+          同一张表既是说明，也是拦截依据；改矩阵要连写库一起改，别只改文案。
+        </p>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[560px] border-collapse text-small">
             <thead>
@@ -368,7 +400,7 @@ export function TeamPage() {
         <p className="mt-2 text-small leading-relaxed text-ink-soft/85">
           「只读」是唯一会真的拦住写入的角色：选题页保存前会按矩阵校验，拦下时给一句人话提示，不会静默丢改动。
         </p>
-      </Section>
+      </FoldBlock>
     </div>
   )
 }

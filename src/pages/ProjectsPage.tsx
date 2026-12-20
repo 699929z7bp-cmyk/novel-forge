@@ -120,6 +120,8 @@ export function ProjectsPage() {
   }, [query, setQuery])
   // 排期一览默认收起，需要时再展开
   const [showSchedule, setShowSchedule] = useState(false)
+  /** 第30项：排期表按存稿风险筛选 */
+  const [scheduleRisk, setScheduleRisk] = useState<'all' | 'ok' | 'warn' | 'danger'>('all')
   // 批量模式：多选后批量导出 / 批量软删（进回收站，可恢复）
   const [batchMode, setBatchMode] = useState(false)
   const [selected, setSelected] = useState<Set<number>>(new Set())
@@ -635,19 +637,16 @@ export function ProjectsPage() {
       />
 
       {/* 档案工具：跨书导入导出，不属于任何一本的正文流程，也不塞进左侧主列表 */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-line bg-surface px-3.5 py-2 text-small">
+      {/* 第30项：从纯文字链接改成带图标的按钮组，和普通文字区分开 */}
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface px-3.5 py-2 text-small">
         <span className="text-ink-soft/85">档案</span>
         {hasProjects && (
-          <button
-            type="button"
-            onClick={() => downloadFile(buildTopicCsv(projects ?? []))}
-            className="rounded px-1 py-0.5 text-ink-soft underline-offset-2 hover:text-brand hover:underline"
-          >
-            导出清单
-          </button>
+          <Btn size="toolbar" variant="ghost" onClick={() => downloadFile(buildTopicCsv(projects ?? []))}>
+            <span aria-hidden className="text-brand">↧</span> 导出清单
+          </Btn>
         )}
-        <label className="cursor-pointer rounded px-1 py-0.5 text-ink-soft underline-offset-2 hover:text-brand hover:underline">
-          导入 JSON
+        <label className="inline-flex h-7 cursor-pointer shrink-0 items-center justify-center gap-1 rounded-md px-1.5 text-small font-medium text-ink-soft transition-colors hover-solid hover:text-ink">
+          <span aria-hidden className="text-brand">↥</span> 导入 JSON
           <input
             type="file"
             accept="application/json,.json"
@@ -660,13 +659,9 @@ export function ProjectsPage() {
           />
         </label>
         {hasProjects && (
-          <button
-            type="button"
-            onClick={() => setBodyImportOpen(true)}
-            className="rounded px-1 py-0.5 text-ink-soft underline-offset-2 hover:text-brand hover:underline"
-          >
-            导入 Word / EPUB 正文
-          </button>
+          <Btn size="toolbar" variant="ghost" onClick={() => setBodyImportOpen(true)}>
+            <span aria-hidden className="text-brand">↥</span> 导入 Word / EPUB 正文
+          </Btn>
         )}
       </div>
 
@@ -698,25 +693,28 @@ export function ProjectsPage() {
           <span className="text-small text-ink-soft">
             已选 <span className="font-semibold text-ink tabular-nums">{selected.size}</span> 本
           </span>
+          {/* 第29项：常规操作成一区，危险操作单独隔开并左移；批量导出是主操作样式 */}
           <Btn variant="ghost" className="px-2 py-1" onClick={selectAllVisible}>全选可见</Btn>
           <Btn variant="ghost" className="px-2 py-1" onClick={clearSelect}>清空</Btn>
-          <span className="h-4 w-px bg-line" />
-          <Btn variant="ghost" className="px-2 py-1" disabled={!selected.size} onClick={batchExport}>批量导出</Btn>
+          <Btn className="px-2 py-1" disabled={!selected.size} onClick={batchExport}>批量导出</Btn>
+          <span className="mx-1 h-4 w-px bg-line" />
           <Btn
             variant={batchConfirm ? 'danger' : 'ghost'}
             className="px-2 py-1"
             disabled={!selected.size}
             onClick={batchDelete}
+            title="软删除：进入回收站，7 天内可恢复"
           >
             {batchConfirm ? `确认删除 ${selected.size} 本` : '批量删除'}
           </Btn>
+          {batchConfirm && <span className="text-small text-danger-ink">再点一次确认；书进回收站，可恢复</span>}
           <span className="flex-1" />
           <Btn variant="ghost" className="px-2 py-1" onClick={exitBatch}>退出批量</Btn>
         </div>
       )}
 
       {hasProjects && (
-        <div className="hidden md:block rounded-xl border border-line bg-surface p-4">
+        <div className="rounded-xl border border-line bg-surface p-4">
           <div className="mb-2 flex items-baseline justify-between gap-2">
             <span className="text-body font-medium">今日红灯</span>
             <span className="text-small text-ink-soft/85">跨书汇总：搁置、今日差字数、伏笔过回收章</span>
@@ -748,41 +746,6 @@ export function ProjectsPage() {
         </div>
       )}
 
-      {/* 窄屏：红灯默认折叠成一行，首屏先看到书；桌面走上面的完整块 */}
-      {hasProjects && todos.length > 0 && (
-        <details className="md:hidden rounded-xl border border-line bg-surface px-4 py-2.5">
-          <summary className="flex cursor-pointer items-center gap-2 text-body font-medium">
-            今日红灯 <Badge tone="danger">{todos.length}</Badge>
-            <span className="ml-auto text-small text-ink-soft/85">点开看</span>
-          </summary>
-          <ul className="mt-2 space-y-1.5">
-            {todos.map((t) => {
-              const proj = (projects ?? []).find((p) => p.id === t.projectId)
-              return (
-                <li
-                  key={`${t.projectId}-${t.kind}`}
-                  className="flex items-center gap-2 rounded-lg border border-line px-3 py-2"
-                >
-                  <Badge tone={t.tone}>{t.tone === 'danger' ? '搁置' : '待办'}</Badge>
-                  <button
-                    className="min-w-0 flex-1 truncate text-left text-small hover:text-brand"
-                    onClick={() => proj && go(proj, t.route)}
-                  >
-                    <span className="font-medium">{t.title}</span>
-                    <span className="text-ink-soft"> · {t.text}</span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </details>
-      )}
-      {hasProjects && todos.length === 0 && (
-        <div className="md:hidden rounded-xl border border-line bg-surface px-4 py-2 text-small text-ink-soft">
-          各书都没有红灯，继续写就行。
-        </div>
-      )}
-
       {/* 今日待写已并入各书卡片，不再单列一张表 */}
 
       {(projects?.length ?? 0) > 1 && (
@@ -800,6 +763,21 @@ export function ProjectsPage() {
           </button>
           {showSchedule && (
             <div className="mt-2">
+              {/* 第30项：按存稿风险筛，书多时能一眼挑出无存稿的高风险书 */}
+              <div className="mb-2 flex items-center gap-2 text-small">
+                <span className="text-ink-soft/85">风险筛选</span>
+                <select
+                  value={scheduleRisk}
+                  onChange={(e) => setScheduleRisk(e.target.value as typeof scheduleRisk)}
+                  aria-label="按存稿风险筛选排期"
+                  className="h-7 rounded-md border border-line bg-surface px-2 text-small text-ink"
+                >
+                  <option value="all">全部风险</option>
+                  <option value="danger">仅无存稿</option>
+                  <option value="warn">仅缓冲紧</option>
+                  <option value="ok">仅缓冲够</option>
+                </select>
+              </div>
               <TableBox minWidth={560}>
                 <caption className="sr-only">排期一览：各书进度、日更、预计完本与存稿风险</caption>
                 <THead>
@@ -822,6 +800,11 @@ export function ProjectsPage() {
                       restDays: p.restDays ?? 0,
                       bufferDays: DEFAULT_OPS.bufferDays,
                     })
+                    // 第30项：按风险筛；已完结的书归到「无风险」，选具体风险档时不显示
+                    if (scheduleRisk !== 'all') {
+                      const risk = p.finished ? 'ok' : cap?.risk
+                      if (!risk || risk !== scheduleRisk) return null
+                    }
                     return (
                       <Tr key={p.id}>
                         <Td>
@@ -1227,7 +1210,7 @@ export function ProjectsPage() {
                       </div>
                     ) : (
                       <div
-                        className={`p-4 pl-5${batchMode ? '' : ' cursor-pointer'}`}
+                        className={`group p-4 pl-5${batchMode ? '' : ' cursor-pointer'}`}
                         title={batchMode ? undefined : '点卡片打开总览'}
                         onClick={(e) => {
                           if (batchMode) return
@@ -1248,16 +1231,23 @@ export function ProjectsPage() {
                                 />
                               )}
                               {p.cover ? (
-                                <img
-                                  src={p.cover}
-                                  alt={`${p.title} 封面`}
-                                  title="点开看大图"
+                                /* 第27项：封面放大做成按钮，Tab 可达、Enter 可开 */
+                                <button
+                                  type="button"
+                                  title="看封面大图"
+                                  aria-label={`放大《${p.title}》封面`}
                                   onClick={(e) => {
                                     e.stopPropagation()
                                     setCoverViewer(p.cover!)
                                   }}
-                                  className="h-10 w-10 shrink-0 cursor-zoom-in rounded-lg object-cover ring-1 ring-line transition-opacity hover:opacity-90"
-                                />
+                                  className="shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                                >
+                                  <img
+                                    src={p.cover}
+                                    alt=""
+                                    className="h-10 w-10 cursor-zoom-in rounded-lg object-cover ring-1 ring-line transition-opacity hover:opacity-90"
+                                  />
+                                </button>
                               ) : (
                                 <span
                                   aria-hidden
@@ -1269,9 +1259,14 @@ export function ProjectsPage() {
                               )}
                               {/* 页面只有 h1，卡片标题用 h2：跳级会被读屏当成结构错误 */}
                               <h2 className="truncate text-sm font-semibold">{p.title}</h2>
-                              {isCurrent && <Badge tone="brand">当前</Badge>}
-                              {p.pinned && <Badge tone="warn">置顶</Badge>}
-                              {p.finished && <Badge tone="brand">完结</Badge>}
+                              {/* 第28项：状态徽标只留一个最高优先，避免书名旁先堆三个 */}
+                              {p.pinned ? (
+                                <Badge tone="warn">置顶</Badge>
+                              ) : p.finished ? (
+                                <Badge tone="brand">完结</Badge>
+                              ) : isCurrent ? (
+                                <Badge tone="brand">当前</Badge>
+                              ) : null}
                               <Badge>第 {stage.n} 步 · {stage.label}</Badge>
                             </div>
                             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-small text-ink-soft/85">
@@ -1283,7 +1278,7 @@ export function ProjectsPage() {
                           <div className="flex shrink-0 gap-1">
                             <Btn
                               variant="ghost"
-                              className="px-2 py-1"
+                              className="px-2 py-1 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
                               aria-label={`导出《${p.title}》为 JSON 备份`}
                               onClick={async () => {
                                 try {
@@ -1327,24 +1322,28 @@ export function ProjectsPage() {
                           </div>
                         </div>
 
+                        {/* 徽标墙收敛：只留题材/频道/规模三个真正的状态位，
+                            子题材、标签、历史决定降为一行小字，细节进 title。 */}
                         <div className="mt-2 flex flex-wrap items-center gap-1">
                           {p.genreGroup ? <Badge tone="brand">{p.genreGroup}</Badge> : <Badge tone="danger">未选题</Badge>}
-                          {p.verdict && (
-                            <Badge tone="muted">
-                              历史决定：
-                              {p.verdict === 'doing' ? '决定做' : p.verdict === 'pivot' ? '换角度' : '不做'}
-                            </Badge>
-                          )}
-                          {topic.level === 'partial' && <Badge tone="muted">选题 {topic.passed}/{topic.total}</Badge>}
-                          {p.subGenres.map((x) => (
-                            <Badge key={x}>{x}</Badge>
-                          ))}
                           {p.channel && <Badge>{p.channel}</Badge>}
-                          {p.tags.map((x) => (
-                            <Badge key={x} tone="muted">#{x}</Badge>
-                          ))}
                           {s.volumes > 0 && <Badge tone="muted">{s.volumes} 卷</Badge>}
+                          {topic.level === 'partial' && (
+                            <Badge tone="muted" title="选题体检未全部通过">选题 {topic.passed}/{topic.total}</Badge>
+                          )}
                         </div>
+                        {((p.subGenres ?? []).length > 0 || (p.tags ?? []).length > 0 || p.verdict) && (
+                          <div
+                            className="mt-1 truncate text-label text-ink-soft/70"
+                            title={[
+                              p.verdict ? `历史决定：${p.verdict === 'doing' ? '决定做' : p.verdict === 'pivot' ? '换角度' : '不做'}` : '',
+                              (p.subGenres ?? []).join(' / '),
+                              (p.tags ?? []).map((x) => `#${x}`).join(' '),
+                            ].filter(Boolean).join(' · ')}
+                          >
+                            {[...(p.subGenres ?? []), ...(p.tags ?? []).map((x) => `#${x}`)].join(' · ')}
+                          </div>
+                        )}
 
                         <p className="mt-3 line-clamp-2 text-small leading-relaxed text-ink-soft">
                           {p.pitch || '卖点还没写。到①选题把它压成一句话。'}

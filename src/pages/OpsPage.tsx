@@ -41,9 +41,19 @@ function pct(n: number | null): string {
   return `${n >= 0 ? '+' : ''}${(n * 100).toFixed(1)}%`
 }
 
-function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: 'danger' | 'warn' | 'brand' }) {
+function Stat({ label, value, sub, tone, minor }: { label: string; value: string; sub?: string; tone?: 'danger' | 'warn' | 'brand'; minor?: boolean }) {
   const color =
     tone === 'danger' ? 'text-danger-ink' : tone === 'warn' ? 'text-warn-ink-soft' : tone === 'brand' ? 'text-brand' : 'text-ink'
+  // 第43项：minor = 次要指标条，弱化到一行内，不与主卡抢视觉
+  if (minor) {
+    return (
+      <div className="flex min-w-0 items-baseline gap-1.5 rounded-lg bg-paper/60 px-2.5 py-1.5 text-small">
+        <span className="shrink-0 text-ink-soft/85">{label}</span>
+        <b className={`truncate font-semibold tabular-nums ${color}`} title={value}>{value}</b>
+        {sub && <span className="truncate text-ink-soft/70" title={sub}>· {sub}</span>}
+      </div>
+    )
+  }
   return (
     <div className="rounded-xl border border-line bg-surface px-3 py-2.5">
       <div className="text-small text-ink-soft">{label}</div>
@@ -364,13 +374,8 @@ function OpsInner() {
 
       {tab === 'capacity' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Stat
-              label="已写 / 目标"
-              value={proj.targetWords ? `${fmt(written)} / ${fmt(proj.targetWords)}` : fmt(written)}
-              sub={proj.targetWords ? `完成 ${(cap.progress * 100).toFixed(2)}%` : '目标未设'}
-            />
-            <Stat label="还差" value={`${fmt(cap.gap)} 字`} sub={`按日更 ${fmt(proj.dailyWords)} 需 ${cap.workDays} 个写作日`} />
+          {/* 第43项：2 张主卡 + 次要指标条 */}
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <Stat label="预计完本" value={cap.finishDate} sub={`含每周休 ${proj.restDays ?? 0} 天，共 ${cap.calendarDays} 天`} tone="brand" />
             <Stat
               label="存稿能撑"
@@ -379,19 +384,36 @@ function OpsInner() {
               tone={cap.risk === 'danger' ? 'danger' : cap.risk === 'warn' ? 'warn' : undefined}
             />
           </div>
+          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+            <Stat minor
+              label="已写 / 目标"
+              value={proj.targetWords ? `${fmt(written)} / ${fmt(proj.targetWords)}` : fmt(written)}
+              sub={proj.targetWords ? `完成 ${(cap.progress * 100).toFixed(2)}%` : '目标未设'}
+            />
+            <Stat minor label="还差" value={`${fmt(cap.gap)} 字`} sub={`按日更 ${fmt(proj.dailyWords)} 需 ${cap.workDays} 个写作日`} />
+          </div>
 
-          <div className={`rounded-lg border px-3 py-2 text-small leading-relaxed ${
+          {/* 第45项：风险提示统一「结论 + 依据 + 建议动作」三段 */}
+          <div className={`rounded-lg border px-3 py-2.5 text-small leading-relaxed ${
             cap.risk === 'danger'
               ? 'border-danger-line bg-danger-bg text-danger-ink-strong'
               : cap.risk === 'warn'
                 ? 'border-warn-line bg-warn-bg text-warn-ink'
                 : 'border-brand/30 bg-brand/5 text-brand'
           }`}>
-            {cap.risk === 'danger'
-              ? '没有存稿，写一章更一章。断一天就是断更，第一次断更会直接掉一批追读。'
-              : cap.risk === 'warn'
-                ? `存稿只够 ${cap.stockDays} 天，低于 ${cfg.bufferDays} 天安全线。攒到 ${cfg.bufferDays} 天再考虑加更。`
-                : `存稿 ${cap.stockDays} 天，够缓冲。${cap.stockDays > 30 ? '但别用存稿去掩盖产能不足。' : ''}`}
+            <div className="flex flex-wrap gap-x-3 gap-y-0.5">
+              <span><b>结论</b> · {cap.risk === 'danger' ? '断更风险高' : cap.risk === 'warn' ? '存稿偏低' : '产能安全'}</span>
+              <span className="opacity-90"><b>依据</b> · 存稿 {cap.stockDays} 天 / 安全线 {cfg.bufferDays} 天</span>
+            </div>
+            <div className="mt-0.5">
+              <b>建议</b> · {cap.risk === 'danger'
+                ? '先攒够几天存稿再承诺日更；断一天就可能掉一批追读。'
+                : cap.risk === 'warn'
+                  ? `攒到 ${cfg.bufferDays} 天再考虑加更，别把存稿当常态。`
+                  : cap.stockDays > 30
+                    ? '存稿够厚，但别用它掩盖产能不足；盯住实际日均。'
+                    : '维持当前节奏，继续观察实际日均。'}
+            </div>
           </div>
 
           {capReal && actualDaily > 0 && Math.abs(realDelay) >= 2 && (
@@ -520,9 +542,8 @@ function OpsInner() {
 
       {tab === 'retention' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Stat label="录入章数" value={`${rt.count}`} sub={`全书 ${chapters.length} 章`} />
-            <Stat label="首章追读" value={fmt(rt.first)} sub="基准线" />
+          {/* 第43项：2 张主卡 + 次要指标条 */}
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <Stat
               label="完读率"
               value={rt.readThrough === null ? '—' : `${(rt.readThrough * 100).toFixed(1)}%`}
@@ -535,6 +556,10 @@ function OpsInner() {
               sub={`单章跌幅 ≥ ${cfg.cliffPct}%`}
               tone={rt.cliffs.length ? 'danger' : undefined}
             />
+          </div>
+          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+            <Stat minor label="录入章数" value={`${rt.count}`} sub={`全书 ${chapters.length} 章`} />
+            <Stat minor label="首章追读" value={fmt(rt.first)} sub="基准线" />
           </div>
 
           <Section
@@ -696,16 +721,19 @@ function OpsInner() {
       {tab === 'daily' && (
         <div className="space-y-4">
           <div ref={focusToday ? todayRef : undefined} className="scroll-mt-4" aria-hidden />
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Stat label="记录天数" value={`${ops.days} 天`} sub={`连续更新 ${ops.streak} 天`} />
+          {/* 第43项：2 张主卡 + 次要指标条 */}
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <Stat
               label="日均字数"
               value={fmt(Math.round(ops.avgWords))}
               sub={`中位数 ${fmt(Math.round(ops.medianWords))}，计划 ${fmt(proj.dailyWords)}`}
               tone={ops.planGapPct !== null && ops.planGapPct < -0.2 ? 'danger' : 'brand'}
             />
-            <Stat label="近 7 日均追读" value={fmt(Math.round(ops.last7AvgReads))} sub={`近 7 日均更 ${fmt(Math.round(ops.last7AvgWords))} 字`} />
             <Stat label="累计收入" value={`${ops.totalIncome.toFixed(2)} 元`} sub={`共 ${fmt(ops.totalWords)} 字`} />
+          </div>
+          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+            <Stat minor label="记录天数" value={`${ops.days} 天`} sub={`连续更新 ${ops.streak} 天`} />
+            <Stat minor label="近 7 日均追读" value={fmt(Math.round(ops.last7AvgReads))} sub={`近 7 日均更 ${fmt(Math.round(ops.last7AvgWords))} 字`} />
           </div>
 
           {ops.planGapPct !== null && ops.days > 0 && (
@@ -891,7 +919,7 @@ function OpsInner() {
             )}
           </Section>
 
-          <div className="rounded-xl border border-line bg-surface p-4 text-small leading-relaxed text-ink-soft">
+          <div className="panel p-4 text-small leading-relaxed text-ink-soft">
             <div className="mb-1.5 text-small font-semibold text-ink">这一页能回答的三个问题</div>
             <p>· 断更风险有多大 —— 看连续更新天数和存稿天数，不看决心。</p>
             <p>· 追读在哪一章掉 —— 看曲线红点，且先去读上一章的章末。</p>
@@ -905,18 +933,22 @@ function OpsInner() {
           title="发布排期"
           desc="安排哪天发布哪一章。过了计划日还没勾选「已发布」的，会自动标红提醒。"
         >
-          <div className="mb-3 grid gap-2 sm:grid-cols-[110px_150px_1fr_auto]">
-            <Field label="章号">
-              <Input type="number" value={planChapter} onChange={(e) => setPlanChapter(e.target.value)} placeholder="例：12" />
-            </Field>
-            <Field label="计划日期">
-              <Input type="date" value={planDate} onChange={(e) => setPlanDate(e.target.value)} />
-            </Field>
-            <Field label="备注">
-              <Input value={planNote} onChange={(e) => setPlanNote(e.target.value)} placeholder="预热 / 书单 / 断更说明" />
-            </Field>
-            <div className="flex items-end">
-              <Btn variant="primary" onClick={() => void addPlan()}>+ 排一期</Btn>
+          {/* 第45项：排期表单独立成卡，与下方表格明确分组 */}
+          <div className="panel mb-3 p-3.5">
+            <div className="mb-2 text-small font-medium text-ink">新增一期排期</div>
+            <div className="grid gap-2 sm:grid-cols-[110px_150px_1fr_auto]">
+              <Field label="章号">
+                <Input type="number" value={planChapter} onChange={(e) => setPlanChapter(e.target.value)} placeholder="例：12" />
+              </Field>
+              <Field label="计划日期">
+                <Input type="date" value={planDate} onChange={(e) => setPlanDate(e.target.value)} />
+              </Field>
+              <Field label="备注">
+                <Input value={planNote} onChange={(e) => setPlanNote(e.target.value)} placeholder="预热 / 书单 / 断更说明" />
+              </Field>
+              <div className="flex items-end">
+                <Btn variant="primary" onClick={() => void addPlan()}>+ 排一期</Btn>
+              </div>
             </div>
           </div>
           {publishPlans.length === 0 ? (
@@ -985,12 +1017,13 @@ function OpsInner() {
 
 function RetentionChart({ stats }: { stats: RetentionStats }) {
   const pts = stats.points
+  const [hover, setHover] = useState<number | null>(null)
   if (pts.length < 2) {
     return <EmptyHint>至少录两章追读才能画曲线。</EmptyHint>
   }
   const W = 720
   const H = 180
-  const P = 26
+  const P = 30
   const reads = pts.map((p) => p.reads)
   const max = Math.max(...reads)
   const min = Math.min(...reads)
@@ -1000,21 +1033,30 @@ function RetentionChart({ stats }: { stats: RetentionStats }) {
   const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.reads).toFixed(1)}`).join(' ')
   const area = `${line} L${x(pts.length - 1).toFixed(1)},${H - P} L${x(0).toFixed(1)},${H - P} Z`
   const step = Math.max(1, Math.ceil(pts.length / 10))
+  const hp = hover != null ? pts[hover] : null
+  const cliffCount = pts.filter((p) => p.cliff).length
 
   return (
     <div className="rounded-lg border border-line bg-paper/40 p-2">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="追读曲线">
-        {[0, 0.5, 1].map((t) => {
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="追读曲线，横轴章号，纵轴追读人数">
+        {/* 第44项：横向网格（4 条）+ 刻度字号 9→11 */}
+        {[0, 0.25, 0.5, 0.75, 1].map((t) => {
           const v = min + span * t
           return (
             <g key={t}>
-              <line x1={P} x2={W - P} y1={y(v)} y2={y(v)} stroke="var(--color-line)" strokeDasharray="3 3" />
-              <text x={4} y={y(v) + 3} fontSize="9" fill="var(--color-ink-soft)">
+              <line x1={P} x2={W - P} y1={y(v)} y2={y(v)} stroke="var(--color-line)" strokeDasharray={t === 0 ? undefined : '3 3'} opacity={t === 0 ? 0.9 : 0.55} />
+              <text x={4} y={y(v) + 4} fontSize="11" fill="var(--color-ink-soft)">
                 {Math.round(v)}
               </text>
             </g>
           )
         })}
+        {/* 竖向网格对齐章号刻度 */}
+        {pts.map((p, i) =>
+          i % step === 0 || i === pts.length - 1 ? (
+            <line key={`v${p.chapterNo}`} x1={x(i)} x2={x(i)} y1={P} y2={H - P} stroke="var(--color-line)" strokeDasharray="3 3" opacity={0.35} />
+          ) : null,
+        )}
         <path d={area} fill="color-mix(in srgb, var(--color-brand) 10%, transparent)" />
         <path d={line} fill="none" stroke="var(--color-brand)" strokeWidth="2" strokeLinejoin="round" />
         {pts.map((p, i) => (
@@ -1022,18 +1064,51 @@ function RetentionChart({ stats }: { stats: RetentionStats }) {
             key={p.chapterNo}
             cx={x(i)}
             cy={y(p.reads)}
-            r={p.cliff ? 4 : 2.4}
-            fill={p.cliff ? '#dc2626' : 'var(--color-brand)'}
+            r={p.cliff ? 4.5 : 2.6}
+            fill={p.cliff ? 'var(--color-danger-dot)' : 'var(--color-brand)'}
           />
         ))}
+        {/* hover 命中区：每章一条透明竖带，鼠标移上去读具体值 */}
+        {pts.map((p, i) => {
+          const band = (W - P * 2) / Math.max(1, pts.length - 1)
+          return (
+            <rect
+              key={`h${p.chapterNo}`}
+              x={x(i) - band / 2}
+              y={P}
+              width={band}
+              height={H - P * 2}
+              fill="transparent"
+              onMouseEnter={() => setHover(i)}
+              onMouseLeave={() => setHover(null)}
+              style={{ cursor: 'crosshair' }}
+            />
+          )
+        })}
+        {hp && hover != null && (
+          <g pointerEvents="none">
+            <line x1={x(hover)} x2={x(hover)} y1={P} y2={H - P} stroke="var(--color-brand)" strokeWidth="1" opacity={0.5} />
+            <g transform={`translate(${Math.min(W - 118, Math.max(4, x(hover) - 56))}, ${Math.max(4, y(hp.reads) - 34)})`}>
+              <rect width="114" height="30" rx="6" fill="var(--color-surface)" stroke="var(--color-line)" />
+              <text x="8" y="13" fontSize="11" fill="var(--color-ink-soft)">第 {hp.chapterNo} 章</text>
+              <text x="8" y="26" fontSize="11" fontWeight="600" fill={hp.cliff ? 'var(--color-danger-ink)' : 'var(--color-ink)'}>
+                {fmt(hp.reads)} 人{hp.cliff ? ' · 断崖' : ''}
+              </text>
+            </g>
+          </g>
+        )}
         {pts.map((p, i) =>
           i % step === 0 || i === pts.length - 1 ? (
-            <text key={`l${p.chapterNo}`} x={x(i)} y={H - 8} fontSize="9" fill="var(--color-ink-soft)" textAnchor="middle">
+            <text key={`l${p.chapterNo}`} x={x(i)} y={H - 8} fontSize="11" fill="var(--color-ink-soft)" textAnchor="middle">
               {p.chapterNo}
             </text>
           ) : null,
         )}
       </svg>
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink-soft/85">
+        <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full" style={{ background: 'var(--color-danger-dot)' }} />断崖章（单章跌幅超阈值）</span>
+        <span>共 {cliffCount} 个断点 · 悬停曲线读具体数值</span>
+      </div>
     </div>
   )
 }

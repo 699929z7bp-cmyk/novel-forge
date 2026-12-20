@@ -1,5 +1,5 @@
 /**
- * 细纲历史版本抽屉（P3-1 的展示层，从 ChapterPlanPage 拆出，P3-2）。
+ * 细纲历史版本面板（P3-1 的展示层，从 ChapterPlanPage 拆出，P3-2）。
  * 纯展示 + 回调：状态留在页面里，组件只管渲染和把点击回传，便于独立维护。
  */
 import { Dialog } from './Dialog'
@@ -28,8 +28,8 @@ export function PlanHistoryDrawer({
     <Dialog
       onClose={onClose}
       label="细纲历史版本"
-      mode="bottom"
-      panelClassName="max-h-[72vh] w-full overflow-y-auto rounded-t-2xl border-t border-line bg-surface pb-3 shadow-2xl thin-scroll sm:mx-auto sm:mb-8 sm:max-w-lg sm:rounded-2xl sm:border"
+      mode="center"
+      panelClassName="max-h-[72vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-line bg-surface pb-3 shadow-2xl thin-scroll"
     >
       <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-surface px-4 py-2.5">
         <span className="text-body font-medium">第 {chapterIndex} 章 · 细纲历史</span>
