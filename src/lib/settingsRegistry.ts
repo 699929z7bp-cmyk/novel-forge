@@ -30,6 +30,7 @@ export const SETTINGS: SettingDef[] = [
   { key: 'nf:cw', fallback: '40', scope: 'device', reset: true, note: '正文行宽（字）' },
   { key: 'nf:marks', fallback: 'review', scope: 'device', reset: true, note: '正文底纹：off 关 / review 仅审阅 / on 常开' },
   { key: 'nf:typewriter', fallback: '0', scope: 'device', reset: true, note: '打字机滚动模式：光标固定在视口 1/3（1 开 / 0 关）' },
+  { key: 'nf:autosnap-gap', fallback: '600000', scope: 'device', reset: true, note: '定时自动存档间隔（毫秒，默认 10 分钟）' },
   { key: 'nf:aside', fallback: '1', scope: 'device', reset: false, note: '正文右侧栏开合；不算偏好，重置不清' },
   { key: 'nf:festival', fallback: 'on', scope: 'device', reset: false, note: '节日氛围开关（on / off）' },
   { key: 'nf:ai-remember', fallback: null, scope: 'device', reset: true, note: "密钥保存策略：'1' 记住 / '0' 不保存 / 缺省仅本次会话" },

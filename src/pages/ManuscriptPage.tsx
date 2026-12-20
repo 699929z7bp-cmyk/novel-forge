@@ -22,12 +22,16 @@ import { aiHealth, aiRevise, REVISE_LABEL, type ReviseMode } from '../lib/ai'
 import { countWords, countWordsNoPunct } from '../lib/rules'
 import { goalReading } from '../lib/goalText'
 import { bandAt, segmentText, type Band } from '../lib/marks'
+import { nextHit, replaceAllIn, replaceAt } from '../lib/replaceText'
 import { chapterQuery } from '../lib/chapterSearch'
 import { isDone, normalizeStatus, STATUS_OPTIONS, statusAfterWrite } from '../lib/chapterStatusValue'
 import { directionBrief, disciplineChecks, type DisciplineResult } from '../lib/directionBrief'
 import { flushAllWrites, registerFlusher } from '../lib/flush'
 import { clearRescue, readRescue, writeRescue, type Rescue } from '../lib/rescue'
-import { listSnapshots, snapshotChapter } from '../lib/snapshots'
+import {
+  AUTO_SNAP_KEEP, SNAPSHOT_KEEP, clearOldAutoSnapshots, groupSnaps, listSnapshots, snapshotChapter,
+} from '../lib/snapshots'
+import { AUTO_SNAP_GAP, shouldAutoSnap } from '../lib/autoSnap'
 import { diffText, diffTwoVersions, summarizeDiff, type DiffRow } from '../lib/diff'
 import { anchorAlive, relocateAnchor } from '../lib/annotation'
 import { registerSaveHandler, type SaveOutcome } from '../lib/save'
@@ -166,6 +170,10 @@ function Editor({
   const [replyFor, setReplyFor] = useState<number | null>(null)
   const [replyBody, setReplyBody] = useState('')
   const [snaps, setSnaps] = useState<SnapshotRow[]>([])
+  /** 历史浮层是否开着：自动存档成功后要顺手刷新列表，但 interval 不能因为开关浮层而重置 */
+  const histRef = useRef(false)
+  /** 「清理自动存档」的二次确认 */
+  const [clearArmed, setClearArmed] = useState(false)
   const [confirmId, setConfirmId] = useState<number | null>(null)
   /** 正在和哪一版历史做对照；null = 只看列表 */
   const [compareId, setCompareId] = useState<number | null>(null)
@@ -174,6 +182,8 @@ function Editor({
   const [pairB, setPairB] = useState<number | null>(null)
   /** Ctrl+F 文内查找：浏览器自带的查找框看不见 textarea 里的字 */
   const [findOpen, setFindOpen] = useState(false)
+  /** 替换为…：跟查找词一样常驻，关掉查找条不清空（作者常常是同一次改写） */
+  const [replTerm, setReplTerm] = useState('')
   const [findTerm, setFindTerm] = useState('')
   const [findHit, setFindHit] = useState<{ total: number; nth: number } | null>(null)
   /* 命中词的持久底纹：选中会随「点别处」消失，这条不会，改完字才清。
@@ -665,6 +675,33 @@ function Editor({
     return { status: 'saved', at }
   }
 
+  /**
+   * 定时自动存档（8-3）：每 gap（默认 10 分钟）留一版，只在有字、且内容与上一版不同时留。
+   * 不挂在 flush 上是因为「写完最后一句就停手」的人，flush 之后再也不会触发 ——
+   * 而恰恰是那种时刻最需要一版存档。定时器 30 秒醒一次看该不该动手，开销可以忽略。
+   */
+  const autoGap = useMemo(() => {
+    const v = safeNum('nf:autosnap-gap', 0)
+    return v > 0 ? v : AUTO_SNAP_GAP
+  }, [])
+  useEffect(() => {
+    let lastAt = Date.now()
+    const tick = () => {
+      if (!canEditRef.current) return
+      if (!shouldAutoSnap(Date.now(), lastAt, autoGap)) return
+      if (!latest.current.trim()) return
+      lastAt = Date.now()
+      void snapshotChapter(chapter, latest.current, '自动存档').then(async (kept) => {
+        if (!kept || !histRef.current || !chapter.id) return
+        setSnaps(await listSnapshots(chapter.id))
+      })
+    }
+    const t = window.setInterval(tick, Math.min(30000, Math.max(200, Math.floor(autoGap / 4))))
+    return () => window.clearInterval(t)
+    // chapter 的 id/projectId/index 在一章内不变；换章要重新计时
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chapter.id, autoGap])
+
   /** 按钮和 Ctrl+S 走同一条路：结果由这里翻译成人话 */
   const saveNow = async () => {
     if (!canEditRef.current) {
@@ -756,6 +793,7 @@ function Editor({
     setPairA(null)
     setPairB(null)
     setSnaps(await listSnapshots(chapter.id!))
+    setClearArmed(false)
     setHistOpen(true)
   }
 
@@ -887,6 +925,65 @@ function Editor({
     if (focusEditor) scrollTextareaTo(el, hits[idx])
     setFindHit({ total: hits.length, nth: idx + 1 })
     setFindRange({ start: hits[idx], end: hits[idx] + term.length, term })
+  }
+
+  /**
+   * 把新文本当成一次「用户编辑」提交：压撤销、清重做、走 20ms 落库，
+   * 和打字走完全同一条路 —— 这样 Ctrl+Z、冲突判定、字数、底纹全都不用另写一套。
+   */
+  const commitReplace = (next: string, caret: number, prev: string) => {
+    pushUndo(prev, caret)
+    undoBucket.current = null
+    redoStack.current = []
+    latest.current = next
+    setText(next)
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(flush, 20)
+  }
+
+  /** 替换当前这一处（光标不在命中上就先跳到下一处）。光标随后落在下一个命中上。 */
+  const replaceOne = () => {
+    if (!canEditRef.current) {
+      toast(`当前身份「${role}」不能改正文`, 'error')
+      return
+    }
+    const el = bodyEl()
+    if (!el || !findTerm) return
+    const selStart = el.selectionStart ?? 0
+    const selEnd = el.selectionEnd ?? 0
+    const onHit = el.value.slice(selStart, selEnd) === findTerm
+    const start = onHit ? selStart : nextHit(el.value, findTerm, selStart)
+    if (start < 0) {
+      toast(`这一章没有「${findTerm}」`, 'error')
+      return
+    }
+    const out = replaceAt(el.value, start, findTerm, replTerm)
+    if (!out.count) return
+    commitReplace(out.text, start, el.value)
+    // 等 React 把新值提交到 textarea 再找下一处，否则找的还是旧文本
+    requestAnimationFrame(() => {
+      bodyEl()?.setSelectionRange(out.lastAt, out.lastAt)
+      findStep(findTerm, 1)
+    })
+  }
+
+  /** 本章全部替换：一次压一步撤销，Ctrl+Z 能整批退回 */
+  const replaceAllHere = () => {
+    if (!canEditRef.current) {
+      toast(`当前身份「${role}」不能改正文`, 'error')
+      return
+    }
+    const el = bodyEl()
+    if (!el || !findTerm) return
+    const out = replaceAllIn(el.value, findTerm, replTerm)
+    if (!out.count) {
+      toast(`这一章没有「${findTerm}」`, 'error')
+      return
+    }
+    commitReplace(out.text, out.lastAt, el.value)
+    setFindHit({ total: 0, nth: 0 })
+    setFindRange(null)
+    toast(replTerm ? `本章已替换 ${out.count} 处` : `本章已删除 ${out.count} 处「${findTerm}」`, 'ok')
   }
 
   useEffect(() => {
@@ -1784,7 +1881,7 @@ function Editor({
       </div>
 
       {findOpen && (
-        <div className="flex items-center gap-2 border-b border-line bg-surface py-1.5 px-5">
+        <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface py-1.5 px-5">
           <input
             id="nf-find"
             value={findTerm}
@@ -1797,10 +1894,32 @@ function Editor({
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault()
-                findStep(findTerm, e.shiftKey ? -1 : 1)
+                if (e.ctrlKey || e.metaKey) replaceOne()
+                else findStep(findTerm, e.shiftKey ? -1 : 1)
+              } else if (e.key === 'Escape') {
+                e.preventDefault()
+                setFindOpen(false)
               }
             }}
             className="min-w-0 flex-1 rounded-md border border-line bg-paper/60 px-2 py-1 text-h3 text-ink outline-none focus:border-brand"
+          />
+          <input
+            id="nf-repl"
+            value={replTerm}
+            placeholder="替换为…（留空＝删除）"
+            disabled={!canEdit}
+            title={canEdit ? '替换成什么；留空就是把这几个字删掉' : `当前身份「${role}」不能改正文`}
+            onChange={(e) => setReplTerm(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                replaceOne()
+              } else if (e.key === 'Escape') {
+                e.preventDefault()
+                setFindOpen(false)
+              }
+            }}
+            className="min-w-0 flex-1 rounded-md border border-line bg-paper/60 px-2 py-1 text-h3 text-ink outline-none focus:border-brand disabled:opacity-50"
           />
           <span className="shrink-0 text-small tabular-nums text-ink-soft/85">
             {findTerm ? (findHit?.total ? `${findHit.nth}/${findHit.total}` : '没有') : ''}
@@ -1821,10 +1940,29 @@ function Editor({
               ›
             </button>
             <button
+              data-testid="nf-replace-one"
+              onClick={replaceOne}
+              disabled={!canEdit || !findTerm}
+              title="替换这一处，然后跳到下一个（Ctrl+Enter）"
+              className="tap rounded-md border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-ink disabled:opacity-40"
+            >
+              替换
+            </button>
+            <button
+              data-testid="nf-replace-all"
+              onClick={replaceAllHere}
+              disabled={!canEdit || !findTerm}
+              title="本章全部替换（一次撤销可整批退回）"
+              className="tap rounded-md border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-ink disabled:opacity-40"
+            >
+              全部
+            </button>
+            <button
               onClick={() => {
                 setFindOpen(false)
                 setFindTerm('')
                 setFindHit(null)
+                setFindRange(null)
               }}
               title="关闭（Esc）"
               className="tap rounded-md px-1.5 py-1 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
@@ -2250,8 +2388,14 @@ function Editor({
                 手动保存、或者一次删掉一大段时，这里会多一版。
               </p>
             ) : (
-              <ul className="divide-y divide-line/60">
-                {snaps.map((s) => (
+              <div>
+                {groupSnaps(snaps).map((g) => (
+                  <div key={g.label}>
+                    <div className="sticky top-0 z-[1] border-y border-line/60 bg-paper/95 px-4 py-1 text-small text-ink-soft/85 backdrop-blur">
+                      {g.label} · {g.rows.length} 版
+                    </div>
+                    <ul className="divide-y divide-line/60">
+                      {g.rows.map((s) => (
                   <li key={s.id} className="px-4 py-2.5">
                     <div className="flex items-baseline gap-2 text-small">
                       <span className="shrink-0 tabular-nums text-ink">
@@ -2295,8 +2439,36 @@ function Editor({
                       )}
                     </div>
                   </li>
+                      ))}
+                    </ul>
+                  </div>
                 ))}
-              </ul>
+              </div>
+            )}
+            {snaps.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/60 px-4 py-2 text-small text-ink-soft/85">
+                <span>
+                  手动留 {SNAPSHOT_KEEP} · 自动留 {AUTO_SNAP_KEEP} · 危险操作不限量（一周后按周折叠）
+                </span>
+                <button
+                  onClick={() => {
+                    if (!clearArmed) {
+                      setClearArmed(true)
+                      return
+                    }
+                    setClearArmed(false)
+                    void (async () => {
+                      const n = await clearOldAutoSnapshots(chapter.id!)
+                      setSnaps(await listSnapshots(chapter.id!))
+                      toast(n ? `清掉了 ${n} 条 30 天前的自动存档` : '没有 30 天前的自动存档', n ? 'ok' : 'info')
+                    })()
+                  }}
+                  title="只清机器自动留的，手动存档和危险操作留底都不动"
+                  className={`rounded-md border px-2 py-0.5 transition-colors ${clearArmed ? 'border-danger-line-strong bg-danger-bg text-danger-ink-strong' : 'border-line/70 text-ink-soft hover:border-brand/40 hover:text-brand'}`}
+                >
+                  {clearArmed ? '确认清理（30 天前的自动存档）' : '清理 30 天前的自动存档'}
+                </button>
+              </div>
             )}
         </Dialog>
       )}
