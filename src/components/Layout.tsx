@@ -20,7 +20,8 @@ import { computeAlarms, DEFAULT_ALARMS } from '../lib/rules'
 import { volumeLint } from '../lib/volumes'
 
 import { exportBackup } from '../lib/backup'
-import { todayStatus, todayStr } from '../lib/ops'
+import { todayStatus } from '../lib/ops'
+import { useDayKey } from '../lib/useDayKey'
 import { CommandPalette } from './CommandPalette'
 import { AccountMenu } from './AccountMenu'
 import { CollabSlot } from './CollabSlot'
@@ -623,12 +624,14 @@ export function Layout() {
   const words = useProjectWords(currentProjectId)
 
   /** 今日字数：顶栏回答「今天写了多少」，全书目标那件事留给总览 */
+  /* 跨零点要自己归零：顶栏是常驻的，熬夜到 0 点后不能还挂着昨天那一笔（定时器见 lib/useDayKey） */
+  const dayKey = useDayKey()
   const todayWordsQuery = useLiveQuery(async () => {
     if (currentProjectId == null) return 0
     const rows = await db.opsDaily.where('projectId').equals(currentProjectId).toArray()
-    const d = todayStr()
+    const d = dayKey
     return rows.filter((r) => r.date === d).reduce((n, r) => n + (r.words || 0), 0)
-  }, [currentProjectId])
+  }, [currentProjectId, dayKey])
   // 首次查询还没回来时先当 0，别让「今日」后面出现 undefined
   const todayWords = todayWordsQuery ?? 0
   const savePhase = useSaveStatus((s) => s.phase)
@@ -683,7 +686,7 @@ export function Layout() {
   })
   if (todayState.tone === 'danger' || (todayState.tone === 'warn' && todayState.gap > 0)) {
     notifItems.push({
-      key: `${currentProjectId}|today|${todayStr()}`,
+      key: `${currentProjectId}|today|${dayKey}`,
       tone: todayState.tone === 'danger' ? 'danger' : 'warn',
       text: todayState.tone === 'danger' ? todayState.label : `今日还差 ${todayState.gap.toLocaleString()} 字`,
       hint: `日更 ${dailyGoal.toLocaleString()} 字 · 点开接着写`,
