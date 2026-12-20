@@ -33,7 +33,9 @@
     "desktop:no-build": "pwsh -NoProfile -File scripts/build-installer.ps1 -SkipBuild",
     "test:e2e:characters": "node e2e/verify-character-foreshadow.mjs",
     "test:e2e:shell": "node e2e/verify-responsive-shell.mjs",
-    "test:e2e:layout": "node e2e/verify-manuscript-layout.mjs"
+    "test:e2e:layout": "node e2e/verify-manuscript-layout.mjs",
+    "test:e2e:projection": "node e2e/verify-manuscript-projection.mjs",
+    "perf:manuscript": "node e2e/perf-manuscript.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",

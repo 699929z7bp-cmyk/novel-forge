@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { isDone } from '../lib/chapterStatusValue'
-import type { ChapterRow, CharacterRow, ForeshadowRow, Project } from '../db/types'
+import type { ChapterBrief, ChapterRow, CharacterRow, ForeshadowRow, Project } from '../db/types'
 import {
   exportChapterPlan,
   exportManuscript,
@@ -40,7 +40,7 @@ function exportFailure(e: unknown, step: string): string {
   return why ? `${step}：${why}` : `${step}，请重试`
 }
 
-export function ExportMenu({ project, chapters }: { project: Project; chapters: ChapterRow[] }) {
+export function ExportMenu({ project, brief }: { project: Project; brief: ChapterBrief[] }) {
   const navigate = useNavigate()
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   /** 导出要先等正文页把最后一句刷进库，这期间按钮禁用，免得连点两份 */
@@ -50,9 +50,10 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
   /** 体检告警：非空才弹确认框 */
   const [issues, setIssues] = useState<PrecheckIssue[] | null>(null)
   const [pending, setPending] = useState<Pending | null>(null)
-  const doneCount = chapters.filter((c) => isDone(c.status) && (c.content ?? '').trim()).length
-  const pool = onlyDone ? chapters.filter((c) => isDone(c.status)) : chapters
-  const ready = pickChapters(pool).length
+  /* 目录传进来的是投影（没有正文）：这里只数「有正文的章」，真导出时再按 id 去库里取正文 */
+  const hasBody = (c: ChapterBrief) => c.wordCount > 0
+  const doneCount = brief.filter((c) => isDone(c.status) && hasBody(c)).length
+  const ready = (onlyDone ? brief.filter((c) => isDone(c.status)) : brief).filter(hasBody).length
   /** 标了起止章的卷才认领章节；一册都没标就不显示这个入口 */
   const volumes =
     useLiveQuery(
@@ -246,7 +247,7 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
               }`}
             >
               <span>{onlyDone ? '只导定稿章' : '全部有正文的章'}</span>
-              <span className="tabular-nums">{onlyDone ? `${doneCount} 章` : `共 ${chapters.filter((c) => (c.content ?? '').trim()).length} 章`}</span>
+              <span className="tabular-nums">{onlyDone ? `${doneCount} 章` : `共 ${brief.filter(hasBody).length} 章`}</span>
             </button>
             <div className="px-2 py-1.5 text-small text-ink-soft">
               {busy ? '导出中…' : ready ? `导出 ${ready} 章` : onlyDone ? '还没有定稿章，先写一章再标定稿' : '还没有正文，先写一章'}
@@ -270,7 +271,7 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
               <div className="px-2 pb-0.5 text-small text-ink-soft/70">细纲表（不依赖正文）</div>
               <button
                 type="button"
-                disabled={chapters.length === 0 || busy}
+                disabled={brief.length === 0 || busy}
                 onClick={() => {
                   close()
                   void performChapterPlan('csv')
@@ -282,7 +283,7 @@ export function ExportMenu({ project, chapters }: { project: Project; chapters: 
               </button>
               <button
                 type="button"
-                disabled={chapters.length === 0 || busy}
+                disabled={brief.length === 0 || busy}
                 onClick={() => {
                   close()
                   void performChapterPlan('md')

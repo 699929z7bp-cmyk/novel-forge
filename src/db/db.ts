@@ -1078,18 +1078,18 @@ export class NovelDB extends Dexie {
       })
     }
 
-    /* 章节一变就把投影标脏：这里只写 localStorage，不碰 IndexedDB，
+    /* 章节一变就把投影标脏：只写 localStorage 的 stamp + 内存里的章 id，不碰 IndexedDB，
        避免在 chapters 的写事务里再开一个 chapterMeta 事务。
-       读方向统计前若发现脏标记，chapterMetaOf 会整本重建一次。 */
-    this.table('chapters').hook('creating', (_pk, obj) => {
-      markChapterMetaDirty((obj as { projectId?: ID }).projectId)
+       带上 chapterId 之后，脏时只需重算被改的那几章，不再整本重扫（百万字库的关键）。 */
+    this.table('chapters').hook('creating', (pk, obj) => {
+      markChapterMetaDirty((obj as { projectId?: ID }).projectId, Number(pk))
     })
-    this.table('chapters').hook('updating', (mods, _pk, obj) => {
+    this.table('chapters').hook('updating', (mods, pk, obj) => {
       const pid = (mods as { projectId?: ID }).projectId ?? (obj as { projectId?: ID }).projectId
-      markChapterMetaDirty(pid)
+      markChapterMetaDirty(pid, Number(pk))
     })
-    this.table('chapters').hook('deleting', (_pk, obj) => {
-      markChapterMetaDirty((obj as { projectId?: ID }).projectId)
+    this.table('chapters').hook('deleting', (pk, obj) => {
+      markChapterMetaDirty((obj as { projectId?: ID }).projectId, Number(pk))
     })
 
     /* 引用索引跟着一起标脏：章节改了、设定改名了，索引都过期。
@@ -1114,28 +1114,88 @@ export const db = new NovelDB()
 
 export const now = () => Date.now()
 
-/* 投影脏标记：localStorage 里只放一个「有改动」的 1，不存版本号。
-   重建开始时记下当前值，重建结束若值没变才清掉；期间又写了章，
-   标记还在，下次查询会再重建一次，不会把新章漏掉。 */
+/* 投影脏标记：localStorage 里放一个「版本 stamp」，内存里记「哪几章被改过」。
+   - 同一窗口连续打字：只 bulkGet 改动的那一两章重算，不再把全书正文读一遍；
+   - 别的窗口改的 / 刷新后残留的标记：拿不到具体 id，退回全量重建（一次）。
+   重建开始时记下 stamp，结束时 stamp 没变才清掉；期间又写了章，标记还在，下次查询会再算。 */
 const CM_DIRTY = 'nf:cm-dirty:'
-export function markChapterMetaDirty(projectId: ID | undefined): void {
+
+export type ChapterMetaDirtyState = { token: string; ids: number[] | null }
+
+const cmDirtyMem = new Map<string, { token: string; ids: Set<number> | null }>()
+
+/** 目录投影的变更订阅：liveQuery 只看 chapterMeta，正文改了它感知不到，用这里补一刀 */
+type CmDirtyListener = (projectId: number) => void
+const cmListeners = new Set<CmDirtyListener>()
+
+export function onChapterMetaDirty(fn: CmDirtyListener): () => void {
+  cmListeners.add(fn)
+  return () => {
+    cmListeners.delete(fn)
+  }
+}
+
+const newStamp = () => `${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 7)}`
+
+export function markChapterMetaDirty(projectId: ID | undefined, chapterId?: number): void {
   if (projectId == null) return
+  const k = String(projectId)
+  const token = newStamp()
+  const id = Number(chapterId)
+  const cur = cmDirtyMem.get(k)
+  let ids: Set<number> | null
+  if (!Number.isFinite(id) || id <= 0) ids = null
+  else if (cur && cur.ids === null) ids = null
+  else {
+    ids = cur?.ids ? new Set(cur.ids) : new Set<number>()
+    ids.add(id)
+  }
+  cmDirtyMem.set(k, { token, ids })
   try {
-    localStorage.setItem(CM_DIRTY + projectId, '1')
+    localStorage.setItem(CM_DIRTY + projectId, token)
   } catch {
-    /* 隐私模式写不了：缓存可能是旧的，chapterMetaOf 会退化成每次重建 */
+    /* 隐私模式写不了 localStorage：内存里还有 ids，本窗口仍能走增量 */
+  }
+  const pid = Number(projectId)
+  for (const fn of cmListeners) {
+    try {
+      fn(pid)
+    } catch {
+      /* 订阅方出错不能影响落库 */
+    }
   }
 }
+
+/** 读当前脏状态（不清）：null = 干净；ids === null = 有改动但不知道是哪几章 */
+export function chapterMetaDirtyState(projectId: ID): ChapterMetaDirtyState | null {
+  const k = String(projectId)
+  let token: string | null = null
+  try {
+    token = localStorage.getItem(CM_DIRTY + projectId)
+  } catch {
+    token = cmDirtyMem.has(k) ? 'mem' : null
+  }
+  if (token === null) {
+    cmDirtyMem.delete(k)
+    return null
+  }
+  const mem = cmDirtyMem.get(k)
+  if (mem && mem.token === token) return { token, ids: mem.ids === null ? null : [...mem.ids] }
+  return { token, ids: null }
+}
+
+/** 兼容旧调用：只问「有没有脏」 */
 export function chapterMetaDirtyToken(projectId: ID): string | null {
-  try {
-    return localStorage.getItem(CM_DIRTY + projectId)
-  } catch {
-    return '1'
-  }
+  return chapterMetaDirtyState(projectId)?.token ?? null
 }
+
 export function clearChapterMetaDirty(projectId: ID, token: string | null): void {
+  if (!token) return
   try {
-    if (chapterMetaDirtyToken(projectId) === token) localStorage.removeItem(CM_DIRTY + projectId)
+    if (localStorage.getItem(CM_DIRTY + projectId) === token) {
+      localStorage.removeItem(CM_DIRTY + projectId)
+      cmDirtyMem.delete(String(projectId))
+    }
   } catch {
     /* 清不掉就保留脏标记，最多多重建一次 */
   }
