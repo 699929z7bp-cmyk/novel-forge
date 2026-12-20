@@ -60,6 +60,11 @@ export const SETTINGS: SettingDef[] = [
   { key: 'nf:pref-vol-min', fallback: '80000', scope: 'device', reset: true, note: '写作偏好：单卷体检薄底（字）' },
   { key: 'nf:pref-vol-max', fallback: '400000', scope: 'device', reset: true, note: '写作偏好：单卷体检厚顶（字）' },
   { key: 'nf:word-tally', fallback: null, scope: 'memory', reset: false, note: '跨标签页字数账本的广播名（不是存储）' },
+  { key: 'nf:view-mode', fallback: 'normal', scope: 'device', reset: false, note: '校对视图模式：normal / contrast / focus；纯视图偏好，重置外观不清' },
+  { key: 'nf:density', fallback: 'standard', scope: 'device', reset: false, note: '布局密度：comfortable / standard / compact；纯视图偏好，重置外观不清' },
+  { key: 'nf:aside-w', fallback: '272', scope: 'device', reset: false, note: '正文右侧栏宽度（px）；本机布局偏好，重置外观不清' },
+  { key: 'nf:rhythm-legend', fallback: null, scope: 'device', reset: false, note: '节奏带图例已读标记；本机状态，不参与同步与重置' },
+  { key: 'nf:plan-activity', fallback: '[]', scope: 'device', reset: false, note: '授权激活历史（JSON 数组，最多 20 条）；本机数据，不随设置重置' },
 ]
 
 /** 带参数的键（按 id 拼出来的），不单独登记 */
@@ -80,11 +85,17 @@ export const SETTING_PREFIXES = [
   'nf:chapter-undo:',
   // 校验页忽略清单，按 projectId 拼：每本书各自忽略了哪些体检项，本机数据不随设置重置
   'nf:checklist-',
+  // 细纲宽表各列可见性，按 projectId 拼：本书列显隐的本机偏好
+  'nf:chapter-cols-visible:',
+  // 大纲页忽略项，按 projectId 拼：本书各自忽略了哪些大纲体检项
+  'nf:outline-ignored:',
+  // 风格已采纳标记，按 projectId 拼：本书是否已套用某版风格
+  'nf:style-adopted-',
 ] as const
 
 /** 事件名 / 盐前缀：长得很像设置键，但不是 */
 /** nf:share-name 是读者在只读分享页上的署名，不是本机设置：换一台机器不该带过去 */
-export const NOT_SETTINGS = ['nf:auth', 'nf:base', 'nf:help', 'nf:festival#event', 'nf:syncstate', 'nf:role', 'nf:role-promoted', 'nf:disk-backup-day', 'nf:disk-backup-at', 'nf:disk-backup-error', 'nf:v1', 'nf:nav-closed-groups', 'nf:share-name'] as const
+export const NOT_SETTINGS = ['nf:auth', 'nf:base', 'nf:help', 'nf:festival#event', 'nf:syncstate', 'nf:role', 'nf:role-promoted', 'nf:disk-backup-day', 'nf:disk-backup-at', 'nf:disk-backup-error', 'nf:v1', 'nf:nav-closed-groups', 'nf:share-name', 'nf:plan-changed'] as const
 
 export function findSetting(key: string): SettingDef | undefined {
   return SETTINGS.find((s) => s.key === key)

@@ -18,9 +18,9 @@ const walk = (dir: string) => {
 walk('src/pages')
 walk('src/components')
 
-test('字号三档真的拉开：micro 11 / small 12.5 / body 14', () => {
+test('字号三档真的拉开：micro 11.5 / small 12.5 / body 14', () => {
   const css = read('src/index.css')
-  assert.match(css, /--text-micro:\s*11px/)
+  assert.match(css, /--text-micro:\s*11\.5px/)
   assert.match(css, /--text-small:\s*12\.5px/)
   assert.match(css, /--text-body:\s*14px/)
   const micro = css.match(/--text-micro:\s*([\d.]+)px/)?.[1]
