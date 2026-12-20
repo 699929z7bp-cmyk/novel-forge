@@ -157,6 +157,12 @@ function titlePara(text: string): string {
   )
 }
 
+/** 纸张与页边距：A4 + 上下 2.54 / 左右 3.18（Word 中文默认）。单章与整本共用一套 */
+const SECT =
+  '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>' +
+  '<w:pgMar w:top="1440" w:right="1800" w:bottom="1440" w:left="1800" w:header="851" w:footer="992" w:gutter="0"/>' +
+  '<w:cols w:space="425"/><w:docGrid w:linePitch="312"/></w:sectPr>'
+
 const CONTENT_TYPES =
   '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
   '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
@@ -205,18 +211,13 @@ export function chapterDocx(
   const body = normalizeBody(chapter.content, opts.indent === 'keep' ? 'keep' : 'strip')
   const paras = body ? body.split('\n\n') : []
   const title = `第 ${chapter.index} 章${chapter.title ? `　${chapter.title}` : ''}`
-  /* § 用 sectPr 定纸张与页边距：A4 + 上下 2.54 / 左右 3.18（Word 中文默认） */
-  const sect =
-    '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>' +
-    '<w:pgMar w:top="1440" w:right="1800" w:bottom="1440" w:left="1800" w:header="851" w:footer="992" w:gutter="0"/>' +
-    '<w:cols w:space="425"/><w:docGrid w:linePitch="312"/></w:sectPr>'
   const document =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
     '<w:body>' +
     titlePara(title) +
     paras.map(bodyPara).join('') +
-    sect +
+    SECT +
     '</w:body></w:document>'
 
   const enc = new TextEncoder()
@@ -227,4 +228,65 @@ export function chapterDocx(
     { name: 'word/document.xml', data: enc.encode(document) },
     { name: 'word/styles.xml', data: enc.encode(STYLES) },
   ])
+}
+
+/** 章间分页：Word 认 w:br type=page，不靠用户打开后手点 */
+const PAGE_BREAK = '<w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr><w:r><w:br w:type="page"/></w:r></w:p>'
+
+export interface BookDocxResult {
+  bytes: Uint8Array
+  /** 真正写进稿子的章数 */
+  used: number
+  /** 正文为空、被跳过的章数（不生成空白页） */
+  skipped: number
+}
+
+/**
+ * 整本导出 Word（2026-12-20 补：原来只有「导出本章」，交稿得一章一个文件拼）。
+ *
+ * 口径与单章完全一致（同一套 styles / 段落 / 标题），差别只有三点：
+ * 1. 章与章之间插分页符；
+ * 2. 空章跳过 —— 细纲里有、稿子里还没写，是长期存在的正常状态，不该出现空白页；
+ * 3. 一次拼一个 document.xml，仍走 store 不压缩：加压缩要引 CompressionStream（异步 + 兼容面），
+ *    120 万字约 9 MB，Word 直接打开，不值得。
+ */
+export function bookDocx(
+  chapters: Pick<ChapterRow, 'index' | 'title' | 'content'>[],
+  opts: DocxOptions = {},
+): BookDocxResult {
+  const indent = opts.indent === 'keep' ? 'keep' : 'strip'
+  const parts: string[] = []
+  let used = 0
+  let skipped = 0
+  for (const ch of chapters) {
+    const body = normalizeBody(ch.content ?? '', indent)
+    if (!body.trim()) {
+      skipped++
+      continue
+    }
+    /* 第一章之前不分页，否则稿子第一页是空白 */
+    if (used > 0) parts.push(PAGE_BREAK)
+    parts.push(titlePara(`第 ${ch.index} 章${ch.title ? `　${ch.title}` : ``}`))
+    for (const p of body.split('\n\n')) if (p.trim()) parts.push(bodyPara(p))
+    used++
+  }
+  const document =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+    '<w:body>' +
+    parts.join('') +
+    (used ? SECT : '') +
+    '</w:body></w:document>'
+  const enc = new TextEncoder()
+  return {
+    bytes: zipStore([
+      { name: '[Content_Types].xml', data: enc.encode(CONTENT_TYPES) },
+      { name: '_rels/.rels', data: enc.encode(ROOT_RELS) },
+      { name: 'word/_rels/document.xml.rels', data: enc.encode(DOC_RELS) },
+      { name: 'word/document.xml', data: enc.encode(document) },
+      { name: 'word/styles.xml', data: enc.encode(STYLES) },
+    ]),
+    used,
+    skipped,
+  }
 }

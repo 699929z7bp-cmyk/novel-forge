@@ -335,6 +335,40 @@ async function fresh({ w = 1440, h = 900, prefs = {}, tts = false, index = 2 } =
   await ctx.close()
 }
 
+/* ── E-9 导出全书 Word（2026-12-20 补） ── */
+{
+  const { ctx, page } = await fresh()
+  const opened = await page.evaluate(() => {
+    const btn = [...document.querySelectorAll('button')].find((b) => (b.title ?? '').startsWith('导出本章：') && b.offsetParent)
+    btn?.click()
+    return !!btn
+  })
+  await sleep(250)
+  const hasItem = await page.evaluate(() => !!document.querySelector('[data-testid="export-book-docx"]'))
+  check('E-9 导出菜单里有「导出全书 Word」', opened && hasItem)
+  const [dl] = await Promise.all([
+    page.waitForEvent('download', { timeout: 15000 }),
+    page.evaluate(() => document.querySelector('[data-testid="export-book-docx"]')?.click()),
+  ])
+  const file = await dl.path()
+  const buf = readFileSync(file)
+  const name = dl.suggestedFilename()
+  check(
+    'E-9 下载到的是整本 .docx（PK 头 + 用书名命名）',
+    buf[0] === 0x50 && buf[1] === 0x4b && /^扩展回归\.docx$/.test(name),
+    { name, size: buf.length },
+  )
+  const xml = buf.toString('utf8')
+  check(
+    'E-9 两章都在、章间有分页符、没有多余空章标题',
+    xml.includes('第 1 章') && xml.includes('第 2 章') && xml.includes('w:type="page"') && !xml.includes('第 3 章'),
+    { c1: xml.includes('第 1 章'), c2: xml.includes('第 2 章'), br: xml.includes('w:type="page"') },
+  )
+  const toastText = await page.evaluate(() => document.body.innerText.match(/已导出全书[^\n]*/)?.[0] ?? '')
+  check('E-9 提示报了章数', /已导出全书 2 章/.test(toastText), toastText)
+  await ctx.close()
+}
+
 /* ── E-7 同章占用 ── */
 {
   const { ctx, page } = await fresh({
