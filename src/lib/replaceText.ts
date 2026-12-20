@@ -54,3 +54,17 @@ export function nextHit(text: string, term: string, from: number): number {
   if (!term) return -1
   return text.indexOf(term, Math.max(0, from))
 }
+
+/** 只数命中，不改文本：全量扫描时用它，省掉一遍字符串拼接 */
+export function countHits(text: string, term: string): number {
+  if (!term) return 0
+  let n = 0
+  let from = 0
+  for (;;) {
+    const at = text.indexOf(term, from)
+    if (at < 0) break
+    n += 1
+    from = at + term.length
+  }
+  return n
+}
