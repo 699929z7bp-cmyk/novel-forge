@@ -63,8 +63,11 @@ export function savePlan(id: PlanId): void {
   } catch {
     /* ignore */
   }
-  // 档位变更后通知同页其他组件（设置页权益卡 / 授权页）刷新，避免两处数字不一致
-  window.dispatchEvent(new CustomEvent(PLAN_CHANGED, { detail: id }))
+  // 档位变更后通知同页其他组件（设置页权益卡 / 授权页）刷新，避免两处数字不一致；
+  // Node 单测环境没有 window，缺省不广播即可
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(PLAN_CHANGED, { detail: id }))
+  }
 }
 
 /** 激活历史：只记成功校验的授权码后四位与时间，供授权页回看；不存完整码 */
