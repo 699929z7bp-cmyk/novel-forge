@@ -92,3 +92,63 @@ export function savePalette(palette: Palette) {
     /* 同上 */
   }
 }
+
+/* ---------------- 校对主题与布局密度 ----------------
+   主题（light/dark）换明暗，调子（palette）换配色；这两套正交。
+   再加两条正交的视觉模式：
+     contrast 高对比校对：加深正文与描边、弱化装饰，适合逐字校对；
+     focus    写作专注：弱化边框、提升正文对比、压掉界面噪音，只留字。
+   两者都通过 html[data-mode] 由 CSS 统一换值，刷新后由 main.tsx 首屏脚本恢复。 */
+export type ViewMode = 'normal' | 'contrast' | 'focus'
+const MODE_KEY = 'nf:view-mode'
+
+export function readViewMode(): ViewMode {
+  try {
+    const v = localStorage.getItem(MODE_KEY)
+    if (v === 'contrast' || v === 'focus' || v === 'normal') return v
+  } catch {
+    /* 隐私模式 */
+  }
+  return 'normal'
+}
+
+export function applyViewMode(mode: ViewMode) {
+  document.documentElement.setAttribute('data-mode', mode)
+}
+
+export function saveViewMode(mode: ViewMode) {
+  try {
+    localStorage.setItem(MODE_KEY, mode)
+  } catch {
+    /* ignore */
+  }
+  applyViewMode(mode)
+}
+
+/* 布局密度：舒适 / 标准 / 紧凑，统一影响卡片 padding、表格行高、说明显示。
+   通过 html[data-density] 交给 CSS 变量，全站页面同步变化，不碰 960px 布局断点。 */
+export type Density = 'comfortable' | 'standard' | 'compact'
+const DENSITY_KEY = 'nf:density'
+
+export function readDensity(): Density {
+  try {
+    const v = localStorage.getItem(DENSITY_KEY)
+    if (v === 'comfortable' || v === 'standard' || v === 'compact') return v
+  } catch {
+    /* 隐私模式 */
+  }
+  return 'standard'
+}
+
+export function applyDensity(density: Density) {
+  document.documentElement.setAttribute('data-density', density)
+}
+
+export function saveDensity(density: Density) {
+  try {
+    localStorage.setItem(DENSITY_KEY, density)
+  } catch {
+    /* ignore */
+  }
+  applyDensity(density)
+}

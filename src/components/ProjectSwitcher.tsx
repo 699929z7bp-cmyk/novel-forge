@@ -20,8 +20,7 @@ export function ProjectSwitcher({ projects, currentId }: { projects: Project[]; 
       panelRole="menu"
       offset="mt-3.5"
       label="切换项目"
-      // 窄屏（<480）顶栏右半边只剩图标，弹层贴着 ▾ 往右展开会出界，改成贴边抽屉
-      panelClassName="w-[300px] overflow-hidden p-1.5 max-[479px]:fixed! max-[479px]:left-2! max-[479px]:right-2! max-[479px]:top-[60px]! max-[479px]:mt-0 max-[479px]:w-auto max-[479px]:max-w-none"
+      panelClassName="w-[300px] overflow-hidden p-1.5"
       trigger={({ open, toggle }) => (
         <button
           type="button"

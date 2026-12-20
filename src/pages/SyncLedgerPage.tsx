@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate } from 'react-router-dom'
-import { Badge, Btn, EmptyHint, PageHeader, Section, Select } from '../components/ui'
+import {
+  Badge, Btn, EmptyHint, PageHeader, Section, Select,
+  TableBox, THead, Th, Tr, Td,
+} from '../components/ui'
 import { db } from '../db/db'
 import { projectsByRecent } from '../db/queries'
 import { tableCn } from '../lib/tableNames'
@@ -59,13 +62,19 @@ function useJump() {
   }
 }
 
+type TimeRange = '' | 'today' | '7d' | '30d'
+
 /**
  * 同步账本：按时间回看每次 push/pull 的条数、冲突、留档，冲突可以点进原稿，
- * 未处置的冲突一次批量「全部保留本机 / 全部采用云端」，不用再逐条点。
+ * 未处置的冲突一次批量「全部保留本机 / 全部采用云端」。
+ * 流水与冲突都表格化，可按对象 / 类型 / 时间段筛，冲突可「仅看未处理」。
  */
 export function SyncLedgerPage() {
   const projects = useLiveQuery(() => projectsByRecent(), [])
   const [projectFilter, setProjectFilter] = useState<number | ''>('')
+  const [kindFilter, setKindFilter] = useState<'' | 'push' | 'pull'>('')
+  const [timeFilter, setTimeFilter] = useState<TimeRange>('')
+  const [onlyOpen, setOnlyOpen] = useState(false)
   const [rows, setRows] = useState<SyncLedgerRow[]>([])
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
   const [busy, setBusy] = useState(false)
@@ -75,8 +84,39 @@ export function SyncLedgerPage() {
   useEffect(reload, [projectFilter])
 
   const bookName = (id: ID) => (projects ?? []).find((p) => p.id === id)?.title ?? '（已删除的书）'
+
+  /** 时间范围：按账目时间筛，今天 / 近 7 天 / 近 30 天 */
+  const withinRange = (at: number) => {
+    if (!timeFilter) return true
+    const now = Date.now()
+    const day = 24 * 60 * 60 * 1000
+    if (timeFilter === 'today') {
+      const a = new Date(at), b = new Date(now)
+      return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+    }
+    if (timeFilter === '7d') return now - at <= 7 * day
+    return now - at <= 30 * day
+  }
+
+  /** 冲突流水：未处理 + 有冲突，可按对象 / 类型 / 时间筛 */
+  const conflictRows = useMemo(
+    () => rows.filter((r) => (!onlyOpen || !r.resolved) && r.merges.length > 0 &&
+      (projectFilter === '' || r.projectId === projectFilter) &&
+      (kindFilter === '' || r.kind === kindFilter) && withinRange(r.at)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, onlyOpen, projectFilter, kindFilter, timeFilter],
+  )
   const openRows = useMemo(() => rows.filter((r) => !r.resolved && r.merges.length > 0), [rows])
   const openConflicts = openRows.reduce((n, r) => n + r.merges.length, 0)
+
+  /** 全量流水（表格用）：同筛选条件 */
+  const ledgerRows = useMemo(
+    () => rows.filter((r) =>
+      (projectFilter === '' || r.projectId === projectFilter) &&
+      (kindFilter === '' || r.kind === kindFilter) && withinRange(r.at)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, projectFilter, kindFilter, timeFilter],
+  )
 
   const toggle = (id: number | undefined) => {
     if (id == null) return
@@ -128,6 +168,37 @@ export function SyncLedgerPage() {
     }
   }
 
+  const filters = (
+    <div className="flex flex-wrap items-end gap-2 rounded-lg border border-line/70 bg-paper/60 px-3 py-2.5">
+      <label className="flex flex-col gap-1 text-small text-ink-soft">
+        <span className="text-small text-ink-soft/85">对象（书）</span>
+        <Select compact value={projectFilter} onChange={(e) => setProjectFilter(e.target.value === '' ? '' : Number(e.target.value))}>
+          <option value="">全部书</option>
+          {(projects ?? []).map((p) => (
+            <option key={p.id} value={p.id}>{p.title}</option>
+          ))}
+        </Select>
+      </label>
+      <label className="flex flex-col gap-1 text-small text-ink-soft">
+        <span className="text-small text-ink-soft/85">类型</span>
+        <Select compact value={kindFilter} onChange={(e) => setKindFilter(e.target.value as '' | 'push' | 'pull')}>
+          <option value="">全部</option>
+          <option value="push">上传</option>
+          <option value="pull">下载</option>
+        </Select>
+      </label>
+      <label className="flex flex-col gap-1 text-small text-ink-soft">
+        <span className="text-small text-ink-soft/85">时间段</span>
+        <Select compact value={timeFilter} onChange={(e) => setTimeFilter(e.target.value as TimeRange)}>
+          <option value="">全部时间</option>
+          <option value="today">今天</option>
+          <option value="7d">近 7 天</option>
+          <option value="30d">近 30 天</option>
+        </Select>
+      </label>
+    </div>
+  )
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -142,114 +213,131 @@ export function SyncLedgerPage() {
         desc="本机改过的字段被云端更晚的版本顶掉时会记在这里。保留本机会把那几段写回去并重新推送；采用云端保留现在云端的值。"
         actions={
           <div className="flex flex-wrap gap-2">
-            <Btn variant="outline" onClick={() => void adoptAll()} disabled={!openConflicts || busy}>
-              全部采用云端
-            </Btn>
+            <Btn variant="outline" onClick={() => void adoptAll()} disabled={!openConflicts || busy}>全部采用云端</Btn>
             <Btn variant="primary" onClick={() => void keepAll()} disabled={!openConflicts || busy}>
               {busy ? '处理中…' : '全部保留本机'}
             </Btn>
           </div>
         }
       >
-        {openRows.length === 0 ? (
-          <EmptyHint>没有待处置的冲突。之前被云端顶掉的改动，都已经在同步结果里处理过了。</EmptyHint>
+        <div className="mb-3">
+          {filters}
+        </div>
+        <label className="mb-2 inline-flex cursor-pointer items-center gap-2 text-small text-ink-soft">
+          <input
+            type="checkbox"
+            checked={onlyOpen}
+            onChange={(e) => setOnlyOpen(e.target.checked)}
+            className="h-3.5 w-3.5 accent-brand"
+          />
+          仅看未处理
+          <span className="text-ink-soft/85">（{openConflicts} 处）</span>
+        </label>
+        {conflictRows.length === 0 ? (
+          <EmptyHint>没有符合条件的冲突。之前被云端顶掉的改动，都已经在同步结果里处理过了。</EmptyHint>
         ) : (
-          <div className="space-y-2">
-            {openRows.map((r) => (
-              <div key={r.id} className="rounded-lg border border-warn-line-strong bg-warn-bg px-3 py-2 text-small">
-                <div className="font-medium text-ink">
-                  《{bookName(r.projectId)}》· {fmtTime(r.at)} · {r.merges.length} 处
-                </div>
-                <div className="mt-1 flex flex-wrap gap-1.5">
-                  {r.merges.map((m, i) => (
+          <TableBox minWidth={620}>
+            <THead>
+              <Tr>
+                <Th>时间</Th>
+                <Th>书</Th>
+                <Th>类型</Th>
+                <Th>冲突字段</Th>
+                <Th>状态</Th>
+                <Th className="text-right">操作</Th>
+              </Tr>
+            </THead>
+            <tbody>
+              {conflictRows.map((r) => (
+                <Tr key={r.id}>
+                  <Td className="whitespace-nowrap tabular-nums text-ink-soft">{fmtTime(r.at)}</Td>
+                  <Td className="font-medium text-ink">《{bookName(r.projectId)}》</Td>
+                  <Td><Badge tone={r.kind === 'push' ? 'brand' : 'muted'}>{r.kind === 'push' ? '上传' : '下载'}</Badge></Td>
+                  <Td>
+                    <div className="flex flex-wrap gap-1">
+                      {r.merges.flatMap((m, i) => m.sections.map((s) => (
+                        <button
+                          key={`${m.gid}:${i}:${s}`}
+                          type="button"
+                          onClick={() => void jump(m.tbl, m.gid)}
+                          className="rounded border border-line bg-paper/70 px-1.5 py-0.5 text-small text-ink-soft transition-colors hover:border-brand hover:text-ink"
+                          title={`${tableCn(m.tbl)} · 点开看原稿`}
+                        >
+                          {tableCn(m.tbl)} · {cnSection(s)}
+                        </button>
+                      )))}
+                    </div>
+                  </Td>
+                  <Td>{r.resolved ? <Badge tone="muted">已处置</Badge> : <Badge tone="warn">待处置</Badge>}</Td>
+                  <Td className="text-right">
                     <button
-                      key={`${m.gid}:${i}`}
                       type="button"
-                      onClick={() => void jump(m.tbl, m.gid)}
-                      className="rounded border border-line bg-paper/70 px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand hover:text-ink"
-                      title="点开看这一处对应的原稿"
+                      onClick={() => toggle(r.id)}
+                      className="text-small text-brand hover:underline"
                     >
-                      {tableCn(m.tbl)} · {m.sections.map(cnSection).join('、')} → 点开
+                      {r.id != null && expanded.has(r.id) ? '收起' : '明细'}
                     </button>
+                  </Td>
+                </Tr>
+              ))}
+            </tbody>
+          </TableBox>
+        )}
+        {conflictRows.map((r) => (
+          r.id != null && expanded.has(r.id) && (
+            <div key={`detail-${r.id}`} className="mt-1 rounded-lg border border-line bg-paper/50 px-3 py-2 text-small leading-relaxed text-ink-soft">
+              <div className="font-medium text-ink">《{bookName(r.projectId)}》· {fmtTime(r.at)} · {r.merges.length} 处</div>
+              {r.merges.map((m, i) => (
+                <div key={`${m.gid}:${i}`} className="mt-1.5 rounded border border-line/70 bg-paper/60 px-2 py-1.5">
+                  <button type="button" onClick={() => void jump(m.tbl, m.gid)} className="font-medium text-brand hover:underline">
+                    {tableCn(m.tbl)}（{m.gid.slice(0, 8)}）· {m.sections.map(cnSection).join('、')} → 点进原稿
+                  </button>
+                  {m.local && m.sections.map((k) => (
+                    <div key={k}>「{cnSection(k)}」本机没采用：{fmtValue(m.local?.[k])}</div>
                   ))}
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          )
+        ))}
       </Section>
 
-      <Section
-        title="全部流水"
-        desc="按时间倒序；点一行展开看明细。空转的自动同步不入账，这里都是真正发生过动作的轮次。"
-        actions={
-          <Select value={projectFilter} onChange={(e) => setProjectFilter(e.target.value === '' ? '' : Number(e.target.value))}>
-            <option value="">全部书</option>
-            {(projects ?? []).map((p) => (
-              <option key={p.id} value={p.id}>{p.title}</option>
-            ))}
-          </Select>
-        }
-      >
-        {rows.length === 0 ? (
-          <EmptyHint>还没有账目。推拉过一次书之后，这里就会有记录。</EmptyHint>
+      <Section title="全部流水" desc="按时间倒序；点「明细」展开冲突。空转的自动同步不入账，这里都是真正发生过动作的轮次。">
+        {ledgerRows.length === 0 ? (
+          <EmptyHint>没有符合条件的账目。推拉过一次书之后，这里就会有记录。</EmptyHint>
         ) : (
-          <div className="space-y-1.5">
-            {rows.map((r) => (
-              <div key={r.id} className="rounded-lg border border-line bg-paper/50">
-                <button
-                  type="button"
-                  onClick={() => toggle(r.id)}
-                  className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-left text-small"
-                  aria-expanded={r.id != null && expanded.has(r.id)}
-                >
-                  <span className="w-32 shrink-0 tabular-nums text-ink-soft/85">{fmtTime(r.at)}</span>
-                  <span className="min-w-0 flex-1 truncate text-ink">《{bookName(r.projectId)}》</span>
-                  <Badge tone={r.kind === 'push' ? 'brand' : 'muted'}>{r.kind === 'push' ? '上传' : '下载'}</Badge>
-                  <span className="tabular-nums text-ink-soft/85">
+          <TableBox minWidth={640}>
+            <THead>
+              <Tr>
+                <Th>时间</Th>
+                <Th>书</Th>
+                <Th>类型</Th>
+                <Th>数量</Th>
+                <Th>留档 / 冲突</Th>
+                <Th>状态</Th>
+              </Tr>
+            </THead>
+            <tbody>
+              {ledgerRows.map((r) => (
+                <Tr key={r.id}>
+                  <Td className="whitespace-nowrap tabular-nums text-ink-soft">{fmtTime(r.at)}</Td>
+                  <Td className="font-medium text-ink">《{bookName(r.projectId)}》</Td>
+                  <Td><Badge tone={r.kind === 'push' ? 'brand' : 'muted'}>{r.kind === 'push' ? '上传' : '下载'}</Badge></Td>
+                  <Td className="tabular-nums text-ink-soft">
                     {r.kind === 'push' ? `推 ${r.pushed}` : `拉 ${r.pulled}`}
                     {r.blocked > 0 ? ` · 作废 ${r.blocked}` : ''}
                     {r.removed > 0 ? ` · 删 ${r.removed}` : ''}
-                    {r.archived > 0 ? ` · 留档 ${r.archived}` : ''}
+                  </Td>
+                  <Td className="tabular-nums text-ink-soft">
+                    {r.archived > 0 ? `留档 ${r.archived}` : '—'}
                     {r.merges.length > 0 ? ` · 冲突 ${r.merges.length}` : ''}
                     {r.truncated ? ' · 未拉完' : ''}
-                  </span>
-                  {r.merges.length > 0 && (r.resolved ? <Badge tone="muted">已处置</Badge> : <Badge tone="warn">待处置</Badge>)}
-                </button>
-                {r.id != null && expanded.has(r.id) && (
-                  <div className="border-t border-line px-3 py-2 text-small leading-relaxed text-ink-soft">
-                    {r.merges.length === 0 ? (
-                      <span>这一轮没有冲突。{r.archived > 0 ? `有 ${r.archived} 章正文在覆盖前留了底，可在正文页的历史版本里找回来。` : ''}</span>
-                    ) : (
-                      <div className="space-y-1.5">
-                        {r.merges.map((m, i) => (
-                          <div key={`${m.gid}:${i}`} className="rounded border border-line/70 bg-paper/60 px-2 py-1.5">
-                            <button
-                              type="button"
-                              onClick={() => void jump(m.tbl, m.gid)}
-                              className="font-medium text-brand hover:underline"
-                            >
-                              {tableCn(m.tbl)}（{m.gid.slice(0, 8)}）· {m.sections.map(cnSection).join('、')} → 点进原稿
-                            </button>
-                            {m.local && (
-                              <div className="mt-1">
-                                {m.sections.map((k) => (
-                                  <div key={k}>
-                                    「{cnSection(k)}」本机没采用：{fmtValue(m.local?.[k])}
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                        {r.archived > 0 && <div>另有 {r.archived} 章正文覆盖前留了底。</div>}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+                  </Td>
+                  <Td>{r.merges.length > 0 ? (r.resolved ? <Badge tone="muted">已处置</Badge> : <Badge tone="warn">待处置</Badge>) : <span className="text-ink-soft/60">—</span>}</Td>
+                </Tr>
+              ))}
+            </tbody>
+          </TableBox>
         )}
       </Section>
     </div>

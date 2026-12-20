@@ -6,15 +6,16 @@ import { db } from '../db/db'
 import { chaptersOf } from '../db/queries'
 import type { Issue, IssueType } from '../lib/checks'
 import type { ChapterRow } from '../db/types'
-import { runChecks, TYPE_DESC, TYPE_LABEL } from '../lib/checks'
+import { ISSUE_TYPES, runChecks, TYPE_DESC, TYPE_LABEL } from '../lib/checks'
 import { RequireProject } from '../components/RequireProject'
-import { PageSkeleton, Badge, Btn, Checkbox, EmptyHint, Input, PageHeader, Section } from '../components/ui'
+import { PageSkeleton, Badge, Btn, Checkbox, EmptyHint, Input, PageHeader, Section, Select } from '../components/ui'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { NextStepBar } from '../components/NextStepBar'
 import { StyleReport } from '../components/StyleReport'
 import { measureStyle, styleNotes } from '../lib/directionBrief'
 import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
+import { Dialog } from '../components/Dialog'
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -96,11 +97,13 @@ function IssueCard({
   onIgnore,
   onGo,
   ignored,
+  ignoreReason,
 }: {
   issue: Issue
   onIgnore?: () => void
   onGo?: () => void
   ignored?: boolean
+  ignoreReason?: string
 }) {
   return (
     <div
@@ -120,6 +123,11 @@ function IssueCard({
             <span className="text-small font-medium text-ink">{issue.title}</span>
           </div>
           <p className="mt-1 text-small leading-relaxed text-ink-soft">{issue.detail}</p>
+          {ignored && ignoreReason && (
+            <p className="mt-1 rounded-md border border-line/70 bg-paper/60 px-2 py-1 text-small leading-relaxed text-ink-soft/85">
+              忽略理由：{ignoreReason}
+            </p>
+          )}
           {issue.snippet && (
             <p className="mt-1.5 rounded-md border border-line/70 bg-surface/70 px-2 py-1.5 text-small leading-relaxed text-ink-soft">
               …<Highlight text={issue.snippet} hits={issue.hits} />…
@@ -158,9 +166,28 @@ function groupByChapter(issues: Issue[]): [number, Issue[]][] {
  * 文风对照：方向页选了「白描快节奏」，正文实际平均 40 字一句，这个选择就只是标签。
  * 这里只做「选择 vs 实际」的并排，不替用户判好坏；样本不到 500 字不量。
  */
-function StyleCompare({ choice, line, chapters }: { choice: string; line?: string; chapters: ChapterRow[] }) {
+const adoptedKey = (projectId: number) => `nf:style-adopted-${projectId}`
+function readAdopted(projectId: number): string[] {
+  try {
+    const raw = localStorage.getItem(adoptedKey(projectId))
+    return raw ? (JSON.parse(raw) as string[]) : []
+  } catch {
+    return []
+  }
+}
+
+function StyleCompare({ choice, line, chapters, projectId }: { choice: string; line?: string; chapters: ChapterRow[]; projectId: number }) {
   const m = useMemo(() => measureStyle(chapters), [chapters])
   const notes = useMemo(() => styleNotes(choice, m), [choice, m])
+  const [adopted, setAdopted] = useState<string[]>(() => readAdopted(projectId))
+  useEffect(() => setAdopted(readAdopted(projectId)), [projectId])
+  const toggleAdopt = (key: string) => {
+    setAdopted((prev) => {
+      const next = prev.includes(key) ? prev.filter((x) => x !== key) : [...prev, key]
+      localStorage.setItem(adoptedKey(projectId), JSON.stringify(next))
+      return next
+    })
+  }
   const pct = (x: number) => `${Math.round(x * 100)}%`
   return (
     <Section
@@ -188,12 +215,26 @@ function StyleCompare({ choice, line, chapters }: { choice: string; line?: strin
             </p>
           ) : (
             <ul className="mt-2 space-y-2">
-              {notes.map((n) => (
-                <li key={n.key} className="rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-small leading-relaxed text-warn-ink">
-                  <p>{n.text}</p>
-                  <p className="mt-0.5 text-micro opacity-75">{n.evidence}</p>
-                </li>
-              ))}
+              {notes.map((n) => {
+                const on = adopted.includes(n.key)
+                return (
+                  <li key={n.key} className={`rounded-lg border px-3 py-2 text-small leading-relaxed ${on ? 'border-success-line bg-success-bg/50 text-success-ink' : 'border-warn-line bg-warn-bg text-warn-ink'}`}>
+                    <p>{n.text}</p>
+                    <p className="mt-0.5 text-micro opacity-75">{n.evidence}</p>
+                    <div className="mt-1.5 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => toggleAdopt(n.key)}
+                        aria-pressed={on}
+                        className="inline-flex h-6 items-center rounded-md border border-line bg-paper/70 px-2 text-small text-ink-soft transition-colors hover:border-brand hover:text-brand"
+                      >
+                        {on ? '✓ 已采纳' : '采纳这条'}
+                      </button>
+                      {on && <span className="text-small text-ink-soft/85">已记下，按这个方向调整正文</span>}
+                    </div>
+                  </li>
+                )
+              })}
             </ul>
           )}
           {line && <p className="mt-2 text-micro text-ink-soft/85">方向：{line}</p>}
@@ -225,7 +266,12 @@ function RevisionInner() {
   const [showIgnored, setShowIgnored] = useState(false)
   /** 红黄分开看：黄色是候选，条数一多就把红的盖住了 */
   const [level, setLevel] = useState<'all' | 'red' | 'warn'>('all')
+  /** 只看本章：从正文页跳来时按 URL 的 index 定位；默认不过滤 */
+  const [onlyChapter, setOnlyChapter] = useState<number | ''>('')
   const [checklist, setChecklist] = useState<string[]>(() => readChecklist(projectId))
+  /** 忽略理由：点忽略先问一句「为什么不算错」，复盘时能看到 */
+  const [reasonFor, setReasonFor] = useState<{ keys: string[]; count: number } | null>(null)
+  const [reasonText, setReasonText] = useState('')
   const navigate = useNavigate()
 
   // 换项目要重读清单，不能把上一本的勾选带过来
@@ -263,9 +309,10 @@ function RevisionInner() {
   const ignoredKeys = new Set(dismissed.map((d) => d.key))
   const active = issues.filter((i) => !ignoredKeys.has(i.key))
   const ignoredIssues = issues.filter((i) => ignoredKeys.has(i.key))
-  const visible = tab === 'all' ? active : active.filter((i) => i.type === tab)
+  const byChapter = onlyChapter === '' ? active : active.filter((i) => i.chapterIndex === onlyChapter)
+  const visible = (tab === 'all' ? byChapter : byChapter.filter((i) => i.type === tab))
 
-  const counts: Record<IssueType, number> = { setting: 0, alias: 0, timeline: 0, numeric: 0, tier: 0 }
+  const counts = Object.fromEntries(ISSUE_TYPES.map((t) => [t.key, 0])) as Record<IssueType, number>
   for (const i of active) counts[i.type] += 1
 
   const redAll = active.filter((i) => i.level === 'red').length
@@ -291,9 +338,23 @@ function RevisionInner() {
   const activeConstraints = constraints.filter((c) => c.enabled && c.abilityKeyword && c.forbidKeyword)
   const hasText = chapters.some((c) => c.content.trim())
 
-  const ignore = async (key: string) => {
-    const exists = await db.dismissed.where('[projectId+key]').equals([projectId, key]).count()
-    if (!exists) await db.dismissed.add({ projectId, key, createdAt: Date.now() })
+  /** 忽略前先问理由：单条、整章都走同一个对话框，理由写进 dismissed.reason */
+  const askIgnore = (keys: string[]) => {
+    const fresh = keys.filter((k) => !ignoredKeys.has(k))
+    if (!fresh.length) return
+    setReasonFor({ keys: fresh, count: fresh.length })
+    setReasonText('')
+  }
+  const commitIgnore = async () => {
+    if (!reasonFor) return
+    const reason = reasonText.trim()
+    for (const key of reasonFor.keys) {
+      const exists = await db.dismissed.where('[projectId+key]').equals([projectId, key]).count()
+      if (!exists) await db.dismissed.add({ projectId, key, createdAt: Date.now(), reason })
+    }
+    toast(`已忽略 ${reasonFor.count} 条${reason ? '，理由已记下' : ''}，可在「已忽略」里恢复`)
+    setReasonFor(null)
+    setReasonText('')
   }
   // 跳正文时带上命中词：正文页会把它选中并滚到眼前，不用自己 Ctrl+F
   const goIssue = (i: Issue) => {
@@ -301,13 +362,7 @@ function RevisionInner() {
     navigate(`/manuscript?index=${i.chapterIndex}${term ? `&hit=${encodeURIComponent(term)}` : ''}`)
   }
   /** 一整章的问题一次清掉：三十条一条条点没人受得了；已忽略区随时能恢复 */
-  const ignoreMany = async (items: Issue[]) => {
-    for (const i of items) {
-      const exists = await db.dismissed.where('[projectId+key]').equals([projectId, i.key]).count()
-      if (!exists) await db.dismissed.add({ projectId, key: i.key, createdAt: Date.now() })
-    }
-    toast(`已忽略 ${items.length} 条，可在「已忽略」里恢复`)
-  }
+  const ignoreMany = (items: Issue[]) => askIgnore(items.map((i) => i.key))
   const restore = async (key: string) => {
     const row = await db.dismissed.where('[projectId+key]').equals([projectId, key]).first()
     if (row?.id) await db.dismissed.delete(row.id)
@@ -341,17 +396,17 @@ function RevisionInner() {
       )}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {(['setting', 'alias', 'timeline', 'numeric'] as IssueType[]).map((k) => (
+        {ISSUE_TYPES.filter((t) => t.card).map((t) => (
           <button
-            key={k}
-            onClick={() => setTab(tab === k ? 'all' : k)}
+            key={t.key}
+            onClick={() => setTab(tab === t.key ? 'all' : t.key)}
             className={`rounded-xl border px-4 py-3 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
-              tab === k ? 'border-brand bg-brand/5' : 'border-line bg-surface hover:border-ink-soft/30'
+              tab === t.key ? 'border-brand bg-brand/5' : 'border-line bg-surface hover:border-ink-soft/30'
             }`}
           >
-            <div className="text-small text-ink-soft">{TYPE_LABEL[k]}</div>
-            <div className={`mt-0.5 text-stat font-semibold ${counts[k] ? 'text-ink' : 'text-ink-soft/85'}`}>
-              {counts[k]}
+            <div className="text-small text-ink-soft">{t.label}</div>
+            <div className={`mt-0.5 text-stat font-semibold ${counts[t.key] ? 'text-ink' : 'text-ink-soft/85'}`}>
+              {counts[t.key]}
             </div>
           </button>
         ))}
@@ -391,14 +446,15 @@ function RevisionInner() {
         }
       >
         <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-1">
-            {(
-              [
-                ['all', '全部', visible.length],
-                ['red', '只看红', redVisible],
-                ['warn', '只看黄', warnVisible],
-              ] as const
-            ).map(([k, label, n]) => (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1">
+              {(
+                [
+                  ['all', '全部', visible.length],
+                  ['red', '只看红', redVisible],
+                  ['warn', '只看黄', warnVisible],
+                ] as const
+              ).map(([k, label, n]) => (
               <button
                 key={k}
                 onClick={() => setLevel(k)}
@@ -409,7 +465,22 @@ function RevisionInner() {
               >
                 {label} {n}
               </button>
-            ))}
+              ))}
+            </div>
+            <label className="flex items-center gap-1.5 text-small text-ink-soft">
+              章节
+              <Select
+                compact
+                value={onlyChapter}
+                onChange={(e) => setOnlyChapter(e.target.value === '' ? '' : Number(e.target.value))}
+                aria-label="只看本章"
+              >
+                <option value="">全部章节</option>
+                {chapters.map((c) => (
+                  <option key={c.id} value={c.index}>第 {c.index} 章</option>
+                ))}
+              </Select>
+            </label>
           </div>
           {shown.length === 0 ? (
             <div className="rounded-lg border border-dashed border-line px-4 py-8 text-center text-small leading-relaxed text-ink-soft">
@@ -462,7 +533,7 @@ function RevisionInner() {
                   <IssueCard
                     key={i.key}
                     issue={i}
-                    onIgnore={() => ignore(i.key)}
+                    onIgnore={() => askIgnore([i.key])}
                     onGo={() => goIssue(i)}
                   />
                 ))}
@@ -485,7 +556,11 @@ function RevisionInner() {
             </div>
             {ignoredIssues.map((i) => (
               <div key={i.key} className="flex items-center justify-between gap-2">
-                <IssueCard issue={i} ignored />
+                <IssueCard
+                  issue={i}
+                  ignored
+                  ignoreReason={dismissed.find((d) => d.key === i.key)?.reason}
+                />
                 <Btn className="shrink-0" onClick={() => restore(i.key)}>
                   恢复
                 </Btn>
@@ -502,6 +577,7 @@ function RevisionInner() {
           choice={dir.style}
           line={[dir.pov, dir.structure, dir.tone].filter(Boolean).join(' · ')}
           chapters={chapters}
+          projectId={projectId}
         />
       )}
 
@@ -593,6 +669,35 @@ function RevisionInner() {
         ]}
         note="修订没有「做完」，只有「这一版能发」。回总览看整体，别在这一页无限打磨。"
       />
+
+      {reasonFor && (
+        <Dialog onClose={() => setReasonFor(null)} label="忽略理由" panelClassName="w-full max-w-md">
+          <div className="p-5">
+            <div className="text-h3 font-semibold text-ink">
+              {reasonFor.count > 1 ? `忽略这 ${reasonFor.count} 条` : '忽略这一条'}
+            </div>
+            <p className="mt-1.5 text-small leading-relaxed text-ink-soft">
+              写一句为什么不算错。复盘时你在「已忽略」里能看到自己当初的判断；不写也行。
+            </p>
+            <label className="mt-4 block text-small text-ink-soft" htmlFor="ignore-reason">
+              忽略理由（可留空）
+            </label>
+            <textarea
+              id="ignore-reason"
+              value={reasonText}
+              onChange={(e) => setReasonText(e.target.value)}
+              rows={3}
+              autoFocus
+              placeholder="例：这是角色有意的自称变化，不是笔误"
+              className="mt-1 w-full rounded-md border border-line bg-paper px-2.5 py-1.5 text-small text-ink outline-none focus:border-brand"
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <Btn variant="ghost" onClick={() => setReasonFor(null)}>取消</Btn>
+              <Btn onClick={() => void commitIgnore()}>确认忽略</Btn>
+            </div>
+          </div>
+        </Dialog>
+      )}
     </div>
   )
 }

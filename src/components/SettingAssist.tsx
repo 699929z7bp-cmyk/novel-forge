@@ -88,7 +88,7 @@ export function WorldContentAi({ projectId }: { projectId: number }) {
   }
 
   return (
-    <div className="rounded-xl border border-line bg-surface px-4 py-3">
+    <div className="panel px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-small font-medium text-ink-soft">要给哪个维度出候选</span>
         <Select
@@ -158,7 +158,7 @@ export function GoldenCostAi({ projectId }: { projectId: number }) {
   }
 
   return (
-    <div className="rounded-xl border border-line bg-surface px-4 py-3">
+    <div className="panel px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-small font-medium text-ink-soft">要给哪个金手指出「代价」</span>
         <Select

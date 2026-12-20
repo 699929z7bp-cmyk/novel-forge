@@ -1,8 +1,9 @@
 /**
- * 响应式壳层契约用例：
- *   1440 → 固定 228px 侧栏，无汉堡
- *   800  → 52px 图标条 + 抽屉；Esc 关闭且焦点归还
- *   390  → 无内联侧栏；汉堡开抽屉；点导航后自动关闭并跳页；无横向溢出
+ * 桌面壳层契约用例（纯桌面形态：无移动端抽屉、无汉堡）：
+ *   1440 → 固定 228px 侧栏；折叠 → 52px 图标条，偏好存本机
+ *   800  → 桌面窄窗口侧栏仍常驻，不退化成抽屉；无横向溢出
+ *   1024/1280/1440 → 侧栏宽度稳定 228px
+ *   跳页 → 折叠偏好保持；Tab 首项是「跳到主要内容」
  * 跑法：npm run build，再 node e2e/verify-responsive-shell.mjs
  */
 import { spawn } from 'node:child_process'
@@ -43,6 +44,7 @@ const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
 await ctx.addInitScript(() => {
   localStorage.setItem('nf:sync-token', 's-e2e')
   localStorage.setItem('nf:sync-user', '测试')
+  localStorage.setItem('nf:nav-collapsed', '0')
   localStorage.setItem('novel-forge-app', JSON.stringify({ state: { currentProjectId: 1 }, version: 0 }))
 })
 await ctx.route('**tcloudbasegateway.com/**', (r) => r.abort())
@@ -51,83 +53,59 @@ await page.goto(`${BASE}/#/overview`, { waitUntil: 'domcontentloaded' })
 await page.getByRole('heading', { name: /总览/ }).first().waitFor({ timeout: 30000 }).catch(() => {})
 await sleep(600)
 
-const hamburger = page.getByRole('button', { name: '打开导航' })
 const inlineSidebar = page.locator('aside.tex-panel').first()
+const hamburger = page.getByRole('button', { name: '打开导航' })
+const drawer = page.locator('#shell-nav-drawer')
+const widthOf = async () => Math.round((await inlineSidebar.boundingBox()).width)
 
-// 1. 宽屏：固定侧栏，无汉堡
+// 1. 宽屏：固定侧栏，无汉堡、无抽屉
 await page.setViewportSize({ width: 1440, height: 900 })
 await sleep(300)
-ok('1440：汉堡隐藏', !(await hamburger.isVisible()))
+ok('1440：无汉堡按钮', (await hamburger.count()) === 0)
 ok('1440：固定侧栏可见', await inlineSidebar.isVisible())
-ok('1440：侧栏 228px', Math.round((await inlineSidebar.boundingBox()).width) === 228)
+ok('1440：侧栏 228px', (await widthOf()) === 228, String(await widthOf()))
+ok('1440：无抽屉节点', (await drawer.count()) === 0)
 
-// 2. 中屏：52px 图标条 + 抽屉，Esc 关闭并还焦
+// 2. 手动折叠 → 52px 图标条，偏好写本机
+await page.getByRole('button', { name: '折叠侧栏' }).click()
+await sleep(250)
+ok('折叠：侧栏 52px', (await widthOf()) === 52, String(await widthOf()))
+ok('折叠：偏好写入 nf:nav-collapsed', await page.evaluate(() => localStorage.getItem('nf:nav-collapsed') === '1'))
+ok('折叠：出现展开按钮', await page.getByRole('button', { name: '展开侧栏' }).isVisible())
+ok('折叠：品牌副标题收起', (await inlineSidebar.getByText('创作管理系统').count()) === 0)
+
+// 3. 跳页后偏好保持（桌面软件：折叠是本机偏好，不随视口变）
+await page.goto(`${BASE}/#/characters`, { waitUntil: 'domcontentloaded' })
+await sleep(500)
+ok('跳页：侧栏仍折叠 52px', (await widthOf()) === 52, String(await widthOf()))
+
+// 4. 展开恢复
+await page.getByRole('button', { name: '展开侧栏' }).click()
+await sleep(250)
+ok('展开：侧栏回到 228px', (await widthOf()) === 228, String(await widthOf()))
+ok('展开：偏好更新为 0', await page.evaluate(() => localStorage.getItem('nf:nav-collapsed') === '0'))
+
+// 5. 桌面窄窗口：侧栏常驻，不退化抽屉
 await page.setViewportSize({ width: 800, height: 900 })
-await sleep(400)
-ok('800：汉堡出现', await hamburger.isVisible())
-ok('800：图标条 52px', Math.round((await inlineSidebar.boundingBox()).width) === 52)
-await hamburger.click()
-await page.locator('#shell-nav-drawer').waitFor()
-ok('800：抽屉打开', await page.locator('#shell-nav-drawer').isVisible())
-ok('800：抽屉里是完整导航', await page.locator('#shell-nav-drawer').getByRole('link', { name: /伏笔簿/ }).isVisible())
-ok('800：抽屉打开时背景整体 inert', await page.evaluate(() =>
-  [...document.querySelectorAll('[data-shell-bg]')].length > 0 &&
-  [...document.querySelectorAll('[data-shell-bg]')].every((el) => el.hasAttribute('inert')),
-))
-ok('800：焦点落在抽屉第一项', await page.evaluate(() => {
-  const d = document.getElementById('shell-nav-drawer')
-  const items = [...d.querySelectorAll('a[href],button:not([disabled]),[tabindex]:not([tabindex="-1"])')]
-    .filter((el) => el.getClientRects().length > 0)
-  return document.activeElement === items[0]
-}))
-await page.keyboard.press('Shift+Tab')
-ok('800：Shift+Tab 从首项绕到末项，不跑回正文', await page.evaluate(() => {
-  const d = document.getElementById('shell-nav-drawer')
-  const items = [...d.querySelectorAll('a[href],button:not([disabled]),[tabindex]:not([tabindex="-1"])')]
-    .filter((el) => el.getClientRects().length > 0)
-  return document.activeElement === items[items.length - 1]
-}))
-for (let i = 0; i < 4; i += 1) await page.keyboard.press('Tab')
-ok('800：连续 Tab 始终留在抽屉内', await page.evaluate(() =>
-  document.getElementById('shell-nav-drawer').contains(document.activeElement),
-))
-await page.keyboard.press('Escape')
-await sleep(250)
-ok('800：Esc 关闭抽屉', (await page.locator('#shell-nav-drawer').count()) === 0)
-ok('800：焦点归还汉堡', await hamburger.evaluate((el) => document.activeElement === el))
-ok('800：关闭后背景 inert 已撤销', await page.evaluate(() =>
-  [...document.querySelectorAll('[data-shell-bg]')].every((el) => !el.hasAttribute('inert')),
-))
+await sleep(350)
+ok('800：侧栏常驻', await inlineSidebar.isVisible())
+ok('800：无汉堡', (await hamburger.count()) === 0)
+ok('800：无抽屉', (await drawer.count()) === 0)
+ok('800：无横向溢出', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1))
 
-// 3. 手机：无内联侧栏，点导航跳页且抽屉自动关闭
-await page.setViewportSize({ width: 390, height: 844 })
-await sleep(400)
-ok('390：无内联侧栏', (await inlineSidebar.count()) === 0)
-ok('390：汉堡出现', await hamburger.isVisible())
-ok('390：无横向溢出', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1))
-await hamburger.click()
-await page.locator('#shell-nav-drawer').waitFor()
-const box = await page.locator('#shell-nav-drawer').boundingBox()
-ok('390：抽屉宽度 288px', Math.round(box.width) === 288, String(Math.round(box.width)))
-await page.locator('#shell-nav-drawer').getByRole('link', { name: /人物谱系/ }).click()
-await sleep(400)
-ok('390：点导航后跳页', page.url().includes('/characters'), page.url())
-ok('390：跳页后抽屉关闭', (await page.locator('#shell-nav-drawer').count()) === 0)
+// 6. 桌面多分辨率侧栏宽度稳定
+for (const w of [1024, 1280, 1440]) {
+  await page.setViewportSize({ width: w, height: 900 })
+  await sleep(250)
+  ok(`${w}：侧栏仍 228px`, (await widthOf()) === 228, String(await widthOf()))
+}
 
-// 4. 遮罩点击关闭
-await hamburger.click()
-await page.locator('#shell-nav-drawer').waitFor()
-await page.mouse.click(370, 400)
-await sleep(250)
-ok('390：点遮罩关闭抽屉', (await page.locator('#shell-nav-drawer').count()) === 0)
-
-// 5. 切回宽屏自动收起抽屉
-await hamburger.click()
-await page.locator('#shell-nav-drawer').waitFor()
-await page.setViewportSize({ width: 1440, height: 900 })
-await sleep(400)
-ok('宽屏恢复：抽屉自动关闭', (await page.locator('#shell-nav-drawer').count()) === 0)
-ok('宽屏恢复：固定侧栏回来', await inlineSidebar.isVisible())
+// 7. 键盘：Tab 首项是跳过侧栏直达正文（真重载以重置焦点起点）
+await page.reload({ waitUntil: 'domcontentloaded' })
+await sleep(500)
+await page.keyboard.press('Tab')
+const firstTabText = await page.evaluate(() => document.activeElement?.textContent?.trim() ?? '(无焦点)')
+ok('Tab 首项是跳到主要内容', firstTabText.includes('跳到主要内容'), `实际：${firstTabText.slice(0, 50)}`)
 
 await browser.close()
 server.kill()

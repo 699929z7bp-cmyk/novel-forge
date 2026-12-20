@@ -233,8 +233,8 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
                     onConfirm={() => patch({ tiers: tiers.filter((_, j) => j !== i) })}
                     title={`删除第 ${i + 1} 级${volCount ? `；计划 ${volCount} 卷，删等级会让后段没有级差` : ''}`}
                     confirmText="确认删"
-                    className="inline-flex h-8 min-h-11 items-center rounded-md px-2 text-small text-ink-soft/85 hover:bg-danger-bg hover:text-danger-ink sm:min-h-0"
-                    confirmClassName="inline-flex h-8 min-h-11 items-center rounded-md bg-danger-bg px-2 text-small font-medium text-danger-ink hover:bg-danger-bg-strong sm:min-h-0"
+                    className="inline-flex h-8 items-center rounded-md px-2 text-small text-ink-soft/85 hover:bg-danger-bg hover:text-danger-ink "
+                    confirmClassName="inline-flex h-8 items-center rounded-md bg-danger-bg px-2 text-small font-medium text-danger-ink hover:bg-danger-bg-strong "
                   >
                     删
                   </ConfirmButton>
@@ -651,6 +651,17 @@ function SettingInner() {
   }, [audit])
   const auditN = useMemo(() => auditCounts(audit), [audit])
   const [auditKind, setAuditKind] = useState<AuditKind | 'all'>('all')
+  /** 自检列表分页：长列表不再硬截断在前 20 条 */
+  const [auditPage, setAuditPage] = useState(0)
+  const AUDIT_PAGE_SIZE = 20
+  const chooseAuditKind = (k: AuditKind | 'all') => {
+    setAuditKind(k)
+    setAuditPage(0)
+  }
+  const auditList = auditKind === 'all' ? audit : auditByKind.get(auditKind) ?? []
+  const auditPageCount = Math.max(1, Math.ceil(auditList.length / AUDIT_PAGE_SIZE))
+  const auditPageSafe = Math.min(auditPage, auditPageCount - 1)
+  const auditPageRows = auditList.slice(auditPageSafe * AUDIT_PAGE_SIZE, (auditPageSafe + 1) * AUDIT_PAGE_SIZE)
 
   /** 自检条目点进去：落在对应栏，并把这一条选中 */
   const jumpToAudit = (it: AuditItem) => {
@@ -1130,7 +1141,7 @@ function SettingInner() {
             <button
               type="button"
               onClick={() => pick('世界观', 'no-volume')}
-              className="inline-flex min-h-11 items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/35 hover:text-ink sm:min-h-0"
+              className="inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/35 hover:text-ink "
               title="只看还没标释放卷的条目（不影响写作）"
             >
               未标释放卷 {status.unmarked} 条 →
@@ -1139,7 +1150,7 @@ function SettingInner() {
               <button
                 type="button"
                 onClick={() => pick('名词表', 'unused')}
-                className="inline-flex min-h-11 items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/35 hover:text-ink sm:min-h-0"
+                className="inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/35 hover:text-ink "
                 title="正文里一次都没出现过的设定"
               >
                 从未引用 {auditN.unused} 条 →
@@ -1149,7 +1160,7 @@ function SettingInner() {
               type="button"
               onClick={toggleHealth}
               aria-expanded={healthOpen}
-              className="inline-flex min-h-11 items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/35 hover:text-ink sm:min-h-0"
+              className="inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/35 hover:text-ink "
             >
               {healthOpen ? '收起' : '展开'}
             </button>
@@ -1195,7 +1206,7 @@ function SettingInner() {
                   key={g.key}
                   type="button"
                   onClick={() => pick(g.label as Tab)}
-                  className={`inline-flex min-h-11 items-center gap-1 rounded-md border px-2 text-small transition-[color,border-color,background-color] sm:min-h-0 ${
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 text-small transition-[color,border-color,background-color] ${
                     g.filled
                       ? 'border-brand/30 bg-brand/[0.04] text-brand'
                       : 'border-line text-ink-soft hover:border-ink-soft/35 hover:text-ink'
@@ -1239,12 +1250,31 @@ function SettingInner() {
             </details>
           </>
         ) : (
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-small text-ink-soft">
-            {status.groups.map((g) => (
-              <span key={g.key} className={g.filled ? 'text-brand' : undefined}>
-                {g.label} {g.total > 1 ? `${g.done}/${g.total}` : g.filled ? '✓' : '—'}
-              </span>
-            ))}
+          <div className="space-y-1.5">
+            <div className="text-small text-ink-soft/85">最缺的 3 项（点一下直接去补）：</div>
+            <div className="flex flex-wrap gap-2">
+              {[...status.groups]
+                .sort((a, b) => {
+                  // 未建且完全没内容的排最前；其余按缺口降序
+                  const gap = (g: typeof a) => (g.total > 0 ? g.total - g.done : g.filled ? 0 : 99)
+                  return gap(b) - gap(a)
+                })
+                .slice(0, 3)
+                .map((g) => (
+                  <button
+                    key={g.key}
+                    type="button"
+                    onClick={() => pick(g.label as Tab)}
+                    className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-small text-left transition-colors hover:border-brand/40 hover:text-ink"
+                    title={g.note || '点开这一栏'}
+                  >
+                    <span className="shrink-0 font-medium text-ink">{g.label}</span>
+                    <span className="truncate text-ink-soft/85">
+                      {g.note || (g.total > 1 ? `${g.done}/${g.total}` : g.filled ? '已齐' : '还没建')}
+                    </span>
+                  </button>
+                ))}
+            </div>
           </div>
         )}
       </Section>
@@ -1261,10 +1291,10 @@ function SettingInner() {
             <button
               type="button"
               onClick={() => {
-                setAuditKind('all')
+                chooseAuditKind('all')
                 setParams(tab === '世界观' ? {} : { tab }, { replace: true })
               }}
-              className="inline-flex min-h-11 items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color] hover:border-ink-soft/35 hover:text-ink sm:min-h-0"
+              className="inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color] hover:border-ink-soft/35 hover:text-ink "
               title="清掉筛选，回到全部条目"
             >
               清空筛选
@@ -1272,12 +1302,12 @@ function SettingInner() {
           </div>
         }
       >
-        <div className="flex flex-wrap gap-1.5">
+        <div className="sticky top-2 z-10 -mx-1 flex flex-wrap gap-1.5 rounded-lg bg-surface/95 px-1 py-1.5 backdrop-blur-sm">
           <button
             type="button"
             aria-pressed={auditKind === 'all'}
-            onClick={() => setAuditKind('all')}
-            className={`inline-flex min-h-11 items-center gap-1 rounded-md border px-2 text-small transition-[color,border-color,background-color] sm:min-h-0 ${
+            onClick={() => chooseAuditKind('all')}
+            className={`inline-flex items-center gap-1 rounded-md border px-2 text-small transition-[color,border-color,background-color] ${
               auditKind === 'all' ? 'border-brand/40 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
             }`}
           >
@@ -1291,9 +1321,9 @@ function SettingInner() {
                 key={k}
                 type="button"
                 aria-pressed={on}
-                onClick={() => setAuditKind(on ? 'all' : k)}
+                onClick={() => chooseAuditKind(on ? 'all' : k)}
                 disabled={n === 0}
-                className={`inline-flex min-h-11 items-center gap-1 rounded-md border px-2 text-small transition-[color,border-color,background-color] sm:min-h-0 ${
+                className={`inline-flex items-center gap-1 rounded-md border px-2 text-small transition-[color,border-color,background-color] ${
                   n === 0
                     ? 'border-line/60 text-ink-soft/40'
                     : on
@@ -1311,7 +1341,7 @@ function SettingInner() {
 
         {audit.length > 0 && (
           <ul className="mt-2 divide-y divide-line/70">
-            {(auditKind === 'all' ? audit : auditByKind.get(auditKind) ?? []).slice(0, 20).map((it) => (
+            {auditPageRows.map((it) => (
               <li key={it.key}>
                 <button
                   type="button"
@@ -1335,30 +1365,54 @@ function SettingInner() {
             ))}
           </ul>
         )}
-        {audit.length > 20 && (
-          <p className="mt-1.5 text-small text-ink-soft/85">
-            只列前 20 条（按严重度与栏位排）。点上面的类型可以只看一类，或按类型逐栏清。
-          </p>
+        {auditPageCount > 1 && (
+          <div className="mt-2 flex items-center justify-between gap-2 text-small text-ink-soft">
+            <span className="tabular-nums">
+              第 {auditPageSafe + 1} / {auditPageCount} 页 · 共 {auditList.length} 条
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={auditPageSafe === 0}
+                onClick={() => setAuditPage((p) => Math.max(0, p - 1))}
+                className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-brand/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                ← 上一页
+              </button>
+              <button
+                type="button"
+                disabled={auditPageSafe >= auditPageCount - 1}
+                onClick={() => setAuditPage((p) => Math.min(auditPageCount - 1, p + 1))}
+                className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-brand/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                下一页 →
+              </button>
+            </div>
+          </div>
         )}
       </Section>
 
-      {/* 左：分区导航（≥1280 竖排）；窄屏摊成一行 */}
-      <div className="grid gap-3 xl:grid-cols-[168px_minmax(0,1fr)]">
+      {/* 左：分区导航（桌面 960px 起竖排，宽度 ≥160px）；不再横向滚动标签 */}
+      <div className="grid gap-3 md:grid-cols-[168px_minmax(0,1fr)]">
         <div
           ref={tabRef}
           role="tablist"
           aria-label="设定分区"
+          aria-orientation="vertical"
           onKeyDown={(e) => {
-            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+            // 纵向导航：上下键为主，左右键也保留（老用户习惯）
+            const prev = e.key === 'ArrowUp' || e.key === 'ArrowLeft'
+            const next = e.key === 'ArrowDown' || e.key === 'ArrowRight'
+            if (!prev && !next) return
             e.preventDefault()
             const i = TABS.indexOf(tab)
-            const next = e.key === 'ArrowRight' ? Math.min(TABS.length - 1, i + 1) : Math.max(0, i - 1)
-            pick(TABS[next])
+            const to = next ? Math.min(TABS.length - 1, i + 1) : Math.max(0, i - 1)
+            pick(TABS[to])
             requestAnimationFrame(() => {
-              tabRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus()
+              tabRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[to]?.focus()
             })
           }}
-          className="thin-scroll flex gap-1 overflow-x-auto xl:sticky xl:top-2 xl:h-fit xl:flex-col xl:overflow-visible"
+          className="thin-scroll flex gap-1 overflow-x-auto md:sticky md:top-2 md:h-fit md:w-[168px] md:flex-col md:overflow-visible"
         >
           {TABS.map((x) => {
             const n = counts[x] ?? 0
@@ -1370,7 +1424,7 @@ function SettingInner() {
                 aria-selected={on}
                 tabIndex={on ? 0 : -1}
                 onClick={() => pick(x)}
-                className={`flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-left text-small transition-colors xl:w-full ${
+                className={`flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-left text-small transition-colors md:w-full ${
                   on ? 'bg-brand/10 text-ink ring-1 ring-inset ring-brand/20' : 'text-ink-soft hover:bg-paper-deep/70 hover:text-ink'
                 }`}
               >
@@ -1459,7 +1513,7 @@ function SettingInner() {
               type="button"
               onClick={() => setTrashOpen((v) => !v)}
               aria-expanded={trashOpen}
-              className="inline-flex min-h-11 items-center rounded-md border border-line px-2 text-small transition-[color,border-color] hover:border-ink-soft/35 hover:text-ink sm:min-h-0"
+              className="inline-flex items-center rounded-md border border-line px-2 text-small transition-[color,border-color] hover:border-ink-soft/35 hover:text-ink "
             >
               回收站{trashRows?.length ? `（${trashRows.length}）` : ''}
             </button>
@@ -1467,7 +1521,7 @@ function SettingInner() {
               type="button"
               onClick={() => setErrOpen((v) => !v)}
               aria-expanded={errOpen}
-              className="inline-flex min-h-11 items-center rounded-md border border-line px-2 text-small transition-[color,border-color] hover:border-ink-soft/35 hover:text-ink sm:min-h-0"
+              className="inline-flex items-center rounded-md border border-line px-2 text-small transition-[color,border-color] hover:border-ink-soft/35 hover:text-ink "
             >
               本页错误{recentErrors().length ? `（${recentErrors().length}）` : ''}
             </button>
@@ -1503,8 +1557,8 @@ function SettingInner() {
                           onConfirm={() => void removedTrash(r.id!)}
                           confirmText="彻底删除"
                           title="彻底删除后不能恢复"
-                          className="inline-flex h-8 min-h-11 items-center rounded-md px-2 text-small text-ink-soft/85 hover:bg-danger-bg hover:text-danger-ink sm:min-h-0"
-                          confirmClassName="inline-flex h-8 min-h-11 items-center rounded-md bg-danger-bg px-2 text-small font-medium text-danger-ink hover:bg-danger-bg-strong sm:min-h-0"
+                          className="inline-flex h-8 items-center rounded-md px-2 text-small text-ink-soft/85 hover:bg-danger-bg hover:text-danger-ink "
+                          confirmClassName="inline-flex h-8 items-center rounded-md bg-danger-bg px-2 text-small font-medium text-danger-ink hover:bg-danger-bg-strong "
                         >
                           彻底删除
                         </ConfirmButton>

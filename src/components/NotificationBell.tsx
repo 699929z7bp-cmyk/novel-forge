@@ -49,7 +49,7 @@ export function NotificationBell({ items, go }: { items: NotifItem[]; go: (to: s
       offset="mt-3.5"
       label="提醒"
       panelRole="dialog"
-      panelClassName="w-[318px] overflow-hidden p-1.5 max-[479px]:fixed! max-[479px]:left-2! max-[479px]:right-2! max-[479px]:top-[60px]! max-[479px]:mt-0 max-[479px]:w-auto max-[479px]:max-w-none"
+      panelClassName="w-[318px] overflow-hidden p-1.5"
       trigger={({ open, toggle }) => (
         <button
           type="button"

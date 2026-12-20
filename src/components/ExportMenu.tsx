@@ -23,7 +23,7 @@ const FORMATS: { key: ExportFormat; label: string; desc: string }[] = [
   { key: 'txt', label: 'TXT 纯文本', desc: '最通用，任何地方都能打开' },
   { key: 'md', label: 'Markdown', desc: '带标题层级，适合再加工' },
   { key: 'docx', label: 'Word（.docx）', desc: '投稿、给编辑看' },
-  { key: 'epub', label: 'EPUB 电子书', desc: '手机阅读器、上架预览' },
+  { key: 'epub', label: 'EPUB 电子书', desc: '通用阅读器、上架预览' },
   { key: 'html', label: 'HTML 单页', desc: '一个文件双击就能读，也能直接发人' },
 ]
 

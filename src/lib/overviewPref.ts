@@ -1,11 +1,13 @@
 /**
  * 总览首页可定制偏好（纯函数 + 注册表）
  *
- * 本轮支持两个维度：密度（舒适 / 紧凑）与非核心卡片显隐。
- * 卡片拖拽排序留待后续；这里只维护「隐藏了哪些卡」和密度档位。
+ * 三个维度：密度（舒适 / 紧凑）、卡片显隐、卡片排序；
+ * 另有「分区折叠」——首屏只展开「今天」，其余三区默认收起，偏好持久化。
  */
 
 export type Density = 'comfortable' | 'compact'
+/** 第22项：四个可折叠区 */
+export type OverviewSection = 'writing' | 'structure' | 'ops'
 
 export interface OverviewPref {
   density: Density
@@ -13,9 +15,18 @@ export interface OverviewPref {
   hidden: string[]
   /** 卡片自定义顺序（注册表 key 列表）；空数组表示按默认顺序 */
   order: string[]
+  /** 第22项：折叠起来的区（'today' 恒展开，不存）；默认全收起 */
+  collapsed: OverviewSection[]
 }
 
-export const DEFAULT_PREF: OverviewPref = { density: 'comfortable', hidden: [], order: [] }
+export const DEFAULT_PREF: OverviewPref = { density: 'comfortable', hidden: [], order: [], collapsed: ['writing', 'structure', 'ops'] }
+
+export function toggleSection(collapsed: OverviewSection[], key: OverviewSection): OverviewSection[] {
+  return collapsed.includes(key) ? collapsed.filter((k) => k !== key) : [...collapsed, key]
+}
+export function isCollapsed(collapsed: OverviewSection[], key: OverviewSection): boolean {
+  return collapsed.includes(key)
+}
 
 export interface OverviewCard {
   key: string
@@ -24,6 +35,7 @@ export interface OverviewCard {
 
 /** 可隐藏的非核心卡片；起步三步、流水线、统计、创作总览、下一步属核心，不进表 */
 export const HIDEABLE_CARDS: OverviewCard[] = [
+  { key: 'pipeline', title: '写作流水线' },
   { key: 'milestones', title: '写作里程碑' },
   { key: 'checkin', title: '打卡日历' },
   { key: 'ai', title: 'AI 辅助' },

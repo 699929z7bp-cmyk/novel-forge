@@ -1,8 +1,10 @@
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import type { ID, MaterialKind, MaterialRow } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
-import { Badge, PageHeader, Section } from '../components/ui'
+import { Badge, Btn, PageHeader, Section } from '../components/ui'
 import { EntityList, type FieldDef } from '../components/EntityList'
 import { can } from '../lib/permission'
 import { useRole } from '../lib/useRole'
@@ -21,6 +23,170 @@ const materialFields: FieldDef[] = [
 ]
 
 /**
+ * 第41/42项：素材卡片视图。
+ * 类型 tab + 标签云 + 已引用/未引用筛选 + 引用章跳正文 + 批量打标签。
+ * 长内容不再被列表截断，适合「翻一翻找灵感」。
+ */
+function MaterialCards({ projectId, readOnly }: { projectId: ID; readOnly: boolean }) {
+  const rows = useLiveQuery(
+    () => db.materials.where('projectId').equals(projectId).toArray(),
+    [projectId],
+  )
+  const [kind, setKind] = useState<MaterialKind | 'all'>('all')
+  const [tag, setTag] = useState('')
+  const [used, setUsed] = useState<'all' | 'used' | 'unused'>('all')
+  const [selected, setSelected] = useState<Set<ID>>(new Set())
+  const [bulkTag, setBulkTag] = useState('')
+
+  const allTags = useMemo(
+    () => [...new Set((rows ?? []).flatMap((r) => r.tags ?? []))].sort(),
+    [rows],
+  )
+  const shown = (rows ?? [])
+    .filter((r) => (kind === 'all' ? true : r.kind === kind))
+    .filter((r) => (tag ? (r.tags ?? []).includes(tag) : true))
+    .filter((r) => (used === 'all' ? true : used === 'used' ? r.chapterRef != null : r.chapterRef == null))
+    .sort((a, b) => a.order - b.order)
+
+  const toggle = (id: ID) =>
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+
+  const applyBulkTag = async () => {
+    const t = bulkTag.trim()
+    if (!t || readOnly || selected.size === 0) return
+    try {
+      await db.transaction('rw', db.materials, async () => {
+        for (const r of rows ?? []) {
+          if (r.id == null || !selected.has(r.id)) continue
+          const tags = r.tags ?? []
+          if (!tags.includes(t)) await db.materials.update(r.id, { tags: [...tags, t], updatedAt: now() })
+        }
+      })
+      toast(`已给 ${selected.size} 条打上「${t}」`, 'ok')
+      setSelected(new Set())
+      setBulkTag('')
+    } catch (err) {
+      noteError(err, 'materials-bulk-tag')
+      toast('标签没写进本机；再试一次', 'error')
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {(['all', ...KINDS] as const).map((k) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={kind === k}
+            onClick={() => setKind(k)}
+            className={`rounded-lg border px-2.5 py-1 text-small transition-colors ${
+              kind === k ? 'border-brand/35 bg-brand/10 font-medium text-brand' : 'border-line text-ink-soft hover:text-ink'
+            }`}
+          >
+            {k === 'all' ? `全部 ${(rows ?? []).length}` : k}
+          </button>
+        ))}
+        <span className="h-3 w-px bg-line" />
+        {(['all', 'used', 'unused'] as const).map((u) => (
+          <button
+            key={u}
+            type="button"
+            aria-pressed={used === u}
+            onClick={() => setUsed(u)}
+            className={`rounded-lg border px-2 py-1 text-small transition-colors ${
+              used === u ? 'border-brand/35 bg-brand/10 text-brand' : 'border-line text-ink-soft hover:text-ink'
+            }`}
+          >
+            {u === 'all' ? '全部' : u === 'used' ? '已引用' : '未引用'}
+          </button>
+        ))}
+      </div>
+
+      {allTags.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-small text-ink-soft/85">标签</span>
+          <button
+            type="button"
+            aria-pressed={!tag}
+            onClick={() => setTag('')}
+            className={`rounded-full border px-2 py-0.5 text-small ${!tag ? 'border-brand/35 bg-brand/10 text-brand' : 'border-line text-ink-soft hover:text-ink'}`}
+          >
+            全部
+          </button>
+          {allTags.map((t) => (
+            <button
+              key={t}
+              type="button"
+              aria-pressed={tag === t}
+              onClick={() => setTag(tag === t ? '' : t)}
+              className={`rounded-full border px-2 py-0.5 text-small ${tag === t ? 'border-brand/35 bg-brand/10 text-brand' : 'border-line text-ink-soft hover:text-ink'}`}
+            >
+              #{t}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {!readOnly && selected.size > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-brand/25 bg-brand/[0.04] px-3 py-2">
+          <span className="text-small text-ink-soft">已选 {selected.size} 条</span>
+          <input
+            value={bulkTag}
+            onChange={(e) => setBulkTag(e.target.value)}
+            placeholder="批量加标签"
+            aria-label="批量加标签"
+            className="ctl h-7 w-32 px-2 text-small"
+          />
+          <Btn size="xs" disabled={!bulkTag.trim()} onClick={() => void applyBulkTag()}>打标签</Btn>
+          <Btn size="xs" variant="ghost" onClick={() => setSelected(new Set())}>取消选择</Btn>
+        </div>
+      )}
+
+      {shown.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-line px-4 py-10 text-center text-small text-ink-soft">
+          没有符合条件的素材。换个类型或清掉标签筛选试试。
+        </div>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2">
+          {shown.map((r) => (
+            <article key={r.id} className="flex flex-col rounded-xl border border-line bg-surface p-3.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {!readOnly && (
+                  <input
+                    type="checkbox"
+                    checked={r.id != null && selected.has(r.id)}
+                    onChange={() => r.id != null && toggle(r.id)}
+                    aria-label={`选择素材 ${r.title}`}
+                    className="h-3.5 w-3.5 accent-brand"
+                  />
+                )}
+                <Badge tone="brand">{r.kind}</Badge>
+                <h3 className="min-w-0 flex-1 truncate font-medium text-ink" title={r.title}>{r.title || '未命名素材'}</h3>
+              </div>
+              <p className="mt-2 whitespace-pre-wrap text-small leading-relaxed text-ink-soft">{r.content || <span className="opacity-60">（还没写内容）</span>}</p>
+              <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-2">
+                {(r.tags ?? []).map((t) => <Badge key={t} tone="muted">#{t}</Badge>)}
+                {r.chapterRef != null && (
+                  <Link to={`/manuscript?index=${r.chapterRef}`} className="ml-auto text-small font-medium text-brand underline">
+                    第 {r.chapterRef} 章 →
+                  </Link>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
  * 素材库：攒下来就能用的东西。编辑即存，不另设保存按钮。
  * 底层复用 EntityList —— 权限门控 / 回收站 / 保存状态 / 失败重试 / 卸载 flush /
  * 撤销删除 / 批量 / 章节号清洗全部继承，不再自己维护一套更弱的防抖。
@@ -30,6 +196,8 @@ function MaterialsInner() {
   const role = useRole()
   /** 素材是世界观/创作资料：作者 / 编辑可写，运营 / 只读只看（与设定页「改设定」口径一致） */
   const readOnly = !can(role, 'edit')
+  /** 第42项：卡片 / 列表视图切换 */
+  const [view, setView] = useState<'cards' | 'list'>('cards')
 
   const move = async (id: ID, dir: -1 | 1) => {
     if (readOnly) return
@@ -57,9 +225,36 @@ function MaterialsInner() {
         step="🏷"
         title="素材库"
         desc="攒下来的桥段、灵感、参考资料。先记下来再说，写卡壳时翻得到就够了；标签和引用章方便以后回查。"
-        actions={readOnly ? <Badge tone="warn">只读 · {role}</Badge> : undefined}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {readOnly && <Badge tone="warn">只读 · {role}</Badge>}
+            <div className="inline-flex rounded-lg border border-line bg-surface p-0.5" role="group" aria-label="素材视图">
+              <button
+                type="button"
+                aria-pressed={view === 'cards'}
+                onClick={() => setView('cards')}
+                className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'cards' ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
+              >
+                卡片
+              </button>
+              <button
+                type="button"
+                aria-pressed={view === 'list'}
+                onClick={() => setView('list')}
+                className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'list' ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
+              >
+                列表
+              </button>
+            </div>
+          </div>
+        }
       />
 
+      {view === 'cards' ? (
+        <Section title="素材卡片" desc="按类型分组筛；点标签云降噪，勾选多条可批量打标签。">
+          <MaterialCards projectId={projectId} readOnly={readOnly} />
+        </Section>
+      ) : (
       <Section title="素材列表" desc="条目即改即存；引用章可以直接跳过去看正文。删除进回收站，7 天内可恢复。">
         <EntityList<MaterialRow>
           table={db.materials}
@@ -98,6 +293,7 @@ function MaterialsInner() {
           }
         />
       </Section>
+      )}
     </div>
   )
 }

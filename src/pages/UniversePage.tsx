@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router-dom'
 import { db, now } from '../db/db'
-import type { Project, UniverseRow } from '../db/types'
+import type { CharacterRow, Project, TermRow, UniverseRow } from '../db/types'
 import { Badge, Btn, EmptyHint, Field, Input, PageHeader, Section, Select, Textarea } from '../components/ui'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { booksOf, universeHint, universeLine } from '../lib/universe'
@@ -23,20 +23,61 @@ function useWordMap() {
   )
 }
 
+/** 跨书索引条目：人物 / 设定名词，带上所属书，便于跳过去 */
+type IndexEntry =
+  | { kind: 'character'; id: number; name: string; sub: string; projectId: number; book: string }
+  | { kind: 'term'; id: number; name: string; sub: string; projectId: number; book: string }
+
 function UniverseCard({
   row,
   projects,
   wordMap,
   currentId,
+  characters,
+  terms,
 }: {
   row: UniverseRow
   projects: Project[]
   wordMap: Map<number, number>
   currentId?: number
+  characters: CharacterRow[]
+  terms: TermRow[]
 }) {
   const [name, setName] = useState(row.name)
   const [note, setNote] = useState(row.note)
   const books = booksOf(projects, row.id!, (p) => wordMap.get(p.id as number) ?? 0)
+  const bookIds = new Set(books.map((b) => b.project.id as number))
+  const bookName = (pid: number) => projects.find((p) => p.id === pid)?.title || '未命名作品'
+
+  const [query, setQuery] = useState('')
+  const [indexKind, setIndexKind] = useState<'all' | 'character' | 'term'>('all')
+  const index = useMemo<IndexEntry[]>(() => {
+    const out: IndexEntry[] = []
+    for (const c of characters) {
+      if (!bookIds.has(c.projectId as number)) continue
+      out.push({ kind: 'character', id: c.id!, name: c.name, sub: c.role || '人物', projectId: c.projectId as number, book: bookName(c.projectId as number) })
+    }
+    for (const t of terms) {
+      if (!bookIds.has(t.projectId as number)) continue
+      out.push({ kind: 'term', id: t.id!, name: t.name, sub: t.type || '设定', projectId: t.projectId as number, book: bookName(t.projectId as number) })
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [characters, terms, row.id, projects])
+
+  const filteredIndex = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return index.filter((e) =>
+      (indexKind === 'all' || e.kind === indexKind) &&
+      (!q || e.name.toLowerCase().includes(q) || e.book.toLowerCase().includes(q) || e.sub.toLowerCase().includes(q)),
+    )
+  }, [index, query, indexKind])
+
+  /** 作品时间线：按创建时间排，没写 storyDay 就用项目的 createdAt 作锚点 */
+  const timeline = useMemo(
+    () => [...books].sort((a, b) => (a.project.createdAt ?? 0) - (b.project.createdAt ?? 0)),
+    [books],
+  )
 
   const saveName = async () => {
     const next = name.trim()
@@ -107,26 +148,73 @@ function UniverseCard({
         />
       </Field>
 
-      <div className="mt-3 space-y-1.5">
-        {books.length === 0 && <EmptyHint>还没有书挂进来。挂两本以上，共享设定才有意义。</EmptyHint>}
-        {books.map(({ project, words }) => (
-          <div key={project.id} className="flex items-center justify-between gap-2 rounded-lg border border-line/70 bg-paper/50 px-2.5 py-1.5">
-            <div className="flex min-w-0 items-center gap-2">
-              <Badge tone={project.id === currentId ? 'brand' : 'muted'}>{project.channel || '未设频道'}</Badge>
-              <Link to="/setup" className="truncate text-small text-ink hover:text-brand">
-                {project.title || '未命名作品'}
-              </Link>
-              <span className="shrink-0 text-small text-ink-soft/85">{words ? `${(words / 10000).toFixed(1)} 万字` : '还没写'}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => void detach(project.id!)}
-              className="inline-flex h-7 shrink-0 items-center rounded-md px-1.5 text-small text-ink-soft/85 hover:bg-danger-bg hover:text-danger-ink"
-            >
-              移出
-            </button>
+      {/* 作品时间线：几本书在同一世界观里的先后 */}
+      <div className="mt-4">
+        <div className="mb-2 text-small font-medium text-ink">作品时间线</div>
+        {timeline.length === 0 ? (
+          <EmptyHint>还没有书挂进来。挂两本以上，共享设定才有意义。</EmptyHint>
+        ) : (
+          <ol className="relative ml-2 space-y-2 border-l border-line pl-4">
+            {timeline.map(({ project, words }) => (
+              <li key={project.id} className="relative">
+                <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-brand" aria-hidden />
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line/70 bg-paper/50 px-2.5 py-1.5">
+                  <Badge tone={project.id === currentId ? 'brand' : 'muted'}>{project.channel || '未设频道'}</Badge>
+                  <Link to="/setup" className="truncate text-small text-ink hover:text-brand">
+                    {project.title || '未命名作品'}
+                  </Link>
+                  <span className="shrink-0 text-small text-ink-soft/85">{words ? `${(words / 10000).toFixed(1)} 万字` : '还没写'}</span>
+                  <button
+                    type="button"
+                    onClick={() => void detach(project.id!)}
+                    className="ml-auto inline-flex h-7 shrink-0 items-center rounded-md px-1.5 text-small text-ink-soft/85 hover:bg-danger-bg hover:text-danger-ink"
+                  >
+                    移出
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+
+      {/* 跨书人物 / 设定索引 */}
+      <div className="mt-4">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="text-small font-medium text-ink">跨书人物 / 设定索引</div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="搜人物、设定、书…"
+              aria-label="搜索宇宙索引"
+              className="h-8 w-40 text-small"
+            />
+            <Select compact value={indexKind} onChange={(e) => setIndexKind(e.target.value as 'all' | 'character' | 'term')} aria-label="索引类型">
+              <option value="all">全部</option>
+              <option value="character">人物</option>
+              <option value="term">设定</option>
+            </Select>
           </div>
-        ))}
+        </div>
+        {filteredIndex.length === 0 ? (
+          <EmptyHint>没有匹配的条目。给各书建人物、填名词后，这里会自动汇总。</EmptyHint>
+        ) : (
+          <div className="grid gap-1.5 sm:grid-cols-2">
+            {filteredIndex.map((e) => (
+              <Link
+                key={`${e.kind}-${e.id}`}
+                to={e.kind === 'character' ? '/characters' : '/setting'}
+                className="flex items-center gap-2 rounded-lg border border-line/70 bg-paper/50 px-2.5 py-1.5 text-small transition-colors hover:border-brand/50"
+              >
+                <Badge tone={e.kind === 'character' ? 'brand' : 'muted'}>{e.kind === 'character' ? '人物' : '设定'}</Badge>
+                <span className="font-medium text-ink">{e.name}</span>
+                <span className="text-ink-soft/85">{e.sub}</span>
+                <span className="ml-auto truncate text-ink-soft/70">《{e.book}》</span>
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
 
       <ConfirmButton
@@ -148,9 +236,18 @@ export function UniversePage() {
   const { currentProjectId } = useApp()
   const universes = useLiveQuery(() => db.universes.toArray(), []) ?? []
   const projects = useLiveQuery(() => db.projects.toArray(), []) ?? []
+  const characters = useLiveQuery(() => db.characters.toArray(), []) ?? []
+  const terms = useLiveQuery(() => db.terms.toArray(), []) ?? []
   const wordMap = useWordMap()
   const [name, setName] = useState('')
   const [note, setNote] = useState('')
+  const [sort, setSort] = useState<'recent' | 'name'>('recent')
+
+  const sortedUniverses = useMemo(() => {
+    const arr = [...universes]
+    if (sort === 'name') return arr.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
+    return arr.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
+  }, [universes, sort])
 
   const create = async () => {
     const n = name.trim()
@@ -169,7 +266,17 @@ export function UniversePage() {
         step="◈"
         title="宇宙 / 系列"
         desc="多本书共用一套世界观时，把设定写在这里，别在三本书里各抄一遍。挂载关系记在每本书上，删宇宙不会删书。"
-        actions={<Badge tone="muted">本机台账 · 暂不同步</Badge>}
+        actions={
+          <div className="flex items-center gap-2">
+            <Badge tone="muted">本机台账 · 暂不同步</Badge>
+            {universes.length > 1 && (
+              <Select compact value={sort} onChange={(e) => setSort(e.target.value as 'recent' | 'name')} aria-label="宇宙排序">
+                <option value="recent">最近更新</option>
+                <option value="name">按名称</option>
+              </Select>
+            )}
+          </div>
+        }
       />
 
       <Section title="新建一个宇宙" desc="名字先起，设定可以后补；建完会自动把当前项目挂进去。">
@@ -186,13 +293,21 @@ export function UniversePage() {
         </div>
       </Section>
 
-      {universes.length === 0 ? (
+      {sortedUniverses.length === 0 ? (
         <Section title="还没有宇宙">
           <EmptyHint>单本作者不需要这一页。开始写第二本、第三本，且它们共享世界观时，再回来建一个。</EmptyHint>
         </Section>
       ) : (
-        universes.map((u) => (
-          <UniverseCard key={u.id} row={u} projects={projects} wordMap={wordMap} currentId={currentProjectId ?? undefined} />
+        sortedUniverses.map((u) => (
+          <UniverseCard
+            key={u.id}
+            row={u}
+            projects={projects}
+            wordMap={wordMap}
+            currentId={currentProjectId ?? undefined}
+            characters={characters}
+            terms={terms}
+          />
         ))
       )}
     </div>

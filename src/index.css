@@ -15,8 +15,9 @@
      等于没写。抬到 600：Mac 上 PingFang 给真 600，Windows 落到 700，两头都不再是「无效强调」。 */
   --font-weight-medium: 600;
 
-  /* 字号分档：正文统一 14 / 1.65，辅助 12.5，角标/密排信息 11。
-     三档必须真的拉开：micro 11 / small 12.5 / body 14，否则长文与辅助信息在视觉上分不出来。 */
+  /* 字号分档：正文 14 / 说明 12.5 / 标签 12 / 角标 11。
+     四档必须真的拉开：micro 11 / label 12 / small 12.5 / body 14。
+     1440px 桌面屏上 11px 只够角标用；成句的说明文字走 label/small，别再压到 micro。 */
   --text-display: 30px;
   --text-display--line-height: 1.1;
   --text-h1: 22px;
@@ -28,10 +29,16 @@
   --text-h3--line-height: 1.45;
   --text-body: 14px;
   --text-body--line-height: 1.65;
+  /* small：成句的辅助说明（页头描述、卡片说明、表格正文）。12.5px 是桌面可读下限。 */
   --text-small: 12.5px;
   --text-small--line-height: 1.55;
-  /* 角标、密排表格、字数角标：11px 是最小可读档，不再往下走 */
-  --text-micro: 11px;
+  /* label：字段标签、图例、表格列名这类「短标签」。比 small 略小，但仍是完整句子可读。
+     新增这一档是为了把说明文字从 11px 的 micro 里救出来——原先 micro 被当成万能小字用。 */
+  --text-label: 12px;
+  --text-label--line-height: 1.5;
+  /* 角标、字数角标、密排数字：只用于不读句子的角标，不再承载说明文字。
+     11.5px 是双保险：就算某处漏迁，也不会在 1440px 屏上出现 11px 小字。 */
+  --text-micro: 11.5px;
   --text-micro--line-height: 1.45;
   /* 页内次统计数字：横幅/存稿/金额等小数字，serif，统一这一档，不再各写 16/17/18/20 */
   --text-stat: 17px;
@@ -742,6 +749,19 @@ html.dark .hero-paper {
   padding-top: 0.75rem;
 }
 
+/* 浅底说明块：够不上「卡片」语义（没有标题、不是信息区块）时用它，别再各页裸写
+   rounded-xl border border-line bg-surface。圆角/描边/底色收在一处，深浅主题一起管。
+   只提供壳，内边距交给使用方（px-4 py-3 等），不去猜内容尺寸。 */
+.panel {
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--color-line);
+  background-color: var(--color-surface);
+}
+html.dark .panel {
+  /* 深色下纯 surface 会发亮，压到纸面与卡面之间一档 */
+  background-color: color-mix(in srgb, var(--color-surface) 88%, var(--color-paper));
+}
+
 /* 总览紧凑档：仅作用于总览根容器，收紧卡片内边距与标题/描述字号 */
 .overview--compact .card-primary > header,
 .overview--compact .card-secondary > header {
@@ -1249,11 +1269,6 @@ html.dark .ctl-select {
     transform: scale(0.985);
   }
 }
-@keyframes dlg-rise {
-  from {
-    transform: translateY(14px);
-  }
-}
 @keyframes dlg-slide {
   from {
     transform: translateX(-16px);
@@ -1264,9 +1279,6 @@ html.dark .ctl-select {
 }
 .dlg-pop {
   animation: dlg-pop 0.18s var(--ease-paper) both;
-}
-.dlg-rise {
-  animation: dlg-rise 0.2s var(--ease-paper) both;
 }
 .dlg-slide {
   animation: dlg-slide 0.2s var(--ease-paper) both;
@@ -1309,7 +1321,6 @@ html.dark .ctl-select {
   }
   .dlg-drop,
   .dlg-pop,
-  .dlg-rise,
   .dlg-slide {
     animation: none;
   }
@@ -1605,4 +1616,173 @@ html.dark[data-festival='valentine']{ --paper-glow: #25141a; }
 /* 减弱动效：节日装饰整层不铺，只保留变量覆写带来的配色 */
 @media (prefers-reduced-motion: reduce) {
   .fest-overlay { display: none; }
+}
+
+/* ---------- 校对主题与写作专注主题 ----------
+   与明暗 / 调子正交，由 html[data-mode] 切换，整套 token 换值，全站生效。
+   contrast：高对比校对——正文压到近黑、描边加深、去掉纸纹干扰，逐字校对不费眼；
+   focus：写作专注——弱化卡片边框与阴影、提升正文对比、压掉装饰层，只留字。 */
+html[data-mode='contrast'] {
+  --color-ink: #0a0a0a;
+  --color-ink-soft: #33312e;
+  --color-line: #8a857c;
+  --color-paper: #ffffff;
+  --color-paper-deep: #f4f4f2;
+  --color-surface: #ffffff;
+  --hairline: #8a857c;
+  --paper-edge: none;
+  --elev-1: none;
+  --elev-2: none;
+  --paper-glow: #ffffff;
+}
+html.dark[data-mode='contrast'] {
+  --color-ink: #ffffff;
+  --color-ink-soft: #d6d2c8;
+  --color-line: #6f6a61;
+  --color-paper: #000000;
+  --color-paper-deep: #0a0a0a;
+  --color-surface: #050505;
+  --hairline: #6f6a61;
+  --paper-glow: #000000;
+}
+html[data-mode='contrast'] .card-primary,
+html[data-mode='contrast'] .card-secondary {
+  border-width: 1.5px;
+}
+html[data-mode='focus'] {
+  --paper-glow: transparent;
+  --paper-edge: none;
+  --elev-1: none;
+  --elev-2: none;
+  --color-ink-soft: color-mix(in srgb, var(--color-ink) 82%, transparent);
+}
+html[data-mode='focus'] .card-primary,
+html[data-mode='focus'] .card-secondary {
+  border-color: transparent;
+  box-shadow: none;
+}
+html[data-mode='focus'] .paper-grain,
+html[data-mode='focus'] [data-decor='true'] {
+  opacity: 0;
+}
+
+/* ---------- 布局密度 ----------
+   舒适 / 标准（默认）/ 紧凑，统一影响卡片内边距、表格行高与说明文字。
+   只改 padding 与行高，不动字号与 960px 断点，切换时全站同步。 */
+html[data-density='comfortable'] .card-primary > header,
+html[data-density='comfortable'] .card-secondary > header {
+  padding-left: 1.5rem;
+  padding-right: 1.5rem;
+  padding-top: 1.15rem;
+}
+html[data-density='comfortable'] .card-primary > div,
+html[data-density='comfortable'] .card-secondary > div {
+  padding-left: 1.5rem;
+  padding-right: 1.5rem;
+  padding-bottom: 1.4rem;
+}
+html[data-density='compact'] .card-primary > header,
+html[data-density='compact'] .card-secondary > header {
+  padding-left: 1rem;
+  padding-right: 1rem;
+  padding-top: 0.7rem;
+  padding-bottom: 0.3rem;
+}
+html[data-density='compact'] .card-primary > div,
+html[data-density='compact'] .card-secondary > div {
+  padding-left: 1rem;
+  padding-right: 1rem;
+  padding-bottom: 0.85rem;
+}
+html[data-density='compact'] .tbl tbody td {
+  padding-top: 0.3rem;
+  padding-bottom: 0.3rem;
+}
+html[data-density='comfortable'] .tbl tbody td {
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+/* 紧凑档把纯说明性的小字压淡一档，减少视觉噪音；标准 / 舒适不碰 */
+html[data-density='compact'] .text-micro {
+  opacity: 0.85;
+}
+
+/* ---------- 打印 / 导出 PDF ----------
+   侧栏与顶栏在 Layout 里已用 print:hidden 拿掉，这里补全局排版：
+   法律页、方向页、设定页用 Ctrl+P 或导出 PDF 时能稳定落在白纸上，
+   不出现灰底、断裂卡片、页眉页脚被裁、按钮混进正文。 */
+@page {
+  size: A4;
+  margin: 18mm 16mm;
+}
+
+@media print {
+  /* 一律白底黑字：深色主题下打印不能把整页墨黑倒出去 */
+  html,
+  html.dark,
+  body {
+    background: #fff !important;
+    color: #1f1d1a !important;
+    color-scheme: light !important;
+  }
+  /* 削弱纸感与投影：打印要的是字，不是纹理。CSS 变量覆写只作用于打印媒体 */
+  html.dark {
+    --color-paper: #fff;
+    --color-surface: #fff;
+    --color-ink: #1f1d1a;
+    --color-ink-soft: #5c564f;
+    --color-line: #ccc;
+  }
+  .tex,
+  .tex-panel,
+  .card-primary,
+  .card-secondary {
+    background-image: none !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  .card-primary,
+  .card-secondary,
+  .card-inline,
+  .panel {
+    border: 1px solid #ccc !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  /* 长表格允许跨页，但表头每页重复，行不拦腰断 */
+  table { border-collapse: collapse; }
+  thead { display: table-header-group; }
+  tr,
+  li,
+  p {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  h1, h2, h3 { break-after: avoid; page-break-after: avoid; }
+  /* 交互件不进纸面：按钮、输入、键帽、滚动条、弹层、回到顶部 */
+  button,
+  input,
+  select,
+  textarea,
+  .kb,
+  .scrim,
+  .menu-paper,
+  .thin-scroll::-webkit-scrollbar {
+    display: none !important;
+  }
+  /* 链接在纸上要能看出指向；去掉下划线动画只留实线 */
+  a {
+    color: inherit !important;
+    text-decoration: none !important;
+  }
+  a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 9pt;
+    color: #666;
+  }
+  /* 正文与法律条款限宽，行长控制在舒适区 */
+  .page-enter,
+  [class*="max-w-3xl"] {
+    max-width: 100% !important;
+  }
 }

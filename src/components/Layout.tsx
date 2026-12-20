@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
@@ -65,30 +65,6 @@ function useSyncState(): AutoSyncState {
   return s
 }
 
-/** 壳层三档：wide=固定侧栏 / compact=窄条+抽屉 / mobile=纯抽屉 */
-type ShellMode = 'wide' | 'compact' | 'mobile'
-
-function readShellMode(): ShellMode {
-  if (typeof window === 'undefined' || window.matchMedia('(min-width: 1024px)').matches) return 'wide'
-  return window.matchMedia('(min-width: 768px)').matches ? 'compact' : 'mobile'
-}
-
-function useShellMode(): ShellMode {
-  const [mode, setMode] = useState<ShellMode>(readShellMode)
-  useEffect(() => {
-    const wide = window.matchMedia('(min-width: 1024px)')
-    const compact = window.matchMedia('(min-width: 768px)')
-    const onChange = () => setMode(readShellMode())
-    wide.addEventListener('change', onChange)
-    compact.addEventListener('change', onChange)
-    return () => {
-      wide.removeEventListener('change', onChange)
-      compact.removeEventListener('change', onChange)
-    }
-  }, [])
-  return mode
-}
-
 function SidebarContent({
   projectsCount,
   projectTitle,
@@ -101,7 +77,6 @@ function SidebarContent({
   backup,
   collapsed,
   onToggleCollapse,
-  drawer,
   projectsList,
   currentProjectId,
   onSwitchProject,
@@ -117,8 +92,6 @@ function SidebarContent({
   onOpenPalette?: () => void
   collapsed?: boolean
   onToggleCollapse?: () => void
-  /** 抽屉里的侧栏：折叠键改成关闭键，不再写 localStorage 偏好 */
-  drawer?: boolean
   projectsList?: { id: number; title: string }[]
   currentProjectId?: number | null
   onSwitchProject?: (id: number) => void
@@ -165,11 +138,11 @@ function SidebarContent({
         <button
           type="button"
           onClick={onToggleCollapse}
-          title={drawer ? '关闭导航' : collapsed ? '展开侧栏' : '折叠侧栏（窄条只留图标）'}
-          aria-label={drawer ? '关闭导航' : collapsed ? '展开侧栏' : '折叠侧栏'}
+          title={collapsed ? '展开侧栏' : '折叠侧栏（窄条只留图标）'}
+          aria-label={collapsed ? '展开侧栏' : '折叠侧栏'}
           className="shrink-0 rounded px-1 py-0.5 text-small leading-none text-ink-soft/70 hover:text-ink"
         >
-          {drawer ? '×' : collapsed ? '›' : '‹'}
+          {collapsed ? '›' : '‹'}
         </button>
       </div>
 
@@ -472,7 +445,7 @@ export function Layout() {
     }
     return false
   })
-  const toggleCollapse = () =>
+  const toggleCollapse = useCallback(() => {
     setCollapsed((c) => {
       const next = !c
       try {
@@ -482,67 +455,7 @@ export function Layout() {
       }
       return next
     })
-
-  // 窄屏导航：宽屏走固定侧栏；中屏留 52px 图标条 + 抽屉；手机只留抽屉。
-  // 抽屉不占正文宽度，关掉后焦点还给打开它的人（和 Ctrl+K 同一套规矩）。
-  const shellMode = useShellMode()
-  const [drawerOpen, setDrawerOpen] = useState(false)
-  const drawerInvoker = useRef<HTMLElement | null>(null)
-  const openDrawer = () => {
-    drawerInvoker.current = document.activeElement as HTMLElement | null
-    setDrawerOpen(true)
-  }
-  const closeDrawer = () => {
-    setDrawerOpen(false)
-    requestAnimationFrame(() => {
-      const el = drawerInvoker.current
-      if (el?.isConnected) el.focus()
-    })
-  }
-  useEffect(() => {
-    if (shellMode === 'wide') setDrawerOpen(false)
-  }, [shellMode])
-  useEffect(() => {
-    setDrawerOpen(false)
-  }, [location.pathname])
-  useEffect(() => {
-    if (!drawerOpen) return
-    const drawer = document.getElementById('shell-nav-drawer')
-    const background = () => Array.from(document.querySelectorAll<HTMLElement>('[data-shell-bg]'))
-    // 背景整块 inert：Tab、鼠标、读屏都进不去；关掉时统一还回来，别把正文永久锁死
-    background().forEach((el) => el.setAttribute('inert', ''))
-    const focusables = () =>
-      Array.from(
-        drawer?.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),[tabindex]:not([tabindex="-1"])') ?? [],
-      ).filter((el) => el.getClientRects().length > 0)
-    // 焦点进抽屉的第一个可聚焦项，Tab 就不会先跑回正文
-    requestAnimationFrame(() => focusables()[0]?.focus())
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        closeDrawer()
-        return
-      }
-      if (e.key !== 'Tab') return
-      const items = focusables()
-      if (!items.length) return
-      const first = items[0]
-      const last = items[items.length - 1]
-      const active = document.activeElement
-      if (e.shiftKey && (active === first || !drawer?.contains(active))) {
-        e.preventDefault()
-        last.focus()
-      } else if (!e.shiftKey && (active === last || !drawer?.contains(active))) {
-        e.preventDefault()
-        first.focus()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      background().forEach((el) => el.removeAttribute('inert'))
-    }
-  }, [drawerOpen])
+  }, [])
 
   /* 面板关掉后把光标还给打开它的人：从正文 Ctrl+K 查完，Esc 回到正文接着写 */
   const paletteInvoker = useRef<HTMLElement | null>(null)
@@ -564,6 +477,19 @@ export function Layout() {
     })
   }
   const [helpOpen, setHelpOpen] = useState(false)
+  /** 速查面板关掉后把光标还给打开它的人（? 键或侧栏帮助按钮），与命令面板同一套契约 */
+  const helpInvoker = useRef<HTMLElement | null>(null)
+  const openHelp = () => {
+    helpInvoker.current = document.activeElement as HTMLElement | null
+    setHelpOpen(true)
+  }
+  const closeHelp = () => {
+    setHelpOpen(false)
+    const el = helpInvoker.current
+    requestAnimationFrame(() => {
+      if (el?.isConnected) el.focus()
+    })
+  }
   const [theme, setTheme] = useState<Theme>(() => readTheme())
   useEffect(() => {
     applyTheme(theme)
@@ -885,6 +811,12 @@ export function Layout() {
         navigate('/settings')
         return
       }
+      if (mod && key === '\\') {
+        // 折叠 / 展开侧栏。和按钮同一套状态与持久化，长文写作时多给一点正文宽度
+        e.preventDefault()
+        toggleCollapse()
+        return
+      }
       if (mod && e.shiftKey && key === 'd') {
         e.preventDefault()
         const next = theme === 'dark' ? 'light' : 'dark'
@@ -914,18 +846,18 @@ export function Layout() {
       }
       if (e.key === '?' && !typing && !mod) {
         e.preventDefault()
-        setHelpOpen(true)
+        openHelp()
       }
     }
     window.addEventListener('keydown', onKey)
     // 侧栏「快捷键 ?」按钮也走这里，省得给每个子组件传一遍 setState
-    const onHelp = () => setHelpOpen(true)
+    const onHelp = () => openHelp()
     window.addEventListener('nf:help', onHelp)
     return () => {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('nf:help', onHelp)
     }
-  }, [theme])
+  }, [theme, navigate, toggleCollapse])
 
 
   return (
@@ -933,28 +865,13 @@ export function Layout() {
       {/* 键盘第一个 Tab 落在这里：一次跳过 15 项侧栏 + 9 项顶栏，直达正文 */}
       <a
         href="#main"
-        data-shell-bg
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:border focus:border-line focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-ink focus:shadow-[var(--elev-3)] focus:outline-2 focus:outline-offset-2 focus:outline-brand/60"
       >
         跳到主要内容
       </a>
-      <div data-shell-bg className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         <header className="hdr-paper sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 px-3 print:hidden sm:px-7">
           <div className="flex min-w-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={openDrawer}
-              aria-label="打开导航"
-              aria-expanded={drawerOpen}
-              aria-controls="shell-nav-drawer"
-              title="打开导航"
-              className="tap -ml-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-soft/85 transition-colors hover:bg-surface/70 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 lg:hidden"
-            >
-              <svg aria-hidden viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
-                <path d="M3 5h14M3 10h14M3 15h14" />
-              </svg>
-            </button>
-
             <nav aria-label="面包屑" className="flex min-w-0 items-center gap-1.5">
               <ol className="flex min-w-0 items-center gap-1.5">
                 <li className="flex min-w-0 items-center gap-0.5">
@@ -963,7 +880,7 @@ export function Layout() {
                       <Link
                         to="/overview"
                         title={current.title || '未命名作品'}
-                        className="hidden max-w-[60px] truncate rounded-md px-1 py-0.5 text-small leading-none text-ink-soft/85 transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 min-[360px]:block min-[380px]:max-w-[88px] sm:max-w-[170px] min-[1180px]:shrink-0"
+                        className="max-w-[130px] min-[1180px]:max-w-[170px] truncate rounded-md px-1 py-0.5 text-small leading-none text-ink-soft/85 transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 min-[1180px]:shrink-0"
                       >
                         {current.title || '未命名作品'}
                       </Link>
@@ -973,11 +890,11 @@ export function Layout() {
                     <span className="truncate px-1 text-small text-ink-soft/85">未选择项目</span>
                   )}
                 </li>
-                <li aria-hidden className="select-none text-small text-ink-soft/40">
+                <li aria-hidden className="select-none px-0.5 text-small text-ink-soft/55">
                   /
                 </li>
-                <li className="min-w-0">
-                  <span aria-current="page" className="block truncate text-body font-semibold tracking-tight">
+                <li className="min-w-0 shrink">
+                  <span aria-current="page" title={pageLabel} className="block max-w-[280px] truncate text-body font-semibold tracking-tight text-ink">
                     {pageLabel}
                   </span>
                 </li>
@@ -1022,7 +939,7 @@ export function Layout() {
               data-tone={cloud.tone}
               title={cloud.title}
               aria-label={`云端状态：${cloud.text}。${cloud.title}`}
-              className={`tap inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-1.5 leading-none transition-[color,background-color] hover-solid active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 max-[479px]:hidden ${CLOUD_TONE[cloud.tone].text}`}
+              className={`tap inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-1.5 leading-none transition-[color,background-color] hover-solid active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 ${CLOUD_TONE[cloud.tone].text}`}
             >
               <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${CLOUD_TONE[cloud.tone].dot}`} aria-hidden />
               <span className="hidden sm:inline">{cloud.short}</span>
@@ -1037,10 +954,10 @@ export function Layout() {
                 <span className="text-ink-soft/85">今日</span>
                 <span className="text-body font-medium leading-none text-ink">{todayWords.toLocaleString()}</span>
                 {dailyGoal > 0 && (
-                  <>
+                  <span className="hidden min-[1280px]:inline">
                     <span className="text-ink-soft/40">/</span>
-                    <span>{dailyGoal.toLocaleString()}</span>
-                  </>
+                    {dailyGoal.toLocaleString()}
+                  </span>
                 )}
                 <span className="text-ink-soft/85">字</span>
                 {dailyGoal > 0 && todayWords >= dailyGoal && (
@@ -1055,8 +972,9 @@ export function Layout() {
               <span
                 role="status"
                 aria-live={savePhase === 'failed' ? 'assertive' : 'off'}
-                className={`hidden items-center gap-1.5 tabular-nums min-[1280px]:inline-flex ${
-                  savePhase === 'failed' ? 'text-accent' : savePhase === 'saving' ? 'text-ink-soft/85' : 'text-ink-soft/85'
+                aria-label={`保存状态：${saveLabel}`}
+                className={`hidden items-center gap-1.5 tabular-nums min-[1024px]:inline-flex ${
+                  savePhase === 'failed' ? 'text-accent' : 'text-ink-soft/85'
                 }`}
                 title={
                   savePhase === 'failed'
@@ -1066,8 +984,17 @@ export function Layout() {
                       : '最近一次落盘时间；顶栏只报最近一次，不代替正文页的存档历史'
                 }
               >
-                {savePhase === 'saving' && <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-brand" aria-hidden />}
-                {saveLabel}
+                <span
+                  aria-hidden
+                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                    savePhase === 'failed'
+                      ? 'bg-danger-dot'
+                      : savePhase === 'saving'
+                        ? 'animate-pulse bg-brand'
+                        : 'bg-brand/60'
+                  }`}
+                />
+                <span className="hidden min-[1280px]:inline">{saveLabel}</span>
               </span>
             )}
             <AppearanceMenu
@@ -1097,35 +1024,11 @@ export function Layout() {
         </main>
       </div>
 
-      {shellMode !== 'mobile' && (
-        <aside
-          data-shell-bg
-          className={`tex-panel order-first ${shellMode === 'compact' || collapsed ? 'w-[52px]' : 'w-[228px]'} shrink-0 flex-col bg-paper-deep print:hidden`}
-        >
-          <SidebarContent
-            {...sidebarProps}
-            collapsed={shellMode === 'compact' || collapsed}
-            onToggleCollapse={shellMode === 'compact' ? openDrawer : toggleCollapse}
-          />
-        </aside>
-      )}
-
-      {drawerOpen && shellMode !== 'wide' && (
-        <div className="fixed inset-0 z-40 print:hidden" role="presentation">
-          <div className="absolute inset-0 bg-ink/30" onClick={closeDrawer} aria-hidden />
-          <aside
-            id="shell-nav-drawer"
-            role="dialog"
-            aria-modal="true"
-            aria-label="导航"
-            className="tex-panel absolute inset-y-0 left-0 flex w-[min(84vw,288px)] flex-col bg-paper-deep shadow-[var(--elev-3)]"
-          >
-            <SidebarContent {...sidebarProps} collapsed={false} drawer onToggleCollapse={closeDrawer} />
-          </aside>
-        </div>
-      )}
-
-
+      <aside
+        className={`tex-panel order-first ${collapsed ? 'w-[52px]' : 'w-[228px]'} shrink-0 flex-col bg-paper-deep print:hidden`}
+      >
+        <SidebarContent {...sidebarProps} collapsed={collapsed} onToggleCollapse={toggleCollapse} />
+      </aside>
 
 
 
@@ -1133,7 +1036,7 @@ export function Layout() {
       <KeyCaps />
 
       {paletteOpen && <CommandPalette onClose={closePalette} />}
-      {helpOpen && <ShortcutsHelp onClose={() => setHelpOpen(false)} />}
+      {helpOpen && <ShortcutsHelp onClose={closeHelp} />}
 
     </div>
   )

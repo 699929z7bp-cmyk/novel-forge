@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import { chaptersOf } from '../db/queries'
@@ -343,11 +344,14 @@ function ForeshadowTimeline({
   progress,
   page,
   onPage,
+  onJump,
 }: {
   rows: ForeshadowRow[]
   progress: number
   page: number
   onPage: (page: number) => void
+  /** 第37项：点柱形跳到对应章 */
+  onJump?: (chapter: number) => void
 }) {
   const lastPlan = rows.reduce((m, f) => Math.max(m, f.planChapter ?? 0), 0)
   const lastPlant = rows.reduce((m, f) => Math.max(m, f.plantChapter ?? 0), 0)
@@ -401,9 +405,24 @@ function ForeshadowTimeline({
             return (
               <div
                 key={ch}
-                className="relative flex min-w-0 flex-1 flex-col items-center"
-                title={`第 ${ch} 章 · 埋 ${pv} 条 · 收 ${rv} 条${overdue ? '（已过章）' : ''}`}
+                role={onJump && (pv > 0 || rv > 0) ? 'button' : undefined}
+                tabIndex={onJump && (pv > 0 || rv > 0) ? 0 : undefined}
+                onClick={() => { if (onJump && (pv > 0 || rv > 0)) onJump(ch) }}
+                onKeyDown={(e) => {
+                  if (onJump && (pv > 0 || rv > 0) && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault()
+                    onJump(ch)
+                  }
+                }}
+                className={`relative flex min-w-0 flex-1 flex-col items-center ${
+                  onJump && (pv > 0 || rv > 0) ? 'cursor-pointer rounded-sm hover:bg-brand/5 focus-visible:outline-2 focus-visible:outline-brand/60' : ''
+                }`}
+                title={`第 ${ch} 章 · 埋 ${pv} 条 · 收 ${rv} 条${overdue ? '（已过章）' : ''}${onJump && (pv > 0 || rv > 0) ? ' · 点开跳到这一章' : ''}`}
               >
+                {/* 第37项：当前章标记线 */}
+                {ch === progress && (
+                  <span className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[2px] bg-brand/70" aria-hidden />
+                )}
                 <div className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-line/35" aria-hidden />
                 <div className="relative flex h-[40px] w-full flex-col items-center justify-end">
                   {showNum && pv > 0 && (
@@ -443,6 +462,8 @@ function ForeshadowTimeline({
         <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-brand/40" />埋点</span>
         <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-warn-dot/75" />还没到章</span>
         <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-danger-dot/85" />过了章没收</span>
+        <span className="inline-flex items-center gap-1"><i className="h-3 w-[2px] bg-brand/70" />当前章 {progress}</span>
+        {onJump && <span className="text-ink-soft/70">点柱形跳到那一章</span>}
       </div>
     </div>
   )
@@ -450,6 +471,7 @@ function ForeshadowTimeline({
 
 function ForeshadowInner() {
   const projectId = useApp((s) => s.currentProjectId)!
+  const navigate = useNavigate()
   const role = useRole()
   const canEdit = can(role, 'plan')
   const readOnly = !canEdit
@@ -458,15 +480,21 @@ function ForeshadowInner() {
   const [expanded, setExpanded] = useState<ID | null>(null)
   const [q, setQ] = useState('')
   const [timelinePage, setTimelinePage] = useState(0)
+  /** 第38项：按人物（tag）/ 卷 / 章节区间筛选 */
+  const [tagFilter, setTagFilter] = useState('')
+  const [volumeFilter, setVolumeFilter] = useState('')
+  const [chapterFrom, setChapterFrom] = useState('')
+  const [chapterTo, setChapterTo] = useState('')
   const lastTrash = useRef<ID | null>(null)
 
   const data = useLiveQuery(async () => {
-    const [rows, chapters, volumes] = await Promise.all([
+    const [rows, chapters, volumes, characters] = await Promise.all([
       db.foreshadows.where('projectId').equals(projectId).toArray(),
       chaptersOf(projectId),
       db.volumes.where('projectId').equals(projectId).toArray(),
+      db.characters.where('projectId').equals(projectId).toArray(),
     ])
-    return { rows, chapters, volumes }
+    return { rows, chapters, volumes, characters }
   }, [projectId])
 
   /** Ctrl/Cmd+Z 撤销最近一次删除，与 toast 的撤销是同一条路 */
@@ -503,6 +531,29 @@ function ForeshadowInner() {
       // 搜内容 / 思路 / 埋点章 / 回收章：按章号找伏笔是最常见的检索方式
       const hay = `${f.content} ${f.note ?? ''} ${f.plantChapter ?? ''} ${f.planChapter ?? ''} ${f.resolvedChapter ?? ''}`
       return hay.toLowerCase().includes(kw)
+    })
+    // 第38项：人物（tag）、卷、章节区间
+    .filter((f) => {
+      if (!tagFilter) return true
+      // 伏笔没有专门的人物字段：按内容里是否提到这个人物名来筛
+      return f.content.includes(tagFilter)
+    })
+    .filter((f) => {
+      if (!volumeFilter) return true
+      const ch = f.plantChapter ?? f.planChapter ?? f.resolvedChapter
+      if (ch == null) return false
+      const vol = chapterVolume(data.volumes, ch)
+      return vol != null && volumeLabel(vol) === volumeFilter
+    })
+    .filter((f) => {
+      const from = chapterFrom ? Number(chapterFrom) : null
+      const to = chapterTo ? Number(chapterTo) : null
+      if (from == null && to == null) return true
+      const ch = f.plantChapter ?? f.planChapter ?? f.resolvedChapter
+      if (ch == null) return false
+      if (from != null && ch < from) return false
+      if (to != null && ch > to) return false
+      return true
     })
     .sort((a, b) => {
       const r = rankOf(a, progress) - rankOf(b, progress)
@@ -631,7 +682,13 @@ function ForeshadowInner() {
         {counts.all === 0 ? (
           <EmptyHint>还没有伏笔。先记一条，给埋点章号填上「第 1 章」，这条时间轴就长出来了。</EmptyHint>
         ) : (
-          <ForeshadowTimeline rows={rows} progress={progress} page={timelinePage} onPage={setTimelinePage} />
+          <ForeshadowTimeline
+            rows={rows}
+            progress={progress}
+            page={timelinePage}
+            onPage={setTimelinePage}
+            onJump={(ch) => navigate(`/manuscript?index=${ch}`)}
+          />
         )}
         <p className="mt-2.5 text-small leading-relaxed text-ink-soft">
           {counts.late > 0
@@ -674,6 +731,65 @@ function ForeshadowInner() {
           placeholder={`搜内容 / 思路 / 章号（共 ${rows.length} 条）`}
           className="w-full max-w-[240px] py-1 text-small"
         />
+      </div>
+
+      {/* 第38项：人物 / 卷 / 章节区间筛选；有筛选生效时给出清空入口 */}
+      <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-paper/50 px-2.5 py-2 text-small">
+        <span className="text-ink-soft/85">筛选</span>
+        <select
+          aria-label="按人物筛选"
+          value={tagFilter}
+          onChange={(e) => setTagFilter(e.target.value)}
+          className="ctl h-7 max-w-[140px] py-0 text-small"
+        >
+          <option value="">全部人物</option>
+          {(data.characters ?? []).filter((c) => c.name?.trim()).map((c) => (
+            <option key={c.id ?? c.name} value={c.name}>{c.name}</option>
+          ))}
+        </select>
+        <select
+          aria-label="按卷筛选"
+          value={volumeFilter}
+          onChange={(e) => setVolumeFilter(e.target.value)}
+          className="ctl h-7 max-w-[120px] py-0 text-small"
+        >
+          <option value="">全部卷</option>
+          {data.volumes.slice().sort((a, b) => a.index - b.index).map((v) => (
+            <option key={v.id ?? v.index} value={volumeLabel(v)}>{volumeLabel(v)}</option>
+          ))}
+        </select>
+        <span className="flex items-center gap-1 text-ink-soft/85">
+          章
+          <Input
+            type="number"
+            min={1}
+            aria-label="起始章"
+            value={chapterFrom}
+            onChange={(e) => setChapterFrom(e.target.value)}
+            placeholder="起"
+            className="h-7 w-14 px-1.5 py-0 text-small"
+          />
+          <span className="text-ink-soft/60">–</span>
+          <Input
+            type="number"
+            min={1}
+            aria-label="结束章"
+            value={chapterTo}
+            onChange={(e) => setChapterTo(e.target.value)}
+            placeholder="止"
+            className="h-7 w-14 px-1.5 py-0 text-small"
+          />
+        </span>
+        {(tagFilter || volumeFilter || chapterFrom || chapterTo) && (
+          <button
+            type="button"
+            onClick={() => { setTagFilter(''); setVolumeFilter(''); setChapterFrom(''); setChapterTo('') }}
+            className="ml-auto text-brand/85 hover:text-brand"
+          >
+            清空筛选
+          </button>
+        )}
+        <span className="tabular-nums text-ink-soft/70" aria-live="polite">命中 {shown.length} 条</span>
       </div>
 
       {shown.length === 0 ? (
