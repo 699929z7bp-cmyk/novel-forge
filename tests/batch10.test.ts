@@ -137,6 +137,11 @@ test('E-5 指针比例永远在 0–1，0 字与超大字数都不越界', () =>
   }
   assert.equal(wordBand(0).pct, 0)
   assert.equal(wordBand(99999).pct, 1)
+
+  // 2026-12-20 联动修正：区间读本书单章目标（0.8–1.6 倍），不再写死 2000–4000
+  assert.equal(wordBand(5000, 4800, 9600).state, 'ok', '目标 6000 的书：5000 字在区间内')
+  assert.equal(wordBand(3000, 4800, 9600).state, 'short', '目标 6000 的书：3000 字偏短')
+  assert.equal(wordBand(10000, 4800, 9600).state, 'long', '目标 6000 的书：10000 字偏长')
 })
 
 /* ── E-6 docx 容器与排版 ── */

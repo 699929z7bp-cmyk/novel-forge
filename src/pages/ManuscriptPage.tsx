@@ -31,7 +31,7 @@ import { voiceSamples } from '../lib/voiceSamples'
 import { presenceKey, beat, othersHere, leave, PRESENCE_BEAT } from '../lib/presence'
 import { wordBand } from '../lib/wordBand'
 import { chapterDocx } from '../lib/docx'
-import { todayStr } from '../lib/ops'
+import { useDayKey } from '../lib/useDayKey'
 import { isDone, normalizeStatus, STATUS_OPTIONS, statusAfterWrite } from '../lib/chapterStatusValue'
 import { directionBrief, disciplineChecks, type DisciplineResult } from '../lib/directionBrief'
 import { flushAllWrites, registerFlusher } from '../lib/flush'
@@ -1544,15 +1544,8 @@ function Editor({
   }, [chapter.projectId, chapter.index])
 
   /* ── 第 10 批 E-8：今日字数，与顶栏同一个数（opsDaily + 日更目标） ── */
-  /* 跨零点要自己归零：这台机器可能开着正文页熬夜写。一分钟看一次日期，变了就换 key。 */
-  const [dayKey, setDayKey] = useState(() => todayStr())
-  useEffect(() => {
-    const t = window.setInterval(() => {
-      const d = todayStr()
-      setDayKey((prev) => (prev === d ? prev : d))
-    }, 60_000)
-    return () => window.clearInterval(t)
-  }, [])
+  /* 跨零点要自己归零：这台机器可能开着正文页熬夜写。定时器已抽到 lib/useDayKey，与顶栏共用一份口径。 */
+  const dayKey = useDayKey(60_000)
   const todayRow = useLiveQuery(async () => {
     const rows = await db.opsDaily.where('projectId').equals(chapter.projectId).toArray()
     const words = rows.filter((r) => r.date === dayKey).reduce((n, r) => n + (r.words || 0), 0)
@@ -1561,8 +1554,12 @@ function Editor({
   }, [chapter.projectId, dayKey])
   const today = todayRow ?? { words: 0, goal: 0 }
 
-  /* ── 第 10 批 E-5：区间带 ── */
-  const band = wordBand(words)
+  /* ── 第 10 批 E-5：区间带 ──
+     区间读「本章目标」的 0.8–1.6 倍，不再写死 2000–4000：
+     单章目标设成 6000 的书，写 4000 字不该被判「偏短」，写 6000 也不该被判「偏长」。
+     目标条回答「离我的目标多远」，区间带回答「这本书的一章算不算写完」，两件事仍然分开。 */
+  const bandTarget = chapterWordsFallback(chapter.wordTarget ?? 0)
+  const band = wordBand(words, Math.round(bandTarget * 0.8), Math.round(bandTarget * 1.6))
 
   /* ── 第 10 批 E-4：章末自检 5 项 ── */
   const selfChecks = useMemo(
@@ -3053,7 +3050,7 @@ function Editor({
           <span
             data-testid="word-band"
             data-state={band.state}
-            title={`平台常见 ${band.lo.toLocaleString()}–${band.hi.toLocaleString()} 字/章；本章 ${words.toLocaleString()} 字，${band.label}`}
+            title={`本书区间 ${band.lo.toLocaleString()}–${band.hi.toLocaleString()} 字/章（单章目标 ${bandTarget.toLocaleString()} 的 0.8–1.6 倍）；本章 ${words.toLocaleString()} 字，${band.label}`}
             className="ml-2 inline-flex shrink-0 items-center gap-1"
           >
             <span
