@@ -60,6 +60,24 @@ export function othersHere(key: string, me: string, now = Date.now()): string[] 
     .sort()
 }
 
+/**
+ * 这几章里现在有别人在写的：细纲页批量改之前问一句（2026-12-20 补）。
+ * 单章判断用 othersHere；批量要一次扫一串，别在页面里写循环。
+ */
+export function othersIn(
+  projectId: number,
+  chapterIds: number[],
+  me: string,
+  now = Date.now(),
+): number[] {
+  if (!me) return []
+  const hit: number[] = []
+  for (const id of chapterIds) {
+    if (id && othersHere(presenceKey(projectId, id), me, now).length) hit.push(id)
+  }
+  return hit
+}
+
 /** 我走了：只删自己那一格，别把别人的心跳一起清了 */
 export function leave(key: string, user: string): void {
   if (!user) return

@@ -5,7 +5,7 @@ import { splitSentences, sentenceAt, normalizeRate } from '../src/lib/tts'
 import { chapterSelfCheck, warnCount } from '../src/lib/selfCheck'
 import { voiceSamples } from '../src/lib/voiceSamples'
 import { wordBand } from '../src/lib/wordBand'
-import { chapterDocx, zipStore } from '../src/lib/docx'
+import { bookDocx, chapterDocx, zipStore } from '../src/lib/docx'
 
 /* ── E-1 断句：一个字都不许丢 ── */
 
@@ -211,4 +211,36 @@ test('E-6 zipStore 对空条目列表也能产出合法的空包', () => {
   const bytes = zipStore([])
   assert.equal(bytes.length, 22)
   assert.equal(bytes[0], 0x50)
+})
+
+test('整本导出：空章跳过、章间分页、标题与段落数对得上', () => {
+  const res = bookDocx([
+    { index: 1, title: '开头', content: '第一段。\n第二段。' },
+    { index: 2, title: '空着', content: '   ' },
+    { index: 3, title: '结尾', content: '收束。' },
+  ])
+  const xml = unzipStore(res.bytes)["word/document.xml"]
+  assert.equal(res.used, 2, '只该写进两章')
+  assert.equal(res.skipped, 1, '空章要报出来，不偷偷写空白页')
+  assert.ok(xml.includes('第 1 章　开头'))
+  assert.ok(xml.includes('第 3 章　结尾'))
+  assert.ok(!xml.includes('第 2 章'), '空章不该出现标题')
+  assert.equal((xml.match(/<w:br w:type="page"\/>/g) ?? []).length, 1, '两章之间一个分页符，第一章前不分页')
+  assert.equal((xml.match(/<w:p>/g) ?? []).length, 6, '标题 2 + 段落 3 + 分页段 1')
+  assert.ok(xml.includes('<w:sectPr>'), '纸张与页边距要在')
+})
+
+test('整本导出：全是空章时不写纸张段、used 为 0', () => {
+  const res = bookDocx([{ index: 1, title: '甲', content: '' }, { index: 2, title: '乙', content: '  ' }])
+  assert.equal(res.used, 0)
+  assert.equal(res.skipped, 2)
+  const xml = unzipStore(res.bytes)["word/document.xml"]
+  assert.ok(!xml.includes('<w:sectPr>'))
+})
+
+test('整本导出：同一份数据导两次字节完全一样', () => {
+  const rows = [{ index: 1, title: 'A', content: '正文。' }, { index: 2, title: 'B', content: '正文二。' }]
+  const a = bookDocx(rows)
+  const b = bookDocx(rows)
+  assert.deepEqual(Array.from(a.bytes), Array.from(b.bytes))
 })

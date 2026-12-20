@@ -49,6 +49,7 @@ import { readDensity, saveDensity, nextDensity, DENSITY_LABEL, rowHeight, type C
 import { groupChapters, fieldOptions, readGroupMode, saveGroupMode, type GroupMode } from '../lib/chapterGroup'
 import { readCols, saveCols, clampCol, readHiddenCols, saveHiddenCols, COL_DEFAULTS, type ColKey } from '../lib/chapterCols'
 import { safeGet, safeSet } from '../lib/storage'
+import { othersIn } from '../lib/presence'
 import {
   pushUndo,
   popUndo,
@@ -1118,7 +1119,19 @@ function ChapterPlanInner() {
             beforeUpdatedAt: old.updatedAt,
           })),
       }])
-      toast(`已批量更新 ${selectedVisible.length} 章`)
+      /* 有人正在正文页写这几章：字段照改（钩子 / 爽点 / 状态 / 目标都不是正文），
+         但要在提示里说清，别让作者以为「没人动过」。 */
+      const me = safeGet('nf:sync-user') ?? ''
+      const busy = othersIn(
+        projectId,
+        selectedVisible.map((r) => r.id!).filter((id) => !!id),
+        me,
+      )
+      toast(
+        busy.length
+          ? `已批量更新 ${selectedVisible.length} 章（其中 ${busy.length} 章有人在写，正文没动）`
+          : `已批量更新 ${selectedVisible.length} 章`,
+      )
       setSelected(new Set())
       setBHook(EMPTY_BATCH_FORM.hook)
       setBPleasure(EMPTY_BATCH_FORM.pleasure)

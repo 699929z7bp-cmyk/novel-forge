@@ -30,7 +30,7 @@ import { chapterSelfCheck, warnCount } from '../lib/selfCheck'
 import { voiceSamples } from '../lib/voiceSamples'
 import { presenceKey, beat, othersHere, leave, PRESENCE_BEAT } from '../lib/presence'
 import { wordBand } from '../lib/wordBand'
-import { chapterDocx } from '../lib/docx'
+import { bookDocx, chapterDocx } from '../lib/docx'
 import { useDayKey } from '../lib/useDayKey'
 import { isDone, normalizeStatus, STATUS_OPTIONS, statusAfterWrite } from '../lib/chapterStatusValue'
 import { directionBrief, disciplineChecks, type DisciplineResult } from '../lib/directionBrief'
@@ -866,6 +866,54 @@ function Editor({
         mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       })
       toast('已导出本章 Word（宋体小四、1.5 倍行距、段首缩进两字）', 'ok')
+    } catch (e) {
+      toast(e instanceof Error ? `导出失败：${e.message}` : '导出失败', 'error')
+    }
+  }
+
+  /**
+   * 2026-12-20 补：整本导出 Word。原来只有「导出本章」，交稿要一章一个文件手拼。
+   * 分期 bulkGet 读全本（1500 章一次性反序列化会把页面卡住一秒多），空章跳过，章间分页。
+   */
+  const exportBook = async () => {
+    const r = await flush()
+    if (r.status === 'conflict') {
+      toast('这一章有冲突，先处理再导出', 'error')
+      return
+    }
+    try {
+      toast('正在拼全书…', 'ok')
+      const pid = chapter.projectId
+      const proj = await db.projects.get(pid)
+      const ids = (await db.chapters.where('projectId').equals(pid).primaryKeys()) as number[]
+      const rows: ChapterRow[] = []
+      for (let i = 0; i < ids.length; i += 100) {
+        const part = (await db.chapters.bulkGet(ids.slice(i, i + 100))) as (ChapterRow | undefined)[]
+        for (const row of part) if (row) rows.push(row)
+      }
+      rows.sort((a, b) => a.index - b.index)
+      const res = bookDocx(rows)
+      if (!res.used) {
+        toast('这本书还没有正文可导', 'error')
+        return
+      }
+      const safe = (proj?.title ?? '全书').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40)
+      downloadFile({
+        name: `${safe || '全书'}.docx`,
+        bytes: res.bytes,
+        mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      })
+      /* 小书别报到「0.0 MB」：不到 1 MB 就说 KB */
+      const mb =
+        res.bytes.length >= 1024 * 1024
+          ? `${(res.bytes.length / 1024 / 1024).toFixed(1)} MB`
+          : `${Math.max(1, Math.round(res.bytes.length / 1024))} KB`
+      toast(
+        res.skipped
+          ? `已导出全书 ${res.used} 章（跳过 ${res.skipped} 个还没写的章），${mb}`
+          : `已导出全书 ${res.used} 章，${mb}`,
+        'ok',
+      )
     } catch (e) {
       toast(e instanceof Error ? `导出失败：${e.message}` : '导出失败', 'error')
     }
@@ -2314,6 +2362,14 @@ function Editor({
                   >
                     导出 Word（.docx）
                   </button>
+                  <button
+                    className="menu-item"
+                    onClick={() => { close(); void exportBook() }}
+                    title="整本一个 .docx：章间分页、空章跳过，排版口径与「导出 Word」一致"
+                    data-testid="export-book-docx"
+                  >
+                    导出全书 Word（.docx）
+                  </button>
                 </div>
               )}
             </Popover>
@@ -2351,6 +2407,14 @@ function Editor({
                     title="宋体小四、1.5 倍行距、段首缩进两字，直接能交"
                   >
                     导出 Word（.docx）
+                  </button>
+                  <button
+                    className="menu-item"
+                    onClick={() => { close(); void exportBook() }}
+                    title="整本一个 .docx：章间分页、空章跳过，排版口径与「导出 Word」一致"
+                    data-testid="export-book-docx"
+                  >
+                    导出全书 Word（.docx）
                   </button>
                   <button className="menu-item" onClick={() => { close(); insertBreak() }} disabled={!canEdit}>场景分隔</button>
                 </div>
