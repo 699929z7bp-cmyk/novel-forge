@@ -1,4 +1,5 @@
 import type { ChapterRow, Project, VolumeRow } from '../../db/types'
+import { countWords, countWordsNoPunct } from '../rules'
 import { chapterRange, groupByVolume } from '../volumes'
 import { buildDocx } from './docx'
 import { buildEpub, verifyEpub } from './epub'
@@ -47,8 +48,18 @@ function chapterLines(chapters: ExportChapter[]): string[] {
   return lines
 }
 
+/** 末尾统计行：投稿时编辑第一个问的就是「多少字」，两种口径都写清楚 */
+function tailStats(chapters: ExportChapter[]): string[] {
+  const withPunct = chapters.reduce((n, c) => n + countWords(c.text), 0)
+  const noPunct = chapters.reduce((n, c) => n + countWordsNoPunct(c.text), 0)
+  return [
+    '（全书完）',
+    `全书共 ${chapters.length} 章，${withPunct.toLocaleString('zh-CN')} 字（含标点），${noPunct.toLocaleString('zh-CN')} 字（不含标点）`,
+  ]
+}
+
 function buildTxt(title: string, chapters: ExportChapter[]): string {
-  const lines: string[] = [title, '', ...chapterLines(chapters)]
+  const lines: string[] = [title, '', ...chapterLines(chapters), ...tailStats(chapters)]
   // BOM：Windows 记事本与部分老阅读器靠它认 UTF-8
   return '\uFEFF' + lines.join('\n')
 }
@@ -101,6 +112,9 @@ function buildMd(title: string, chapters: ExportChapter[]): string {
       '',
     )
   }
+  const withPunct = chapters.reduce((n, c) => n + countWords(c.text), 0)
+  const noPunct = chapters.reduce((n, c) => n + countWordsNoPunct(c.text), 0)
+  out.push('---', '', `全书共 ${chapters.length} 章 · ${withPunct.toLocaleString('zh-CN')} 字（含标点）/ ${noPunct.toLocaleString('zh-CN')} 字（不含标点）`)
   return out.join('\n')
 }
 
@@ -112,7 +126,8 @@ const escapeHtml = (s: string) =>
  * 丢到任何静态空间就是个网页版。不带 JS、不带外链，断网也能开。
  */
 function buildHtml(title: string, chapters: ExportChapter[]): string {
-  const words = chapters.reduce((n, c) => n + c.text.replace(/\s/g, '').length, 0)
+  const words = chapters.reduce((n, c) => n + countWords(c.text), 0)
+  const rawWords = chapters.reduce((n, c) => n + countWordsNoPunct(c.text), 0)
   const toc = chapters
     .map((c) => `      <li><a href="#ch-${c.num}">第 ${c.num} 章${c.title ? '　' + escapeHtml(c.title) : ''}</a></li>`)
     .join('\n')
@@ -169,7 +184,7 @@ function buildHtml(title: string, chapters: ExportChapter[]): string {
     '<main>',
     '<header>',
     `<h1>${escapeHtml(title)}</h1>`,
-    `<div class="meta">${chapters.length} 章 · ${words.toLocaleString('zh-CN')} 字</div>`,
+    `<div class="meta">${chapters.length} 章 · ${words.toLocaleString('zh-CN')} 字（含标点） · ${rawWords.toLocaleString('zh-CN')} 字（不含标点）</div>`,
     '</header>',
     '<nav id="toc">',
     '<ol>',

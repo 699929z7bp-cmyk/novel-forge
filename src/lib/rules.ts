@@ -38,6 +38,15 @@ export function countWords(text: string | null | undefined): number {
   return (text ?? '').replace(/\s+/g, '').length
 }
 
+/**
+ * 不含标点的字数：只数字与字母数字。
+ * 只给导出/统计用 —— 界面上（目录、底栏、总览、进度）一律 `countWords`，
+ * 两个口径混着显示，作者会以为字数掉了。
+ */
+export function countWordsNoPunct(text: string | null | undefined): number {
+  return ((text ?? '').match(/[\p{L}\p{N}]/gu) ?? []).length
+}
+
 function streakRanges(items: ChapterRow[], isEmpty: (c: ChapterRow) => boolean) {
   const out: { from: number; to: number }[] = []
   let start = -1
