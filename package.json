@@ -43,7 +43,8 @@
     "shots:manuscript": "node e2e/shots-manuscript.mjs",
     "perf:manuscript": "node e2e/perf-manuscript.mjs",
     "test:e2e:type": "node e2e/verify-manuscript-type.mjs",
-    "test:e2e:ext": "node e2e/verify-manuscript-ext.mjs"
+    "test:e2e:ext": "node e2e/verify-manuscript-ext.mjs",
+    "test:e2e:edge": "node e2e/verify-manuscript-edge.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
