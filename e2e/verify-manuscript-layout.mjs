@@ -1,0 +1,111 @@
+/**
+ * 正文页布局回归：三档窗口下量布局，并检查「按钮点得到 / 不横向溢出 / 底部不溢出」。
+ * 用法：node e2e/verify-manuscript-layout.mjs   （需先 npm run build）
+ */
+import { spawn } from 'node:child_process'
+import path from 'node:path'
+import os from 'node:os'
+import { existsSync, readdirSync } from 'node:fs'
+
+const root = path.resolve(import.meta.dirname, '..')
+const PORT = Number(process.env.NF_LAYOUT_PORT ?? 4214)
+const BASE = `http://127.0.0.1:${PORT}`
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const viteBin = path.join(root, 'node_modules', 'vite', 'bin', 'vite.js')
+const server = spawn(process.execPath, [viteBin, 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { cwd: root, stdio: 'ignore' })
+process.on('exit', () => { if (!server.killed) server.kill() })
+let up = false
+for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE)).ok) { up = true; break } } catch {} await sleep(250) }
+if (!up) { console.error('preview 没起来'); process.exit(1) }
+
+const { chromium } = await import('playwright')
+const pdir = path.join(os.homedir(), 'AppData', 'Local', 'ms-playwright')
+const exe = process.env.NF_CHROMIUM || (existsSync(pdir)
+  ? readdirSync(pdir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => b.split('-')[1] - a.split('-')[1])
+      .map((d) => path.join(pdir, d, 'chrome-win64', 'chrome.exe')).find(existsSync)
+  : null)
+const browser = await chromium.launch({ headless: true, ...(exe ? { executablePath: exe } : {}) })
+
+const LONG = Array.from({ length: 40 }, () => '他推开窗，雪落在青石阶上，一层一层，很快就把脚印盖住了。').join('\n\n')
+const seed = (page, text) => page.evaluate((t) => new Promise((res) => {
+  localStorage.setItem('nf:sync-token', 'e2e')
+  localStorage.setItem('nf:sync-user', 'e2e')
+  localStorage.setItem('nf:active-role', '作者')
+  localStorage.setItem('nf:novel-project', '1')
+  localStorage.setItem('novel-forge-app', JSON.stringify({ state: { currentProjectId: 1 }, version: 0 }))
+  const r = indexedDB.open('novel-forge')
+  r.onsuccess = () => {
+    const db = r.result
+    const now = Date.now()
+    const names = Array.from(db.objectStoreNames)
+    const need = ['projects', 'chapters', 'characters', 'volumes', 'foreshadows', 'trash', 'snapshots', 'chapterMeta', 'outbox']
+    const clear = need.filter((x) => names.includes(x))
+    const tx = db.transaction(clear, 'readwrite')
+    for (const x of clear) tx.objectStore(x).clear()
+    tx.objectStore('projects').put({ id: 1, gid: crypto.randomUUID(), title: '布局回归', genreGroup: '玄幻', subGenres: [], tags: [], pitch: '', channel: '男频免费', chapterWords: 2500, createdAt: now, updatedAt: now })
+    tx.objectStore('chapters').put({ id: 1, gid: crypto.randomUUID(), projectId: 1, index: 1, title: '第一章', goal: '目标', conflict: '', hookType: '', pleasureType: '', characterIds: [], wordTarget: 2500, content: t, status: 'draft', createdAt: now, updatedAt: now })
+    tx.oncomplete = () => res(true)
+    tx.onerror = () => res(false)
+  }
+  r.onerror = () => res(false)
+}), text)
+
+const R = []
+const check = (name, ok, detail) => {
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail === undefined ? '' : `: ${JSON.stringify(detail)}`}`)
+  R.push(ok)
+}
+
+const probe = (page) => page.evaluate(() => {
+  const q = (s) => document.querySelector(s)
+  const ta = q('textarea[aria-label="正文编辑区"]')
+  const cs = getComputedStyle(ta)
+  const rect = ta.getBoundingClientRect()
+  const fs = parseFloat(cs.fontSize)
+  const lh = parseFloat(cs.lineHeight)
+  const main = q('#main')
+  const col = ta.closest('.flex.min-w-0.flex-1.flex-col')
+  const labels = ['Aa', '专注', '随查', '统计', '批注']
+  const hits = {}
+  for (const t of labels) {
+    const b = [...col.querySelectorAll('button')].find((x) => (x.textContent || '').trim() === t)
+    if (!b) { hits[t] = 'absent'; continue }
+    const r = b.getBoundingClientRect()
+    const el = document.elementFromPoint(Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2))
+    hits[t] = el && (b === el || b.contains(el)) ? 'ok' : 'covered'
+  }
+  return {
+    vw: innerWidth, vh: innerHeight,
+    taW: Math.round(rect.width), taH: Math.round(rect.height),
+    chars: Math.round(rect.width / fs), lines: +(rect.height / lh).toFixed(1),
+    mainOverflow: main.scrollHeight - main.clientHeight,
+    mainHOverflow: main.scrollWidth - main.clientWidth,
+    colOverflow: col.scrollWidth - col.clientWidth,
+    hits,
+  }
+})
+
+for (const [w, h] of [[1440, 900], [1280, 840], [960, 620]]) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h } })
+  const page = await ctx.newPage()
+  await page.goto(BASE)
+  await seed(page, LONG)
+  await page.goto(BASE + '/#/manuscript?index=1')
+  await page.waitForSelector('textarea[aria-label="正文编辑区"]', { timeout: 20000 })
+  await sleep(900)
+  const m = await probe(page)
+  const tag = `${w}x${h}`
+  console.log(`INFO  ${tag}: 纸面 ${m.taW}px×${m.taH}px，${m.chars} 字/行，${m.lines} 行/屏，列溢出 ${m.colOverflow}`)
+  check(`${tag} 无横向溢出`, m.mainHOverflow === 0 && m.colOverflow === 0, { main: m.mainHOverflow, col: m.colOverflow })
+  check(`${tag} 底部不溢出`, m.mainOverflow === 0, m.mainOverflow)
+  check(`${tag} 按钮都点得到`, Object.values(m.hits).every((v) => v === 'ok' || v === 'absent'), m.hits)
+  const [minLines, minChars] = w >= 1440 ? [20, 38] : w >= 1280 ? [18, 33] : [10, 30]
+  check(`${tag} 一屏 ≥${minLines} 行且 ≥${minChars} 字/行`, m.lines >= minLines && m.chars >= minChars, { lines: m.lines, chars: m.chars })
+  await ctx.close()
+}
+
+await browser.close()
+server.kill()
+const ok = R.every(Boolean)
+console.log(`\n${R.filter(Boolean).length}/${R.length} PASS`)
+process.exit(ok ? 0 : 1)
