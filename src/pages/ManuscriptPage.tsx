@@ -25,6 +25,13 @@ import { bandAt, segmentText, type Band } from '../lib/marks'
 import { nextHit, replaceAllIn, replaceAt } from '../lib/replaceText'
 import { applyReplace, revertReplace, scanReplace, type BatchEntry } from '../lib/batchReplace'
 import { chapterQuery } from '../lib/chapterSearch'
+import { splitSentences, sentenceAt, TTS_RATES, normalizeRate, type TtsRate } from '../lib/tts'
+import { chapterSelfCheck, warnCount } from '../lib/selfCheck'
+import { voiceSamples } from '../lib/voiceSamples'
+import { presenceKey, beat, othersHere, leave, PRESENCE_BEAT } from '../lib/presence'
+import { wordBand } from '../lib/wordBand'
+import { chapterDocx } from '../lib/docx'
+import { todayStr } from '../lib/ops'
 import { isDone, normalizeStatus, STATUS_OPTIONS, statusAfterWrite } from '../lib/chapterStatusValue'
 import { directionBrief, disciplineChecks, type DisciplineResult } from '../lib/directionBrief'
 import { flushAllWrites, registerFlusher } from '../lib/flush'
@@ -835,6 +842,35 @@ function Editor({
     )
   }
 
+  /** E-6：导出 Word（.docx）。交稿、内投、编辑批注都要它，纯文本和 md 交不出去。 */
+  const exportWord = async () => {
+    const r = await flush()
+    if (r.status === 'conflict') {
+      toast('这一章有冲突，先处理再导出', 'error')
+      return
+    }
+    if (!normalizeBody(latest.current)) {
+      toast('这一章还没有正文', 'error')
+      return
+    }
+    try {
+      const bytes = chapterDocx(
+        { index: chapter.index, title: chapter.title, content: latest.current },
+        /* docx 侧段首缩进由 styles 的 firstLineChars=200 统一处理，这里只决定要不要保留手打的全角空格 */
+        { indent: 'strip' },
+      )
+      const name = `第${chapter.index}章${chapter.title ? '-' + chapter.title.replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 30) : ''}.docx`
+      downloadFile({
+        name,
+        bytes,
+        mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      })
+      toast('已导出本章 Word（宋体小四、1.5 倍行距、段首缩进两字）', 'ok')
+    } catch (e) {
+      toast(e instanceof Error ? `导出失败：${e.message}` : '导出失败', 'error')
+    }
+  }
+
   const openHist = async () => {
     setConfirmId(null)
     setCompareId(null)
@@ -1373,6 +1409,187 @@ function Editor({
     const t = window.setTimeout(() => setScanText(text), 300)
     return () => window.clearTimeout(t)
   }, [text, scanText])
+  /* ── 第 10 批 E-1：朗读校对 ──────────────────────────────── */
+  const [ttsOpen, setTtsOpen] = useState(false)
+  const [ttsRate, setTtsRate] = useState<TtsRate>(() => normalizeRate(safeGet('nf:tts-rate')))
+  const [ttsAt, setTtsAt] = useState(-1)
+  const [ttsPlaying, setTtsPlaying] = useState(false)
+  const [zhVoices, setZhVoices] = useState<SpeechSynthesisVoice[]>([])
+  const ttsSentences = useMemo(() => splitSentences(scanText), [scanText])
+  const voiceOk = zhVoices.length > 0
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
+    const load = () => setZhVoices(window.speechSynthesis.getVoices().filter((v) => /^zh/i.test(v.lang)))
+    load()
+    window.speechSynthesis.addEventListener('voiceschanged', load)
+    return () => window.speechSynthesis.removeEventListener('voiceschanged', load)
+  }, [])
+  const ttsStop = useCallback(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel()
+    setTtsPlaying(false)
+    setTtsAt(-1)
+  }, [])
+  /* 一句读完再排下一句，不用引擎自己的队列：要「读到哪句就标哪句」，
+     整段一起塞进队列就没有逐句回调了。 */
+  const ttsRun = useCallback(
+    (from: number) => {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        toast('这台机器不支持朗读', 'error')
+        return
+      }
+      const list = ttsSentences
+      if (!list.length) {
+        toast('这一章还没有正文', 'error')
+        return
+      }
+      if (!zhVoices.length) {
+        toast('这台机器没装中文语音，装一个才能读出声', 'error')
+        return
+      }
+      window.speechSynthesis.cancel()
+      let i = Math.max(0, Math.min(from, list.length - 1))
+      setTtsPlaying(true)
+      const next = () => {
+        if (i >= list.length) {
+          setTtsPlaying(false)
+          setTtsAt(-1)
+          return
+        }
+        const s = list[i]
+        setTtsAt(i)
+        const u = new SpeechSynthesisUtterance(s.text.replace(/\n+/g, ' ').trim())
+        u.lang = 'zh-CN'
+        u.voice = zhVoices[0]
+        u.rate = ttsRate
+        u.onend = () => {
+          i += 1
+          next()
+        }
+        u.onerror = () => {
+          setTtsPlaying(false)
+          setTtsAt(-1)
+        }
+        window.speechSynthesis.speak(u)
+      }
+      next()
+    },
+    [ttsSentences, ttsRate, zhVoices],
+  )
+  /* 一边读一边改：句子下标是按当前正文算的，正文一变就得停，
+     否则底纹会标到已经不是那一句的地方 —— 宁可停，也不给错位置。 */
+  const ttsAlive = useRef(false)
+  ttsAlive.current = ttsPlaying
+  const ttsScanRef = useRef(scanText)
+  useEffect(() => {
+    if (ttsScanRef.current === scanText) return
+    ttsScanRef.current = scanText
+    if (ttsAlive.current) ttsStop()
+  }, [scanText, ttsStop])
+  /* 换章就闭嘴：上一章的朗读跟到下一章是最容易漏的一处 */
+  useEffect(() => {
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel()
+    }
+  }, [chapter.id])
+
+  /* ── 第 10 批 E-2：上一章最后三段（只读一章一行，不扫全书） ── */
+  const prevPeek = useLiveQuery(async () => {
+    if (chapter.index <= 1) return null
+    const meta = await db.chapterMeta
+      .where('index')
+      .equals(chapter.index - 1)
+      .filter((r) => r.projectId === chapter.projectId)
+      .first()
+    if (!meta) return null
+    const row = await db.chapters.get(meta.chapterId)
+    if (!row || !row.content) return null
+    const paras = normalizeBody(row.content, 'strip').split('\n\n').filter(Boolean)
+    if (!paras.length) return null
+    return {
+      index: row.index,
+      title: row.title ?? '',
+      tail: paras.slice(-3).map((p) => (p.length > 160 ? p.slice(0, 160) + '…' : p)),
+      content: row.content,
+    }
+  }, [chapter.projectId, chapter.index])
+
+  /* ── 第 10 批 E-8：今日字数，与顶栏同一个数（opsDaily + 日更目标） ── */
+  /* 跨零点要自己归零：这台机器可能开着正文页熬夜写。一分钟看一次日期，变了就换 key。 */
+  const [dayKey, setDayKey] = useState(() => todayStr())
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const d = todayStr()
+      setDayKey((prev) => (prev === d ? prev : d))
+    }, 60_000)
+    return () => window.clearInterval(t)
+  }, [])
+  const todayRow = useLiveQuery(async () => {
+    const rows = await db.opsDaily.where('projectId').equals(chapter.projectId).toArray()
+    const words = rows.filter((r) => r.date === dayKey).reduce((n, r) => n + (r.words || 0), 0)
+    const p = await db.projects.get(chapter.projectId)
+    return { words, goal: p?.dailyWords ?? 0 }
+  }, [chapter.projectId, dayKey])
+  const today = todayRow ?? { words: 0, goal: 0 }
+
+  /* ── 第 10 批 E-5：区间带 ── */
+  const band = wordBand(words)
+
+  /* ── 第 10 批 E-4：章末自检 5 项 ── */
+  const selfChecks = useMemo(
+    () =>
+      chapterSelfCheck({
+        content: scanText,
+        hookType: chapter.hookType,
+        pleasureType: chapter.pleasureType,
+        prevContent: prevPeek?.content,
+      }),
+    [scanText, chapter.hookType, chapter.pleasureType, prevPeek],
+  )
+  const warnChecks = warnCount(selfChecks)
+
+  /* ── 第 10 批 E-3：语气样本按名字缓存，正文变了才重扫 ── */
+  const voiceCache = useMemo(() => new Map<string, string[]>(), [scanText])
+  const voiceOf = (name: string): string[] => {
+    const hit = voiceCache.get(name)
+    if (hit) return hit
+    const got = voiceSamples(scanText, name)
+    voiceCache.set(name, got)
+    return got
+  }
+
+  /* ── 第 10 批 E-7：同章占用心跳 ── */
+  const me = safeGet('nf:sync-user') ?? ''
+  const [othersEditing, setOthersEditing] = useState<string[]>([])
+  useEffect(() => {
+    if (!chapter.id || !me) return
+    const key = presenceKey(chapter.projectId, chapter.id)
+    const tick = () => {
+      beat(key, me)
+      setOthersEditing(othersHere(key, me))
+    }
+    tick()
+    const timer = window.setInterval(tick, PRESENCE_BEAT)
+    const onStorage = (e: StorageEvent) => {
+      if (!e.key || e.key === key) setOthersEditing(othersHere(key, me))
+    }
+    window.addEventListener('storage', onStorage)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('storage', onStorage)
+      leave(key, me)
+    }
+  }, [chapter.id, chapter.projectId, me])
+
+  /** 自检里点一条：把光标挪过去并滚到那一行 */
+  const gotoOffset = (at: number) => {
+    const el = bodyEl()
+    if (!el) return
+    const len = el.value.length
+    const start = Math.max(0, Math.min(at, len))
+    el.focus()
+    el.setSelectionRange(start, Math.min(len, start + 1))
+    scrollTextareaTo(el, start)
+  }
   const roleName = useRole()
   /* 底纹层宽度必须等于 textarea 的**内容宽**（clientWidth，不含滚动条）：
      差一个滚动条的宽度，换行点就挪一个字，底纹会整段错位。 */
@@ -1386,24 +1603,29 @@ function Editor({
     if (el && box) box.style.transform = `translateY(${-el.scrollTop}px)`
   }
   const bands = useMemo<Band[]>(() => {
-    if (!markOn) return []
     const out: Band[] = []
-    for (const a of annotations ?? []) {
-      if (!a.id) continue
-      // 锚点漂了就别装作对得上：虚线画出来，作者自己判断这句话还对不对
-      out.push({
-        start: a.start,
-        end: a.end,
-        tone: anchorAlive(latest.current, a) ? 'ann' : 'ann-drift',
-        key: String(a.id),
-      })
+    if (markOn) {
+      for (const a of annotations ?? []) {
+        if (!a.id) continue
+        // 锚点漂了就别装作对得上：虚线画出来，作者自己判断这句话还对不对
+        out.push({
+          start: a.start,
+          end: a.end,
+          tone: anchorAlive(latest.current, a) ? 'ann' : 'ann-drift',
+          key: String(a.id),
+        })
+      }
+      if (findRange) out.push({ start: findRange.start, end: findRange.end, tone: 'find', key: 'find' })
     }
-    if (findRange) out.push({ start: findRange.start, end: findRange.end, tone: 'find', key: 'find' })
+    /* 朗读那一句不归「标记」开关管：那是正在读的位置，不是批注。
+       关掉标记也照样要看见读到哪儿。 */
+    const ttsCur = ttsAt >= 0 ? ttsSentences[ttsAt] : null
+    if (ttsCur) out.push({ start: ttsCur.start, end: ttsCur.end, tone: 'speak', key: 'speak' })
     return out
-  }, [annotations, findRange, markOn])
+  }, [annotations, findRange, markOn, ttsAt, ttsSentences])
   /* 用防抖后的 scanText 而不是 text：底纹慢半拍（300ms）没关系，
      每个键都重渲几千个字符的镜像层才是真的卡。 */
-  const segs = useMemo(() => (markOn && bands.length ? segmentText(scanText, bands) : []), [scanText, bands, markOn])
+  const segs = useMemo(() => (bands.length ? segmentText(scanText, bands) : []), [scanText, bands])
   useEffect(() => {
     const el = bodyEl()
     if (!el) return
@@ -1465,12 +1687,12 @@ function Editor({
      那是核对时才看的东西，常驻会把「写到的人」和「本章伏笔」挤出第一屏。 */
   const [closedCards, setClosedCards] = useState<string[]>(() => {
     const v = safeGet('nf:aside-cards')
-    if (v == null) return ['disc']
+    if (v == null) return ['disc', 'check']
     try {
       const a = JSON.parse(v)
-      return Array.isArray(a) ? a.filter((x): x is string => typeof x === 'string') : ['disc']
+      return Array.isArray(a) ? a.filter((x): x is string => typeof x === 'string') : ['disc', 'check']
     } catch {
-      return ['disc']
+      return ['disc', 'check']
     }
   })
   const toggleCard = (id: string) => {
@@ -1487,6 +1709,26 @@ function Editor({
    */
   const asideCards = (
     <>
+      {/* E-2：上一章最后三段。写新章开头最常问的一句是「上一章收在哪」，
+          为这一句切页不值得；只读一章一行，不扫全书。 */}
+      {prevPeek && (
+        <AsideCard
+          id="prev"
+          title="上一章结尾"
+          link={{ to: `/manuscript?index=${prevPeek.index}`, text: '去上一章' }}
+          collapsed={closedCards.includes('prev')}
+          onToggle={() => toggleCard('prev')}
+        >
+          <p className="mb-1 text-micro text-ink-soft/60">
+            第 {prevPeek.index} 章{prevPeek.title ? ` · ${prevPeek.title}` : ''} 最后 {prevPeek.tail.length} 段
+          </p>
+          <div className="space-y-1 text-small leading-[1.7] text-ink/80">
+            {prevPeek.tail.map((p, i) => (
+              <p key={i} className="line-clamp-3">{p}</p>
+            ))}
+          </div>
+        </AsideCard>
+      )}
       {/* 写到第三章就忘了这一章要干什么：细纲就摆在正文旁边，不用切页 */}
       {(chapter.goal || chapter.conflict || chapter.hookType || chapter.pleasureType) && (
         <AsideCard
@@ -1531,26 +1773,38 @@ function Editor({
           <p className="text-small leading-[1.65] text-ink-soft/85">还没出现已登记的人名。</p>
         ) : (
           <ul className="space-y-2">
-            {hitPeople.slice(0, 6).map((p) => (
-              <li key={p.id} className="text-small leading-[1.65]">
-                <span className="font-medium text-ink">{p.name}</span>
-                {p.role && <span className="ml-1 text-ink-soft/85">{p.role}</span>}
-                {(p.want || p.obstacle) && (
-                  <div className="text-small text-ink-soft/85">
-                    {p.want}
-                    {p.want && p.obstacle ? ' · ' : ''}
-                    {p.obstacle}
-                  </div>
-                )}
-                {characterBrief(p).length > 0 && (
-                  <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-small text-ink-soft/85">
-                    {characterBrief(p).map((f) => (
-                      <span key={f.label}><span className="text-ink-soft/60">{f.label} </span>{f.value}</span>
-                    ))}
-                  </div>
-                )}
-              </li>
-            ))}
+            {hitPeople.slice(0, 6).map((p) => {
+              const said = voiceOf(p.name)
+              return (
+                <li key={p.id} className="text-small leading-[1.65]">
+                  <span className="font-medium text-ink">{p.name}</span>
+                  {p.role && <span className="ml-1 text-ink-soft/85">{p.role}</span>}
+                  {(p.want || p.obstacle) && (
+                    <div className="text-small text-ink-soft/85">
+                      {p.want}
+                      {p.want && p.obstacle ? ' · ' : ''}
+                      {p.obstacle}
+                    </div>
+                  )}
+                  {characterBrief(p).length > 0 && (
+                    <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-small text-ink-soft/85">
+                      {characterBrief(p).map((f) => (
+                        <span key={f.label}><span className="text-ink-soft/60">{f.label} </span>{f.value}</span>
+                      ))}
+                    </div>
+                  )}
+                  {/* 语气样本（E-3）：这个人最近说过的两句，写对白时不用切页去翻 */}
+                  {said.length > 0 && (
+                    <div data-testid="voice-sample" className="mt-0.5 text-micro leading-[1.6] text-ink-soft/85">
+                      <span className="text-ink-soft/60">最近说 </span>
+                      {said.map((q, i) => (
+                        <span key={i}>{i > 0 ? ' · ' : ''}「{q}」</span>
+                      ))}
+                    </div>
+                  )}
+                </li>
+              )
+            })}
           </ul>
         )}
       </AsideCard>
@@ -1721,6 +1975,45 @@ function Editor({
           </div>
         </AsideCard>
       )}
+
+      {/* E-4：章末自检 5 项。机器只报它真能算的（段长、句式、引号占比、结尾字符），
+          点一条就跳回正文里那一处，不让人自己找。 */}
+      <AsideCard
+        id="check"
+        title="章末自检"
+        count={warnChecks || undefined}
+        collapsed={closedCards.includes('check')}
+        onToggle={() => toggleCard('check')}
+      >
+        <ul className="space-y-1.5 text-small leading-[1.6]">
+          {selfChecks.map((it) => (
+            <li key={it.key} className="flex items-start gap-1.5">
+              <span
+                aria-hidden
+                className={`mt-[1px] shrink-0 ${
+                  it.status === 'warn' ? 'text-warn-ink-soft' : it.status === 'ok' ? 'text-success-ink' : 'text-ink-soft/85'
+                }`}
+              >
+                {it.status === 'warn' ? '!' : it.status === 'ok' ? '✓' : '·'}
+              </span>
+              <button
+                type="button"
+                onClick={() => it.at != null && gotoOffset(it.at)}
+                disabled={it.at == null}
+                title={it.at != null ? '跳到正文里这一处' : '这一项没有具体位置'}
+                className="min-w-0 flex-1 text-left disabled:cursor-default"
+              >
+                <span className="text-ink/85">{it.label}</span>
+                <span className="ml-1 text-ink-soft/85">{it.text}</span>
+                {it.evidence && <span className="block text-micro text-ink-soft/60">{it.evidence}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-micro text-ink-soft/60">
+          只算机器算得准的五项；钩子兑现得好不好，工具不猜。
+        </p>
+      </AsideCard>
     </>
   )
 
@@ -1847,6 +2140,23 @@ function Editor({
         </div>
       )}
 
+      {/* E-7 同章占用：另一个窗口也在改这一章时先说一声，别变成「谁后存谁赢」 */}
+      {othersEditing.length > 0 && (
+        <div
+          data-testid="presence-bar"
+          className="flex items-center justify-between gap-2 border-b border-warn-line bg-warn-bg px-5 py-1.5 text-small text-warn-ink"
+        >
+          <span className="min-w-0 truncate">
+            {othersEditing.join('、')} 也在改这一章（30 秒内还有动作）。两个人同时写，后保存的会把先保存的盖掉。
+          </span>
+          <button
+            onClick={() => void openHist()}
+            className="shrink-0 rounded-md px-1.5 py-0.5 text-warn-ink-soft/85 hover:bg-warn-bg-strong hover:text-warn-ink"
+          >
+            看历史
+          </button>
+        </div>
+      )}
       {saveFailed && !failDismissed && (
         <div
           data-testid="save-failed-banner"
@@ -1942,10 +2252,44 @@ function Editor({
 
           <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-line" />
 
-          {/* 组 2 · 导出 / 复制：宽屏平铺，窄窗口收进「更多」 */}
+          {/* 组 2 · 导出 / 复制：宽屏一个「导出」入口收四档（原来只有 Markdown 一档，
+              想投带缩进的稿子得把窗口缩到 1279 以下才找得到；现在宽窄两套都能摸到 Word） */}
           <div className="hidden items-center gap-1 min-[1280px]:flex">
             <Btn size="toolbar" variant="ghost" title="复制本章正文（不带标题，直接贴投稿框）" onClick={() => void copyChapter()}>复制本章</Btn>
-            <Btn size="toolbar" variant="ghost" title="导出本章为 Markdown（导出前先落盘）" onClick={() => void exportChapter()}>导出本章</Btn>
+            <Popover
+              align="right"
+              label="导出本章"
+              panelClassName="w-56 p-1"
+              trigger={({ open, toggle }) => (
+                <button
+                  onClick={toggle}
+                  aria-expanded={open}
+                  title="导出本章：Markdown 三档 + Word"
+                  className="inline-flex h-7 shrink-0 items-center rounded-md border border-line/70 px-2 text-small text-ink-soft/85 transition-colors hover:border-brand/35 hover:text-brand"
+                >
+                  导出
+                </button>
+              )}
+            >
+              {(close) => (
+                <div className="flex flex-col">
+                  <button className="menu-item" onClick={() => { close(); void exportChapter() }}>导出 Markdown</button>
+                  <button className="menu-item" onClick={() => { close(); void exportChapter('keep') }} title="手打的全角空格原样保留">
+                    导出（保留段首缩进）
+                  </button>
+                  <button className="menu-item" onClick={() => { close(); void exportChapter('pad2') }} title="每段统一补两个全角空格">
+                    导出（段首补两字符）
+                  </button>
+                  <button
+                    className="menu-item"
+                    onClick={() => { close(); void exportWord() }}
+                    title="宋体小四、1.5 倍行距、段首缩进两字，直接能交"
+                  >
+                    导出 Word（.docx）
+                  </button>
+                </div>
+              )}
+            </Popover>
             <Btn size="toolbar" variant="ghost" title="在光标处插入场景分隔（Ctrl+Shift+Enter）" disabled={!canEdit} onClick={insertBreak}>场景分隔</Btn>
           </div>
           <div className="min-[1280px]:hidden">
@@ -1974,6 +2318,13 @@ function Editor({
                   <button className="menu-item" onClick={() => { close(); void exportChapter('pad2') }} title="每段统一补两个全角空格">
                     导出（段首补两字符）
                   </button>
+                  <button
+                    className="menu-item"
+                    onClick={() => { close(); void exportWord() }}
+                    title="宋体小四、1.5 倍行距、段首缩进两字，直接能交"
+                  >
+                    导出 Word（.docx）
+                  </button>
                   <button className="menu-item" onClick={() => { close(); insertBreak() }} disabled={!canEdit}>场景分隔</button>
                 </div>
               )}
@@ -1994,6 +2345,22 @@ function Editor({
             }`}
           >
             Aa
+          </button>
+          <button
+            onClick={() => {
+              if (ttsOpen) ttsStop()
+              setTtsOpen((v) => !v)
+            }}
+            title="朗读校对：让机器念一遍，耳朵比眼睛更容易抓到别扭的句子"
+            aria-pressed={ttsOpen}
+            data-testid="tts-toggle"
+            className={`inline-flex h-7 shrink-0 items-center rounded-md border px-1.5 text-small transition-colors ${
+              ttsOpen
+                ? 'border-brand/40 bg-brand/5 text-brand'
+                : 'border-line/70 text-ink-soft/85 hover:border-brand/35 hover:text-brand'
+            }`}
+          >
+            朗读
           </button>
           <button
             onClick={() => onZen?.(!zen)}
@@ -2318,6 +2685,72 @@ function Editor({
         </div>
       )}
 
+      {/* E-1 朗读校对：按句排队读，读到哪句正文就标哪句 */}
+      {ttsOpen && (
+        <div
+          data-testid="tts-bar"
+          data-at={ttsAt}
+          className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-paper/60 px-5 py-2 text-small text-ink-soft"
+        >
+          <span className="text-ink">朗读校对</span>
+          <span className="tabular-nums">
+            {ttsAt >= 0 ? `第 ${ttsAt + 1} / ${ttsSentences.length} 句` : `共 ${ttsSentences.length} 句`}
+          </span>
+          <button
+            type="button"
+            data-testid="tts-play"
+            onClick={() => (ttsPlaying ? ttsStop() : ttsRun(sentenceAt(ttsSentences, bodyEl()?.selectionStart ?? 0)))}
+            disabled={!ttsSentences.length || !voiceOk}
+            title={voiceOk ? '从句首或光标所在句开始读' : '这台机器没有中文语音，装了才能出声'}
+            className="rounded-md border border-line px-2 py-0.5 text-ink transition-colors hover:border-brand/40 hover:text-brand disabled:opacity-40"
+          >
+            {ttsPlaying ? '停下' : '读'}
+          </button>
+          <button
+            type="button"
+            onClick={() => ttsRun(0)}
+            disabled={!ttsSentences.length || !voiceOk}
+            className="rounded-md border border-line px-2 py-0.5 text-ink transition-colors hover:border-brand/40 hover:text-brand disabled:opacity-40"
+          >
+            从头读
+          </button>
+          <button
+            type="button"
+            onClick={() => ttsRun(Math.max(0, sentenceAt(ttsSentences, bodyEl()?.selectionStart ?? 0)))}
+            disabled={!ttsSentences.length || !voiceOk}
+            title="从光标所在的这一句开始"
+            className="rounded-md border border-line px-2 py-0.5 text-ink transition-colors hover:border-brand/40 hover:text-brand disabled:opacity-40"
+          >
+            从光标处
+          </button>
+          <TypeGroup
+            label="语速"
+            value={ttsRate}
+            opts={[...TTS_RATES]}
+            unit="×"
+            onPick={(v) => {
+              const r = normalizeRate(String(v))
+              setTtsRate(r)
+              safeSet('nf:tts-rate', String(r))
+            }}
+          />
+          {!voiceOk && (
+            <span className="text-micro text-warn-ink">
+              这台机器没装中文语音（系统设置 → 时间和语言 → 语音，装一个中文语音包就能读）
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              ttsStop()
+              setTtsOpen(false)
+            }}
+            className="ml-auto rounded-md px-2 py-0.5 text-ink-soft/85 hover:bg-surface hover:text-ink"
+          >
+            关
+          </button>
+        </div>
+      )}
       {locateTerm && (
         <div className="flex items-center justify-between gap-2 border-b border-warn-line bg-warn-bg px-5 py-1.5 text-small text-warn-ink">
           <span className="min-w-0 truncate">
@@ -2423,9 +2856,11 @@ function Editor({
                       className={
                         sg.tone === 'find'
                           ? 'rounded-[2px] bg-brand/15'
-                          : sg.tone === 'ann-drift'
-                            ? 'bg-warn-bg/45 outline outline-1 outline-dashed outline-warn-ink/35 [box-decoration-break:clone]'
-                            : 'bg-warn-bg/55 shadow-[inset_2px_0_0_0_var(--color-warn-ink)] [box-decoration-break:clone]'
+                          : sg.tone === 'speak'
+                            ? 'rounded-[2px] bg-brand/20 shadow-[inset_0_-2px_0_0_var(--color-brand)] [box-decoration-break:clone]'
+                            : sg.tone === 'ann-drift'
+                              ? 'bg-warn-bg/45 outline outline-1 outline-dashed outline-warn-ink/35 [box-decoration-break:clone]'
+                              : 'bg-warn-bg/55 shadow-[inset_2px_0_0_0_var(--color-warn-ink)] [box-decoration-break:clone]'
                       }
                     >
                       {sg.text}
@@ -2567,6 +3002,44 @@ function Editor({
             本轮 {sessionDelta < 0 ? '−' : '+'}{Math.abs(sessionDelta).toLocaleString()}
             <span className="ml-1 text-ink-soft/60">· {formatDuration(sessionElapsed)} · {sessionSpeed} 字/分</span>
           </span>
+          {/* E-5 区间带：目标条回答「离我自己定的目标多远」，区间带回答「在平台眼里算不算一章」 */}
+          <span
+            data-testid="word-band"
+            data-state={band.state}
+            title={`平台常见 ${band.lo.toLocaleString()}–${band.hi.toLocaleString()} 字/章；本章 ${words.toLocaleString()} 字，${band.label}`}
+            className="ml-2 inline-flex shrink-0 items-center gap-1"
+          >
+            <span
+              className={`text-micro ${
+                band.state === 'short' ? 'text-warn-ink-soft' : band.state === 'long' ? 'text-warn-ink-soft' : 'text-success-ink'
+              }`}
+            >
+              {band.label}
+            </span>
+            <span aria-hidden className="relative h-1 w-12 overflow-hidden rounded-full bg-line">
+              <span
+                className="absolute inset-y-0 bg-success-dot/30"
+                style={{ left: `${band.loPct * 100}%`, width: `${(band.hiPct - band.loPct) * 100}%` }}
+              />
+              <span
+                className="absolute inset-y-0 w-[2px] rounded-full bg-ink"
+                style={{ left: `calc(${band.pct * 100}% - 1px)` }}
+              />
+            </span>
+          </span>
+          {/* E-8 今日：与顶栏、运营台账同一个数（都读 opsDaily + 日更目标），不再多一个计数器 */}
+          <span
+            data-testid="today-words"
+            title={
+              today.goal > 0
+                ? `今天已写 ${today.words.toLocaleString()} 字，日更目标 ${today.goal.toLocaleString()} 字（与顶栏同一个数）`
+                : `今天已写 ${today.words.toLocaleString()} 字；还没设日更目标`
+            }
+            className="ml-2 shrink-0 whitespace-nowrap text-small tabular-nums text-ink-soft/85"
+          >
+            今日 {today.words.toLocaleString()}
+            {today.goal > 0 && <span className="text-ink-soft/60"> / {today.goal.toLocaleString()}</span>}
+          </span>
         </div>
 
         <button
@@ -2589,7 +3062,7 @@ function Editor({
           onClick={() => {
             const el = bodyEl()
             const at = el?.selectionStart ?? 0
-            const hit = bands.length ? bandAt(bands.filter((b) => b.tone !== 'find'), at) : null
+            const hit = bands.length ? bandAt(bands.filter((b) => b.tone === 'ann' || b.tone === 'ann-drift'), at) : null
             setAnnOpen(true)
             if (hit?.key) {
               setTimeout(() => document.getElementById(`ann-${hit.key}`)?.scrollIntoView({ block: 'center' }), 80)

@@ -34,6 +34,7 @@ export const SETTINGS: SettingDef[] = [
   { key: 'nf:paragap', fallback: 'blank', scope: 'device', reset: true, note: '导出与复制的段落口径：blank 空一行 / flat 只换行 / indent 段首缩进两字' },
   { key: 'nf:aside-cards', fallback: '["disc"]', scope: 'device', reset: false, note: '随查栏里被折叠的卡片（JSON 数组）；本机布局偏好，重置外观不清' },
   { key: 'nf:typewriter', fallback: '0', scope: 'device', reset: true, note: '打字机滚动模式：光标固定在视口 1/3（1 开 / 0 关）' },
+  { key: 'nf:tts-rate', fallback: '1', scope: 'device', reset: true, note: '朗读语速：0.8 / 1 / 1.2 倍' },
   { key: 'nf:autosnap-gap', fallback: '600000', scope: 'device', reset: true, note: '定时自动存档间隔（毫秒，默认 10 分钟）' },
   { key: 'nf:aside', fallback: '1', scope: 'device', reset: false, note: '正文右侧栏开合；不算偏好，重置不清' },
   { key: 'nf:festival', fallback: 'on', scope: 'device', reset: false, note: '节日氛围开关（on / off）' },
@@ -97,6 +98,8 @@ export const SETTING_PREFIXES = [
   'nf:outline-ignored:',
   // 风格已采纳标记，按 projectId 拼：本书是否已套用某版风格
   'nf:style-adopted-',
+  // 同章占用心跳，按 projectId:chapterId 拼：这是「现在」的状态，不进备份不同步
+  'nf:editing:',
 ] as const
 
 /** 事件名 / 盐前缀：长得很像设置键，但不是 */
