@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { KeyboardEvent as GridKey } from 'react'
+import type { KeyboardEvent as GridKey, ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now, onChapterMetaDirty } from '../db/db'
@@ -39,7 +39,7 @@ import { registerSaveHandler, type SaveOutcome } from '../lib/save'
 import { changedByOther } from '../lib/writeGuard'
 import { copyText } from '../lib/topicCard'
 import { downloadFile } from '../lib/export'
-import { chapterPlainText, chapterMd, normalizeBody, type IndentMode } from '../lib/singleChapter'
+import { chapterPlainText, chapterMd, normalizeBody, type GapMode, type IndentMode } from '../lib/singleChapter'
 import { characterBrief } from '../lib/characterBrief'
 import { formatDuration, charsPerMinute } from '../lib/sessionStats'
 import { insertSceneBreak } from '../lib/sceneBreak'
@@ -232,6 +232,38 @@ function Editor({
     if (k === 'fs') setFs(v)
     else if (k === 'lh') setLh(v)
     else setCw(v)
+  }
+  /* 字体（9-1）：auto = 跟随主题（浅色宋体、深色黑体）。选定之后就固定下来，
+     主题不再偷偷换 —— 深色下写字觉得宋体糊、但作者就是想要宋体时，得让他选。
+     清单第三档写的是 song，可 song 和 serif 在中文里就是同一族（Songti/SimSun），
+     三档里留个重复的没意义，换成楷体。 */
+  const [typeface, setTypeface] = useState<'auto' | 'serif' | 'sans' | 'kai'>(() => {
+    const v = safeGet('nf:typeface')
+    return v === 'serif' || v === 'sans' || v === 'kai' ? v : 'auto'
+  })
+  const pickTypeface = (v: 'auto' | 'serif' | 'sans' | 'kai') => {
+    setTypeface(v)
+    safeSet('nf:typeface', v)
+  }
+  /* 纸面（9-2）：只给正文这一列上底色，别的页面一格都不动 */
+  const [sheet, setSheet] = useState<'plain' | 'cream' | 'olive'>(() => {
+    const v = safeGet('nf:sheet')
+    return v === 'cream' || v === 'olive' ? v : 'plain'
+  })
+  const pickSheet = (v: 'plain' | 'cream' | 'olive') => {
+    setSheet(v)
+    safeSet('nf:sheet', v)
+  }
+  /* 段距（9-3）：纯文本只有「空一行 / 不空行」两种物理状态，第三个真实存在的格式是
+     「段间不空行 + 段首缩进两字」。三档都只作用于导出与复制 —— textarea 里每个换行
+     都占满一整行，做不出半行段距，写成「编辑器里也能看到」就是骗人。 */
+  const [paragap, setParagap] = useState<GapMode>(() => {
+    const v = safeGet('nf:paragap')
+    return v === 'flat' || v === 'indent' ? v : 'blank'
+  })
+  const pickGap = (v: GapMode) => {
+    setParagap(v)
+    safeSet('nf:paragap', v)
   }
   /** 纸面宽度按「目标字数 × 字号」算。原来栏宽写死 rem（42rem），字号一改行长就失真：
    *  15px 配 42rem 是 45 字/行，已经超过「中文 40 来字要回行」的舒适线。
@@ -769,7 +801,7 @@ function Editor({
       toast('这一章有冲突，先处理再复制', 'error')
       return
     }
-    const text = chapterPlainText({ content: latest.current })
+    const text = chapterPlainText({ content: latest.current }, { gap: paragap })
     if (!text) {
       toast('这一章还没有正文', 'error')
       return
@@ -786,7 +818,7 @@ function Editor({
     }
     const body = chapterMd(
       { index: chapter.index, title: chapter.title, content: latest.current },
-      { indent, tally: true },
+      { indent, tally: true, gap: paragap },
     )
     if (!normalizeBody(latest.current)) {
       toast('这一章还没有正文', 'error')
@@ -1429,19 +1461,41 @@ function Editor({
   )
   const liveRules = (rules ?? []).filter((r) => r.enabled)
 
-  /** 随查的内容本体：常驻右侧一栏，宽度由 asideW 拖拽控制；收起后工具栏「随查」可再叫出来 */
+  /* 折叠态（9-4）：记「哪些卡收起来了」。第一次进正文页默认收起「写作纪律」——
+     那是核对时才看的东西，常驻会把「写到的人」和「本章伏笔」挤出第一屏。 */
+  const [closedCards, setClosedCards] = useState<string[]>(() => {
+    const v = safeGet('nf:aside-cards')
+    if (v == null) return ['disc']
+    try {
+      const a = JSON.parse(v)
+      return Array.isArray(a) ? a.filter((x): x is string => typeof x === 'string') : ['disc']
+    } catch {
+      return ['disc']
+    }
+  })
+  const toggleCard = (id: string) => {
+    const next = closedCards.includes(id) ? closedCards.filter((x) => x !== id) : [...closedCards, id]
+    setClosedCards(next)
+    safeSet('nf:aside-cards', JSON.stringify(next))
+  }
+
+  /**
+   * 随查的内容本体（9-4 重排）：细纲 → 写到的人 → 本章伏笔 → 用到的词 / 数值 → 约束 → 纪律。
+   *
+   * 旧顺序把「写作纪律」摆在第二卡，一进正文页先看到一堆规则，真要用的人名和伏笔反而要往下滚。
+   * 顺序按「写这一章时抬眼看几次」排：这章要干什么 → 谁在场 → 埋了什么 → 用了什么词 → 不许写什么 → 自查。
+   */
   const asideCards = (
     <>
-
       {/* 写到第三章就忘了这一章要干什么：细纲就摆在正文旁边，不用切页 */}
       {(chapter.goal || chapter.conflict || chapter.hookType || chapter.pleasureType) && (
-        <section className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45 px-3 py-2.5">
-          <div className="mb-1.5 flex items-baseline justify-between">
-            <span className="text-small text-ink-soft/85">本章细纲</span>
-            <Link to="/chapters" className="text-small text-brand hover:underline">
-              细纲
-            </Link>
-          </div>
+        <AsideCard
+          id="goal"
+          title="本章细纲"
+          link={{ to: '/chapters', text: '细纲' }}
+          collapsed={closedCards.includes('goal')}
+          onToggle={() => toggleCard('goal')}
+        >
           <ul className="space-y-1.5 text-small leading-[1.65]">
             {chapter.goal && (
               <li>
@@ -1462,95 +1516,17 @@ function Editor({
               </li>
             )}
           </ul>
-        </section>
+        </AsideCard>
       )}
 
-      {dir && (dir.discipline ?? []).some((x) => x.trim()) && (
-        <section className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45 px-3 py-2.5">
-          <div className="mb-1.5 flex items-baseline justify-between">
-            <span className="text-small text-ink-soft/85">写作纪律</span>
-            <Link to="/direction" className="text-small text-brand hover:underline">
-              方向
-            </Link>
-          </div>
-          <ul className="space-y-1.5 text-small leading-[1.65]">
-            {ruleResults
-              ? ruleResults.map((r) => (
-                  <li key={r.rule} className="flex items-start gap-1.5">
-                    <span
-                      className={`mt-[1px] shrink-0 ${
-                        r.status === 'hit' ? 'text-warn-ink-soft' : r.status === 'ok' ? 'text-success-ink' : 'text-ink-soft/85'
-                      }`}
-                      aria-hidden
-                    >
-                      {r.status === 'hit' ? '!' : r.status === 'ok' ? '✓' : '·'}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="text-ink/85">{r.rule}</span>
-                      <span className="ml-1 text-ink-soft/85">{r.text}</span>
-                      {r.evidence && <span className="block text-micro text-ink-soft/85">{r.evidence}</span>}
-                    </span>
-                  </li>
-                ))
-              : (dir.discipline ?? [])
-                  .filter((x) => x.trim())
-                  .map((rule) => (
-                    <li key={rule} className="flex gap-1.5">
-                      <span className="shrink-0 text-ink-soft/85">·</span>
-                      <span className="min-w-0 text-ink/85">{rule}</span>
-                    </li>
-                  ))}
-          </ul>
-          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Btn className="px-2 py-0.5 text-small" onClick={runDiscipline}>
-              {ruleResults ? '再查一次' : '检查本章'}
-            </Btn>
-            <span className="text-micro text-ink-soft/85">只查说明文长度、连续被动、章末套话；其余自己对照</span>
-          </div>
-        </section>
-      )}
-
-      <section className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45 px-3 py-2.5">
-        <div className="mb-1.5 flex items-baseline justify-between">
-          <span className="text-small text-ink-soft/85">本章伏笔</span>
-          <Link to="/foreshadows" className="text-small text-brand hover:underline">
-            全部
-          </Link>
-        </div>
-        {openFores.length === 0 ? (
-          <p className="text-small leading-[1.65] text-ink-soft/85">
-            {chapterFores.length ? '这一章的伏笔都收完了。' : '这一章没安排埋或收。'}
-          </p>
-        ) : (
-          <ul className="space-y-2">
-            {openFores.slice(0, 5).map((f) => {
-              const plant = f.plantChapter === chapter.index
-              return (
-                <li key={f.id} className="flex items-start gap-1.5">
-                  <span
-                    className={`mt-[2px] shrink-0 rounded px-1 text-small leading-4 ${
-                      plant ? 'bg-brand/12 text-brand' : 'bg-warn-bg-strong text-warn-ink-soft'
-                    }`}
-                  >
-                    {plant ? '埋' : '收'}
-                  </span>
-                  <span className="min-w-0 flex-1 text-small leading-[1.65] text-ink/85">
-                    {f.content || '未命名伏笔'}
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </section>
-
-      <section className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45 px-3 py-2.5">
-        <div className="mb-1.5 flex items-baseline justify-between">
-          <span className="flex items-baseline gap-1.5"><span className="text-small text-ink-soft/85">写到的人</span><span className="text-small tabular-nums text-ink-soft/85">{hitPeople.length}</span></span>
-          <Link to="/characters" className="text-small text-brand hover:underline">
-            谱系
-          </Link>
-        </div>
+      <AsideCard
+        id="people"
+        title="写到的人"
+        count={hitPeople.length}
+        link={{ to: '/characters', text: '谱系' }}
+        collapsed={closedCards.includes('people')}
+        onToggle={() => toggleCard('people')}
+      >
         {hitPeople.length === 0 ? (
           <p className="text-small leading-[1.65] text-ink-soft/85">还没出现已登记的人名。</p>
         ) : (
@@ -1577,15 +1553,51 @@ function Editor({
             ))}
           </ul>
         )}
-      </section>
+      </AsideCard>
 
-      <section className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45 px-3 py-2.5">
-        <div className="mb-1.5 flex items-baseline justify-between">
-          <span className="flex items-baseline gap-1.5"><span className="text-small text-ink-soft/85">用到的词</span><span className="text-small tabular-nums text-ink-soft/85">{hitTerms.length}</span></span>
-          <Link to="/setting?tab=名词表" className="text-small text-brand hover:underline">
-            名词表
-          </Link>
-        </div>
+      <AsideCard
+        id="fores"
+        title="本章伏笔"
+        count={openFores.length || undefined}
+        link={{ to: '/foreshadows', text: '全部' }}
+        collapsed={closedCards.includes('fores')}
+        onToggle={() => toggleCard('fores')}
+      >
+        {openFores.length === 0 ? (
+          <p className="text-small leading-[1.65] text-ink-soft/85">
+            {chapterFores.length ? '这一章的伏笔都收完了。' : '这一章没安排埋或收。'}
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {openFores.slice(0, 5).map((f) => {
+              const plant = f.plantChapter === chapter.index
+              return (
+                <li key={f.id} className="flex items-start gap-1.5">
+                  <span
+                    className={`mt-[2px] shrink-0 rounded px-1 text-small leading-4 ${
+                      plant ? 'bg-brand/12 text-brand' : 'bg-warn-bg-strong text-warn-ink-soft'
+                    }`}
+                  >
+                    {plant ? '埋' : '收'}
+                  </span>
+                  <span className="min-w-0 flex-1 text-small leading-[1.65] text-ink/85">
+                    {f.content || '未命名伏笔'}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </AsideCard>
+
+      <AsideCard
+        id="terms"
+        title="用到的词"
+        count={hitTerms.length}
+        link={{ to: '/setting?tab=名词表', text: '名词表' }}
+        collapsed={closedCards.includes('terms')}
+        onToggle={() => toggleCard('terms')}
+      >
         {hitTerms.length === 0 ? (
           <p className="text-small leading-[1.65] text-ink-soft/85">正文里还没有登记过的名词。</p>
         ) : (
@@ -1609,19 +1621,17 @@ function Editor({
             ))}
           </ul>
         )}
-      </section>
+      </AsideCard>
 
       {(facts ?? []).length > 0 && (
-        <section className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45 px-3 py-2.5">
-          <div className="mb-1.5 flex items-baseline justify-between">
-            <span className="flex items-baseline gap-1.5">
-              <span className="text-small text-ink-soft/85">写到的数值</span>
-              <span className="text-small tabular-nums text-ink-soft/85">{hitFacts.length}</span>
-            </span>
-            <Link to="/setting?tab=数值表" className="text-small text-brand hover:underline">
-              登记表
-            </Link>
-          </div>
+        <AsideCard
+          id="facts"
+          title="写到的数值"
+          count={hitFacts.length}
+          link={{ to: '/setting?tab=数值表', text: '登记表' }}
+          collapsed={closedCards.includes('facts')}
+          onToggle={() => toggleCard('facts')}
+        >
           {hitFacts.length === 0 ? (
             <p className="text-small leading-[1.65] text-ink-soft/85">正文里还没出现登记过的数值名词。</p>
           ) : (
@@ -1637,20 +1647,18 @@ function Editor({
               ))}
             </ul>
           )}
-        </section>
+        </AsideCard>
       )}
 
       {liveRules.length > 0 && (
-        <section className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45 px-3 py-2.5">
-          <div className="mb-1.5 flex items-baseline justify-between">
-            <span className="flex items-baseline gap-1.5">
-              <span className="text-small text-ink-soft/85">能力约束</span>
-              <span className="text-small tabular-nums text-ink-soft/85">{liveRules.length}</span>
-            </span>
-            <Link to="/setting?tab=约束词典" className="text-small text-brand hover:underline">
-              设置
-            </Link>
-          </div>
+        <AsideCard
+          id="rules"
+          title="能力约束"
+          count={liveRules.length}
+          link={{ to: '/setting?tab=约束词典', text: '设置' }}
+          collapsed={closedCards.includes('rules')}
+          onToggle={() => toggleCard('rules')}
+        >
           <ul className="space-y-1.5">
             {liveRules.slice(0, 4).map((r) => (
               <li key={r.id} className="text-small leading-[1.6] text-ink-soft/85">
@@ -1661,9 +1669,58 @@ function Editor({
               </li>
             ))}
           </ul>
-        </section>
+        </AsideCard>
       )}
 
+      {/* 写作纪律：从前是常驻一栏规则，现在折成「点开才看的结果区」 */}
+      {dir && (dir.discipline ?? []).some((x) => x.trim()) && (
+        <AsideCard
+          id="disc"
+          title="写作纪律"
+          link={{ to: '/direction', text: '方向' }}
+          collapsed={closedCards.includes('disc')}
+          onToggle={() => toggleCard('disc')}
+        >
+          {ruleResults ? (
+            <ul className="space-y-1.5 text-small leading-[1.65]">
+              {ruleResults.map((r) => (
+                <li key={r.rule} className="flex items-start gap-1.5">
+                  <span
+                    className={`mt-[1px] shrink-0 ${
+                      r.status === 'hit' ? 'text-warn-ink-soft' : r.status === 'ok' ? 'text-success-ink' : 'text-ink-soft/85'
+                    }`}
+                    aria-hidden
+                  >
+                    {r.status === 'hit' ? '!' : r.status === 'ok' ? '✓' : '·'}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="text-ink/85">{r.rule}</span>
+                    <span className="ml-1 text-ink-soft/85">{r.text}</span>
+                    {r.evidence && <span className="block text-micro text-ink-soft/85">{r.evidence}</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ul className="space-y-1.5 text-small leading-[1.65]">
+              {(dir.discipline ?? [])
+                .filter((x) => x.trim())
+                .map((rule) => (
+                  <li key={rule} className="flex gap-1.5">
+                    <span className="shrink-0 text-ink-soft/85">·</span>
+                    <span className="min-w-0 text-ink/85">{rule}</span>
+                  </li>
+                ))}
+            </ul>
+          )}
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Btn className="px-2 py-0.5 text-small" onClick={runDiscipline}>
+              {ruleResults ? '再查一次' : '检查本章'}
+            </Btn>
+            <span className="text-micro text-ink-soft/85">只查说明文长度、连续被动、章末套话；其余自己对照</span>
+          </div>
+        </AsideCard>
+      )}
     </>
   )
 
@@ -2169,6 +2226,51 @@ function Editor({
           <TypeGroup label="字号" value={fs} opts={[14, 15, 16, 17, 18]} unit="px" onPick={(v) => pickType('fs', v)} />
           <TypeGroup label="行距" value={lh} opts={[1.7, 1.95, 2.2]} onPick={(v) => pickType('lh', v)} />
           <TypeGroup label="栏宽" value={cw} opts={[34, 40, 46]} unit="字" onPick={(v) => pickType('cw', v)} />
+          <SegGroup
+            label="字体"
+            value={typeface}
+            opts={[
+              ['auto', '默认'],
+              ['serif', '宋'],
+              ['sans', '黑'],
+              ['kai', '楷'],
+            ]}
+            onPick={pickTypeface}
+          />
+          <SegGroup
+            label="纸色"
+            value={sheet}
+            opts={[
+              ['plain', '白'],
+              ['cream', '米黄'],
+              ['olive', '墨绿'],
+            ]}
+            onPick={pickSheet}
+          />
+          <SegGroup
+            label="段距"
+            value={paragap}
+            opts={[
+              ['blank', '空一行'],
+              ['flat', '只换行'],
+              ['indent', '缩两字'],
+            ]}
+            onPick={pickGap}
+          />
+          {/* 段距是导出口径，编辑器里看不到变化 —— 那就把导出后长什么样直接摆出来，
+              别让作者点完发现正文没动、以为坏了 */}
+          <span
+            className="flex items-center gap-1.5 text-small text-ink-soft/85"
+            title="段距只管导出与复制：纯文本里没有半行，编辑器里每行都是满行"
+          >
+            <span className="shrink-0 opacity-70">导出后</span>
+            <span
+              data-testid="nf-gap-preview"
+              className="max-w-[188px] whitespace-pre-wrap rounded border border-line/60 bg-surface/60 px-1.5 py-0.5 text-micro leading-[1.45] text-ink/85"
+            >
+              {normalizeBody(GAP_SAMPLE, 'strip', paragap)}
+            </span>
+          </span>
           <div className="flex items-center gap-1.5">
             <span>标记</span>
             <div className="flex overflow-hidden rounded-md border border-line/70">
@@ -2230,7 +2332,10 @@ function Editor({
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-6 py-5 thin-scroll">
+      <div
+        data-sheet={sheet === 'plain' ? undefined : sheet}
+        className="paper-sheet flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-6 py-5 thin-scroll"
+      >
         {/* AI 改写：只处理你选中的那一段，替换要你点，点完还能撤一步 */}
         {canEdit && ((aiReady && (sel || revised)) || revErr) ? (
           <div className="mx-auto mb-3 w-full shrink-0 space-y-2" style={{ maxWidth: `${paperW}px` }}>
@@ -2306,6 +2411,7 @@ function Editor({
               <div
                 ref={hlRef}
                 data-testid="manuscript-marks"
+                data-typeface={typeface === 'auto' ? undefined : typeface}
                 className="paper-textarea whitespace-pre-wrap break-words text-transparent select-none"
                 style={{ fontSize: `${fs}px`, lineHeight: lh, width: hlW ? `${hlW}px` : '100%' }}
               >
@@ -2383,6 +2489,7 @@ function Editor({
           }}
           placeholder="正文。这一页只管写，校验和统计在别处。"
           /* 一行别拉太长：中文正文超过 40 来字眼睛就回行困难，这里限宽并居中 */
+          data-typeface={typeface === 'auto' ? undefined : typeface}
           className="paper-textarea relative z-10 block min-h-[240px] w-full min-w-0 flex-1 resize-none border-0 bg-transparent text-ink outline-none placeholder:text-ink-soft/85"
           style={{ fontSize: `${fs}px`, lineHeight: lh }}
           spellCheck={false}
@@ -2838,6 +2945,101 @@ function Editor({
 }
 
 /** 一组互斥的排版按钮：选中的那格高亮，值存 localStorage */
+/** 随查栏的一张卡（9-4）：标题行点了就折，折叠态由调用方存 nf:aside-cards */
+function AsideCard({
+  id,
+  title,
+  count,
+  link,
+  collapsed,
+  onToggle,
+  children,
+}: {
+  id: string
+  title: string
+  count?: number
+  link?: { to: string; text: string }
+  collapsed: boolean
+  onToggle: () => void
+  children: ReactNode
+}) {
+  return (
+    <section data-card={id} className="mx-2.5 mt-2.5 rounded-xl border border-line/60 bg-surface/45">
+      <div className="flex items-center justify-between gap-1 py-2 pl-2.5 pr-3">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={!collapsed}
+          aria-controls={`aside-body-${id}`}
+          title={collapsed ? '展开这一卡' : '收起这一卡'}
+          className="flex min-w-0 flex-1 items-center gap-1.5 rounded text-left text-small text-ink-soft/85 hover:text-ink"
+        >
+          <svg
+            width="10"
+            height="10"
+            viewBox="0 0 10 10"
+            aria-hidden
+            className={`shrink-0 transition-transform ${collapsed ? '-rotate-90' : ''}`}
+          >
+            <path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
+          <span className="truncate">{title}</span>
+          {count != null && <span className="shrink-0 tabular-nums text-ink-soft/70">{count}</span>}
+        </button>
+        {link && (
+          <Link to={link.to} className="shrink-0 text-small text-brand hover:underline">
+            {link.text}
+          </Link>
+        )}
+      </div>
+      {!collapsed && (
+        <div id={`aside-body-${id}`} className="px-3 pb-2.5">
+          {children}
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** 段距预览用的样例：三段短句，一看就知道段间有没有空行 */
+export const GAP_SAMPLE = '他把门推开。\n风灌进来。\n没人应声。'
+
+/** 一组互斥的字符串档位（字体 / 纸色 / 段距），和 TypeGroup 一个模子，只是值是字符串 */
+function SegGroup<T extends string>({
+  label,
+  value,
+  opts,
+  onPick,
+}: {
+  label: string
+  value: T
+  opts: [T, string][]
+  onPick: (v: T) => void
+}) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <span className="text-ink-soft/85">{label}</span>
+      <div className="flex overflow-hidden rounded-md border border-line/70">
+        {opts.map(([v, t]) => {
+          const on = v === value
+          return (
+            <button
+              key={v}
+              onClick={() => onPick(v)}
+              aria-pressed={on}
+              className={`px-1.5 py-0.5 transition-colors ${
+                on ? 'bg-brand/10 text-brand' : 'text-ink-soft/85 hover:bg-surface hover:text-ink'
+              }`}
+            >
+              {t}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function TypeGroup({
   label,
   value,

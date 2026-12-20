@@ -41,7 +41,8 @@
     "test:e2e:snap": "node e2e/verify-manuscript-snap.mjs",
     "test:e2e:batch": "node e2e/verify-manuscript-batch.mjs",
     "shots:manuscript": "node e2e/shots-manuscript.mjs",
-    "perf:manuscript": "node e2e/perf-manuscript.mjs"
+    "perf:manuscript": "node e2e/perf-manuscript.mjs",
+    "test:e2e:type": "node e2e/verify-manuscript-type.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
