@@ -167,6 +167,12 @@ check('滚开目录后打字，目录位置不动', posBefore > 0 && posBefore =
 const tailText = await p2.evaluate(() => document.querySelector('textarea[aria-label="正文编辑区"]')?.value.slice(-6) ?? '')
 check('打字落在当前章（第 20 章）', tailText.includes('不跳'), tailText)
 
+/* 目录状态不只靠颜色（第 6 批 6-5）：每行都带 data-state，读屏另有状态词 */
+const dirStates = await p2.evaluate(() => [...document.querySelectorAll('[role="option"][data-state]')].map((e) => e.dataset.state))
+check('目录行都带状态标记', dirStates.length > 0 && dirStates.every((x) => ['draft', 'empty', 'done'].includes(x)), dirStates.slice(0, 5))
+const dirLabels = await p2.evaluate(() => [...document.querySelectorAll('[role="option"]')].slice(0, 2).map((e) => e.getAttribute('aria-label') || ''))
+check('目录行读屏念得出状态', dirLabels.length > 0 && dirLabels.every((t) => /章/.test(t) && /(草稿|空章|已完稿)/.test(t)), dirLabels)
+
 /* 浮层键盘闭环（第 4 批 4-3）：批注 / 历史换成 Dialog 之后，
    Esc 只关一层、关掉把焦点还给按钮、Tab 走不出面板 */
 const annBtn = p2.locator('button', { hasText: /^批注/ }).first()
