@@ -213,7 +213,7 @@ export function TeamPage() {
         title="我的身份"
         desc="本机切的是「视角」（只决定这台机器显示成谁）；真实权限由云端角色决定，上传按真实权限判。"
       >
-        <div className="grid gap-3 sm:grid-cols-[200px_1fr]">
+        <div className="grid gap-3 grid-cols-[200px_1fr]">
           <Field label="本机视角">
             <Select
               value={me}
@@ -249,7 +249,7 @@ export function TeamPage() {
           </EmptyHint>
         ) : (
           <>
-            <div className="grid gap-3 sm:grid-cols-[1fr_1fr_140px_auto] sm:items-end">
+            <div className="grid gap-3 grid-cols-[1fr_1fr_140px_auto] items-end">
               <Field label="名字">
                 <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="老王 / 责编小李" maxLength={20} />
               </Field>
@@ -327,7 +327,7 @@ export function TeamPage() {
             </div>
           ) : (
             <>
-              <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+              <div className="grid gap-3 grid-cols-[1fr_auto] items-end">
                 <Field label="对方能做什么" hint="编辑：能改正文与设定；只读：只能看和导出">
                   <Select value={invRole} onChange={(e) => setInvRole(e.target.value as 'editor' | 'reader')}>
                     <option value="editor">编辑 · 能改稿</option>
@@ -350,7 +350,7 @@ export function TeamPage() {
               )}
 
               <div className="mt-4 border-t border-line/60 pt-3">
-                <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+                <div className="grid gap-3 grid-cols-[1fr_auto] items-end">
                   <Field label="有别人的邀请码？" hint="填 8 位码，把这本云端书连同正文拉到本机">
                     <Input
                       value={code}

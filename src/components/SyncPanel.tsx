@@ -308,7 +308,7 @@ export function SyncPanel({ signed }: { signed: boolean }) {
           </div>
         }
       >
-        <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
+        <div className="grid gap-3 grid-cols-[1fr_auto_auto]">
           <Field label="项目">
             <Select
               value={target ?? ''}
@@ -346,7 +346,7 @@ export function SyncPanel({ signed }: { signed: boolean }) {
         title="一起写（可选）"
         desc="不共享账号：对方用自己的用户名登录，用邀请码进这本书。进来看得见全部内容，改的每一笔都按字段留时间戳。"
       >
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 grid-cols-2">
           <div>
             <div className="mb-2 text-small font-medium text-ink">我是这本书的所有者</div>
             <div className="flex flex-wrap items-center gap-2">
@@ -385,7 +385,7 @@ export function SyncPanel({ signed }: { signed: boolean }) {
 
       {result && (
         <Section title="这次同步的结果" desc="数值来自服务端回执，不是本地估算。">
-          <div className="grid grid-cols-2 gap-2 text-small sm:grid-cols-4">
+          <div className="grid gap-2 text-small grid-cols-4">
             <div className="rounded-lg border border-line bg-paper/60 px-3 py-2">
               <div className="text-ink-soft">推上去</div>
               <div className="mt-1 text-stat font-semibold tabular-nums">{result.push.pushed}</div>

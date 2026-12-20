@@ -171,7 +171,7 @@ export function AiConfig() {
         ))}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 grid-cols-2">
         <Field label="Base URL" hint="到 /v1 为止，程序自己拼 /chat/completions">
           <Input value={ai.baseUrl} placeholder="https://api.openai.com/v1" onChange={(e) => setAi({ baseUrl: e.target.value })} />
         </Field>

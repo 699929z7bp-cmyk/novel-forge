@@ -56,7 +56,7 @@ export function ChapterStats({
     },
   ]
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+    <div className="grid gap-3 grid-cols-3 lg:grid-cols-5">
       {cards.map((s) => (
         <div key={s.label} className="rounded-xl border border-line bg-surface px-4 py-3">
           <div className="text-small text-ink-soft">{s.label}</div>

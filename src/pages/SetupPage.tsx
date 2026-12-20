@@ -98,7 +98,7 @@ function Presets({ list, onPick, suffix }: { list: number[]; onPick: (v: number)
           key={v}
           type="button"
           onClick={() => onPick(v)}
-          className="tap rounded-md border border-line bg-paper/60 px-2 py-1 text-small tabular-nums text-ink-soft transition-[color,background-color,border-color] hover:border-brand/40 hover:text-brand sm:py-0.5"
+          className="tap rounded-md border border-line bg-paper/60 px-2 text-small tabular-nums text-ink-soft transition-[color,background-color,border-color] hover:border-brand/40 hover:text-brand py-0.5"
         >
           {v >= 10000 ? `${v / 10000} 万` : v.toLocaleString()}
           {suffix}
@@ -754,7 +754,7 @@ function SetupInner() {
           aria-hidden
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_0%_-60%,var(--paper-glow)_0%,transparent_65%)]"
         />
-        <div className="relative flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:p-5">
+        <div className="relative flex flex-row items-center justify-between gap-6 p-5">
           <button
             type="button"
             className="min-w-0 cursor-pointer text-left"
@@ -794,7 +794,7 @@ function SetupInner() {
             </div>
           </button>
 
-          <div className="flex shrink-0 items-center gap-4 sm:gap-6">
+          <div className="flex shrink-0 items-center gap-6">
             <div className="flex items-center divide-x divide-line/70 rounded-lg bg-paper/70 px-1 py-2 text-center">
               <div className="px-3 first:pl-0">
                 <div className="font-serif text-stat leading-none tabular-nums text-ink">
@@ -831,18 +831,18 @@ function SetupInner() {
         <button
           type="button"
           onClick={() => void copyTopicCard()}
-          className="rounded-md border border-line bg-surface px-3 py-1.5 text-small font-medium text-ink transition-colors hover:border-brand/40 hover:text-brand sm:py-1"
+          className="rounded-md border border-line bg-surface px-3 text-small font-medium text-ink transition-colors hover:border-brand/40 hover:text-brand py-1"
         >
           {copied ? '已复制' : '复制选题卡'}
         </button>
         <button
           type="button"
           onClick={() => setExamplesOpen(true)}
-          className="rounded-md px-3 py-1.5 text-small text-ink-soft transition-colors hover:bg-brand/[0.05] hover:text-brand sm:py-1"
+          className="rounded-md px-3 text-small text-ink-soft transition-colors hover:bg-brand/[0.05] hover:text-brand py-1"
         >
           看 5 个卖点示例
         </button>
-        <span className="w-full text-small leading-relaxed text-ink-soft/70 sm:w-auto">
+        <span className="text-small leading-relaxed text-ink-soft/70 w-auto">
           一段话讲清这本书，直接发给编辑或朋友
         </span>
       </div>
@@ -850,7 +850,7 @@ function SetupInner() {
       {blank && (
         <div className="rounded-xl border border-brand/25 bg-brand/[0.04] px-3 py-2.5">
           <div className="text-small font-medium text-ink">从这三步开始，不用一次填完</div>
-          <div className="mt-2 grid gap-2 sm:grid-cols-3">
+          <div className="mt-2 grid gap-2 grid-cols-3">
             {[
               { n: '1', label: '选大类 + 频道', go: () => focusCheck('genre') },
               { n: '2', label: '写一句卖点', go: () => focusCheck('pitch') },
@@ -881,7 +881,7 @@ function SetupInner() {
         <div className="space-y-5">
           <div id="sec-genre" className="scroll-mt-24">
           <Section title="题材（三层组合）" desc="大类定读者池，子类定竞争密度，标签定点击率。" actions={genreDone ? <Badge tone="brand">已成形</Badge> : <Badge tone="muted">待补</Badge>}>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 grid-cols-2">
               <Field id="field-genre" label="大类（只选 1 个）" required>
                 <Select value={draft.genreGroup} onChange={(e) => changeGenre(e.target.value)}>
                   <option value="">请选择</option>
@@ -923,7 +923,7 @@ function SetupInner() {
                         type="button"
                         disabled={disabled}
                         onClick={() => toggleSub(s)}
-                        className={`tap rounded-lg border px-3 py-2 text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] sm:px-2.5 sm:py-1.5 ${
+                        className={`tap rounded-lg border px-2.5 py-1.5 text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
                           on
                             ? 'border-brand bg-brand/10 font-medium text-brand'
                             : disabled
@@ -1044,7 +1044,7 @@ function SetupInner() {
 
           <div id="sec-length" className="scroll-mt-24">
           <Section title="篇幅与更新（倒推产能）" desc="先把字数与节奏定死，再决定日更能不能撑住。" actions={lengthDone ? <Badge tone="brand">已成形</Badge> : <Badge tone="muted">待补</Badge>}>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 grid-cols-2">
               <Field id="field-target" label="目标总字数" error={targetError} hint={targetRangeHint}>
                 <Input
                   type="number"

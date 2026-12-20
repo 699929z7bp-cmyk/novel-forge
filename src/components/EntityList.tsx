@@ -275,11 +275,11 @@ function EntityCard<T extends RowLike>({
         </div>
       </div>
       {open && (
-        <div className="grid gap-3 p-4 sm:grid-cols-2">
+        <div className="grid gap-3 p-4 grid-cols-2">
           {fields.map((f) => {
             const labelId = `${uid}-${f.key}`
             return (
-              <div key={f.key} className={f.wide ? 'sm:col-span-2' : undefined}>
+              <div key={f.key} className={f.wide ? 'col-span-2' : undefined}>
                 <span id={labelId} className="mb-1 block text-small font-medium text-ink-soft">
                   {f.label}
                 </span>

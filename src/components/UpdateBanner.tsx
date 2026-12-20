@@ -57,7 +57,7 @@ export function UpdateBanner() {
 
   if (status === 'error') {
     return (
-      <div className="flex shrink-0 items-center gap-2 border-b border-line bg-surface px-3 py-1.5 text-small leading-none text-ink-soft sm:px-5">
+      <div className="flex shrink-0 items-center gap-2 border-b border-line bg-surface py-1.5 text-small leading-none text-ink-soft px-5">
         <span className="min-w-0 flex-1 truncate">检查更新失败：{errMsg || '请检查网络或代理后重试'}</span>
         <button
           onClick={() => void run()}
@@ -78,7 +78,7 @@ export function UpdateBanner() {
   }
 
   return (
-    <div className="flex shrink-0 items-center gap-2 border-b border-brand/20 bg-brand/5 px-3 py-1.5 text-small leading-none text-ink sm:px-5">
+    <div className="flex shrink-0 items-center gap-2 border-b border-brand/20 bg-brand/5 py-1.5 text-small leading-none text-ink px-5">
       <span className="min-w-0 flex-1 truncate">
         {status === 'updating' ? (
           total > 0 ? (

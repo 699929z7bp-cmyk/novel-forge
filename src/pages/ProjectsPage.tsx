@@ -871,7 +871,7 @@ export function ProjectsPage() {
                 onKeyDown={(e) => e.key === 'Enter' && void create()}
               />
             </Field>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 grid-cols-3">
               <Field label="目标字数（可选）" hint="决定进度条，留空稍后填">
                 <Input
                   type="number"
@@ -1141,7 +1141,7 @@ export function ProjectsPage() {
                             onChange={(e) => setForm({ ...form, pitch: e.target.value })}
                           />
                         </Field>
-                        <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="grid gap-3 grid-cols-2">
                           <Field label="频道" hint="如男频免费 / 女频付费，可留空">
                             <Input
                               value={form.channel}

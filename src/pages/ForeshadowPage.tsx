@@ -201,8 +201,8 @@ function ForeshadowItem({
       </button>
 
       {expanded && (
-        <div className="grid gap-3 border-t border-line px-3.5 py-3 sm:grid-cols-2">
-          <label className="sm:col-span-2">
+        <div className="grid gap-3 border-t border-line px-3.5 py-3 grid-cols-2">
+          <label className="col-span-2">
             <span className="mb-1 flex items-baseline justify-between gap-2 text-small font-medium text-ink-soft">
               <span>这条伏笔是什么</span>
               <span className="font-normal tabular-nums text-ink-soft/85">{label.text}</span>
@@ -250,7 +250,7 @@ function ForeshadowItem({
               onChange={(e) => patch('planChapter', clampVolume(e.target.value))}
             />
           </label>
-          <label className="sm:col-span-2">
+          <label className="col-span-2">
             <span className="mb-1 block text-small font-medium text-ink-soft">
               回收思路
               <span className="ml-1.5 font-normal text-ink-soft/85">想到就记，不用等到写那一章</span>
@@ -264,7 +264,7 @@ function ForeshadowItem({
               onChange={(e) => patch('note', e.target.value)}
             />
           </label>
-          <label className="sm:col-span-2">
+          <label className="col-span-2">
             <span className="mb-1 block text-small font-medium text-ink-soft">
               实际在第几章回收
               <span className="ml-1.5 font-normal text-ink-soft/85">勾了「已回收」才有用；留空按当前进度算</span>
@@ -278,7 +278,7 @@ function ForeshadowItem({
               onChange={(e) => patch('resolvedChapter', clampVolume(e.target.value))}
             />
           </label>
-          <div className="flex items-center justify-between gap-2 sm:col-span-2">
+          <div className="flex items-center justify-between gap-2 col-span-2">
             <label className="flex items-center gap-2 text-small text-ink">
               <Checkbox
                 size="sm"

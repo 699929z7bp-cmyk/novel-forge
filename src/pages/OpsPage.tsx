@@ -384,7 +384,7 @@ function OpsInner() {
               tone={cap.risk === 'danger' ? 'danger' : cap.risk === 'warn' ? 'warn' : undefined}
             />
           </div>
-          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+          <div className="grid gap-1.5 grid-cols-2">
             <Stat minor
               label="已写 / 目标"
               value={proj.targetWords ? `${fmt(written)} / ${fmt(proj.targetWords)}` : fmt(written)}
@@ -425,7 +425,7 @@ function OpsInner() {
           )}
 
           <Section title="产能参数" desc="日更和休息天数直接影响完本日期。改一个数，上面三张卡会跟着变。">
-            <div className="grid gap-4 sm:grid-cols-4">
+            <div className="grid gap-4 grid-cols-4">
               <Field label="日更字数">
                 <Input
                   type="number"
@@ -557,7 +557,7 @@ function OpsInner() {
               tone={rt.cliffs.length ? 'danger' : undefined}
             />
           </div>
-          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+          <div className="grid gap-1.5 grid-cols-2">
             <Stat minor label="录入章数" value={`${rt.count}`} sub={`全书 ${chapters.length} 章`} />
             <Stat minor label="首章追读" value={fmt(rt.first)} sub="基准线" />
           </div>
@@ -731,7 +731,7 @@ function OpsInner() {
             />
             <Stat label="累计收入" value={`${ops.totalIncome.toFixed(2)} 元`} sub={`共 ${fmt(ops.totalWords)} 字`} />
           </div>
-          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+          <div className="grid gap-1.5 grid-cols-2">
             <Stat minor label="记录天数" value={`${ops.days} 天`} sub={`连续更新 ${ops.streak} 天`} />
             <Stat minor label="近 7 日均追读" value={fmt(Math.round(ops.last7AvgReads))} sub={`近 7 日均更 ${fmt(Math.round(ops.last7AvgWords))} 字`} />
           </div>
@@ -936,7 +936,7 @@ function OpsInner() {
           {/* 第45项：排期表单独立成卡，与下方表格明确分组 */}
           <div className="panel mb-3 p-3.5">
             <div className="mb-2 text-small font-medium text-ink">新增一期排期</div>
-            <div className="grid gap-2 sm:grid-cols-[110px_150px_1fr_auto]">
+            <div className="grid gap-2 grid-cols-[110px_150px_1fr_auto]">
               <Field label="章号">
                 <Input type="number" value={planChapter} onChange={(e) => setPlanChapter(e.target.value)} placeholder="例：12" />
               </Field>

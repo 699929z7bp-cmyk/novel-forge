@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+/* 只从源码里生成样式：docs / .workbuddy 里的审查稿、旧清单会写「sm:top-4」「100dvh」这类类名，
+   Tailwind 自动扫描会把它们当成真用到的类编进产物 —— 等于把删掉的移动端死代码又救回来。
+   桌面软件的最小窗口 960px，640 断点本来就不该存在。 */
+@source "../src";
+@source "../index.html";
+@source not "../docs";
+@source not "../.workbuddy";
+
 @theme {
   --color-paper: #faf8f4;
   --color-paper-deep: #f2eee6;
@@ -96,9 +104,9 @@
   --dialog-w-md: 560px;
   --dialog-w-lg: 680px;
 
-  /* 主内容区左右内边距：Layout 的 main 与正文页负边距共用，避免 -mx-6 硬编码与响应式 padding 对不齐。
-     令牌定义在 :root/@theme，响应式覆盖走 sm 断点（见 main 的 px-[var(--main-pad)]）。 */
-  --main-pad: 0.75rem; /* 12px，对应原 px-3 */
+  /* 主内容区左右内边距：Layout 的 main 与正文页负边距共用，避免 -mx-6 硬编码。
+     纯桌面软件最小窗口 960px，只有一档值，不做断点覆盖。 */
+  --main-pad: 1.75rem; /* 28px，与顶栏 px-7 对齐 */
 }
 
 /* 深色模式走变量覆盖，不走 dark: 类逐个改：
@@ -148,14 +156,6 @@ html.dark {
   --shadow-card: 0 1px 2px rgba(31, 29, 26, 0.04), 0 10px 28px -20px rgba(31, 29, 26, 0.25);
   --shadow-card-hover: 0 2px 4px rgba(31, 29, 26, 0.05), 0 16px 36px -22px rgba(31, 29, 26, 0.35);
   --shadow-stat: 0 1px 2px rgba(31, 29, 26, 0.04);
-}
-
-/* 主内容区 padding 的 sm 断点覆盖（对应原 sm:px-7=28px）。
-   背景三块/顶栏/正文页共用这一变量，正文负边距取它的相反数即可对齐。 */
-@media (min-width: 640px) {
-  :root {
-    --main-pad: 1.75rem;
-  }
 }
 
 html.dark {

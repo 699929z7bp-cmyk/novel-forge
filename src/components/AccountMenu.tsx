@@ -62,7 +62,7 @@ export function AccountMenu() {
           >
             {signed ? initial : '·'}
           </span>
-          <span className="hidden max-w-[88px] truncate sm:inline">{signed ? display : '本机'}</span>
+          <span className="max-w-[88px] truncate inline">{signed ? display : '本机'}</span>
         </button>
       )}
     >

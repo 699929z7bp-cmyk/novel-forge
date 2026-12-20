@@ -120,8 +120,8 @@ function Row({
   ))
 
   return (
-    <div className="grid grid-cols-2 items-center gap-2 rounded-xl border border-line/80 bg-surface px-3 py-2 sm:grid-cols-12">
-      <div className="sm:col-span-3">
+    <div className="grid items-center gap-2 rounded-xl border border-line/80 bg-surface px-3 py-2 grid-cols-12">
+      <div className="col-span-3">
         <Select
           aria-label="关系起点"
           value={String(draft.fromId)}
@@ -131,7 +131,7 @@ function Row({
           {options}
         </Select>
       </div>
-      <div className="sm:col-span-2">
+      <div className="col-span-2">
         <Select
           aria-label="关系类型"
           value={draft.type}
@@ -148,7 +148,7 @@ function Row({
           )}
         </Select>
       </div>
-      <div className="sm:col-span-3">
+      <div className="col-span-3">
         <Select
           aria-label="关系终点"
           value={String(draft.toId)}
@@ -158,7 +158,7 @@ function Row({
           {options}
         </Select>
       </div>
-      <div className="sm:col-span-2">
+      <div className="col-span-2">
         <Input
           type="number"
           min={1}
@@ -172,7 +172,7 @@ function Row({
           }}
         />
       </div>
-      <div className="sm:col-span-2 sm:justify-self-end">
+      <div className="col-span-2 justify-self-end">
         {readOnly ? (
           <span className="text-small text-ink-soft/85">{label.text}</span>
         ) : (
@@ -184,7 +184,7 @@ function Row({
           </ConfirmButton>
         )}
       </div>
-      <div className="col-span-2 sm:col-span-12">
+      <div className="col-span-12">
         <Input
           aria-label="关系说明"
           value={draft.note}

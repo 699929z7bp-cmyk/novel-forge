@@ -137,7 +137,7 @@ export function TagInput({
           aria-invalid={ariaInvalid}
           aria-describedby={ariaDescribedBy}
           disabled={disabled}
-          className="min-w-[80px] flex-1 border-0 bg-transparent py-2 text-small sm:py-0.5 outline-none placeholder:text-ink-soft/85 disabled:cursor-default"
+          className="min-w-[80px] flex-1 border-0 bg-transparent text-small py-0.5 outline-none placeholder:text-ink-soft/85 disabled:cursor-default"
         />
       </div>
       {!disabled && left.length > 0 && (

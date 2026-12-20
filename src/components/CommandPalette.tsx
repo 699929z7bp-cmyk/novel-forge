@@ -293,7 +293,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       role="dialog"
       aria-modal="true"
       aria-label="跳转面板"
-      className="fixed inset-0 z-[60] flex items-start justify-center bg-ink/25 px-3 pt-[10vh] backdrop-blur-sm sm:px-4 sm:pt-[12vh]"
+      className="fixed inset-0 z-[60] flex items-start justify-center bg-ink/25 backdrop-blur-sm px-4 pt-[12vh]"
       onMouseDown={onClose}
     >
       <div

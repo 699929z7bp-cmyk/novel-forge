@@ -142,7 +142,7 @@ export function AppearancePanel() {
       </Section>
 
       <Section title="配色调子" desc="四套各有气质：底色、主色连同圆角、阴影、纹理一起换；选中即时换皮。">
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-2 grid-cols-2">
           {PALETTES.map((p) => (
             <button
               key={p.id}
@@ -172,7 +172,7 @@ export function AppearancePanel() {
       </Section>
 
       <Section title="校对 / 专注主题" desc="和明暗、配色正交的两套专用皮肤：校对加重对比，专注弱化界面噪音。切换即时生效，刷新后保持。">
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid gap-2 grid-cols-3">
           {(
             [
               { id: 'normal', label: '常规', note: '默认外观，纸感与阴影都在' },
@@ -242,7 +242,7 @@ export function AppearancePanel() {
         </p>
       </Section>
       <Section title="正文排版" desc="字号、行高、每行字数宽度；改动保存到本机，下次进正文页生效。">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 grid-cols-3">
           <Field label="字号">
             <Select value={fs} onChange={(e) => { const v = Number(e.target.value); setFs(v); saveLayout('fs', v) }}>
               {FONT_SIZES.map((o) => (
@@ -277,7 +277,7 @@ export function AppearancePanel() {
         title="字数估算兜底"
         desc="项目把目标字数 / 单章字数留空时，按这里的默认值估算卷数与卷内规划；单卷字数区间同时用于大纲体检的薄 / 厚判定。只改兜底口径，不动已存项目。"
       >
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 grid-cols-2">
           <Field label="单章字数兜底（字 / 章）">
             <Input
               type="number"

@@ -125,7 +125,7 @@ export function AdvancedPanel({ onSignedOut }: { onSignedOut: () => void }) {
           </summary>
 
           <div className="mt-2 space-y-2">
-            <div className="grid gap-1 rounded-lg border border-line bg-paper/60 px-3 py-2 sm:grid-cols-3">
+            <div className="grid gap-1 rounded-lg border border-line bg-paper/60 px-3 py-2 grid-cols-3">
               <div>
                 协议：<span className="text-ink">{current.ok ? current.proto : '无法解析'}</span>
               </div>

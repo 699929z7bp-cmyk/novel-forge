@@ -134,7 +134,7 @@ function ChoiceRow({
       <div
         role="radiogroup"
         aria-label={`${label}${hint ? `，${hint}` : ''}`}
-        className="grid auto-rows-fr grid-cols-1 gap-1.5 sm:grid-cols-2"
+        className="grid auto-rows-fr gap-1.5 grid-cols-2"
         onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
           if (disabled) return
           const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp']
@@ -850,7 +850,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               </span>
             ) : (
               <span className="ml-auto flex items-center gap-2">
-                <span className="hidden text-ink-soft/85 sm:inline">锁定后六维只读，防止写到一半换方向</span>
+                <span className="text-ink-soft/85 inline">锁定后六维只读，防止写到一半换方向</span>
                 <button
                   onClick={doLock}
                   className="rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink "
@@ -1016,7 +1016,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               title="定位公式"
               desc="填两格，第三格自动拼。这一句是你以后跟编辑、跟读者解释这本书时唯一要说的话。"
             >
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 grid-cols-2">
                 <Field label="像什么" hint={`可对标的具体作品或类型 · ${dir.likeWhat.length} 字`}>
                   <Textarea
                     value={dir.likeWhat}

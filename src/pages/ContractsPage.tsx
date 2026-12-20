@@ -98,7 +98,7 @@ function ContractCard({ row, words }: { row: ContractRow; words: number }) {
         </ConfirmButton>
       }
     >
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 grid-cols-2">
         <Field label="平台 / 甲方">
           <Input value={draft.platform} onChange={(e) => patch({ platform: e.target.value })} placeholder="例如：番茄 / 起点 / 某影视公司" />
         </Field>
@@ -150,13 +150,13 @@ function ContractCard({ row, words }: { row: ContractRow; words: number }) {
           />
         </Field>
         {dLeft != null && (
-          <div className="sm:col-span-2">
+          <div className="col-span-2">
             <div className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2 text-small leading-relaxed text-ink-soft">
               到期提醒：{dueBadge}　·　{dLeft < 0 ? '已过期，续约或另签一条' : dLeft <= remind ? '进入提醒窗口，尽早联系平台' : '时间充裕，到期前再处理'}
             </div>
           </div>
         )}
-        <Field label="备注" className="sm:col-span-2">
+        <Field label="备注" className="col-span-2">
           <Textarea grow rows={2} value={draft.note} onChange={(e) => patch({ note: e.target.value })} placeholder="结算方式、扣税、续约条件、编辑口头承诺…" />
         </Field>
       </div>
@@ -311,7 +311,7 @@ export function ContractsPage() {
       />
 
       {(rows?.length ?? 0) > 0 && (
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 grid-cols-3">
           <div className="rounded-xl border border-line bg-surface px-3 py-2.5">
             <div className="text-small text-ink-soft/85">确定能拿（保底 / 买断）</div>
             <div className="mt-1 font-serif text-stat text-ink">{money(totals.guarantee)}</div>

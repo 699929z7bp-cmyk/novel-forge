@@ -135,7 +135,7 @@ export function LicensePage() {
             云端还没开通授权校验，先按本机记录的档位显示；不影响写作、导出与同步。
           </p>
         )}
-        <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+        <div className="grid gap-3 grid-cols-[1fr_auto] items-end">
           <Field label="授权码" hint="格式 MOGAO-XXXX-XXXX-XXXX，漏写连字符也能识别">
             <Input
               value={key}

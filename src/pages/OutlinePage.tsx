@@ -644,7 +644,7 @@ function OutlineInner() {
         {ranged.length > 0 && (
           <div className="mb-3">
             <div className="mb-1.5 text-small font-medium text-ink-soft/85">先看哪一卷</div>
-            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-2 grid-cols-2 xl:grid-cols-3">
               {ranged.map((v) => {
                 const prog = progressByVol.get(v.id)
                 const four = fourOf(v)

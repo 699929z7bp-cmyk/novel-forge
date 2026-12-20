@@ -870,7 +870,7 @@ export function Layout() {
         跳到主要内容
       </a>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="hdr-paper sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 px-3 print:hidden sm:px-7">
+        <header className="hdr-paper sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 print:hidden px-7">
           <div className="flex min-w-0 items-center gap-2">
             <nav aria-label="面包屑" className="flex min-w-0 items-center gap-1.5">
               <ol className="flex min-w-0 items-center gap-1.5">
@@ -942,7 +942,7 @@ export function Layout() {
               className={`tap inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-1.5 leading-none transition-[color,background-color] hover-solid active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 ${CLOUD_TONE[cloud.tone].text}`}
             >
               <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${CLOUD_TONE[cloud.tone].dot}`} aria-hidden />
-              <span className="hidden sm:inline">{cloud.short}</span>
+              <span className="inline">{cloud.short}</span>
             </Link>
             {current && (
               <Link
@@ -1017,7 +1017,7 @@ export function Layout() {
           id="main"
           tabIndex={-1}
           ref={mainRef}
-          className="thin-scroll min-h-0 flex-1 overflow-y-auto outline-none bg-[radial-gradient(circle_at_16%_-12%,var(--paper-glow)_0%,transparent_58%)] px-[var(--main-pad)] pb-6 pt-4 print:h-auto print:overflow-visible print:bg-white print:p-0 sm:pt-6">
+          className="thin-scroll min-h-0 flex-1 overflow-y-auto outline-none bg-[radial-gradient(circle_at_16%_-12%,var(--paper-glow)_0%,transparent_58%)] px-[var(--main-pad)] pb-6 print:h-auto print:overflow-visible print:bg-white print:p-0 pt-6">
           <div key={location.pathname} className="page-enter mx-auto max-w-[1320px]">
             <Outlet />
           </div>

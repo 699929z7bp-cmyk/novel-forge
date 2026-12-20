@@ -64,7 +64,7 @@ export function AboutPanel() {
   return (
     <div className="space-y-4">
       <Section title="版本信息">
-        <div className="grid gap-2 text-small text-ink-soft sm:grid-cols-2">
+        <div className="grid gap-2 text-small text-ink-soft grid-cols-2">
           <div>
             当前版本 <span className="ml-1 font-medium text-ink">{APP_VERSION}</span>
           </div>

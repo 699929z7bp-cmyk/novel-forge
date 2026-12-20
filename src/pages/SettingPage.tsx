@@ -252,7 +252,7 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
       )}
 
       <Section title="体系规则" desc="这四项决定「会不会写到 30 万字就无敌」。">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 grid-cols-2">
           <Field label="晋级条件" hint="需要什么：资源 / 顿悟 / 战斗 / 仪式">
             <Textarea rows={2} value={draft.advance} onChange={(e) => patch({ advance: e.target.value })} {...ro} />
           </Field>
@@ -1169,7 +1169,7 @@ function SettingInner() {
       >
         {healthOpen ? (
           <>
-            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid gap-2 grid-cols-2 xl:grid-cols-4">
               <HealthTile
                 label="卷一地基（世界观四维）"
                 value={worldGroup.done}

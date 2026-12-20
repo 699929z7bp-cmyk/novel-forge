@@ -69,7 +69,7 @@ export function AppearanceMenu({ theme, onTheme }: { theme: Theme; onTheme: (nex
               <span key={c} className="h-2 w-2 rounded-full ring-1 ring-black/10" style={{ background: c }} />
             ))}
           </span>
-          <span className="hidden sm:inline">{current.name}</span>
+          <span className="inline">{current.name}</span>
         </button>
       )}
     >
