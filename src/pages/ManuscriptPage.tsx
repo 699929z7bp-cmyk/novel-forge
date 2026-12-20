@@ -23,6 +23,7 @@ import { countWords, countWordsNoPunct } from '../lib/rules'
 import { goalReading } from '../lib/goalText'
 import { bandAt, segmentText, type Band } from '../lib/marks'
 import { nextHit, replaceAllIn, replaceAt } from '../lib/replaceText'
+import { applyReplace, revertReplace, scanReplace, type BatchEntry } from '../lib/batchReplace'
 import { chapterQuery } from '../lib/chapterSearch'
 import { isDone, normalizeStatus, STATUS_OPTIONS, statusAfterWrite } from '../lib/chapterStatusValue'
 import { directionBrief, disciplineChecks, type DisciplineResult } from '../lib/directionBrief'
@@ -184,6 +185,21 @@ function Editor({
   const [findOpen, setFindOpen] = useState(false)
   /** 替换为…：跟查找词一样常驻，关掉查找条不清空（作者常常是同一次改写） */
   const [replTerm, setReplTerm] = useState('')
+  /** 替换范围：本章默认；本卷 / 全书要先扫一遍给数字，再动手 */
+  const [replScope, setReplScope] = useState<'chapter' | 'volume' | 'book'>('chapter')
+  const [batch, setBatch] = useState<{
+    phase: 'scan' | 'confirm' | 'run' | 'done'
+    label: string
+    ids: number[]
+    done: number
+    total: number
+    hits: number
+    chapters: number
+    canceled?: boolean
+    failed?: number
+    taken?: BatchEntry[]
+  } | null>(null)
+  const batchCancel = useRef(false)
   const [findTerm, setFindTerm] = useState('')
   const [findHit, setFindHit] = useState<{ total: number; nth: number } | null>(null)
   /* 命中词的持久底纹：选中会随「点别处」消失，这条不会，改完字才清。
@@ -984,6 +1000,93 @@ function Editor({
     setFindHit({ total: 0, nth: 0 })
     setFindRange(null)
     toast(replTerm ? `本章已替换 ${out.count} 处` : `本章已删除 ${out.count} 处「${findTerm}」`, 'ok')
+  }
+
+  /** 本卷 / 全书要动哪些章：卷是按章号区间认领的（见 VolumeRow.fromChapter），没归卷就不让选本卷 */
+  const batchTargets = async (): Promise<{ ids: number[]; label: string } | null> => {
+    const briefs = await chapterMetaOf(chapter.projectId)
+    if (replScope === 'book') return { ids: briefs.map((b) => b.chapterId), label: '全书' }
+    const vols = await db.volumes.where('projectId').equals(chapter.projectId).toArray()
+    const vol = vols.find(
+      (v) => v.fromChapter != null && v.toChapter != null
+        && chapter.index >= v.fromChapter && chapter.index <= v.toChapter,
+    )
+    if (!vol) {
+      toast('这一章还没归到任何一卷，先到本卷规划里填上章号区间', 'error')
+      return null
+    }
+    const ids = briefs
+      .filter((b) => b.index >= (vol.fromChapter as number) && b.index <= (vol.toChapter as number))
+      .map((b) => b.chapterId)
+    return { ids, label: `第 ${vol.index} 卷` }
+  }
+
+  /** 第一步：只扫不写，把「几章、几处」摆到作者面前 */
+  const scanBatch = async () => {
+    if (!canEditRef.current) {
+      toast(`当前身份「${role}」不能改正文`, 'error')
+      return
+    }
+    if (!findTerm) return
+    await flush()
+    const scope = await batchTargets()
+    if (!scope) return
+    if (!scope.ids.length) {
+      toast('这个范围里还没有章节', 'error')
+      return
+    }
+    batchCancel.current = false
+    setBatch({ phase: 'scan', label: scope.label, ids: scope.ids, done: 0, total: scope.ids.length, hits: 0, chapters: 0 })
+    const r = await scanReplace(scope.ids, findTerm, {
+      onProgress: (p) => setBatch((b) => (b ? { ...b, ...p } : b)),
+      shouldCancel: () => batchCancel.current,
+    })
+    setBatch((b) => (b ? { ...b, phase: b.canceled ? 'done' : 'confirm', hits: r.hits, chapters: r.chapters, canceled: r.canceled } : b))
+  }
+
+  /** 第二步：逐章留底 + 改正文（一章一个事务，见 lib/batchReplace.ts 顶部说明） */
+  const runBatch = async () => {
+    const b = batch
+    if (!b) return
+    batchCancel.current = false
+    setBatch({ ...b, phase: 'run', done: 0, hits: 0, chapters: 0 })
+    const r = await applyReplace(b.ids, findTerm, replTerm, {
+      onProgress: (pg) => setBatch((cur) => (cur ? { ...cur, ...pg } : cur)),
+      shouldCancel: () => batchCancel.current,
+    })
+    // 当前这一章可能也被改了：编辑器要跟着换，否则下一次 flush 会把刚替换的内容盖回去
+    const fresh = await db.chapters.get(chapter.id!)
+    if (fresh && (fresh.content ?? '') !== latest.current) {
+      latest.current = fresh.content ?? ''
+      savedValue.current = fresh.content ?? ''
+      baseStamp.current = fresh.updatedAt
+      setText(fresh.content ?? '')
+      setSavedAt(fresh.updatedAt)
+    }
+    setBatch({ ...b, phase: 'done', hits: r.hits, chapters: r.chapters, canceled: r.canceled, failed: r.failed, taken: r.taken })
+    setFindHit({ total: 0, nth: 0 })
+    setFindRange(null)
+    toast(
+      r.canceled ? `已停下：改了 ${r.chapters} 章 ${r.hits} 处` : `${b.label}已替换 ${r.hits} 处，涉及 ${r.chapters} 章`,
+      'ok',
+    )
+  }
+
+  /** 整批退回：按每章那条「批量替换前」快照还原 */
+  const undoBatch = async () => {
+    const b = batch
+    if (!b?.taken?.length) return
+    const r = await revertReplace(b.taken)
+    const fresh = await db.chapters.get(chapter.id!)
+    if (fresh) {
+      latest.current = fresh.content ?? ''
+      savedValue.current = fresh.content ?? ''
+      baseStamp.current = fresh.updatedAt
+      setText(fresh.content ?? '')
+      setSavedAt(fresh.updatedAt)
+    }
+    setBatch(null)
+    toast(r.failed ? `已退回 ${r.restored} 章，${r.failed} 章没找到留底` : `已把 ${r.restored} 章退回替换前`, 'ok')
   }
 
   useEffect(() => {
@@ -1921,6 +2024,22 @@ function Editor({
             }}
             className="min-w-0 flex-1 rounded-md border border-line bg-paper/60 px-2 py-1 text-h3 text-ink outline-none focus:border-brand disabled:opacity-50"
           />
+          <Select
+            compact
+            aria-label="替换范围"
+            value={replScope}
+            onChange={(e) => {
+              setReplScope(e.target.value as 'chapter' | 'volume' | 'book')
+              setBatch(null)
+            }}
+            title={canEdit ? '替换范围：本章最快；本卷 / 全书会先扫一遍，把要改多少章多少处报给你' : `当前身份「${role}」不能改正文`}
+            disabled={!canEdit}
+            className="h-[30px] shrink-0 rounded-md border border-line bg-paper/60 px-1 text-small text-ink disabled:opacity-50"
+          >
+            <option value="chapter">本章</option>
+            <option value="volume">本卷</option>
+            <option value="book">全书</option>
+          </Select>
           <span className="shrink-0 text-small tabular-nums text-ink-soft/85">
             {findTerm ? (findHit?.total ? `${findHit.nth}/${findHit.total}` : '没有') : ''}
           </span>
@@ -1942,20 +2061,24 @@ function Editor({
             <button
               data-testid="nf-replace-one"
               onClick={replaceOne}
-              disabled={!canEdit || !findTerm}
-              title="替换这一处，然后跳到下一个（Ctrl+Enter）"
+              disabled={!canEdit || !findTerm || replScope !== 'chapter'}
+              title={replScope === 'chapter' ? '替换这一处，然后跳到下一个（Ctrl+Enter）' : '一次一处只支持本章；本卷 / 全书请用右边的批量替换'}
               className="tap rounded-md border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-ink disabled:opacity-40"
             >
               替换
             </button>
             <button
               data-testid="nf-replace-all"
-              onClick={replaceAllHere}
+              onClick={() => (replScope === 'chapter' ? replaceAllHere() : void scanBatch())}
               disabled={!canEdit || !findTerm}
-              title="本章全部替换（一次撤销可整批退回）"
+              title={
+                replScope === 'chapter'
+                  ? '本章全部替换（一次撤销可整批退回）'
+                  : `先扫一遍${replScope === 'book' ? '全书' : '本卷'}，报出要改多少章多少处，再动手`
+              }
               className="tap rounded-md border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-ink disabled:opacity-40"
             >
-              全部
+              {replScope === 'chapter' ? '全部' : replScope === 'book' ? '替换全书' : '替换本卷'}
             </button>
             <button
               onClick={() => {
@@ -1963,6 +2086,7 @@ function Editor({
                 setFindTerm('')
                 setFindHit(null)
                 setFindRange(null)
+                setBatch(null)
               }}
               title="关闭（Esc）"
               className="tap rounded-md px-1.5 py-1 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
@@ -1970,6 +2094,73 @@ function Editor({
               ✕
             </button>
           </div>
+        </div>
+      )}
+
+      {batch && (
+        <div
+          data-testid="nf-batch"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-brand/25 bg-brand/5 px-5 py-1.5 text-small text-ink"
+        >
+          <span className="min-w-0">
+            {batch.phase === 'scan' && `正在扫${batch.label}… ${batch.done}/${batch.total} 章 · 已找到 ${batch.hits} 处`}
+            {batch.phase === 'confirm' && `${batch.label} ${batch.total} 章里共 ${batch.hits} 处、涉及 ${batch.chapters} 章。开始前每章都会先留一份「批量替换前」存档。`}
+            {batch.phase === 'run' && `正在替换… ${batch.done}/${batch.total} 章 · 已改 ${batch.hits} 处`}
+            {batch.phase === 'done' &&
+              (batch.canceled
+                ? `已停下：改了 ${batch.chapters} 章 ${batch.hits} 处`
+                : `${batch.label}已替换 ${batch.hits} 处，涉及 ${batch.chapters} 章${batch.failed ? `，${batch.failed} 章写入失败` : ''}`)}
+          </span>
+          <span className="flex shrink-0 items-center gap-2">
+            {batch.phase === 'confirm' && (
+              <>
+                <button
+                  data-testid="nf-batch-go"
+                  onClick={() => void runBatch()}
+                  className="rounded-md bg-brand px-2.5 py-1 text-small font-medium text-white transition-opacity hover:opacity-90"
+                >
+                  开始替换
+                </button>
+                <button
+                  onClick={() => setBatch(null)}
+                  className="rounded-md border border-line px-2 py-1 text-small text-ink-soft hover:text-ink"
+                >
+                  取消
+                </button>
+              </>
+            )}
+            {(batch.phase === 'scan' || batch.phase === 'run') && (
+              <button
+                onClick={() => {
+                  batchCancel.current = true
+                  toast('正在停下：已经改过的章都留了底，可以整批退回')
+                }}
+                className="rounded-md border border-line px-2 py-1 text-small text-ink-soft hover:text-ink"
+              >
+                停下
+              </button>
+            )}
+            {batch.phase === 'done' && (
+              <>
+                {!!batch.taken?.length && !batch.canceled && (
+                  <button
+                    data-testid="nf-batch-undo"
+                    onClick={() => void undoBatch()}
+                    title="按每章那条「批量替换前」快照还原"
+                    className="rounded-md border border-danger-line-strong bg-danger-bg px-2 py-1 text-small text-danger-ink-strong hover:bg-danger-bg-strong"
+                  >
+                    撤销这次替换
+                  </button>
+                )}
+                <button
+                  onClick={() => setBatch(null)}
+                  className="rounded-md border border-line px-2 py-1 text-small text-ink-soft hover:text-ink"
+                >
+                  知道了
+                </button>
+              </>
+            )}
+          </span>
         </div>
       )}
 

@@ -39,6 +39,7 @@
     "test:e2e:save": "node e2e/verify-manuscript-save.mjs",
     "test:e2e:replace": "node e2e/verify-manuscript-replace.mjs",
     "test:e2e:snap": "node e2e/verify-manuscript-snap.mjs",
+    "test:e2e:batch": "node e2e/verify-manuscript-batch.mjs",
     "shots:manuscript": "node e2e/shots-manuscript.mjs",
     "perf:manuscript": "node e2e/perf-manuscript.mjs"
   },

@@ -95,18 +95,31 @@ export async function snapshotChapter(
   content: string,
   reason: string,
 ): Promise<boolean> {
-  if (!chapter.id || !content.trim()) return false
+  return (await takeSnapshot(chapter, content, reason)) !== null
+}
+
+/**
+ * 同上，但把落库的那一行返回。
+ * 批量替换要「整批回滚到替换前」，就得记住每一章那一条快照的 id ——
+ * 靠时间戳去猜是最脆的写法（同一毫秒可能有多条）。
+ */
+export async function takeSnapshot(
+  chapter: Pick<ChapterRow, 'id' | 'projectId' | 'index'>,
+  content: string,
+  reason: string,
+): Promise<SnapshotRow | null> {
+  if (!chapter.id || !content.trim()) return null
   // 和最新一版内容相同就没有信息量，存了只会把有用的历史挤出去（连按 Ctrl+S 会走到这里）。
   // 只比正文快照：细纲页往同一张表写 kind='plan' 的摘要版，那种 content 不是正文，
   // 拿它当基准会让正文快照出现重复条目（P0：历史列表混进细纲摘要）。
   const top = (await listSnapshots(chapter.id))[0]
-  if (top && top.content === content) return false
+  if (top && top.content === content) return null
   // 人主动要留一版的时刻不能被去抖吃掉；机器自己触发的才需要压频次
   const human = reason === '恢复前' || reason === '手动保存前' || reason === 'AI 改写前'
     || reason === '冲突覆盖前留底' || reason === '批量替换前'
   if (!human) {
     const last = await latestAt(chapter.id)
-    if (last && Date.now() - last < MIN_GAP) return false
+    if (last && Date.now() - last < MIN_GAP) return null
   }
   const row: SnapshotRow = {
     projectId: chapter.projectId,
@@ -117,9 +130,9 @@ export async function snapshotChapter(
     at: Date.now(),
     reason,
   }
-  await db.snapshots.add(row)
+  const id = await db.snapshots.add(row)
   await pruneSnapshots(chapter.id)
-  return true
+  return { ...row, id }
 }
 
 async function latestAt(chapterId: ID): Promise<number | null> {
