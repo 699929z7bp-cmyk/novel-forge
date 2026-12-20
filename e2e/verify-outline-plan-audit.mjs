@@ -7,6 +7,9 @@
  *
  * 跑法：先 npm run build，再 node e2e/verify-outline-plan-audit.mjs
  * 独立端口 4211，避免和别的 e2e 脚本抢 preview。
+ *
+ * 2026-12-20 改：起 preview（发 dist），不再起 dev。dev 首次请求要现编译 src/main.tsx，
+ * 在慢机器上能超过 60 秒，page.goto 直接超时（H 盘那台实测），脚本看着像坏了其实是编译慢。
  */
 import { spawn } from 'node:child_process'
 import path from 'node:path'
@@ -19,8 +22,12 @@ const PORT = Number(process.env.NF_OP_PORT ?? 4211)
 const BASE = `http://127.0.0.1:${PORT}`
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const viteBin = path.join(root, 'node_modules', 'vite', 'bin', 'vite.js')
-// 直接跑 dev server：多会话共工作区时不必等别的会话把 dist 构建完
-const server = spawn(process.execPath, [viteBin, '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { cwd: root, stdio: 'ignore' })
+/* 走 preview：只发已构建产物，起服务几百毫秒；代价是必须先 build */
+if (!existsSync(path.join(root, 'dist', 'index.html'))) {
+  console.error('没有 dist：先跑 npm run build')
+  process.exit(1)
+}
+const server = spawn(process.execPath, [viteBin, 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { cwd: root, stdio: 'ignore' })
 process.on('exit', () => { if (!server.killed) server.kill() })
 let up = false
 for (let i = 0; i < 60; i++) {
@@ -89,11 +96,27 @@ const readStore = (page, store) => page.evaluate((name) => new Promise((res) => 
   }
 }), store)
 
+const ready = async (page) => (await page.locator('input[aria-label="第 1 章 标题"]').count()) > 0
+
 const gotoChapters = async (page) => {
   await page.goto(`${BASE}/#/chapters`, { waitUntil: 'domcontentloaded', timeout: 60000 })
-  await enterWorkbench(page)
+  await page.waitForLoadState('load').catch(() => {})
+  /* 登录态已经在时，hash 直接落到细纲，页面上根本没有「进入工作台」按钮，
+     enterWorkbench 的 waitForFunction 会白等 15 秒（两个条件都不成立）。
+     先认细纲那一列的输入框，已经在就直接过。 */
+  if (!(await ready(page))) {
+    await sleep(400)
+    try {
+      await enterWorkbench(page)
+    } catch {
+      /* 点「进入工作台」时，首屏常因为读回 project 而整块重渲染，按钮被换掉会抛 detached；
+         这一下其实已经进去了 —— 别急着重试（重试会卡在「既没 article 也没按钮」的中间态白等 15 秒），
+         等页面稳定，后面统一按「细纲在不在」兜底。 */
+      await sleep(800)
+    }
+  }
   // 进入工作台的默认落地页是总览；路由被它带跑时再强制回细纲一次
-  if (!(await page.locator('input[aria-label="第 1 章 标题"]').count())) {
+  if (!(await ready(page))) {
     await page.evaluate(() => { window.location.hash = '#/chapters' })
   }
   await page.waitForSelector('input[aria-label="第 1 章 标题"]', { timeout: 30000 })
@@ -101,11 +124,31 @@ const gotoChapters = async (page) => {
 
 try {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  /* 登录态要在第一次导航之前就位：原来靠页面内 evaluate 写 localStorage，
+     首屏已经落到 #/login，之后 hash 跳细纲会被登录门挡回去（preview 起得快，更容易撞上）。 */
+  await ctx.addInitScript(() => {
+    localStorage.setItem('nf:sync-token', 'e2e')
+    localStorage.setItem('nf:sync-user', 'e2e')
+    localStorage.setItem('nf:active-role', '作者')
+    localStorage.setItem('novel-forge-app', JSON.stringify({ state: { currentProjectId: 1 }, version: 0 }))
+  })
   const page = await ctx.newPage()
   const errors = []
   page.on('pageerror', (e) => errors.push(e?.stack || String(e)))
   await page.goto(BASE, { waitUntil: 'domcontentloaded', timeout: 60000 })
   await seed(page)
+  /* seed 是页面内直接写 IndexedDB，而 app 在 domcontentloaded 之后就开始读库初始化，
+     两边会抢：preview 起得快，首屏常常停在半渲染态（既没有项目也没有「进入工作台」）。
+     重载一次，让 app 从已 seed 的库干净启动。 */
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 })
+  /* 等 app 把登录态读出来再跳路由：早跳会被登录门挡回去，最后停在半渲染态。 */
+  await page.waitForFunction(
+    () => document.body.innerText.includes('进入工作台')
+      || document.body.innerText.includes('用户名')
+      || !!document.querySelector('input[aria-label="第 1 章 标题"]'),
+    null,
+    { timeout: 30000 },
+  ).catch(() => {})
   await gotoChapters(page)
 
   // ① 首屏骨架态注册的 flusher 必须能落库：改标题 → 立刻 pagehide
@@ -125,7 +168,13 @@ try {
   // ② 覆盖导入两步确认（多会话共工作区时 dev server 可能被别人的保存触发 HMR，重试三次）
   // 先确保弹窗打开（若上一次残留已开就不重复点）
   if (!(await page.locator('textarea[placeholder*="报修单"]').count())) {
-    await page.getByRole('button', { name: '批量粘贴' }).click()
+    /* 2026-12 改版把批量粘贴收进了页头「更多」菜单（页头只留一个主按钮），
+       所以要两步：先开菜单，再点菜单项。 */
+    if (!(await page.getByRole('button', { name: '批量粘贴细纲' }).count())) {
+      await page.getByRole('button', { name: '更多', exact: true }).click()
+      await sleep(250)
+    }
+    await page.getByRole('button', { name: /批量粘贴/ }).click()
   }
   const ta = page.locator('textarea[placeholder*="报修单"]')
   // 受控 textarea：fill 未必触发 React onChange，用原生 setter + input 事件确保状态同步
@@ -156,6 +205,11 @@ try {
   const after = await readStore(page, 'chapters')
   check('P0-2 第二次点导入才覆盖', after.length, 1)
   check('P0-2 旧章进回收站留底', (await readStore(page, 'trash')).length, 2)
+  /* 撤销按钮 2026-12 也收进了页头「更多」菜单，要先把菜单打开才数得到 */
+  if (!(await page.getByRole('button', { name: /↩ 撤销/ }).count())) {
+    await page.getByRole('button', { name: '更多', exact: true }).click()
+    await sleep(250)
+  }
   const undo = page.getByRole('button', { name: /↩ 撤销/ })
   check('P0-2 覆盖导入进撤销栈', await undo.count(), 1)
   await undo.click()
