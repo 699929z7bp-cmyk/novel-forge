@@ -167,6 +167,44 @@ check('滚开目录后打字，目录位置不动', posBefore > 0 && posBefore =
 const tailText = await p2.evaluate(() => document.querySelector('textarea[aria-label="正文编辑区"]')?.value.slice(-6) ?? '')
 check('打字落在当前章（第 20 章）', tailText.includes('不跳'), tailText)
 
+/* 浮层键盘闭环（第 4 批 4-3）：批注 / 历史换成 Dialog 之后，
+   Esc 只关一层、关掉把焦点还给按钮、Tab 走不出面板 */
+const annBtn = p2.locator('button', { hasText: /^批注/ }).first()
+const historyBtn = p2.locator('button', { hasText: /· 历史/ }).first()
+
+await annBtn.click()
+await sleep(400)
+check('批注面板打开', (await p2.locator('[role="dialog"][aria-label="本章批注"]').count()) === 1)
+await p2.locator('[role="dialog"][aria-label="本章批注"] button').first().focus()
+await p2.keyboard.press('Shift+Tab')
+const stayInPanel = await p2.evaluate(() => !!document.activeElement?.closest('[role="dialog"][aria-label="本章批注"]'))
+check('批注面板 Tab 循环不出界', stayInPanel === true)
+await p2.keyboard.press('Escape')
+await sleep(400)
+check('批注面板 Esc 关掉', (await p2.locator('[role="dialog"][aria-label="本章批注"]').count()) === 0)
+check('批注关闭后焦点回到批注按钮', await p2.evaluate(() => (document.activeElement?.textContent || '').trim().startsWith('批注')))
+
+await historyBtn.click()
+await sleep(400)
+check('历史面板打开', (await p2.locator('[role="dialog"][aria-label="历史版本"]').count()) === 1)
+await p2.keyboard.press('Escape')
+await sleep(400)
+check('历史面板 Esc 关掉', (await p2.locator('[role="dialog"][aria-label="历史版本"]').count()) === 0)
+check('历史关闭后焦点回到历史按钮', await p2.evaluate(() => /历史/.test(document.activeElement?.textContent || '')))
+
+// 一次按键只关一层：查找条 + 批注同时开着，Esc 只收批注
+await p2.keyboard.press('Control+f')
+await sleep(300)
+await annBtn.click()
+await sleep(400)
+await p2.keyboard.press('Escape')
+await sleep(400)
+const layered = await p2.evaluate(() => ({
+  ann: !!document.querySelector('[role="dialog"][aria-label="本章批注"]'),
+  find: !!document.getElementById('nf-find'),
+}))
+check('Esc 只关弹层，不同时关查找条', layered.ann === false && layered.find === true, layered)
+
 await ctx2.close()
 await ctx.close()
 await browser.close()
