@@ -21,9 +21,10 @@ test('章节元数据只取 index / 爽点 / 钩子 + 取样数，不带正文',
   assert.equal(meta.length, 2)
   assert.deepEqual(
     Object.keys(meta[0]).sort(),
-    ['hookType', 'index', 'pleasureType', 'signals'],
-    '投影结果不能带 content / title / goal；signals 只有 6 个数字',
+    ['chapterId', 'hookType', 'index', 'pleasureType', 'signals', 'status', 'title', 'updatedAt', 'wordCount', 'wordTarget', 'writtenAt'],
+    '投影只带目录要的轻字段（标题/状态/字数），content / goal / characterIds 一律不进来',
   )
+  assert.equal(meta[0].wordCount, 3000, '字数在落投影时算好，正文页不再全书 countWords')
   assert.equal(meta[0].signals?.words, 3000)
   assert.equal(meta[0].signals?.dePer100, 0)
   assert.equal(meta[0].index, 1, '按 index 排好序')
@@ -71,11 +72,35 @@ test('投影表：章正文改了，下一次查询按脏标记重建', async ()
   assert.equal(await db.chapterMeta.where('projectId').equals(projectId).count(), 1)
 
   await db.chapters.update(chapterId, { content: '他走。他停。他回头看。' })
-  assert.equal(chapterMetaDirtyToken(projectId), '1', '改章必须重新标脏')
+  assert.ok(chapterMetaDirtyToken(projectId), '改章必须重新标脏')
 
   const second = await chapterMetaOf(projectId)
   assert.equal(second[0].signals?.words, 8, '第二次查询要拿到新正文的取样')
   await rebuildChapterMeta(projectId)
   assert.equal(chapterMetaDirtyToken(projectId), null)
   assert.equal(await db.chapterMeta.where('projectId').equals(projectId).count(), 1, '同一章只留一行投影')
+})
+
+test('投影表：改 1 章只重算这 1 章，不动其它章', async () => {
+  const projectId = (await db.projects.add(makeProject({ title: '增量投影' }))) as number
+  const a = (await db.chapters.add(makeChapter(projectId, { index: 1, content: '甲'.repeat(10) }))) as number
+  const b = (await db.chapters.add(makeChapter(projectId, { index: 2, content: '乙'.repeat(20) }))) as number
+  await rebuildChapterMeta(projectId)
+
+  const calls: number[][] = []
+  const orig = db.chapters.bulkGet.bind(db.chapters)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  ;(db.chapters as any).bulkGet = async (ids: number[]) => {
+    calls.push([...ids])
+    return orig(ids)
+  }
+  try {
+    await db.chapters.update(a, { content: '甲'.repeat(99) })
+    const list = await chapterMetaOf(projectId)
+    assert.equal(list.find((c) => c.chapterId === a)?.wordCount, 99, '改过的那章要拿到新字数')
+    assert.equal(list.find((c) => c.chapterId === b)?.wordCount, 20, '没改的章照旧')
+    assert.deepEqual(calls.at(-1), [a], '只按 id 取改过的那一章，不读全书正文')
+  } finally {
+    ;(db.chapters as any).bulkGet = orig
+  }
 })

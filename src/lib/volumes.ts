@@ -188,23 +188,29 @@ export function chapterVolume(volumes: VolumeRow[], index: number): VolumeRow | 
   })
 }
 
-export interface VolumeGroup {
+export interface VolumeGroup<T = ChapterRow> {
   /** 未分卷的那组没有 volume */
   volume?: VolumeRow
-  chapters: ChapterRow[]
+  chapters: T[]
 }
 
+/** 行标识：正文行是 id，目录投影行是 chapterId（正文页目录走投影，不读正文） */
+const chapterKeyOf = (c: { id?: number; chapterId?: number }): number | undefined => c.id ?? c.chapterId
+
 /** 按卷分组；区间之外和没标区间的章统一进最后一组「未分卷」 */
-export function groupByVolume(chapters: ChapterRow[], volumes: VolumeRow[]): VolumeGroup[] {
+export function groupByVolume<T extends { index: number; id?: number; chapterId?: number }>(
+  chapters: T[],
+  volumes: VolumeRow[],
+): VolumeGroup<T>[] {
   const sorted = [...chapters].sort((a, b) => a.index - b.index)
-  const groups: VolumeGroup[] = []
+  const groups: VolumeGroup<T>[] = []
   for (const v of [...volumes].sort((a, b) => volumeSortKey(a) - volumeSortKey(b))) {
     const r = chapterRange(v)
     if (!r) continue
     groups.push({ volume: v, chapters: sorted.filter((c) => c.index >= r.from && c.index <= r.to) })
   }
-  const claimed = new Set(groups.flatMap((g) => g.chapters.map((c) => c.id)))
-  const rest = sorted.filter((c) => !claimed.has(c.id))
+  const claimed = new Set(groups.flatMap((g) => g.chapters.map((c) => chapterKeyOf(c))))
+  const rest = sorted.filter((c) => !claimed.has(chapterKeyOf(c)))
   if (rest.length) groups.push({ chapters: rest })
   return groups
 }

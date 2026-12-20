@@ -298,6 +298,23 @@ export interface ChapterMetaRow extends ChapterMeta {
   projectId: number
   chapterId: number
   updatedAt: number
+  /** 下面这些是目录要用的轻字段：有了它们，正文页不必为了标题/字数把全书正文读进内存 */
+  title?: string
+  status?: ChapterStatus
+  wordCount?: number
+  wordTarget?: number
+  writtenAt?: number
+}
+
+/** 目录/翻章用的轻量章（不含正文）。正文页只在这里读标题、状态、字数。 */
+export interface ChapterBrief extends ChapterMeta {
+  chapterId: number
+  title: string
+  status: ChapterStatus
+  wordCount: number
+  wordTarget: number
+  writtenAt: number
+  updatedAt: number
 }
 
 export interface ForeshadowRow extends BaseRow {

@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as GridKey } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, now } from '../db/db'
-import { chaptersOf, projectById } from '../db/queries'
-import type { AnnotationRow, ChapterRow, SnapshotRow } from '../db/types'
+import { db, now, onChapterMetaDirty } from '../db/db'
+import { chapterMetaOf, projectById } from '../db/queries'
+import type { AnnotationRow, ChapterBrief, ChapterRow, SnapshotRow } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
 import { PageSkeleton, Badge, Btn, EmptyHint, Select, Textarea } from '../components/ui'
 import { ExportMenu } from '../components/ExportMenu'
@@ -2368,20 +2368,18 @@ function ChapterList({
   groups,
   hasVols,
   activeId,
-  wordsById,
   onPick,
   onKeyDown,
 }: {
-  groups: VolumeGroup[]
+  groups: VolumeGroup<ChapterBrief>[]
   hasVols: boolean
   activeId: number
-  wordsById: Map<number, number>
   onPick: (id: number) => void
   onKeyDown: (e: GridKey) => void
 }) {
   // 卷头 key 用卷 id，不用显示名：两卷同名（或都叫「未分卷」）时，同名 key 会让 React
   // 复用错行、把某一卷的展开/高亮状态串到另一卷上。
-  type Slot = { kind: 'head'; key: string; label: string; n: number } | { kind: 'row'; c: ChapterRow }
+  type Slot = { kind: 'head'; key: string; label: string; n: number } | { kind: 'row'; c: ChapterBrief }
   const ref = useRef<HTMLDivElement>(null)
   const slots = useMemo(() => {
     const out: Slot[] = []
@@ -2406,7 +2404,7 @@ function ChapterList({
 
   // 换章（键盘、翻页、跳章）先把它挪进窗口，再滚到眼前
   useEffect(() => {
-    const idx = slots.findIndex((s) => s.kind === 'row' && s.c.id === activeId)
+    const idx = slots.findIndex((s) => s.kind === 'row' && s.c.chapterId === activeId)
     // 当前章被筛掉了：窗口回顶，不然会夹在末尾、列表看着是空的
     if (idx < 0) {
       setWin({ s: 0, e: LIST_WIN })
@@ -2467,22 +2465,22 @@ function ChapterList({
           </div>
         ) : (
           <button
-            key={s.c.id}
+            key={s.c.chapterId}
             tabIndex={-1}
             role="option"
-            aria-selected={s.c.id === activeId}
-            data-active={s.c.id === activeId}
-            onClick={() => onPick(s.c.id!)}
+            aria-selected={s.c.chapterId === activeId}
+            data-active={s.c.chapterId === activeId}
+            onClick={() => onPick(s.c.chapterId)}
             style={{ height: LIST_ROW }}
             className={`flex w-full items-center gap-2 rounded-lg px-2 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
-              s.c.id === activeId ? 'bg-surface shadow-sm' : 'hover:bg-surface/60'
+              s.c.chapterId === activeId ? 'bg-surface shadow-sm' : 'hover:bg-surface/60'
             }`}
           >
             <span className="w-6 shrink-0 text-small text-ink-soft/85">{s.c.index}</span>
             <span className="min-w-0 flex-1 truncate text-small">{s.c.title || '未命名'}</span>
             {isDone(s.c.status) && <span className="h-1 w-1 shrink-0 rounded-full bg-brand" title="定稿" />}
             <span className="w-11 shrink-0 text-right text-small tabular-nums text-ink-soft/85">
-              {wordsById.get(s.c.id!) ? wordsById.get(s.c.id!)!.toLocaleString() : '—'}
+              {s.c.wordCount ? s.c.wordCount.toLocaleString() : '—'}
             </span>
           </button>
         ),
@@ -2514,27 +2512,45 @@ function ManuscriptInner() {
   const [filter, setFilter] = useState<'all' | 'empty' | 'draft' | 'done'>('all')
   const [q, setQ] = useState('')
 
-  const chapters = useLiveQuery(
-    () => chaptersOf(projectId),
-    [projectId],
-  )
+  /**
+   * 目录只读投影：标题 / 状态 / 字数都在投影里，不再把全书正文端进内存。
+   * liveQuery 只盯 chapterMeta 表，正文改了它看不见；用脏标记订阅补一刀，
+   * 200ms 合并一次 —— 打字时不至于每落一次库就重算一遍目录。
+   */
+  const [rev, setRev] = useState(0)
+  useEffect(() => {
+    let t: number | undefined
+    const off = onChapterMetaDirty((pid) => {
+      if (pid !== projectId || t) return
+      t = window.setTimeout(() => {
+        t = undefined
+        setRev((v) => v + 1)
+      }, 200)
+    })
+    return () => {
+      off()
+      if (t) window.clearTimeout(t)
+    }
+  }, [projectId])
+  const metas = useLiveQuery(() => chapterMetaOf(projectId), [projectId, rev])
   const project = useLiveQuery(() => projectById(projectId), [projectId])
   const volumes = useLiveQuery(
     () => db.volumes.where('projectId').equals(projectId).toArray(),
     [projectId],
   )
 
-  const sorted = useMemo(
-    () => [...(chapters ?? [])].sort((a, b) => a.index - b.index),
-    [chapters],
+  /** 投影已按 index 排好，这里不再排一遍 */
+  const sorted = metas ?? []
+
+  /** 当前章：可能还是 undefined（投影还没到 / 空书） */
+  const activeMaybe = sorted.find((c) => c.chapterId === activeId) ?? sorted[0]
+
+  /** 正文只取这一章：目录已经知道 id，不必把全书正文搬进来 */
+  const activeRow = useLiveQuery(
+    () => (activeMaybe ? db.chapters.get(activeMaybe.chapterId) : undefined),
+    [activeMaybe?.chapterId],
   )
 
-  /** 字数只扫一遍：目录、计数、筛选、翻页都要用，别各算各的 */
-  const wordsById = useMemo(() => {
-    const m = new Map<number, number>()
-    for (const c of sorted) m.set(c.id!, countWords(c.content))
-    return m
-  }, [sorted])
 
   /** 上次写到第几章：从侧栏点「正文」进来、或者刷新，都回到那一章 */
   const lastKey = `nf:lastChapter:${projectId}`
@@ -2544,7 +2560,7 @@ function ManuscriptInner() {
     if (targetIndex) {
       const found = sorted.find((c) => c.index === Number(targetIndex))
       if (found) {
-        setActiveId(found.id!)
+        setActiveId(found.chapterId)
         if (hitTerm) setLocate({ index: found.index, term: hitTerm })
         // 定位词用一次就够；章号留在 URL 里 —— 刷新、回退、把链接发给别人，都停在原处
         if (hitTerm) {
@@ -2555,16 +2571,16 @@ function ManuscriptInner() {
         return
       }
     }
-    if (!activeId || !sorted.some((c) => c.id === activeId)) {
+    if (!activeId || !sorted.some((c) => c.chapterId === activeId)) {
       const last = Number(safeGet(lastKey) || '')
       const back = sorted.find((c) => c.index === last)
-      setActiveId(back ? back.id! : sorted[0].id!)
+      setActiveId(back ? back.chapterId : sorted[0].chapterId)
     }
   }, [sorted, targetIndex, hitTerm, activeId, setParams, params, lastKey])
 
 
 
-  if (!chapters) return <PageSkeleton main="h-72" rows={3} />
+  if (!metas) return <PageSkeleton main="h-72" rows={3} />
 
   if (!sorted.length) {
     return (
@@ -2577,8 +2593,8 @@ function ManuscriptInner() {
     )
   }
 
-  const active = sorted.find((c) => c.id === activeId) ?? sorted[0]
-  const activeIdx = sorted.findIndex((c) => c.id === active.id)
+  const active = activeMaybe!
+  const activeIdx = sorted.findIndex((c) => c.chapterId === active.chapterId)
   const prev = activeIdx > 0 ? sorted[activeIdx - 1] : null
   const next = activeIdx >= 0 && activeIdx < sorted.length - 1 ? sorted[activeIdx + 1] : null
   /* 切章的唯一出口：当前章、地址栏、上次章三处一起改。
@@ -2588,7 +2604,7 @@ function ManuscriptInner() {
     // 打完最后一个字立刻点目录，卸载会把那个定时器清掉，这一句就只剩救生圈里的副本了。
     void flushAllWrites()
     setActiveId(id)
-    const idx = sorted.find((c) => c.id === id)?.index
+    const idx = sorted.find((c) => c.chapterId === id)?.index
     if (idx == null) return
     safeSet(lastKey, String(idx))
     setParams(
@@ -2601,7 +2617,7 @@ function ManuscriptInner() {
       { replace: true },
     )
   }
-  const goto = (c: typeof prev) => c && pick(c.id!)
+  const goto = (c: typeof prev) => c && pick(c.chapterId)
   /** 续写下一章：写完最后一章直接往下写，不用回细纲页加一行再翻回来 */
   const createNext = async () => {
     if (!canEdit) {
@@ -2649,19 +2665,19 @@ function ManuscriptInner() {
     }
   }
   const nextIndex = sorted.length ? sorted[sorted.length - 1].index + 1 : 1
-  const total = sorted.reduce((s, c) => s + (wordsById.get(c.id!) ?? 0), 0)
+  const total = sorted.reduce((s, c) => s + c.wordCount, 0)
 
   const hasVols = (volumes ?? []).some((v) => v.fromChapter != null && v.toChapter != null)
   const counts = {
     all: sorted.length,
-    empty: sorted.filter((c) => (wordsById.get(c.id!) ?? 0) === 0).length,
-    draft: sorted.filter((c) => !isDone(c.status) && (wordsById.get(c.id!) ?? 0) > 0).length,
+    empty: sorted.filter((c) => c.wordCount === 0).length,
+    draft: sorted.filter((c) => !isDone(c.status) && c.wordCount > 0).length,
     done: sorted.filter((c) => isDone(c.status)).length,
   }
   // 搜「第12章」「12章」和搜「12」一视同仁；作者不会记得搜索框只认裸数字
   const kw = chapterQuery(q)
   const navList = sorted.filter((c) => {
-    const words = wordsById.get(c.id!) ?? 0
+    const words = c.wordCount
     if (filter === 'empty' && words > 0) return false
     if (filter === 'draft' && (isDone(c.status) || words === 0)) return false
     if (filter === 'done' && !isDone(c.status)) return false
@@ -2674,7 +2690,7 @@ function ManuscriptInner() {
   const onListKey = (e: GridKey) => {
     // 方向键走的是「眼下这个筛选结果」，不是全书：筛了「未写」就该在未写里走
     const last = navList.length - 1
-    const cur = navList.findIndex((c) => c.id === active.id)
+    const cur = navList.findIndex((c) => c.chapterId === active.chapterId)
     let next = cur
     if (e.key === 'ArrowDown') next = cur < 0 ? 0 : Math.min(last, cur + 1)
     else if (e.key === 'ArrowUp') next = cur < 0 ? 0 : Math.max(0, cur - 1)
@@ -2688,7 +2704,7 @@ function ManuscriptInner() {
     } else return
     e.preventDefault()
     if (next < 0 || next > last || next === cur) return
-    pick(navList[next].id!)
+    pick(navList[next].chapterId)
   }
 
   /* 顶栏是 h-14（56px = 3.5rem）。原来按 3rem 算，每页底部恒定溢出 8px，底栏被裁一条。 */
@@ -2702,7 +2718,7 @@ function ManuscriptInner() {
               {sorted.length} 章 · {total.toLocaleString()} 字
             </div>
           </div>
-          {project && <ExportMenu project={project} chapters={sorted} />}
+          {project && <ExportMenu project={project} brief={sorted} />}
         </div>
         <div className="flex flex-wrap items-center gap-1 border-b border-line px-2.5 py-1.5">
           {(
@@ -2737,7 +2753,7 @@ function ManuscriptInner() {
             {q.trim() && <div className="mt-1 text-small text-ink-soft/85">{navList.length} 章匹配</div>}
           </div>
         )}
-        {navList.length > 0 && !navList.some((c) => c.id === active.id) && (
+        {navList.length > 0 && !navList.some((c) => c.chapterId === active.chapterId) && (
           <button
             onClick={() => {
               setFilter('all')
@@ -2753,8 +2769,7 @@ function ManuscriptInner() {
           key={q}
           groups={groups}
           hasVols={hasVols}
-          activeId={active.id!}
-          wordsById={wordsById}
+          activeId={active.chapterId}
           onPick={(id) => pick(id)}
           onKeyDown={onListKey}
         />
@@ -2769,16 +2784,18 @@ function ManuscriptInner() {
           >
             + 续写第 {nextIndex} 章
           </Btn>
-          <Btn variant="ghost" className="w-full text-small" onClick={() => pick(sorted[0].id!)}>
+          <Btn variant="ghost" className="w-full text-small" onClick={() => pick(sorted[0].chapterId)}>
             回到第 1 章
           </Btn>
         </div>
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col bg-surface">
-        <Editor
-          key={active.id}
-          chapter={active}
+        {/* 正文只等这一章：换章时到货前先给个占位，绝不拿上一章的内容顶上 */}
+        {activeRow && activeRow.id === active.chapterId ? (
+          <Editor
+          key={active.chapterId}
+          chapter={activeRow}
           hasPrev={!!prev}
           hasNext={!!next}
           onPrev={() => goto(prev)}
@@ -2790,7 +2807,12 @@ function ManuscriptInner() {
           focusAnn={focusAnn}
           role={role}
           canEdit={canEdit}
-        />
+          />
+        ) : (
+          <div className="flex flex-1 items-center justify-center text-small text-ink-soft/85">
+            正在打开第 {active.index} 章…
+          </div>
+        )}
       </div>
     </div>
   )
