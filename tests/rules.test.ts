@@ -1,7 +1,7 @@
 import './support'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { computeAlarms, countWords, DEFAULT_ALARMS, type AlarmConfig, type CharacterRow } from '../src/lib/rules'
+import { computeAlarms, countWords, countWordsNoPunct, DEFAULT_ALARMS, type AlarmConfig, type CharacterRow } from '../src/lib/rules'
 import { makeChapter } from './support'
 
 const cfg: AlarmConfig = { ...DEFAULT_ALARMS }
@@ -119,4 +119,15 @@ test('排序：红先于黄，同色按章号升序', () => {
   const yelIdx = yellows.map((x) => x.chapterIndex ?? 0)
   assert.deepEqual(redIdx, [...redIdx].sort((x, y) => x - y))
   assert.deepEqual(yelIdx, [...yelIdx].sort((x, y) => x - y))
+})
+
+test('字数两种口径：含标点数空白以外全部字符，不含标点只数文字与数字', () => {
+  assert.equal(countWords('他走。'), 3, '含标点：句号也算一个')
+  assert.equal(countWordsNoPunct('他走。'), 2, '不含标点：句号不算')
+  assert.equal(countWords('他 走。\n'), 3, '空白两边都不算')
+  assert.equal(countWordsNoPunct('他 走。\n'), 2)
+  assert.equal(countWordsNoPunct('「别动！」他说。'), 4, '引号、感叹号都不算')
+  assert.equal(countWordsNoPunct('Scene 12：雪'), 8, '英文与数字照数字母数字')
+  assert.equal(countWordsNoPunct(''), 0)
+  assert.equal(countWordsNoPunct(null), 0)
 })
