@@ -36,9 +36,9 @@ const LINE_HEIGHTS = [
 ]
 
 const WIDTHS = [
-  { value: 38, label: '窄' },
-  { value: 42, label: '标准' },
-  { value: 48, label: '宽' },
+  { value: 34, label: '窄' },
+  { value: 40, label: '标准' },
+  { value: 46, label: '宽' },
 ]
 
 function readNum(key: string, fallback: number): number {
@@ -57,7 +57,13 @@ export function AppearancePanel() {
   const [density, setDensity] = useState<Density>(readDensity)
   const [fs, setFs] = useState(() => readNum('nf:fs', 15))
   const [lh, setLh] = useState(() => readNum('nf:lh', 1.95))
-  const [cw, setCw] = useState(() => readNum('nf:cw', 42))
+  // 栏宽单位是「字」。旧版存的是 rem（42/48/50）或旧窄档 38，这里一次性归一到新三档
+  const [cw, setCw] = useState(() => {
+    const v = Math.round(readNum('nf:cw', 40))
+    if (v <= 36) return 34
+    if (v >= 45) return 46
+    return 40
+  })
   const [festOn, setFestOn] = useState(readFestivalEnabled)
   const [wp, setWp] = useState<WritingPref>(readWritingPref)
   const todayMeta = detectFestival() ? getFestivalMeta(detectFestival()!) : null

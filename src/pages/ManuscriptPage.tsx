@@ -173,7 +173,13 @@ function Editor({
   const [findHit, setFindHit] = useState<{ total: number; nth: number } | null>(null)
   const [fs, setFs] = useState(() => safeNum('nf:fs', 15))
   const [lh, setLh] = useState(() => safeNum('nf:lh', 1.95))
-  const [cw, setCw] = useState(() => safeNum('nf:cw', 42))
+  /* 栏宽的单位是「字」，旧版存的是 rem（42/50），这里一次性归一到新三档，老偏好别停在档外 */
+  const [cw, setCw] = useState(() => {
+    const v = Math.round(safeNum('nf:cw', 40))
+    if (v === 34) return 34
+    if (v === 46 || v === 50) return 46
+    return 40
+  })
   /** 打字机滚动：输入时把光标固定在视口 1/3，不用手动往下拖 */
   const [typewriter, setTypewriter] = useState(() => safeGet('nf:typewriter') === '1')
   const pickType = (k: 'fs' | 'lh' | 'cw', v: number) => {
@@ -182,6 +188,11 @@ function Editor({
     else if (k === 'lh') setLh(v)
     else setCw(v)
   }
+  /** 纸面宽度按「目标字数 × 字号」算。原来栏宽写死 rem（42rem），字号一改行长就失真：
+   *  15px 配 42rem 是 45 字/行，已经超过「中文 40 来字要回行」的舒适线。
+   *  专注模式也不再偷偷加宽到 50rem（那是 53 字/行），只负责藏起两侧。 */
+  const paperW = Math.round(cw * fs)
+
   /* ── 选中一段 → AI 只改写法（润色 / 降重 / 降 AI 味），情节一个字都不许动 ── */
   const aiCfg = useApp((s) => s.ai)
   const aiReady = aiCfg.enabled && aiHealth(aiCfg).ok
@@ -1038,7 +1049,9 @@ function Editor({
   )
   /* 第13项：随查是可停靠的右侧窄栏。窄窗口默认收起，避免一进来正文只剩一条；
      显式偏好优先——用户手动开过之后，切章/重进都保持他的选择。 */
-  const [asideOn, setAsideOn] = useState(() => window.innerWidth >= 1280 && safeGet('nf:aside') !== '0')
+  /* 阈值从 1280 提到 1440：1280 就是 Tauri 默认窗口，开着随查纸面只剩 508px（34 字/行）；
+     1440 下开着也有 600px（40 字/行）。窄窗口想要随查，点一下「随查」就行，不必默认塞给你。 */
+  const [asideOn, setAsideOn] = useState(() => window.innerWidth >= 1440 && safeGet('nf:aside') !== '0')
   /** 随查栏宽度：左缘可拖拽，240–460px，偏好存本机 */
   const [asideWidth, setAsideWidth] = useState(() => Math.max(240, Math.min(460, safeNum('nf:aside-w', 272))))
   const asideDrag = useRef<{ x: number; w: number } | null>(null)
@@ -1507,7 +1520,8 @@ function Editor({
             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           />
         </div>
-        <div className="flex items-center gap-2">
+        {/* 1280 默认窗口下这一组会溢出到随查栏底下，「专注/随查」点不动，所以允许换行 */}
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
           <Link
             to="/foreshadows"
             title={
@@ -1693,7 +1707,7 @@ function Editor({
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line bg-paper/60 px-5 py-2 text-small text-ink-soft">
           <TypeGroup label="字号" value={fs} opts={[14, 15, 16, 17, 18]} unit="px" onPick={(v) => pickType('fs', v)} />
           <TypeGroup label="行距" value={lh} opts={[1.7, 1.95, 2.2]} onPick={(v) => pickType('lh', v)} />
-          <TypeGroup label="栏宽" value={cw} opts={[34, 42, 50]} unit="字" onPick={(v) => pickType('cw', v)} />
+          <TypeGroup label="栏宽" value={cw} opts={[34, 40, 46]} unit="字" onPick={(v) => pickType('cw', v)} />
           <button
             onClick={() => {
               const next = !typewriter
@@ -1725,10 +1739,10 @@ function Editor({
         </div>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 thin-scroll">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-6 py-5 thin-scroll">
         {/* AI 改写：只处理你选中的那一段，替换要你点，点完还能撤一步 */}
         {canEdit && ((aiReady && (sel || revised)) || revErr) ? (
-          <div className="mx-auto mb-3 w-full space-y-2" style={{ maxWidth: `${zen ? Math.max(cw, 50) : cw}rem` }}>
+          <div className="mx-auto mb-3 w-full shrink-0 space-y-2" style={{ maxWidth: `${paperW}px` }}>
             {revErr && (
               <div className="rounded-xl border border-warn-line-strong bg-warn-bg px-3 py-2 text-small text-warn-ink-soft">{revErr}</div>
             )}
@@ -1842,8 +1856,8 @@ function Editor({
           onScroll={touchPos}
           placeholder="正文。这一页只管写，校验和统计在别处。"
           /* 一行别拉太长：中文正文超过 40 来字眼睛就回行困难，这里限宽并居中 */
-          className="paper-textarea mx-auto block min-h-[420px] w-full resize-none border-0 bg-transparent text-ink outline-none placeholder:text-ink-soft/85"
-          style={{ fontSize: `${fs}px`, lineHeight: lh, maxWidth: `${zen ? Math.max(cw, 50) : cw}rem` }}
+          className="paper-textarea mx-auto block min-h-[240px] w-full min-w-0 flex-1 resize-none border-0 bg-transparent text-ink outline-none placeholder:text-ink-soft/85"
+          style={{ fontSize: `${fs}px`, lineHeight: lh, maxWidth: `${paperW}px` }}
           spellCheck={false}
         />
       </div>
@@ -1893,7 +1907,7 @@ function Editor({
       )}
 
       {/* 底栏分三组，别把五段数字排成一条：翻章 / 进度（百分比跟着条走）/ 字数（数字比单位重） / 保存状态 */}
-      <div className="flex items-center border-t border-line bg-surface py-2.5 gap-3 px-5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line bg-surface px-5 py-2.5">
         <div className="flex shrink-0 items-center gap-1">
           <Btn
             size="sm"
@@ -2677,8 +2691,9 @@ function ManuscriptInner() {
     pick(navList[next].id!)
   }
 
+  /* 顶栏是 h-14（56px = 3.5rem）。原来按 3rem 算，每页底部恒定溢出 8px，底栏被裁一条。 */
   return (
-    <div className="-mx-[var(--main-pad)] -my-6 flex h-[calc(100vh-3rem)]">
+    <div className="-mx-[var(--main-pad)] -my-6 flex h-[calc(100vh-3.5rem)]">
       <div className={`${zen ? 'hidden' : 'flex'} w-56 shrink-0 flex-col border-r border-line bg-paper-deep/40`}>
         <div className="flex items-start justify-between gap-2 border-b border-line px-4 py-3">
           <div className="min-w-0">
