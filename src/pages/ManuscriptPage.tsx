@@ -9,6 +9,7 @@ import { RequireProject } from '../components/RequireProject'
 import { PageSkeleton, Badge, Btn, EmptyHint, Select, Textarea } from '../components/ui'
 import { ExportMenu } from '../components/ExportMenu'
 import { Popover } from '../components/Popover'
+import { Dialog } from '../components/Dialog'
 import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
 import { can, loadRole, ROLE_HINT } from '../lib/permission'
@@ -839,7 +840,9 @@ function Editor({
   useEffect(() => {
     if (!zen) return
     const onEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onZen?.(false)
+      if (e.key !== 'Escape') return
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
+      onZen?.(false)
     }
     window.addEventListener('keydown', onEsc)
     return () => window.removeEventListener('keydown', onEsc)
@@ -854,17 +857,19 @@ function Editor({
         setFindOpen(true)
         requestAnimationFrame(() => document.getElementById('nf-find')?.focus())
       } else if (e.key === 'Escape') {
+        /* 有弹层开着时这一下 Esc 归弹层：一次按键只关一层。
+           React 在事件里 setState 后、DOM 还没提交，这里仍能查到那层 role=dialog。 */
+        if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
         if (findOpen) {
           setFindOpen(false)
           setFindTerm('')
           setFindHit(null)
         }
-        if (histOpen) setHistOpen(false)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [findOpen, histOpen])
+  }, [findOpen])
 
   // 另一个标签页改了同一章：自己没未保存内容就跟过去，有就交给冲突条处理
   useEffect(() => {
@@ -2034,13 +2039,11 @@ function Editor({
       {asideShown && aside}
 
       {histOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-ink/25 p-6" onClick={() => setHistOpen(false)}>
-          <div
-            role="dialog"
-            aria-label="历史版本"
-            className="max-h-[72vh] w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-surface pb-3 shadow-2xl thin-scroll"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <Dialog
+          label="历史版本"
+          onClose={() => setHistOpen(false)}
+          panelClassName="max-h-[72vh] w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-surface pb-3 shadow-2xl thin-scroll"
+        >
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-surface px-4 py-2.5">
               <span className="text-body font-medium">第 {chapter.index} 章 · 历史版本</span>
               <button
@@ -2165,18 +2168,15 @@ function Editor({
                 ))}
               </ul>
             )}
-          </div>
-        </div>
+        </Dialog>
       )}
 
       {annOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-ink/25 p-6" onClick={() => setAnnOpen(false)}>
-          <div
-            role="dialog"
-            aria-label="本章批注"
-            className="max-h-[72vh] w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-surface pb-3 shadow-2xl thin-scroll"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <Dialog
+          label="本章批注"
+          onClose={() => setAnnOpen(false)}
+          panelClassName="max-h-[72vh] w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-surface pb-3 shadow-2xl thin-scroll"
+        >
             <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-line bg-surface px-4 py-2.5">
               <span className="text-body font-medium">第 {chapter.index} 章 · 批注</span>
               {focusAnn != null && (
@@ -2338,8 +2338,7 @@ function Editor({
               </ul>
               )
             })()}
-          </div>
-        </div>
+        </Dialog>
       )}
     </div>
   )
