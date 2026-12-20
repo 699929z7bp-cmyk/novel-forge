@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as GridKey } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -2360,6 +2360,42 @@ const LIST_WIN = 60
 const LIST_PAD = 8
 
 /**
+ * 目录的一行。用 memo 顶住父组件的重渲染：
+ * 打字时只有「字数真变了」那一章会拿到新对象（queries 里复用了没变的行），
+ * 其余行 props 引用不变，React 直接跳过 —— 1500 章不至于每个字都重排一遍。
+ */
+const ChapterListItem = memo(
+  function ChapterListItem({
+    c,
+    active,
+    onPick,
+  }: {
+    c: ChapterBrief
+    active: boolean
+    onPick: (id: number) => void
+  }) {
+    return (
+      <button
+        tabIndex={-1}
+        role="option"
+        aria-selected={active}
+        data-active={active}
+        onClick={() => onPick(c.chapterId)}
+        style={{ height: LIST_ROW }}
+        className={`flex w-full items-center gap-2 rounded-lg px-2 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] ${active ? 'bg-surface shadow-sm' : 'hover:bg-surface/60'}`}
+      >
+        <span className="w-6 shrink-0 text-small text-ink-soft/85">{c.index}</span>
+        <span className="min-w-0 flex-1 truncate text-small">{c.title || '未命名'}</span>
+        {isDone(c.status) && <span className="h-1 w-1 shrink-0 rounded-full bg-brand" title="定稿" />}
+        <span className="w-11 shrink-0 text-right text-small tabular-nums text-ink-soft/85">
+          {c.wordCount ? c.wordCount.toLocaleString() : '—'}
+        </span>
+      </button>
+    )
+  },
+)
+
+/**
  * 章节目录：只渲染视口附近的一截。
  * 2000 章全量铺要挂两千个 button，每次进正文都要重排一遍；这里按固定行高建前缀和，
  * 上下各留一条撑高占位，滚动时二分找首行。
@@ -2381,6 +2417,20 @@ function ChapterList({
   // 复用错行、把某一卷的展开/高亮状态串到另一卷上。
   type Slot = { kind: 'head'; key: string; label: string; n: number } | { kind: 'row'; c: ChapterBrief }
   const ref = useRef<HTMLDivElement>(null)
+  /* onPick 是父组件每次渲染新建的箭头函数；行组件要 memo 就必须拿到稳定引用，
+     否则每一行的 props 都在变，memo 等于没写。 */
+  const pickRef = useRef(onPick)
+  pickRef.current = onPick
+  const pickStable = useCallback((id: number) => pickRef.current(id), [])
+  /* 结构签名：把「行上真正会显示的东西」压成一个串。
+     内容没变就复用上次的 slots，1500 行不用每次重铺；字数变了签名就变，该刷还是刷。 */
+  const sig = useMemo(
+    () =>
+      groups
+        .map((g) => `${g.volume?.id ?? 'none'}:${g.chapters.map((c) => `${c.chapterId},${c.wordCount},${c.status},${c.title}`).join(';')}`)
+        .join('|'),
+    [groups],
+  )
   const slots = useMemo(() => {
     const out: Slot[] = []
     for (const g of groups) {
@@ -2388,7 +2438,8 @@ function ChapterList({
       for (const c of g.chapters) out.push({ kind: 'row', c })
     }
     return out
-  }, [groups, hasVols])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig, hasVols])
   const tops = useMemo(() => {
     const t = [0]
     let h = 0
@@ -2402,19 +2453,42 @@ function ChapterList({
   const ws = Math.min(win.s, slots.length)
   const we = Math.min(Math.max(win.e, ws), slots.length)
 
-  // 换章（键盘、翻页、跳章）先把它挪进窗口，再滚到眼前
-  useEffect(() => {
+  const toActive = () => {
     const idx = slots.findIndex((s) => s.kind === 'row' && s.c.chapterId === activeId)
-    // 当前章被筛掉了：窗口回顶，不然会夹在末尾、列表看着是空的
-    if (idx < 0) {
-      setWin({ s: 0, e: LIST_WIN })
-      return
-    }
+    if (idx < 0) return -1
     setWin((w) => (idx >= w.s && idx < w.e ? w : { s: Math.max(0, idx - 8), e: idx + LIST_WIN }))
+    return idx
+  }
+
+  // 首次挂载（含换搜索词后重挂）：直接定位当前章，别让作者自己去翻
+  useEffect(() => {
+    if (toActive() < 0) return
     requestAnimationFrame(() =>
       ref.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' }),
     )
-  }, [activeId, slots])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  /* 换章（键盘、翻页、跳章）跟到眼前 —— 依赖只有 activeId。
+     原来把 slots 也列进依赖：打字让字数变 → slots 变 → 这里把列表拽回当前章，
+     作者滚到别处看设定，打一个字就跳回去。抢滚动就是这一行。 */
+  useEffect(() => {
+    if (toActive() < 0) {
+      setWin({ s: 0, e: LIST_WIN })
+      return
+    }
+    requestAnimationFrame(() =>
+      ref.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' }),
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeId])
+
+  // 结构变了（换筛选 / 搜索 / 分卷）：当前章可能被筛掉，窗口回顶，列表不至于看着是空的
+  useEffect(() => {
+    const idx = slots.findIndex((s) => s.kind === 'row' && s.c.chapterId === activeId)
+    if (idx < 0) setWin({ s: 0, e: LIST_WIN })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig])
 
   const onScroll = () => {
     const el = ref.current
@@ -2464,25 +2538,12 @@ function ChapterList({
             <span className="shrink-0 tabular-nums">{s.n} 章</span>
           </div>
         ) : (
-          <button
+          <ChapterListItem
             key={s.c.chapterId}
-            tabIndex={-1}
-            role="option"
-            aria-selected={s.c.chapterId === activeId}
-            data-active={s.c.chapterId === activeId}
-            onClick={() => onPick(s.c.chapterId)}
-            style={{ height: LIST_ROW }}
-            className={`flex w-full items-center gap-2 rounded-lg px-2 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
-              s.c.chapterId === activeId ? 'bg-surface shadow-sm' : 'hover:bg-surface/60'
-            }`}
-          >
-            <span className="w-6 shrink-0 text-small text-ink-soft/85">{s.c.index}</span>
-            <span className="min-w-0 flex-1 truncate text-small">{s.c.title || '未命名'}</span>
-            {isDone(s.c.status) && <span className="h-1 w-1 shrink-0 rounded-full bg-brand" title="定稿" />}
-            <span className="w-11 shrink-0 text-right text-small tabular-nums text-ink-soft/85">
-              {s.c.wordCount ? s.c.wordCount.toLocaleString() : '—'}
-            </span>
-          </button>
+            c={s.c}
+            active={s.c.chapterId === activeId}
+            onPick={pickStable}
+          />
         ),
       )}
       {botH > 0 && <div aria-hidden style={{ height: botH }} />}
@@ -2550,6 +2611,25 @@ function ManuscriptInner() {
     () => (activeMaybe ? db.chapters.get(activeMaybe.chapterId) : undefined),
     [activeMaybe?.chapterId],
   )
+
+  /* 目录筛选与分卷：必须放在任何 early return 之前 —— 它们是 useMemo，
+     跟着「加载中 → 有数据」两次渲染走不同分支，React 会直接报「hook 数量不一致」。 */
+  // 搜「第12章」「12章」和搜「12」一视同仁；作者不会记得搜索框只认裸数字
+  const kw = chapterQuery(q)
+  /* 这两步都是全书遍历：1500 章时每换一次引用就是 3000 次回调。
+     打字会刷新字数（rev 每 200ms 动一次），不挂 memo 就是每 200ms 重排一遍目录。 */
+  const navList = useMemo(
+    () =>
+      sorted.filter((c) => {
+        if (filter === 'empty' && c.wordCount > 0) return false
+        if (filter === 'draft' && (isDone(c.status) || c.wordCount === 0)) return false
+        if (filter === 'done' && !isDone(c.status)) return false
+        if (kw && !`${c.index} ${c.title ?? ''}`.toLowerCase().includes(kw)) return false
+        return true
+      }),
+    [sorted, filter, kw],
+  )
+  const groups = useMemo(() => groupByVolume(navList, volumes ?? []), [navList, volumes])
 
 
   /** 上次写到第几章：从侧栏点「正文」进来、或者刷新，都回到那一章 */
@@ -2674,17 +2754,7 @@ function ManuscriptInner() {
     draft: sorted.filter((c) => !isDone(c.status) && c.wordCount > 0).length,
     done: sorted.filter((c) => isDone(c.status)).length,
   }
-  // 搜「第12章」「12章」和搜「12」一视同仁；作者不会记得搜索框只认裸数字
-  const kw = chapterQuery(q)
-  const navList = sorted.filter((c) => {
-    const words = c.wordCount
-    if (filter === 'empty' && words > 0) return false
-    if (filter === 'draft' && (isDone(c.status) || words === 0)) return false
-    if (filter === 'done' && !isDone(c.status)) return false
-    if (kw && !`${c.index} ${c.title ?? ''}`.toLowerCase().includes(kw)) return false
-    return true
-  })
-  const groups = groupByVolume(navList, volumes ?? [])
+  // 目录筛选与分卷的计算已提前到 hooks 区（useMemo 不能放在 early return 之后）
 
   /** 目录用 ↑↓ 走：十章的短篇和六十章的长篇，手都不用去够鼠标 */
   const onListKey = (e: GridKey) => {

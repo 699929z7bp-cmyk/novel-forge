@@ -32,7 +32,7 @@ const check = (name, ok, detail) => {
   R.push(ok)
 }
 
-const seed = (page) => page.evaluate(() => new Promise((res) => {
+const seed = (page, count = 3) => page.evaluate((n) => new Promise((res) => {
   localStorage.setItem('nf:sync-token', 'e2e')
   localStorage.setItem('nf:sync-user', 'e2e')
   localStorage.setItem('nf:active-role', '作者')
@@ -50,13 +50,14 @@ const seed = (page) => page.evaluate(() => new Promise((res) => {
     tx.objectStore('projects').put({ id: 1, gid: crypto.randomUUID(), title: '投影回归', genreGroup: '玄幻', subGenres: [], tags: [], pitch: '', channel: '男频免费', chapterWords: 2500, createdAt: now, updatedAt: now })
     const mk = (id, index, title, content) => ({ id, gid: crypto.randomUUID(), projectId: 1, index, title, goal: '', conflict: '', hookType: '', pleasureType: '', characterIds: [], wordTarget: 2500, content, status: 'draft', createdAt: now, updatedAt: now })
     tx.objectStore('chapters').put(mk(1, 1, '第一章 雪夜', '甲'.repeat(600)))
-    tx.objectStore('chapters').put(mk(2, 2, '第二章 灰烬', '乙'.repeat(300)))
-    tx.objectStore('chapters').put(mk(3, 3, '第三章 空章', ''))
+    if (n >= 2) tx.objectStore('chapters').put(mk(2, 2, '第二章 灰烬', '乙'.repeat(300)))
+    if (n >= 3) tx.objectStore('chapters').put(mk(3, 3, '第三章 空章', ''))
+    for (let i = 4; i <= n; i++) tx.objectStore('chapters').put(mk(i, i, `第${i}章 长夜`, '丙'.repeat(150)))
     tx.oncomplete = () => res(true)
     tx.onerror = () => res(false)
   }
   r.onerror = () => res(false)
-}))
+}), count)
 
 const metaRows = (page) => page.evaluate(() => new Promise((res) => {
   const r = indexedDB.open('novel-forge')
@@ -143,6 +144,30 @@ check('刷新二次进入 ≤ 2500ms', boot2 <= 2500, boot2)
 
 check('全程无页面异常', errs.length === 0, errs)
 
+/* 目录不许抢滚动：把列表滚到别处，回正文打字，列表位置必须一动不动。
+   这是第 2 批 2-2 的验收项 —— 依赖里挂着 slots 就会在这里翻车。 */
+const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 840 } })
+const p2 = await ctx2.newPage()
+await p2.goto(BASE)
+await seed(p2, 40)
+await p2.goto(BASE + '/#/manuscript?index=20')
+await p2.waitForSelector('textarea[aria-label="正文编辑区"]', { timeout: 20000 })
+await p2.waitForSelector('div[role="listbox"]', { timeout: 20000 })
+await sleep(1500)
+const list = p2.locator('div[role="listbox"]')
+const scrollBefore = await list.evaluate((el) => { el.scrollTop = 300; return el.scrollTop })
+await sleep(300)
+const posBefore = await list.evaluate((el) => el.scrollTop)
+await p2.locator('textarea[aria-label="正文编辑区"]').click()
+await p2.keyboard.press('Control+End')
+await p2.keyboard.type('不跳不跳不跳', { delay: 20 })
+await sleep(1500)
+const posAfter = await list.evaluate((el) => el.scrollTop)
+check('滚开目录后打字，目录位置不动', posBefore > 0 && posBefore === posAfter, { posBefore, posAfter, scrollBefore })
+const tailText = await p2.evaluate(() => document.querySelector('textarea[aria-label="正文编辑区"]')?.value.slice(-6) ?? '')
+check('打字落在当前章（第 20 章）', tailText.includes('不跳'), tailText)
+
+await ctx2.close()
 await ctx.close()
 await browser.close()
 server.kill()
