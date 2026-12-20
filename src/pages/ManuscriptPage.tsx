@@ -1069,6 +1069,26 @@ function Editor({
     asideDrag.current = null
     safeSet('nf:aside-w', String(asideWidth))
   }
+  /* 宽度协商（第 3 批 3-1）：能不能开随查，不能看「开了之后挤成什么样」——
+     一收起纸面就变宽、又该打开，会来回抖。这里量外层容器总宽（与随查开关无关），
+     按「假设打开、纸面还剩多少」判断：不足 620px（约 40 字/行）就临时收起。
+     只影响这一次显示，不改 nf:aside 偏好：窗口拉宽、或收起章节列表，自动回来。 */
+  const [workW, setWorkW] = useState(0)
+  const workRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    const el = workRef.current
+    if (!el) return
+    const sync = () => setWorkW(Math.round(el.getBoundingClientRect().width))
+    const ro = new ResizeObserver(sync)
+    ro.observe(el)
+    sync()
+    return () => ro.disconnect()
+  }, [])
+  /* 判据用「正文列宽」而不是「纸面宽」：纸面有栏宽上限（约 600px），
+     窗口拉到 2000 也还是 600，永远达不到 620 —— 拿它判断会导致随查永远开不起来。 */
+  const colIfAside = workW - asideWidth
+  const asideNarrow = !!asideOn && workW > 0 && colIfAside < 620
+  const asideShown = !!asideOn && !zen && !asideNarrow
   /* 随查不需要跟着每个键走：每敲一个字就把人物、词条、数值各扫一遍全文，
      9000 字 × N 个实体是这一页最贵的一步。用一份 300ms 防抖后的正文去匹配，
      打字时右栏慢半拍，编辑器不受影响。 */
@@ -1414,7 +1434,7 @@ function Editor({
   )
 
   return (
-    <div className="flex min-h-0 flex-1">
+    <div ref={workRef} className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
       {conflict && (
         <div className="border-b border-danger-line bg-danger-bg px-5 py-2.5 text-small text-danger-ink-strong">
@@ -1637,15 +1657,28 @@ function Editor({
                 setAsideOn(!asideOn)
                 safeSet('nf:aside', asideOn ? '0' : '1')
               }}
-              title={asideOn ? '收起右侧随查栏' : '打开随查栏（细纲 / 伏笔 / 人物 / 名词 / 数值）；可拖左缘调宽'}
+              title={
+                asideNarrow
+                  ? `窗口太窄，随查已临时收起（打开后正文只剩 ${Math.max(0, colIfAside)}px）；拉宽窗口或收起章节列表会自动恢复`
+                  : asideOn
+                    ? '收起右侧随查栏'
+                    : '打开随查栏（细纲 / 伏笔 / 人物 / 名词 / 数值）；可拖左缘调宽'
+              }
               aria-pressed={!!asideOn}
-              className={`inline-flex h-7 shrink-0 items-center rounded-md border px-1.5 text-small transition-colors ${
+              data-forced={asideNarrow ? 'narrow' : undefined}
+              className={`relative inline-flex h-7 shrink-0 items-center rounded-md border px-1.5 text-small transition-colors ${
                 asideOn
                   ? 'border-brand/40 bg-brand/5 text-brand'
                   : 'border-line/70 text-ink-soft/85 hover:border-brand/35 hover:text-brand'
               }`}
             >
               随查
+              {asideNarrow && (
+                <span
+                  aria-hidden
+                  className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-amber-500 ring-1 ring-surface"
+                />
+              )}
             </button>
           )}
         </div>
@@ -1998,7 +2031,7 @@ function Editor({
         </button>
       </div>
       </div>
-      {asideOn && !zen && aside}
+      {asideShown && aside}
 
       {histOpen && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-ink/25 p-6" onClick={() => setHistOpen(false)}>
