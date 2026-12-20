@@ -11,7 +11,7 @@
  * 跑法：npm run test:e2e:outline   （先 npm run build）
  */
 import { spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
 const root = path.resolve(import.meta.dirname, '..')
@@ -51,9 +51,16 @@ const check = (name, ok) => {
   if (!ok) fail.push(name)
 }
 
-const CHROME =
-  process.env.PW_CHROME ??
-  'C:\\Users\\Administrator\\AppData\\Local\\ms-playwright\\chromium-1234\\chrome-win64\\chrome.exe'
+/* 本机 chromium 版本号会变（1234 → 1255 …），写死路径会让脚本在新机器上直接崩：按目录里最大的版本号找 */
+const PW_DIR = (process.env.PW_DIR ?? `${process.env.LOCALAPPDATA ?? ''}\\ms-playwright`).replace(/\\$/, '')
+const found = existsSync(PW_DIR)
+  ? readdirSync(PW_DIR)
+      .filter((d) => /^chromium-\d+$/.test(d))
+      .sort((a, b) => Number(b.split('-')[1]) - Number(a.split('-')[1]))
+      .map((d) => `${PW_DIR}\\d\\chrome-win64\\chrome.exe`.replace('\\d\\', `\\${d}\\`))
+      .find(existsSync)
+  : undefined
+const CHROME = process.env.PW_CHROME ?? found
 const browser = await chromium.launch({
   headless: true,
   ...(existsSync(CHROME) ? { executablePath: CHROME } : {}),

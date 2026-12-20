@@ -27,13 +27,15 @@ function bodyLength(text: string): number {
 
 /** 一句话定位：像什么 + 哪里不一样。complete 才是真的完成，text 只负责显示。 */
 export function composeOneLineState(dir: Pick<DirectionProfile, 'likeWhat' | 'different' | 'oneLine'>): OneLineState {
-  const manual = dir.oneLine.trim()
+  /* 老库里的 direction 行可能缺字段（v26 之前只存了部分维度）：
+     这里必须空串兜底，否则正文页一进就白屏 —— 一个缺字段不该让人打不开稿子。 */
+  const manual = (dir.oneLine ?? '').trim()
   if (manual) {
     const complete = bodyLength(manual) >= 12
     return { text: manual, complete, reason: complete ? 'manual' : 'too-short' }
   }
-  const like = dir.likeWhat.trim().replace(/^像[：:，,]?/, '')
-  const diff = dir.different.trim()
+  const like = (dir.likeWhat ?? '').trim().replace(/^像[：:，,]?/, '')
+  const diff = (dir.different ?? '').trim()
   if (like && diff) {
     const text = `像${like}，但${diff}`
     const complete = bodyLength(like) >= 2 && bodyLength(diff) >= 2 && bodyLength(text) >= 8
@@ -537,10 +539,12 @@ export function directionIssues(
   manuscript?: ManuscriptStyle,
 ): DirIssue[] {
   if (!dir) return []
+  /* 老库的 direction 行可能缺字段：这里少一个 ?? '' 就是正文页白屏。
+     这条以前只在页面里被调用，一缺字段整页起不来 —— 补兜底比修页面便宜。 */
   const touched =
     [dir.pov, dir.structure, dir.tone, dir.style, dir.mainPleasure, dir.mainHook, dir.likeWhat, dir.different, dir.oneLine].some(
-      (v) => !!v.trim(),
-    ) || (dir.discipline ?? []).some((v) => !!v.trim())
+      (v) => !!(v ?? '').trim(),
+    ) || (dir.discipline ?? []).some((v) => !!(v ?? '').trim())
   if (!touched) return []
 
   const ctx: DirectionContext = { dir, project, chapters, characters, manuscript }

@@ -211,6 +211,56 @@ try {
   check('留底内容正是被覆盖的那一版', backup?.content, MINE)
   info('覆盖前后快照数', [snapsPreCover.length, snapsPostCover.length])
 
+  // ---------- 4) 第 4 批：两个手写浮层换成 Dialog 之后，Esc 与滚动锁 ----------
+  await page.evaluate(() => document.querySelector('[data-testid="save-dot"]').closest('button').click())
+  await page.waitForSelector('[role="dialog"][aria-label="历史版本"]', { timeout: 6000 })
+  const locked = await page.evaluate(() => document.body.style.overflow)
+  check('历史面板打开时锁住页面滚动', locked, 'hidden')
+  const histText = await page.evaluate(() => document.querySelector('[role="dialog"][aria-label="历史版本"]').innerText)
+  check('历史里能看见两条不同来源（手动保存前 / 冲突覆盖前留底）',
+    [histText.includes('手动保存前'), histText.includes('冲突覆盖前留底')], [true, true])
+  await page.keyboard.press('Escape')
+  await sleep(250)
+  const afterEsc = await page.evaluate(() => ({
+    open: !!document.querySelector('[role="dialog"][aria-label="历史版本"]'),
+    overflow: document.body.style.overflow,
+  }))
+  check('历史面板 Esc 关掉且滚动锁恢复', [afterEsc.open, afterEsc.overflow === ''], [false, true])
+
+  await page.getByRole('button', { name: /^批注/ }).click()
+  await page.waitForSelector('[role="dialog"][aria-label="本章批注"]', { timeout: 6000 })
+  await page.keyboard.press('Escape')
+  await sleep(250)
+  const annClosed = await page.evaluate(() => {
+    const btn = [...document.querySelectorAll('button')].find((b) => (b.textContent ?? '').trim().startsWith('批注'))
+    return {
+      open: !!document.querySelector('[role="dialog"][aria-label="本章批注"]'),
+      focusOnAnn: document.activeElement === btn,
+    }
+  })
+  check('批注面板 Esc 关掉且焦点回到「批注」按钮', annClosed, { open: false, focusOnAnn: true })
+
+  // ---------- 5) 第 8 批：替换范围三档 + 单处替换真生效 ----------
+  await page.locator('textarea[aria-label="正文编辑区"]').click()
+  await page.keyboard.press('Control+f')
+  await page.waitForSelector('#nf-find', { timeout: 6000 })
+  await page.fill('#nf-find', '另一窗口')
+  await sleep(300)
+  const scope = await page.evaluate(() => {
+    const el = document.querySelector('[aria-label="替换范围"]')
+    if (!el) return null
+    return { value: el.value, opts: [...el.querySelectorAll('option')].map((o) => o.textContent) }
+  })
+  check('替换范围默认「本章」且三档可选（本章 / 本卷 / 全书）',
+    scope ? [scope.value, scope.opts] : null, ['chapter', ['本章', '本卷', '全书']])
+
+  await page.fill('#nf-repl', '这一窗口')
+  await sleep(200)
+  await page.click('[data-testid="nf-replace-one"]')
+  await sleep(400)
+  const bodyAfter = await page.evaluate(() => document.querySelector('textarea[aria-label="正文编辑区"]').value)
+  check('单处替换生效（第一处换成新词，其余不动）', bodyAfter, '这一窗口改过的版本。')
+
   check('全程无页面异常', errors, [])
   await ctx.close()
 } catch (e) {
