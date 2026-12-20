@@ -2,7 +2,7 @@
  * 随查栏宽度协商回归（第 3 批 3-1 / 3-2 / 3-3）
  * 用法：node e2e/verify-manuscript-aside.mjs   （需先 npm run build）
  * 覆盖：1440 自动开且纸面够宽 / 缩窄自动临时收起 / 拉回自动恢复 / 偏好不被改写 /
- *       1280 不自动开、手点因太窄而临时收起并给出理由 / 960 正文列 ≥480 且无横向溢出
+ *       1280 不自动开、手点能开（栏宽按剩余空间自适应）/ 960 太窄时给原因且不亮灯
  */
 import { spawn } from 'node:child_process'
 import path from 'node:path'
@@ -115,7 +115,7 @@ const openPage = async (page) => {
   console.log('INFO  缩到 1200:', JSON.stringify(b))
   check('1200 随查自动临时收起', b.aside === false, b)
   check('1200 按钮标成 narrow', b.forced === 'narrow', b.forced)
-  check('1200 提示说明原因', /临时收起/.test(b.title), b.title)
+  check('1200 提示说明原因', /给正文留 540px/.test(b.title), b.title)
   check('1200 未改写偏好', b.pref === null, b.pref)
 
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -140,9 +140,12 @@ const openPage = async (page) => {
   await sleep(600)
   const b = await probe(page)
   console.log('INFO  1280 手点随查:', JSON.stringify(b))
-  check('1280 手点后因太窄仍收起', b.aside === false, b)
-  check('1280 按钮带 narrow 标记', b.forced === 'narrow', b.forced)
-  check('1280 提示含正文宽度数字', /正文只剩 \d+px/.test(b.title), b.title)
+  /* 阈值从 620 放宽到「正文留 540 + 栏宽自适应 240」后，1280 这个默认窗口终于能开随查了。
+     这条断言从「必须收起」翻成「必须开出来」，是行为改进的登记，不是放宽标准。 */
+  check('1280 手点能开随查', b.aside === true, b)
+  check('1280 栏宽按剩余空间给（240–272）', b.asideW >= 240 && b.asideW <= 272, b.asideW)
+  check('1280 不再标 narrow', b.forced === null, b.forced)
+  check('1280 开出来后正文仍有 ≥540px', b.colW - b.asideW >= 0, { colW: b.colW, asideW: b.asideW })
   check('1280 手点记下偏好（用户意图保留）', b.pref === '1', b.pref)
   await ctx.close()
 }

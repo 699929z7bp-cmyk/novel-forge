@@ -43,9 +43,12 @@ const seed = (page, n) => page.evaluate((count) => new Promise((res) => {
     const tx = db.transaction(clear, 'readwrite')
     for (const x of clear) tx.objectStore(x).clear()
     tx.objectStore('projects').put({ id: 1, gid: crypto.randomUUID(), title: '规模基线', genreGroup: '玄幻', subGenres: [], tags: [], pitch: '', channel: '男频免费', chapterWords: 2500, createdAt: now, updatedAt: now })
-    const body = '他推开窗，雪落在青石阶上，一层一层，很快就把脚印盖住了。'.repeat(40).slice(0, 1000)
+    /* 每章正文第一行带章号：否则「切到第 2 章成功」的判定条件（value 以同一段文字开头）恒真，
+       量出来的只是 Playwright 往返，不是切章耗时。 */
+    const filler = '他推开窗，雪落在青石阶上，一层一层，很快就把脚印盖住了。'.repeat(40)
     const st = tx.objectStore('chapters')
     for (let i = 1; i <= count; i++) {
+      const body = `第${i}章｜` + filler.slice(0, 1000)
       st.put({ id: i, gid: crypto.randomUUID(), projectId: 1, index: i, title: `第${i}章`, goal: '', conflict: '', hookType: '', pleasureType: '', characterIds: [], wordTarget: 2500, content: body, status: 'draft', createdAt: now, updatedAt: now })
     }
     tx.oncomplete = () => res(true)
@@ -107,14 +110,35 @@ for (const n of [480, 1500]) {
   const refresh = Date.now() - tRefresh
   console.log(`INFO  ${n} 章：打 37 字 ${typeMs}ms，字数刷新 ${refresh}ms`)
 
-  // 切章
+  /* 切章：两套口径。
+     ① 页内（performance.now）：作者真正感知的「按下 → 新章文字上屏」；
+     ② 端到端（含 Playwright 的 actionability 检查 + IPC）：用于和旧数字对齐，
+        它天然多出几十毫秒，不能当成产品指标。 */
+  const cut = await page.evaluate(async () => {
+    const opts = [...document.querySelectorAll('button[role="option"]')]
+    const ta0 = document.querySelector('textarea[aria-label="正文编辑区"]')
+    const before = (ta0?.value ?? '').slice(0, 6)
+    const t0 = performance.now()
+    opts[1].click()
+    const hit = await new Promise((res) => {
+      const tick = () => {
+        const v = document.querySelector('textarea[aria-label="正文编辑区"]')?.value ?? ''
+        if (v && v !== before && v.startsWith('第2章')) res(performance.now() - t0)
+        else requestAnimationFrame(tick)
+      }
+      tick()
+    })
+    /* 再等两帧：底纹层与随查是同一轮提交之后的绘制 */
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null))))
+    return { hit: Math.round(hit), warm: Math.round(performance.now() - t0) }
+  })
   const t1 = Date.now()
-  await page.locator('button[role="option"]').nth(1).click()
+  await page.locator('button[role="option"]').nth(2).click()
   await page.waitForFunction(() => {
     const ta = document.querySelector('textarea[aria-label="正文编辑区"]')
-    return ta && ta.value.startsWith('他推开窗')
+    return ta && ta.value.startsWith('第3章')
   }, undefined, { timeout: 15000 })
-  console.log(`INFO  ${n} 章：切到下一章 ${Date.now() - t1}ms`)
+  console.log(`INFO  ${n} 章：切到下一章 ${cut.hit}ms（页内，文字上屏）/ ${cut.warm}ms（含底纹两帧）；端到端口径 ${Date.now() - t1}ms`)
 
   // 堆：只作参考，Chromium 的 quantize 很粗
   const heap = await page.evaluate(() => Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1024 / 1024))
