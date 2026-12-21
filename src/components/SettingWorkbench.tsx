@@ -75,6 +75,8 @@ export interface WorkbenchConfig<T extends RowLike> {
   hint?: ReactNode
   /** 详情顶部附加面板（AI 辅助等） */
   detailTop?: ReactNode
+  /** 列表工具栏里的这一栏专属动作（名词表的「从正文反推」，与导入并列） */
+  toolbarExtra?: ReactNode
   /** 详情底部的这一栏专属提示（旧类型、迁移说明） */
   detailNote?: (r: T) => ReactNode
   requiredKeys?: string[]
@@ -1562,6 +1564,7 @@ export function SettingWorkbench<T extends RowLike>({
                     if (f) void importFile(f)
                   }}
                 />
+                {config.toolbarExtra}
                 <button
                   type="button"
                   onClick={() => importRef.current?.click()}
