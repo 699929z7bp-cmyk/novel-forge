@@ -1532,33 +1532,80 @@ function SettingInner() {
           })}
         </div>
 
-        {audit.length > 0 && (
-          <ul className="mt-2 divide-y divide-line/70">
-            {auditPageRows.map((it) => (
-              <li key={it.key}>
-                <button
-                  type="button"
-                  onClick={() => jumpToAudit(it)}
-                  className="flex w-full items-start gap-2 px-0.5 py-1.5 text-left text-small leading-relaxed hover:text-ink"
-                >
-                  <span
-                    className={`mt-0.5 shrink-0 rounded px-1 text-micro ${
-                      it.level === 'red' ? 'bg-danger-bg text-danger-ink' : 'bg-paper-deep text-ink-soft'
-                    }`}
+        {/* 「所有类型」下按类型聚合成一行：45 条「从未引用」原本要占 45 行，
+            把首屏撑成三屏，真正要改的第一条反而看不见。点一行就筛到那一类。 */}
+        {audit.length > 0 && auditKind === 'all' && (
+          <ul className="mt-2 divide-y divide-line/70" data-audit-groups>
+            {AUDIT_ORDER.filter((k) => (auditN[k] ?? 0) > 0).map((k) => {
+              const group = audit.filter((it) => it.kind === k)
+              const preview = group.slice(0, 3).map((x) => x.name).join('、')
+              const red = group.some((x) => x.level === 'red')
+              return (
+                <li key={k}>
+                  <button
+                    type="button"
+                    data-audit-group={k}
+                    onClick={() => chooseAuditKind(k)}
+                    className="flex w-full items-start gap-2 px-0.5 py-1.5 text-left text-small leading-relaxed hover:text-ink"
                   >
-                    {AUDIT_LABEL[it.kind]}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="font-medium text-ink">{it.name}</span>
-                    <span className="text-ink-soft"> · {it.detail}</span>
-                  </span>
-                  <span className="shrink-0 text-ink-soft/70">{it.tab} →</span>
-                </button>
-              </li>
-            ))}
+                    <span
+                      className={`mt-0.5 shrink-0 rounded px-1 text-micro ${
+                        red ? 'bg-danger-bg text-danger-ink' : 'bg-paper-deep text-ink-soft'
+                      }`}
+                    >
+                      {AUDIT_LABEL[k]}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="font-medium tabular-nums text-ink">{group.length} 条</span>
+                      <span className="text-ink-soft">
+                        {' · '}
+                        {preview}
+                        {group.length > 3 ? ` 等 ${group.length} 条` : ''}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-ink-soft/70">看这 {group.length} 条 →</span>
+                  </button>
+                </li>
+              )
+            })}
           </ul>
         )}
-        {auditPageCount > 1 && (
+        {audit.length > 0 && auditKind !== 'all' && (
+          <>
+            <button
+              type="button"
+              onClick={() => chooseAuditKind('all')}
+              className="mt-2 inline-flex items-center rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-[color,border-color] hover:border-ink-soft/35 hover:text-ink "
+            >
+              ← 回到全部类型
+            </button>
+            <ul className="mt-2 divide-y divide-line/70">
+              {auditPageRows.map((it) => (
+                <li key={it.key}>
+                  <button
+                    type="button"
+                    onClick={() => jumpToAudit(it)}
+                    className="flex w-full items-start gap-2 px-0.5 py-1.5 text-left text-small leading-relaxed hover:text-ink"
+                  >
+                    <span
+                      className={`mt-0.5 shrink-0 rounded px-1 text-micro ${
+                        it.level === 'red' ? 'bg-danger-bg text-danger-ink' : 'bg-paper-deep text-ink-soft'
+                      }`}
+                    >
+                      {AUDIT_LABEL[it.kind]}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="font-medium text-ink">{it.name}</span>
+                      <span className="text-ink-soft"> · {it.detail}</span>
+                    </span>
+                    <span className="shrink-0 text-ink-soft/70">{it.tab} →</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {auditKind !== 'all' && auditPageCount > 1 && (
           <div className="mt-2 flex items-center justify-between gap-2 text-small text-ink-soft">
             <span className="tabular-nums">
               第 {auditPageSafe + 1} / {auditPageCount} 页 · 共 {auditList.length} 条

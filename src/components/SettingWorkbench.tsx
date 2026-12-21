@@ -415,7 +415,12 @@ function DetailPane<T extends RowLike>({
     const blocked = guard?.(key, next)
     if (blocked) {
       toast(blocked, 'error')
-      setDraft(row)
+      // 只回滚被拦的这一格：整行 setDraft(row) 会把同一次编辑里别的已改字段
+      // 一起退回库里的旧值（屏上退回去、pending 还在，350ms 后又被写回来，看着像丢字）
+      const back = (row as unknown as Record<string, unknown>)[key] ?? null
+      setDraft((d) => (d ? ({ ...d, [key]: back } as T) : d))
+      const { [key]: _blocked, ...rest } = pending.current
+      pending.current = rest
       return
     }
     setDraft((d) => ({ ...d, [key]: next }) as T)
@@ -1303,6 +1308,9 @@ export function SettingWorkbench<T extends RowLike>({
           ref={listRef}
           role="listbox"
           aria-label={config.addLabel}
+          aria-activedescendant={
+            selected != null && visible.some((r) => r.id === selected) ? `set-opt-${selected}` : undefined
+          }
           tabIndex={0}
           onKeyDown={onListKey}
           className="thin-scroll min-h-[240px] flex-1 overflow-y-auto p-1 outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
@@ -1327,6 +1335,7 @@ export function SettingWorkbench<T extends RowLike>({
               return (
                 <div
                   key={r.id}
+                  id={`set-opt-${r.id}`}
                   role="option"
                   aria-selected={on}
                   data-row-id={r.id}

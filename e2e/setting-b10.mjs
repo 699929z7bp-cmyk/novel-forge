@@ -261,15 +261,27 @@ const readTiers = (page) =>
     await expand.click()
     await sleep(500)
   }
-  const auditText = await page.evaluate(() => {
-    const sec = [...document.querySelectorAll('section, div')].find((el) => /设定自检/.test(el.textContent ?? ''))
-    return sec ? sec.innerText : ''
-  })
-  note('自检区文本', auditText.slice(0, 400))
-  check('自检报出「出现太晚」', /出现太晚/.test(auditText), true)
-  check('自检说清「只有 3 章」（不存在的章号）', /只有 3 章/.test(auditText), true)
-  check('自检报出「跨表重名」', /跨表重名/.test(auditText), true)
-  check('自检说清哪个名字撞了（李剑）', /李剑/.test(auditText), true)
+  const auditTextOf = () =>
+    page.evaluate(() => {
+      const sec = [...document.querySelectorAll('section, div')].find((el) => /设定自检/.test(el.textContent ?? ''))
+      return sec ? sec.innerText : ''
+    })
+  let auditText = await auditTextOf()
+  note('自检聚合视图', auditText.slice(0, 400))
+  check('聚合：「出现太晚」一行带 1 条', /出现太晚\s*1 条/.test(auditText), true)
+  check('聚合：「跨表重名」一行带 2 条', /跨表重名\s*2 条/.test(auditText), true)
+  check('聚合：预览里直接看到撞的名字（李剑）', /李剑/.test(auditText), true)
+  check('聚合：类型行不超过 13 行（45 条也不铺满一屏）', (await page.locator('[data-audit-groups] li').count()) <= 13, true)
+
+  await page.locator('[data-audit-group="late"]').click()
+  await sleep(500)
+  auditText = await auditTextOf()
+  note('点聚合行后的明细', auditText.slice(0, 300))
+  check('点「出现太晚」聚合行 → 筛到这一类', /出现太晚/.test(auditText), true)
+  check('明细说清「只有 3 章」（不存在的章号）', /只有 3 章/.test(auditText), true)
+  await page.getByRole('button', { name: /回到全部类型/ }).click()
+  await sleep(400)
+  check('点「← 回到全部类型」回到聚合视图', await page.locator('[data-audit-groups]').count(), 1)
   check('无页面异常', errors, [])
   await ctx.close()
 }

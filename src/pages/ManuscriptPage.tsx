@@ -3899,6 +3899,7 @@ const ChapterListItem = memo(
     const stateWord = done ? '已完稿' : empty ? '空章' : '草稿'
     return (
       <button
+        id={`ch-opt-${c.chapterId}`}
         tabIndex={-1}
         role="option"
         aria-selected={active}
@@ -4048,6 +4049,10 @@ function ChapterList({
       tabIndex={0}
       role="listbox"
       aria-label="章节列表（↑↓ 选择，回车进正文）"
+      aria-activedescendant={(() => {
+        const i = slots.findIndex((s) => s.kind === 'row' && s.c.chapterId === activeId)
+        return activeId != null && i >= ws && i < we ? `ch-opt-${activeId}` : undefined
+      })()}
       onKeyDown={onKeyDown}
       onScroll={onScroll}
       onFocus={(e) => {
