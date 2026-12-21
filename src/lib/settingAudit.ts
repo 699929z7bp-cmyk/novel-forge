@@ -32,6 +32,7 @@ export type AuditKind =
   | 'volume'
   | 'constraint'
   | 'faction'
+  | 'ghost'
   | 'unit'
   | 'range'
   | 'late'
@@ -71,6 +72,7 @@ export const AUDIT_LABEL: Record<AuditKind, string> = {
   volume: '没标释放卷',
   constraint: '约束没生效',
   faction: '势力关系矛盾',
+  ghost: '关系指向不存在',
   unit: '数值没单位',
   range: '标了不存在的卷',
   late: '出现太晚',
@@ -83,6 +85,7 @@ export const AUDIT_ORDER: AuditKind[] = [
   'dupname',
   'dimension',
   'faction',
+  'ghost',
   'empty',
   'late',
   'unused',
@@ -434,6 +437,31 @@ export function auditSettings(input: AuditInput): AuditItem[] {
     })
   }
 
+  /* 9b. 关系里写了不存在的势力：改过名 / 手输过之后最常见的一处空洞 */
+  const factionNames = new Set(factions.map((f) => trim(f.name)).filter(Boolean))
+  for (const f of factions) {
+    if (f.id == null) continue
+    const self = trim(f.name)
+    const ghosts = [
+      ...new Set(
+        [...(f.allies ?? []), ...(f.enemies ?? [])]
+          .map(trim)
+          .filter((x) => x && x !== self && !factionNames.has(x)),
+      ),
+    ]
+    if (!ghosts.length) continue
+    out.push({
+      key: `ghost|${f.id}`,
+      kind: 'ghost',
+      level: 'yellow',
+      table: 'factions',
+      id: f.id,
+      name: f.name || '（未命名）',
+      detail: `关系里写了「${ghosts.join('、')}」，势力表里没有这一条 —— 要么补上这条势力，要么把名字改对。关系图不会画这一条`,
+      tab: '势力',
+    })
+  }
+
   /* 10. 数值没单位：只比数字不比单位，正文里的「十」和「十万」会互相误报 */
   for (const n of numerics) {
     if (n.id == null || !trim(n.name)) continue
@@ -508,6 +536,7 @@ export function auditCounts(items: AuditItem[]): Record<AuditKind, number> {
     volume: 0,
     constraint: 0,
     faction: 0,
+    ghost: 0,
     unit: 0,
     range: 0,
     late: 0,

@@ -37,7 +37,7 @@ test('audit：空库一条都不报（空不等于错）', () => {
   assert.equal(items.length, 0)
 })
 
-test('audit：13 类都有中文名，计数口径按类型分开', () => {
+test('audit：14 类都有中文名，计数口径按类型分开', () => {
   const counts = auditCounts([
     { key: 'a', kind: 'unnamed', level: 'red', table: 'terms', id: 1, name: '', detail: '', tab: '名词表' },
     { key: 'b', kind: 'unused', level: 'yellow', table: 'terms', id: 2, name: '', detail: '', tab: '名词表' },
@@ -46,7 +46,8 @@ test('audit：13 类都有中文名，计数口径按类型分开', () => {
   assert.equal(counts.unused, 1)
   assert.equal(counts.alias, 0)
   assert.equal(counts.dupname, 0)
-  assert.equal(Object.keys(counts).length, 13)
+  assert.equal(counts.ghost, 0)
+  assert.equal(Object.keys(counts).length, 14)
 })
 
 /* 1. 没名字 */
@@ -197,6 +198,27 @@ test('势力矛盾：同一名字既盟友又敌对要报红；只在一侧不�
     row({ id, name: '听雪楼', type: '门派', ideology: '', stance: '', allies, enemies, note: '', revealVolume: 1, order: 1 }) as never
   assert.ok(kinds(emptyInput({ factions: [f(1, ['朝天阙'], ['朝天阙'])] })).includes('faction'))
   assert.ok(!kinds(emptyInput({ factions: [f(2, ['听雪楼'], ['朝天阙'])] })).includes('faction'))
+})
+
+
+/* 9b. 关系指向不存在的势力（U-1） */
+test('关系里写了不存在的势力：报 ghost，不混进「既盟友又敌对」', () => {
+  const f = (id: number, name: string, allies: string[], enemies: string[]) =>
+    row({ id, name, type: '门派', ideology: '', stance: '', allies, enemies, note: '', revealVolume: 1, order: 1 }) as never
+
+  const items = auditSettings(emptyInput({ factions: [f(1, '听雪楼', ['幽灵宗'], [])] }))
+  const ghosts = items.filter((i) => i.kind === 'ghost')
+  assert.equal(ghosts.length, 1)
+  assert.match(ghosts[0].detail, /幽灵宗/)
+  assert.equal(items.filter((i) => i.kind === 'faction').length, 0, '两件事分开报，不互相顶掉')
+
+  // 引用的势力真的在表里：不报
+  const ok = auditSettings(emptyInput({ factions: [f(1, '听雪楼', ['朝天阙'], []), f(2, '朝天阙', [], [])] }))
+  assert.equal(ok.filter((i) => i.kind === 'ghost').length, 0)
+
+  // 写自己不算「指向不存在的势力」
+  const self = auditSettings(emptyInput({ factions: [f(1, '听雪楼', ['听雪楼'], [])] }))
+  assert.equal(self.filter((i) => i.kind === 'ghost').length, 0)
 })
 
 /* 10. 数值没单位 */

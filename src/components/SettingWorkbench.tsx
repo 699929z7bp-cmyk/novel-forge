@@ -14,6 +14,7 @@ import { ConfirmButton } from './ConfirmButton'
 import { historyOf, recordHistory, rollbackTo, type HistoryEntry } from '../lib/settingHistory'
 import { discardDraft, onDiscardDraft } from '../lib/settingDraftBus'
 import type { RefSummary } from '../lib/settingIndex'
+import { cascadeFactionRename, syncFactionIds } from '../lib/factionRelations'
 
 /**
  * 设定工作台（B2-4 ~ B2-9）。
@@ -333,6 +334,30 @@ function DetailPane<T extends RowLike>({
             void historyOf(table.name, id).then(setHist)
           }
         })
+      }
+      // 势力改名：引用处（别的势力的盟友/敌对、人物的阵营）必须跟着改。
+      // 不做这一步的后果不是「看着别扭」—— 关系图上那条线直接消失，自检也看不出
+      // 少了一条边，因为它只比名字在不在表里。
+      if (table.name === 'factions' && prev && typeof changes.name === 'string') {
+        const beforeName = String(prev.name ?? '').trim()
+        const afterName = String(changes.name).trim()
+        const pid = Number(prev.projectId ?? 0)
+        if (pid && beforeName && afterName && beforeName !== afterName) {
+          try {
+            const hit = await cascadeFactionRename(pid, beforeName, afterName)
+            const places = hit.factions + hit.characters
+            if (places > 0) {
+              toast(`「${beforeName}」→「${afterName}」：已同步 ${places} 处引用（${hit.relations} 条关系）`)
+            }
+          } catch (err) {
+            noteError(err, 'setting-faction-rename')
+            toast('改名存下了，但同步别处的引用失败 —— 去「势力」看一眼盟友/敌对里还有没有旧名字', 'error')
+          }
+        }
+      }
+      // 改了盟友/敌对的名单：id 锚要跟着重算，不然关系图按 id 优先时会漏边
+      if (table.name === 'factions' && ('allies' in changes || 'enemies' in changes)) {
+        void syncFactionIds(id).catch((err) => noteError(err, 'setting-faction-sync-ids'))
       }
       if (Object.keys(pending.current).length === 0) dirty.current = false
     } catch (err) {
