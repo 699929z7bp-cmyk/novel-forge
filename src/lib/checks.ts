@@ -1,4 +1,5 @@
 import type { ChapterRow, CharacterRow, ConstraintRow, NumericFactRow } from '../db/types'
+import { hasNumericValue } from './numericValue'
 
 export type IssueType = 'setting' | 'alias' | 'timeline' | 'numeric' | 'tier'
 
@@ -244,10 +245,15 @@ export function runChecks(input: {
   /* 4. 数值：正文数字 vs 登记值（单位认同义，数字认容差） */
   for (const fact of numericFacts) {
     if (!(fact.name ?? '').trim()) continue
+    // 没填数（null）的条目不参与校验：拿 0 去比全书，会把正文全判成错
+    if (!hasNumericValue(fact.value)) continue
     const units = unitsOf(fact)
     const tol = Math.max(0, Number(fact.tolerance ?? 0) || 0)
     for (const ch of sorted) {
       const paras = splitParagraphs(ch.content)
+      // fact.value 是 number | null（null = 这个数值字段没填），这里只看填了值的
+      const fv = fact.value
+      if (fv == null) continue
       const seen = new Set<number>()
       paras.forEach((p, i) => {
         let from = 0
@@ -257,7 +263,7 @@ export function runChecks(input: {
           from = at + fact.name.length
           const win = p.slice(Math.max(0, at - 14), Math.min(p.length, at + fact.name.length + 14))
           const found = extractNumbers(win, units)
-          if (!found.length || found.some((f) => Math.abs(f.value - fact.value) <= tol)) continue
+          if (!found.length || found.some((f) => Math.abs(f.value - fv) <= tol)) continue
           if (seen.has(i)) continue
           seen.add(i)
           issues.push({

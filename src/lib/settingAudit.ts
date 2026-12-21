@@ -10,6 +10,7 @@ import type {
 import type { ID } from '../db/types'
 import type { RefSummary } from './settingIndex'
 import { cnToNumber } from './checks'
+import { hasNumericValue } from './numericValue'
 
 /**
  * 设定自检（B3-3 / B3-5 的「库级」那一半）。
@@ -441,7 +442,7 @@ export function auditCounts(items: AuditItem[]): Record<AuditKind, number> {
 
 /** 数值表里「有名无值」也能用同一套口径数出来，顺手给个体检卡用 */
 export function numericMissingValue(rows: NumericFactRow[]): number {
-  return rows.filter((r) => trim(r.name) && !Number.isFinite(r.value)).length
+  return rows.filter((r) => trim(r.name) && !hasNumericValue(r.value)).length
 }
 
 /** 「十万」「三千」这类数字与登记值是否一致，供 checks 复用 */

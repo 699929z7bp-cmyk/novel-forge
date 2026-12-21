@@ -351,7 +351,8 @@ export interface ConstraintRow extends BaseRow {
 /** 数值登记表：正文里出现这个名词 + 单位，数字对不上就报 */
 export interface NumericFactRow extends BaseRow {
   name: string
-  value: number
+  /** null = 还没填数（新建默认）；0 是一个真实的数，不等于「没填」 */
+  value: number | null
   unit: string
   /** 单位的同义写法（栋 / 幢、元 / 块）；v21 新增，减少「换个量词就报」的误报 */
   unitAliases?: string[]

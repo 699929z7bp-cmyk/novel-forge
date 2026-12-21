@@ -7,6 +7,7 @@ import type {
   TermRow,
   WorldDimRow,
 } from '../db/types'
+import { hasNumericValue } from './numericValue'
 
 /**
  * 设定完成度的唯一真源。
@@ -120,7 +121,7 @@ export function settingStatus(f: SettingFacts): SettingStatus {
   const conActive = f.constraints.filter(
     (x) => x.enabled && x.abilityKeyword.trim() && x.forbidKeyword.trim(),
   ).length
-  const numFilled = f.numerics.filter((x) => x.name.trim() && Number.isFinite(x.value)).length
+  const numFilled = f.numerics.filter((x) => x.name.trim() && hasNumericValue(x.value)).length
 
   const groups: SettingGroupState[] = [
     {

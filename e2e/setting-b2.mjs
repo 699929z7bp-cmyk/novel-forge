@@ -305,6 +305,15 @@ try {
   check('批量标卷一次改到第 3 卷', (await dbRows('factions'))[0].revealVolume, 3)
   check('改完自动收掉批量条，不用手动清', (await page.locator('main').first().innerText()).includes('已选 1 条'), false)
 
+  // P1-1：批量改也接了历史与撤销。轻提示上应当有一个「撤销这批」，
+  // 点下去卷次回到改之前 —— 以前批量标卷是直接 update，改错了没法退。
+  const undoBatchBtn = page.getByRole('status').getByRole('button', { name: '撤销这批' })
+  check('批量改完给了「撤销这批」', await undoBatchBtn.count(), 1)
+  await undoBatchBtn.click()
+  await sleep(900)
+  // 上一段把卷次改成过 1，所以撤销应回到 1（不是 null）
+  check('点「撤销这批」后卷次回到改前的 1', (await dbRows('factions'))[0].revealVolume, 1)
+
   /* ---------- 12.5 导入 CSV / 合并两条 ---------- */
   await openTab('名词表')
   const termsBefore = await dbCount('terms')
@@ -314,6 +323,14 @@ try {
     mimeType: 'text/csv',
     buffer: Buffer.from(csv, 'utf8'),
   })
+  // 导入改成「先预览、再写入」（第 1 批 P0-5）：文件选完不会直接落库
+  const dlg = page.getByRole('dialog').filter({ hasText: '导入预览' })
+  await dlg.waitFor({ timeout: 10000 })
+  const dlgText = await dlg.innerText()
+  check('导入先弹预览，不直接写库', /新增\s*3/.test(dlgText), true)
+  check('预览里说清「没名字跳过 1 行」', /跳过/.test(dlgText) && /1/.test(dlgText), true)
+  check('预览没确认前库里没变', await dbRows('terms').then((r) => r.length - termsBefore), 0)
+  await dlg.getByRole('button', { name: /写入\s*3\s*条/ }).click()
   await sleep(1400)
   const afterImport = await dbRows('terms')
   check('CSV 导入三行有效数据', afterImport.length - termsBefore, 3)
@@ -323,6 +340,22 @@ try {
     true,
   )
   check('没名字的行被跳过、没进库', afterImport.some((t) => !String(t.name ?? '').trim()), false)
+
+  // 同一份文件再导一次：三条全重名，默认「跳过」，库里条数必须一点都不变
+  const dupBefore = await dbCount('terms')
+  await page.locator('input[type="file"]').setInputFiles({
+    name: '名词.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(csv, 'utf8'),
+  })
+  const dlg2 = page.getByRole('dialog').filter({ hasText: '导入预览' })
+  await dlg2.waitFor({ timeout: 10000 })
+  const dupText = await dlg2.innerText()
+  check('重复导入时预览认得出「重名 3」', /重名\s*3/.test(dupText), true)
+  check('重复导入默认「跳过」，写入按钮是灰的', await dlg2.getByRole('button', { name: /写入\s*0\s*条/ }).isDisabled(), true)
+  await dlg2.getByRole('button', { name: '取消' }).click()
+  await sleep(400)
+  check('同一份文件导两次，条数不变', await dbCount('terms'), dupBefore)
 
   // 选中前两条 → 合并：青云宗·切页 + 青云剑宗
   await rows.nth(0).click()
