@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { toast } from '../lib/toast'
 import { SettingFixDialog } from '../components/SettingFixDialog'
+import { UniverseImportDialog } from '../components/UniverseImportDialog'
 import { db, emptyPowerSystem, now } from '../db/db'
 import type { PowerSystem, SettingRefRow } from '../db/types'
 import {
@@ -845,6 +846,7 @@ function SettingInner() {
   }, [audit])
   const auditN = useMemo(() => auditCounts(audit), [audit])
   const [fixOpen, setFixOpen] = useState(false)
+  const [libOpen, setLibOpen] = useState(false)
   const [auditKind, setAuditKind] = useState<AuditKind | 'all'>('all')
   /** 自检列表分页：长列表不再硬截断在前 20 条 */
   const [auditPage, setAuditPage] = useState(0)
@@ -1319,6 +1321,17 @@ function SettingInner() {
         actions={
           <div className="flex items-center gap-2.5">
             {readOnly && <Badge tone="warn">只读 · {role}</Badge>}
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={() => setLibOpen(true)}
+                data-testid="nf-lib-open"
+                className="inline-flex h-8 items-center rounded-lg border border-line px-2.5 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-ink"
+                title="从同系列的另一本书里复制设定（同名自动跳过，可撤销）"
+              >
+                从系列带入
+              </button>
+            )}
             <SettingBibleMenu projectId={projectId} />
             {save.text && (
               <span
@@ -1681,6 +1694,10 @@ function SettingInner() {
         </>
         )}
       </Section>
+
+      {libOpen && (
+        <UniverseImportDialog projectId={projectId} onClose={() => setLibOpen(false)} onDone={() => {}} />
+      )}
 
       {fixOpen && (
         <SettingFixDialog
