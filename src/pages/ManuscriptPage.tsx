@@ -53,7 +53,7 @@ import { insertSceneBreak } from '../lib/sceneBreak'
 import { useSaveStatus, saveLabel, markChapterSaved, markChapterSaving, markChapterError, type SaveEntry } from '../lib/saveStatus'
 import { groupByVolume, volumeLabel, chapterWordsFallback, type VolumeGroup } from '../lib/volumes'
 import { needsArm, armLabel } from '../lib/batchArm'
-import { normalizeTypeVolume, playClicks } from '../lib/typeSound'
+import { normalizeTypeVolume, normalizeTypeVoice, playClicks, previewType, type TypeVoice } from '../lib/typeSound'
 
 interface Conflict {
   /** 库里现在这一版（另一个标签页写的） */
@@ -242,6 +242,7 @@ function Editor({
   /* 打字机音效音量：0 = 静音。默认有声（开打字机的人就是想听那种手感），
      但只在打字机开着时才响，平时写稿一声都没有 —— 见 lib/typeSound.ts */
   const [typeVol, setTypeVol] = useState(() => normalizeTypeVolume(safeGet('nf:type-sound')))
+  const [typeVoice, setTypeVoice] = useState<TypeVoice>(() => normalizeTypeVoice(safeGet('nf:type-voice')))
   const pickType = (k: 'fs' | 'lh' | 'cw', v: number) => {
     safeSet(`nf:${k}`, String(v))
     if (k === 'fs') setFs(v)
@@ -2831,6 +2832,8 @@ function Editor({
               const next = !typewriter
               setTypewriter(next)
               safeSet('nf:typewriter', next ? '1' : '0')
+              /* 开的时候立刻响一声：静音/没声都要当场知道，别等敲了半页才发现 */
+              if (next) previewType(typeVol || 0.5, typeVoice)
             }}
             aria-pressed={typewriter}
             title="打字机模式：输入时把光标固定在视口三分之一处，不用手动往下拖"
@@ -2840,22 +2843,37 @@ function Editor({
           >
             打字机 {typewriter ? '开' : '关'}
           </button>
-          <button
-            onClick={() => {
-              /* 轻 → 响 → 静音 三档循环。不放进设置页：写到手感发涩时才会想调，
-                 放在这儿一点就到，不用离开正文 */
-              const next = typeVol === 0 ? 0.35 : typeVol < 0.5 ? 0.7 : 0
+          <SegGroup
+            label="音效"
+            value={typeVol === 0 ? '0' : typeVol < 0.75 ? '0.5' : '1'}
+            opts={[
+              ['0', '静音'],
+              ['0.5', '轻'],
+              ['1', '响'],
+            ]}
+            onPick={(v) => {
+              const next = Number(v)
               setTypeVol(next)
               safeSet('nf:type-sound', String(next))
+              /* 点了就响一声。原来切档没有反馈，用户没法判断到底有没有生效 */
+              if (next > 0) previewType(next, typeVoice)
             }}
-            disabled={!typewriter}
-            aria-pressed={typeVol > 0}
-            data-testid="nf-type-sound"
-            title={typewriter ? '打字机音效：轻 / 响 / 静音 三档循环' : '先开打字机，音效跟着打字机走'}
-            className={'rounded-md border px-2 py-0.5 transition-colors disabled:opacity-40 ' + (typeVol > 0 && typewriter ? 'border-brand/40 bg-brand/10 text-brand' : 'border-line/70 text-ink-soft hover:text-ink')}
-          >
-            音效 {typeVol === 0 ? '静音' : typeVol < 0.5 ? '轻' : '响'}
-          </button>
+          />
+          <SegGroup
+            label="音色"
+            value={typeVoice}
+            opts={[
+              ['mech', '机械'],
+              ['type', '老式'],
+              ['soft', '轻点'],
+            ]}
+            onPick={(v) => {
+              const next = normalizeTypeVoice(String(v))
+              setTypeVoice(next)
+              safeSet('nf:type-voice', next)
+              previewType(typeVol || 0.5, next)
+            }}
+          />
         </div>
       )}
 
@@ -3059,7 +3077,7 @@ function Editor({
               scrollTextareaTo(e.currentTarget, e.currentTarget.selectionStart ?? 0)
               /* 只按净增字数响：删字不响；粘贴一大段最多三声（见 lib/typeSound.ts 的 clicksFor） */
               const grew = e.target.value.length - text.length
-              if (grew > 0) playClicks(grew, typeVol)
+              if (grew > 0) playClicks(grew, typeVol, typeVoice)
             }
           }}
           onKeyDown={(e) => {
