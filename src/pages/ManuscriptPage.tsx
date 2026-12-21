@@ -54,6 +54,9 @@ import { useSaveStatus, saveLabel, markChapterSaved, markChapterSaving, markChap
 import { groupByVolume, volumeLabel, chapterWordsFallback, type VolumeGroup } from '../lib/volumes'
 import { needsArm, armLabel } from '../lib/batchArm'
 import { normalizeTypeVolume, normalizeTypeVoice, playClicks, previewType, type TypeVoice } from '../lib/typeSound'
+import { mergeWithNext, moveChapter, splitChapter, type ChapterOpResult } from '../lib/chapterOps'
+import { lastSeenMap } from '../lib/lastSeen'
+import { ensureSettingRefs } from '../lib/settingIndex'
 
 interface Conflict {
   /** 库里现在这一版（另一个标签页写的） */
@@ -1063,7 +1066,8 @@ function Editor({
     }
     if (focusEditor) el.focus()
     el.setSelectionRange(hits[idx], hits[idx] + term.length)
-    if (focusEditor) scrollTextareaTo(el, hits[idx])
+    /* 输入时不抢焦点（抢了只能打一个字），但一定要滚过去：只画底纹不滚，用户看不到命中在哪一行 */
+    scrollTextareaTo(el, hits[idx])
     setFindHit({ total: hits.length, nth: idx + 1 })
     setFindRange({ start: hits[idx], end: hits[idx] + term.length, term })
   }
@@ -1413,6 +1417,21 @@ function Editor({
     () => db.characters.where('projectId').equals(chapter.projectId).toArray(),
     [chapter.projectId],
   )
+  /* 「上一次出场」从 settingRefs 里读（设定页扫出来的引用索引），这里不重扫全书：
+     1500 章重扫一次几百毫秒，而这只是随查栏里一行小字。索引没建就空着，绝不卡输入。 */
+  const lastSeen = useLiveQuery(
+    () => lastSeenMap(chapter.projectId, chapter.index),
+    [chapter.projectId, chapter.index],
+    new Map<number, number>(),
+  )
+  /* 索引没建时，进页 8 秒后空闲补一次；已经建过就直接返回（只查 count） */
+  useEffect(() => {
+    if (lastSeen && lastSeen.size > 0) return
+    const t = setTimeout(() => {
+      void ensureSettingRefs(chapter.projectId)
+    }, 8000)
+    return () => clearTimeout(t)
+  }, [chapter.projectId, chapter.index, lastSeen])
   const terms = useLiveQuery(
     () => db.terms.where('projectId').equals(chapter.projectId).toArray(),
     [chapter.projectId],
@@ -1503,6 +1522,8 @@ function Editor({
   const [ttsRate, setTtsRate] = useState<TtsRate>(() => normalizeRate(safeGet('nf:tts-rate')))
   const [ttsAt, setTtsAt] = useState(-1)
   const [ttsPlaying, setTtsPlaying] = useState(false)
+  /** 合章会动回收站，必须先 arm 一次：点一下变「确认合并（含第 N 章）」，再点才动手 */
+  const [mergeArm, setMergeArm] = useState(false)
   const [zhVoices, setZhVoices] = useState<SpeechSynthesisVoice[]>([])
   const ttsSentences = useMemo(() => splitSentences(scanText), [scanText])
   const voiceOk = zhVoices.length > 0
@@ -1905,6 +1926,13 @@ function Editor({
                       ))}
                     </div>
                   )}
+                  {/* 上一次出场（V3）：写到第 300 章时，这个人的上一次登场往往就是「他现在的状态」 */}
+                  {lastSeen?.get(p.id!) ? (
+                    <div data-testid="last-seen" className="mt-0.5 text-micro text-ink-soft/85">
+                      <span className="text-ink-soft/60">上次出场 </span>
+                      第 {lastSeen.get(p.id!)} 章
+                    </div>
+                  ) : null}
                   {/* 语气样本（E-3）：这个人最近说过的两句，写对白时不用切页去翻 */}
                   {said.length > 0 && (
                     <div data-testid="voice-sample" className="mt-0.5 text-micro leading-[1.6] text-ink-soft/85">
@@ -2458,6 +2486,98 @@ function Editor({
               )}
             </Popover>
           </div>
+
+          {/* 章级操作：拆章 / 合章 / 上移下移。三个都走 reorderChapters，
+              章号一动，伏笔、追读、卷区间、人物首现、年表会一起搬 —— 不会只剩目录变了。 */}
+          <Popover
+            align="right"
+            label="章节操作"
+            panelClassName="w-64 p-1"
+            trigger={({ open, toggle }) => (
+              <button
+                onClick={toggle}
+                aria-expanded={open}
+                title="章节操作：从光标处拆章、与下一章合并、上移、下移"
+                data-testid="nf-chapter-ops"
+                className="inline-flex h-7 shrink-0 items-center rounded-md border border-line/70 px-2 text-small text-ink-soft/85 transition-colors hover:border-brand/35 hover:text-brand"
+              >
+                章
+              </button>
+            )}
+          >
+            {(close) => (
+              <div className="flex flex-col">
+                <button
+                  className="menu-item"
+                  data-testid="nf-split"
+                  disabled={!canEdit}
+                  title="把光标后面的内容切成下一章；拆之前自动留一版全文快照"
+                  onClick={async () => {
+                    close()
+                    if (!canEdit) return toast('当前身份不能改章节结构', 'error')
+                    const at = bodyEl()?.selectionStart ?? 0
+                    const res: ChapterOpResult = await splitChapter({ ...chapter, content: text }, at)
+                    toast(res.message, res.ok ? 'ok' : 'error')
+                    /* 拆完跟过去：作家拆章就是为了接着写后半段，停在原地等于让他自己翻目录 */
+                    if (res.ok && res.index != null) window.location.hash = '#/manuscript?index=' + res.index
+                  }}
+                >
+                  从光标处拆章
+                </button>
+                <button
+                  className="menu-item"
+                  data-testid="nf-merge"
+                  data-armed={mergeArm ? 'yes' : 'no'}
+                  disabled={!canEdit}
+                  title="与下一章合并：两章各留一版快照，原章进回收站 7 天"
+                  onClick={async () => {
+                    if (!canEdit) { close(); return toast('当前身份不能改章节结构', 'error') }
+                    if (!mergeArm) { setMergeArm(true); return }
+                    close()
+                    setMergeArm(false)
+                    const res = await mergeWithNext({ ...chapter, content: text })
+                    toast(res.message, res.ok ? 'ok' : 'error')
+                    if (res.ok && res.index != null) window.location.hash = '#/manuscript?index=' + res.index
+                  }}
+                >
+                  {mergeArm ? '确认合并（并入第 ' + chapter.index + ' 章的下一章）' : '与下一章合并'}
+                </button>
+                <button
+                  className="menu-item"
+                  data-testid="nf-move-up"
+                  disabled={!canEdit || !hasPrev}
+                  title={hasPrev ? '本章上移一位（章号会顺延，伏笔/追读一起搬）' : '已经是第一章，没法再上移'}
+                  onClick={async () => {
+                    close()
+                    if (!canEdit) return toast('当前身份不能改章节结构', 'error')
+                    const res = await moveChapter(chapter, -1)
+                    toast(res.message, res.ok ? 'ok' : 'error')
+                    if (res.ok && res.index != null) window.location.hash = '#/manuscript?index=' + res.index
+                  }}
+                >
+                  本章上移一位
+                </button>
+                <button
+                  className="menu-item"
+                  data-testid="nf-move-down"
+                  disabled={!canEdit || !hasNext}
+                  title={hasNext ? '本章下移一位' : '已经是最后一章，没法再下移'}
+                  onClick={async () => {
+                    close()
+                    if (!canEdit) return toast('当前身份不能改章节结构', 'error')
+                    const res = await moveChapter(chapter, 1)
+                    toast(res.message, res.ok ? 'ok' : 'error')
+                    if (res.ok && res.index != null) window.location.hash = '#/manuscript?index=' + res.index
+                  }}
+                >
+                  本章下移一位
+                </button>
+                <p className="px-2 py-1 text-micro leading-[1.5] text-ink-soft/70">
+                  拆/合都会在历史里留底；合掉的那章在回收站放 7 天。
+                </p>
+              </div>
+            )}
+          </Popover>
 
           <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-line" />
 
@@ -3077,7 +3197,8 @@ function Editor({
               scrollTextareaTo(e.currentTarget, e.currentTarget.selectionStart ?? 0)
               /* 只按净增字数响：删字不响；粘贴一大段最多三声（见 lib/typeSound.ts 的 clicksFor） */
               const grew = e.target.value.length - text.length
-              if (grew > 0) playClicks(grew, typeVol, typeVoice)
+              /* 朗读在播时不敲键声：两路声音叠在一起，听校对稿就变成噪音 */
+              if (grew > 0 && !ttsPlaying) playClicks(grew, typeVol, typeVoice)
             }
           }}
           onKeyDown={(e) => {
