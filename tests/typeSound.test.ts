@@ -1,0 +1,29 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { DEFAULT_TYPE_VOLUME, clicksFor, normalizeTypeVolume } from '../src/lib/typeSound'
+
+test('typeSound: 没存过时用默认音量，不是静音', () => {
+  assert.equal(normalizeTypeVolume(null), DEFAULT_TYPE_VOLUME)
+  assert.equal(normalizeTypeVolume(''), DEFAULT_TYPE_VOLUME)
+  assert.ok(DEFAULT_TYPE_VOLUME > 0)
+})
+
+test('typeSound: 0 是真静音，要能关掉', () => {
+  assert.equal(normalizeTypeVolume('0'), 0)
+})
+
+test('typeSound: 越界与脏数据都收回 0..1', () => {
+  assert.equal(normalizeTypeVolume('5'), 1)
+  assert.equal(normalizeTypeVolume('-2'), DEFAULT_TYPE_VOLUME)
+  assert.equal(normalizeTypeVolume('abc'), DEFAULT_TYPE_VOLUME)
+  assert.equal(normalizeTypeVolume('0.7'), 0.7)
+})
+
+test('typeSound: 一次上屏多个字最多响三声（不然粘贴会放鞭炮）', () => {
+  assert.equal(clicksFor(0), 0)
+  assert.equal(clicksFor(1), 1)
+  assert.equal(clicksFor(3), 3)
+  assert.equal(clicksFor(4), 3)
+  assert.equal(clicksFor(500), 3)
+  assert.equal(clicksFor(-1), 0)
+})
