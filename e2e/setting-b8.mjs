@@ -184,6 +184,27 @@ const rowInside = (page, id) =>
     body: document.body.scrollWidth - document.body.clientWidth,
   }))
   check('960：没有横向溢出', overflow.doc <= 1 && overflow.body <= 1, true)
+
+  /* 布局（第 1.5 批）：960 是可开到的最小窗口，它必须已经是「列表 + 详情」双栏。
+     以前双栏断点在 1024，960 落进单列：选完一条要往下滚 541px 才看见字段。 */
+  const cols = await page.evaluate(() => {
+    const list = document.querySelector('[role="listbox"]')
+    const listCard = list?.closest('div[class*="rounded"]')
+    const field = document.querySelector('[data-setting-field]')
+    const detail = field?.closest('div[class*="rounded"]')
+    const box = (el) => {
+      if (!el) return null
+      const b = el.getBoundingClientRect()
+      return { x: Math.round(b.left), y: Math.round(b.top + window.scrollY), w: Math.round(b.width) }
+    }
+    const tabs = document.querySelector('[role="tablist"]')
+    return { list: box(listCard), detail: box(detail), tabs: box(tabs) }
+  })
+  note('960 分栏', cols)
+  check('960：列表与详情左右并排（不再选完往下滚）', !!cols.list && !!cols.detail && cols.detail.x >= cols.list.x + cols.list.w - 2, true)
+  check('960：详情栏宽 ≥ 300px（够放字段，不是挤成一条）', !!cols.detail && cols.detail.w >= 300, true)
+  check('960：分区导航横排成一行，把 168px 让给内容', !!cols.tabs && cols.tabs.w > 400, true)
+  check('960：工作台起点在首屏内（< 600px）', !!cols.list && cols.list.y < 600, true)
   check('960：无页面异常', errors, [])
   await ctx.close()
 }
@@ -249,6 +270,7 @@ const rowInside = (page, id) =>
   const g = await geo(page)
   note('1440×900 几何', g)
   check('1440：列表仍在视口内，自己滚', g.listScrollH > g.listClientH && g.cardH <= 900, true)
+  check('1440：工作台也在首屏内（诊断默认收起后）', g.listTop < 900, true)
   check('1440：无页面异常', errors, [])
   await ctx.close()
 }

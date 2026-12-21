@@ -193,6 +193,11 @@ try {
 
   /* ---------- 4 / 5. 设定自检 ---------- */
   const auditSection = page.locator('section', { hasText: '设定自检' }).first()
+  const collapsed = await auditSection.innerText()
+  check('自检默认收起（首屏不被诊断吃掉）', /缺定义/.test(collapsed), false)
+  // 展开后才逐条列；展开动作本身也是这次要验的路径
+  await auditSection.getByRole('button', { name: '展开' }).first().click()
+  await sleep(400)
   const auditText = await auditSection.innerText()
   check('自检区在，且给出总条数', /\d+ 处待确认|没有发现对不上的地方/.test(auditText), true)
   check('自检报出「缺定义」（玄铁矿）', /缺定义/.test(auditText), true)

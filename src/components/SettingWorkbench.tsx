@@ -1197,13 +1197,13 @@ export function SettingWorkbench<T extends RowLike>({
   ].filter((c) => c.n > 0 || c.key === quick)
 
   return (
-    <div className="grid gap-3 lg:grid-cols-[minmax(300px,340px)_minmax(0,1fr)]">
+    <div className="grid gap-3 min-[960px]:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]">
       {/* 中栏：列表
           P2-E8：61 条名词时这张卡片会长到 3400px，把「＋加一个」顶到第二屏去。
           所以任何窗口都给它一个视口内的高度上限，列表自己在里面滚 ——
           高度上限以前挂在 lg:(1024) 上，960 最小窗口里列表按内容撑到 2500px，
           详情被顶到 4000px 之外（审查 P0-1）。粘顶与并排仍然只在 lg 生效。 */}
-      <div className="flex min-h-0 max-h-[calc(100vh-9rem)] flex-col rounded-xl border border-line bg-surface lg:sticky lg:top-2 lg:self-start">
+      <div className="flex min-h-0 max-h-[calc(100vh-9rem)] flex-col rounded-xl border border-line bg-surface min-[960px]:sticky min-[960px]:top-2 min-[960px]:self-start">
         <div className="space-y-2 border-b border-line px-2.5 py-2">
           <div className="flex items-center gap-1.5">
             <Input

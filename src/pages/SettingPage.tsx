@@ -54,6 +54,8 @@ const TABS = ['世界观', '势力', '金手指', '力量体系', '名词表', '
 type Tab = (typeof TABS)[number]
 
 const HEALTH_KEY = 'nf:setting-health-open'
+/** 自检默认也收起：它是「诊断」，不是「工作区」。默认展开时它一个人吃掉一屏多 */
+const AUDIT_KEY = 'nf:setting-audit-open'
 
 /** 新建行的排序号取 max+1：用 rows.length+1 在删过条目之后会撞号 */
 const nextOrder = (rows: { order?: number }[]): number =>
@@ -561,7 +563,10 @@ function SettingInner() {
   const save = summarizeSave(saveMap)
   const [trashOpen, setTrashOpen] = useState(false)
   const [errOpen, setErrOpen] = useState(false)
-  const [healthOpen, setHealthOpen] = useState(() => localStorage.getItem(HEALTH_KEY) !== '0')
+  // 默认收起：45 条名词 + 12 章时，展开的体检把工作台顶到 y=1319（一屏 840 看不见）。
+  // 展开过的人记成 '1'，下次进来仍是展开的 —— 不跟人的习惯对着干。
+  const [healthOpen, setHealthOpen] = useState(() => localStorage.getItem(HEALTH_KEY) === '1')
+  const [auditOpen, setAuditOpen] = useState(() => localStorage.getItem(AUDIT_KEY) === '1')
 
   /** 老深链 / 老书签：?tab=人物 直接送到人物谱系，不给 404 也不留空 tab */
   useEffect(() => {
@@ -580,6 +585,13 @@ function SettingInner() {
   const toggleHealth = () => {
     setHealthOpen((v) => {
       localStorage.setItem(HEALTH_KEY, v ? '0' : '1')
+      return !v
+    })
+  }
+
+  const toggleAudit = () => {
+    setAuditOpen((v) => {
+      localStorage.setItem(AUDIT_KEY, v ? '0' : '1')
       return !v
     })
   }
@@ -1413,9 +1425,19 @@ function SettingInner() {
             >
               清空筛选
             </button>
+            <button
+              type="button"
+              onClick={toggleAudit}
+              aria-expanded={auditOpen}
+              className="inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/35 hover:text-ink "
+            >
+              {auditOpen ? '收起' : '展开'}
+            </button>
           </div>
         }
       >
+        {auditOpen && (
+        <>
         <div className="sticky top-2 z-10 -mx-1 flex flex-wrap gap-1.5 rounded-lg bg-surface/95 px-1 py-1.5 backdrop-blur-sm">
           <button
             type="button"
@@ -1504,10 +1526,14 @@ function SettingInner() {
             </div>
           </div>
         )}
+        </>
+        )}
       </Section>
 
-      {/* 左：分区导航（桌面 960px 起竖排，宽度 ≥160px）；不再横向滚动标签 */}
-      <div className="grid grid-cols-[168px_minmax(0,1fr)] gap-3">
+      {/* 三栏只在 ≥1280 成立：左侧分区导航 + 工作台（列表 / 详情）
+          1280 以下把分区导航摊到上方横排，把 168px 还给详情 ——
+          否则 1024 窗口里详情只剩 208px（审查实测），字段标签全挤成两行。 */}
+      <div className="grid grid-cols-1 gap-3 min-[1280px]:grid-cols-[168px_minmax(0,1fr)]">
         <div
           ref={tabRef}
           role="tablist"
@@ -1526,7 +1552,7 @@ function SettingInner() {
               tabRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[to]?.focus()
             })
           }}
-          className="thin-scroll sticky top-2 flex h-fit w-[168px] flex-col gap-1 self-start"
+          className="thin-scroll flex h-fit w-full flex-row flex-wrap gap-1 self-start min-[1280px]:sticky min-[1280px]:top-2 min-[1280px]:w-[168px] min-[1280px]:flex-col min-[1280px]:flex-nowrap"
         >
           {TABS.map((x) => {
             const n = counts[x] ?? 0
@@ -1538,7 +1564,7 @@ function SettingInner() {
                 aria-selected={on}
                 tabIndex={on ? 0 : -1}
                 onClick={() => pick(x)}
-                className={`flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-left text-small transition-colors w-full ${
+                className={`flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-left text-small transition-colors min-[1280px]:w-full ${
                   on ? 'bg-brand/10 text-ink ring-1 ring-inset ring-brand/20' : 'text-ink-soft hover:bg-paper-deep/70 hover:text-ink'
                 }`}
               >
