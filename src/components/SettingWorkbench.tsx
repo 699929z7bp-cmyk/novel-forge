@@ -94,6 +94,20 @@ const DENSITY_LABEL: Record<Density, string> = { comfy: '宽松', compact: '紧�
 const DENSITY_H: Record<Density, string> = { comfy: 'min-h-14', compact: 'min-h-11', tight: 'min-h-8' }
 const DENSITY_KEY = 'nf:setting-density'
 
+/**
+ * 列表窗口（U-7）。
+ *
+ * 300 条以上一次性铺开，DOM 会堆到 17k px、切栏时明显顿一下；而设定库到后期
+ * 名词上百条是常态。超过 WINDOW_MIN 条才开窗，首屏 WINDOW_INIT 行，滚到底部
+ * 附近再加 WINDOW_STEP —— 小库完全不受影响（不做「虚拟滚动」那种估算行高的把戏：
+ * 这里有三种密度、有无摘要、有无卷标，行高不定，估错了就是跳动和错位）。
+ */
+const WINDOW_MIN = 200
+const WINDOW_INIT = 60
+const WINDOW_STEP = 80
+/** 离底部还有这么远就先加一批，滚到底之前数据已经在了 */
+const WINDOW_AHEAD_PX = 800
+
 const toneClass = (tone: 'muted' | 'ok' | 'warn' | 'busy'): string =>
   tone === 'warn'
     ? 'text-danger-ink'
@@ -738,6 +752,7 @@ export function SettingWorkbench<T extends RowLike>({
   const listRef = useRef<HTMLDivElement>(null)
   const importRef = useRef<HTMLInputElement>(null)
   const [imp, setImp] = useState<ImportPlan | null>(null)
+  const [cap, setCap] = useState(WINDOW_INIT)
 
   /**
    * 把选中行滚进列表可视区（P0-2）。
@@ -812,6 +827,23 @@ export function SettingWorkbench<T extends RowLike>({
       })
   }, [rows, typeVal, quick, q, config.typeFilter, config.quickExtras, required, titleKey, fields, unused])
 
+  /**
+   * 渲染哪一段。三个数取最大：当前窗口、选中行的位置、URL 带来的行。
+   *
+   * 选中行必须落在已渲染段里 —— 否则键盘按到第 200 条、或从自检跳进来，
+   * 那一行根本没进 DOM，revealRow 找不到元素，屏幕上什么都不会动。
+   */
+  const selIdx = selected == null ? -1 : visible.findIndex((r) => r.id === selected)
+  const urlIdx = initialId == null ? -1 : visible.findIndex((r) => r.id === initialId)
+  const windowed = visible.length > WINDOW_MIN
+  const shown = windowed ? Math.min(visible.length, Math.max(cap, selIdx + 1, urlIdx + 1)) : visible.length
+  const renderRows = shown < visible.length ? visible.slice(0, shown) : visible
+
+  /** 换搜索词 / 换筛选 = 换一批结果，窗口回到首屏（否则新结果只剩两行） */
+  useEffect(() => {
+    setCap(WINDOW_INIT)
+  }, [q, quick])
+
   /** 选中的行被删 / 被筛掉时，回落到第一条可见行：右栏不该留一个已经不在的人 */
   useEffect(() => {
     if (selected != null && visible.some((r) => r.id === selected)) return
@@ -870,6 +902,12 @@ export function SettingWorkbench<T extends RowLike>({
     } else if (e.key === 'ArrowUp' || e.key === 'k') {
       e.preventDefault()
       setSelected(visible[Math.max(0, idx - 1)]?.id ?? null)
+    } else if (e.key === 'End') {
+      e.preventDefault()
+      setSelected(visible[visible.length - 1]?.id ?? null)
+    } else if (e.key === 'Home') {
+      e.preventDefault()
+      setSelected(visible[0]?.id ?? null)
     } else if (e.key === ' ') {
       if (selected == null) return
       e.preventDefault()
@@ -1341,6 +1379,12 @@ export function SettingWorkbench<T extends RowLike>({
           }
           tabIndex={0}
           onKeyDown={onListKey}
+          onScroll={(e) => {
+            if (!windowed || shown >= visible.length) return
+            const box = e.currentTarget
+            if (box.scrollHeight - box.scrollTop - box.clientHeight > WINDOW_AHEAD_PX) return
+            setCap((c) => Math.min(visible.length, c + WINDOW_STEP))
+          }}
           className="thin-scroll min-h-[240px] flex-1 overflow-y-auto p-1 outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
         >
           {visible.length === 0 ? (
@@ -1354,7 +1398,7 @@ export function SettingWorkbench<T extends RowLike>({
               </EmptyHint>
             </div>
           ) : (
-            visible.map((r) => {
+            renderRows.map((r) => {
               const rec = r as unknown as Record<string, unknown>
               const on = r.id === selected
               const checked = r.id != null && picked.has(r.id)
@@ -1432,6 +1476,21 @@ export function SettingWorkbench<T extends RowLike>({
                 </div>
               )
             })
+          )}
+          {windowed && shown < visible.length && (
+            <div role="presentation" className="flex items-center justify-between gap-2 px-2 py-1.5">
+              <span className="text-small tabular-nums text-ink-soft/85">
+                已显示 {shown} / {visible.length}
+              </span>
+              <button
+                type="button"
+                data-testid="nf-set-more"
+                onClick={() => setCap(visible.length)}
+                className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft hover:border-brand/40 hover:text-brand"
+              >
+                显示全部
+              </button>
+            </div>
           )}
         </div>
 
