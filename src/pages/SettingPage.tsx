@@ -43,6 +43,7 @@ import {
   restoreSetting,
   settingTableLabel,
 } from '../lib/trash'
+import { TABS, tabUnit } from '../lib/settingTabs'
 
 /**
  * 设定页（B2 结构重做）。
@@ -53,7 +54,6 @@ import {
  *
  * 布局：≥1280 左分区导航 + 中列表 + 右详情；窄屏把分区摊到上方。
  */
-const TABS = ['世界观', '势力', '金手指', '力量体系', '名词表', '约束词典', '数值表'] as const
 type Tab = (typeof TABS)[number]
 
 const HEALTH_KEY = 'nf:setting-health-open'
@@ -999,317 +999,310 @@ function SettingInner() {
 
   const config = useMemo<WorkbenchConfig<never> | null>(() => {
     if (!lists) return null
-    switch (tab) {
-      case '世界观':
-        return {
-          table: db.worldDims,
-          fields: worldFields,
-          titleKey: 'dimension',
-          addLabel: '加一个维度',
-          rows: lists.world,
-          requiredKeys: ['dimension', 'content'],
-          // 列表第二行只放「内容的第一句」：80 个字的整段在 44px 行高里读不完
-          summary: (r: Record<string, unknown>) => firstSentence(String(r.content ?? '')),
-          badge: (r: Record<string, unknown>) => (
-            <Badge tone={r.revealVolume == null ? 'muted' : 'brand'}>
-              {r.revealVolume == null ? '未释放' : `卷${r.revealVolume}`}
-            </Badge>
-          ),
-          validateField: (key: string, value: unknown, row: Record<string, unknown>) => {
-            if (key !== 'dimension') return null
-            const v = String(value ?? '').trim()
-            if (!v) return null
-            const dup = lists.world.find((w) => w.id !== row.id && (w.dimension ?? '').trim() === v)
-            return dup ? `「${v}」这一维已经有了 —— 去改那一条，别建第二条` : null
-          },
-          makeDefault: (rows: never[]) => {
-            const used = new Set(lists.world.map((w) => (w.dimension ?? '').trim()))
-            const free = WORLD_DIMENSIONS.find((d) => !used.has(d)) ?? WORLD_DIMENSIONS[0]
-            return {
-              projectId,
-              dimension: free,
-              content: '',
-              revealVolume: null,
-              order: nextOrder(rows as unknown as { order?: number }[]),
-              createdAt: t,
-              updatedAt: t,
-            }
-          },
-          // 空态只说「这里是什么」，一句为止，别写成说明书（P1-B8）
-          empty: '五个维度：地理 / 历史 / 规则 / 经济 / 日常质感。',
-          hint: '失败点：设定写得比正文还多，但读者在卷一一个都没看到。势力不在这里写 —— 去「势力」栏。',
-          detailTop: !readOnly ? <WorldContentAi projectId={projectId} /> : undefined,
-        } as unknown as WorkbenchConfig<never>
-      case '势力':
-        return {
-          table: db.factions,
-          fields: factionFields(factionNames),
-          titleKey: 'name',
-          addLabel: '加一个势力',
-          rows: lists.facs,
-          requiredKeys: ['name'],
-          summary: (r: Record<string, unknown>) =>
-            String(r.ideology || r.stance || '').replace(/\s+/g, ' ').slice(0, 80),
-          badge: (r: Record<string, unknown>) => <Badge>{String(r.type || '其他')}</Badge>,
-          typeFilter: { key: 'type', label: '类型', options: FACTION_TYPES },
-          validateField: (key: string, value: unknown, row: Record<string, unknown>) => {
-            if (key !== 'name') return null
-            const v = String(value ?? '').trim()
-            if (!v) return null
-            const dup = lists.facs.find((f) => f.id !== row.id && (f.name ?? '').trim() === v)
-            return dup ? `「${v}」已经在势力表里了 —— 改那一条，别建重名` : null
-          },
-          // 成员不再是手填字段：从人物档案的「所属阵营」反查
-          detailAside: (r: Record<string, unknown>) => {
-            const name = String(r.name ?? '').trim()
-            if (!name) return null
-            const members = lists.chars.filter((c) => (c.faction ?? '').trim() === name)
-            return (
-              <div className="rounded-lg border border-line/70 bg-paper/40 px-2.5 py-2 text-small leading-relaxed">
-                <div className="mb-1 font-medium text-ink-soft">成员（从人物档案反查）</div>
-                {members.length ? (
-                  <div className="flex flex-wrap gap-1">
-                    {members.map((c) => (
-                      <Link
-                        key={c.id}
-                        to="/characters"
-                        className="rounded border border-line px-1.5 py-0.5 text-ink-soft hover:border-brand/40 hover:text-brand"
-                      >
-                        {c.name}
-                        <span className="ml-1 text-ink-soft/70">{c.role || '未定功能位'}</span>
-                      </Link>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-ink-soft/85">
-                    还没有人挂在这个势力下。要挂，去人物档案里填「所属阵营 / 势力」—— 一处填，两处显示。
-                  </p>
-                )}
-              </div>
-            )
-          },
-          makeDefault: (rows: never[]) => ({
+    const BUILDERS: Record<string, () => WorkbenchConfig<never>> = {
+      '世界观': () => ({
+        table: db.worldDims,
+        fields: worldFields,
+        titleKey: 'dimension',
+        addLabel: '加一个维度',
+        rows: lists.world,
+        requiredKeys: ['dimension', 'content'],
+        // 列表第二行只放「内容的第一句」：80 个字的整段在 44px 行高里读不完
+        summary: (r: Record<string, unknown>) => firstSentence(String(r.content ?? '')),
+        badge: (r: Record<string, unknown>) => (
+          <Badge tone={r.revealVolume == null ? 'muted' : 'brand'}>
+            {r.revealVolume == null ? '未释放' : `卷${r.revealVolume}`}
+          </Badge>
+        ),
+        validateField: (key: string, value: unknown, row: Record<string, unknown>) => {
+          if (key !== 'dimension') return null
+          const v = String(value ?? '').trim()
+          if (!v) return null
+          const dup = lists.world.find((w) => w.id !== row.id && (w.dimension ?? '').trim() === v)
+          return dup ? `「${v}」这一维已经有了 —— 去改那一条，别建第二条` : null
+        },
+        makeDefault: (rows: never[]) => {
+          const used = new Set(lists.world.map((w) => (w.dimension ?? '').trim()))
+          const free = WORLD_DIMENSIONS.find((d) => !used.has(d)) ?? WORLD_DIMENSIONS[0]
+          return {
             projectId,
-            name: '',
-            type: '宗门',
-            ideology: '',
-            stance: '',
-            allies: [],
-            enemies: [],
-            note: '',
+            dimension: free,
+            content: '',
             revealVolume: null,
             order: nextOrder(rows as unknown as { order?: number }[]),
             createdAt: t,
             updatedAt: t,
-          }),
-          empty: '先记立场和盟友敌对，成员从人物档案反查。',
-          hint: '势力关系是长篇最容易串线的地方：盟友、敌对从表里选，写到冲突时才不混。',
-        } as unknown as WorkbenchConfig<never>
-      case '金手指':
-        return {
-          table: db.goldenFingers,
-          fields: gfFields(lists.chs),
-          titleKey: 'name',
-          addLabel: '加一个金手指',
-          rows: lists.gfs,
-          requiredKeys: ['name'],
-          summary: (r: Record<string, unknown>) => String(r.ability ?? '').replace(/\s+/g, ' ').slice(0, 80),
-          badge: (r: Record<string, unknown>) => {
-            const filled = [r.ability, r.boundary, r.cost, r.growthPath, r.failCondition, r.counter].filter((x) =>
-              String(x ?? '').trim(),
-            ).length
-            return <Badge tone={filled === 6 ? 'brand' : 'warn'}>六问 {filled}/6</Badge>
-          },
-          // 成长路径要和等级表对得上：把等级名列出来，别让人另写一套
-          detailAside: () => {
-            const tiers = lists.tiers
-            if (!tiers.length) {
-              return (
-                <p className="rounded-lg border border-dashed border-line px-2.5 py-2 text-small leading-relaxed text-ink-soft">
-                  力量体系还没有等级表 —— 成长路径写了几个阶段，那边就得有几级。
-                </p>
-              )
-            }
-            return (
-              <div className="rounded-lg border border-line/70 bg-paper/40 px-2.5 py-2 text-small leading-relaxed">
-                <div className="mb-1 font-medium text-ink-soft">成长路径要对上的等级（力量体系）</div>
+          }
+        },
+        // 空态只说「这里是什么」，一句为止，别写成说明书（P1-B8）
+        empty: '五个维度：地理 / 历史 / 规则 / 经济 / 日常质感。',
+        hint: '失败点：设定写得比正文还多，但读者在卷一一个都没看到。势力不在这里写 —— 去「势力」栏。',
+        detailTop: !readOnly ? <WorldContentAi projectId={projectId} /> : undefined,
+      }) as unknown as WorkbenchConfig<never>,
+      '势力': () => ({
+        table: db.factions,
+        fields: factionFields(factionNames),
+        titleKey: 'name',
+        addLabel: '加一个势力',
+        rows: lists.facs,
+        requiredKeys: ['name'],
+        summary: (r: Record<string, unknown>) =>
+          String(r.ideology || r.stance || '').replace(/\s+/g, ' ').slice(0, 80),
+        badge: (r: Record<string, unknown>) => <Badge>{String(r.type || '其他')}</Badge>,
+        typeFilter: { key: 'type', label: '类型', options: FACTION_TYPES },
+        validateField: (key: string, value: unknown, row: Record<string, unknown>) => {
+          if (key !== 'name') return null
+          const v = String(value ?? '').trim()
+          if (!v) return null
+          const dup = lists.facs.find((f) => f.id !== row.id && (f.name ?? '').trim() === v)
+          return dup ? `「${v}」已经在势力表里了 —— 改那一条，别建重名` : null
+        },
+        // 成员不再是手填字段：从人物档案的「所属阵营」反查
+        detailAside: (r: Record<string, unknown>) => {
+          const name = String(r.name ?? '').trim()
+          if (!name) return null
+          const members = lists.chars.filter((c) => (c.faction ?? '').trim() === name)
+          return (
+            <div className="rounded-lg border border-line/70 bg-paper/40 px-2.5 py-2 text-small leading-relaxed">
+              <div className="mb-1 font-medium text-ink-soft">成员（从人物档案反查）</div>
+              {members.length ? (
                 <div className="flex flex-wrap gap-1">
-                  {tiers.map((x, i) => (
-                    <span key={`${x.name}-${i}`} className="rounded border border-line px-1.5 py-0.5 text-ink-soft">
-                      {i + 1}. {x.name || '未命名'}
-                      {x.revealVolume ? ` · 卷${x.revealVolume}` : ''}
-                    </span>
+                  {members.map((c) => (
+                    <Link
+                      key={c.id}
+                      to="/characters"
+                      className="rounded border border-line px-1.5 py-0.5 text-ink-soft hover:border-brand/40 hover:text-brand"
+                    >
+                      {c.name}
+                      <span className="ml-1 text-ink-soft/70">{c.role || '未定功能位'}</span>
+                    </Link>
                   ))}
                 </div>
-              </div>
-            )
-          },
-          makeDefault: () => ({
-            projectId,
-            name: '',
-            ability: '',
-            boundary: '',
-            cost: '',
-            growthPath: '',
-            failCondition: '',
-            counter: '',
-            revealVolume: null,
-            awakeningChapter: null,
-            createdAt: t,
-            updatedAt: t,
-          }),
-          empty: '能力、边界、代价、成长、限制、反制——六问缺一件就会崩。',
-          hint: '只有「能力」没有「限制」的金手指，写到 30 万字就无敌，然后全书失速。',
-          detailTop: !readOnly ? <GoldenCostAi projectId={projectId} /> : undefined,
-        } as unknown as WorkbenchConfig<never>
-      case '名词表':
-        return {
-          table: db.terms,
-          fields: termFields(typeOptions),
-          titleKey: 'name',
-          addLabel: '加一个名词',
-          rows: lists.terms,
-          requiredKeys: ['name'],
-          summary: (r: Record<string, unknown>) => String(r.definition ?? '').replace(/\s+/g, ' ').slice(0, 80),
-          badge: (r: Record<string, unknown>) => (
-            <Badge tone={typeOptions.indexOf(String(r.type)) >= TERM_TYPES.length ? 'warn' : 'neutral'}>
-              {String(r.type || '未分类')}
-            </Badge>
-          ),
-          typeFilter: { key: 'type', label: '类型', options: typeOptions },
-          quickExtras: termExtras,
-          // 状态与首现章由正文索引算：一条都不手填
-          detailAside: (r: Record<string, unknown>) => {
-            const id = r.id as number | undefined
-            const sum = id != null ? refMaps.get('terms')?.get(id) : undefined
-            if (!refsReady || !sum) {
-              return (
-                <p className="rounded-lg border border-line/60 bg-paper/40 px-2.5 py-2 text-small leading-relaxed text-ink-soft">
-                  {refsReady
-                    ? '状态：未登场 · 正文里还没出现过这个名字（或它的别名）'
-                    : '正在扫正文，状态与首现章稍后给出…'}
+              ) : (
+                <p className="text-ink-soft/85">
+                  还没有人挂在这个势力下。要挂，去人物档案里填「所属阵营 / 势力」—— 一处填，两处显示。
                 </p>
-              )
-            }
+              )}
+            </div>
+          )
+        },
+        makeDefault: (rows: never[]) => ({
+          projectId,
+          name: '',
+          type: '宗门',
+          ideology: '',
+          stance: '',
+          allies: [],
+          enemies: [],
+          note: '',
+          revealVolume: null,
+          order: nextOrder(rows as unknown as { order?: number }[]),
+          createdAt: t,
+          updatedAt: t,
+        }),
+        empty: '先记立场和盟友敌对，成员从人物档案反查。',
+        hint: '势力关系是长篇最容易串线的地方：盟友、敌对从表里选，写到冲突时才不混。',
+      }) as unknown as WorkbenchConfig<never>,
+      '金手指': () => ({
+        table: db.goldenFingers,
+        fields: gfFields(lists.chs),
+        titleKey: 'name',
+        addLabel: '加一个金手指',
+        rows: lists.gfs,
+        requiredKeys: ['name'],
+        summary: (r: Record<string, unknown>) => String(r.ability ?? '').replace(/\s+/g, ' ').slice(0, 80),
+        badge: (r: Record<string, unknown>) => {
+          const filled = [r.ability, r.boundary, r.cost, r.growthPath, r.failCondition, r.counter].filter((x) =>
+            String(x ?? '').trim(),
+          ).length
+          return <Badge tone={filled === 6 ? 'brand' : 'warn'}>六问 {filled}/6</Badge>
+        },
+        // 成长路径要和等级表对得上：把等级名列出来，别让人另写一套
+        detailAside: () => {
+          const tiers = lists.tiers
+          if (!tiers.length) {
+            return (
+              <p className="rounded-lg border border-dashed border-line px-2.5 py-2 text-small leading-relaxed text-ink-soft">
+                力量体系还没有等级表 —— 成长路径写了几个阶段，那边就得有几级。
+              </p>
+            )
+          }
+          return (
+            <div className="rounded-lg border border-line/70 bg-paper/40 px-2.5 py-2 text-small leading-relaxed">
+              <div className="mb-1 font-medium text-ink-soft">成长路径要对上的等级（力量体系）</div>
+              <div className="flex flex-wrap gap-1">
+                {tiers.map((x, i) => (
+                  <span key={`${x.name}-${i}`} className="rounded border border-line px-1.5 py-0.5 text-ink-soft">
+                    {i + 1}. {x.name || '未命名'}
+                    {x.revealVolume ? ` · 卷${x.revealVolume}` : ''}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )
+        },
+        makeDefault: () => ({
+          projectId,
+          name: '',
+          ability: '',
+          boundary: '',
+          cost: '',
+          growthPath: '',
+          failCondition: '',
+          counter: '',
+          revealVolume: null,
+          awakeningChapter: null,
+          createdAt: t,
+          updatedAt: t,
+        }),
+        empty: '能力、边界、代价、成长、限制、反制——六问缺一件就会崩。',
+        hint: '只有「能力」没有「限制」的金手指，写到 30 万字就无敌，然后全书失速。',
+        detailTop: !readOnly ? <GoldenCostAi projectId={projectId} /> : undefined,
+      }) as unknown as WorkbenchConfig<never>,
+      '名词表': () => ({
+        table: db.terms,
+        fields: termFields(typeOptions),
+        titleKey: 'name',
+        addLabel: '加一个名词',
+        rows: lists.terms,
+        requiredKeys: ['name'],
+        summary: (r: Record<string, unknown>) => String(r.definition ?? '').replace(/\s+/g, ' ').slice(0, 80),
+        badge: (r: Record<string, unknown>) => (
+          <Badge tone={typeOptions.indexOf(String(r.type)) >= TERM_TYPES.length ? 'warn' : 'neutral'}>
+            {String(r.type || '未分类')}
+          </Badge>
+        ),
+        typeFilter: { key: 'type', label: '类型', options: typeOptions },
+        quickExtras: termExtras,
+        // 状态与首现章由正文索引算：一条都不手填
+        detailAside: (r: Record<string, unknown>) => {
+          const id = r.id as number | undefined
+          const sum = id != null ? refMaps.get('terms')?.get(id) : undefined
+          if (!refsReady || !sum) {
             return (
               <p className="rounded-lg border border-line/60 bg-paper/40 px-2.5 py-2 text-small leading-relaxed text-ink-soft">
-                状态：已登场 · 首现第 <span className="tabular-nums text-ink">{sum.firstIndex ?? '—'}</span> 章 · 共{' '}
-                <span className="tabular-nums text-ink">{sum.total}</span> 次（由正文索引算，不用手填）
+                {refsReady
+                  ? '状态：未登场 · 正文里还没出现过这个名字（或它的别名）'
+                  : '正在扫正文，状态与首现章稍后给出…'}
               </p>
             )
-          },
-          makeDefault: () => ({
-            projectId,
-            name: '',
-            type: TERM_TYPES[0],
-            aliases: [],
-            definition: '',
-            revealVolume: null,
-            note: '',
-            createdAt: t,
-            updatedAt: t,
-          }),
-          // 先有能力再承诺：别拿「写到 50 万字」当卖点（P1-A2）
-          empty: '名词表参与正文随查与校验（别名也认）。',
-          hint: '这里只收「不是人、不是组织」的词：人 → 人物谱系，组织 → 势力栏。称谓校验会读人物库的别名。',
-          detailNote: (r: Record<string, unknown>) => {
-            const hint = legacyTermHint(String(r.type ?? ''))
-            return hint ? (
-              <p className="rounded-lg border border-warn-line bg-warn-bg px-2.5 py-2 text-small leading-relaxed text-warn-ink">
-                {hint}
-              </p>
-            ) : null
-          },
-        } as unknown as WorkbenchConfig<never>
-      case '约束词典':
-        return {
-          table: db.constraints,
-          fields: constraintFields,
-          titleKey: 'label',
-          addLabel: '加一条约束',
-          rows: lists.cons,
-          requiredKeys: ['label'],
-          summary: (r: Record<string, unknown>) =>
-            r.abilityKeyword && r.forbidKeyword
-              ? `能力词「${r.abilityKeyword}」× 禁区词「${r.forbidKeyword}」`
-              : '还缺关键词，暂时不参与校验',
-          badge: (r: Record<string, unknown>) => (
-            <Badge tone={!r.enabled ? 'muted' : r.abilityKeyword && r.forbidKeyword ? 'brand' : 'warn'}>
-              {!r.enabled ? '已停用' : r.abilityKeyword && r.forbidKeyword ? '生效中' : '缺关键词'}
+          }
+          return (
+            <p className="rounded-lg border border-line/60 bg-paper/40 px-2.5 py-2 text-small leading-relaxed text-ink-soft">
+              状态：已登场 · 首现第 <span className="tabular-nums text-ink">{sum.firstIndex ?? '—'}</span> 章 · 共{' '}
+              <span className="tabular-nums text-ink">{sum.total}</span> 次（由正文索引算，不用手填）
+            </p>
+          )
+        },
+        makeDefault: () => ({
+          projectId,
+          name: '',
+          type: TERM_TYPES[0],
+          aliases: [],
+          definition: '',
+          revealVolume: null,
+          note: '',
+          createdAt: t,
+          updatedAt: t,
+        }),
+        // 先有能力再承诺：别拿「写到 50 万字」当卖点（P1-A2）
+        empty: '名词表参与正文随查与校验（别名也认）。',
+        hint: '这里只收「不是人、不是组织」的词：人 → 人物谱系，组织 → 势力栏。称谓校验会读人物库的别名。',
+        detailNote: (r: Record<string, unknown>) => {
+          const hint = legacyTermHint(String(r.type ?? ''))
+          return hint ? (
+            <p className="rounded-lg border border-warn-line bg-warn-bg px-2.5 py-2 text-small leading-relaxed text-warn-ink">
+              {hint}
+            </p>
+          ) : null
+        },
+      }) as unknown as WorkbenchConfig<never>,
+      '约束词典': () => ({
+        table: db.constraints,
+        fields: constraintFields,
+        titleKey: 'label',
+        addLabel: '加一条约束',
+        rows: lists.cons,
+        requiredKeys: ['label'],
+        summary: (r: Record<string, unknown>) =>
+          r.abilityKeyword && r.forbidKeyword
+            ? `能力词「${r.abilityKeyword}」× 禁区词「${r.forbidKeyword}」`
+            : '还缺关键词，暂时不参与校验',
+        badge: (r: Record<string, unknown>) => (
+          <Badge tone={!r.enabled ? 'muted' : r.abilityKeyword && r.forbidKeyword ? 'brand' : 'warn'}>
+            {!r.enabled ? '已停用' : r.abilityKeyword && r.forbidKeyword ? '生效中' : '缺关键词'}
+          </Badge>
+        ),
+        quickExtras: [
+          { key: 'inactive', label: '未生效', test: (r: Record<string, unknown>) => !r.enabled || !r.abilityKeyword || !r.forbidKeyword },
+        ],
+        makeDefault: () => ({
+          projectId,
+          label: '',
+          abilityKeyword: '',
+          forbidKeyword: '',
+          note: '',
+          enabled: true,
+          createdAt: t,
+          updatedAt: t,
+        }),
+        empty: '例：能力词「飞」+ 禁区词「白天」→ 白天飞起来就报警。',
+        hint: '只有两条都填了才会参与校验；判定结果一律是「候选」，最终由你确认。',
+        detailTop: !readOnly ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3 py-2">
+            <p className="text-small leading-relaxed text-ink-soft">一条 = 能力词 + 禁区词，词之间用 | 分隔可写多个。</p>
+            <Btn size="sm" onClick={() => void extractConstraints()}>
+              从金手指六问提取候选
+            </Btn>
+          </div>
+        ) : undefined,
+      }) as unknown as WorkbenchConfig<never>,
+      '数值表': () => ({
+        table: db.numericFacts,
+        fields: numericFields,
+        titleKey: 'name',
+        addLabel: '加一条数值',
+        rows: lists.nums,
+        requiredKeys: ['name'],
+        // 徽标已经显示「12 · 无单位」了，摘要里再抄一遍数字只是噪音
+        summary: (r: Record<string, unknown>) => {
+          const note = String(r.note ?? '').replace(/\s+/g, ' ').slice(0, 80)
+          if (note) return note
+          const unit = r.unit == null ? '' : String(r.unit).trim()
+          return unit ? '' : '没写单位'
+        },
+        badge: (r: Record<string, unknown>) => {
+          const unit = r.unit == null ? '' : String(r.unit).trim()
+          const label = numericLabel(r.value, unit)
+          // 有值没单位：补一句「无单位」，否则「12」是 12 栋还是 12 人只能点开看
+          return unit || label === '未填' ? (
+            <Badge>{label}</Badge>
+          ) : (
+            <Badge tone="warn" title="没写单位：正文里的「十二」和「十二万」会被当成同一个数">
+              {label} · 无单位
             </Badge>
-          ),
-          quickExtras: [
-            { key: 'inactive', label: '未生效', test: (r: Record<string, unknown>) => !r.enabled || !r.abilityKeyword || !r.forbidKeyword },
-          ],
-          makeDefault: () => ({
-            projectId,
-            label: '',
-            abilityKeyword: '',
-            forbidKeyword: '',
-            note: '',
-            enabled: true,
-            createdAt: t,
-            updatedAt: t,
-          }),
-          empty: '例：能力词「飞」+ 禁区词「白天」→ 白天飞起来就报警。',
-          hint: '只有两条都填了才会参与校验；判定结果一律是「候选」，最终由你确认。',
-          detailTop: !readOnly ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3 py-2">
-              <p className="text-small leading-relaxed text-ink-soft">一条 = 能力词 + 禁区词，词之间用 | 分隔可写多个。</p>
-              <Btn size="sm" onClick={() => void extractConstraints()}>
-                从金手指六问提取候选
-              </Btn>
-            </div>
-          ) : undefined,
-        } as unknown as WorkbenchConfig<never>
-      case '数值表':
-        return {
-          table: db.numericFacts,
-          fields: numericFields,
-          titleKey: 'name',
-          addLabel: '加一条数值',
-          rows: lists.nums,
-          requiredKeys: ['name'],
-          // 徽标已经显示「12 · 无单位」了，摘要里再抄一遍数字只是噪音
-          summary: (r: Record<string, unknown>) => {
-            const note = String(r.note ?? '').replace(/\s+/g, ' ').slice(0, 80)
-            if (note) return note
-            const unit = r.unit == null ? '' : String(r.unit).trim()
-            return unit ? '' : '没写单位'
-          },
-          badge: (r: Record<string, unknown>) => {
-            const unit = r.unit == null ? '' : String(r.unit).trim()
-            const label = numericLabel(r.value, unit)
-            // 有值没单位：补一句「无单位」，否则「12」是 12 栋还是 12 人只能点开看
-            return unit || label === '未填' ? (
-              <Badge>{label}</Badge>
-            ) : (
-              <Badge tone="warn" title="没写单位：正文里的「十二」和「十二万」会被当成同一个数">
-                {label} · 无单位
-              </Badge>
-            )
-          },
-          quickExtras: [
-            { key: 'novalue', label: '有名无值', test: (r: Record<string, unknown>) => String(r.name ?? '').trim() !== '' && !hasNumericValue(r.value) },
-          ],
-          makeDefault: () => ({
-            projectId,
-            name: '',
-            // 没填就是 null：0 是一个真实的数，会被正文校验当真值
-            value: null,
-            unit: '',
-            unitAliases: [],
-            tolerance: null,
-            note: '',
-            createdAt: t,
-            updatedAt: t,
-          }),
-          empty: '登记绝不能写错的数：楼栋、人数、距离、金额。',
-          hint: '支持阿拉伯数字与中文数字（七栋 / 十二人 / 一百二十里）。单位留空则只比数字；栋/幢、元/块这类同义已内置。',
-        } as unknown as WorkbenchConfig<never>
-      default:
-        return null
+          )
+        },
+        quickExtras: [
+          { key: 'novalue', label: '有名无值', test: (r: Record<string, unknown>) => String(r.name ?? '').trim() !== '' && !hasNumericValue(r.value) },
+        ],
+        makeDefault: () => ({
+          projectId,
+          name: '',
+          // 没填就是 null：0 是一个真实的数，会被正文校验当真值
+          value: null,
+          unit: '',
+          unitAliases: [],
+          tolerance: null,
+          note: '',
+          createdAt: t,
+          updatedAt: t,
+        }),
+        empty: '登记绝不能写错的数：楼栋、人数、距离、金额。',
+        hint: '支持阿拉伯数字与中文数字（七栋 / 十二人 / 一百二十里）。单位留空则只比数字；栋/幢、元/块这类同义已内置。',
+      }) as unknown as WorkbenchConfig<never>,
     }
+    return BUILDERS[tab]?.() ?? null
   }, [lists, tab, readOnly, filter, q, urlId, t, projectId, typeOptions.join('|'), factionNames.join('|'), refsReady, refMaps]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -1752,7 +1745,8 @@ function SettingInner() {
                     力量体系数的是等级，不是条目，必须写「级」。 */}
                 <span className={`ml-auto shrink-0 text-small tabular-nums ${on ? 'text-brand/70' : 'text-ink-soft/85'}`}>
                   {n}
-                  {x === '力量体系' ? ' 级' : ' 条'}
+                  {' '}
+                  {tabUnit(x)}
                 </span>
               </button>
             )
