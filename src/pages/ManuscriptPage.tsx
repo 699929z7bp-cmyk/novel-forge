@@ -52,6 +52,8 @@ import { formatDuration, charsPerMinute } from '../lib/sessionStats'
 import { insertSceneBreak } from '../lib/sceneBreak'
 import { useSaveStatus, saveLabel, markChapterSaved, markChapterSaving, markChapterError, type SaveEntry } from '../lib/saveStatus'
 import { groupByVolume, volumeLabel, chapterWordsFallback, type VolumeGroup } from '../lib/volumes'
+import { needsArm, armLabel } from '../lib/batchArm'
+import { normalizeTypeVolume, playClicks } from '../lib/typeSound'
 
 interface Conflict {
   /** 库里现在这一版（另一个标签页写的） */
@@ -207,6 +209,9 @@ function Editor({
     taken?: BatchEntry[]
   } | null>(null)
   const batchCancel = useRef(false)
+  /* 大范围替换的第二道门：≥BIG_BATCH 章时「开始替换」要点两次（第一次只 arm）。
+     和「覆盖导入」同一套心智 —— 一次改掉半本书的代价，值得多点一下。 */
+  const [batchArm, setBatchArm] = useState(false)
   const [findTerm, setFindTerm] = useState('')
   const [findHit, setFindHit] = useState<{ total: number; nth: number } | null>(null)
   /* 命中词的持久底纹：选中会随「点别处」消失，这条不会，改完字才清。
@@ -234,6 +239,9 @@ function Editor({
   })
   /** 打字机滚动：输入时把光标固定在视口 1/3，不用手动往下拖 */
   const [typewriter, setTypewriter] = useState(() => safeGet('nf:typewriter') === '1')
+  /* 打字机音效音量：0 = 静音。默认有声（开打字机的人就是想听那种手感），
+     但只在打字机开着时才响，平时写稿一声都没有 —— 见 lib/typeSound.ts */
+  const [typeVol, setTypeVol] = useState(() => normalizeTypeVolume(safeGet('nf:type-sound')))
   const pickType = (k: 'fs' | 'lh' | 'cw', v: number) => {
     safeSet(`nf:${k}`, String(v))
     if (k === 'fs') setFs(v)
@@ -1152,6 +1160,7 @@ function Editor({
       return
     }
     batchCancel.current = false
+    setBatchArm(false)
     setBatch({ phase: 'scan', label: scope.label, ids: scope.ids, done: 0, total: scope.ids.length, hits: 0, chapters: 0 })
     const r = await scanReplace(scope.ids, findTerm, {
       onProgress: (p) => setBatch((b) => (b ? { ...b, ...p } : b)),
@@ -1165,6 +1174,7 @@ function Editor({
     const b = batch
     if (!b) return
     batchCancel.current = false
+    setBatchArm(false)
     setBatch({ ...b, phase: 'run', done: 0, hits: 0, chapters: 0 })
     const r = await applyReplace(b.ids, findTerm, replTerm, {
       onProgress: (pg) => setBatch((cur) => (cur ? { ...cur, ...pg } : cur)),
@@ -1497,10 +1507,26 @@ function Editor({
   const voiceOk = zhVoices.length > 0
   useEffect(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
-    const load = () => setZhVoices(window.speechSynthesis.getVoices().filter((v) => /^zh/i.test(v.lang)))
+    const ss = window.speechSynthesis
+    const load = () => {
+      const zh = ss.getVoices().filter((v) => /^zh/i.test(v.lang))
+      if (zh.length) setZhVoices(zh)
+      return zh.length
+    }
     load()
-    window.speechSynthesis.addEventListener('voiceschanged', load)
-    return () => window.speechSynthesis.removeEventListener('voiceschanged', load)
+    ss.addEventListener('voiceschanged', load)
+    /* 这是「朗读点了没反应」的真正原因：Edge / WebView2 首次 getVoices() 给空数组，
+       过一秒才填上，而 voiceschanged 实测并不一定派发。没有这条轮询，
+       zhVoices 永远是空的，朗读按钮就一直灰着。 */
+    let tries = 0
+    const timer = window.setInterval(() => {
+      tries += 1
+      if (load() || tries > 12) window.clearInterval(timer)
+    }, 250)
+    return () => {
+      window.clearInterval(timer)
+      ss.removeEventListener('voiceschanged', load)
+    }
   }, [])
   const ttsStop = useCallback(() => {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel()
@@ -1520,10 +1546,8 @@ function Editor({
         toast('这一章还没有正文', 'error')
         return
       }
-      if (!zhVoices.length) {
-        toast('这台机器没装中文语音，装一个才能读出声', 'error')
-        return
-      }
+      /* 不拿 zhVoices 当门：列表为空也可能真能读（系统默认语音），
+         拦住就变成「朗读没用」。让它先读，读不出来再由 onstart 超时兜底。 */
       window.speechSynthesis.cancel()
       let i = Math.max(0, Math.min(from, list.length - 1))
       setTtsPlaying(true)
@@ -1537,9 +1561,12 @@ function Editor({
         setTtsAt(i)
         const u = new SpeechSynthesisUtterance(s.text.replace(/\n+/g, ' ').trim())
         u.lang = 'zh-CN'
-        u.voice = zhVoices[0]
+        if (zhVoices[0]) u.voice = zhVoices[0]
         u.rate = ttsRate
+        let started = false
+        u.onstart = () => { started = true }
         u.onend = () => {
+          started = true
           i += 1
           next()
         }
@@ -1548,6 +1575,15 @@ function Editor({
           setTtsAt(-1)
         }
         window.speechSynthesis.speak(u)
+        /* 4 秒没开口也没报错：多半是系统没装中文语音（WebView2 会静默失败，
+           连 onerror 都不给）。这时候给一句照得做的提示，而不是让按钮永远灰着。 */
+        window.setTimeout(() => {
+          if (started || !ttsAlive.current) return
+          setTtsPlaying(false)
+          setTtsAt(-1)
+          toast('系统没读出声音：设置 → 时间和语言 → 语音，装一个中文语音包再试', 'error')
+          window.speechSynthesis.cancel()
+        }, 4000)
       }
       next()
     },
@@ -2648,13 +2684,27 @@ function Editor({
               <>
                 <button
                   data-testid="nf-batch-go"
-                  onClick={() => void runBatch()}
-                  className="rounded-md bg-brand px-2.5 py-1 text-small font-medium text-white transition-opacity hover:opacity-90"
+                  data-armed={needsArm(batch.chapters, batchArm) ? 'no' : 'yes'}
+                  onClick={() => {
+                    /* 小范围（本章、单卷、不到 50 章）照旧一点就走；
+                       大范围先 arm，按钮自己变成「确认改 N 章 M 处」，再点才动手。
+                       arm 之后只要范围变了（重新扫）就会退回未 arm。 */
+                    if (needsArm(batch.chapters, batchArm)) {
+                      setBatchArm(true)
+                      return
+                    }
+                    void runBatch()
+                  }}
+                  className={
+                    needsArm(batch.chapters, true)
+                      ? 'rounded-md border border-danger-line-strong bg-danger-bg px-2.5 py-1 text-small font-medium text-danger-ink-strong hover:bg-danger-bg-strong'
+                      : 'rounded-md bg-brand px-2.5 py-1 text-small font-medium text-white transition-opacity hover:opacity-90'
+                  }
                 >
-                  开始替换
+                  {needsArm(batch.chapters, true) ? armLabel(batch.chapters, batch.hits) : '开始替换'}
                 </button>
                 <button
-                  onClick={() => setBatch(null)}
+                  onClick={() => { setBatchArm(false); setBatch(null) }}
                   className="rounded-md border border-line px-2 py-1 text-small text-ink-soft hover:text-ink"
                 >
                   取消
@@ -2790,6 +2840,22 @@ function Editor({
           >
             打字机 {typewriter ? '开' : '关'}
           </button>
+          <button
+            onClick={() => {
+              /* 轻 → 响 → 静音 三档循环。不放进设置页：写到手感发涩时才会想调，
+                 放在这儿一点就到，不用离开正文 */
+              const next = typeVol === 0 ? 0.35 : typeVol < 0.5 ? 0.7 : 0
+              setTypeVol(next)
+              safeSet('nf:type-sound', String(next))
+            }}
+            disabled={!typewriter}
+            aria-pressed={typeVol > 0}
+            data-testid="nf-type-sound"
+            title={typewriter ? '打字机音效：轻 / 响 / 静音 三档循环' : '先开打字机，音效跟着打字机走'}
+            className={'rounded-md border px-2 py-0.5 transition-colors disabled:opacity-40 ' + (typeVol > 0 && typewriter ? 'border-brand/40 bg-brand/10 text-brand' : 'border-line/70 text-ink-soft hover:text-ink')}
+          >
+            音效 {typeVol === 0 ? '静音' : typeVol < 0.5 ? '轻' : '响'}
+          </button>
         </div>
       )}
 
@@ -2808,8 +2874,8 @@ function Editor({
             type="button"
             data-testid="tts-play"
             onClick={() => (ttsPlaying ? ttsStop() : ttsRun(sentenceAt(ttsSentences, bodyEl()?.selectionStart ?? 0)))}
-            disabled={!ttsSentences.length || !voiceOk}
-            title={voiceOk ? '从句首或光标所在句开始读' : '这台机器没有中文语音，装了才能出声'}
+            disabled={!ttsSentences.length}
+            title="从句首或光标所在句开始读（用的系统语音）"
             className="rounded-md border border-line px-2 py-0.5 text-ink transition-colors hover:border-brand/40 hover:text-brand disabled:opacity-40"
           >
             {ttsPlaying ? '停下' : '读'}
@@ -2817,7 +2883,7 @@ function Editor({
           <button
             type="button"
             onClick={() => ttsRun(0)}
-            disabled={!ttsSentences.length || !voiceOk}
+            disabled={!ttsSentences.length}
             className="rounded-md border border-line px-2 py-0.5 text-ink transition-colors hover:border-brand/40 hover:text-brand disabled:opacity-40"
           >
             从头读
@@ -2825,7 +2891,7 @@ function Editor({
           <button
             type="button"
             onClick={() => ttsRun(Math.max(0, sentenceAt(ttsSentences, bodyEl()?.selectionStart ?? 0)))}
-            disabled={!ttsSentences.length || !voiceOk}
+            disabled={!ttsSentences.length}
             title="从光标所在的这一句开始"
             className="rounded-md border border-line px-2 py-0.5 text-ink transition-colors hover:border-brand/40 hover:text-brand disabled:opacity-40"
           >
@@ -2844,7 +2910,7 @@ function Editor({
           />
           {!voiceOk && (
             <span className="text-micro text-warn-ink">
-              这台机器没装中文语音（系统设置 → 时间和语言 → 语音，装一个中文语音包就能读）
+              还没拿到系统语音列表：可以直接点「读」试试，没声音就去 设置 → 时间和语言 → 语音 装一个中文语音包
             </span>
           )}
           <button
@@ -2988,8 +3054,12 @@ function Editor({
           onChange={(e) => {
             onChange(e.target.value, (e.nativeEvent as InputEvent).isComposing)
             // 打字机模式：光标稳定停在视口 1/3 处。组合中不算（上屏前位置会跳）
-            if (typewriter && !(e.nativeEvent as InputEvent).isComposing) {
+            const composing = (e.nativeEvent as InputEvent).isComposing
+            if (typewriter && !composing) {
               scrollTextareaTo(e.currentTarget, e.currentTarget.selectionStart ?? 0)
+              /* 只按净增字数响：删字不响；粘贴一大段最多三声（见 lib/typeSound.ts 的 clicksFor） */
+              const grew = e.target.value.length - text.length
+              if (grew > 0) playClicks(grew, typeVol)
             }
           }}
           onKeyDown={(e) => {

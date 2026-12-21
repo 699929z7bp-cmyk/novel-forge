@@ -23,10 +23,17 @@ try {
 
   $mk = Join-Path $env:LOCALAPPDATA 'tauri\NSIS\Bin\makensis.exe'
   if (-not (Test-Path $mk)) { throw "找不到 makensis：$mk" }
-  & $mk /V2 /INPUTCHARSET UTF8 "$root\installer\novel-forge.nsi"
+  # 版本只有一个真源：package.json。这次就是栽在「nsi 里写死 0.1.31」——
+  # 0.1.32 的代码打出来仍叫 0.1.31，装完版本号对不上。读出来传给 makensis，以后不会再漏。
+  $ver = (Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json).version
+  if (-not $ver) { throw "读不到 package.json 的 version" }
+  Write-Output "版本：$ver"
+  & $mk /V2 /INPUTCHARSET UTF8 "/DAPP_VERSION=$ver" "/DAPP_VERSION4=$ver.0" "$root\installer\novel-forge.nsi"
   if ($LASTEXITCODE -ne 0) { throw "makensis 失败" }
 
-  $out = Get-ChildItem "$root\dist-installer\墨稿_*_x64-setup.exe" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  $expect = Join-Path $root "dist-installer\墨稿_${ver}_x64-setup.exe"
+  if (-not (Test-Path $expect)) { throw "没生成预期文件：$expect" }
+  $out = Get-Item $expect
   Write-Output "安装包：$($out.FullName)  $([math]::Round($out.Length / 1MB, 2)) MB"
 } finally {
   Pop-Location
