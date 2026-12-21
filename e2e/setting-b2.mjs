@@ -434,12 +434,19 @@ try {
   check('回收站恢复后条目回来', await dbCount('factions'), n)
 
   /* ---------- 15. 体检：折叠记忆 + 同口径 + 缺口下钻 ---------- */
-  const collapse = page.getByRole('button', { name: '收起' })
-  await collapse.click()
+  // 第 1.5 批起两块诊断默认收起（首屏要留给工作台），所以这里验的是
+  // 「默认收起 → 点开展开 → 记忆 1 → 再收起 → 记忆 0 → 刷新仍收起」这条链
+  const mainText0 = await page.locator('main').first().innerText()
+  check('体检默认收起：首屏不铺开体检格子', /卷一地基（世界观四维）/.test(mainText0), false)
+  await page.getByRole('button', { name: '展开' }).first().click()
+  await sleep(300)
+  check('展开后记忆写进本机', await page.evaluate(() => localStorage.getItem('nf:setting-health-open')), '1')
+  check('展开后能看见体检格子', /卷一地基（世界观四维）/.test(await page.locator('main').first().innerText()), true)
+  await page.getByRole('button', { name: '收起' }).first().click()
   await sleep(300)
   check('收起后记忆写进本机', await page.evaluate(() => localStorage.getItem('nf:setting-health-open')), '0')
   await page.reload({ waitUntil: 'domcontentloaded' })
-  await page.getByRole('button', { name: '展开' }).waitFor({ timeout: 8000 })
+  await page.getByRole('button', { name: '展开' }).first().waitFor({ timeout: 8000 })
   check('刷新后仍是收起状态（记住偏好）', true, true)
 
   const body15 = await page.locator('main').first().innerText()
