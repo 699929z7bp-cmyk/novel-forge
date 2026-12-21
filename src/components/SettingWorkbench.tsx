@@ -21,6 +21,7 @@ import { SettingHistoryDiff } from './SettingHistoryDiff'
 import { discardDraft, onDiscardDraft } from '../lib/settingDraftBus'
 import type { RefSummary } from '../lib/settingIndex'
 import { cascadeFactionRename, syncFactionIds } from '../lib/factionRelations'
+import type { FieldDef } from '../lib/settingFields'
 
 /**
  * 设定工作台（B2-4 ~ B2-9）。
@@ -40,24 +41,8 @@ export interface RowLike {
   updatedAt: number
 }
 
-export interface FieldDef {
-  key: string
-  label: string
-  type: 'text' | 'textarea' | 'tags' | 'select' | 'number' | 'chapter' | 'checkbox'
-  options?: readonly string[]
-  placeholder?: string
-  /** 占满整行 */
-  wide?: boolean
-  min?: number
-  max?: number
-  step?: number
-  /** 字段下的一句说明：这一栏的口径、会触发什么校验 */
-  hint?: string
-  /** tags 字段的候选值：点着选，不是自由填（盟友 / 敌对这类外键） */
-  suggest?: readonly string[]
-  /** 候选值的来源说明，拼在「从…选」里 */
-  suggestFrom?: string
-}
+/** 字段定义在 lib/settingFields（单一真源）；这里再导出一次，老的 import 不用改。 */
+export type { FieldDef }
 
 export type Density = 'comfy' | 'compact' | 'tight'
 export type QuickKey = 'all' | 'no-volume' | 'unnamed' | 'missing'
@@ -904,6 +889,8 @@ interface ImportPlan {
   fileName: string
   /** 重名的怎么处理：跳过（默认）或覆盖 */
   overwrite: boolean
+  /** 表里认不出来的列名：以前静默吞掉，现在在预览里说出来 */
+  ignored: string[]
 }
 
 export function SettingWorkbench<T extends RowLike>({
@@ -1384,15 +1371,20 @@ export function SettingWorkbench<T extends RowLike>({
     const byLabel = (raw: string) => labelToKey.get(raw.replace(/[\s/]/g, '')) ?? (keySet.has(raw) ? raw : null)
 
     let incoming: Record<string, unknown>[] = []
+    let ignored: string[] = []
     try {
       const isJson = /\.json$/i.test(file.name) || /^[[{]/.test(text.trim())
       if (isJson) {
         const data = JSON.parse(text)
         incoming = (Array.isArray(data) ? data : [data]).filter((x) => x && typeof x === 'object')
+        const kk = new Set<string>()
+        for (const row of incoming) for (const k of Object.keys(row)) if (!keySet.has(k)) kk.add(k)
+        ignored = [...kk]
       } else {
         const cells = parseCsv(text)
         if (cells.length < 2) throw new Error('表头之外没有数据行')
         const head = cells[0].map((h) => byLabel(h.trim()))
+        ignored = cells[0].filter((h, i) => h.trim() !== '' && !head[i]).map((h) => h.trim())
         if (!head.some((k) => k === titleKey)) throw new Error(`没找到「${fields.find((f) => f.key === titleKey)?.label ?? titleKey}」这一列`)
         incoming = cells.slice(1).map((line) => {
           const rec: Record<string, unknown> = {}
@@ -1440,7 +1432,7 @@ export function SettingWorkbench<T extends RowLike>({
       toast(`没有可导入的行${skipped ? `（${skipped} 条没名字或重复）` : ''}`, 'error')
       return
     }
-    setImp({ rows: planRows, skipped, fileName: file.name, overwrite: false })
+    setImp({ rows: planRows, skipped, fileName: file.name, overwrite: false, ignored })
   }
 
   /** 预览确认后真正写库：一个事务，要么全进要么全不进 */
@@ -2008,6 +2000,17 @@ export function SettingWorkbench<T extends RowLike>({
               )}
               。写进去的每一条都会留一版历史。
             </p>
+            {imp.ignored.length > 0 && (
+              <p
+                data-testid="nf-set-import-ignored"
+                className="mt-1.5 rounded-lg border border-amber-300/60 bg-amber-50/60 px-2.5 py-1.5 text-small leading-relaxed text-ink-soft"
+              >
+                有 {imp.ignored.length} 列没认出来，已忽略：
+                <strong className="text-ink">{imp.ignored.slice(0, 6).join('、')}</strong>
+                {imp.ignored.length > 6 ? ' 等' : ''}。列名要跟这一栏的字段标题一致（
+                {fields.map((x) => x.label).slice(0, 3).join(' / ')}…），或者直接用「下载模板」。
+              </p>
+            )}
             {impDup > 0 && (
               <div className="mt-2 space-y-1 rounded-lg border border-line px-2.5 py-2 text-small">
                 <div className="text-ink-soft/85">重名的怎么处理：</div>
