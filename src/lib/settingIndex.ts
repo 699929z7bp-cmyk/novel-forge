@@ -1,4 +1,4 @@
-import { db, clearRefsDirty, refsDirty } from '../db/db'
+import { db, clearRefsDirty, refsDirtyState } from '../db/db'
 import type { ID, SettingRefRow } from '../db/types'
 
 /**
@@ -10,10 +10,11 @@ import type { ID, SettingRefRow } from '../db/types'
  * 这里用 Aho–Corasick 把 122 个词编成一个自动机，全文只扫一遍，
  * 命中结果按「来源 + 章」聚合成一行，写进 settingRefs。
  *
- * 增量策略（B3-2）：不在写回路上做单章重扫，而是「章节 / 设定一变就整本标脏」，
- * 设定页打开时发现脏就整本重建。理由是重建一次只要几百毫秒，
- * 而逐章增量要处理改名、删条目、别名改动三种传播，容易算漏——宁可重算。
- * 单飞（inflight）保证同一时刻只跑一次重建。
+ * 增量策略（B3-2 / U-3）：
+ *   - 改正文 → 脏标记里记下章 id，读的时候只重算那几章（≤ 50 章）
+ *   - 改设定（改名 / 删条目 / 别名）→ 影响全书每一章，标记记成「不知道是哪几章」，整本重建
+ *   - 整本重建每 20 章让一次主线程：三百万字的书不能在打开设定页那一下把窗口冻住
+ * 单飞（inflight）保证同一时刻只跑一次。
  */
 
 export type RefSourceTable = 'terms' | 'factions' | 'goldenFingers' | 'characters' | 'numericFacts'
@@ -166,13 +167,14 @@ export function patternsFrom(rows: {
 
 let inflight: { projectId: ID; p: Promise<void> } | null = null
 
-/**
- * 整本重建。返回写入的行数。
- * 只读 chapters 的 id/index/content 三个字段——其它字段不参与匹配。
- */
-export async function rebuildSettingRefs(projectId: ID): Promise<number> {
-  const [chapters, terms, factions, goldenFingers, characters, numericFacts] = await Promise.all([
-    db.chapters.where('projectId').equals(projectId).toArray(),
+/** 建索引要三样东西：词表、key → 名字、自动机。整本重建要它，单章重算也要它 */
+interface RefContext {
+  nameOf: Map<string, string>
+  nodes: Node[]
+}
+
+async function loadRefContext(projectId: ID): Promise<RefContext> {
+  const [terms, factions, goldenFingers, characters, numericFacts] = await Promise.all([
     db.terms.where('projectId').equals(projectId).toArray(),
     db.factions.where('projectId').equals(projectId).toArray(),
     db.goldenFingers.where('projectId').equals(projectId).toArray(),
@@ -181,48 +183,113 @@ export async function rebuildSettingRefs(projectId: ID): Promise<number> {
   ])
   const patterns = patternsFrom({ terms, factions, goldenFingers, characters, numericFacts })
   const nameOf = new Map(patterns.map((p) => [p.key, p.name]))
-
   // 一个词一个 pattern key，多个词命中同一个 key 要合并次数
   const flat = patterns.flatMap((p) => p.words.map((w) => ({ key: p.key, word: w })))
-  const nodes = buildAutomaton(flat)
+  return { nameOf, nodes: buildAutomaton(flat) }
+}
 
-  const rows: SettingRefRow[] = []
+/** 一章扫出来的行（不写库） */
+function refRowsOf(
+  ctx: RefContext,
+  ch: { id?: ID; index: number; content?: string | null },
+  projectId: ID,
+  t: number,
+): SettingRefRow[] {
+  const out: SettingRefRow[] = []
+  if (ch.id == null) return out
+  const text = ch.content ?? ''
+  if (!text) return out
+  const hits = countMatches(ctx.nodes, text)
+  for (const [key, count] of hits) {
+    const [table, idStr] = key.split(':')
+    out.push({
+      projectId,
+      sourceTable: table,
+      sourceId: Number(idStr),
+      sourceName: ctx.nameOf.get(key) ?? '',
+      chapterId: ch.id,
+      chapterIndex: ch.index,
+      count,
+      createdAt: t,
+      updatedAt: t,
+    })
+  }
+  return out
+}
+
+/** 让出主线程：三百万字整本扫下来不能一口气跑完，否则窗口直接假死 */
+const yieldToUi = () => new Promise<void>((r) => setTimeout(r, 0))
+
+/**
+ * 整本重建。返回写入的行数。
+ * 只读 chapters 的 id/index/content 三个字段——其它字段不参与匹配。
+ * U-3：每 CHUNK 章让一次主线程；三个结果（设定表、词表、自动机）一次读齐，扫完一次性换掉旧行。
+ */
+export async function rebuildSettingRefs(projectId: ID, token?: string | null): Promise<number> {
+  const ctx = await loadRefContext(projectId)
+  const chapters = await db.chapters.where('projectId').equals(projectId).toArray()
   const t = Date.now()
-  for (const ch of chapters) {
-    if (ch.id == null) continue
-    const text = ch.content ?? ''
-    if (!text) continue
-    const hits = countMatches(nodes, text)
-    for (const [key, count] of hits) {
-      const [table, idStr] = key.split(':')
-      rows.push({
-        projectId,
-        sourceTable: table,
-        sourceId: Number(idStr),
-        sourceName: nameOf.get(key) ?? '',
-        chapterId: ch.id,
-        chapterIndex: ch.index,
-        count,
-        createdAt: t,
-        updatedAt: t,
-      })
-    }
+  const rows: SettingRefRow[] = []
+  const CHUNK = 20
+  for (let i = 0; i < chapters.length; i++) {
+    rows.push(...refRowsOf(ctx, chapters[i], projectId, t))
+    if (i > 0 && i % CHUNK === 0) await yieldToUi()
   }
 
   await db.transaction('rw', db.settingRefs, async () => {
     await db.settingRefs.where('projectId').equals(projectId).delete()
     if (rows.length) await db.settingRefs.bulkAdd(rows)
   })
-  clearRefsDirty(projectId)
+  clearRefsDirty(projectId, token ?? undefined)
   return rows.length
 }
 
-/** 打开设定页时调一次：脏了才重建。并发调用共用同一个 promise */
+/**
+ * 只重算被改过的那几章（U-3）。
+ *
+ * 为什么安全：正文改动只影响「这一章提到了哪些设定」，别的章的命中不会因为这一章变了而不成立。
+ * 改名 / 删条目这种影响全书的改动不走这里 —— 调用方会把脏标记记成 ids = null，退整本重建。
+ */
+export async function refreshChapterRefs(projectId: ID, chapterIds: ID[]): Promise<number> {
+  const ids = chapterIds.filter((x) => Number.isFinite(Number(x)))
+  if (!ids.length) return 0
+  const ctx = await loadRefContext(projectId)
+  const chapters = await db.chapters.bulkGet(ids as number[])
+  const t = Date.now()
+  const rows: SettingRefRow[] = []
+  for (const ch of chapters) {
+    if (!ch) continue
+    rows.push(...refRowsOf(ctx, ch, projectId, t))
+  }
+  await db.transaction('rw', db.settingRefs, async () => {
+    const keys = await db.settingRefs.where('chapterId').anyOf(ids as number[]).primaryKeys()
+    if (keys.length) await db.settingRefs.bulkDelete(keys)
+    if (rows.length) await db.settingRefs.bulkAdd(rows)
+  })
+  return rows.length
+}
+
+/** 打开设定页 / 细纲弹层时调一次：脏了才重建，能增量就增量。并发调用共用同一个 promise */
 export async function ensureSettingRefs(projectId: ID): Promise<void> {
   if (inflight && inflight.projectId === projectId) return inflight.p
-  const built = await db.settingRefs.where('projectId').equals(projectId).count()
-  if (built > 0 && !refsDirty(projectId)) return
-  const p: Promise<void> = rebuildSettingRefs(projectId).then(() => undefined)
+  const p: Promise<void> = (async () => {
+    const state = refsDirtyState(projectId)
+    const built = await db.settingRefs.where('projectId').equals(projectId).count()
+    // 从没建过：不管脏不脏都要建一遍，否则「什么都没提」是假话
+    if (built === 0) {
+      await rebuildSettingRefs(projectId, state?.token)
+      return
+    }
+    if (!state) return
+    const ids = state.ids
+    // 改的是正文、且只有少数几章：单章重算，不再整本重扫
+    if (ids && ids.length && ids.length <= INCREMENT_LIMIT) {
+      await refreshChapterRefs(projectId, ids)
+      clearRefsDirty(projectId, state.token)
+      return
+    }
+    await rebuildSettingRefs(projectId, state.token)
+  })()
   inflight = { projectId, p }
   try {
     await p
@@ -231,10 +298,18 @@ export async function ensureSettingRefs(projectId: ID): Promise<void> {
   }
 }
 
+/**
+ * 超过这个章数就别逐章算了：重建一遍反而更快，也不会留一堆小事务。
+ * 50 章的正文重扫 ≈ 一本 15 万字，日常最多就是这个量级。
+ */
+const INCREMENT_LIMIT = 50
+
 /** 测试用：清掉单飞状态，避免用例之间互相等 */
 export function resetRefsInflight(): void {
   inflight = null
 }
+
+
 
 /* ---------------- 读 ---------------- */
 

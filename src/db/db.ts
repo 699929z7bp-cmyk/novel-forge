@@ -1094,7 +1094,21 @@ export class NovelDB extends Dexie {
 
     /* 引用索引跟着一起标脏：章节改了、设定改名了，索引都过期。
        读取方（设定页）看到标记就整本重建，不在这里同步跑扫描。 */
-    for (const t of ['chapters', 'terms', 'factions', 'goldenFingers', 'characters', 'numericFacts']) {
+    /* 章节：带上章 id，脏时只重算被改的那几章（百万字级整本重扫会把主线程冻住）。
+       设定表：改名/删除影响全书每一章，只能整本重建，所以不传章 id。 */
+    const markChapterSide = this.table('chapters')
+    markChapterSide.hook('creating', (pk, obj) => {
+      markRefsDirty((obj as { projectId?: ID }).projectId, Number(pk))
+    })
+    markChapterSide.hook('updating', (mods, pk, obj) => {
+      const pid = (mods as { projectId?: ID }).projectId ?? (obj as { projectId?: ID }).projectId
+      markRefsDirty(pid, Number(pk))
+    })
+    markChapterSide.hook('deleting', (pk, obj) => {
+      markRefsDirty((obj as { projectId?: ID }).projectId, Number(pk))
+    })
+
+    for (const t of ['terms', 'factions', 'goldenFingers', 'characters', 'numericFacts']) {
       const table = this.table(t)
       table.hook('creating', (_pk, obj) => {
         markRefsDirty((obj as { projectId?: ID }).projectId)
@@ -1201,30 +1215,77 @@ export function clearChapterMetaDirty(projectId: ID, token: string | null): void
   }
 }
 
-/* 引用索引的脏标记：章节写、设定写都要标，读到脏就整本重建。
-   和 chapterMeta 用同一套「读时重建」思路，只是键分开。 */
+/* 引用索引的脏标记：和 chapterMeta 同一套「读时重建 + token 守卫」，只是键分开。
+   - 改正文：记下章 id → 只重算那几章
+   - 改设定（改名/删除/新增）：影响全书每一章 → ids 记 null，整本重建
+   隐私模式写不了 localStorage 时退回内存，退路是「每次打开设定页重建一次」。 */
 const REF_DIRTY = 'nf:refs-dirty:'
-export function markRefsDirty(projectId: ID | undefined): void {
+
+export type RefsDirtyState = { token: string; ids: number[] | null }
+
+const refDirtyMem = new Map<string, { token: string; ids: Set<number> | null }>()
+
+export function markRefsDirty(projectId: ID | undefined, chapterId?: number): void {
   if (projectId == null) return
+  const k = String(projectId)
+  const token = newStamp()
+  const id = Number(chapterId)
+  const cur = refDirtyMem.get(k)
+  let ids: Set<number> | null
+  if (!Number.isFinite(id) || id <= 0) ids = null
+  else if (cur && cur.ids === null) ids = null
+  else {
+    ids = cur?.ids ? new Set(cur.ids) : new Set<number>()
+    ids.add(id)
+  }
+  refDirtyMem.set(k, { token, ids })
   try {
-    localStorage.setItem(REF_DIRTY + projectId, '1')
+    localStorage.setItem(REF_DIRTY + projectId, token)
   } catch {
-    /* 隐私模式写不了：索引会退化成每次打开设定页都重建 */
+    /* 隐私模式：内存里还有 ids，本窗口仍能走增量 */
   }
 }
+
+/** 读当前脏状态（不清）：null = 干净；ids === null = 有改动但不知道是哪几章 */
+export function refsDirtyState(projectId: ID): RefsDirtyState | null {
+  const k = String(projectId)
+  let token: string | null = null
+  try {
+    token = localStorage.getItem(REF_DIRTY + projectId)
+  } catch {
+    token = refDirtyMem.has(k) ? 'mem' : null
+  }
+  if (token === null) {
+    refDirtyMem.delete(k)
+    return null
+  }
+  const mem = refDirtyMem.get(k)
+  if (mem && mem.token === token) return { token, ids: mem.ids === null ? null : [...mem.ids] }
+  // 别的窗口写的 / 刷新后残留：拿不到具体章 id，只能整本
+  return { token, ids: null }
+}
+
 export function refsDirty(projectId: ID): boolean {
-  try {
-    return localStorage.getItem(REF_DIRTY + projectId) === '1'
-  } catch {
-    return true
-  }
+  return refsDirtyState(projectId) !== null
 }
-export function clearRefsDirty(projectId: ID): void {
+
+/** 清脏标记：带 token 时只清「自己这一版」，期间又写了章就留着下次再算 */
+export function clearRefsDirty(projectId: ID, token?: string): void {
+  const k = String(projectId)
+  if (token) {
+    try {
+      if (localStorage.getItem(REF_DIRTY + projectId) !== token) return
+    } catch {
+      const mem = refDirtyMem.get(k)
+      if (!mem || mem.token !== token) return
+    }
+  }
   try {
     localStorage.removeItem(REF_DIRTY + projectId)
   } catch {
-    /* 忽略 */
+    /* 清不掉就保留脏标记，最多多重建一次 */
   }
+  refDirtyMem.delete(k)
 }
 
 /**

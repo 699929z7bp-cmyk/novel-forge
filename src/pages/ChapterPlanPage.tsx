@@ -19,6 +19,7 @@ import { Popover } from '../components/Popover'
 import { PlanHistoryDrawer } from '../components/PlanHistoryDrawer'
 import { ChapterStats } from '../components/ChapterStats'
 import { TrashPanel } from '../components/TrashPanel'
+import { ChapterSettingBrief } from '../components/ChapterSettingBrief'
 import { EmptyGuide } from '../components/EmptyGuide'
 import { ScrollFade } from '../components/ScrollFade'
 import { useApp } from '../store/app'
@@ -2049,7 +2050,7 @@ function ChapterPlanInner() {
 
       {editorChapter && (
         <Dialog onClose={() => setEditorId(null)} label={`第 ${editorChapter.index} 章 细纲编辑`}>
-          <div className="w-[min(94vw,560px)] rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-card)]">
+          <div className="max-h-[calc(100vh-2rem)] w-[min(94vw,560px)] overflow-y-auto rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-card)]">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="text-base font-semibold text-ink">
@@ -2089,6 +2090,13 @@ function ChapterPlanInner() {
                 />
               </div>
             </div>
+            {/* U-2：写目标的时候顺手能看见「这一章已经提到谁、该提到谁」 */}
+            <ChapterSettingBrief
+              projectId={projectId}
+              chapterId={editorChapter.id!}
+              chapterIndex={editorChapter.index}
+              volumes={volumes ?? []}
+            />
             <div className="mt-5 flex justify-end gap-2">
               <Btn variant="ghost" onClick={() => setEditorId(null)}>
                 取消
