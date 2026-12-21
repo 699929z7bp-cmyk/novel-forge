@@ -43,14 +43,16 @@ export interface RefSummary {
 interface Node {
   next: Map<string, number>
   fail: number
-  /** 这个节点结束的 pattern key */
-  out: string[]
+  /** 这个节点结束的 pattern：key + 词长（词长用来判「被更长的词盖住」） */
+  out: { key: string; len: number }[]
 }
 
 export function buildAutomaton(patterns: { key: string; word: string }[]) {
   const nodes: Node[] = [{ next: new Map(), fail: 0, out: [] }]
   for (const p of patterns) {
     if (!p.word) continue
+    // 按码点算长度：一个汉字算 1，和后面 countMatches 的 pos 口径一致
+    const len = [...p.word].length
     let cur = 0
     for (const ch of p.word) {
       let nx = nodes[cur].next.get(ch)
@@ -61,7 +63,7 @@ export function buildAutomaton(patterns: { key: string; word: string }[]) {
       }
       cur = nx
     }
-    if (!nodes[cur].out.includes(p.key)) nodes[cur].out.push(p.key)
+    if (!nodes[cur].out.some((o) => o.key === p.key && o.len === len)) nodes[cur].out.push({ key: p.key, len })
   }
   // BFS 建失败指针：走到死路时沿 fail 链回退，不再从头开始
   const queue: number[] = []
@@ -77,21 +79,45 @@ export function buildAutomaton(patterns: { key: string; word: string }[]) {
       const cand = nodes[f].next.get(ch)
       nodes[child].fail = cand != null && cand !== child ? cand : 0
       const inherit = nodes[nodes[child].fail].out
-      if (inherit.length) nodes[child].out.push(...inherit.filter((k) => !nodes[child].out.includes(k)))
+      if (inherit.length)
+        nodes[child].out.push(
+          ...inherit.filter((o) => !nodes[child].out.some((x) => x.key === o.key && x.len === o.len)),
+        )
       queue.push(child)
     }
   }
   return nodes
 }
 
-/** 扫一遍文本，返回 key → 次数。不做重叠去重：同一个词出现两次就是两次 */
+/**
+ * 扫一遍文本，返回 key → 次数。
+ *
+ * 同一个词出现两次就是两次；但「被更长的词整段盖住」的命中不算 ——
+ * 名词表里有「青云」、人物谱系里有「青云宗」时，正文写「青云宗」不能让「青云」白得一次引用，
+ * 否则「未引用」会漏报、「引 N」会虚高，AI 上下文也会以为「青云」已经登场过。
+ *
+ * 做法：先收全部命中（带起止位置），按起点升序、同起点先长后短扫一遍，
+ * 维护「已计命中能覆盖到的最右端」；候选的结尾落在覆盖范围内，说明它整段都在某个更长的词里，跳过。
+ */
 export function countMatches(nodes: Node[], text: string): Map<string, number> {
   const out = new Map<string, number>()
+  const hits: { key: string; start: number; end: number }[] = []
   let cur = 0
+  let pos = 0
   for (const ch of text) {
+    pos++
     while (cur !== 0 && !nodes[cur].next.has(ch)) cur = nodes[cur].fail
     cur = nodes[cur].next.get(ch) ?? 0
-    for (const key of nodes[cur].out) out.set(key, (out.get(key) ?? 0) + 1)
+    for (const o of nodes[cur].out) hits.push({ key: o.key, start: pos - o.len, end: pos })
+  }
+  if (!hits.length) return out
+  hits.sort((a, b) => a.start - b.start || b.end - a.end)
+  let reach = -1
+  for (const h of hits) {
+    const covered = reach >= h.end
+    if (h.end > reach) reach = h.end
+    if (covered) continue
+    out.set(h.key, (out.get(h.key) ?? 0) + 1)
   }
   return out
 }

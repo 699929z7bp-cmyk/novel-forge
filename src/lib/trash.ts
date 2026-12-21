@@ -1,4 +1,5 @@
 import { db } from '../db/db'
+import { newGid } from '../db/gid'
 import type { ChapterRow, ID, SettingTableName, SettingTrashRow, TrashRow } from '../db/types'
 import { dropSnapshots } from './snapshots'
 
@@ -121,7 +122,9 @@ export async function trashSetting(
   const t = db.table(table)
   const fresh = (await t.get(row.id)) as AnyRow | undefined
   if (!fresh) return null
-  const { id, gid: _gid, ...snapshot } = fresh
+  // gid 一起留下：恢复时云端能按同一个 gid 把这一行 upsert 回来，
+  // 剥掉 gid 的话「删了又恢复」在别的设备上会变成两条（一条已删、一条新的）
+  const { id, ...snapshot } = fresh
   const extra = typeof fresh.type === 'string' && fresh.type ? ` · ${fresh.type}` : ''
   const entry: SettingTrashRow = {
     projectId: fresh.projectId,
@@ -149,8 +152,11 @@ export async function restoreSetting(trashId: ID): Promise<SettingTableName | nu
   const t = db.table(entry.table)
   const taken = (await t.get(entry.rowId)) != null
   await db.transaction('rw', t, db.settingTrash, async () => {
-    if (taken) await t.add({ ...entry.snapshot })
-    else await t.put({ ...entry.snapshot, id: entry.rowId })
+    if (taken) {
+      // 原 id 被占：只能插一条新的，但 gid 不能跟着复用，否则本机两条同 gid，推送会互相覆盖
+      const fresh = typeof entry.snapshot.gid === 'string' ? { gid: newGid() } : {}
+      await t.add({ ...entry.snapshot, ...fresh })
+    } else await t.put({ ...entry.snapshot, id: entry.rowId })
     await db.settingTrash.delete(trashId)
   })
   return entry.table

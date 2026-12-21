@@ -37,7 +37,7 @@ test('audit：空库一条都不报（空不等于错）', () => {
   assert.equal(items.length, 0)
 })
 
-test('audit：12 类都有中文名，计数口径按类型分开', () => {
+test('audit：13 类都有中文名，计数口径按类型分开', () => {
   const counts = auditCounts([
     { key: 'a', kind: 'unnamed', level: 'red', table: 'terms', id: 1, name: '', detail: '', tab: '名词表' },
     { key: 'b', kind: 'unused', level: 'yellow', table: 'terms', id: 2, name: '', detail: '', tab: '名词表' },
@@ -45,7 +45,8 @@ test('audit：12 类都有中文名，计数口径按类型分开', () => {
   assert.equal(counts.unnamed, 1)
   assert.equal(counts.unused, 1)
   assert.equal(counts.alias, 0)
-  assert.equal(Object.keys(counts).length, 12)
+  assert.equal(counts.dupname, 0)
+  assert.equal(Object.keys(counts).length, 13)
 })
 
 /* 1. 没名字 */
@@ -81,6 +82,46 @@ test('别名冲突：两个条目共用一个别名要报；同一条目自己�
   assert.ok(!kinds(same).includes('alias'))
 })
 
+test('名称冲突：正名当别人的别名也要报（只收别名会漏掉一半）', () => {
+  const hit = emptyInput({
+    terms: [row({ id: 1, name: '听雪楼', type: '组织', definition: 'a' })] as never,
+    characters: [row({ id: 2, name: '沈砚', aliases: ['听雪楼'] })] as never,
+  })
+  assert.ok(kinds(hit).includes('alias'))
+  // 同一条目自己「正名 + 别名」重复，不算冲突
+  const self = emptyInput({
+    terms: [row({ id: 3, name: '听雪楼', type: '组织', definition: 'a', aliases: ['听雪楼'] })] as never,
+  })
+  assert.ok(!kinds(self).includes('alias'))
+})
+
+/* 3c. 跨表重名 */
+test('跨表重名：名词表和人物谱系同名要报；跨表正名不重复报名称冲突', () => {
+  const dup = emptyInput({
+    terms: [row({ id: 1, name: '李剑', type: '人物', definition: 'a' })] as never,
+    characters: [row({ id: 2, name: '李剑' })] as never,
+  })
+  const items = auditSettings(dup)
+  assert.ok(items.some((i) => i.kind === 'dupname'))
+  assert.ok(!items.some((i) => i.kind === 'alias'), '跨表正名只报 dupname，不重复报 alias')
+  // 同表重名不是「跨表」，交给 alias
+  const sameTable = emptyInput({
+    terms: [
+      row({ id: 3, name: '李剑', type: '人物', definition: 'a' }),
+      row({ id: 4, name: '李剑', type: '人物', definition: 'b' }),
+    ] as never,
+  })
+  const st = auditSettings(sameTable)
+  assert.ok(!st.some((i) => i.kind === 'dupname'))
+  assert.ok(st.some((i) => i.kind === 'alias'))
+  // 金手指能力名和名词同名也算
+  const gf = emptyInput({
+    terms: [row({ id: 5, name: '夜班表', type: '道具', definition: 'a' })] as never,
+    goldenFingers: [row({ id: 6, name: '夜班表', ability: 'x' })] as never,
+  })
+  assert.ok(auditSettings(gf).some((i) => i.kind === 'dupname'))
+})
+
 /* 4. 维度重复 */
 test('维度重复：同一维两条报红；不同维各一条不报', () => {
   const bad = emptyInput({
@@ -109,6 +150,20 @@ test('金手指太晚：没有正文时不判；有 20 章、第 6 章才用要�
   assert.ok(kinds(emptyInput({ goldenFingers: [gf(3, 6)], chapterCount: 20 })).includes('late'))
   assert.ok(!kinds(emptyInput({ goldenFingers: [gf(4, 1)], chapterCount: 20 })).includes('late'))
   assert.ok(!kinds(emptyInput({ goldenFingers: [gf(5, 3)], chapterCount: 20 })).includes('late'), '3 章内算早')
+})
+
+/* 5b. 标了不存在的章 */
+test('出现太晚：章号超过全书章数要报红（标了不存在的章）', () => {
+  const gf = (id: number, awakeningChapter: number) =>
+    row({ id, name: '破钟', ability: '', boundary: '', cost: '', growthPath: '', failCondition: '', counter: '', revealVolume: 1, awakeningChapter }) as never
+  const over = auditSettings(emptyInput({ chapterCount: 5, goldenFingers: [gf(1, 30)] })).filter((i) => i.kind === 'late')
+  assert.equal(over.length, 1)
+  assert.equal(over[0].level, 'red')
+  assert.match(over[0].detail, /只有 5 章/)
+  // 刚好等于全书章数不算「不存在的章」：只剩「太晚」这条黄提示，不是红
+  const edge = auditSettings(emptyInput({ chapterCount: 5, goldenFingers: [gf(2, 5)] })).filter((i) => i.kind === 'late')
+  assert.equal(edge.length, 1)
+  assert.equal(edge[0].level, 'yellow')
 })
 
 /* 6. 从未引用 */

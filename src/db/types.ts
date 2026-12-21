@@ -139,6 +139,8 @@ export interface CharacterRow extends BaseRow {
 }
 
 export interface PowerTier {
+  /** 行身份：上下移时用它当 React key，不能用下标（下标一变，输入框里的光标会跳到别人身上） */
+  uid?: string
   name: string
   mark: string
   condition: string
