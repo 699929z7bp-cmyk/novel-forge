@@ -36,12 +36,24 @@ export const TYPE_VOICES: Array<{ id: TypeVoice; label: string; hint: string }> 
 /** 默认音量：听得见，但不至于吵到隔壁 */
 export const DEFAULT_TYPE_VOLUME = 0.5
 
-/** 存进偏好里的字符串 → 0..1 音量；非法值退回默认 */
+/**
+ * 老版本存过连续音量（0.1.32 是 0.35），而 UI 只有三档。
+ * 这里按语义吸附：0.7 以上算「响」（0.1.32 的最高档就是 0.7），0.25 以上算「轻」，其余算静音。
+ * 不吸附的话会出现「界面上亮着『轻』、实际音量 0.35」，点一下才对齐，用户只觉音量乱跳。
+ */
+export function snapTypeVolume(v: number): number {
+  if (!Number.isFinite(v) || v <= 0) return 0
+  if (v >= 0.7) return 1
+  if (v >= 0.25) return 0.5
+  return 0
+}
+
+/** 存进偏好里的字符串 → 0 / 0.5 / 1 三档之一；非法值退回默认 */
 export function normalizeTypeVolume(raw: string | null | undefined): number {
   if (raw == null || raw === '') return DEFAULT_TYPE_VOLUME
   const v = Number(raw)
   if (!Number.isFinite(v) || v < 0) return DEFAULT_TYPE_VOLUME
-  return Math.min(1, v)
+  return snapTypeVolume(Math.min(1, v))
 }
 
 /** 存进偏好里的字符串 → 音色；不认识的退回机械 */
