@@ -24,6 +24,23 @@ export function FactionGraph({
 }) {
   const named = rows.filter((r) => (r.name ?? '').trim())
   const byName = new Map(named.map((r) => [r.name.trim(), r]))
+  const idToName = new Map(rows.filter((r) => r.id != null).map((r) => [r.id as number, (r.name ?? '').trim()]))
+
+  /**
+   * 一条势力的盟友 / 敌对，解析成名字列表。
+   *
+   * id 优先：名字改过、或某人手输了别字，id 仍然指向同一条势力 —— 图上那条线不该消失。
+   * 只有 ids 全空（老数据还没迁移）时才退回名字数组。
+   */
+  const relationNames = (r: FactionRow, field: 'allies' | 'enemies'): string[] => {
+    const ids = (field === 'allies' ? r.alliesId : r.enemiesId) ?? []
+    const fromIds = ids.map((id) => idToName.get(id)).filter((x): x is string => Boolean(x && x.trim()))
+    const names = ((r[field] ?? []) as string[]).map((x) => (x ?? '').trim()).filter(Boolean)
+    // 锚比名字短，说明锚落后了一版（作者刚删/加了名字还没对齐）：这时以名字为准，
+    // 宁可少用一次 id，也不能让图少画一条作者明明写了的线
+    if (fromIds.length && fromIds.length >= names.length) return fromIds
+    return names
+  }
   const nodes = named.slice(0, 12)
   const pos = new Map<string, { x: number; y: number }>()
   nodes.forEach((r, i) => {
@@ -40,13 +57,13 @@ export function FactionGraph({
       ['allies', 'ally'],
       ['enemies', 'enemy'],
     ] as const) {
-      for (const raw of (r[field] ?? []) as string[]) {
-        const other = (raw ?? '').trim()
+      for (const other of relationNames(r, field)) {
         if (!other || other === self || !pos.has(other)) continue
         const key = [self, other].sort().join('|') + kind
         if (seen.has(key)) continue
         seen.add(key)
-        const back = ((byName.get(other)?.[field] ?? []) as string[]).some((x) => (x ?? '').trim() === self)
+        const peer = byName.get(other)
+        const back = peer ? relationNames(peer, field).includes(self) : false
         edges.push({ a: self, b: other, kind, oneSided: !back })
       }
     }

@@ -24,6 +24,7 @@ import { legacyTermHint, termTypeOptions } from '../lib/termTypes'
 import { can, ROLE_HINT } from '../lib/permission'
 import { historyOf, recordHistory, type HistoryEntry } from '../lib/settingHistory'
 import { hasNumericValue, numericLabel } from '../lib/numericValue'
+import { migrateFactionRelationIds } from '../lib/factionRelations'
 import { useRole } from '../lib/useRole'
 
 import { EMPTY_FACTS, groupOf, settingStatus } from '../lib/settingStatus'
@@ -683,6 +684,12 @@ function SettingInner() {
       }) as Record<Tab, number>,
     [lists],
   )
+
+  // 关系 id 锚：老数据、导入的书进来先补一次（幂等，不产生历史噪音）
+  useEffect(() => {
+    if (!projectId) return
+    void migrateFactionRelationIds(projectId).catch(() => {})
+  }, [projectId])
 
   const status = useMemo(
     () =>

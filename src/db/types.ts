@@ -107,6 +107,16 @@ export interface FactionRow extends BaseRow {
   allies: string[]
   /** 敌对：同上 */
   enemies: string[]
+  /**
+   * allies / enemies 的 id 版本（0.1.41 起）。
+   *
+   * 名字仍然留着：导出、AI 提示词、关系图上的字都要它，而且老数据、外部导入的
+   * 数据只有名字。ids 是「关系到底指向哪一条」的锚 —— 只靠名字的话，
+   * 改名就得靠级联字符串替换，漏一处就静默断链。
+   */
+  alliesId?: ID[]
+  enemiesId?: ID[]
+
   note: string
   /** 第几卷揭露，null = 未释放 */
   revealVolume: number | null
@@ -132,8 +142,10 @@ export interface CharacterRow extends BaseRow {
   catchphrase?: string
   /** 信物 / 随身物（可选） */
   keepsake?: string
-  /** 所属阵营 / 势力（可选） */
+  /** 所属阵营 / 势力（可选，存名字，给显示和导出用） */
   faction?: string
+  /** 上面那个名字对应的势力 id（0.1.41 起）；名字改了由级联同步 */
+  factionId?: ID
   /** 人物弧光：起点 → 终点的变化（可选） */
   arc?: string
 }
