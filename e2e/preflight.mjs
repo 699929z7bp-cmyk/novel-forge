@@ -64,11 +64,23 @@ if (!fs.existsSync(distIndex)) {
 }
 
 /* 2. 浏览器 */
-const browser =
-  process.env.NF_CHROMIUM ||
-  ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(
+// 候选顺序：显式 NF_CHROMIUM → Windows 硬编码 Edge/Chrome → ms-playwright 目录解析 → playwright 默认安装路径。
+// CI 是 Linux，playwright install 装在 ~/.cache/ms-playwright，硬编码 Windows 路径查不到，
+// 最后兜底用 playwright 自己解析的可执行文件，否则 Linux 上 preflight 会误判「找不到 Chromium」。
+const { chromiumLaunchOptions } = await import('./chromium.mjs')
+let browser = process.env.NF_CHROMIUM
+if (!browser || !fs.existsSync(browser)) {
+  browser = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(
     (p) => fs.existsSync(p),
-  )
+  ) || ''
+}
+if (!browser || !fs.existsSync(browser)) {
+  browser = chromiumLaunchOptions().executablePath || ''
+}
+if (!browser || !fs.existsSync(browser)) {
+  const { chromium } = await import('playwright')
+  browser = chromium.executablePath()
+}
 if (!browser || !fs.existsSync(browser)) {
   problems.push('找不到 Chromium —— 设 NF_CHROMIUM 指向 msedge.exe/chrome.exe，或装一个 Edge')
 }
