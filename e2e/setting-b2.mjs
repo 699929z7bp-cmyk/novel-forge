@@ -225,7 +225,7 @@ try {
   await sleep(300)
   check('快筛「未标卷」只剩没标卷的那条', await rows.count(), 1)
   check('快筛写进 URL filter', /[?&]filter=no-volume/.test(page.url()), true)
-  await page.getByRole('button', { name: /^全部/ }).click()
+  await page.getByRole('button', { name: /^全部 \d+$/ }).click()
   await sleep(300)
   check('切回「全部」恢复全量', await rows.count(), 1)
 

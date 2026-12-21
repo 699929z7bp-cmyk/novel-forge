@@ -15,6 +15,8 @@ import { historyOf, recordHistory, rollbackTo, type HistoryEntry } from '../lib/
 import { diffLines, diffLabel } from '../lib/settingDiff'
 import { exportCard, factionCard } from '../lib/export/card'
 import { QUERY_HINT, highlightOf, matchClauses, parseQuery } from '../lib/searchQuery'
+import { VOLUME_MAX, countByVolume, splitVolumes, volumeLabel } from '../lib/settingVolume'
+import { templateCsv, templateFileName } from '../lib/settingTemplate'
 import { SettingHistoryDiff } from './SettingHistoryDiff'
 import { discardDraft, onDiscardDraft } from '../lib/settingDraftBus'
 import type { RefSummary } from '../lib/settingIndex'
@@ -280,6 +282,11 @@ function renderField(
 
 /* ---------------- 详情 ---------------- */
 
+/** 被收起来的字段数：把「恒显示的名字字段」排除掉，数出来才对得上 */
+function seenHiddenCount(fields: FieldDef[], shown: FieldDef[], titleKey: string): number {
+  return fields.filter((f) => f.key !== titleKey && !shown.some((x) => x.key === f.key)).length
+}
+
 function DetailPane<T extends RowLike>({
   row,
   table,
@@ -295,6 +302,7 @@ function DetailPane<T extends RowLike>({
   guard,
   aside,
   query,
+  onEdited,
 }: {
   row: T
   table: Table<T, number>
@@ -315,6 +323,8 @@ function DetailPane<T extends RowLike>({
   aside?: ReactNode
   /** 当前搜索词（只取一个正词）：详情里给一段「为什么这条被搜到」 */
   query?: string
+  /** 存进去之后回一句：左栏据此攒「本次改过」浮条（第 7 批 #9） */
+  onEdited?: (id: number) => void
 }) {
   const [draft, setDraft] = useState<T>(row)
   const [hist, setHist] = useState<HistoryEntry[] | null>(null)
@@ -322,6 +332,12 @@ function DetailPane<T extends RowLike>({
   const [histDiff, setHistDiff] = useState<number | null>(null)
   /** 历史默认只列 6 版，要看更早的要自己展开 */
   const [histAll, setHistAll] = useState(false)
+  /**
+   * 只看已填（第 7 批 #7）。
+   * 人物 / 势力一条有 8–12 个字段，改的时候真正要看的是「填了的那几个」；
+   * 默认关（谁也没要求一进来就看不见字段），要看就点一下。
+   */
+  const [onlyFilled, setOnlyFilled] = useState(false)
 
   /**
    * 命中片段（批次六 #2）。
@@ -376,6 +392,7 @@ function DetailPane<T extends RowLike>({
       await table.update(id, { ...changes, updatedAt: Date.now() } as never)
       warned.current = false
       markSaved(table.name, id)
+      onEdited?.(id)
       if (prev) {
         const after = { ...prev, ...changes, updatedAt: Date.now() }
         void recordHistory(table.name, prev, after, '修改').then(() => {
@@ -507,6 +524,10 @@ function DetailPane<T extends RowLike>({
 
   const rec = draft as unknown as Record<string, unknown>
   const title = String(rec[titleKey] ?? '')
+  /** 空 = '' / null / 空数组（tags 清空后是 []，不是 ''） */
+  const blank = (v: unknown) => (Array.isArray(v) ? v.length === 0 : v == null || String(v).trim() === '')
+  const shownFields = onlyFilled ? fields.filter((f) => f.key === titleKey || !blank(rec[f.key])) : fields
+  const hiddenCount = seenHiddenCount(fields, shownFields, titleKey)
 
   return (
     <div ref={boxRef} className="rounded-xl border border-line bg-surface">
@@ -522,6 +543,18 @@ function DetailPane<T extends RowLike>({
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            data-testid="nf-set-fields-only-filled"
+            aria-pressed={onlyFilled}
+            onClick={() => setOnlyFilled((v) => !v)}
+            title="只看已经填过的字段；空字段收起来，随时能切回全部"
+            className={`inline-flex h-7 items-center rounded-md border px-2 text-small ${
+              onlyFilled ? 'border-brand/40 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
+            }`}
+          >
+            {onlyFilled ? '只看已填' : '全部字段'}
+          </button>
           <button
             type="button"
             onClick={() => onPickSibling(-1)}
@@ -544,7 +577,7 @@ function DetailPane<T extends RowLike>({
       </div>
 
       <div data-testid="nf-set-detail" className="space-y-3 p-3.5">
-        {fields.map((f) => {
+        {shownFields.map((f) => {
           const labelId = `${uid}-${f.key}`
           return (
             <div key={f.key} data-testid="nf-set-field" data-field={f.key}>
@@ -565,19 +598,30 @@ function DetailPane<T extends RowLike>({
             </div>
           )
         })}
-      {snippets.length > 0 && (
-        <div
-          data-testid="nf-set-snippet"
-          className="rounded-lg border border-brand/20 bg-brand/5 px-2.5 py-1.5 text-small leading-relaxed text-ink-soft"
-        >
-          {snippets.map((s) => (
-            <div key={s.key} className="truncate">
-              <span className="text-ink-soft/80">{s.label}：</span>
-              <Highlight text={s.text} q={query ?? ''} />
-            </div>
-          ))}
-        </div>
-      )}
+        {hiddenCount > 0 && (
+          <button
+            type="button"
+            data-testid="nf-set-show-empty"
+            onClick={() => setOnlyFilled(false)}
+            className="w-full rounded-lg border border-dashed border-line px-2 py-1.5 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+          >
+            还有 {hiddenCount} 个空字段 · 点开填
+          </button>
+        )}
+
+          {snippets.length > 0 && (
+          <div
+            data-testid="nf-set-snippet"
+            className="rounded-lg border border-brand/20 bg-brand/5 px-2.5 py-1.5 text-small leading-relaxed text-ink-soft"
+          >
+            {snippets.map((s) => (
+              <div key={s.key} className="truncate">
+                <span className="text-ink-soft/80">{s.label}：</span>
+                <Highlight text={s.text} q={query ?? ''} />
+              </div>
+            ))}
+          </div>
+        )}
 
         {detailNote?.(draft)}
         {aside}
@@ -858,6 +902,12 @@ export function SettingWorkbench<T extends RowLike>({
   const importRef = useRef<HTMLInputElement>(null)
   const [imp, setImp] = useState<ImportPlan | null>(null)
   const [cap, setCap] = useState(WINDOW_INIT)
+  /** 卷次视图（第 7 批 #4）：'' = 全部卷，'none' = 未标卷，'3' = 第 3 卷 */
+  const [volView, setVolView] = useState('')
+  /** 本次会话改过哪些条（第 7 批 #9）：详情存进去一次就记一条，浮条据此出现 */
+  const [sessionEdits, setSessionEdits] = useState<Set<number>>(new Set())
+  /** 按序分卷的「每卷几条」（第 7 批 #6） */
+  const [splitPer, setSplitPer] = useState(5)
   
   /**
    * 把选中行滚进列表可视区（P0-2）。
@@ -897,6 +947,8 @@ export function SettingWorkbench<T extends RowLike>({
     if (selected != null) revealRow(selected)
   }, [selected]) // eslint-disable-line react-hooks/exhaustive-deps
   const hasVolume = fields.some((f) => f.key === 'revealVolume')
+  /** 各卷各有多少条：下拉里直接写出来，省得挨个卷点一遍才知道哪有东西 */
+  const volTally = useMemo(() => countByVolume(rows), [rows])
   const q = query.trim().toLowerCase()
 
   const textOf = (r: T): string => {
@@ -934,6 +986,11 @@ export function SettingWorkbench<T extends RowLike>({
         if (quick === 'unused') {
           if (r.id == null || !unused?.has(r.id)) return false
         }
+        if (quick === 'session') {
+          if (r.id == null || !sessionEdits.has(r.id)) return false
+        }
+        if (volView === 'none' && rec.revealVolume != null) return false
+        if (volView && volView !== 'none' && String(rec.revealVolume ?? '') !== volView) return false
         const extra = config.quickExtras?.find((x) => x.key === quick)
         if (extra && !extra.test(rec)) return false
         if (clauses.length) {
@@ -948,7 +1005,7 @@ export function SettingWorkbench<T extends RowLike>({
         }
         return true
       })
-  }, [rows, typeVal, quick, clauses, config.typeFilter, config.quickExtras, required, titleKey, fields, unused])
+  }, [rows, typeVal, quick, clauses, volView, sessionEdits, config.typeFilter, config.quickExtras, required, titleKey, fields, unused])
 
   /**
    * 渲染哪一段。三个数取最大：当前窗口、选中行的位置、URL 带来的行。
@@ -1147,6 +1204,28 @@ export function SettingWorkbench<T extends RowLike>({
     )
   }
 
+  /**
+   * 按序分卷（第 7 批 #6）：选中的条目按列表顺序每 `splitPer` 条进一卷。
+   * 顺序取 visible（作者眼睛看到的顺序），不是库顺序 —— 否则「前 5 条」跟屏幕上不是一回事。
+   */
+  const batchSplitVolumes = async () => {
+    if (readOnly) return
+    const targets = visible.filter((r) => r.id != null && picked.has(r.id))
+    const per = Math.floor(Number(splitPer))
+    const vs = splitVolumes(targets.length, per)
+    if (!vs.length) {
+      toast('每卷条数要 ≥ 1', 'error')
+      return
+    }
+    let i = 0
+    await batchApply(
+      targets,
+      () => ({ revealVolume: vs[i++] }),
+      '按序分卷',
+      `已按每卷 ${per} 条分到第 1–${vs[vs.length - 1]} 卷`,
+    )
+  }
+
   const batchSetType = async (t: string) => {
     if (readOnly || !config.typeFilter) return
     const key = config.typeFilter.key
@@ -1169,8 +1248,8 @@ export function SettingWorkbench<T extends RowLike>({
     toast(`已把 ${ids.length} 条移入回收站，7 天内都能恢复`, 'ok', ids.length ? { label: '撤销', run: () => void undoTrash(ids) } : undefined)
   }
 
-  const batchExport = () => {
-    const targets = pickedRows()
+  /** 导出一批行为 CSV：批量导出与「导出这一卷清单」共用一份口径 */
+  const exportRows = (targets: T[], name: string) => {
     const head = fields.map((f) => f.label)
     const lines = targets.map((r) => {
       const rec = r as unknown as Record<string, unknown>
@@ -1185,7 +1264,23 @@ export function SettingWorkbench<T extends RowLike>({
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
     const a = document.createElement('a')
     a.href = url
-    a.download = `${table.name}-选中 ${targets.length} 条.csv`
+    a.download = `${table.name}-${name}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const batchExport = () => {
+    const targets = pickedRows()
+    exportRows(targets, `选中 ${targets.length} 条`)
+  }
+
+  /** 导入模板（第 7 批 #5）：表头 + 一行示例，作者直接往里填 */
+  const downloadTemplate = () => {
+    const csv = templateCsv(fields)
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = templateFileName(config.addLabel.replace(/^\+\s*/, ''))
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -1366,6 +1461,8 @@ export function SettingWorkbench<T extends RowLike>({
   const impTodo = impNew + (imp?.overwrite ? impDup : 0)
 
   const quickChips: { key: string; label: string; n: number }[] = [
+    // 夹在最前面：刚改完的人正在找它，别让它排在五个筛选后面
+    ...(sessionEdits.size ? [{ key: 'session', label: '本次改过', n: sessionEdits.size }] : []),
     ...(hasVolume ? [{ key: 'no-volume', label: '未标卷', n: rows.filter((r) => (r as never as Record<string, unknown>).revealVolume == null).length }] : []),
     ...(unused ? [{ key: 'unused', label: '未引用', n: unused.size }] : []),
     { key: 'unnamed', label: '未命名', n: rows.filter((r) => !String((r as never as Record<string, unknown>)[titleKey] ?? '').trim()).length },
@@ -1467,6 +1564,23 @@ export function SettingWorkbench<T extends RowLike>({
                 ))}
               </Select>
             )}
+            {hasVolume && (
+              <Select
+                value={volView}
+                onChange={(e) => setVolView(e.target.value)}
+                className="h-7 max-w-28 text-small"
+                aria-label="按释放卷看"
+                data-testid="nf-set-volume-view"
+              >
+                <option value="">全部卷（{volTally.total}）</option>
+                <option value="none">未标卷（{volTally.unmarked}）</option>
+                {Array.from({ length: VOLUME_MAX }, (_, i) => i + 1).map((v) => (
+                  <option key={v} value={String(v)}>
+                    第 {v} 卷（{volTally.byVolume.get(v) ?? 0}）
+                  </option>
+                ))}
+              </Select>
+            )}
             <button
               type="button"
               aria-pressed={quick === 'all'}
@@ -1506,6 +1620,49 @@ export function SettingWorkbench<T extends RowLike>({
           )}
         </div>
 
+        {sessionEdits.size > 0 && (
+          <div
+            data-testid="nf-set-session-bar"
+            className="flex flex-wrap items-center gap-1.5 border-b border-brand/20 bg-brand/5 px-2.5 py-1 text-small text-ink-soft"
+          >
+            <span className="tabular-nums">本次改了 {sessionEdits.size} 条</span>
+            <button
+              type="button"
+              onClick={() => setQuick((v) => (v === 'session' ? 'all' : 'session'))}
+              className="rounded-md border border-brand/40 px-1.5 text-brand hover:bg-brand/10"
+            >
+              {quick === 'session' ? '看全部' : '只看这些'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSessionEdits(new Set())
+                if (quick === 'session') setQuick('all')
+              }}
+              className="ml-auto underline decoration-line underline-offset-2 hover:text-ink"
+            >
+              清空
+            </button>
+          </div>
+        )}
+        {hasVolume && volView && (
+          <div
+            data-testid="nf-set-volume-strip"
+            className="flex flex-wrap items-center gap-2 border-b border-line bg-paper/50 px-2.5 py-1 text-small text-ink-soft"
+          >
+            <span className="tabular-nums">
+              {volumeLabel(volView === 'none' ? null : Number(volView))} · {visible.length} 条
+            </span>
+            <button
+              type="button"
+              data-testid="nf-set-volume-export"
+              onClick={() => exportRows(visible, `${volumeLabel(volView === 'none' ? null : Number(volView))}清单`)}
+              className="rounded-md border border-line px-1.5 hover:border-brand/40 hover:text-brand"
+            >
+              导出清单
+            </button>
+          </div>
+        )}
         <div
           ref={listRef}
           role="listbox"
@@ -1533,6 +1690,16 @@ export function SettingWorkbench<T extends RowLike>({
                     ? '这个筛选下没有条目 —— 切回「全部」看看。'
                     : (config.empty ?? '还没有内容。先加一条，别急着填满。')}
               </EmptyHint>
+              {!readOnly && rows.length === 0 && (
+                <button
+                  type="button"
+                  data-testid="nf-set-template"
+                  onClick={downloadTemplate}
+                  className="mt-1 w-full rounded-lg border border-dashed border-line px-2 py-1.5 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+                >
+                  从 Excel 批量导入？先下载模板（表头 + 一行示例）
+                </button>
+              )}
             </div>
           ) : (
             renderRows.map((r) => {
@@ -1665,6 +1832,29 @@ export function SettingWorkbench<T extends RowLike>({
                 </Select>
               </span>
             )}
+            {hasVolume && (
+              <span className="flex items-center gap-1">
+                <input
+                  type="number"
+                  min={1}
+                  max={200}
+                  value={splitPer}
+                  onChange={(e) => setSplitPer(Number(e.target.value))}
+                  aria-label="按序分卷：每卷几条"
+                  data-testid="nf-set-split-per"
+                  className="h-7 w-14 rounded-md border border-line bg-surface px-1.5 text-small tabular-nums"
+                />
+                <button
+                  type="button"
+                  data-testid="nf-set-split-run"
+                  onClick={() => void batchSplitVolumes()}
+                  title="按列表顺序，每 N 条标一卷，从第 1 卷开始"
+                  className="inline-flex h-7 items-center rounded-md px-2 text-ink-soft hover:bg-brand/8 hover:text-brand"
+                >
+                  按序分卷
+                </button>
+              </span>
+            )}
             {config.typeFilter && (
               <Select
                 aria-label="批量改类型"
@@ -1741,6 +1931,7 @@ export function SettingWorkbench<T extends RowLike>({
                 : undefined
             }
             query={hl}
+            onEdited={(id) => setSessionEdits((prev) => new Set(prev).add(id))}
             aside={config.detailAside?.(selectedRow)}
           />
         ) : (
@@ -1806,7 +1997,17 @@ export function SettingWorkbench<T extends RowLike>({
               {imp.rows.length > 6 && <div className="text-ink-soft/85">……还有 {imp.rows.length - 6} 行</div>}
             </div>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-small text-ink-soft/85">写完可以一键撤销（进回收站，7 天内能捞）。</span>
+              <span className="flex flex-wrap items-center gap-2 text-small text-ink-soft/85">
+                写完可以一键撤销（进回收站，7 天内能捞）。
+                <button
+                  type="button"
+                  data-testid="nf-set-template-dialog"
+                  onClick={downloadTemplate}
+                  className="underline decoration-line underline-offset-2 hover:text-brand"
+                >
+                  下载模板
+                </button>
+              </span>
               <span className="flex items-center gap-2">
                 <Btn size="sm" variant="ghost" onClick={() => setImp(null)}>
                   取消
