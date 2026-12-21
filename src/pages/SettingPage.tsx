@@ -851,6 +851,8 @@ function SettingInner() {
   const [auditKind, setAuditKind] = useState<AuditKind | 'all'>('all')
   /** 自检列表分页：长列表不再硬截断在前 20 条 */
   const [auditPage, setAuditPage] = useState(0)
+  /** 自检的轻重不能只靠颜色（色弱读不出红与黄）：聚合行与明细行都把字写出来 */
+  const LEVEL_TEXT: Record<string, string> = { red: '严重', yellow: '建议' }
   const AUDIT_PAGE_SIZE = 20
   const chooseAuditKind = (k: AuditKind | 'all') => {
     setAuditKind(k)
@@ -1610,6 +1612,9 @@ function SettingInner() {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="font-medium tabular-nums text-ink">{group.length} 条</span>
+                      <span className={`ml-1.5 rounded px-1 text-micro ${red ? 'text-danger-ink' : 'text-ink-soft/85'}`}>
+                        {LEVEL_TEXT[red ? 'red' : 'yellow']}
+                      </span>
                       <span className="text-ink-soft">
                         {' · '}
                         {preview}
@@ -1651,6 +1656,7 @@ function SettingInner() {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="font-medium text-ink">{it.name}</span>
+                      <span className="ml-1.5 text-micro text-ink-soft/85">{LEVEL_TEXT[it.level] ?? '建议'}</span>
                       <span className="text-ink-soft"> · {it.detail}</span>
                     </span>
                     <span className="shrink-0 text-ink-soft/70">{it.tab} →</span>
