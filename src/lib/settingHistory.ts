@@ -16,6 +16,15 @@ import type { ID, SettingHistoryRow, SettingTableName } from '../db/types'
 
 export const HISTORY_LIMIT = 20
 
+/**
+ * 连续改同一个字段（打字 / 拖滑块）多久并成一版。
+ *
+ * 350ms 防抖只挡住按键，挡不住「一句话分三次补完」：
+ * 输入框里改一个词、停手、再改一个词，历史里就是三四版几乎一样的 JSON，
+ * 20 版的额度三个字段就吃光了。作者想退回到「改之前」，却只剩一堆中间态。
+ */
+export const MERGE_WINDOW_MS = 120_000
+
 export interface HistoryEntry {
   id: ID
   at: number
@@ -73,6 +82,8 @@ export async function recordHistory(
   before: Record<string, unknown> | null,
   after: Record<string, unknown> | null,
   action?: string,
+  /** 0 = 不合并。测试要精确数版本时传 0 */
+  mergeWindowMs: number = MERGE_WINDOW_MS,
 ): Promise<void> {
   const b = before ?? {}
   const a = after ?? {}
@@ -82,6 +93,23 @@ export async function recordHistory(
   const projectId = Number(a.projectId ?? b.projectId ?? 0)
   if (!rowId || !projectId) return
   const t = now()
+  const act = action ?? (Object.keys(b).length === 0 ? '新建' : Object.keys(a).length === 0 ? '删除' : '修改')
+
+  // 同一条、同一批字段、2 分钟内的连续「修改」并进上一版：
+  // before 保留第一次改之前的样子，after 跟到最新 —— 回滚目标不变，中间态不再刷版
+  if (mergeWindowMs > 0 && act === '修改') {
+    const all = await db.settingHistory.filter((r) => r.table === table && r.rowId === rowId).sortBy('at')
+    const last = all[all.length - 1]
+    if (last?.id != null && last.action === '修改' && t - last.at <= mergeWindowMs) {
+      const prevFields = changedFields(safeParse(last.before), safeParse(last.after))
+      const sameSet = prevFields.length === fields.length && prevFields.every((k) => fields.includes(k))
+      if (sameSet) {
+        await db.settingHistory.update(last.id, { after: JSON.stringify(a), at: t, updatedAt: t })
+        return
+      }
+    }
+  }
+
   await db.settingHistory.add({
     projectId,
     table,
@@ -89,7 +117,7 @@ export async function recordHistory(
     before: JSON.stringify(b),
     after: JSON.stringify(a),
     actor: currentActor(),
-    action: action ?? (Object.keys(b).length === 0 ? '新建' : Object.keys(a).length === 0 ? '删除' : '修改'),
+    action: act,
     at: t,
     createdAt: t,
     updatedAt: t,

@@ -469,11 +469,11 @@ function DetailPane<T extends RowLike>({
         </div>
       </div>
 
-      <div className="space-y-3 p-3.5">
+      <div data-testid="nf-set-detail" className="space-y-3 p-3.5">
         {fields.map((f) => {
           const labelId = `${uid}-${f.key}`
           return (
-            <div key={f.key}>
+            <div key={f.key} data-testid="nf-set-field" data-field={f.key}>
               {/* 三级字号的最下一级：12.5 + 字重 600 + 一点字距，和块标题（13）拉开（P1-B4） */}
               <span id={labelId} className="mb-1 block text-small font-medium tracking-[0.01em] text-ink-soft">
                 {f.label}
@@ -1281,6 +1281,8 @@ export function SettingWorkbench<T extends RowLike>({
               <button
                 key={c.key}
                 type="button"
+                data-testid="nf-set-chip"
+                data-quick={c.key}
                 aria-pressed={quick === c.key}
                 onClick={() => setQuick((v) => (v === c.key ? 'all' : c.key))}
                 className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-small ${
@@ -1307,6 +1309,7 @@ export function SettingWorkbench<T extends RowLike>({
         <div
           ref={listRef}
           role="listbox"
+          data-testid="nf-set-list"
           aria-label={config.addLabel}
           aria-activedescendant={
             selected != null && visible.some((r) => r.id === selected) ? `set-opt-${selected}` : undefined
@@ -1338,6 +1341,7 @@ export function SettingWorkbench<T extends RowLike>({
                   id={`set-opt-${r.id}`}
                   role="option"
                   aria-selected={on}
+                  data-testid="nf-set-row"
                   data-row-id={r.id}
                   onClick={(e) => clickRow(r.id!, e.shiftKey)}
                   className={`group flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 transition-colors ${DENSITY_H[density]} ${
@@ -1414,13 +1418,17 @@ export function SettingWorkbench<T extends RowLike>({
           </div>
         )}
         {selectedCount > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 border-t border-line bg-paper/60 px-2 py-1.5 text-small text-ink-soft">
+          <div
+            data-testid="nf-set-batch"
+            className="flex flex-wrap items-center gap-1.5 border-t border-line bg-paper/60 px-2 py-1.5 text-small text-ink-soft"
+          >
             <span className="tabular-nums">已选 {selectedCount} 条</span>
             {hasVolume && (
               <span className="flex items-center gap-1">
                 标卷
                 <Select
                   aria-label="批量标释放卷"
+              data-testid="nf-set-batch-volume"
                   defaultValue=""
                   onChange={(e) => void batchSetVolume(e.target.value === '' ? null : Number(e.target.value))}
                   className="h-7 w-20 text-small"
@@ -1561,7 +1569,10 @@ export function SettingWorkbench<T extends RowLike>({
                 </label>
               </div>
             )}
-            <div className="mt-2 max-h-40 overflow-y-auto rounded-lg border border-line px-2.5 py-1.5 text-small">
+            <div
+              data-testid="nf-set-import-preview"
+              className="mt-2 max-h-40 overflow-y-auto rounded-lg border border-line px-2.5 py-1.5 text-small"
+            >
               {imp.rows.slice(0, 6).map((r) => (
                 <div key={r.key} className="flex min-w-0 items-center gap-1.5">
                   <span className="truncate text-ink">{String(r.data[titleKey] ?? '')}</span>

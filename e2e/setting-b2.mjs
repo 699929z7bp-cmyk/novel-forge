@@ -456,8 +456,18 @@ try {
   check('体检与页脚数字一致', hits[0], hits[hits.length - 1])
   check('设定页不再有「③ 设定」阶段条', /③ 设定/.test(body15), false)
   await page.getByRole('button', { name: /未标释放卷 \d+ 条/ }).click()
-  await sleep(500)
-  check('缺口按钮下钻到「未标卷」筛选', /filter=no-volume/.test(page.url()), true)
+  await sleep(600)
+  // P2-2：以前跳「世界观 + filter=no-volume」，可世界观栏没有这个快筛，点了等于没点。
+  // 现在落在自检的 volume 类，且自检自动展开。
+  const volKinds = await page.locator('[data-testid="nf-audit-item"]').evaluateAll((els) =>
+    els.map((e) => e.getAttribute('data-audit-kind')),
+  )
+  check(
+    '缺口按钮下钻到自检的 volume 类',
+    volKinds.length > 0 && volKinds.every((k) => k === 'volume'),
+    true,
+  )
+  check('下钻后自检是展开的', await page.evaluate(() => localStorage.getItem('nf:setting-audit-open')), '1')
 
   /* ---------- 16. Ctrl+K 直接搜到设定条目 ---------- */
   await page.goto(`${BASE}/#/setting?tab=势力`, { waitUntil: 'domcontentloaded' })

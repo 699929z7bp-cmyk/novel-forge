@@ -43,5 +43,3 @@ export function legacyTermHint(t: string | undefined): string {
 
 /** 新建时用的默认类型：地名最常用，且不会误导成人物 */
 export const DEFAULT_TERM_TYPE = TERM_TYPES[0]
-
-export const termTypeIsLegacy = isLegacyTermType
