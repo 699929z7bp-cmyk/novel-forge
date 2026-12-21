@@ -2,7 +2,7 @@
   "name": "novel-forge",
   "private": true,
   "license": "UNLICENSED",
-  "version": "0.1.49",
+  "version": "0.1.50",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -18,7 +18,7 @@
     "test:e2e:outline": "node e2e/outline-flow.mjs",
     "test:e2e:interactions": "node e2e/interactions.mjs",
     "test:e2e:j": "node e2e/j-batch.mjs",
-    "test:e2e:setting": "node e2e/preflight.mjs && node e2e/setting-b2.mjs && node e2e/setting-b3.mjs && node e2e/setting-b4.mjs && node e2e/setting-b5.mjs && node e2e/setting-b6.mjs && node e2e/setting-b7.mjs && node e2e/setting-b8.mjs && node e2e/setting-b9.mjs && node e2e/setting-b10.mjs && node e2e/setting-b11.mjs && node e2e/setting-b12.mjs && node e2e/setting-b13.mjs && node e2e/setting-b15.mjs && node e2e/setting-b16.mjs && node e2e/setting-b17.mjs && node e2e/setting-b18.mjs && node e2e/setting-b19.mjs && node e2e/setting-b20.mjs && node e2e/setting-b21.mjs",
+    "test:e2e:setting": "node e2e/preflight.mjs && node e2e/setting-b2.mjs && node e2e/setting-b3.mjs && node e2e/setting-b4.mjs && node e2e/setting-b5.mjs && node e2e/setting-b6.mjs && node e2e/setting-b7.mjs && node e2e/setting-b8.mjs && node e2e/setting-b9.mjs && node e2e/setting-b10.mjs && node e2e/setting-b11.mjs && node e2e/setting-b12.mjs && node e2e/setting-b13.mjs && node e2e/setting-b15.mjs && node e2e/setting-b16.mjs && node e2e/setting-b17.mjs && node e2e/setting-b18.mjs && node e2e/setting-b19.mjs && node e2e/setting-b20.mjs && node e2e/setting-b21.mjs && node e2e/setting-b22.mjs",
     "test:e2e:setting:b2": "node e2e/setting-b2.mjs",
     "test:e2e:setting:b3": "node e2e/setting-b3.mjs",
     "test:e2e:setting:b4": "node e2e/setting-b4.mjs",
@@ -62,7 +62,8 @@
     "test:e2e:setting:b18": "node e2e/setting-b18.mjs",
     "test:e2e:setting:b19": "node e2e/setting-b19.mjs",
     "test:e2e:setting:b20": "node e2e/setting-b20.mjs",
-    "test:e2e:setting:b21": "node e2e/setting-b21.mjs"
+    "test:e2e:setting:b21": "node e2e/setting-b21.mjs",
+    "test:e2e:setting:b22": "node e2e/setting-b22.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
