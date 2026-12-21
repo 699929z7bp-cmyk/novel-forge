@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { toast } from '../lib/toast'
+import { SettingFixDialog } from '../components/SettingFixDialog'
 import { db, emptyPowerSystem, now } from '../db/db'
 import type { PowerSystem, SettingRefRow } from '../db/types'
 import {
@@ -843,6 +844,7 @@ function SettingInner() {
     return m
   }, [audit])
   const auditN = useMemo(() => auditCounts(audit), [audit])
+  const [fixOpen, setFixOpen] = useState(false)
   const [auditKind, setAuditKind] = useState<AuditKind | 'all'>('all')
   /** 自检列表分页：长列表不再硬截断在前 20 条 */
   const [auditPage, setAuditPage] = useState(0)
@@ -1503,6 +1505,17 @@ function SettingInner() {
               {audit.length === 0 ? '没有发现对不上的地方' : `${audit.length} 处待确认`}
             </span>
             {!refsReady && <span className="text-ink-soft/80">（索引建立中…）</span>}
+            {audit.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setFixOpen(true)}
+                data-testid="nf-fix-open"
+                className="inline-flex items-center rounded-md border border-brand/40 px-2 text-small text-brand transition-colors hover:bg-brand/8"
+                title="把「没名字 / 标了不存在的卷 / 没标释放卷 / 数值没单位」一次修掉（每条都留历史，可撤销）"
+              >
+                一键修复
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -1668,6 +1681,16 @@ function SettingInner() {
         </>
         )}
       </Section>
+
+      {fixOpen && (
+        <SettingFixDialog
+          projectId={projectId}
+          items={audit}
+          volumeCount={lists?.vols ?? 0}
+          onClose={() => setFixOpen(false)}
+          onDone={() => chooseAuditKind('all')}
+        />
+      )}
 
       {/* 三栏只在 ≥1280 成立：左侧分区导航 + 工作台（列表 / 详情）
           1280 以下把分区导航摊到上方横排，把 168px 还给详情 ——
