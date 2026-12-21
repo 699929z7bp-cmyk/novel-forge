@@ -14,6 +14,7 @@ import { ConfirmButton } from './ConfirmButton'
 import { historyOf, recordHistory, rollbackTo, type HistoryEntry } from '../lib/settingHistory'
 import { diffLines, diffLabel } from '../lib/settingDiff'
 import { exportCard, factionCard } from '../lib/export/card'
+import { QUERY_HINT, highlightOf, matchClauses, parseQuery } from '../lib/searchQuery'
 import { SettingHistoryDiff } from './SettingHistoryDiff'
 import { discardDraft, onDiscardDraft } from '../lib/settingDraftBus'
 import type { RefSummary } from '../lib/settingIndex'
@@ -293,6 +294,7 @@ function DetailPane<T extends RowLike>({
   onOpenChapter,
   guard,
   aside,
+  query,
 }: {
   row: T
   table: Table<T, number>
@@ -311,6 +313,8 @@ function DetailPane<T extends RowLike>({
   guard?: (key: string, value: unknown) => string | null
   /** 派生块（只读）：成员反查、等级表联动 */
   aside?: ReactNode
+  /** 当前搜索词（只取一个正词）：详情里给一段「为什么这条被搜到」 */
+  query?: string
 }) {
   const [draft, setDraft] = useState<T>(row)
   const [hist, setHist] = useState<HistoryEntry[] | null>(null)
@@ -318,6 +322,30 @@ function DetailPane<T extends RowLike>({
   const [histDiff, setHistDiff] = useState<number | null>(null)
   /** 历史默认只列 6 版，要看更早的要自己展开 */
   const [histAll, setHistAll] = useState(false)
+
+  /**
+   * 命中片段（批次六 #2）。
+   *
+   * 详情里全是输入框，没法给「词」加底色 —— 所以在上面单列一段：
+   * 把含这个词的字段各截一小段、词本身高亮，作者一眼知道「我为什么看到这条」。
+   */
+  const snippets = (() => {
+    if (!query) return []
+    const rec = row as unknown as Record<string, unknown>
+    const out: { key: string; label: string; text: string }[] = []
+    for (const f of fields) {
+      const v = rec[f.key]
+      const s = (Array.isArray(v) ? v.join('、') : String(v ?? '')).replace(/\s+/g, ' ')
+      if (!s) continue
+      const at = s.toLowerCase().indexOf(query)
+      if (at < 0) continue
+      const from = Math.max(0, at - 18)
+      const to = Math.min(s.length, at + query.length + 26)
+      out.push({ key: f.key, label: f.label, text: (from > 0 ? '…' : '') + s.slice(from, to) + (to < s.length ? '…' : '') })
+      if (out.length >= 2) break
+    }
+    return out
+  })()
   const uid = 'sd'
   const pending = useRef<Record<string, unknown>>({})
   const timer = useRef<number | undefined>(undefined)
@@ -537,6 +565,20 @@ function DetailPane<T extends RowLike>({
             </div>
           )
         })}
+      {snippets.length > 0 && (
+        <div
+          data-testid="nf-set-snippet"
+          className="rounded-lg border border-brand/20 bg-brand/5 px-2.5 py-1.5 text-small leading-relaxed text-ink-soft"
+        >
+          {snippets.map((s) => (
+            <div key={s.key} className="truncate">
+              <span className="text-ink-soft/80">{s.label}：</span>
+              <Highlight text={s.text} q={query ?? ''} />
+            </div>
+          ))}
+        </div>
+      )}
+
         {detailNote?.(draft)}
         {aside}
 
@@ -677,7 +719,13 @@ function DetailPane<T extends RowLike>({
             }}
             // 一页十几个删除，读屏念出来全是「×」——带上条目名（P1-B3）
             itemName={title || '未命名'}
-            title="删除这一条？（可在回收站恢复 7 天）"
+            // 删之前先说清代价：正文里被引用过的话，删了随查就断（批次六 #8）
+            title={
+              refs?.total
+                ? `删除「${title || '未命名'}」？正文里 ${refs.total} 处引用会随之失效（回收站可恢复 7 天）`
+                : '删除这一条？（可在回收站恢复 7 天）'
+            }
+            confirmText={refs?.total ? `确认删除（被引 ${refs.total} 处）` : '确认删除'}
             className="inline-flex h-8 items-center rounded-md px-2.5 text-small text-ink-soft/85 hover:bg-danger-bg hover:text-danger-ink"
             confirmClassName="inline-flex h-8 items-center rounded-md bg-danger-bg px-2.5 text-small font-medium text-danger-ink hover:bg-danger-bg-strong"
           >
@@ -863,6 +911,12 @@ export function SettingWorkbench<T extends RowLike>({
   }
 
   const required = config.requiredKeys ?? [titleKey]
+  /** 搜索条款（多词 / 排除 / 字段:值）。字段表就是当前这栏的 fields */
+  const clauses = useMemo(
+    () => parseQuery(query, fields.map((f) => ({ key: f.key, label: f.label }))),
+    [query, fields],
+  )
+  const hl = highlightOf(clauses)
   const visible = useMemo(() => {
     return [...rows]
       .sort((a, b) => sortKey(a) - sortKey(b))
@@ -871,6 +925,9 @@ export function SettingWorkbench<T extends RowLike>({
         if (config.typeFilter && typeVal && String(rec[config.typeFilter.key] ?? '') !== typeVal) return false
         if (quick === 'no-volume' && rec.revealVolume != null) return false
         if (quick === 'unnamed' && String(rec[titleKey] ?? '').trim()) return false
+        if (quick === 'recent') {
+          if (Date.now() - Number(rec.updatedAt ?? 0) >= 86400000) return false
+        }
         if (quick === 'missing') {
           if (!required.every((k) => String(rec[k] ?? '').trim())) return false
         }
@@ -879,10 +936,19 @@ export function SettingWorkbench<T extends RowLike>({
         }
         const extra = config.quickExtras?.find((x) => x.key === quick)
         if (extra && !extra.test(rec)) return false
-        if (q && !textOf(r).includes(q)) return false
+        if (clauses.length) {
+          // 字段条款只在那一个字段里找；整行条款走 textOf
+          const getText = (key?: string) => {
+            const rec = r as unknown as Record<string, unknown>
+            if (!key) return textOf(r)
+            const v = rec[key]
+            return (Array.isArray(v) ? v.join(' ') : String(v ?? '')).toLowerCase()
+          }
+          if (!matchClauses(getText, clauses)) return false
+        }
         return true
       })
-  }, [rows, typeVal, quick, q, config.typeFilter, config.quickExtras, required, titleKey, fields, unused])
+  }, [rows, typeVal, quick, clauses, config.typeFilter, config.quickExtras, required, titleKey, fields, unused])
 
   /**
    * 渲染哪一段。三个数取最大：当前窗口、选中行的位置、URL 带来的行。
@@ -1314,6 +1380,12 @@ export function SettingWorkbench<T extends RowLike>({
         return String(rec[titleKey] ?? '').trim() && textKeys.some((k) => !String(rec[k] ?? '').trim())
       }).length,
     },
+    {
+      key: 'recent',
+      label: '近一天改过',
+      // 改完二十条想回看，只能靠记忆找 —— 这个筛就是那把记忆
+      n: rows.filter((r) => Date.now() - Number((r as never as Record<string, unknown>).updatedAt ?? 0) < 86400000).length,
+    },
     ...(config.quickExtras ?? []).map((x) => ({
       key: x.key,
       label: x.label,
@@ -1332,11 +1404,13 @@ export function SettingWorkbench<T extends RowLike>({
         <div className="space-y-2 border-b border-line px-2.5 py-2">
           <div className="flex items-center gap-1.5">
             <Input
-              placeholder="搜索…名称 / 别名 / 定义 / 备注"
+              placeholder="搜索… 空格=同时满足，-词=排除，字段:值=限定"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="h-8 min-w-0 flex-1"
               aria-label="搜索这一栏"
+              aria-describedby="nf-set-q-hint"
+              title={QUERY_HINT}
             />
             {!readOnly && (
               <>
@@ -1371,6 +1445,12 @@ export function SettingWorkbench<T extends RowLike>({
               {DENSITY_LABEL[density]}
             </button>
           </div>
+          {query.trim() && clauses.length > 1 && (
+            <p id="nf-set-q-hint" className="px-0.5 text-micro leading-relaxed text-ink-soft/85">
+              {clauses.map((c) => (c.neg ? '不含「' : '含「') + c.value + '」').join(' · ')}
+              {hl ? `，高亮「${hl}」` : ''}
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-1.5">
             {config.typeFilter && (
               <Select
@@ -1496,13 +1576,13 @@ export function SettingWorkbench<T extends RowLike>({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <span className={`truncate text-small ${name ? 'text-ink' : 'text-ink-soft/70'}`}>
-                        <Highlight text={name || '未命名'} q={query} />
+                        <Highlight text={name || '未命名'} q={hl} />
                       </span>
                       {config.badge?.(r)}
                     </div>
                     {density !== 'tight' && summary && (
                       <div className={`mt-0.5 truncate ${density === 'comfy' ? 'text-small' : 'text-micro'} text-ink-soft/85`}>
-                        <Highlight text={summary} q={query} />
+                        <Highlight text={summary} q={hl} />
                       </div>
                     )}
                   </div>
@@ -1563,7 +1643,9 @@ export function SettingWorkbench<T extends RowLike>({
             data-testid="nf-set-batch"
             className="flex flex-wrap items-center gap-1.5 border-t border-line bg-paper/60 px-2 py-1.5 text-small text-ink-soft"
           >
-            <span className="tabular-nums">已选 {selectedCount} 条</span>
+            <span className="tabular-nums" role="status" aria-live="polite">
+              已选 {selectedCount} 条
+            </span>
             {hasVolume && (
               <span className="flex items-center gap-1">
                 标卷
@@ -1658,6 +1740,7 @@ export function SettingWorkbench<T extends RowLike>({
                 ? (key, value) => config.validateField!(key, value, selectedRow)
                 : undefined
             }
+            query={hl}
             aside={config.detailAside?.(selectedRow)}
           />
         ) : (
