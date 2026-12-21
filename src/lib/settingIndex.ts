@@ -1,5 +1,7 @@
+import type { Table } from 'dexie'
 import { db, clearRefsDirty, refsDirtyState } from '../db/db'
 import type { ID, SettingRefRow } from '../db/types'
+import { REF_SOURCES, refWordsOf, type RefSourceTable } from './refSources'
 
 /**
  * 设定 → 正文的引用索引（B3-1 / B3-2）。
@@ -17,7 +19,8 @@ import type { ID, SettingRefRow } from '../db/types'
  * 单飞（inflight）保证同一时刻只跑一次。
  */
 
-export type RefSourceTable = 'terms' | 'factions' | 'goldenFingers' | 'characters' | 'numericFacts'
+/** 来源表类型定义在 refSources（注册表），这里只再导出，老的 import 不用改 */
+export type { RefSourceTable }
 
 export interface RefPattern {
   /** `${table}:${id}` */
@@ -113,12 +116,18 @@ export function countMatches(nodes: Node[], text: string): Map<string, number> {
   }
   if (!hits.length) return out
   hits.sort((a, b) => a.start - b.start || b.end - a.end)
+  // 同一段位置上可能挂多个 key：名词表「青云宗」和势力表「青云宗」是两条不同的设定，
+  // 正文写一次，两边都该 +1。所以按「起止都相同」分组判定覆盖，组内每个 key 都计数。
   let reach = -1
-  for (const h of hits) {
-    const covered = reach >= h.end
-    if (h.end > reach) reach = h.end
-    if (covered) continue
-    out.set(h.key, (out.get(h.key) ?? 0) + 1)
+  let i = 0
+  while (i < hits.length) {
+    let j = i
+    while (j < hits.length && hits[j].start === hits[i].start && hits[j].end === hits[i].end) j++
+    const end = hits[i].end
+    const covered = reach >= end
+    if (end > reach) reach = end
+    if (!covered) for (let k = i; k < j; k++) out.set(hits[k].key, (out.get(hits[k].key) ?? 0) + 1)
+    i = j
   }
   return out
 }
@@ -138,28 +147,18 @@ export function wordsOf(name: string, aliases?: string[] | null): string[] {
   return uniq.filter((w) => !uniq.some((o) => o !== w && o.length > w.length && o.includes(w)))
 }
 
-export function patternsFrom(rows: {
-  terms?: { id?: ID; name: string; aliases?: string[] }[]
-  factions?: { id?: ID; name: string; aliases?: string[] }[]
-  goldenFingers?: { id?: ID; name: string }[]
-  characters?: { id?: ID; name: string; aliases?: string[] }[]
-  numericFacts?: { id?: ID; name: string }[]
-}): RefPattern[] {
+export function patternsFrom<T extends { id?: ID }>(rows: Partial<Record<RefSourceTable, T[]>>): RefPattern[] {
   const out: RefPattern[] = []
-  const push = (table: RefSourceTable, list: { id?: ID; name: string; aliases?: string[] }[] = []) => {
-    for (const r of list) {
+  for (const src of REF_SOURCES) {
+    for (const r of rows[src.table] ?? []) {
       if (r.id == null) continue
-      const words = wordsOf(r.name, r.aliases)
+      // 名字与别名按注册表取：金手指 / 数值表 aliasKeys 为空，就只认正名
+      const { name, aliases } = refWordsOf(src, r as unknown as Record<string, unknown>)
+      const words = wordsOf(name, aliases)
       if (!words.length) continue
-      out.push({ key: `${table}:${r.id}`, table, id: r.id, name: strip(r.name), words })
+      out.push({ key: `${src.table}:${r.id}`, table: src.table, id: r.id, name, words })
     }
   }
-  push('terms', rows.terms)
-  push('factions', rows.factions)
-  push('characters', rows.characters)
-  // 金手指只认正名：能力名常是短语，别名一多误报也跟着涨
-  push('goldenFingers', (rows.goldenFingers ?? []).map((g) => ({ id: g.id, name: g.name })))
-  push('numericFacts', (rows.numericFacts ?? []).map((g) => ({ id: g.id, name: g.name })))
   return out
 }
 
@@ -173,15 +172,18 @@ interface RefContext {
   nodes: Node[]
 }
 
+/** 注册表里的表名 → dexie 表。加来源只改 refSources，这里不用动 */
+const storeOf = (table: RefSourceTable) =>
+  (db as unknown as Record<string, Table<Record<string, unknown>, number>>)[table]
+
 async function loadRefContext(projectId: ID): Promise<RefContext> {
-  const [terms, factions, goldenFingers, characters, numericFacts] = await Promise.all([
-    db.terms.where('projectId').equals(projectId).toArray(),
-    db.factions.where('projectId').equals(projectId).toArray(),
-    db.goldenFingers.where('projectId').equals(projectId).toArray(),
-    db.characters.where('projectId').equals(projectId).toArray(),
-    db.numericFacts.where('projectId').equals(projectId).toArray(),
-  ])
-  const patterns = patternsFrom({ terms, factions, goldenFingers, characters, numericFacts })
+  const lists = await Promise.all(
+    REF_SOURCES.map(async (src) => [
+      src.table,
+      await storeOf(src.table).where('projectId').equals(projectId).toArray(),
+    ] as const),
+  )
+  const patterns = patternsFrom(Object.fromEntries(lists))
   const nameOf = new Map(patterns.map((p) => [p.key, p.name]))
   // 一个词一个 pattern key，多个词命中同一个 key 要合并次数
   const flat = patterns.flatMap((p) => p.words.map((w) => ({ key: p.key, word: w })))

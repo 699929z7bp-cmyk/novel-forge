@@ -88,6 +88,30 @@ test('词表：空别名、重复正名都清掉', () => {
   assert.deepEqual(wordsOf('李剑', ['', '  ', '李剑', '剑哥']), ['李剑', '剑哥'])
 })
 
+test('同一个词挂两个来源（名词 + 势力同名）：两边都计数，不互相吞', () => {
+  // 第 10 批 #13 顺手修掉的真 bug：以前按「起点升序、同起点先长后短」扫，
+  // 同长度不同 key 的命中会被前一条的 reach 判成「被盖住」，后注册的那张表永远是 0 引。
+  const pats = patternsFrom({
+    terms: [{ id: 1, name: '青云宗' }],
+    factions: [{ id: 1, name: '青云宗' }],
+  })
+  const nodes = buildAutomaton(pats.flatMap((p) => p.words.map((w) => ({ key: p.key, word: w }))))
+  const hits = countMatches(nodes, '青云宗的人来了，青云宗说了算。')
+  assert.equal(hits.get('terms:1'), 2)
+  assert.equal(hits.get('factions:1'), 2)
+})
+
+test('同一个词两个来源时，短词仍被长词整段盖住（两种规则不打架）', () => {
+  const pats = patternsFrom({
+    terms: [{ id: 1, name: '青云宗' }],
+    factions: [{ id: 2, name: '青云' }],
+  })
+  const nodes = buildAutomaton(pats.flatMap((p) => p.words.map((w) => ({ key: p.key, word: w }))))
+  const hits = countMatches(nodes, '青云宗的人来了。')
+  assert.equal(hits.get('terms:1'), 1)
+  assert.equal(hits.get('factions:2'), undefined)
+})
+
 test('pattern：没 id 或没名字的行不进索引', () => {
   const p = patternsFrom({
     terms: [

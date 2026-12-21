@@ -2,12 +2,11 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { ID, VolumeRow } from '../db/types'
 import {
-  BRIEF_LABEL,
   BRIEF_ORDER,
-  BRIEF_TAB,
   chapterSettingBrief,
   type ChapterSettingBrief as Brief,
 } from '../lib/chapterSettingBrief'
+import { refHref, refLabel } from '../lib/refSources'
 
 /**
  * 细纲弹层里的「本章设定清单」（U-2）。
@@ -94,11 +93,11 @@ export function ChapterSettingBrief({
         <div className="mt-2 space-y-1.5">
           {groups.map((g) => (
             <div key={g.table} className="flex flex-wrap items-baseline gap-1.5">
-              <span className="w-11 shrink-0 text-small text-ink-soft">{BRIEF_LABEL[g.table]}</span>
+              <span className="w-11 shrink-0 text-small text-ink-soft">{refLabel(g.table)}</span>
               {g.items.map((h) => (
                 <Link
                   key={`${h.table}:${h.id}`}
-                  to={`/setting?tab=${encodeURIComponent(BRIEF_TAB[h.table])}&id=${h.id}`}
+                  to={refHref(h.table, h.id)}
                   data-testid="nf-chapter-brief-item"
                   data-brief-table={h.table}
                   title={`去设定页看「${h.name}」`}

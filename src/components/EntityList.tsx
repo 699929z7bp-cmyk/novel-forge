@@ -69,6 +69,7 @@ function EntityCard<T extends RowLike>({
   onToggleSelect,
   characters,
   rowExtra,
+  focus,
 }: {
   row: T
   table: Table<T, number>
@@ -93,6 +94,8 @@ function EntityCard<T extends RowLike>({
   onToggleSelect?: () => void
   /** character-picker 字段候选项 */
   characters?: CharacterRow[]
+  /** 从别的页面点进来定位到这一张：描一圈边 */
+  focus?: boolean
 }) {
   const [draft, setDraft] = useState<T>(row)
   const [open, setOpen] = useState(true)
@@ -201,7 +204,12 @@ function EntityCard<T extends RowLike>({
   }
 
   return (
-    <div id={cardId} className="rounded-xl border border-line bg-surface">
+    <div
+      id={cardId}
+      className={`rounded-xl border bg-surface ${
+        focus ? 'border-brand/45 ring-2 ring-brand/25' : 'border-line'
+      }`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line px-4 py-2.5">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           {bulk && (
@@ -430,6 +438,7 @@ export function EntityList<T extends RowLike>({
   bulk,
   characters,
   rowExtra,
+  focusId,
 }: {
   table: Table<T, number>
   projectId: ID
@@ -462,6 +471,8 @@ export function EntityList<T extends RowLike>({
   characters?: CharacterRow[]
   /** 卡片底部附加内容；拿到当前草稿，可放跳转链接等 */
   rowExtra?: (draft: T) => ReactNode
+  /** 从别处带 ?id= 进来：自动滚到这张卡并描边（配合 cardId） */
+  focusId?: ID
 }) {
   const rows = useLiveQuery(
     () => table.where('projectId').equals(projectId).toArray(),
@@ -484,6 +495,16 @@ export function EntityList<T extends RowLike>({
   useEffect(() => {
     setOnlyUnmarked(initialFilter === 'no-volume')
   }, [initialFilter])
+
+  /* 带 ?id= 进来：卡片渲染完把它滚进视野（只滚一次） */
+  const scrolled = useRef<ID | null>(null)
+  useEffect(() => {
+    if (focusId == null || !cardId || scrolled.current === focusId) return
+    const card = document.getElementById(cardId({ id: focusId } as T))
+    if (!card) return
+    scrolled.current = focusId
+    card.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [focusId, cardId, rows?.length])
 
   /** Ctrl/Cmd+Z 撤销上一次删除：和 toast 上的「撤销」是同一件事 */
   useEffect(() => {
@@ -646,6 +667,7 @@ export function EntityList<T extends RowLike>({
               onToggleSelect={() => row.id != null && toggleSelect(row.id)}
               characters={characters}
               rowExtra={rowExtra}
+              focus={focusId != null && row.id === focusId}
             />
           ))}
         </div>
