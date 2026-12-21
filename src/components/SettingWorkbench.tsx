@@ -12,6 +12,9 @@ import { Dialog } from './Dialog'
 import { TagInput } from './TagInput'
 import { ConfirmButton } from './ConfirmButton'
 import { historyOf, recordHistory, rollbackTo, type HistoryEntry } from '../lib/settingHistory'
+import { diffLines, diffLabel } from '../lib/settingDiff'
+import { exportCard, factionCard } from '../lib/export/card'
+import { SettingHistoryDiff } from './SettingHistoryDiff'
 import { discardDraft, onDiscardDraft } from '../lib/settingDraftBus'
 import type { RefSummary } from '../lib/settingIndex'
 import { cascadeFactionRename, syncFactionIds } from '../lib/factionRelations'
@@ -311,6 +314,10 @@ function DetailPane<T extends RowLike>({
 }) {
   const [draft, setDraft] = useState<T>(row)
   const [hist, setHist] = useState<HistoryEntry[] | null>(null)
+  /** 展开对比的是哪一版（U-8） */
+  const [histDiff, setHistDiff] = useState<number | null>(null)
+  /** 历史默认只列 6 版，要看更早的要自己展开 */
+  const [histAll, setHistAll] = useState(false)
   const uid = 'sd'
   const pending = useRef<Record<string, unknown>>({})
   const timer = useRef<number | undefined>(undefined)
@@ -568,43 +575,93 @@ function DetailPane<T extends RowLike>({
           </div>
         )}
 
-        {/* 历史：只留最近 20 版，够退回「改坏之前」那一下（B3-8） */}
+        {/* 势力卡（U-9）：宣发用的图，导出的是图不是截图，跟主题/密度无关 */}
+        {table.name === 'factions' && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              data-testid="nf-card-faction"
+              onClick={() => {
+                void exportCard(factionCard('', row as unknown as Record<string, unknown>)).catch(() =>
+                  toast('导出失败：这台机器不让画布出图', 'error'),
+                )
+              }}
+              className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft hover:border-brand/40 hover:text-brand"
+            >
+              导出势力卡
+            </button>
+          </div>
+        )}
+
+        {/* 历史：只留最近 20 版，够退回「改坏之前」那一下（B3-8）；每版可展开左右对照（U-8） */}
         {hist && hist.length > 0 && (
-          <details className="rounded-lg border border-line/70 bg-paper/40 px-2.5 py-2">
+          <details
+            className="rounded-lg border border-line/70 bg-paper/40 px-2.5 py-2"
+            onToggle={(e) => {
+              // 收起时把对比也收掉，免得下次打开一进来就挂着上一版的对照
+              if (!(e.currentTarget as HTMLDetailsElement).open) setHistDiff(null)
+            }}
+          >
             <summary className="cursor-pointer text-small text-ink-soft">
               改动历史 <span className="tabular-nums text-ink-soft/80">{hist.length} 版</span>
             </summary>
             <ul className="mt-1.5 space-y-1">
-              {hist.slice(0, 6).map((h) => (
-                <li key={h.id} className="flex items-baseline gap-2 text-small leading-relaxed text-ink-soft">
-                  <span className="tabular-nums text-ink-soft/70">
-                    {new Date(h.at).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate" title={h.fields.join('、')}>
-                    {h.action}
-                    {h.fields.length ? ` · ${h.fields.slice(0, 3).join('、')}${h.fields.length > 3 ? '…' : ''}` : ''}
-                    <span className="text-ink-soft/70"> · {h.actor}</span>
-                  </span>
-                  {!readOnly && (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        const ok = await rollbackTo(h.id, table.name)
-                        if (!ok) return toast('这一版没有可回滚的内容', 'error')
-                        // 回滚是绕过面板直接写库的：面板里那份草稿必须跟着作废，否则下一笔输入就把回滚冲掉
-                        if (row.id != null) discardDraft(table.name, row.id)
-                        const fresh = row.id != null ? await historyOf(table.name, row.id) : []
-                        setHist(fresh)
-                        toast('已退回这一版', 'ok')
-                      }}
-                      className="shrink-0 text-brand hover:underline"
-                    >
-                      退回这版
-                    </button>
-                  )}
-                </li>
-              ))}
+              {(histAll ? hist : hist.slice(0, 6)).map((h) => {
+                const lines = histDiff === h.id ? diffLines(h.before, h.after, h.fields) : []
+                return (
+                  <li key={h.id} className="rounded-md px-0.5 py-0.5">
+                    <div className="flex items-baseline gap-2 text-small leading-relaxed text-ink-soft">
+                      <span className="tabular-nums text-ink-soft/70">
+                        {new Date(h.at).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate" title={h.fields.map(diffLabel).join('、')}>
+                        {h.action}
+                        {h.fields.length ? ` · ${h.fields.map(diffLabel).slice(0, 3).join('、')}${h.fields.length > 3 ? '…' : ''}` : ''}
+                        <span className="text-ink-soft/70"> · {h.actor}</span>
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="nf-hist-diff-toggle"
+                        aria-expanded={histDiff === h.id}
+                        onClick={() => setHistDiff((cur) => (cur === h.id ? null : (h.id as number)))}
+                        className="shrink-0 rounded border border-line px-1.5 text-small text-ink-soft hover:border-brand/40 hover:text-brand"
+                      >
+                        {histDiff === h.id ? '收起' : '对比'}
+                      </button>
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const ok = await rollbackTo(h.id, table.name)
+                            if (!ok) return toast('这一版没有可回滚的内容', 'error')
+                            // 回滚是绕过面板直接写库的：面板里那份草稿必须跟着作废，否则下一笔输入就把回滚冲掉
+                            if (row.id != null) discardDraft(table.name, row.id)
+                            const fresh = row.id != null ? await historyOf(table.name, row.id) : []
+                            setHist(fresh)
+                            setHistDiff(null)
+                            toast('已退回这一版', 'ok')
+                          }}
+                          className="shrink-0 text-brand hover:underline"
+                        >
+                          退回这版
+                        </button>
+                      )}
+                    </div>
+                    {histDiff === h.id && <SettingHistoryDiff lines={lines} />}
+                  </li>
+                )
+              })}
             </ul>
+            {hist.length > 6 && (
+              <button
+                type="button"
+                data-testid="nf-hist-more"
+                onClick={() => setHistAll((v) => !v)}
+                className="mt-1 text-small text-ink-soft underline decoration-line underline-offset-2 hover:text-ink"
+              >
+                {histAll ? '只看最近 6 版' : `再看更早的 ${hist.length - 6} 版`}
+              </button>
+            )}
           </details>
         )}
       </div>
@@ -753,7 +810,7 @@ export function SettingWorkbench<T extends RowLike>({
   const importRef = useRef<HTMLInputElement>(null)
   const [imp, setImp] = useState<ImportPlan | null>(null)
   const [cap, setCap] = useState(WINDOW_INIT)
-
+  
   /**
    * 把选中行滚进列表可视区（P0-2）。
    *

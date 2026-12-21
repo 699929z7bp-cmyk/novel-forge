@@ -9,6 +9,7 @@ import { RelationGraph } from '../components/RelationGraph'
 import { RequireProject } from '../components/RequireProject'
 import { NextStepBar } from '../components/NextStepBar'
 import { Badge, Btn, PageHeader, Section } from '../components/ui'
+import { exportCard, personCard } from '../lib/export/card'
 import { useApp } from '../store/app'
 import { charFields } from '../lib/charFields'
 import { CHARACTER_ROLES } from '../lib/options'
@@ -340,6 +341,17 @@ function CharacterInner() {
               return (
               <div key={char.id} className="rounded-xl border border-line bg-paper/40 p-3">
                 <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="nf-card-person"
+                    title="导出这张人物卡（PNG，宣发可直接用）"
+                    onClick={() => {
+                      void exportCard(personCard('', char as unknown as Record<string, unknown>)).catch(() => {})
+                    }}
+                    className="ml-auto rounded border border-line px-1.5 py-0.5 text-micro text-ink-soft hover:border-brand/40 hover:text-brand"
+                  >
+                    导出卡
+                  </button>
                   <Badge tone={onStage ? 'brand' : 'warn'}>
                     {onStage ? `第 ${firstChapter} 章出场` : '未出场'}
                   </Badge>
