@@ -8,6 +8,7 @@ import type {
   WorldDimRow,
 } from '../db/types'
 import { hasNumericValue } from './numericValue'
+import { unmarkedCount } from './revealVolume'
 
 /**
  * 设定完成度的唯一真源。
@@ -67,7 +68,7 @@ export interface SettingStatus {
   gaps: number
   /** 八组全填 */
   complete: boolean
-  /** 每条记录都没标释放卷时，给「未标卷 N 条」用 */
+  /** 没标释放卷的条数：与自检 volume 类同一口径（revealVolume.ts 的 unmarkedCount） */
   unmarked: number
 }
 
@@ -79,8 +80,8 @@ export interface SettingFacts {
     'name' | 'ability' | 'boundary' | 'cost' | 'growthPath' | 'failCondition' | 'counter' | 'revealVolume'
   >[]
   characters: Pick<CharacterRow, 'name' | 'role'>[]
-  tiers: { name: string; mark: string }[]
-  terms: Pick<TermRow, 'name' | 'definition'>[]
+  tiers: { name: string; mark: string; revealVolume?: number | null }[]
+  terms: Pick<TermRow, 'name' | 'definition' | 'revealVolume'>[]
   constraints: Pick<ConstraintRow, 'label' | 'abilityKeyword' | 'forbidKeyword' | 'enabled'>[]
   numerics: Pick<NumericFactRow, 'name' | 'value'>[]
 }
@@ -228,10 +229,8 @@ export function settingStatus(f: SettingFacts): SettingStatus {
   ]
 
   const score = groups.filter((g) => g.filled).length
-  const unmarked =
-    f.world.filter((x) => x.revealVolume == null).length +
-    f.goldenFingers.filter((x) => x.revealVolume == null).length +
-    f.factions.filter((x) => x.revealVolume == null).length
+  // 五张表一起数：只数三张会出现「体检 3 条、自检 5 条」的对不上
+  const unmarked = unmarkedCount(f)
 
   return {
     score,

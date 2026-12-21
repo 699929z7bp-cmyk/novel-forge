@@ -9,7 +9,7 @@ import type {
 } from '../db/types'
 import type { ID } from '../db/types'
 import type { RefSummary } from './settingIndex'
-import { cnToNumber } from './checks'
+import { isUnmarked } from './revealVolume'
 import { hasNumericValue } from './numericValue'
 
 /**
@@ -112,6 +112,7 @@ export interface AuditInput {
     terms?: Map<ID, RefSummary> | null
     factions?: Map<ID, RefSummary> | null
     goldenFingers?: Map<ID, RefSummary> | null
+    numerics?: Map<ID, RefSummary> | null
   }
   /** 已建的卷数：标了第 9 卷但全书只有 3 卷 = 标了个不存在的卷 */
   volumeCount?: number
@@ -346,11 +347,13 @@ export function auditSettings(input: AuditInput): AuditItem[] {
     }
   }
 
-  /* 5. 从未引用：建了设定但一次都没写进正文 */
+  /* 6. 从未引用：建了设定但一次都没写进正文 */
   const unusedSpots: [AuditTable, string, { id?: ID; name: string }[], Map<ID, RefSummary> | null | undefined][] = [
     ['terms', '名词表', terms, refs.terms],
     ['factions', '势力', factions, refs.factions],
     ['goldenFingers', '金手指', goldenFingers, refs.goldenFingers],
+    // 数值表也进了引用索引（patternsFrom 里有 numericFacts），漏报会让「登记了 40 个数字、正文一个没用」看不出来
+    ['numerics', '数值表', numerics, refs.numerics],
   ]
   for (const [table, tab, rows, map] of unusedSpots) {
     for (const r of unusedOf(rows, map)) {
@@ -367,7 +370,7 @@ export function auditSettings(input: AuditInput): AuditItem[] {
     }
   }
 
-  /* 6. 没标释放卷：设定量和释放量对不上，是后期崩盘的头号原因 */
+  /* 7. 没标释放卷：设定量和释放量对不上，是后期崩盘的头号原因 */
   const tierRows = (tiers ?? []).map((t, i) => ({
     id: i + 1,
     name: trim(t.name) || `第 ${i + 1} 级`,
@@ -382,7 +385,7 @@ export function auditSettings(input: AuditInput): AuditItem[] {
   ]
   for (const [table, tab, rows] of volSpots) {
     for (const r of rows) {
-      if (r.id == null || r.revealVolume != null) continue
+      if (r.id == null || !isUnmarked(r)) continue
       out.push({
         key: `volume|${table}|${r.id}`,
         kind: 'volume',
@@ -396,7 +399,7 @@ export function auditSettings(input: AuditInput): AuditItem[] {
     }
   }
 
-  /* 7. 约束没生效：写了规则但关键词不全，校验时会跳过它 */
+  /* 8. 约束没生效：写了规则但关键词不全，校验时会跳过它 */
   for (const r of constraints) {
     if (r.id == null || !r.enabled) continue
     if (trim(r.abilityKeyword) && trim(r.forbidKeyword)) continue
@@ -412,7 +415,7 @@ export function auditSettings(input: AuditInput): AuditItem[] {
     })
   }
 
-  /* 8. 势力关系矛盾：同一个势力既写在盟友里又写在敌对里 */
+  /* 9. 势力关系矛盾：同一个势力既写在盟友里又写在敌对里 */
   for (const f of factions) {
     if (f.id == null) continue
     const allies = (f.allies ?? []).map(trim).filter(Boolean)
@@ -431,7 +434,7 @@ export function auditSettings(input: AuditInput): AuditItem[] {
     })
   }
 
-  /* 9. 数值没单位：只比数字不比单位，正文里的「十」和「十万」会互相误报 */
+  /* 10. 数值没单位：只比数字不比单位，正文里的「十」和「十万」会互相误报 */
   for (const n of numerics) {
     if (n.id == null || !trim(n.name)) continue
     if (trim(n.unit)) continue
@@ -447,7 +450,7 @@ export function auditSettings(input: AuditInput): AuditItem[] {
     })
   }
 
-  /* 10. 标了不存在的卷：第 9 卷释放，可全书只建了 3 卷。
+  /* 11. 标了不存在的卷：第 9 卷释放，可全书只建了 3 卷。
      一卷都没建时不判 —— 那是「还没分卷」，不是「标错了卷」，逐条报只会淹掉真问题。 */
   if (volumeCount != null && volumeCount > 0) {
     const volRows: [AuditTable, string, { id?: ID; name: string; revealVolume?: number | null }[]][] = [
@@ -518,6 +521,3 @@ export function auditCounts(items: AuditItem[]): Record<AuditKind, number> {
 export function numericMissingValue(rows: NumericFactRow[]): number {
   return rows.filter((r) => trim(r.name) && !hasNumericValue(r.value)).length
 }
-
-/** 「十万」「三千」这类数字与登记值是否一致，供 checks 复用 */
-export const parseCn = (text: string) => cnToNumber(text)

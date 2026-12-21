@@ -62,7 +62,7 @@ const nextOrder = (rows: { order?: number }[]): number =>
   rows.reduce((m, r) => Math.max(m, r.order ?? 0), 0) + 1
 
 /** 列表第二行：只取正文第一句（到句号 / 问号 / 叹号 / 换行），超长再截 */
-export function firstSentence(text: string, max = 80): string {
+function firstSentence(text: string, max = 80): string {
   const flat = text.replace(/\s+/g, ' ').trim()
   if (!flat) return ''
   const m = flat.match(/^[^。！？!?\n]{1,120}[。！？!?]?/)
@@ -819,6 +819,8 @@ function SettingInner() {
             terms: refMaps.get('terms') ?? new Map(),
             factions: refMaps.get('factions') ?? new Map(),
             goldenFingers: refMaps.get('goldenFingers') ?? new Map(),
+            // 数值表也建了引用索引：不传就等于永远不报「这个数登记了没用过」
+            numerics: refMaps.get('numericFacts') ?? new Map(),
           }
         : {},
     })
@@ -846,6 +848,16 @@ function SettingInner() {
   const auditPageCount = Math.max(1, Math.ceil(auditList.length / AUDIT_PAGE_SIZE))
   const auditPageSafe = Math.min(auditPage, auditPageCount - 1)
   const auditPageRows = auditList.slice(auditPageSafe * AUDIT_PAGE_SIZE, (auditPageSafe + 1) * AUDIT_PAGE_SIZE)
+
+  /**
+   * 体检卡与卷一清单的「未标释放卷 N 条」都跳这里。
+   * 不能跳世界观栏：那一栏根本没有 no-volume 快筛，点下去只是切了个栏，
+   * 作者以为「3 条」就是全部，其实名词表和等级表里的还没看到。
+   */
+  const showUnmarkedAudit = () => {
+    if (!auditOpen) toggleAudit()
+    chooseAuditKind('volume')
+  }
 
   /** 自检条目点进去：落在对应栏，并把这一条选中 */
   const jumpToAudit = (it: AuditItem) => {
@@ -1247,12 +1259,25 @@ function SettingInner() {
           addLabel: '加一条数值',
           rows: lists.nums,
           requiredKeys: ['name'],
-          summary: (r: Record<string, unknown>) =>
-            String(r.note ?? '').replace(/\s+/g, ' ').slice(0, 80) ||
-            numericLabel(r.value, r.unit == null ? '' : String(r.unit)),
-          badge: (r: Record<string, unknown>) => (
-            <Badge>{numericLabel(r.value, r.unit == null ? '' : String(r.unit))}</Badge>
-          ),
+          // 徽标已经显示「12 · 无单位」了，摘要里再抄一遍数字只是噪音
+          summary: (r: Record<string, unknown>) => {
+            const note = String(r.note ?? '').replace(/\s+/g, ' ').slice(0, 80)
+            if (note) return note
+            const unit = r.unit == null ? '' : String(r.unit).trim()
+            return unit ? '' : '没写单位'
+          },
+          badge: (r: Record<string, unknown>) => {
+            const unit = r.unit == null ? '' : String(r.unit).trim()
+            const label = numericLabel(r.value, unit)
+            // 有值没单位：补一句「无单位」，否则「12」是 12 栋还是 12 人只能点开看
+            return unit || label === '未填' ? (
+              <Badge>{label}</Badge>
+            ) : (
+              <Badge tone="warn" title="没写单位：正文里的「十二」和「十二万」会被当成同一个数">
+                {label} · 无单位
+              </Badge>
+            )
+          },
           quickExtras: [
             { key: 'novalue', label: '有名无值', test: (r: Record<string, unknown>) => String(r.name ?? '').trim() !== '' && !hasNumericValue(r.value) },
           ],
@@ -1314,7 +1339,7 @@ function SettingInner() {
 
       <Section
         title="地基体检"
-        desc="只回答「有没有、够不够」，不评价好坏。点一格直接跳过去。"
+        desc={healthOpen ? '只回答「有没有、够不够」，不评价好坏。点一格直接跳过去。' : undefined}
         actions={
           <div className="flex flex-wrap items-center gap-2 text-small text-ink-soft">
             <span className="tabular-nums">
@@ -1323,9 +1348,9 @@ function SettingInner() {
             </span>
             <button
               type="button"
-              onClick={() => pick('世界观', 'no-volume')}
+              onClick={showUnmarkedAudit}
               className="inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/35 hover:text-ink "
-              title="只看还没标释放卷的条目（不影响写作）"
+              title="看全部没标释放卷的条目（名词表 / 势力 / 金手指 / 世界观 / 等级表），在自检里筛出来"
             >
               未标释放卷 {status.unmarked} 条 →
             </button>
@@ -1422,7 +1447,7 @@ function SettingInner() {
                   {status.unmarked > 0 && (
                     <button
                       type="button"
-                      onClick={() => pick('世界观', 'no-volume')}
+                      onClick={showUnmarkedAudit}
                       className="ml-1 text-brand underline decoration-line underline-offset-2"
                     >
                       只看这些
@@ -1545,6 +1570,7 @@ function SettingInner() {
                   <button
                     type="button"
                     data-audit-group={k}
+                    data-testid="nf-audit-group"
                     onClick={() => chooseAuditKind(k)}
                     className="flex w-full items-start gap-2 px-0.5 py-1.5 text-left text-small leading-relaxed hover:text-ink"
                   >
@@ -1584,6 +1610,8 @@ function SettingInner() {
                 <li key={it.key}>
                   <button
                     type="button"
+                    data-testid="nf-audit-item"
+                    data-audit-kind={it.kind}
                     onClick={() => jumpToAudit(it)}
                     className="flex w-full items-start gap-2 px-0.5 py-1.5 text-left text-small leading-relaxed hover:text-ink"
                   >

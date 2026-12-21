@@ -24,7 +24,8 @@ test('历史：留最近 20 版，最老的被删掉', async () => {
   })) as number
 
   for (let i = 1; i <= HISTORY_LIMIT + 5; i++) {
-    await recordHistory('terms', { id: tid, projectId: pid, name: `v${i - 1}` }, { id: tid, projectId: pid, name: `v${i}` }, '修改')
+    // 第 5 参传 0：这个用例数的是「20 版额度」，要的是 25 次独立落库
+    await recordHistory('terms', { id: tid, projectId: pid, name: `v${i - 1}` }, { id: tid, projectId: pid, name: `v${i}` }, '修改', 0)
   }
   const hist = await historyOf('terms', tid)
   assert.equal(hist.length, HISTORY_LIMIT)
@@ -66,6 +67,62 @@ test('历史：回滚把整行写回上一版，并留下一条可再回滚的�
   const after2 = await historyOf('terms', tid)
   assert.equal(after2.length, 2, '回滚本身也记一版')
   assert.equal(after2[0].action, '回滚')
+
+  await db.settingHistory.where('projectId').equals(pid).delete()
+  await db.terms.where('projectId').equals(pid).delete()
+  await db.projects.delete(pid)
+})
+
+test('历史：同一字段 2 分钟内的连续改动并成一版，before 仍是最早那版', async () => {
+  const pid = (await db.projects.add(makeProject())) as number
+  const tid = (await db.terms.add({
+    projectId: pid,
+    name: '青',
+    type: '地名',
+    definition: '',
+    firstChapter: null,
+    createdAt: now(),
+    updatedAt: now(),
+  })) as number
+
+  // 模拟「一句话分三次补完」：同一条、只动 name
+  await recordHistory('terms', { id: tid, projectId: pid, name: '青云' }, { id: tid, projectId: pid, name: '青云宗' }, '修改')
+  await recordHistory('terms', { id: tid, projectId: pid, name: '青云宗' }, { id: tid, projectId: pid, name: '青云宗旧址' }, '修改')
+  await recordHistory('terms', { id: tid, projectId: pid, name: '青云宗旧址' }, { id: tid, projectId: pid, name: '青云宗' }, '修改')
+
+  const hist = await historyOf('terms', tid)
+  assert.equal(hist.length, 1, '三笔连续改名合成一版')
+  assert.equal(hist[0].before.name, '青云', 'before 保留第一次改之前')
+  assert.equal(hist[0].after.name, '青云宗', 'after 跟到最新')
+  assert.deepEqual(hist[0].fields, ['name'])
+
+  await db.settingHistory.where('projectId').equals(pid).delete()
+  await db.terms.where('projectId').equals(pid).delete()
+  await db.projects.delete(pid)
+})
+
+test('历史：字段集不同 / 动作不同 / 过了窗口，都另起一版', async () => {
+  const pid = (await db.projects.add(makeProject())) as number
+  const tid = (await db.terms.add({
+    projectId: pid,
+    name: 'a',
+    type: '地名',
+    definition: '',
+    firstChapter: null,
+    createdAt: now(),
+    updatedAt: now(),
+  })) as number
+
+  await recordHistory('terms', { id: tid, projectId: pid, name: 'a' }, { id: tid, projectId: pid, name: 'b' }, '修改')
+  // 字段集不同 -> 另起一版
+  await recordHistory('terms', { id: tid, projectId: pid, name: 'b' }, { id: tid, projectId: pid, name: 'b', definition: 'x' }, '修改')
+  // 动作不同（回滚）-> 另起一版
+  await recordHistory('terms', { id: tid, projectId: pid, name: 'b', definition: 'x' }, { id: tid, projectId: pid, name: 'c', definition: 'x' }, '回滚')
+  // 窗口 0 -> 不合并
+  await recordHistory('terms', { id: tid, projectId: pid, name: 'c', definition: 'x' }, { id: tid, projectId: pid, name: 'd', definition: 'x' }, '修改', 0)
+
+  const hist = await historyOf('terms', tid)
+  assert.equal(hist.length, 4)
 
   await db.settingHistory.where('projectId').equals(pid).delete()
   await db.terms.where('projectId').equals(pid).delete()
