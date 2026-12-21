@@ -757,7 +757,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_280px]">
+      <div className="grid grid-cols-[minmax(0,1fr)_280px] gap-4">
         <div className="flex min-w-0 flex-col gap-3 lg:gap-4">
 
           {project?.verdict && (
@@ -794,7 +794,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               </div>
             </details>
           )}
-          <div className="order-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-line/80 bg-surface px-3.5 py-2.5 text-small shadow-[var(--shadow-card)] md:sticky md:top-2 md:z-10 md:order-none">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-line/80 bg-surface px-3.5 py-2.5 text-small shadow-[var(--shadow-card)] sticky top-2 z-10">
             <span className="text-small font-medium text-ink-soft/85">当前方向</span>
             {summary.map((s) => (
               <button
@@ -827,7 +827,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
             </span>
           </div>
 
-          <div className="order-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-line/80 bg-surface px-3.5 py-2.5 text-small lg:order-none">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-line/80 bg-surface px-3.5 py-2.5 text-small">
             <span className="font-medium text-ink-soft/85">方向版本</span>
             <span className="text-ink">v{dir.version ?? 1}</span>
             <span className="text-ink-soft/85">
@@ -936,7 +936,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               title="视角与结构"
               desc="谁在讲、故事怎么铺。这两项定了就别中途换——换视角等于换一本书。"
             >
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-2 gap-4">
                 <ChoiceRow
                   label="叙事视角"
                   options={POVS}
@@ -962,7 +962,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               title="基调与文风"
               desc="读起来是什么味道、句子长什么样。基调影响读者情绪，文风影响阅读速度。"
             >
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-2 gap-4">
                 <ChoiceRow
                   label="情绪基调"
                   options={TONES}
@@ -988,7 +988,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               title="爽点与钩子"
               desc="读者为什么追、章末靠什么留人。这两项会在 ⑤ 细纲里逐章对账。"
             >
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-2 gap-4">
                 <ChoiceRow
                   label="主线爽点"
                   hint="读者为什么追更"
@@ -1204,7 +1204,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
           </details>
         </div>
 
-        <div className="hidden space-y-4 md:sticky md:top-4 md:flex md:flex-col md:self-start">
+        <div className="sticky top-4 flex flex-col space-y-4 self-start">
 
           <Section
             title="方向体检"

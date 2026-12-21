@@ -19,7 +19,7 @@ export function ToastHost() {
   if (!items.length) return null
 
   return (
-    <div className="pointer-events-none fixed bottom-20 left-1/2 z-[60] flex w-[min(92vw,30rem)] -translate-x-1/2 flex-col items-center gap-2 min-[880px]:bottom-5">
+    <div className="pointer-events-none fixed bottom-5 left-1/2 z-[60] flex w-[30rem] max-w-[92vw] -translate-x-1/2 flex-col items-center gap-2">
       {items.map((t) => (
         <div
           key={t.id}

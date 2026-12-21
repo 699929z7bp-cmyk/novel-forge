@@ -1,7 +1,7 @@
 /**
  * 桌面壳层契约用例（纯桌面形态：无移动端抽屉、无汉堡）：
  *   1440 → 固定 228px 侧栏；折叠 → 52px 图标条，偏好存本机
- *   800  → 桌面窄窗口侧栏仍常驻，不退化成抽屉；无横向溢出
+ *   960  → 最小窗口（tauri minWidth）下侧栏仍常驻，不退化抽屉；无横向溢出
  *   1024/1280/1440 → 侧栏宽度稳定 228px
  *   跳页 → 折叠偏好保持；Tab 首项是「跳到主要内容」
  * 跑法：npm run build，再 node e2e/verify-responsive-shell.mjs
@@ -85,13 +85,13 @@ await sleep(250)
 ok('展开：侧栏回到 228px', (await widthOf()) === 228, String(await widthOf()))
 ok('展开：偏好更新为 0', await page.evaluate(() => localStorage.getItem('nf:nav-collapsed') === '0'))
 
-// 5. 桌面窄窗口：侧栏常驻，不退化抽屉
-await page.setViewportSize({ width: 800, height: 900 })
+// 5. 最小窗口 960：侧栏常驻，不退化抽屉
+await page.setViewportSize({ width: 960, height: 900 })
 await sleep(350)
-ok('800：侧栏常驻', await inlineSidebar.isVisible())
-ok('800：无汉堡', (await hamburger.count()) === 0)
-ok('800：无抽屉', (await drawer.count()) === 0)
-ok('800：无横向溢出', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1))
+ok('960：侧栏常驻', await inlineSidebar.isVisible())
+ok('960：无汉堡', (await hamburger.count()) === 0)
+ok('960：无抽屉', (await drawer.count()) === 0)
+ok('960：无横向溢出', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1))
 
 // 6. 桌面多分辨率侧栏宽度稳定
 for (const w of [1024, 1280, 1440]) {

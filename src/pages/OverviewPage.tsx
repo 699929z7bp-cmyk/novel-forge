@@ -930,7 +930,7 @@ function OverviewInner() {
             <EmptyHint>还没有追读或台账数据；录入后这里出读者侧概览。</EmptyHint>
           ) : (
             <>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+            <div className="grid grid-cols-5 gap-3">
               <StatCard
                 label="追读章节"
                 value={rt.count}
@@ -1282,7 +1282,7 @@ function OverviewInner() {
       )}
 
       {/* 四个数：一个主数字撑场面，其余三个只做佐证 */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+      <div className="grid grid-cols-5 gap-3">
         <div className="col-span-2">
           <StatCard
             emphasis

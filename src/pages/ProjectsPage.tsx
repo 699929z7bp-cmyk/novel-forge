@@ -672,7 +672,7 @@ export function ProjectsPage() {
       )}
 
       {hasProjects && (
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 md:gap-x-6 rounded-xl border border-line bg-surface px-4 py-2.5 md:py-3">
+        <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 rounded-xl border border-line bg-surface px-4 py-3">
           <div className="text-small text-ink-soft">
             <span className="text-stat font-semibold text-ink">{projects.length}</span> 本
           </div>
@@ -1023,7 +1023,7 @@ export function ProjectsPage() {
                       <span className="tabular-nums text-ink-soft/60">{rows.length} 本</span>
                       <span className="h-px flex-1 bg-line/70" />
                     </div>
-                    <div className="grid gap-3 md:grid-cols-2">
+                    <div className="grid grid-cols-2 gap-3">
                       {rows.map((p) => {
                 const s = view.map.get(p.id!) ?? blank()
                 const chs = view.byProject.get(p.id!) ?? []

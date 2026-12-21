@@ -2,14 +2,11 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>墨稿 · 创作管理系统</title>
     <meta
       name="description"
       content="墨稿：长篇小说的写作台。九阶段流水线的结构化台账、一致性校验与节奏报警；书存在本机，登录后同步到自己的云端账号。"
     />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#0f6b62" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#14120e" />
     <meta name="color-scheme" content="light dark" />
     <script>
       // 在样式加载前定好深浅，避免深色用户先看到一屏白再变黑
@@ -40,11 +37,6 @@
           document.documentElement.style.setProperty('--boot-brand', brand);
           // 骨架上的「墨」跟侧栏品牌标一个逻辑：深色下浅色块配深字，浅色下深色块配白字
           document.documentElement.style.setProperty('--boot-mark-ink', dark ? bg : '#ffffff');
-          var metas = document.querySelectorAll('meta[name="theme-color"]');
-          for (var i = 0; i < metas.length; i++) {
-            metas[i].removeAttribute('media');
-            metas[i].setAttribute('content', bg);
-          }
         } catch (e) {}
       })();
     </script>

@@ -1393,7 +1393,7 @@ function SettingInner() {
       </Section>
 
       {/* 左：分区导航（桌面 960px 起竖排，宽度 ≥160px）；不再横向滚动标签 */}
-      <div className="grid gap-3 md:grid-cols-[168px_minmax(0,1fr)]">
+      <div className="grid grid-cols-[168px_minmax(0,1fr)] gap-3">
         <div
           ref={tabRef}
           role="tablist"
@@ -1412,7 +1412,7 @@ function SettingInner() {
               tabRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[to]?.focus()
             })
           }}
-          className="thin-scroll flex gap-1 overflow-x-auto md:sticky md:top-2 md:h-fit md:w-[168px] md:flex-col md:overflow-visible"
+          className="thin-scroll sticky top-2 flex h-fit w-[168px] flex-col gap-1 self-start"
         >
           {TABS.map((x) => {
             const n = counts[x] ?? 0
@@ -1424,7 +1424,7 @@ function SettingInner() {
                 aria-selected={on}
                 tabIndex={on ? 0 : -1}
                 onClick={() => pick(x)}
-                className={`flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-left text-small transition-colors md:w-full ${
+                className={`flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-left text-small transition-colors w-full ${
                   on ? 'bg-brand/10 text-ink ring-1 ring-inset ring-brand/20' : 'text-ink-soft hover:bg-paper-deep/70 hover:text-ink'
                 }`}
               >
