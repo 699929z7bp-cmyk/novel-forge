@@ -96,6 +96,14 @@ const POWER_FIELD_LABEL: Record<string, string> = {
   relation: '与金手指的关系',
 }
 
+/** 等级表每行一个 uid：上下移时拿它当 key。用下标当 key，React 会把「第 3 行」的输入框状态
+ *  连同光标一起留在原位，看起来像「移完之后字跑到了别人那行」 */
+const newTierUid = () => `t${Math.random().toString(36).slice(2, 10)}`
+const withTierUid = (p: PowerSystem): PowerSystem => ({
+  ...p,
+  tiers: (p.tiers ?? []).map((t) => (t.uid ? t : { ...t, uid: newTierUid() })),
+})
+
 function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boolean }) {
   const row = useLiveQuery(() => db.powerSystems.get(projectId), [projectId])
   const [draft, setDraft] = useState<PowerSystem | null>(null)
@@ -121,7 +129,7 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
   }, [projectId, readOnly])
 
   useEffect(() => {
-    if (row && !dirty.current) setDraft(row)
+    if (row && !dirty.current) setDraft(withTierUid(row))
   }, [row])
 
   const commit = async () => {
@@ -213,6 +221,16 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
     toast('已回到这一版', 'ok')
   }
 
+  /** 上移 / 下移一级：只换位置，其它字段原样带走 */
+  const moveTier = (i: number, dir: -1 | 1) => {
+    const j = i + dir
+    if (j < 0 || j >= tiers.length) return
+    const next = [...tiers]
+    const [it] = next.splice(i, 1)
+    next.splice(j, 0, it)
+    patch({ tiers: next })
+  }
+
   const volCount = useLiveQuery(() => db.volumes.where('projectId').equals(projectId).count(), [projectId])
 
   if (!draft) {
@@ -236,7 +254,7 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
         desc="每一级写清名称 + 标志性能力 + 晋级条件 + 第几卷解锁。写不出来的等级，正文里一定写乱。"
         actions={
           !readOnly && (
-            <Btn onClick={() => patch({ tiers: [...tiers, { name: '', mark: '', condition: '' }] })}>
+            <Btn onClick={() => patch({ tiers: [...tiers, { uid: newTierUid(), name: '', mark: '', condition: '' }] })}>
               + 加一级
             </Btn>
           )
@@ -249,7 +267,7 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
         ) : (
           <div className="space-y-2">
             {/* 四列都填上值以后，placeholder 就看不见了 —— 没有表头，作者只能靠记忆认列 */}
-            <div className="grid items-center gap-2 px-2 text-micro text-ink-soft/85 lg:grid-cols-[28px_1fr_1.2fr_1.2fr_64px_auto]">
+            <div className="hidden items-center gap-2 px-2 text-micro text-ink-soft/85 min-[1280px]:grid min-[1280px]:grid-cols-[28px_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_56px_auto]">
               <span className="text-center">#</span>
               <span>等级名</span>
               <span>标志性能力</span>
@@ -258,18 +276,26 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
               <span className="w-8" />
             </div>
             {tiers.map((t, i) => (
-              <div key={i} className="grid items-center gap-2 rounded-lg border border-line p-2 lg:grid-cols-[28px_1fr_1.2fr_1.2fr_64px_auto]">
-                <div className="text-center text-small text-ink-soft/85">{i + 1}</div>
+              <div
+                key={t.uid ?? i}
+                data-tier-row
+                className="grid grid-cols-[28px_minmax(0,1fr)_56px_auto] items-center gap-2 rounded-lg border border-line p-2 min-[1280px]:grid-cols-[28px_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_56px_auto]"
+              >
+                <div className="col-start-1 row-start-1 text-center text-small tabular-nums text-ink-soft/85">{i + 1}</div>
                 <Input
                   placeholder="等级名，如：值守人"
                   value={t.name}
                   aria-label={`第 ${i + 1} 级名称`}
+                  className="col-start-2 row-start-1 min-[1280px]:col-start-auto min-[1280px]:row-start-auto"
                   onChange={(e) => {
                     const next = tiers.map((x, j) => (j === i ? { ...x, name: e.target.value } : x))
                     patch({ tiers: next })
                   }}
                   {...ro}
                 />
+                {/* <1280：能力和条件掉到第二行两列（960 时详情只有 324px，六列挤不开）；
+                    ≥1280：contents 展平，回到六列一行 */}
+                <div className="col-span-4 col-start-1 row-start-2 grid grid-cols-2 gap-2 min-[1280px]:col-span-1 min-[1280px]:contents">
                 <Input
                   placeholder="标志性能力"
                   value={t.mark}
@@ -290,7 +316,9 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
                   }}
                   {...ro}
                 />
+                </div>
                 <Input
+                  className="col-start-3 row-start-1 min-[1280px]:col-start-auto min-[1280px]:row-start-auto"
                   type="number"
                   min={1}
                   step={1}
@@ -304,7 +332,29 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
                   }}
                   {...ro}
                 />
+                <div className="col-start-4 row-start-1 flex items-center justify-end gap-1 min-[1280px]:col-start-auto min-[1280px]:row-start-auto">
                 {!readOnly && (
+                  <>
+                  <button
+                    type="button"
+                    disabled={i === 0}
+                    onClick={() => moveTier(i, -1)}
+                    aria-label={`上移第 ${i + 1} 级`}
+                    title="上移一级"
+                    className="inline-flex h-8 w-6 items-center justify-center rounded-md border border-line text-small text-ink-soft enabled:hover:bg-paper disabled:opacity-35"
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    disabled={i === tiers.length - 1}
+                    onClick={() => moveTier(i, 1)}
+                    aria-label={`下移第 ${i + 1} 级`}
+                    title="下移一级"
+                    className="inline-flex h-8 w-6 items-center justify-center rounded-md border border-line text-small text-ink-soft enabled:hover:bg-paper disabled:opacity-35"
+                  >
+                    ↓
+                  </button>
                   <ConfirmButton
                     onConfirm={() => patch({ tiers: tiers.filter((_, j) => j !== i) })}
                     title={`删除第 ${i + 1} 级${volCount ? `；计划 ${volCount} 卷，删等级会让后段没有级差` : ''}`}
@@ -314,7 +364,9 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
                   >
                     删
                   </ConfirmButton>
+                  </>
                 )}
+                </div>
               </div>
             ))}
           </div>
@@ -408,7 +460,8 @@ const worldFields: FieldDef[] = [
   { key: 'content', label: '内容', type: 'textarea', wide: true },
 ]
 
-const gfFields: FieldDef[] = [
+/** 章号上限 = 现有正文章数：标一个不存在的章，等于没标 */
+const gfFields = (chapterCount = 0): FieldDef[] => [
   { key: 'name', label: '能力名称', type: 'text', placeholder: '如：夜班表' },
   { key: 'revealVolume', label: '释放卷次', type: 'chapter', placeholder: '第几卷' },
   {
@@ -416,7 +469,11 @@ const gfFields: FieldDef[] = [
     label: '首次使用章（空 = 还没用上）',
     type: 'chapter',
     placeholder: '第几章第一次用',
-    hint: '写到十几章才第一次兑现金手指，前面就得靠别的钩子留人；这个数字会让自检把「太晚」指出来。',
+    max: chapterCount > 0 ? chapterCount : undefined,
+    hint:
+      chapterCount > 0
+        ? `全书目前 ${chapterCount} 章，最大就填 ${chapterCount}。写太晚（前 15%）会被自检指出来，超出章数会报红。`
+        : '写到十几章才第一次兑现金手指，前面就得靠别的钩子留人；这个数字会让自检把「太晚」指出来。',
   },
   { key: 'ability', label: '① 能力是什么（一句话）', type: 'textarea', wide: true },
   { key: 'boundary', label: '② 边界：能做到什么，明确不能做什么', type: 'textarea', wide: true },
@@ -1028,7 +1085,7 @@ function SettingInner() {
       case '金手指':
         return {
           table: db.goldenFingers,
-          fields: gfFields,
+          fields: gfFields(lists.chs),
           titleKey: 'name',
           addLabel: '加一个金手指',
           rows: lists.gfs,

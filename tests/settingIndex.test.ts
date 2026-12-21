@@ -24,22 +24,49 @@ test('AC：一个词出现两次算两次', () => {
   assert.equal(hits.get('terms:1'), 2)
 })
 
-test('AC：长词包含短词时两个都命中（去重留给 wordsOf，不在自动机里做）', () => {
+test('AC：短词被更长的词整段盖住时不计（跨条目子串不再虚增引用）', () => {
   const nodes = buildAutomaton([
     { key: 'terms:1', word: '青云' },
     { key: 'terms:2', word: '青云宗' },
   ])
-  const hits = countMatches(nodes, '青云宗')
-  assert.equal(hits.get('terms:1'), 1)
+  // 「青云宗」里那两个字不算「青云」的一次出现
+  const covered = countMatches(nodes, '青云宗')
+  assert.equal(covered.get('terms:1') ?? 0, 0)
+  assert.equal(covered.get('terms:2'), 1)
+  // 长词不在场时，短词照常算
+  assert.equal(countMatches(nodes, '青云里的人').get('terms:1'), 1)
+  // 一个长词 + 一个独立短词：各算一次
+  const mixed = countMatches(nodes, '青云宗的人从青云里来')
+  assert.equal(mixed.get('terms:1'), 1)
+  assert.equal(mixed.get('terms:2'), 1)
+})
+
+test('AC：夹在长词中间的短词也不计（后一个位置被覆盖）', () => {
+  const nodes = buildAutomaton([
+    { key: 'terms:1', word: '江新' },
+    { key: 'terms:2', word: '临江新村' },
+  ])
+  const hits = countMatches(nodes, '临江新村到了')
+  assert.equal(hits.get('terms:1') ?? 0, 0)
   assert.equal(hits.get('terms:2'), 1)
 })
 
 test('AC：失败指针跨词生效（前面扫过的半截不会漏）', () => {
   const nodes = buildAutomaton([
     { key: 'a', word: 'abc' },
-    { key: 'b', word: 'bc' },
+    { key: 'b', word: 'bcde' },
   ])
-  const hits = countMatches(nodes, 'xabc')
+  const hits = countMatches(nodes, 'xabcde')
+  assert.equal(hits.get('a'), 1)
+  assert.equal(hits.get('b'), 1)
+})
+
+test('AC：同一段重叠的两个词各算一次（谁也没盖住谁）', () => {
+  const nodes = buildAutomaton([
+    { key: 'a', word: 'abc' },
+    { key: 'b', word: 'bcde' },
+  ])
+  const hits = countMatches(nodes, 'abcde')
   assert.equal(hits.get('a'), 1)
   assert.equal(hits.get('b'), 1)
 })

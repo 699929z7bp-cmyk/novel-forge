@@ -26,6 +26,7 @@ export type AuditKind =
   | 'unnamed'
   | 'empty'
   | 'alias'
+  | 'dupname'
   | 'dimension'
   | 'unused'
   | 'volume'
@@ -63,7 +64,8 @@ export interface AuditItem {
 export const AUDIT_LABEL: Record<AuditKind, string> = {
   unnamed: '没名字',
   empty: '缺定义',
-  alias: '别名冲突',
+  alias: '名称冲突',
+  dupname: '跨表重名',
   dimension: '维度重复',
   unused: '从未引用',
   volume: '没标释放卷',
@@ -78,6 +80,7 @@ export const AUDIT_LABEL: Record<AuditKind, string> = {
 export const AUDIT_ORDER: AuditKind[] = [
   'unnamed',
   'alias',
+  'dupname',
   'dimension',
   'faction',
   'empty',
@@ -177,28 +180,48 @@ export function auditSettings(input: AuditInput): AuditItem[] {
     })
   }
 
-  /* 3. 别名冲突：两个东西共用一个别名，正文里出现时谁都认领不了 */
-  const owner = new Map<string, { table: AuditTable; tab: string; id: ID; name: string }[]>()
-  const addAlias = (word: string, rec: { table: AuditTable; tab: string; id: ID; name: string }) => {
+  /* 3. 名称 / 别名冲突：两个东西共用一个词，正文里出现时谁都认领不了。
+     正名也进表 —— 「甲的正名」和「乙的别名」撞了，同样是分不清，只收别名会漏掉一半。 */
+  type OwnerRec = { table: AuditTable; tab: string; id: ID; name: string; isName: boolean }
+  const owner = new Map<string, OwnerRec[]>()
+  const addWord = (word: string, rec: OwnerRec) => {
     const w = trim(word)
     if (!w) return
     const list = owner.get(w)
     if (list) list.push(rec)
     else owner.set(w, [rec])
   }
-  // 只收「别名」：名词和人物都有别名栏，势力没有（势力靠阵营关系认，不靠绰号）
+  // 势力没有别名栏（靠阵营关系认，不靠绰号），只收正名；金手指同理，只收能力名
   for (const r of terms) {
     if (r.id == null) continue
-    for (const a of r.aliases ?? []) addAlias(a, { table: 'terms', tab: '名词表', id: r.id, name: r.name })
+    const rec = { table: 'terms' as const, tab: '名词表', id: r.id, name: r.name }
+    addWord(r.name, { ...rec, isName: true })
+    for (const a of r.aliases ?? []) addWord(a, { ...rec, isName: false })
   }
   for (const r of characters) {
     if (r.id == null) continue
-    for (const a of r.aliases ?? []) addAlias(a, { table: 'characters', tab: '人物谱系', id: r.id, name: r.name })
+    const rec = { table: 'characters' as const, tab: '人物谱系', id: r.id, name: r.name }
+    addWord(r.name, { ...rec, isName: true })
+    for (const a of r.aliases ?? []) addWord(a, { ...rec, isName: false })
   }
+  for (const r of factions) {
+    if (r.id == null) continue
+    addWord(r.name, { table: 'factions', tab: '势力', id: r.id, name: r.name, isName: true })
+  }
+  for (const g of goldenFingers) {
+    if (g.id == null) continue
+    addWord(g.name, { table: 'goldenFingers', tab: '金手指', id: g.id, name: g.name, isName: true })
+  }
+  const uniqOwners = (list: OwnerRec[]) =>
+    list.filter((x, i) => list.findIndex((y) => y.table === x.table && y.id === x.id) === i)
   for (const [word, list] of owner) {
     // 同一个条目的同一别名只算它自己，不算冲突
-    const uniq = list.filter((x, i) => list.findIndex((y) => y.table === x.table && y.id === x.id) === i)
+    const uniq = uniqOwners(list)
     if (uniq.length < 2) continue
+    // 「跨表 + 两边都是正名」交给下面的 dupname 报，这里不重复计数
+    const allNames = uniq.every((x) => x.isName)
+    const allCross = new Set(uniq.map((x) => x.table)).size === uniq.length
+    if (allNames && allCross) continue
     for (const x of uniq) {
       const others = uniq.filter((y) => !(y.table === x.table && y.id === x.id)).map((y) => `${y.name}（${y.tab}）`)
       out.push({
@@ -208,7 +231,44 @@ export function auditSettings(input: AuditInput): AuditItem[] {
         table: x.table,
         id: x.id,
         name: x.name,
-        detail: `别名「${word}」和 ${others.join('、')} 撞了，正文里出现「${word}」时分不清是谁`,
+        detail: `「${word}」同时是 ${others.join('、')} 的名字或别名，正文里出现这个词时分不清指谁`,
+        tab: x.tab,
+      })
+    }
+  }
+
+  /* 3b. 跨表重名：名词表和人物谱系里各有一条「李剑」。
+     正文里出现这个名字时，引用索引两边各记一次、校验各比一遍、AI 上下文各拿一份 ——
+     谁都不算错，谁都不对。要么合并成一条，要么改名。 */
+  const nameOwner = new Map<string, OwnerRec[]>()
+  const addName = (word: string, rec: Omit<OwnerRec, 'isName'>) => {
+    const w = trim(word)
+    if (!w) return
+    const item: OwnerRec = { ...rec, isName: true }
+    const list = nameOwner.get(w)
+    if (list) list.push(item)
+    else nameOwner.set(w, [item])
+  }
+  for (const r of terms) if (r.id != null) addName(r.name, { table: 'terms', tab: '名词表', id: r.id, name: r.name })
+  for (const r of factions) if (r.id != null) addName(r.name, { table: 'factions', tab: '势力', id: r.id, name: r.name })
+  for (const r of characters)
+    if (r.id != null) addName(r.name, { table: 'characters', tab: '人物谱系', id: r.id, name: r.name })
+  for (const g of goldenFingers)
+    if (g.id != null) addName(g.name, { table: 'goldenFingers', tab: '金手指', id: g.id, name: g.name })
+  for (const [word, list] of nameOwner) {
+    const uniq = uniqOwners(list)
+    if (uniq.length < 2) continue
+    if (new Set(uniq.map((x) => x.table)).size < 2) continue
+    for (const x of uniq) {
+      const others = uniq.filter((y) => !(y.table === x.table && y.id === x.id)).map((y) => `${y.name}（${y.tab}）`)
+      out.push({
+        key: `dupname|${x.table}|${x.id}`,
+        kind: 'dupname',
+        level: 'yellow',
+        table: x.table,
+        id: x.id,
+        name: x.name,
+        detail: `「${word}」在 ${others.join('、')} 里也是这个名字。同一个词指两家，正文里分不清，引用索引也会两边各记一次`,
         tab: x.tab,
       })
     }
@@ -255,6 +315,19 @@ export function auditSettings(input: AuditInput): AuditItem[] {
           id: g.id,
           name: g.name,
           detail: `已经有 ${chapterCount} 章正文了，但没标「第一次用它」在第几章 —— 前几章靠什么留人？`,
+          tab: '金手指',
+        })
+        continue
+      }
+      if (at > chapterCount) {
+        out.push({
+          key: `late|goldenFingers|${g.id}|over`,
+          kind: 'late',
+          level: 'red',
+          table: 'goldenFingers',
+          id: g.id,
+          name: g.name,
+          detail: `标了「第 ${at} 章第一次用」，可全书只有 ${chapterCount} 章 —— 这个章号不存在，等于没标`,
           tab: '金手指',
         })
         continue
@@ -426,6 +499,7 @@ export function auditCounts(items: AuditItem[]): Record<AuditKind, number> {
     unnamed: 0,
     empty: 0,
     alias: 0,
+    dupname: 0,
     dimension: 0,
     unused: 0,
     volume: 0,
