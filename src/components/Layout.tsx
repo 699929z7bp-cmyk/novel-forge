@@ -930,7 +930,7 @@ export function Layout() {
               </svg>
               {/* 用 Kbd 而不是手写 kbd：按住 Ctrl 时这枚也跟着沉下去
                   这几个键帽只是视觉提示，读屏走按钮自己的 aria-label，不然两套读法打架 */}
-              <span aria-hidden className="hidden items-center gap-0.5 min-[880px]:inline-flex">
+              <span aria-hidden className="inline-flex items-center gap-0.5">
                 <Kbd>Ctrl</Kbd>
                 <Kbd>K</Kbd>
               </span>

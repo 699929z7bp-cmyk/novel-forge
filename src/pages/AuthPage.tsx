@@ -253,18 +253,18 @@ export function AuthPage() {
       {/* 背景那一笔「墨」，只在宽屏出现，压得很淡 */}
       <div
         aria-hidden
-        className="pointer-events-none absolute -bottom-40 -left-24 hidden select-none text-[340px] font-semibold leading-none text-ink/[0.035] md:block"
+        className="pointer-events-none absolute -bottom-40 -left-24 select-none text-[340px] font-semibold leading-none text-ink/[0.035]"
       >
         墨
       </div>
       <div
         aria-hidden
-        className="pointer-events-none absolute -right-32 -bottom-24 hidden h-[420px] w-[420px] rounded-full bg-brand/[0.06] blur-3xl md:block"
+        className="pointer-events-none absolute -right-32 -bottom-24 h-[420px] w-[420px] rounded-full bg-brand/[0.06] blur-3xl"
       />
 
-      <div className="relative mx-auto grid min-h-screen w-full max-w-[1120px] items-center gap-8 px-5 py-10 md:grid-cols-[1fr_420px] md:gap-10 md:px-8 lg:gap-16 lg:px-10">
+      <div className="relative mx-auto grid min-h-screen w-full max-w-[1120px] items-center gap-8 px-5 py-10 grid-cols-[1fr_420px] gap-10 px-8 lg:gap-16 lg:px-10">
         {/* 左：品牌（960px 起显示，桌面窗口不会再小下去） */}
-        <div className="hidden md:block">
+        <div>
           <div className="flex items-center gap-3">
             <span className="grid h-11 w-11 place-items-center rounded-[14px] border border-brand/25 bg-brand/10 text-[19px] font-semibold text-brand">
               墨

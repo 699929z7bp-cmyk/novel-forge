@@ -153,7 +153,7 @@ function MaterialCards({ projectId, readOnly }: { projectId: ID; readOnly: boole
           没有符合条件的素材。换个类型或清掉标签筛选试试。
         </div>
       ) : (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-2 gap-3">
           {shown.map((r) => (
             <article key={r.id} className="flex flex-col rounded-xl border border-line bg-surface p-3.5">
               <div className="flex flex-wrap items-center gap-1.5">

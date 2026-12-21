@@ -375,7 +375,7 @@ function OpsInner() {
       {tab === 'capacity' && (
         <div className="space-y-4">
           {/* 第43项：2 张主卡 + 次要指标条 */}
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3">
             <Stat label="预计完本" value={cap.finishDate} sub={`含每周休 ${proj.restDays ?? 0} 天，共 ${cap.calendarDays} 天`} tone="brand" />
             <Stat
               label="存稿能撑"
@@ -543,7 +543,7 @@ function OpsInner() {
       {tab === 'retention' && (
         <div className="space-y-4">
           {/* 第43项：2 张主卡 + 次要指标条 */}
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3">
             <Stat
               label="完读率"
               value={rt.readThrough === null ? '—' : `${(rt.readThrough * 100).toFixed(1)}%`}
@@ -722,7 +722,7 @@ function OpsInner() {
         <div className="space-y-4">
           <div ref={focusToday ? todayRef : undefined} className="scroll-mt-4" aria-hidden />
           {/* 第43项：2 张主卡 + 次要指标条 */}
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3">
             <Stat
               label="日均字数"
               value={fmt(Math.round(ops.avgWords))}
