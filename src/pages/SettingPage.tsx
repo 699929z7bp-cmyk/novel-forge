@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { toast } from '../lib/toast'
 import { SettingFixDialog } from '../components/SettingFixDialog'
+import { SettingReverseDialog } from '../components/SettingReverseDialog'
 import { UniverseImportDialog } from '../components/UniverseImportDialog'
 import { db, emptyPowerSystem, now } from '../db/db'
 import type { PowerSystem, SettingRefRow } from '../db/types'
@@ -716,6 +717,8 @@ function SettingInner() {
   }, [audit])
   const auditN = useMemo(() => auditCounts(audit), [audit])
   const [fixOpen, setFixOpen] = useState(false)
+  /** 从正文反推设定（第 11 批 #16）：只出候选，勾选后才写名词表 */
+  const [reverseOpen, setReverseOpen] = useState(false)
   const [libOpen, setLibOpen] = useState(false)
   const [auditKind, setAuditKind] = useState<AuditKind | 'all'>('all')
   /** 自检列表分页：长列表不再硬截断在前 20 条 */
@@ -1038,6 +1041,18 @@ function SettingInner() {
         addLabel: '加一个名词',
         rows: lists.terms,
         requiredKeys: requiredKeysOf('名词表'),
+        // 正文替作者记着名字、作者替正文记着定义 —— 这两份以前靠人来回翻，现在让机器先扫一遍
+        toolbarExtra: (
+          <button
+            type="button"
+            data-testid="nf-reverse-open"
+            onClick={() => setReverseOpen(true)}
+            title="扫正文，把反复出现、但名词表里还没有的专名挑出来（出现 3 次以上才提，只出候选）"
+            className="inline-flex h-8 shrink-0 items-center rounded-md border border-line px-2 text-small text-ink-soft hover:border-ink-soft/35 hover:text-ink"
+          >
+            从正文反推
+          </button>
+        ),
         summary: (r: Record<string, unknown>) => String(r.definition ?? '').replace(/\s+/g, ' ').slice(0, 80),
         badge: (r: Record<string, unknown>) => (
           <Badge tone={typeOptions.indexOf(String(r.type)) >= TERM_TYPES.length ? 'warn' : 'neutral'}>
@@ -1567,6 +1582,8 @@ function SettingInner() {
       {libOpen && (
         <UniverseImportDialog projectId={projectId} onClose={() => setLibOpen(false)} onDone={() => {}} />
       )}
+
+      {reverseOpen && <SettingReverseDialog projectId={projectId} onClose={() => setReverseOpen(false)} />}
 
       {fixOpen && (
         <SettingFixDialog
