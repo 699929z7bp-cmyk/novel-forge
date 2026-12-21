@@ -1,6 +1,7 @@
 import { db } from '../db/db'
 import type { ID, PowerTier, VolumeRow } from '../db/types'
 import { ensureSettingRefs, type RefSourceTable } from './settingIndex'
+import { REF_ORDER } from './refSources'
 import { chapterVolume } from './volumes'
 
 /**
@@ -17,25 +18,11 @@ import { chapterVolume } from './volumes'
  *   2. 索引没建好时不许装作「本章什么都没提」：那是假警，比不报更坏。
  */
 
-export const BRIEF_LABEL: Record<RefSourceTable, string> = {
-  characters: '人物',
-  factions: '势力',
-  goldenFingers: '金手指',
-  terms: '名词',
-  numericFacts: '数值',
-}
-
-/** 展示顺序：人物 / 势力先看，名词数值垫底 */
-export const BRIEF_ORDER: RefSourceTable[] = ['characters', 'factions', 'goldenFingers', 'terms', 'numericFacts']
-
-/** 点条目跳到设定页对应那一栏、那一条 */
-export const BRIEF_TAB: Record<RefSourceTable, string> = {
-  characters: '人物',
-  factions: '势力',
-  goldenFingers: '金手指',
-  terms: '名词表',
-  numericFacts: '数值表',
-}
+/**
+ * 展示顺序与名字都从 refSources 注册表来（第 10 批 #13）：
+ * 三张表（标签 / 顺序 / 跳哪栏）以前在这里各写一遍，加来源要改三处。
+ */
+export const BRIEF_ORDER: readonly RefSourceTable[] = REF_ORDER
 
 export interface ChapterSettingHit {
   table: RefSourceTable

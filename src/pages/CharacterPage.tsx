@@ -35,6 +35,8 @@ function CharacterInner() {
   const [params] = useSearchParams()
   const rolesSpot = useRef<HTMLDivElement>(null)
   const wantRoles = params.get('focus') === 'roles'
+  // 细纲「本章设定清单」点人物跳过来的落点（第 10 批 #13）；跟图上高亮的 focusId 是两件事
+  const deepId = params.get('id') ? Number(params.get('id')) : undefined
   useEffect(() => {
     if (!wantRoles) return
     rolesSpot.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
@@ -432,6 +434,8 @@ function CharacterInner() {
             updatedAt: t,
           })}
           searchable
+          cardId={(r) => `nf-char-${r.id}`}
+          focusId={deepId}
           filter={{ key: 'role', label: '功能位', options: CHARACTER_ROLES }}
           collapsible
           readOnly={readOnly}
