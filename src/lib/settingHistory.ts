@@ -93,6 +93,7 @@ export async function recordHistory(
   const projectId = Number(a.projectId ?? b.projectId ?? 0)
   if (!rowId || !projectId) return
   const t = now()
+  const who = currentActor()
   const act = action ?? (Object.keys(b).length === 0 ? '新建' : Object.keys(a).length === 0 ? '删除' : '修改')
 
   // 同一条、同一批字段、2 分钟内的连续「修改」并进上一版：
@@ -100,7 +101,10 @@ export async function recordHistory(
   if (mergeWindowMs > 0 && act === '修改') {
     const all = await db.settingHistory.filter((r) => r.table === table && r.rowId === rowId).sortBy('at')
     const last = all[all.length - 1]
-    if (last?.id != null && last.action === '修改' && t - last.at <= mergeWindowMs) {
+    // 同一条、同一批字段、2 分钟内、**同一个人**才并版。
+    // 少了 actor 这一条会出真错：A 改完 B 接着改，B 的改动被并进 A 那一版，
+    // 历史里既看不到 B 动过，也没法只退 B 那一下。
+    if (last?.id != null && last.action === '修改' && last.actor === who && t - last.at <= mergeWindowMs) {
       const prevFields = changedFields(safeParse(last.before), safeParse(last.after))
       const sameSet = prevFields.length === fields.length && prevFields.every((k) => fields.includes(k))
       if (sameSet) {
@@ -116,7 +120,7 @@ export async function recordHistory(
     rowId,
     before: JSON.stringify(b),
     after: JSON.stringify(a),
-    actor: currentActor(),
+    actor: who,
     action: act,
     at: t,
     createdAt: t,
@@ -131,6 +135,41 @@ async function trimHistory(table: string, rowId: ID): Promise<void> {
   if (all.length <= HISTORY_LIMIT) return
   const drop = all.slice(0, all.length - HISTORY_LIMIT)
   await db.settingHistory.bulkDelete(drop.map((r) => r.id!).filter((x) => x != null))
+}
+
+export interface ActorTally {
+  actor: string
+  /** 这个人在这条设定上留了几版 */
+  n: number
+  /** 最后一次动手的时间（同票数时按谁最近排前面） */
+  latest: number
+}
+
+/**
+ * 历史里出现过哪些人、各几版（第 8 批 #14）。
+ *
+ * 一条设定被两个人改过之后，「这版是谁动的」比「一共几版」重要得多：
+ * 前面那个人改坏的地方，常常要靠筛出他的几版才退得准。
+ */
+export function actorsOf(entries: readonly HistoryEntry[]): ActorTally[] {
+  const map = new Map<string, ActorTally>()
+  for (const e of entries) {
+    const k = e.actor || '本机'
+    const cur = map.get(k)
+    if (cur) {
+      cur.n++
+      cur.latest = Math.max(cur.latest, e.at)
+    } else {
+      map.set(k, { actor: k, n: 1, latest: e.at })
+    }
+  }
+  return [...map.values()].sort((a, b) => b.n - a.n || b.latest - a.latest)
+}
+
+/** 筛某人：空 / null / 'all' 都是「全部」，不做真假值猜测 */
+export function filterByActor(entries: readonly HistoryEntry[], actor: string | null | undefined): HistoryEntry[] {
+  if (!actor || actor === 'all') return [...entries]
+  return entries.filter((e) => (e.actor || '本机') === actor)
 }
 
 export async function historyOf(table: string, rowId: ID): Promise<HistoryEntry[]> {

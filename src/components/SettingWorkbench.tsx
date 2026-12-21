@@ -11,7 +11,7 @@ import { Btn, Checkbox, EmptyHint, Input, Select, Textarea } from './ui'
 import { Dialog } from './Dialog'
 import { TagInput } from './TagInput'
 import { ConfirmButton } from './ConfirmButton'
-import { historyOf, recordHistory, rollbackTo, type HistoryEntry } from '../lib/settingHistory'
+import { actorsOf, filterByActor, historyOf, recordHistory, rollbackTo, type HistoryEntry } from '../lib/settingHistory'
 import { diffLines, diffLabel } from '../lib/settingDiff'
 import { exportCard, factionCard } from '../lib/export/card'
 import { QUERY_HINT, highlightOf, matchClauses, parseQuery } from '../lib/searchQuery'
@@ -333,6 +333,12 @@ function DetailPane<T extends RowLike>({
   /** 历史默认只列 6 版，要看更早的要自己展开 */
   const [histAll, setHistAll] = useState(false)
   /**
+   * 历史按人筛（第 8 批 #14）：'' = 全部。
+   * 一条设定被两个人改过之后，「这版是谁动的」比「一共几版」更要紧 ——
+   * 想退回「他改坏之前」得先能只看见他那几版。
+   */
+  const [histActor, setHistActor] = useState('')
+  /**
    * 只看已填（第 7 批 #7）。
    * 人物 / 势力一条有 8–12 个字段，改的时候真正要看的是「填了的那几个」；
    * 默认关（谁也没要求一进来就看不见字段），要看就点一下。
@@ -528,6 +534,9 @@ function DetailPane<T extends RowLike>({
   const blank = (v: unknown) => (Array.isArray(v) ? v.length === 0 : v == null || String(v).trim() === '')
   const shownFields = onlyFilled ? fields.filter((f) => f.key === titleKey || !blank(rec[f.key])) : fields
   const hiddenCount = seenHiddenCount(fields, shownFields, titleKey)
+  const allHist = hist ?? []
+  const histActors = actorsOf(allHist)
+  const histView = filterByActor(allHist, histActor)
 
   return (
     <div ref={boxRef} className="rounded-xl border border-line bg-surface">
@@ -690,9 +699,44 @@ function DetailPane<T extends RowLike>({
           >
             <summary className="cursor-pointer text-small text-ink-soft">
               改动历史 <span className="tabular-nums text-ink-soft/80">{hist.length} 版</span>
+              {histActors.length > 1 && (
+                <span className="text-ink-soft/70"> · {histActors.length} 个人动过</span>
+              )}
             </summary>
+            {/* 只有一个人动过时不放筛条：一个「全部 / 全部」的两选一没有信息 */}
+            {histActors.length > 1 && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-1" data-testid="nf-hist-actors">
+                <button
+                  type="button"
+                  aria-pressed={!histActor}
+                  onClick={() => setHistActor('')}
+                  className={`inline-flex h-6 items-center rounded-md border px-1.5 text-small ${
+                    !histActor ? 'border-brand/40 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
+                  }`}
+                >
+                  全部 <span className="ml-1 tabular-nums opacity-80">{hist.length}</span>
+                </button>
+                {histActors.map((a) => (
+                  <button
+                    key={a.actor}
+                    type="button"
+                    data-testid="nf-hist-actor"
+                    data-actor={a.actor}
+                    aria-pressed={histActor === a.actor}
+                    onClick={() => setHistActor((cur) => (cur === a.actor ? '' : a.actor))}
+                    className={`inline-flex h-6 items-center rounded-md border px-1.5 text-small ${
+                      histActor === a.actor
+                        ? 'border-brand/40 bg-brand/8 text-brand'
+                        : 'border-line text-ink-soft hover:text-ink'
+                    }`}
+                  >
+                    {a.actor} <span className="ml-1 tabular-nums opacity-80">{a.n}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             <ul className="mt-1.5 space-y-1">
-              {(histAll ? hist : hist.slice(0, 6)).map((h) => {
+              {(histAll ? histView : histView.slice(0, 6)).map((h) => {
                 const lines = histDiff === h.id ? diffLines(h.before, h.after, h.fields) : []
                 return (
                   <li key={h.id} className="rounded-md px-0.5 py-0.5">
@@ -738,15 +782,18 @@ function DetailPane<T extends RowLike>({
                 )
               })}
             </ul>
-            {hist.length > 6 && (
+            {histView.length > 6 && (
               <button
                 type="button"
                 data-testid="nf-hist-more"
                 onClick={() => setHistAll((v) => !v)}
                 className="mt-1 text-small text-ink-soft underline decoration-line underline-offset-2 hover:text-ink"
               >
-                {histAll ? '只看最近 6 版' : `再看更早的 ${hist.length - 6} 版`}
+                {histAll ? '只看最近 6 版' : `再看更早的 ${histView.length - 6} 版`}
               </button>
+            )}
+            {histActor && histView.length === 0 && (
+              <p className="mt-1 text-small text-ink-soft/85">这个人在这一条上没有留过版本。</p>
             )}
           </details>
         )}
