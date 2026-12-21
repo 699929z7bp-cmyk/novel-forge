@@ -44,6 +44,7 @@ import {
   settingTableLabel,
 } from '../lib/trash'
 import { TABS, tabUnit } from '../lib/settingTabs'
+import { exportCard, tierLadder } from '../lib/export/card'
 
 /**
  * 设定页（B2 结构重做）。
@@ -1771,7 +1772,25 @@ function SettingInner() {
           )}
 
           {tab === '力量体系' ? (
-            <PowerEditor projectId={projectId} readOnly={readOnly} />
+            <>
+              <PowerEditor projectId={projectId} readOnly={readOnly} />
+              {(lists?.tiers?.length ?? 0) > 0 && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    data-testid="nf-card-tiers"
+                    onClick={() => {
+                      void exportCard(tierLadder('', lists!.tiers as never[])).catch(() =>
+                        toast('导出失败：这台机器不让画布出图', 'error'),
+                      )
+                    }}
+                    className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft hover:border-brand/40 hover:text-brand"
+                  >
+                    导出境界图
+                  </button>
+                </div>
+              )}
+            </>
           ) : config ? (
             <SettingWorkbench
               key={tab}
