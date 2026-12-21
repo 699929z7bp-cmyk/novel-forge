@@ -6,12 +6,7 @@ import { SettingFixDialog } from '../components/SettingFixDialog'
 import { UniverseImportDialog } from '../components/UniverseImportDialog'
 import { db, emptyPowerSystem, now } from '../db/db'
 import type { PowerSystem, SettingRefRow } from '../db/types'
-import {
-  SettingWorkbench,
-  type FieldDef,
-  type QuickExtra,
-  type WorkbenchConfig,
-} from '../components/SettingWorkbench'
+import { SettingWorkbench, type QuickExtra, type WorkbenchConfig } from '../components/SettingWorkbench'
 import { RequireProject } from '../components/RequireProject'
 import { GoldenCostAi, WorldContentAi } from '../components/SettingAssist'
 import { DirectionRuler } from '../components/DirectionRuler'
@@ -28,6 +23,7 @@ import { historyOf, recordHistory, type HistoryEntry } from '../lib/settingHisto
 import { hasNumericValue, numericLabel } from '../lib/numericValue'
 import { migrateFactionRelationIds } from '../lib/factionRelations'
 import { useRole } from '../lib/useRole'
+import { SETTING_TITLE_KEY, fieldsOf, requiredKeysOf } from '../lib/settingFields'
 
 import { EMPTY_FACTS, groupOf, settingStatus } from '../lib/settingStatus'
 import { summarizeSave, useSaveStatus, clearSaveState, markSaveError, markSaved, markSaving } from '../lib/saveStatus'
@@ -444,133 +440,6 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
   )
 }
 
-/* ---------------- 字段表 ---------------- */
-
-const worldFields: FieldDef[] = [
-  {
-    key: 'dimension',
-    label: '维度',
-    type: 'select',
-    options: WORLD_DIMENSIONS,
-    hint: '一维只有一条：同一维度建两条，正文里不知道该按哪条写，体检和 AI 也会拿错那份。',
-  },
-  {
-    key: 'revealVolume',
-    label: '释放卷次（空 = 未释放）',
-    type: 'chapter',
-    placeholder: '第几卷',
-    hint: '第 1 卷起。超过全书卷数会被自检报「标了不存在的卷」。',
-  },
-  { key: 'content', label: '内容', type: 'textarea', wide: true },
-]
-
-/** 章号上限 = 现有正文章数：标一个不存在的章，等于没标 */
-const gfFields = (chapterCount = 0): FieldDef[] => [
-  { key: 'name', label: '能力名称', type: 'text', placeholder: '如：夜班表' },
-  { key: 'revealVolume', label: '释放卷次', type: 'chapter', placeholder: '第几卷' },
-  {
-    key: 'awakeningChapter',
-    label: '首次使用章（空 = 还没用上）',
-    type: 'chapter',
-    placeholder: '第几章第一次用',
-    max: chapterCount > 0 ? chapterCount : undefined,
-    hint:
-      chapterCount > 0
-        ? `全书目前 ${chapterCount} 章，最大就填 ${chapterCount}。写太晚（前 15%）会被自检指出来，超出章数会报红。`
-        : '写到十几章才第一次兑现金手指，前面就得靠别的钩子留人；这个数字会让自检把「太晚」指出来。',
-  },
-  { key: 'ability', label: '① 能力是什么（一句话）', type: 'textarea', wide: true },
-  { key: 'boundary', label: '② 边界：能做到什么，明确不能做什么', type: 'textarea', wide: true },
-  { key: 'cost', label: '③ 代价：使用要付出什么', type: 'textarea', wide: true },
-  {
-    key: 'growthPath',
-    label: '④ 成长路径：怎么变强，几个阶段',
-    type: 'textarea',
-    wide: true,
-    hint: '成长路径的级数要跟「力量体系 · 等级表」对得上（详情下方会列出等级名）。',
-  },
-  { key: 'failCondition', label: '⑤ 限制：什么情况下失效', type: 'textarea', wide: true },
-  { key: 'counter', label: '⑥ 反制：敌人怎么针对它', type: 'textarea', wide: true },
-]
-
-/**
- * 名词表字段（v21）。
- *
- * 删了三个：`related`（自由文本，没解析也没反向，引用索引已经能反查）、
- * `status`（谁也没读）、`firstChapter`（跟正文索引重复）。
- * 状态与首现章改成「详情里由索引算出来给你看」，不再让人手填第二份。
- */
-const termFields = (types: readonly string[]): FieldDef[] => [
-  { key: 'name', label: '名词', type: 'text' },
-  { key: 'type', label: '类型', type: 'select', options: types },
-  { key: 'aliases', label: '别称 / 别名', type: 'tags', wide: true, hint: '别名会一起进正文随查与引用索引：写「阿剑」也算用到「李剑」。' },
-  { key: 'definition', label: '定义', type: 'textarea', wide: true },
-  {
-    key: 'revealVolume',
-    label: '释放卷次（空 = 未释放）',
-    type: 'chapter',
-    placeholder: '第几卷',
-    hint: '体检按这个口径算「未标释放卷」，所以它对名词也要填。',
-  },
-  { key: 'note', label: '备注', type: 'textarea', wide: true },
-]
-
-/**
- * 势力字段（v21）。
- *
- * - `members` 删了：成员在人物档案里填「所属阵营」，这里反查就行，两处都填必然对不上。
- * - 盟友 / 敌对改成从势力表里选：自由填的名字拼不出关系图，也查不出「盟友同时敌对」。
- */
-const factionFields = (names: readonly string[]): FieldDef[] => [
-  { key: 'name', label: '势力名称', type: 'text' },
-  {
-    key: 'type',
-    label: '类型',
-    type: 'select',
-    options: FACTION_TYPES,
-    hint: '和名词表「组织」共用一套子类型：同一个组织只在势力栏建一条。',
-  },
-  { key: 'ideology', label: '理念 / 目标', type: 'textarea', wide: true },
-  { key: 'stance', label: '立场 / 势力范围', type: 'textarea', wide: true },
-  { key: 'allies', label: '盟友', type: 'tags', suggest: names, suggestFrom: '势力表' },
-  { key: 'enemies', label: '敌对', type: 'tags', suggest: names, suggestFrom: '势力表' },
-  { key: 'note', label: '备注', type: 'textarea', wide: true },
-  { key: 'revealVolume', label: '释放卷次', type: 'chapter', placeholder: '第几卷' },
-]
-
-const constraintFields: FieldDef[] = [
-  { key: 'label', label: '约束名称', type: 'text', placeholder: '如：白天使用无效' },
-  {
-    key: 'abilityKeyword',
-    label: '能力词',
-    type: 'text',
-    placeholder: '报修单|看',
-    hint: '多个词用 | 分隔（也认｜、顿号、空格）。能力词与禁区词同一段里都出现，就算一次候选。',
-  },
-  { key: 'forbidKeyword', label: '禁区词', type: 'text', placeholder: '白天|正午' },
-  { key: 'note', label: '说明（会显示在问题详情里）', type: 'textarea', wide: true },
-  { key: 'enabled', label: '参与校验', type: 'checkbox', placeholder: '启用' },
-]
-
-const numericFields: FieldDef[] = [
-  { key: 'name', label: '名词', type: 'text', placeholder: '楼栋 / 物业费' },
-  { key: 'value', label: '登记值', type: 'number' },
-  { key: 'unit', label: '单位', type: 'text', placeholder: '栋 / 元' },
-  {
-    key: 'unitAliases',
-    label: '单位同义写法',
-    type: 'tags',
-    hint: '「七栋」和「七幢」不该算冲突。栋/幢、元/块这些内置同义已自动认，特殊量词写这里。',
-  },
-  {
-    key: 'tolerance',
-    label: '允许偏差（空 / 0 = 严格相等）',
-    type: 'number',
-    min: 0,
-    hint: '登记 300 人、允许 ±20，正文写「约三百人」「三百一十人」就不会误报。',
-  },
-  { key: 'note', label: '备注', type: 'textarea', wide: true },
-]
 
 /* ---------------- 体检 ---------------- */
 
@@ -1005,11 +874,11 @@ function SettingInner() {
     const BUILDERS: Record<string, () => WorkbenchConfig<never>> = {
       '世界观': () => ({
         table: db.worldDims,
-        fields: worldFields,
-        titleKey: 'dimension',
+        fields: fieldsOf('世界观'),
+        titleKey: SETTING_TITLE_KEY['世界观'],
         addLabel: '加一个维度',
         rows: lists.world,
-        requiredKeys: ['dimension', 'content'],
+        requiredKeys: requiredKeysOf('世界观'),
         // 列表第二行只放「内容的第一句」：80 个字的整段在 44px 行高里读不完
         summary: (r: Record<string, unknown>) => firstSentence(String(r.content ?? '')),
         badge: (r: Record<string, unknown>) => (
@@ -1044,11 +913,11 @@ function SettingInner() {
       }) as unknown as WorkbenchConfig<never>,
       '势力': () => ({
         table: db.factions,
-        fields: factionFields(factionNames),
-        titleKey: 'name',
+        fields: fieldsOf('势力', { factionNames }),
+        titleKey: SETTING_TITLE_KEY['势力'],
         addLabel: '加一个势力',
         rows: lists.facs,
-        requiredKeys: ['name'],
+        requiredKeys: requiredKeysOf('势力'),
         summary: (r: Record<string, unknown>) =>
           String(r.ideology || r.stance || '').replace(/\s+/g, ' ').slice(0, 80),
         badge: (r: Record<string, unknown>) => <Badge>{String(r.type || '其他')}</Badge>,
@@ -1108,11 +977,11 @@ function SettingInner() {
       }) as unknown as WorkbenchConfig<never>,
       '金手指': () => ({
         table: db.goldenFingers,
-        fields: gfFields(lists.chs),
-        titleKey: 'name',
+        fields: fieldsOf('金手指', { chapterCount: lists.chs }),
+        titleKey: SETTING_TITLE_KEY['金手指'],
         addLabel: '加一个金手指',
         rows: lists.gfs,
-        requiredKeys: ['name'],
+        requiredKeys: requiredKeysOf('金手指'),
         summary: (r: Record<string, unknown>) => String(r.ability ?? '').replace(/\s+/g, ' ').slice(0, 80),
         badge: (r: Record<string, unknown>) => {
           const filled = [r.ability, r.boundary, r.cost, r.growthPath, r.failCondition, r.counter].filter((x) =>
@@ -1164,11 +1033,11 @@ function SettingInner() {
       }) as unknown as WorkbenchConfig<never>,
       '名词表': () => ({
         table: db.terms,
-        fields: termFields(typeOptions),
-        titleKey: 'name',
+        fields: fieldsOf('名词表', { termTypes: typeOptions }),
+        titleKey: SETTING_TITLE_KEY['名词表'],
         addLabel: '加一个名词',
         rows: lists.terms,
-        requiredKeys: ['name'],
+        requiredKeys: requiredKeysOf('名词表'),
         summary: (r: Record<string, unknown>) => String(r.definition ?? '').replace(/\s+/g, ' ').slice(0, 80),
         badge: (r: Record<string, unknown>) => (
           <Badge tone={typeOptions.indexOf(String(r.type)) >= TERM_TYPES.length ? 'warn' : 'neutral'}>
@@ -1222,11 +1091,11 @@ function SettingInner() {
       }) as unknown as WorkbenchConfig<never>,
       '约束词典': () => ({
         table: db.constraints,
-        fields: constraintFields,
-        titleKey: 'label',
+        fields: fieldsOf('约束词典'),
+        titleKey: SETTING_TITLE_KEY['约束词典'],
         addLabel: '加一条约束',
         rows: lists.cons,
-        requiredKeys: ['label'],
+        requiredKeys: requiredKeysOf('约束词典'),
         summary: (r: Record<string, unknown>) =>
           r.abilityKeyword && r.forbidKeyword
             ? `能力词「${r.abilityKeyword}」× 禁区词「${r.forbidKeyword}」`
@@ -1262,11 +1131,11 @@ function SettingInner() {
       }) as unknown as WorkbenchConfig<never>,
       '数值表': () => ({
         table: db.numericFacts,
-        fields: numericFields,
-        titleKey: 'name',
+        fields: fieldsOf('数值表'),
+        titleKey: SETTING_TITLE_KEY['数值表'],
         addLabel: '加一条数值',
         rows: lists.nums,
-        requiredKeys: ['name'],
+        requiredKeys: requiredKeysOf('数值表'),
         // 徽标已经显示「12 · 无单位」了，摘要里再抄一遍数字只是噪音
         summary: (r: Record<string, unknown>) => {
           const note = String(r.note ?? '').replace(/\s+/g, ' ').slice(0, 80)
