@@ -6,7 +6,9 @@ import { noteError } from '../lib/errorLog'
 import { clearSaveState, markSaveError, markSaved, markSaving, saveLabel, useSaveStatus } from '../lib/saveStatus'
 import { clampVolume, isVolumeKey } from '../lib/volume'
 import { restoreSetting, trashSetting } from '../lib/trash'
+import { db } from '../db/db'
 import { Btn, Checkbox, EmptyHint, Input, Select, Textarea } from './ui'
+import { Dialog } from './Dialog'
 import { TagInput } from './TagInput'
 import { ConfirmButton } from './ConfirmButton'
 import { historyOf, recordHistory, rollbackTo, type HistoryEntry } from '../lib/settingHistory'
@@ -647,6 +649,23 @@ function coerceField(f: FieldDef, raw: unknown): unknown {
 
 /* ---------------- 工作台 ---------------- */
 
+/** 导入计划里的 1 行：解析后的数据 + 它跟库里哪条重名 */
+interface ImportRow {
+  key: string
+  data: Record<string, unknown>
+  /** 库里已有同名的行 id；null = 新增 */
+  dupId: number | null
+}
+
+/** 导入预览：先给人看清「新增多少、重名多少、跳过多少」，再决定写不写 */
+interface ImportPlan {
+  rows: ImportRow[]
+  skipped: number
+  fileName: string
+  /** 重名的怎么处理：跳过（默认）或覆盖 */
+  overwrite: boolean
+}
+
 export function SettingWorkbench<T extends RowLike>({
   config,
   readOnly,
@@ -684,10 +703,49 @@ export function SettingWorkbench<T extends RowLike>({
   const [focusSignal, setFocusSignal] = useState(0)
   const [picked, setPicked] = useState<Set<number>>(new Set())
   const [anchor, setAnchor] = useState<number | null>(null)
-  const lastTrash = useRef<ID | null>(null)
+  /** 最近一次删除（单条或一批）的回收站 id：Ctrl+Z 撤销用 */
+  const lastTrash = useRef<ID[] | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const importRef = useRef<HTMLInputElement>(null)
+  const [imp, setImp] = useState<ImportPlan | null>(null)
 
+  /**
+   * 把选中行滚进列表可视区（P0-2）。
+   *
+   * 自检跳转、键盘 ↑↓、外部带 id 进来都走这一条：以前从自检点进来，
+   * 右栏展开了、左列还停在第 1 条 —— 选中的那条在第 45 条，屏幕上根本看不见。
+   * 只动列表自己的 scrollTop：scrollIntoView 会顺带把整页带走。
+   */
+  const revealRow = (id: number) => {
+    /**
+     * center=true：这次换选中，把行放到列表正中；
+     * center=false：只做「最小移动」——行被挡在框外才推 4px 进去。
+     * 分两种是因为第二次调用（下一帧 / 160ms 后）只为纠偏：
+     * 行高、滚动条宽要等数据与字体都落定才准，第一帧算出来的位置常常差几像素，
+     * 最后一行就会露一小截在框外（审查 P0-2 的实测就是这样）。
+     */
+    const place = (center: boolean) => {
+      const box = listRef.current
+      if (!box) return
+      const el = box.querySelector<HTMLElement>(`[data-row-id="${id}"]`)
+      if (!el) return
+      const br = box.getBoundingClientRect()
+      const er = el.getBoundingClientRect()
+      if (center) {
+        if (er.top >= br.top && er.bottom <= br.bottom) return
+        box.scrollTop += er.top - br.top - (br.height - er.height) / 2
+        return
+      }
+      if (er.top >= br.top && er.bottom <= br.bottom) return
+      box.scrollTop += er.bottom > br.bottom ? er.bottom - br.bottom + 4 : er.top - br.top - 4
+    }
+    place(true)
+    requestAnimationFrame(() => place(false))
+    window.setTimeout(() => place(false), 160)
+  }
+  useEffect(() => {
+    if (selected != null) revealRow(selected)
+  }, [selected]) // eslint-disable-line react-hooks/exhaustive-deps
   const hasVolume = fields.some((f) => f.key === 'revealVolume')
   const q = query.trim().toLowerCase()
 
@@ -758,7 +816,7 @@ export function SettingWorkbench<T extends RowLike>({
     if (id == null) return
     // 删了也要留一版：回收站清空之后，历史是唯一还能看见原文的地方
     void recordHistory(table.name, row as unknown as Record<string, unknown>, {}, '删除')
-    lastTrash.current = id
+    lastTrash.current = [id]
     toast(`已把「${label || '这一条'}」移入回收站`, 'ok', {
       label: '撤销',
       run: () => {
@@ -799,13 +857,11 @@ export function SettingWorkbench<T extends RowLike>({
       e.preventDefault()
       void add()
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
-      const id = lastTrash.current
-      if (id == null) return
+      const ids = lastTrash.current
+      if (!ids || !ids.length) return
       e.preventDefault()
       lastTrash.current = null
-      void restoreSetting(id).then((tbl) => {
-        if (tbl) toast('已撤销删除', 'ok')
-      })
+      void undoTrash(ids)
     }
   }
 
@@ -838,36 +894,88 @@ export function SettingWorkbench<T extends RowLike>({
   /* 批量动作：只动选中的那几条，写完给一句话回执，不弹第二个确认框 */
   const pickedRows = () => rows.filter((r) => r.id != null && picked.has(r.id))
 
+  /**
+   * 批量改值：一次选中几十条，是最容易点错的地方。
+   * 所以每一条都留一版历史，并给一次「撤销这批」——单条删除有的，批量也得有。
+   */
+  const batchApply = async (
+    targets: T[],
+    mutate: (row: T) => Record<string, unknown>,
+    action: string,
+    doneMsg: string,
+  ) => {
+    if (readOnly) return
+    const undo: { id: number; prev: Record<string, unknown> }[] = []
+    for (const r of targets) {
+      if (r.id == null) continue
+      const prev = (await table.get(r.id)) as unknown as Record<string, unknown> | undefined
+      const changes = mutate(r)
+      await table.update(r.id, { ...changes, updatedAt: Date.now() } as never)
+      if (prev) undo.push({ id: r.id, prev })
+      void recordHistory(table.name, prev ?? {}, { ...(prev ?? {}), ...changes }, action)
+    }
+    setPicked(new Set())
+    toast(doneMsg, 'ok', undo.length ? { label: '撤销这批', run: () => void undoBatch(undo) } : undefined)
+  }
+
+  const undoBatch = async (undo: { id: number; prev: Record<string, unknown> }[]) => {
+    let ok = 0
+    for (const u of undo) {
+      const cur = (await table.get(u.id)) as unknown as Record<string, unknown> | undefined
+      if (!cur) continue
+      const patch: Record<string, unknown> = { updatedAt: Date.now() }
+      for (const k of Object.keys(u.prev)) {
+        if (k === 'id' || k === 'gid' || k === 'createdAt' || k === 'updatedAt') continue
+        patch[k] = u.prev[k]
+      }
+      await table.update(u.id, patch as never)
+      void recordHistory(table.name, cur, { ...cur, ...patch }, '撤销批量')
+      ok++
+    }
+    toast(`已撤销 ${ok} 条`, 'ok')
+  }
+
+  /** 撤销删除（单条或多条）：从回收站恢复 */
+  const undoTrash = async (ids: number[]) => {
+    let ok = 0
+    for (const id of ids) {
+      const tbl = await restoreSetting(id)
+      if (tbl) ok++
+    }
+    toast(ok ? `已恢复 ${ok} 条` : '恢复失败：回收站里已经找不到这几条了', ok ? 'ok' : 'error')
+  }
+
   const batchSetVolume = async (v: number | null) => {
     if (readOnly) return
     const targets = pickedRows()
-    for (const r of targets) {
-      await table.update(r.id!, { revealVolume: v, updatedAt: Date.now() } as never)
-    }
-    setPicked(new Set())
-    toast(v == null ? `已把 ${targets.length} 条改成「未标卷」` : `已把 ${targets.length} 条标到第 ${v} 卷`, 'ok')
+    await batchApply(
+      targets,
+      () => ({ revealVolume: v }),
+      '批量标卷',
+      v == null ? `已把 ${targets.length} 条改成「未标卷」` : `已把 ${targets.length} 条标到第 ${v} 卷`,
+    )
   }
 
   const batchSetType = async (t: string) => {
     if (readOnly || !config.typeFilter) return
     const key = config.typeFilter.key
     const targets = pickedRows()
-    for (const r of targets) {
-      await table.update(r.id!, { [key]: t, updatedAt: Date.now() } as never)
-    }
-    setPicked(new Set())
-    toast(`已把 ${targets.length} 条改成「${t}」`, 'ok')
+    await batchApply(targets, () => ({ [key]: t }), '批量改类型', `已把 ${targets.length} 条改成「${t}」`)
   }
 
   const batchDelete = async () => {
     const targets = pickedRows()
-    let ok = 0
+    const ids: number[] = []
     for (const r of targets) {
       const id = await trashSetting(table.name as SettingTableName, r)
-      if (id != null) ok++
+      if (id == null) continue
+      ids.push(id)
+      // 批量删了更要留一版：回收站只留 7 天，历史是最后一份原文
+      void recordHistory(table.name, r as unknown as Record<string, unknown>, {}, '批量删除')
     }
     setPicked(new Set())
-    toast(`已把 ${ok} 条移入回收站，7 天内都能恢复`, 'ok')
+    lastTrash.current = ids.length ? ids : null
+    toast(`已把 ${ids.length} 条移入回收站，7 天内都能恢复`, 'ok', ids.length ? { label: '撤销', run: () => void undoTrash(ids) } : undefined)
   }
 
   const batchExport = () => {
@@ -966,29 +1074,105 @@ export function SettingWorkbench<T extends RowLike>({
       return
     }
 
-    let ok = 0
+    /* 归一 + 查重：同一份文件导两次不该翻倍，文件内部同名也只留第一条 */
+    const existing = new Map<string, number>()
+    for (const r of rows) {
+      const n = String((r as unknown as Record<string, unknown>)[titleKey] ?? '').trim()
+      if (n && r.id != null) existing.set(n.toLowerCase(), r.id)
+    }
+    const planRows: ImportRow[] = []
+    const seen = new Set<string>()
     let skipped = 0
-    for (const raw of incoming) {
+    for (const rawRow of incoming) {
       const row = config.makeDefault(rows) as unknown as Record<string, unknown>
       for (const f of fields) {
-        if (!(f.key in raw)) continue
-        const v = coerceField(f, raw[f.key])
+        if (!(f.key in rawRow)) continue
+        const v = coerceField(f, rawRow[f.key])
         if (v !== undefined) row[f.key] = v
       }
-      if (!String(row[titleKey] ?? '').trim()) {
+      const name = String(row[titleKey] ?? '').trim()
+      if (!name) {
         skipped++
         continue
       }
-      await table.add(row as T)
-      ok++
+      const key = name.toLowerCase()
+      if (seen.has(key)) {
+        skipped++
+        continue
+      }
+      seen.add(key)
+      planRows.push({ key, data: row, dupId: existing.get(key) ?? null })
+    }
+    if (!planRows.length) {
+      toast(`没有可导入的行${skipped ? `（${skipped} 条没名字或重复）` : ''}`, 'error')
+      return
+    }
+    setImp({ rows: planRows, skipped, fileName: file.name, overwrite: false })
+  }
+
+  /** 预览确认后真正写库：一个事务，要么全进要么全不进 */
+  const commitImport = async () => {
+    if (!imp || readOnly) return
+    const todo = imp.rows.filter((r) => r.dupId == null || imp.overwrite)
+    if (!todo.length) {
+      toast('没有要写入的行：重名的都按「跳过」处理了', 'info')
+      setImp(null)
+      return
+    }
+    const added: number[] = []
+    const updated: number[] = []
+    try {
+      await db.transaction('rw', table, db.settingHistory, async () => {
+        for (const r of todo) {
+          if (r.dupId != null) {
+            const id = r.dupId
+            const prev = (await table.get(id)) as unknown as Record<string, unknown> | undefined
+            const after = { ...(prev ?? {}), ...r.data, updatedAt: Date.now() }
+            await table.update(id, { ...r.data, updatedAt: Date.now() } as never)
+            updated.push(id)
+            if (prev) await recordHistory(table.name, prev, after, '导入覆盖')
+          } else {
+            const id = (await table.add(r.data as T)) as number
+            added.push(id)
+            await recordHistory(table.name, {}, { ...r.data, id }, '导入')
+          }
+        }
+      })
+    } catch (err) {
+      noteError(err, `setting-import:${table.name}`)
+      toast(`导入失败，一条都没写进去：${err instanceof Error ? err.message : '原因不明'}`, 'error')
+      setImp(null)
+      return
     }
     setQuery('')
     setQuick('all')
+    setImp(null)
+    const dupSkipped = imp.rows.length - todo.length
     toast(
-      ok > 0 ? `导入 ${ok} 条${skipped ? `，跳过 ${skipped} 条没名字的` : ''}` : `没有可导入的行${skipped ? `（${skipped} 条没名字）` : ''}`,
-      ok > 0 ? 'ok' : 'error',
+      `导入 ${added.length} 条${updated.length ? `、覆盖 ${updated.length} 条` : ''}${dupSkipped ? `、跳过重复 ${dupSkipped} 条` : ''}${imp.skipped ? `、跳过没名字 ${imp.skipped} 条` : ''}`,
+      'ok',
+      added.length
+        ? {
+            label: '撤销导入',
+            run: () => {
+              void (async () => {
+                for (const id of added) {
+                  const row = (await table.get(id)) as unknown as T | undefined
+                  if (!row) continue
+                  await trashSetting(table.name as SettingTableName, row)
+                }
+                toast(`已撤销导入：${added.length} 条进回收站`, 'ok')
+              })()
+            },
+          }
+        : undefined,
     )
   }
+
+  /* 预览里要显示的数字 */
+  const impNew = imp ? imp.rows.filter((r) => r.dupId == null).length : 0
+  const impDup = imp ? imp.rows.length - impNew : 0
+  const impTodo = impNew + (imp?.overwrite ? impDup : 0)
 
   const quickChips: { key: string; label: string; n: number }[] = [
     ...(hasVolume ? [{ key: 'no-volume', label: '未标卷', n: rows.filter((r) => (r as never as Record<string, unknown>).revealVolume == null).length }] : []),
@@ -1016,8 +1200,10 @@ export function SettingWorkbench<T extends RowLike>({
     <div className="grid gap-3 lg:grid-cols-[minmax(300px,340px)_minmax(0,1fr)]">
       {/* 中栏：列表
           P2-E8：61 条名词时这张卡片会长到 3400px，把「＋加一个」顶到第二屏去。
-          桌面端给它一个视口内的高度上限，列表自己在里面滚，搜索框和新增按钮就永远在第一屏。 */}
-      <div className="flex min-h-0 flex-col rounded-xl border border-line bg-surface lg:sticky lg:top-2 lg:max-h-[calc(100vh-9rem)] lg:self-start">
+          所以任何窗口都给它一个视口内的高度上限，列表自己在里面滚 ——
+          高度上限以前挂在 lg:(1024) 上，960 最小窗口里列表按内容撑到 2500px，
+          详情被顶到 4000px 之外（审查 P0-1）。粘顶与并排仍然只在 lg 生效。 */}
+      <div className="flex min-h-0 max-h-[calc(100vh-9rem)] flex-col rounded-xl border border-line bg-surface lg:sticky lg:top-2 lg:self-start">
         <div className="space-y-2 border-b border-line px-2.5 py-2">
           <div className="flex items-center gap-1.5">
             <Input
@@ -1318,6 +1504,75 @@ export function SettingWorkbench<T extends RowLike>({
           />
         ) : (
           <EmptyHint>左边选一条，这里才会展开字段 —— 列表负责找，详情负责改。</EmptyHint>
+        )}
+
+        {/* 导入预览（P0-5）：先看清新增/重名/跳过各多少，再决定写不写 */}
+        {imp && (
+          <Dialog
+            label="导入预览"
+            dismissOnScrim={false}
+            panelClassName="w-full max-w-lg rounded-2xl border border-line bg-surface p-4 shadow-xl"
+            onClose={() => setImp(null)}
+          >
+            <h2 className="text-sm font-semibold text-ink">导入预览 · {imp.fileName}</h2>
+            <p className="mt-1.5 text-small leading-relaxed text-ink-soft">
+              新增 <strong className="text-ink">{impNew}</strong> 条
+              {impDup > 0 && (
+                <>
+                  ，重名 <strong className="text-ink">{impDup}</strong> 条
+                </>
+              )}
+              {imp.skipped > 0 && (
+                <>
+                  ，没名字或文件内重复跳过 <strong className="text-ink">{imp.skipped}</strong> 行
+                </>
+              )}
+              。写进去的每一条都会留一版历史。
+            </p>
+            {impDup > 0 && (
+              <div className="mt-2 space-y-1 rounded-lg border border-line px-2.5 py-2 text-small">
+                <div className="text-ink-soft/85">重名的怎么处理：</div>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="nf-import-dup"
+                    checked={!imp.overwrite}
+                    onChange={() => setImp({ ...imp, overwrite: false })}
+                  />
+                  跳过（保留库里原有的 {impDup} 条）
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="nf-import-dup"
+                    checked={imp.overwrite}
+                    onChange={() => setImp({ ...imp, overwrite: true })}
+                  />
+                  覆盖（用文件里的值更新这 {impDup} 条）
+                </label>
+              </div>
+            )}
+            <div className="mt-2 max-h-40 overflow-y-auto rounded-lg border border-line px-2.5 py-1.5 text-small">
+              {imp.rows.slice(0, 6).map((r) => (
+                <div key={r.key} className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate text-ink">{String(r.data[titleKey] ?? '')}</span>
+                  {r.dupId != null && <span className="shrink-0 text-warn-soft">重名</span>}
+                </div>
+              ))}
+              {imp.rows.length > 6 && <div className="text-ink-soft/85">……还有 {imp.rows.length - 6} 行</div>}
+            </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-small text-ink-soft/85">写完可以一键撤销（进回收站，7 天内能捞）。</span>
+              <span className="flex items-center gap-2">
+                <Btn size="sm" variant="ghost" onClick={() => setImp(null)}>
+                  取消
+                </Btn>
+                <Btn size="sm" onClick={() => void commitImport()} disabled={impTodo === 0}>
+                  写入 {impTodo} 条
+                </Btn>
+              </span>
+            </div>
+          </Dialog>
         )}
       </div>
     </div>

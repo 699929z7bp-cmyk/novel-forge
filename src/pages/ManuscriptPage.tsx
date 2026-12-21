@@ -27,6 +27,7 @@ import { applyReplace, revertReplace, scanReplace, type BatchEntry } from '../li
 import { chapterQuery } from '../lib/chapterSearch'
 import { splitSentences, sentenceAt, TTS_RATES, normalizeRate, type TtsRate } from '../lib/tts'
 import { chapterSelfCheck, warnCount } from '../lib/selfCheck'
+import { hasNumericValue } from '../lib/numericValue'
 import { voiceSamples } from '../lib/voiceSamples'
 import { presenceKey, beat, othersHere, leave, PRESENCE_BEAT } from '../lib/presence'
 import { wordBand } from '../lib/wordBand'
@@ -2034,7 +2035,7 @@ function Editor({
                 <li key={f.id} className="flex items-baseline gap-1.5 text-small leading-[1.65]">
                   <span className="min-w-0 flex-1 truncate text-ink/85">{f.name}</span>
                   <span className="shrink-0 tabular-nums font-medium text-ink">
-                    {f.value}
+                    {hasNumericValue(f.value) ? f.value : '未填'}
                     {f.unit && <span className="ml-0.5 text-small text-ink-soft/85">{f.unit}</span>}
                   </span>
                 </li>

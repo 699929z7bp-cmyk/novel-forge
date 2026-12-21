@@ -22,6 +22,8 @@ import { FactionGraph } from '../components/FactionGraph'
 import { clampVolume } from '../lib/volume'
 import { legacyTermHint, termTypeOptions } from '../lib/termTypes'
 import { can, ROLE_HINT } from '../lib/permission'
+import { historyOf, recordHistory, type HistoryEntry } from '../lib/settingHistory'
+import { hasNumericValue, numericLabel } from '../lib/numericValue'
 import { useRole } from '../lib/useRole'
 
 import { EMPTY_FACTS, groupOf, settingStatus } from '../lib/settingStatus'
@@ -68,6 +70,30 @@ export function firstSentence(text: string, max = 80): string {
 
 /* ---------------- 力量体系 ---------------- */
 
+/**
+ * 力量体系的历史记录。
+ *
+ * 这张表的主键是 projectId、没有 id，而 recordHistory 要 rowId ——
+ * 这里把 projectId 当 rowId 用：存快照时补一个 id 字段，回滚时再摘掉，
+ * 库里的行结构保持原样（PowerSystem 仍然没有 id）。
+ */
+const recordPowerHistory = (before: PowerSystem, after: PowerSystem): Promise<void> =>
+  recordHistory(
+    'powerSystems',
+    { ...before, id: before.projectId } as unknown as Record<string, unknown>,
+    { ...after, id: after.projectId } as unknown as Record<string, unknown>,
+    '修改',
+  )
+
+/** 历史里只显示字段 key，翻成人话 */
+const POWER_FIELD_LABEL: Record<string, string> = {
+  tiers: '等级表',
+  advance: '晋级条件',
+  jumpRule: '越级规则',
+  ceiling: '天花板',
+  relation: '与金手指的关系',
+}
+
 function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boolean }) {
   const row = useLiveQuery(() => db.powerSystems.get(projectId), [projectId])
   const [draft, setDraft] = useState<PowerSystem | null>(null)
@@ -77,11 +103,20 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
   const flush = useRef<() => Promise<void>>(async () => {})
   const warned = useRef(false)
 
+  /** 查过一次没有 = 这本书真的没写，而不是还在读 */
+  const [looked, setLooked] = useState(false)
   useEffect(() => {
+    let on = true
+    // 只读身份连「补一条空记录」都不做：写入是作者的动作，不是打开页面的副作用
     db.powerSystems.get(projectId).then((r) => {
-      if (!r) db.powerSystems.put(emptyPowerSystem(projectId))
+      if (!on) return
+      setLooked(true)
+      if (!r && !readOnly) void db.powerSystems.put(emptyPowerSystem(projectId))
     })
-  }, [projectId])
+    return () => {
+      on = false
+    }
+  }, [projectId, readOnly])
 
   useEffect(() => {
     if (row && !dirty.current) setDraft(row)
@@ -97,8 +132,11 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
     }
     pending.current = {}
     try {
+      // 先取旧行：历史要「改之前整行长什么样」，光有 diff 回滚时会写出半条
+      const prev = await db.powerSystems.get(projectId)
       await db.powerSystems.update(projectId, { ...changes, updatedAt: now() })
       warned.current = false
+      if (prev) void recordPowerHistory(prev, { ...prev, ...changes, updatedAt: now() })
       markSaved('powerSystems', projectId)
       if (Object.keys(pending.current).length === 0) dirty.current = false
     } catch (err) {
@@ -147,9 +185,45 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
     timer.current = window.setTimeout(() => void flush.current(), 350)
   }
 
+  /** 历史：只在「库里这一行变了」时重读，改一次读一次 */
+  const rowTick = row?.updatedAt ?? 0
+  const [hist, setHist] = useState<HistoryEntry[]>([])
+  useEffect(() => {
+    let on = true
+    void historyOf('powerSystems', projectId).then((h) => {
+      if (on) setHist(h)
+    })
+    return () => {
+      on = false
+    }
+  }, [projectId, rowTick])
+
+  /** 回到某一版：先记一版「回滚」，再写回去（回滚本身也能再回滚） */
+  const restoreTierVersion = async (entry: HistoryEntry) => {
+    if (readOnly) return
+    const target = { ...entry.before } as Record<string, unknown>
+    delete target.id
+    const cur = await db.powerSystems.get(projectId)
+    if (cur) await recordPowerHistory(cur, { ...(target as unknown as PowerSystem) })
+    await db.powerSystems.put({ ...(target as unknown as PowerSystem), projectId, updatedAt: now() })
+    dirty.current = false
+    pending.current = {}
+    toast('已回到这一版', 'ok')
+  }
+
   const volCount = useLiveQuery(() => db.volumes.where('projectId').equals(projectId).count(), [projectId])
 
-  if (!draft) return <PageSkeleton main="h-48" rows={2} />
+  if (!draft) {
+    if (looked && readOnly)
+      return (
+        <div className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-small leading-relaxed text-ink-soft">
+          这本书还没写力量体系。
+          <br />
+          只读身份不能新建 —— 让作者加一次，你就能在这里看到等级表。
+        </div>
+      )
+    return <PageSkeleton main="h-48" rows={2} />
+  }
   const tiers = draft.tiers
   const ro = readOnly ? { disabled: true } : {}
 
@@ -266,6 +340,47 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
             <Textarea rows={2} value={draft.relation} onChange={(e) => patch({ relation: e.target.value })} {...ro} />
           </Field>
         </div>
+      </Section>
+
+      <Section
+        title="改动历史"
+        desc="力量体系以前没有历史：改错一级只能凭记忆重敲。现在每落一次库留一版，留最近 20 版。"
+        actions={<span className="tabular-nums text-small text-ink-soft">{hist.length} 版</span>}
+      >
+        {hist.length === 0 ? (
+          <p className="text-small leading-relaxed text-ink-soft/85">
+            还没有改动。改一次等级或规则，这里就会出现一版。
+          </p>
+        ) : (
+          <ul className="space-y-1.5">
+            {hist.slice(0, 8).map((h) => (
+              <li
+                key={h.id}
+                className="flex flex-wrap items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-small"
+              >
+                <span className="tabular-nums text-ink-soft/85">
+                  {new Date(h.at).toLocaleString('zh-CN', { hour12: false })}
+                </span>
+                <span className="text-ink-soft/85">{h.actor}</span>
+                <span className="text-ink-soft">
+                  {h.action} {h.fields.map((f) => POWER_FIELD_LABEL[f] ?? f).join('、') || '—'}
+                </span>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    onClick={() => void restoreTierVersion(h)}
+                    className="ml-auto text-brand hover:underline"
+                  >
+                    回到这一版
+                  </button>
+                )}
+              </li>
+            ))}
+            {hist.length > 8 && (
+              <li className="text-small text-ink-soft/85">只列最近 8 版，共 {hist.length} 版。</li>
+            )}
+          </ul>
+        )}
       </Section>
     </div>
   )
@@ -1064,20 +1179,19 @@ function SettingInner() {
           rows: lists.nums,
           requiredKeys: ['name'],
           summary: (r: Record<string, unknown>) =>
-            String(r.note ?? '').replace(/\s+/g, ' ').slice(0, 80) || `${r.value}${r.unit}`,
+            String(r.note ?? '').replace(/\s+/g, ' ').slice(0, 80) ||
+            numericLabel(r.value, r.unit == null ? '' : String(r.unit)),
           badge: (r: Record<string, unknown>) => (
-            <Badge>
-              {String(r.value)}
-              {String(r.unit ?? '')}
-            </Badge>
+            <Badge>{numericLabel(r.value, r.unit == null ? '' : String(r.unit))}</Badge>
           ),
           quickExtras: [
-            { key: 'novalue', label: '有名无值', test: (r: Record<string, unknown>) => String(r.name ?? '').trim() !== '' && !Number.isFinite(r.value) },
+            { key: 'novalue', label: '有名无值', test: (r: Record<string, unknown>) => String(r.name ?? '').trim() !== '' && !hasNumericValue(r.value) },
           ],
           makeDefault: () => ({
             projectId,
             name: '',
-            value: 0,
+            // 没填就是 null：0 是一个真实的数，会被正文校验当真值
+            value: null,
             unit: '',
             unitAliases: [],
             tolerance: null,
