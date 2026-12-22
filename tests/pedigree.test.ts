@@ -70,6 +70,24 @@ test('功能位配额：上下限都算，两个主角不再显示绿灯', () =>
   assert.match(pedigreeVerdict(stats), /超配.*主角/)
 })
 
+test('0 人的功能位也留在配额里（B5：卡还在，才有地方点进去看空态）', () => {
+  const roles = roleCoverage([])
+  // 六个功能位一个都不能少：少一张卡就等于那个位置永远没人提醒
+  assert.equal(roles.length, 6)
+  assert.deepEqual(
+    roles.map((r) => r.role),
+    ['主角', '主要对手', '终极对手', '助力者', '情感线', '对照组'],
+  )
+  const none = roles.find((r) => r.role === '对照组')!
+  assert.equal(none.count, 0)
+  assert.equal(none.ok, false)
+})
+
+test('配额按 trim 过的功能位算 —— 筛选也得这么算，否则数字 2、筛出来 1', () => {
+  const roles = roleCoverage([withRole(1, '主角'), withRole(2, '主角 ')])
+  assert.equal(roles.find((r) => r.role === '主角')!.count, 2)
+})
+
 test('主要对手配额跟卷数走：无卷至少 1 个，4 卷要 4 个', () => {
   const two = roleCoverage([withRole(1, '主要对手'), withRole(2, '主要对手')], 4)
   const foe = two.find((r) => r.role === '主要对手')!

@@ -485,6 +485,8 @@ export function EntityList<T extends RowLike>({
   hint,
   searchable,
   filter,
+  filterValue,
+  onFilterChange,
   readOnly = false,
   initialFilter,
   onReorder,
@@ -512,6 +514,9 @@ export function EntityList<T extends RowLike>({
   searchable?: boolean
   /** 按某字段下拉筛选（配合 options） */
   filter?: { key: string; label: string; options: readonly string[] }
+  /** 受控筛选值：配额卡点一下，这里跟着变（不传就是组件自己管） */
+  filterValue?: string
+  onFilterChange?: (v: string) => void
   /** 只读身份：输入禁用、无新增删除；写库前还有一道拦截 */
   readOnly?: boolean
   /** 卡片上移 / 下移回调；不传则不显示排序按钮 */
@@ -545,6 +550,12 @@ export function EntityList<T extends RowLike>({
   )
   const [query, setQuery] = useState('')
   const [filterVal, setFilterVal] = useState('')
+  /** 有外面给的 filterValue 就以它为准，内部只负责兜底 */
+  const fv = filterValue ?? filterVal
+  const setFv = (v: string) => {
+    setFilterVal(v)
+    onFilterChange?.(v)
+  }
   const [onlyUnmarked, setOnlyUnmarked] = useState(initialFilter === 'no-volume')
   const [selected, setSelected] = useState<Set<ID>>(new Set())
   const lastTrash = useRef<ID | null>(null)
@@ -600,7 +611,8 @@ export function EntityList<T extends RowLike>({
     .sort((a, b) => sortKey(a) - sortKey(b))
     .filter((r) => {
       const rec = r as unknown as Record<string, unknown>
-      if (filter && filterVal && String(rec[filter.key] ?? '') !== filterVal) return false
+      // 两边都 trim：配额统计是用 trim 过的值算的，这里不 trim 会「数字 2、筛出来 1」
+      if (filter && fv && String(rec[filter.key] ?? '').trim() !== fv) return false
       if (onlyUnmarked && rec.revealVolume != null) return false
       if (q) {
         const hay = fields.map((f) => String(rec[f.key] ?? '')).join(' ').toLowerCase()
@@ -668,8 +680,8 @@ export function EntityList<T extends RowLike>({
         <div className="flex flex-wrap items-center gap-2">
           {filter && (
             <Select
-              value={filterVal}
-              onChange={(e) => setFilterVal(e.target.value)}
+              value={fv}
+              onChange={(e) => setFv(e.target.value)}
               className="max-w-40"
               aria-label={`按${filter.label}筛选`}
             >
@@ -713,7 +725,10 @@ export function EntityList<T extends RowLike>({
         <EmptyHint>
           {onlyUnmarked
             ? '这一栏没有缺释放卷的条目 —— 都标好了。'
-            : (empty ?? '还没有内容。先加一条，别急着填满。')}
+            : filter && fv
+              // 从配额卡点进来的 0 人：给一句能接着做的事，不是一片空白
+              ? `「${fv}」现在一个人都没有 —— 点下面的「+ ${addLabel}」加一个，或者把上面那张配额卡再点一次看全部。`
+              : (empty ?? '还没有内容。先加一条，别急着填满。')}
         </EmptyHint>
       ) : (
         <div className="space-y-3">

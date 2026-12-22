@@ -138,6 +138,17 @@ function CharacterInner() {
     })
     return m
   }, [relations])
+  /** 点配额卡筛档案区（再点一次清掉）；和下拉是同一个 state */
+  const [roleFilter, setRoleFilter] = useState('')
+  const archiveSpot = useRef<HTMLDivElement>(null)
+  const pickRole = (role: string) => {
+    const next = roleFilter === role ? '' : role
+    setRoleFilter(next)
+    setFocusId(null)
+    if (!next) return
+    // 档案区在下面两屏开外：点完得让人看见结果，不然还是「点了没反应」
+    requestAnimationFrame(() => archiveSpot.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+  }
   const mainRole = stats.roles.find((r) => r.role === '主角')
   const foeRoles = stats.roles.filter((r) => r.role === '主要对手' || r.role === '终极对手')
 
@@ -235,12 +246,15 @@ function CharacterInner() {
               <button
                 key={r.role}
                 type="button"
-                onClick={() => setFocusId(null)}
-                title={`${r.role}：现有 ${r.count} 人，配额 ${r.label}${over ? '（超了）' : ''}`}
+                onClick={() => pickRole(r.role)}
+                aria-pressed={roleFilter === r.role}
+                title={`${r.role}：现有 ${r.count} 人，配额 ${r.label}${over ? '（超了）' : ''} · 点一下只看这个功能位`}
                 className={`rounded-lg border px-2 py-1.5 text-left transition-colors ${
-                  r.ok
-                    ? 'border-line bg-surface hover:border-brand/35'
-                    : 'border-warn-line-strong bg-warn-bg hover:border-warn-line-strong'
+                  roleFilter === r.role
+                    ? 'border-brand ring-1 ring-brand/20 bg-brand/5'
+                    : r.ok
+                      ? 'border-line bg-surface hover:border-brand/35'
+                      : 'border-warn-line-strong bg-warn-bg hover:border-warn-line-strong'
                 }`}
               >
                 <div className="flex items-center gap-1 text-small">
@@ -476,6 +490,7 @@ function CharacterInner() {
           </div>
         )}
       </Section>
+      <div ref={archiveSpot} className="scroll-mt-4">
       <Section
         title="人物档案"
         desc={
@@ -558,6 +573,8 @@ function CharacterInner() {
           cardId={(r) => `nf-char-${r.id}`}
           focusId={deepId}
           filter={{ key: 'role', label: '功能位', options: CHARACTER_ROLES }}
+          filterValue={roleFilter}
+          onFilterChange={setRoleFilter}
           collapsible
           readOnly={readOnly}
           badge={(d) => (
@@ -588,6 +605,7 @@ function CharacterInner() {
           hint="人物建好再去上面连关系 —— 空着的关系图不会自己长边。"
         />
       </Section>
+      </div>
 
       <NextStepBar
         step="❖ 人物谱系"
