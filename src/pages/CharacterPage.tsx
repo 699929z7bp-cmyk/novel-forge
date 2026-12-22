@@ -26,6 +26,10 @@ import { characterRefs, danglingTotal, deleteNoteOf, purgePlan } from '../lib/ch
 import { sanitizeVolumeRow } from '../lib/volumes'
 import { noteError } from '../lib/errorLog'
 import { toast } from '../lib/toast'
+import { CharacterReverseDialog } from '../components/CharacterReverseDialog'
+import { buildCharacterListCsv, buildRelationsCsv } from '../lib/export/relations'
+import { exportGraphPng, exportGraphSvg } from '../lib/export/graph'
+import { downloadFile } from '../lib/export'
 
 /**
  * 人物卡头部的「出场 7 章」徽章（B9 / C-P1-7）。
@@ -174,6 +178,8 @@ function CharacterInner() {
   const volumes = (volumesRaw ?? []).map(sanitizeVolumeRow)
   const chaptersAll = chapters ?? []
   const relationsAll = relations ?? []
+  /** 导出文件名用作品名（拿不到就叫「未命名作品」，不挡导出） */
+  const projectTitle = useLiveQuery(() => db.projects.get(projectId), [projectId])?.title ?? '未命名作品'
   /** 活着的人：所有「本卷 / 本章有几个人」的计数都只认这一集合（B3 / C-P0-3） */
   const aliveIds = useMemo(
     () => new Set((characters ?? []).map((c) => c.id).filter((x): x is number => x != null)),
@@ -326,6 +332,64 @@ function CharacterInner() {
   const [charSort, setCharSort] = useState<CharSort>('manual')
   /** 批量选择默认关：30 张卡常驻一列复选框是噪声，要删一批时再开 */
   const [bulkOn, setBulkOn] = useState(false)
+  /** 「从正文反推人物」对话框（B10 / C-P1-8） */
+  const [reverseOpen, setReverseOpen] = useState(false)
+  /** 关系图那张 SVG：导出 PNG / SVG 直接从 DOM 拿（页面上只有一张） */
+  const graphSvg = () => document.querySelector<SVGSVGElement>('svg[data-testid="nf-rel-graph"]')
+  /** 导出关系表 CSV（B10 / C-P1-9）：名字解析不到的边留空，不报错 */
+  const doExportRelations = () => {
+    try {
+      const rows = relationsAll
+      const file = buildRelationsCsv(rows, (id) => characters?.find((c) => c.id === id)?.name ?? '', projectTitle)
+      downloadFile(file)
+      toast(`已导出 ${rows.length} 条关系`, 'ok')
+    } catch (err) {
+      noteError(err, 'relations-export')
+      toast(err instanceof Error ? err.message : '导出失败，再试一次', 'error')
+    }
+  }
+  /** 导出人物清单 CSV：14 个档案字段 + 实测三列 */
+  const doExportChars = () => {
+    try {
+      const list = sortCharacters(characters ?? [], charSort, { seen })
+      const measured = new Map(
+        list.flatMap((c) =>
+          c.id == null
+            ? []
+            : [
+                [
+                  Number(c.id),
+                  {
+                    firstSeen: seen.get(Number(c.id))?.firstSeen ?? null,
+                    hitCount: seen.get(Number(c.id))?.hitCount ?? 0,
+                    chapterCount: (charChapters.get(Number(c.id)) ?? []).length,
+                  },
+                ] as const,
+              ],
+        ),
+      )
+      downloadFile(buildCharacterListCsv(list, projectTitle, measured))
+      toast(`已导出 ${list.length} 个人物（按当前排序）`, 'ok')
+    } catch (err) {
+      noteError(err, 'characters-export')
+      toast(err instanceof Error ? err.message : '导出失败，再试一次', 'error')
+    }
+  }
+  const doExportGraph = async (kind: 'png' | 'svg') => {
+    const svg = graphSvg()
+    if (!svg) {
+      toast('关系图还没画出来，等一下再导', 'error')
+      return
+    }
+    try {
+      if (kind === 'png') await exportGraphPng(svg, projectTitle)
+      else exportGraphSvg(svg, projectTitle)
+      toast(`已导出关系图 ${kind.toUpperCase()}`, 'ok')
+    } catch (err) {
+      noteError(err, `relations-graph-${kind}`)
+      toast(err instanceof Error ? err.message : '导出失败，再试一次', 'error')
+    }
+  }
   /** 「关系硬伤 N 处」点一下：关系区切到「只看硬伤」（C-P1-1 / C-P1-11） */
   const [relFilter, setRelFilter] = useState<RelFilter>('all')
   const relSpot = useRef<HTMLDivElement>(null)
@@ -542,6 +606,30 @@ function CharacterInner() {
       <Section
         title="关系图"
         desc="圆形布局是固定的：每次打开谁都在原位，才记得住。灰虚线的圆点是一条关系都没有的人。悬停或点人，只留他那一圈；虚线是对立 / 竞争，实线是其余。"
+        actions={
+          characters && characters.length > 0 && relationsAll.length > 0 ? (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                data-testid="nf-graph-png"
+                onClick={() => void doExportGraph('png')}
+                title="导出当前这张图（2 倍图、白底，贴进文档直接用）"
+                className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+              >
+                导出 PNG
+              </button>
+              <button
+                type="button"
+                data-testid="nf-graph-svg"
+                onClick={() => void doExportGraph('svg')}
+                title="导出 SVG（矢量放大不糊；颜色按当前主题固化成真值）"
+                className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+              >
+                SVG
+              </button>
+            </div>
+          ) : undefined
+        }
       >
         {ready ? (
           <RelationGraph
@@ -657,11 +745,24 @@ function CharacterInner() {
           </>
         }
         actions={
-          focusId != null ? (
-            <span className="text-small text-ink-soft">
-              只看 <b className="font-medium text-ink">{focusName}</b> 的关系
-            </span>
-          ) : undefined
+          <div className="flex flex-wrap items-center gap-2">
+            {focusId != null && (
+              <span className="text-small text-ink-soft">
+                只看 <b className="font-medium text-ink">{focusName}</b> 的关系
+              </span>
+            )}
+            {relationsAll.length > 0 && (
+              <button
+                type="button"
+                data-testid="nf-relations-csv"
+                onClick={doExportRelations}
+                title="列：从 / 到 / 关系类型 / 建立章 / 备注（Excel 双击开）"
+                className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+              >
+                导出关系表 CSV
+              </button>
+            )}
+          </div>
         }
       >
         {ready ? (
@@ -762,6 +863,24 @@ function CharacterInner() {
               }`}
             >
               批量选择
+            </button>
+            <button
+              type="button"
+              data-testid="nf-char-reverse-open"
+              onClick={() => setReverseOpen(true)}
+              title="扫正文里出现的人名，把没建档的挑出来"
+              className="inline-flex items-center rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+            >
+              从正文反推
+            </button>
+            <button
+              type="button"
+              data-testid="nf-chars-csv"
+              onClick={doExportChars}
+              title="14 个档案字段 + 正文首现 / 次数 / 出场章数"
+              className="inline-flex items-center rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+            >
+              导出清单 CSV
             </button>
           </div>
         }
@@ -945,6 +1064,8 @@ function CharacterInner() {
         />
       </Section>
       </div>
+
+      {reverseOpen && <CharacterReverseDialog projectId={projectId} onClose={() => setReverseOpen(false)} />}
 
       <NextStepBar
         step="❖ 人物谱系"
