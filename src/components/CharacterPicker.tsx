@@ -24,6 +24,8 @@ export function CharacterPicker({
   // 老行可能没有 characterIds（字段是后加的）：一律当空数组，别让一个格子崩掉整张表
   const picked = value ?? []
   const selected = characters.filter((c) => c.id != null && picked.includes(c.id))
+  // 存着已删人物的 id：「选了 3 个只显示 2 个」必须自己说出来（B3 / C-P0-3）
+  const danglingIds = picked.filter((id) => !characters.some((c) => c.id === id))
 
   if (readOnly) {
     return (
@@ -32,6 +34,11 @@ export function CharacterPicker({
         className="flex min-h-[30px] w-full items-center gap-1 rounded-md border border-line/60 bg-surface px-1.5 py-1 text-left text-small text-ink-soft/85"
       >
         {selected.length === 0 ? '未选' : selected.map((c) => c.name).join('、')}
+        {danglingIds.length > 0 && (
+          <span className="ml-1 text-warn-ink-soft" title="这些人已删：名单里只剩 id">
+            （失效 {danglingIds.length}）
+          </span>
+        )}
       </div>
     )
   }
@@ -70,6 +77,14 @@ export function CharacterPicker({
               {selected.length > 2 && (
                 <span className="shrink-0 rounded-md bg-paper-deep px-1 text-small text-ink-soft">
                   +{selected.length - 2}
+                </span>
+              )}
+              {danglingIds.length > 0 && (
+                <span
+                  className="shrink-0 rounded-md bg-warn-bg px-1 text-small text-warn-ink-soft"
+                  title="名单里存着已删人物的 id：重选一次就清掉了"
+                >
+                  失效 {danglingIds.length}
                 </span>
               )}
             </span>

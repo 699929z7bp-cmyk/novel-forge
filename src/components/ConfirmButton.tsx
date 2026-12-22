@@ -11,6 +11,7 @@ export function ConfirmButton({
   confirmText = '确认删除',
   title,
   itemName,
+  detail,
   className = '',
   confirmClassName = '',
 }: {
@@ -20,6 +21,8 @@ export function ConfirmButton({
   title?: string
   /** 读屏用：一页十几个「×」念出来是一样的，必须带上条目名（P1-B3） */
   itemName?: string
+  /** 第二下点下去之前摆出的后果（删这个人会牵动什么）；只在已 arm 时显示 */
+  detail?: string
   className?: string
   confirmClassName?: string
 }) {
@@ -49,9 +52,13 @@ export function ConfirmButton({
   }
 
   return (
+    <span className="inline-flex items-center gap-2">
+      {detail && (
+        <span className="max-w-72 text-small leading-relaxed text-danger-ink/90">{detail}</span>
+      )}
     <button
       type="button"
-      title="再点一次即删除"
+      title={detail ? `再点一次即删除 —— ${detail}` : '再点一次即删除'}
       // 两次确认是同一个名字：念出来是「确认删除 ××」，不是「确认删除 按钮」
       aria-label={itemName ? `确认删除「${itemName}」` : undefined}
       onClick={async (e) => {
@@ -66,5 +73,6 @@ export function ConfirmButton({
     >
       {confirmText}
     </button>
+    </span>
   )
 }

@@ -81,6 +81,7 @@ function EntityCard<T extends RowLike>({
   characters,
   rowExtra,
   derive,
+  deleteNote,
   focus,
 }: {
   row: T
@@ -111,6 +112,8 @@ function EntityCard<T extends RowLike>({
    * 返回的对象和这次改动一起进草稿、一起落库，不额外发一次写请求
    */
   derive?: (key: string, value: unknown, draft: T) => Partial<T> | void
+  /** 删除这一步的后果说明（如「还会从 3 章里摘掉他」）；arm 后显示 */
+  deleteNote?: string
   /** 从别的页面点进来定位到这一张：描一圈边 */
   focus?: boolean
 }) {
@@ -292,6 +295,7 @@ function EntityCard<T extends RowLike>({
               onConfirm={del}
               // 一页十几条，「×」对读屏是同一个词；带上条目名（P1-B3）
               itemName={titleValue || '未命名'}
+              detail={deleteNote}
               title="删除这一条？（可在回收站恢复 7 天）"
               className="inline-flex h-11 shrink-0 items-center rounded-md px-3 text-small text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-danger-bg hover:text-danger-ink"
               confirmClassName="inline-flex h-11 shrink-0 items-center rounded-md px-3 text-small font-medium text-danger-ink hover:bg-danger-bg-strong"
@@ -491,6 +495,8 @@ export function EntityList<T extends RowLike>({
   characters,
   rowExtra,
   derive,
+  deleteNote,
+  afterDelete,
   focusId,
 }: {
   table: Table<T, number>
@@ -526,6 +532,10 @@ export function EntityList<T extends RowLike>({
   rowExtra?: (draft: T) => ReactNode
   /** 字段写入时的附带列（见 EntityCard.derive） */
   derive?: (key: string, value: unknown, draft: T) => Partial<T> | void
+  /** 删除确认里摆出的后果（如「还会从 3 章里摘掉他」）；返回 null 就不显示 */
+  deleteNote?: (row: T) => string | null
+  /** 进回收站之后要跟着做的事（如把别人的 characterIds 里的他摘掉） */
+  afterDelete?: (row: T) => void | Promise<void>
   /** 从别处带 ?id= 进来：自动滚到这张卡并描边（配合 cardId） */
   focusId?: ID
 }) {
@@ -615,6 +625,8 @@ export function EntityList<T extends RowLike>({
     const id = await trashSetting(table.name as SettingTableName, row)
     if (id == null) return
     lastTrash.current = id
+    // 先清理别处的挂靠，再提示：撤销只恢复档案，挂靠要重选（说在 deleteNote 里）
+    await afterDelete?.(row)
     toast(`已把「${label || '这一条'}」移入回收站`, 'ok', {
       label: '撤销',
       run: () => {
@@ -635,7 +647,10 @@ export function EntityList<T extends RowLike>({
     if (picked.length === 0) return
     for (const r of picked) {
       const id = await trashSetting(table.name as SettingTableName, r)
-      if (id != null) lastTrash.current = id
+      if (id != null) {
+        lastTrash.current = id
+        await afterDelete?.(r)
+      }
     }
     setSelected(new Set())
     toast(`已把 ${picked.length} 条移入回收站`, 'ok', {
@@ -723,6 +738,7 @@ export function EntityList<T extends RowLike>({
               characters={characters}
               rowExtra={rowExtra}
               derive={derive}
+              deleteNote={deleteNote?.(row) ?? undefined}
               focus={focusId != null && row.id === focusId}
             />
           ))}
