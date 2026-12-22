@@ -253,6 +253,7 @@ export function RelationGraph({
           className="h-auto w-full min-w-[580px] select-none"
           role="img"
           aria-label="人物关系图"
+          data-testid="nf-rel-graph"
         >
           <defs>
             <marker id="rg-dot" markerWidth="6" markerHeight="6" refX="3" refY="3">
