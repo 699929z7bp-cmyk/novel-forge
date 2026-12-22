@@ -129,7 +129,7 @@ try {
   await page.goto(`${BASE}/#/characters`, { waitUntil: 'domcontentloaded' })
   await page.locator('text=李剑').first().waitFor({ timeout: 10000 })
   const charBody = await page.locator('main').first().innerText()
-  for (const label of ['外貌形象', '性格', '口头禅 / 语言习惯', '信物 / 随身物', '所属阵营 / 势力', '人物弧光']) {
+  for (const label of ['外貌形象', '性格', '口头禅 / 语言习惯', '信物 / 随身物', '阵营', '人物弧光']) {
     check(`人物字段「${label}」可见`, charBody.includes(label), true)
   }
 

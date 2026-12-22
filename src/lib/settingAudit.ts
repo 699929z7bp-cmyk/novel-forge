@@ -11,6 +11,7 @@ import type { ID } from '../db/types'
 import type { RefSummary } from './settingIndex'
 import { isUnmarked } from './revealVolume'
 import { hasNumericValue } from './numericValue'
+import { factionKey, strayFactionCharacters } from './factionMatch'
 
 /**
  * 设定自检（B3-3 / B3-5 的「库级」那一半）。
@@ -32,6 +33,7 @@ export type AuditKind =
   | 'volume'
   | 'constraint'
   | 'faction'
+  | 'factionName'
   | 'ghost'
   | 'unit'
   | 'range'
@@ -72,6 +74,7 @@ export const AUDIT_LABEL: Record<AuditKind, string> = {
   volume: '没标释放卷',
   constraint: '约束没生效',
   faction: '势力关系矛盾',
+  factionName: '阵营对不上',
   ghost: '关系指向不存在',
   unit: '数值没单位',
   range: '标了不存在的卷',
@@ -85,6 +88,7 @@ export const AUDIT_ORDER: AuditKind[] = [
   'dupname',
   'dimension',
   'faction',
+  'factionName',
   'ghost',
   'empty',
   'late',
@@ -348,6 +352,21 @@ export function auditSettings(input: AuditInput): AuditItem[] {
         tab: '金手指',
       })
     }
+  }
+
+  /* 5b. 阵营对不上：人物档案写了阵营名，势力表里没有这一条 —— 势力页反查成员会漏人。
+     0.1.55 起阵营是选择器，新数据不会再错；这条专门盯旧书的历史自由文本。 */
+  for (const s of strayFactionCharacters(characters, factions)) {
+    out.push({
+      key: `factionName|characters|${s.id}|${factionKey(s.faction)}`,
+      kind: 'factionName',
+      level: 'yellow',
+      table: 'characters',
+      id: s.id,
+      name: s.name || '未命名',
+      detail: `阵营写的是「${s.faction}」，势力表里没有这个名字 —— 势力页反查成员时看不到他。去人物卡「阵营」下拉里重选一次`,
+      tab: '人物谱系',
+    })
   }
 
   /* 6. 从未引用：建了设定但一次都没写进正文 */

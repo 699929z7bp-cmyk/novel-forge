@@ -18,6 +18,7 @@ import { useRole } from '../lib/useRole'
 import { roleColor, RELATION_TYPES } from '../lib/relations'
 import { pedigreeStats, pedigreeVerdict, arcOrder } from '../lib/pedigree'
 import { characterSeen, unseenCharacters } from '../lib/characterTextIndex'
+import { findFactionByName, strayFactionCharacters } from '../lib/factionMatch'
 import { sanitizeVolumeRow } from '../lib/volumes'
 
 function CharacterInner() {
@@ -59,6 +60,25 @@ function CharacterInner() {
   const chapters = useLiveQuery(
     () => db.chapters.where('projectId').equals(projectId).toArray(),
     [projectId],
+  )
+  /** B2 / C-P0-2：阵营从自由文本改成「从势力表选」—— 页面必须知道势力表长什么样 */
+  const factions = useLiveQuery(
+    () => db.factions.where('projectId').equals(projectId).toArray(),
+    [projectId],
+  )
+  const factionNames = useMemo(
+    () => (factions ?? []).map((f) => (f.name ?? '').trim()).filter(Boolean),
+    [factions],
+  )
+  /** 阵营选择器：势力名是选项，id 由 derive 顺带写进 factionId（改名级联靠它） */
+  const fields = useMemo(
+    () => charFields.map((f) => (f.key === 'faction' ? { ...f, options: factionNames } : f)),
+    [factionNames],
+  )
+  /** 名字填了但势力表里没有的人：卡片里已逐条黄字，这里给一条可扫的汇总 */
+  const strayFactions = useMemo(
+    () => strayFactionCharacters(characters ?? [], factions ?? []),
+    [characters, factions],
   )
   const volumes = (volumesRaw ?? []).map(sanitizeVolumeRow)
   /** 人物 → 所属卷反查：卷卡挂了哪些人物，人物卡就回显哪些卷 */
@@ -172,6 +192,14 @@ function CharacterInner() {
               title="按正文逐章检索姓名与别名算出来的：这些人一次都没在正文里露面（手填的章号不算）"
             >
               正文未出现 <b className="font-semibold tabular-nums">{unseen.length}</b>
+            </span>
+          )}
+          {strayFactions.length > 0 && (
+            <span
+              className="text-danger-ink/85"
+              title="人物档案的「阵营」写了势力表里没有的名字：势力页按名字反查成员会漏掉他们，改名为「从势力表选」即可"
+            >
+              阵营对不上 <b className="font-semibold tabular-nums">{strayFactions.length}</b>
             </span>
           )}
           {stats.issues.length > 0 && <span className="text-danger-ink/85">关系硬伤 {stats.issues.length} 处</span>}
@@ -448,7 +476,13 @@ function CharacterInner() {
         <EntityList
           table={db.characters}
           projectId={projectId}
-          fields={charFields}
+          fields={fields}
+          derive={(key, value) => {
+            if (key !== 'faction') return
+            // 选了势力名就同时写 id；清空则两边一起清，别留一个指向旧势力的 id
+            const hit = findFactionByName(factions ?? [], String(value ?? ''))
+            return { factionId: hit?.id }
+          }}
           titleKey="name"
           addLabel="加一个人物"
           makeDefault={() => ({

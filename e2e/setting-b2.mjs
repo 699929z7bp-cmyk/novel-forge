@@ -155,7 +155,7 @@ try {
   // 人物谱系里关系图的 SVG <title> 也含名字且默认 hidden，必须只等可见文本
   await page.getByText('李剑').filter({ visible: true }).first().waitFor({ timeout: 20000 })
   const charBody = await page.locator('main').first().innerText()
-  for (const label of ['外貌形象', '性格', '口头禅 / 语言习惯', '信物 / 随身物', '所属阵营 / 势力', '人物弧光']) {
+  for (const label of ['外貌形象', '性格', '口头禅 / 语言习惯', '信物 / 随身物', '阵营', '人物弧光']) {
     check(`人物字段「${label}」在人物谱系可见`, charBody.includes(label), true)
   }
 
