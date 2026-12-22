@@ -505,6 +505,7 @@ export function EntityList<T extends RowLike>({
   collapsible,
   /** 默认收起：人物这种 30+ 张的页面，收起态只留标题行 + 徽章 */
   defaultCollapsed,
+  idFilter,
   bulk,
   characters,
   rowExtra,
@@ -543,6 +544,11 @@ export function EntityList<T extends RowLike>({
   collapsible?: boolean
   /** 默认收起（配合 collapsible）：30 张卡不该一进来就全展开 */
   defaultCollapsed?: boolean
+  /**
+   * 只看这一批 id（体检条「三件套齐全 18/30」点进来的就是它）。
+   * null / 不传 = 不过滤；空数组 = 故意的 0 张，别当成「不过滤」
+   */
+  idFilter?: ID[] | null
   /** 批量选择：复选框 + 底部批量删除条 */
   bulk?: boolean
   /** character-picker 字段候选项 */
@@ -643,6 +649,7 @@ export function EntityList<T extends RowLike>({
     .filter((r) => {
       const rec = r as unknown as Record<string, unknown>
       // 两边都 trim：配额统计是用 trim 过的值算的，这里不 trim 会「数字 2、筛出来 1」
+      if (idFilter != null && !idFilter.includes(Number(r.id))) return false
       if (filter && fv && String(rec[filter.key] ?? '').trim() !== fv) return false
       if (onlyUnmarked && rec.revealVolume != null) return false
       if (q) {
@@ -657,7 +664,7 @@ export function EntityList<T extends RowLike>({
   const [shown, setShown] = useState(WINDOW_INIT)
   useEffect(() => {
     setShown(WINDOW_INIT)
-  }, [q, fv, onlyUnmarked])
+  }, [q, fv, onlyUnmarked, idFilter])
 
   /** 被 route 深链点名的卡一定要在 DOM 里，否则 scrollIntoView 找不到目标就永远不重试 */
   useEffect(() => {

@@ -5,6 +5,7 @@ import { db, now } from '../db/db'
 
 import { EntityList } from '../components/EntityList'
 import { RelationEditor } from '../components/RelationEditor'
+import type { RelFilter } from '../lib/relationFilter'
 import { RelationGraph } from '../components/RelationGraph'
 import { RequireProject } from '../components/RequireProject'
 import { NextStepBar } from '../components/NextStepBar'
@@ -140,6 +141,11 @@ function CharacterInner() {
   }, [relations])
   /** 点配额卡筛档案区（再点一次清掉）；和下拉是同一个 state */
   const [roleFilter, setRoleFilter] = useState('')
+  /** 「三件套齐全 18/30」点一下：档案区只看没写全的那批（C-P1-11） */
+  const [idFilter, setIdFilter] = useState<number[] | null>(null)
+  /** 「关系硬伤 N 处」点一下：关系区切到「只看硬伤」（C-P1-1 / C-P1-11） */
+  const [relFilter, setRelFilter] = useState<RelFilter>('all')
+  const relSpot = useRef<HTMLDivElement>(null)
   const archiveSpot = useRef<HTMLDivElement>(null)
   const pickRole = (role: string) => {
     const next = roleFilter === role ? '' : role
@@ -148,6 +154,26 @@ function CharacterInner() {
     if (!next) return
     // 档案区在下面两屏开外：点完得让人看见结果，不然还是「点了没反应」
     requestAnimationFrame(() => archiveSpot.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+  }
+  /** 三件套：再点一次放开；点进来时清掉功能位筛选，免得两个筛叠加成「一个人都没有」 */
+  const toggleThree = () => {
+    if (idFilter) {
+      setIdFilter(null)
+      return
+    }
+    const ids = stats.threeMissing.map((c) => c.id).filter((x): x is number => x != null)
+    if (ids.length === 0) return
+    setRoleFilter('')
+    setIdFilter(ids)
+    setFocusId(null)
+    requestAnimationFrame(() => archiveSpot.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+  }
+  const jumpToIssues = () => {
+    const next: RelFilter = relFilter === 'issue' ? 'all' : 'issue'
+    setRelFilter(next)
+    if (next === 'all') return
+    setFocusId(null)
+    requestAnimationFrame(() => relSpot.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
   }
   const mainRole = stats.roles.find((r) => r.role === '主角')
   const foeRoles = stats.roles.filter((r) => r.role === '主要对手' || r.role === '终极对手')
@@ -190,13 +216,30 @@ function CharacterInner() {
             </b>
             /{stats.total}
           </span>
-          <span>
+          <button
+            type="button"
+            aria-pressed={idFilter != null}
+            disabled={stats.threeMissing.length === 0}
+            onClick={toggleThree}
+            title={
+              stats.threeMissing.length
+                ? '点一下：档案区只看三件套没写全的人（再点一次放开）'
+                : '这页的人都写全了三件套'
+            }
+            className={`-mx-1 rounded px-1 text-small transition-colors ${
+              idFilter
+                ? 'bg-brand/10 text-brand'
+                : stats.threeMissing.length
+                  ? 'hover:bg-paper-deep'
+                  : 'cursor-default'
+            }`}
+          >
             三件套齐全{' '}
             <b className={`font-semibold tabular-nums ${stats.threeDone < stats.total ? 'text-warn-ink-soft' : 'text-ink'}`}>
               {stats.threeDone}
             </b>
             /{stats.total}
-          </span>
+          </button>
           <span>
             功能位{' '}
             <b className={`font-semibold tabular-nums ${stats.rolesOk < stats.roles.length ? 'text-warn-ink-soft' : 'text-ink'}`}>
@@ -233,13 +276,25 @@ function CharacterInner() {
               阵营对不上 <b className="font-semibold tabular-nums">{strayFactions.length}</b>
             </span>
           )}
-          {stats.issues.length > 0 && <span className="text-danger-ink/85">关系硬伤 {stats.issues.length} 处</span>}
+          {stats.issues.length > 0 && (
+            <button
+              type="button"
+              aria-pressed={relFilter === 'issue'}
+              onClick={jumpToIssues}
+              title="点一下：关系区只看这几条有硬伤的（再点一次放开）"
+              className={`-mx-1 rounded px-1 text-small text-danger-ink/85 transition-colors hover:bg-danger-bg ${
+                relFilter === 'issue' ? 'bg-danger-bg font-medium' : ''
+              }`}
+            >
+              关系硬伤 {stats.issues.length} 处
+            </button>
+          )}
         </div>
         <p className="mt-1.5 text-small leading-relaxed text-ink-soft">{verdict}</p>
         {/* 第36项：功能位配额改小卡片，一眼看出每个位现有 / 要多少 / 补没补 */}
         {/* 6 列在 1280 下每张只剩 155px，「每卷 1 个 · 1 卷」被拆两行、卡高也不齐；
             改成 3 列起步、1200 以上 4 列，宁可两行也不挤成窄长条 */}
-        <div className="mt-2.5 grid gap-1.5 grid-cols-3 min-[1200px]:grid-cols-4">
+        <div data-testid="nf-quota" className="mt-2.5 grid gap-1.5 grid-cols-3 min-[1200px]:grid-cols-4">
           {stats.roles.map((r) => {
             const over = r.count > r.max
             return (
@@ -378,6 +433,7 @@ function CharacterInner() {
         )}
       </Section>
 
+      <div ref={relSpot} className="scroll-mt-4">
       <Section
         title="关系"
         desc={
@@ -403,12 +459,16 @@ function CharacterInner() {
             focusId={focusId}
             readOnly={readOnly}
             issues={stats.issues}
+            filter={relFilter}
+            onFilterChange={setRelFilter}
+            chapterCount={chapters?.length ?? 0}
             onFixed={() => setFocusId((cur) => cur)}
           />
         ) : (
           <div className="h-24 animate-pulse rounded-xl bg-paper-deep" />
         )}
       </Section>
+      </div>
 
       <Section
         title="弧线速览"
@@ -510,6 +570,21 @@ function CharacterInner() {
           </>
         }
       >
+        {/* 只看三件套不齐：体检条那枚数字点进来的，必须有明显的「在看什么、怎么出去」 */}
+        {idFilter && (
+          <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-warn-line bg-warn-bg px-2.5 py-1.5 text-small text-warn-ink-soft">
+            <span>
+              只看三件套没写全的 <b className="font-semibold tabular-nums">{idFilter.length}</b> 人（全页 {stats.total} 人）
+            </span>
+            <button
+              type="button"
+              onClick={() => setIdFilter(null)}
+              className="ml-auto rounded-md border border-warn-line-strong bg-surface px-1.5 py-0.5 transition-colors hover:bg-warn-bg-strong"
+            >
+              看清全部
+            </button>
+          </div>
+        )}
         {/* 吸顶功能位索引（C-P0-6 第 5 条）：人在第 20 张卡时，不用滚回页面顶上点配额卡。
             和体检条那六张卡是同一个 roleFilter，点哪个都算数 */}
         <div
@@ -616,6 +691,7 @@ function CharacterInner() {
           filter={{ key: 'role', label: '功能位', options: CHARACTER_ROLES }}
           filterValue={roleFilter}
           onFilterChange={setRoleFilter}
+          idFilter={idFilter}
           collapsible
           readOnly={readOnly}
           badge={(d) => (
@@ -643,7 +719,6 @@ function CharacterInner() {
             </span>
           )}
           empty="先建功能位，再写小传：主角 1 / 每卷主要对手 1 / 终极对手 1 / 助力者 2–3 / 情感线 1–2 / 对照组 1–2。"
-          hint="人物建好再去上面连关系 —— 空着的关系图不会自己长边。"
         />
       </Section>
       </div>
