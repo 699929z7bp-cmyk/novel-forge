@@ -1,5 +1,6 @@
 import type { CharacterRow, RelationRow } from '../db/types'
 import { CHARACTER_ROLES } from './options'
+import { relationHubs } from './relations'
 
 /**
  * 人物谱系的体检口径：功能位配额、三件套完成度、关系脏数据。
@@ -98,8 +99,10 @@ export interface PedigreeStats {
   roles: RoleNeed[]
   rolesOk: number
   issues: RelationIssue[]
-  /** 关系最多的人（含主角）：谁是这张网的枢纽 */
+  /** 关系最多的人（含主角）：谁是这张网的枢纽（= hubs[0]，老调用点不用改） */
   hub: { name: string; count: number } | null
+  /** 枢纽 top3（C-P2-2）：第二名起以前全是暗的；点一下能筛他的关系 */
+  hubs: Array<{ id: number; name: string; count: number }>
   /** 没记建立章的关系条数 */
   noChapter: number
 }
@@ -124,13 +127,8 @@ export function pedigreeStats(
   const missing = characters.filter((c) => charThree(c).filled < 3)
   const roles = roleCoverage(characters, volumeCount)
 
-  let hub: { name: string; count: number } | null = null
-  deg.forEach((count, id) => {
-    if (!hub || count > hub.count) {
-      const c = characters.find((x) => x.id === id)
-      hub = { name: c?.name || '未命名', count }
-    }
-  })
+  const hubs = relationHubs(characters, relations, 3)
+  const hub = hubs.length ? { name: hubs[0].name, count: hubs[0].count } : null
 
   return {
     total: characters.length,
@@ -142,6 +140,7 @@ export function pedigreeStats(
     rolesOk: roles.filter((r) => r.ok).length,
     issues: relationLint(characters, relations),
     hub,
+    hubs,
     noChapter,
   }
 }

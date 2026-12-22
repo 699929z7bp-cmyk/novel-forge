@@ -10,7 +10,7 @@ import { RelationGraph } from '../components/RelationGraph'
 import { RequireProject } from '../components/RequireProject'
 import { NextStepBar } from '../components/NextStepBar'
 import { Badge, Btn, PageHeader, Section, Select } from '../components/ui'
-import { exportCard, personCard } from '../lib/export/card'
+import { exportCard, exportCardSheet, personCard } from '../lib/export/card'
 import { useApp } from '../store/app'
 import { charFields } from '../lib/charFields'
 import { CHAR_SORTS, manualOrder, sortCharacters, type CharSort } from '../lib/charSort'
@@ -309,15 +309,23 @@ function CharacterInner() {
         <div className="grid gap-2 text-small grid-cols-3">
           <div>
             <div className="text-small text-ink-soft">目标</div>
-            <div className="text-ink-soft">{char.want || '—'}</div>
+            {/* C-P2-3：三列在 960 下每列只剩 ~280px，长句会被 GBK 硬切成半行。
+                title 给全量、line-clamp-2 给眼睛（两行之后省略），点开展开仍然能读全文 */}
+            <div className="text-ink-soft line-clamp-2 break-words" title={char.want || '还没写'}>
+              {char.want || '—'}
+            </div>
           </div>
           <div>
             <div className="text-small text-ink-soft">障碍</div>
-            <div className="text-ink-soft">{char.obstacle || '—'}</div>
+            <div className="text-ink-soft line-clamp-2 break-words" title={char.obstacle || '还没写'}>
+              {char.obstacle || '—'}
+            </div>
           </div>
           <div>
             <div className="text-small text-ink-soft">弧线走向</div>
-            <div className="text-ink-soft">{char.relationCurve || '—'}</div>
+            <div className="text-ink-soft line-clamp-2 break-words" title={char.relationCurve || '还没写'}>
+              {char.relationCurve || '—'}
+            </div>
           </div>
         </div>
       </div>
@@ -464,6 +472,19 @@ function CharacterInner() {
   }
   const mainRole = stats.roles.find((r) => r.role === '主角')
   const foeRoles = stats.roles.filter((r) => r.role === '主要对手' || r.role === '终极对手')
+  /**
+   * 分区跳转（C-P2-9）。href 保底（读屏能念、右键能复制），但点击必须自己接管：
+   * 这站的地址就是 `#/characters`，真让浏览器跳到 `#nf-sec-archive` 等于把路由改成一条不存在的路径。
+   * 所以 preventDefault + scroll + focus(tabindex=-1)：键盘和读屏照常「跳过去并落在那一区」。
+   */
+  const jumpTo = (id: string) => (e: { preventDefault: () => void }) => {
+    e.preventDefault()
+    const el = document.getElementById(id)
+    if (!el) return
+    el.setAttribute('tabindex', '-1')
+    el.scrollIntoView({ block: 'start' })
+    ;(el as HTMLElement).focus({ preventScroll: true })
+  }
 
   return (
     <div className="space-y-4">
@@ -473,8 +494,39 @@ function CharacterInner() {
         desc="谁和谁是什么关系，一眼看清；一条线都没有的那个人，就是写到后半程会被你忘掉的人。人物档案也在这页，设定里不再重复一份。"
       />
 
-      {readOnly && (
-        <div role="status" className="rounded-xl border border-warn-line bg-warn-bg px-4 py-2.5 text-small leading-relaxed text-warn-ink">
+      {/* 分区级 skip link（C-P2-9）：这页有 645 个 Tab 停靠点，键盘用户以前只能一路 Tab 过去。
+          和壳层「跳到主要内容」同一套：平时 sr-only 不占版面（960 下这一行会顶掉弧线速览的门槛），
+          键盘一 Tab 进来就浮出来 */}
+      <nav
+        aria-label="本页分区"
+        data-testid="nf-skip"
+        className="sr-only focus-within:not-sr-only focus-within:flex focus-within:flex-wrap focus-within:items-center focus-within:gap-3 focus-within:rounded-lg focus-within:border focus-within:border-line focus-within:bg-surface focus-within:px-3 focus-within:py-2 focus-within:text-small focus-within:shadow-[var(--elev-3)]"
+      >
+        <a
+          href="#nf-sec-graph"
+          onClick={jumpTo('nf-sec-graph')}
+          className="-mx-1 rounded px-1 text-ink-soft underline decoration-line underline-offset-2 transition-colors hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        >
+          跳到关系图
+        </a>
+        <a
+          href="#nf-sec-archive"
+          data-testid="nf-skip-archive"
+          onClick={jumpTo('nf-sec-archive')}
+          className="-mx-1 rounded px-1 text-ink-soft underline decoration-line underline-offset-2 transition-colors hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        >
+          跳到人物档案（{stats.total} 人）
+        </a>
+        <a
+          href="#nf-sec-relations"
+          onClick={jumpTo('nf-sec-relations')}
+          className="-mx-1 rounded px-1 text-ink-soft underline decoration-line underline-offset-2 transition-colors hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        >
+          跳到关系区
+        </a>
+      </nav>
+
+      {readOnly && (        <div role="status" className="rounded-xl border border-warn-line bg-warn-bg px-4 py-2.5 text-small leading-relaxed text-warn-ink">
           当前身份「{role}」只能查看：能看、能导出，不能改人物和关系。输入框已锁定，新增 / 删除 / 保存都在写库前再拦一次。
           {ROLE_HINT[role]} 要改内容，去设置里把本机身份切回「作者」。
         </div>
@@ -534,9 +586,32 @@ function CharacterInner() {
             </b>
             /{stats.roles.length}
           </span>
-          {stats.hub && stats.hub.count > 0 && (
-            <span className="text-ink-soft/85">
-              枢纽 {stats.hub.name} · {stats.hub.count} 条
+          {stats.hubs.length > 0 && (
+            <span className="flex flex-wrap items-center gap-1" data-testid="nf-hubs">
+              <span className="text-ink-soft/70">枢纽</span>
+              {stats.hubs.map((h, i) => {
+                const on = focusId === h.id
+                return (
+                  <button
+                    key={h.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setFocusId((cur) => (cur === h.id ? null : h.id))}
+                    title={
+                      i === 0
+                        ? `关系最多的人：${h.count} 条。点一下只看他的关系`
+                        : `${h.count} 条关系（第 ${i + 1} 多）。点一下只看他的关系`
+                    }
+                    className={`-mx-0.5 rounded px-1 transition-colors ${
+                      on ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft/85 hover:bg-paper-deep'
+                    }`}
+                  >
+                    {h.name}
+                    <b className="ml-0.5 font-semibold tabular-nums text-ink-soft">{h.count}</b>
+                    {i < stats.hubs.length - 1 && <span className="text-ink-soft/40">·</span>}
+                  </button>
+                )
+              })}
             </span>
           )}
           {stats.total > 0 && (
@@ -615,6 +690,8 @@ function CharacterInner() {
       </div>
 
       <Section
+        id="nf-sec-graph"
+        className="scroll-mt-4"
         title="关系图"
         desc="圆形布局是固定的：每次打开谁都在原位，才记得住。灰虚线的圆点是一条关系都没有的人。悬停或点人，只留他那一圈；虚线是对立 / 竞争，实线是其余。"
         actions={
@@ -642,7 +719,24 @@ function CharacterInner() {
           ) : undefined
         }
       >
-        {ready ? (
+        {ready && characters.length === 0 ? (
+          // 0 人时空态短路（C-P2-7）：以前这里画一个 340px 的空圆环，占满一屏却什么也没说
+          <div
+            data-testid="nf-graph-empty"
+            className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-line bg-paper/40 px-4 py-3 text-small text-ink-soft"
+          >
+            <span className="min-w-0 flex-1 leading-relaxed">
+              还没有人物，关系图先空着。先在下面的「人物档案」加 2–3 个人（主角 + 对手 + 一个助力者），这里立刻长出第一张网。
+            </span>
+            <a
+              href="#nf-sec-archive"
+              onClick={jumpTo('nf-sec-archive')}
+              className="shrink-0 rounded-md border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+            >
+              去加人
+            </a>
+          </div>
+        ) : ready ? (
           <RelationGraph
             characters={characters}
             relations={relations}
@@ -659,7 +753,7 @@ function CharacterInner() {
 
         {/* 第35项：图降噪筛选 —— 按关系类型、只看孤立节点 */}
         {ready && relations.length > 0 && (
-          <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-lg border border-line bg-paper/50 px-2.5 py-2">
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 rounded-lg border border-line bg-paper/50 px-2.5 py-1.5">
             <span className="text-small text-ink-soft/85">图上只看</span>
             <button
               type="button"
@@ -710,7 +804,7 @@ function CharacterInner() {
         )}
 
         {ready && characters.length > 0 && (
-          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <span className="mr-0.5 text-small text-ink-soft/85">点一个人</span>
             {characters.map((c) => {
               const on = focusId === c.id
@@ -803,7 +897,7 @@ function CharacterInner() {
         )}
       </Section>
 
-      <div ref={relSpot} className="scroll-mt-4">
+      <div ref={relSpot} id="nf-sec-relations" className="scroll-mt-4">
       <Section
         title="关系"
         desc={
@@ -904,7 +998,7 @@ function CharacterInner() {
           </div>
         )}
       </Section>
-      <div ref={archiveSpot} className="scroll-mt-4">
+      <div ref={archiveSpot} id="nf-sec-archive" className="scroll-mt-4">
       <Section
         title="人物档案"
         actions={
@@ -1096,6 +1190,29 @@ function CharacterInner() {
           sortRows={charSort === 'manual' ? undefined : (rs) => sortCharacters(rs, charSort, { seen })}
           onReorder={charSort === 'manual' && !readOnly ? moveChar : undefined}
           bulk={bulkOn}
+          bulkExtra={(picked) =>
+            picked.length > 0 ? (
+              <button
+                type="button"
+                data-testid="nf-bulk-cards"
+                title="勾中的这些人拼成一张竖长图（2 倍图），发给美工 / 贴进文档都是一张"
+                onClick={() => {
+                  const cards = picked.map((p) =>
+                    personCard(projectTitle, p as unknown as Record<string, unknown>),
+                  )
+                  void exportCardSheet(cards)
+                    .then(() => toast(`已导出 ${cards.length} 张卡，拼成一张长图`, 'ok'))
+                    .catch((err) => {
+                      noteError(err, 'card-sheet')
+                      toast(err instanceof Error ? err.message : '导出失败，再试一次', 'error')
+                    })
+                }}
+                className="inline-flex h-11 items-center rounded-md border border-line px-3 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+              >
+                导出 {picked.length} 张卡（长图）
+              </button>
+            ) : null
+          }
           idFilter={idFilter}
           collapsible
           readOnly={readOnly}
