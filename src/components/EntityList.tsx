@@ -16,7 +16,18 @@ import { CharacterPicker } from './CharacterPicker'
 export interface FieldDef {
   key: string
   label: string
-  type: 'text' | 'textarea' | 'tags' | 'select' | 'number' | 'chapter' | 'positiveInt' | 'checkbox' | 'character-picker'
+  type:
+    | 'text'
+    | 'textarea'
+    | 'tags'
+    | 'select'
+    | 'number'
+    | 'chapter'
+    | 'positiveInt'
+    | 'checkbox'
+    | 'character-picker'
+    /** 从另一张表来的选择器（如人物 → 势力）：options 由调用方按当前项目数据注入 */
+    | 'faction'
   options?: readonly string[]
   placeholder?: string
   /** 占满整行 */
@@ -69,6 +80,7 @@ function EntityCard<T extends RowLike>({
   onToggleSelect,
   characters,
   rowExtra,
+  derive,
   focus,
 }: {
   row: T
@@ -94,6 +106,11 @@ function EntityCard<T extends RowLike>({
   onToggleSelect?: () => void
   /** character-picker 字段候选项 */
   characters?: CharacterRow[]
+  /**
+   * 某个字段写入时顺带补别的列（如「阵营」选了势力名，同时写 factionId）；
+   * 返回的对象和这次改动一起进草稿、一起落库，不额外发一次写请求
+   */
+  derive?: (key: string, value: unknown, draft: T) => Partial<T> | void
   /** 从别的页面点进来定位到这一张：描一圈边 */
   focus?: boolean
 }) {
@@ -189,8 +206,10 @@ function EntityCard<T extends RowLike>({
     if (readOnly) return
     // 卷次 / 章节号在入口就洗干净：-1 / 1.5 / 0 这类值连进草稿的机会都不给
     const next = sanitizeKey(key) ? clampVolume(val) : val
-    setDraft((d) => ({ ...d, [key]: next }) as T)
-    pending.current = { ...pending.current, [key]: next }
+    // 附带列（factionId 这类）跟主字段同一批进草稿、同一批待写，避免半条数据落库
+    const extra = derive?.(key, next, draft) ?? {}
+    setDraft((d) => ({ ...d, [key]: next, ...extra }) as T)
+    pending.current = { ...pending.current, [key]: next, ...extra }
     dirty.current = true
     markSaving(table.name, row.id)
     window.clearTimeout(timer.current)
@@ -357,6 +376,39 @@ function renderField(
         />
       )
     }
+    case 'faction': {
+      // 名字是自由文本时代留下的历史值：既不吞掉，也不装作认识 —— 摆成一条「表里没有」的选项
+      const cur = String(value ?? '').trim()
+      const opts = f.options ?? []
+      const ghost = cur !== '' && !opts.includes(cur)
+      return (
+        <>
+          <Select
+            aria-labelledby={labelId}
+            value={cur}
+            onChange={(e) => onChange(e.target.value)}
+            {...ro}
+          >
+            <option value="">未挂靠</option>
+            {ghost && <option value={cur}>{cur}（势力表里没有）</option>}
+            {opts.map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </Select>
+          {ghost ? (
+            <p className="mt-1 text-small leading-relaxed text-danger-ink">
+              「{cur}」不在势力表里，势力页按名字反查不到这个人。选一条已有的，或先去「设定 › 势力」把这个势力建出来。
+            </p>
+          ) : opts.length === 0 ? (
+            <p className="mt-1 text-small leading-relaxed text-ink-soft/85">
+              势力表还是空的 —— 先在「设定 › 势力」建一条，这里才有得选。
+            </p>
+          ) : null}
+        </>
+      )
+    }
     case 'select':
       return (
         <Select
@@ -438,6 +490,7 @@ export function EntityList<T extends RowLike>({
   bulk,
   characters,
   rowExtra,
+  derive,
   focusId,
 }: {
   table: Table<T, number>
@@ -471,6 +524,8 @@ export function EntityList<T extends RowLike>({
   characters?: CharacterRow[]
   /** 卡片底部附加内容；拿到当前草稿，可放跳转链接等 */
   rowExtra?: (draft: T) => ReactNode
+  /** 字段写入时的附带列（见 EntityCard.derive） */
+  derive?: (key: string, value: unknown, draft: T) => Partial<T> | void
   /** 从别处带 ?id= 进来：自动滚到这张卡并描边（配合 cardId） */
   focusId?: ID
 }) {
@@ -667,6 +722,7 @@ export function EntityList<T extends RowLike>({
               onToggleSelect={() => row.id != null && toggleSelect(row.id)}
               characters={characters}
               rowExtra={rowExtra}
+              derive={derive}
               focus={focusId != null && row.id === focusId}
             />
           ))}

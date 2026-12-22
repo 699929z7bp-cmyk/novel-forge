@@ -41,6 +41,7 @@ import {
   settingTableLabel,
 } from '../lib/trash'
 import { TABS, tabUnit } from '../lib/settingTabs'
+import { factionMembers } from '../lib/factionMatch'
 import { exportCard, tierLadder } from '../lib/export/card'
 
 /**
@@ -936,7 +937,8 @@ function SettingInner() {
         detailAside: (r: Record<string, unknown>) => {
           const name = String(r.name ?? '').trim()
           if (!name) return null
-          const members = lists.chars.filter((c) => (c.faction ?? '').trim() === name)
+          // B2 / C-P0-2：先认 factionId，再认名字。只比名字会让「青云 宗 / 青云宗」这种手打差异整片漏掉
+          const members = factionMembers(lists.chars, { id: r.id == null ? undefined : Number(r.id), name })
           return (
             <div className="rounded-lg border border-line/70 bg-paper/40 px-2.5 py-2 text-small leading-relaxed">
               <div className="mb-1 font-medium text-ink-soft">成员（从人物档案反查）</div>
@@ -954,9 +956,13 @@ function SettingInner() {
                   ))}
                 </div>
               ) : (
-                <p className="text-ink-soft/85">
-                  还没有人挂在这个势力下。要挂，去人物档案里填「所属阵营 / 势力」—— 一处填，两处显示。
-                </p>
+                <div className="space-y-1 text-ink-soft/85">
+                  <p>还没有人挂在这个势力下。</p>
+                  <p>
+                    去人物档案的「阵营」下拉里选「{name}」—— 选一次，两处都显示，id 也一起写上。
+                    如果确定有人写了这个名字却没出现在这里，多半是历史手打数据（多了空格或错字），在人物卡里重选一次即可。
+                  </p>
+                </div>
               )}
             </div>
           )
