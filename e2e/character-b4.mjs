@@ -3,7 +3,7 @@
  *
  * 覆盖：
  *   1  关系行的删除按钮读屏名带边名（不是一页十几个「删除」）
- *   2  第一下点：先摆出「回收站留 7 天」「Ctrl+Z」，第二下才真删
+ *   2  第一下点：先摆出「7 天内可恢复」「Ctrl+Z」，第二下才真删（后果说明是贴边浮层，不挤格子）
  *   3  删完：关系表里没有它了，回收站躺着整行
  *   4  回收站那行的 label / 类型 / 章号 / 说明一字不差
  *   5  toast 说「已把「张三 → 李四 · 敌对」移入回收站」，并且带「撤销」
@@ -132,10 +132,24 @@ await delBtn().first().waitFor({ timeout: 20000 })
 ok('关系行的删除按钮读屏名带边名', (await delBtn().count()) === 1, `count=${await delBtn().count()}`)
 
 /* 2. 第一下只 arm：摆出能撤回的说法，还没删 */
+const selBefore = await page.locator('select').first().boundingBox()
+const noteBefore = await page.getByPlaceholder('这条关系的一句话说明（可空）').first().boundingBox()
+const rowBefore = noteBefore?.height ?? 0
+// 截图/点击会让页面滚动，比的是「下拉与备注框的相对距离」，不是视口坐标
+const gapBefore = (selBefore?.y ?? 0) - (noteBefore?.y ?? 0)
 await delBtn().click()
 await sleep(300)
 const armedText = (await bodyText()).slice(0, 4000)
-ok('第一次点就摆出「回收站留 7 天」', /回收站留 7 天/.test(armedText))
+ok('第一次点就摆出「7 天内可恢复」', /7 天内可恢复/.test(armedText))
+// 后果说明不能把这一行挤变形：起点下拉不许挪位，确认按钮不许被压成竖条
+const selAfter = await page.locator('select').first().boundingBox()
+const noteAfter = await page.getByPlaceholder('这条关系的一句话说明（可空）').first().boundingBox()
+const rowAfter = noteAfter?.height ?? 0
+const gapAfter = (selAfter?.y ?? 0) - (noteAfter?.y ?? 0)
+const cbtn = await confirmBtn().boundingBox()
+ok('摆后果时这一行不变形（下拉与备注框的相对位置没动）', Math.abs(gapAfter - gapBefore) <= 1, `gap ${gapBefore.toFixed(1)} → ${gapAfter.toFixed(1)}`)
+ok('备注输入框高度不变（没被压成两行）', Math.abs(rowAfter - rowBefore) <= 1, `h ${rowBefore.toFixed(1)} → ${rowAfter.toFixed(1)}`)
+ok('确认按钮是一行字（宽 ≥64、高 ≤40）', (cbtn?.width ?? 0) >= 64 && (cbtn?.height ?? 0) <= 40, `${cbtn?.width}×${cbtn?.height}`)
 ok('并说明 Ctrl+Z 也能撤回', /Ctrl\+Z/.test(armedText))
 ok('此时还没删（关系还在）', (await relations()).length === 1)
 
