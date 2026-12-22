@@ -89,6 +89,7 @@ const TABLE_LABEL: Record<SettingTableName, string> = {
   timeline: '年表',
   materials: '素材',
   foreshadows: '伏笔',
+  relations: '关系',
 }
 
 export const settingTableLabel = (table: SettingTableName): string => TABLE_LABEL[table]
@@ -117,6 +118,8 @@ const nameOf = (row: AnyRow): string => {
 export async function trashSetting(
   table: SettingTableName,
   row: Pick<AnyRow, 'id' | 'projectId'>,
+  /** 回收站里怎么显示这一条。关系没有 name/title，只能由调用方拼「甲 → 乙 · 类型」 */
+  labelOverride?: string,
 ): Promise<ID | null> {
   if (row.id == null) return null
   const t = db.table(table)
@@ -131,7 +134,7 @@ export async function trashSetting(
     table,
     rowId: id as ID,
     snapshot: snapshot as Record<string, unknown>,
-    label: `${nameOf(fresh)}${extra} · ${TABLE_LABEL[table]}`,
+    label: labelOverride ?? `${nameOf(fresh)}${extra} · ${TABLE_LABEL[table]}`,
     deletedAt: Date.now(),
   }
   const trashId = await db.transaction('rw', t, db.settingTrash, async () => {

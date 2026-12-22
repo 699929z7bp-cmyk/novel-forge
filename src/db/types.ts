@@ -595,6 +595,9 @@ export type SettingTableName =
   | 'timeline'
   | 'materials'
   | 'foreshadows'
+  // 人物关系（B4）：关系误删要能撤回 —— 一条边带着类型、建立章和一句说明，
+  // 重填不是「再点一次」，是「重新想一遍」
+  | 'relations'
 
 /**
  * 设定条目被删时整行搬到这里，原样可恢复。

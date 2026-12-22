@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
-import type { CharacterRow, RelationRow } from '../db/types'
+import type { CharacterRow, ID, RelationRow } from '../db/types'
 import { RELATION_TYPES } from '../lib/relations'
 import type { RelationIssue } from '../lib/pedigree'
 import { noteError } from '../lib/errorLog'
+import { restoreSetting, trashSetting } from '../lib/trash'
 import { toast } from '../lib/toast'
 import {
   clearSaveState,
@@ -28,10 +29,13 @@ function Row({
   row,
   characters,
   readOnly,
+  onDelete,
 }: {
   row: RelationRow
   characters: CharacterRow[]
   readOnly: boolean
+  /** 删除走父级：回收站 + 撤销 + Ctrl+Z 是同一件事，只在父级挂一次 */
+  onDelete?: (row: RelationRow) => void
 }) {
   const [draft, setDraft] = useState<RelationRow>(row)
   const pending = useRef<Record<string, unknown>>({})
@@ -109,9 +113,15 @@ function Row({
 
   const del = async () => {
     if (readOnly || row.id == null) return
+    // 先把没落库的 350ms 输入冲掉，免得回收站里存的是「半截备注」
+    await flushRef.current()
     clearSaveState('relations', row.id)
-    await db.relations.delete(row.id)
+    onDelete?.(row)
   }
+
+  /** 这条边怎么称呼：「顾长风 → 沈砚 · 对立」。回收站、toast、读屏都用这一句 */
+  const nameOf = (id: number) => characters.find((c) => c.id === id)?.name || '未命名'
+  const edgeLabel = `${nameOf(row.fromId)} → ${nameOf(row.toId)} · ${draft.type}`
 
   const options = characters.map((c) => (
     <option key={c.id} value={c.id}>
@@ -178,9 +188,13 @@ function Row({
         ) : (
           <ConfirmButton
             onConfirm={del}
+            itemName={edgeLabel}
+            title="删进回收站，7 天内可恢复"
+            detail="回收站留 7 天；toast 上的「撤销」和 Ctrl+Z 都能立刻撤回"
             className="text-small text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:text-danger-ink"
           >
-            删除
+            {/* 名字给读屏，眼睛看见的还是两个字 */}
+            <span aria-hidden>删除</span>
           </ConfirmButton>
         )}
       </div>
@@ -219,6 +233,44 @@ export function RelationEditor({
     [projectId],
   )
 
+  // 钩子必须在提前 return 之前：relations 还没读出来时也不能少一个 useRef / useEffect
+  /** 最近一次删除进回收站的那几条：撤销与 Ctrl+Z 共用（relation-trash） */
+  const lastTrash = useRef<ID[]>([])
+
+  const nameOf = (id: ID) => characters.find((c) => c.id === id)?.name || '未命名'
+  const labelOf = (r: RelationRow) => `${nameOf(r.fromId)} → ${nameOf(r.toId)} · ${r.type}`
+
+  const undoLast = () => {
+    const ids = lastTrash.current
+    if (ids.length === 0) return
+    lastTrash.current = []
+    void Promise.all(ids.map((id) => restoreSetting(id))).then(() => {
+      onFixed?.()
+      toast(ids.length > 1 ? `已恢复 ${ids.length} 条关系` : '已恢复这条关系', 'ok')
+    })
+  }
+
+  // effect 只挂一次（依赖 readOnly），里面必须走 ref，否则会一直调用首帧那个 onFixed
+  const undoRef = useRef(undoLast)
+  undoRef.current = undoLast
+
+  /** Ctrl/Cmd+Z 撤销上一次删除：和 toast 上的「撤销」走同一条恢复路径（B4） */
+  useEffect(() => {
+    if (readOnly) return
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.shiftKey) return
+      const el = e.target as HTMLElement | null
+      const tag = el?.tagName.toLowerCase()
+      // 输入框里的 Ctrl+Z 属于文字编辑，别抢
+      if (tag === 'input' || tag === 'textarea' || el?.isContentEditable) return
+      if (lastTrash.current.length === 0) return
+      e.preventDefault()
+      undoRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [readOnly])
+
   if (!relations) return <div className="h-20 animate-pulse rounded-xl bg-paper-deep" />
 
   const shown = focusId == null ? relations : relations.filter((r) => r.fromId === focusId || r.toId === focusId)
@@ -250,6 +302,22 @@ export function RelationEditor({
     }
   }
 
+  const trashRows = async (rows: RelationRow[], single: boolean) => {
+    if (readOnly) return
+    const ids: ID[] = []
+    for (const r of rows) {
+      const id = await trashSetting('relations', r, labelOf(r))
+      if (id != null) ids.push(id)
+    }
+    if (ids.length === 0) return
+    lastTrash.current = ids
+    onFixed?.()
+    toast(single ? `已把「${labelOf(rows[0])}」移入回收站` : `已把 ${ids.length} 条关系移入回收站`, 'ok', {
+      label: '撤销',
+      run: undoLast,
+    })
+  }
+
   const broken = relations.filter(
     (r) => !characters.some((c) => c.id === r.fromId) || !characters.some((c) => c.id === r.toId),
   )
@@ -257,9 +325,7 @@ export function RelationEditor({
   const purgeBroken = async () => {
     if (readOnly) return
     try {
-      await db.relations.bulkDelete(broken.map((r) => r.id!))
-      onFixed?.()
-      toast(`已清理 ${broken.length} 条失效关系`, 'ok')
+      await trashRows(broken, false)
     } catch (err) {
       noteError(err, 'relation-purge')
       toast('没清理干净，再试一次', 'error')
@@ -268,10 +334,10 @@ export function RelationEditor({
 
   const fixIssue = async (issue: RelationIssue) => {
     if (readOnly || issue.id == null) return
+    const target = relations.find((r) => r.id === issue.id)
+    if (!target) return
     try {
-      await db.relations.delete(issue.id)
-      onFixed?.()
-      toast('已删掉这条有问题的关系', 'ok')
+      await trashRows([target], true)
     } catch (err) {
       noteError(err, 'relation-fix')
       toast('没删掉，再试一次', 'error')
@@ -323,7 +389,13 @@ export function RelationEditor({
         // 列表本身给个视口上限、自己滚；上面「+ 连一条关系」和下面的失效清理始终露在外面。
         <div className="max-h-[42vh] space-y-2 overflow-y-auto pr-0.5">
           {shown.map((r) => (
-            <Row key={r.id} row={r} characters={characters} readOnly={readOnly} />
+            <Row
+              key={r.id}
+              row={r}
+              characters={characters}
+              readOnly={readOnly}
+              onDelete={(row) => void trashRows([row], true)}
+            />
           ))}
         </div>
       )}
