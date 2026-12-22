@@ -93,6 +93,8 @@ const probe = (page) => page.evaluate(() => {
     mainHOverflow: main.scrollWidth - main.clientWidth,
     colOverflow: col.scrollWidth - col.clientWidth,
     hits,
+    /* 组分隔线：960 折成两行时不能有单吊在行尾的竖线（R2 复验发现） */
+    seps: [...document.querySelectorAll('[data-testid="nf-tb-sep"]')].filter((s) => s.offsetParent !== null).length,
   }
 })
 
@@ -112,6 +114,7 @@ for (const [w, h] of [[1440, 900], [1280, 840], [960, 620]]) {
   check(`${tag} 按钮都点得到`, Object.values(m.hits).every((v) => v === 'ok'), m.hits)
   const [minLines, minChars] = w >= 1440 ? [20, 38] : w >= 1280 ? [18, 33] : [10, 30]
   check(`${tag} 一屏 ≥${minLines} 行且 ≥${minChars} 字/行`, m.lines >= minLines && m.chars >= minChars, { lines: m.lines, chars: m.chars })
+  check(`${tag} 组分隔线${w >= 1280 ? '在（2 根）' : '不出现（折行不吊竖线）'}`, m.seps === (w >= 1280 ? 2 : 0), m.seps)
 
   /* 3-1 遗留：窄窗点「随查」不能只亮灯。960 太窄（开了正文只剩 460px 左右），
      应当给一条 1.8s 提示且不亮灯、不出栏；1280 够宽，点了要真的出栏。 */
