@@ -110,8 +110,13 @@ const openPage = async () => {
 await openPage()
 
 const cards = page.locator('[id^="nf-char-"]')
+// B9 起卡片正文里还有 5 个字段小节也带 aria-expanded，这里只量「卡头折叠按钮」那一个：
+// 它带 aria-label（「展开/折叠「人名」」），小节按钮没有
 const states = () =>
-  page.$$eval('[id^="nf-char-"] button[aria-expanded]', (els) => els.map((e) => e.getAttribute('aria-expanded')))
+  page.$$eval(
+    '[id^="nf-char-"] button[aria-expanded][aria-label]',
+    (els) => els.map((e) => e.getAttribute('aria-expanded')),
+  )
 const bodyText = async () => (await page.locator('body').innerText()).replace(/\s+/g, ' ')
 const scale = () =>
   page.evaluate(() => {
@@ -137,13 +142,13 @@ ok('整页 scrollHeight < 12000（改前 34208）', s0.scroll < 12000, String(s0
 /* 3. 单卡展开 */
 await page.locator('#nf-char-1').getByText('人物01').click()
 await sleep(400)
-ok('点标题：这张卡 aria-expanded=true', (await page.locator('#nf-char-1 button[aria-expanded]').first().getAttribute('aria-expanded')) === 'true')
+ok('点标题：这张卡 aria-expanded=true', (await page.locator('#nf-char-1 button[aria-expanded][aria-label]').first().getAttribute('aria-expanded')) === 'true')
 const t1 = await page.locator('#nf-char-1').innerText()
 ok('字段标签跟着出来（想要什么 / 阻碍是什么）', /想要什么/.test(t1) && /阻碍是什么/.test(t1), t1.replace(/\s+/g, ' ').slice(0, 120))
 ok('其余 29 张还收着', (await states()).filter((v) => v === 'false').length === 29)
 await page.locator('#nf-char-1').getByText('人物01').click()
 await sleep(300)
-ok('再点标题：收回去', (await page.locator('#nf-char-1 button[aria-expanded]').first().getAttribute('aria-expanded')) === 'false')
+ok('再点标题：收回去', (await page.locator('#nf-char-1 button[aria-expanded][aria-label]').first().getAttribute('aria-expanded')) === 'false')
 
 /* 4. 工具条 */
 const status = page.getByRole('status').first()

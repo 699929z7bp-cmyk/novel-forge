@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 
@@ -13,6 +13,7 @@ import { Badge, Btn, PageHeader, Section, Select } from '../components/ui'
 import { exportCard, personCard } from '../lib/export/card'
 import { useApp } from '../store/app'
 import { charFields } from '../lib/charFields'
+import { CHAR_SORTS, manualOrder, sortCharacters, type CharSort } from '../lib/charSort'
 import { CHARACTER_ROLES } from '../lib/options'
 import { can, ROLE_HINT } from '../lib/permission'
 import { useRole } from '../lib/useRole'
@@ -23,6 +24,93 @@ import { characterSeen, unseenCharacters } from '../lib/characterTextIndex'
 import { findFactionByName, strayFactionCharacters } from '../lib/factionMatch'
 import { characterRefs, danglingTotal, deleteNoteOf, purgePlan } from '../lib/characterRefs'
 import { sanitizeVolumeRow } from '../lib/volumes'
+import { noteError } from '../lib/errorLog'
+import { toast } from '../lib/toast'
+
+/**
+ * 人物卡头部的「出场 7 章」徽章（B9 / C-P1-7）。
+ * 以前人物页只反查「卷」不反查「章」：作者想知道「他在哪几章露脸」，得自己翻细纲。
+ * 点开是章号清单，每条链到 /chapters?id= 那一章。
+ */
+function ChapterPeek({
+  id,
+  name,
+  chapters,
+}: {
+  id: number
+  name: string
+  chapters: { id: number; index: number; title: string }[]
+}) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      if (box.current && !box.current.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+  if (chapters.length === 0) {
+    return (
+      <span className="text-small text-ink-soft/70" title="章的「本章登场」里还没挂他（去细纲勾一下就有了）">
+        未挂章
+      </span>
+    )
+  }
+  return (
+    <span ref={box} className="relative inline-flex">
+      <button
+        type="button"
+        data-testid={`nf-char-chapters-${id}`}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        onClick={(e) => {
+          // 卡头名字那一下是「展开 / 收起」，别被这里抢走
+          e.stopPropagation()
+          setOpen((v) => !v)
+        }}
+        title={`点开看是哪 ${chapters.length} 章出场`}
+        className="rounded-md border border-line px-1.5 py-0.5 text-small tabular-nums text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+      >
+        出场 {chapters.length} 章
+      </button>
+      {open && (
+        <div
+          role="dialog"
+          aria-label={`${name || '这个人'}的出场章`}
+          data-testid="nf-chapter-pop"
+          className="absolute left-0 top-full z-30 mt-1 w-64 overflow-hidden rounded-lg border border-line bg-surface shadow-lg"
+        >
+          <div className="border-b border-line px-2.5 py-1.5 text-small text-ink-soft">
+            章的「本章登场」里挂了他，点一条跳过去
+          </div>
+          <div className="max-h-56 overflow-auto py-1">
+            {chapters.map((c) => (
+              <Link
+                key={c.id}
+                to={`/chapters?id=${c.id}`}
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2 px-2.5 py-1 text-small text-ink-soft transition-colors hover:bg-paper-deep/60 hover:text-ink"
+              >
+                <span className="shrink-0 tabular-nums">第 {c.index} 章</span>
+                {/* 章名就是「第 N 章」时别再抄一遍（前期标题常常还没起） */}
+                {c.title.trim() && c.title.trim() !== `第${c.index}章` && <span className="truncate">{c.title}</span>}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+    </span>
+  )
+}
 
 function CharacterInner() {
   const projectId = useApp((s) => s.currentProjectId)!
@@ -107,6 +195,22 @@ function CharacterInner() {
     }
     return m
   }, [volumes])
+  /**
+   * 人物 → 出场章反查（B9 / C-P1-7）：章卡「本章登场」里挂了他就算。
+   * 和 charVolumes 同一个口径（挂靠表是章 / 卷，不是人物自己填的）—— 所以删人时要把挂靠摘干净，否则这里会虚高。
+   */
+  const charChapters = useMemo(() => {
+    const m = new Map<number, { id: number; index: number; title: string }[]>()
+    for (const ch of chaptersAll) {
+      for (const cid of Array.isArray(ch.characterIds) ? ch.characterIds : []) {
+        const arr = m.get(Number(cid)) ?? []
+        if (ch.id != null) arr.push({ id: Number(ch.id), index: ch.index, title: ch.title ?? '' })
+        m.set(Number(cid), arr)
+      }
+    }
+    for (const arr of m.values()) arr.sort((a, b) => a.index - b.index)
+    return m
+  }, [chaptersAll])
   const ready = characters && relations
 
   const stats = useMemo(
@@ -215,6 +319,13 @@ function CharacterInner() {
   const [roleFilter, setRoleFilter] = useState('')
   /** 「三件套齐全 18/30」点一下：档案区只看没写全的那批（C-P1-11） */
   const [idFilter, setIdFilter] = useState<number[] | null>(null)
+  /**
+   * 档案区排序（B9 / C-P1-10）。手动 = 卡片右上角 ↑ ↓ 写进 characters.order；
+   * 其余三种只是「临时看法」，不动库。
+   */
+  const [charSort, setCharSort] = useState<CharSort>('manual')
+  /** 批量选择默认关：30 张卡常驻一列复选框是噪声，要删一批时再开 */
+  const [bulkOn, setBulkOn] = useState(false)
   /** 「关系硬伤 N 处」点一下：关系区切到「只看硬伤」（C-P1-1 / C-P1-11） */
   const [relFilter, setRelFilter] = useState<RelFilter>('all')
   const relSpot = useRef<HTMLDivElement>(null)
@@ -246,6 +357,35 @@ function CharacterInner() {
     if (next === 'all') return
     setFocusId(null)
     requestAnimationFrame(() => relSpot.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+  }
+  /**
+   * ↑ ↓ 换位（B9 / C-P1-10）。第一次点的时候大多数人还没有 order：
+   * 先把「现在看到的顺序」整体夯实成 1..N，再交换这两个 —— 否则只交换两个值，
+   * 剩下的人依旧落在 createdAt 那一段，按钮看着像没反应。
+   */
+  const moveChar = async (id: number, dir: -1 | 1) => {
+    if (readOnly) return
+    const rows = await db.characters.where('projectId').equals(projectId).toArray()
+    const plan = manualOrder(rows, { seen })
+    const at = plan.findIndex((p) => p.id === Number(id))
+    const to = at + dir
+    if (at < 0 || to < 0 || to >= plan.length) return
+    const a = plan[at]
+    const b = plan[to]
+    plan[at] = { id: a.id, order: b.order }
+    plan[to] = { id: b.id, order: a.order }
+    const before = new Map(rows.map((r) => [Number(r.id), typeof r.order === 'number' ? r.order : null]))
+    try {
+      await db.transaction('rw', db.characters, async () => {
+        for (const p of plan) {
+          if (before.get(p.id) === p.order) continue
+          await db.characters.update(p.id, { order: p.order, updatedAt: Date.now() } as never)
+        }
+      })
+    } catch (err) {
+      noteError(err, 'character-move')
+      toast('顺序没写进本机；再试一次', 'error')
+    }
   }
   const mainRole = stats.roles.find((r) => r.role === '主角')
   const foeRoles = stats.roles.filter((r) => r.role === '主要对手' || r.role === '终极对手')
@@ -596,6 +736,35 @@ function CharacterInner() {
       <div ref={archiveSpot} className="scroll-mt-4">
       <Section
         title="人物档案"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              compact
+              aria-label="档案排序"
+              value={charSort}
+              onChange={(e) => setCharSort(e.target.value as CharSort)}
+              title={CHAR_SORTS.find((x) => x.key === charSort)?.hint}
+            >
+              {CHAR_SORTS.map((x) => (
+                <option key={x.key} value={x.key}>
+                  按{x.label}
+                </option>
+              ))}
+            </Select>
+            <button
+              type="button"
+              aria-pressed={bulkOn}
+              onClick={() => setBulkOn((v) => !v)}
+              className={`inline-flex items-center rounded-lg border px-2 py-1 text-small transition-colors ${
+                bulkOn
+                  ? 'border-brand/40 bg-brand/10 text-brand'
+                  : 'border-line text-ink-soft hover:border-ink-soft/35 hover:text-ink'
+              }`}
+            >
+              批量选择
+            </button>
+          </div>
+        }
         desc={
           <>
             每人真正的三项：想要什么、阻碍是什么、和主角的关系变化曲线。这三项写不出，这个人物就是废的。
@@ -734,6 +903,10 @@ function CharacterInner() {
           filter={{ key: 'role', label: '功能位', options: CHARACTER_ROLES }}
           filterValue={roleFilter}
           onFilterChange={setRoleFilter}
+          // 手动排序时交给组件自己按 order 排；其余三种在这里算（不动库）
+          sortRows={charSort === 'manual' ? undefined : (rs) => sortCharacters(rs, charSort, { seen })}
+          onReorder={charSort === 'manual' && !readOnly ? moveChar : undefined}
+          bulk={bulkOn}
           idFilter={idFilter}
           collapsible
           readOnly={readOnly}
@@ -753,6 +926,13 @@ function CharacterInner() {
                     正文未出现
                   </span>
                 ))}
+              {d.id != null && (
+                <ChapterPeek
+                  id={Number(d.id)}
+                  name={d.name}
+                  chapters={charChapters.get(Number(d.id)) ?? []}
+                />
+              )}
               {(charVolumes.get(Number(d.id)) ?? []).map((label) => (
                 <Badge key={label} tone="brand">{label}</Badge>
               ))}

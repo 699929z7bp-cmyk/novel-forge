@@ -158,7 +158,16 @@ ok('「推进到第 9 章」改为「关系最晚推进到第 9 章」', /关系
 /* 6. 手填字段标签改了名 */
 await page.getByRole('button', { name: /沈砚/ }).first().click().catch(() => {})
 await sleep(400)
-ok('字段标签是「计划首次出场章」', /计划首次出场章/.test((await page.locator('body').innerText()).replace(/\s+/g, ' ')))
+// B9 起字段分 5 个小节，「计划首次出场章」收在「时间标记」里：先点开那一节再查标签
+const tmGroup = card(1).locator('[data-testid="nf-group-时间标记"] button').first()
+if ((await tmGroup.count()) && (await tmGroup.getAttribute('aria-expanded')) === 'false') {
+  await tmGroup.click()
+  await sleep(300)
+}
+ok(
+  '字段标签是「计划首次出场章」',
+  /计划首次出场章/.test((await card(1).innerText()).replace(/\s+/g, ' ')),
+)
 
 ok('页面没有 JS 异常', errors.length === 0, errors.slice(0, 2).join(' | '))
 

@@ -121,8 +121,15 @@ const bodyText = async () => (await page.locator('body').innerText()).replace(/\
 /* 1. 体检条：阵营对不上 1（只有李四） */
 ok('体检条给出「阵营对不上 1」', /阵营对不上\s*1/.test(await bodyText()), (await bodyText()).slice(0, 260))
 
-/* 2. 人物卡上是下拉，历史值不吞掉 */
+/* 2. 人物卡上是下拉，历史值不吞掉 —— B9 起「阵营」收在「身份与挂靠」小节里，先点开 */
 const liCard = page.locator('#nf-char-2')
+// 展开「身份与挂靠」这一节（最多试三次：数据刚到时点可能落在挂载前）
+for (let i = 0; i < 3; i++) {
+  if ((await liCard.locator('select[aria-labelledby$="-faction"]').count()) > 0) break
+  const g = liCard.locator('[data-testid="nf-group-身份与挂靠"] button').first()
+  if ((await g.count()) && (await g.getAttribute('aria-expanded')) === 'false') await g.click()
+  await sleep(400)
+}
 const liFaction = liCard.locator('select[aria-labelledby$="-faction"]')
 ok('李四的「阵营」是下拉（select）', (await liFaction.count()) === 1)
 const liOpts = await liFaction.locator('option').allInnerTexts()
@@ -153,6 +160,15 @@ ok('落库：factionId = 11（同时写入）', saved.factionId === 11, JSON.str
 /* 4. 刷新后黄线与体检条那条一起消失 */
 await page.reload({ waitUntil: 'domcontentloaded' })
 await page.getByText('弧线速览').first().waitFor({ timeout: 20000 })
+// 刷新后卡片回到默认收起态：再展开卡与「身份与挂靠」一节，黄字才在 DOM 里
+await expandArchive()
+{
+  const again = page.locator('#nf-char-2 [data-testid="nf-group-身份与挂靠"] button').first()
+  if ((await again.count()) && (await again.getAttribute('aria-expanded')) === 'false') {
+    await again.click()
+    await sleep(300)
+  }
+}
 ok('改完不再报「阵营对不上」', !/阵营对不上/.test(await bodyText()))
 ok(
   '卡片黄字消失',
