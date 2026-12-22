@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CharacterRow, RelationRow } from '../db/types'
 import { layoutGraph, relationCoverage, roleColor } from '../lib/relations'
+import { nodeLabel } from '../lib/graphLabel'
 import { pickEdgeLabels } from '../lib/graphLabels'
 import { CHARACTER_ROLES } from '../lib/options'
 
@@ -83,6 +84,25 @@ export function RelationGraph({
     return edges.filter((e) => ids.has(e.from.id) && ids.has(e.to.id))
   }, [edges, isolatedOnly, shownNodes])
   const cov = useMemo(() => relationCoverage(characters, relations), [characters, relations])
+
+  /** 圆里的名字（按半径算一次就够，半径相同的节点共用） */
+  const labelCache = useMemo(() => new Map<string, ReturnType<typeof nodeLabel>>(), [])
+  const labelOf = (name: string, r: number) => {
+    const key = `${r}|${name}`
+    const hit = labelCache.get(key)
+    if (hit) return hit
+    const made = nodeLabel(name, r)
+    labelCache.set(key, made)
+    return made
+  }
+
+  /**
+   * 圆下那行功能位：人少时是信息，人多时是障碍。
+   * 30 人 / r=27 时相邻两行 12px 字会压住邻座的圆点，e2e 里连悬停都点不进去
+   * （实测报「终极对手 这段文字 intercepts pointer events」）。所以只在小图常驻，
+   * 大图改成悬停时给当前这个人看 —— 颜色 + 图例仍然一直在。
+   */
+  const showRoleText = shownNodes.length <= 14
 
   const active = hover ?? focus
   const neighbors = useMemo(() => {
@@ -338,28 +358,55 @@ export function RelationGraph({
                 ) : (
                   <circle cx={n.x} cy={n.y} r={n.r} fill={roleColor(n.role)} />
                 )}
+                {/* C-P1-3：名字先按圆挑字号，放不下才中间省略；全名靠 title 与悬停气泡 */}
                 <text
                   x={n.x}
                   y={n.y}
                   textAnchor="middle"
                   dominantBaseline="central"
-                  fontSize={n.name.length > 4 ? 7 : n.name.length > 3 ? 7.8 : n.name.length > 2 ? 9.5 : 12}
+                  fontSize={labelOf(n.name, n.r).size}
                   fill={n.isolated ? 'var(--color-ink-soft)' : 'var(--color-surface)'}
                   className="select-none"
                   fontWeight={600}
                 >
-                  {n.name.length > 4 ? n.name.slice(0, 4) : n.name}
+                  {labelOf(n.name, n.r).label}
                 </text>
-                <text
-                  x={n.x}
-                  y={n.y + n.r + 12}
-                  textAnchor="middle"
-                  fontSize={12}
-                  fill="var(--color-ink-soft)"
-                  className="select-none"
-                >
-                  {n.role}
-                </text>
+                {hover === n.id && labelOf(n.name, n.r).truncated && (
+                  <g pointerEvents="none">
+                    <rect
+                      x={n.x - (n.name.length * 6.4 + 7)}
+                      y={n.y - n.r - 22}
+                      width={n.name.length * 12.8 + 14}
+                      height={18}
+                      rx={4}
+                      fill="var(--color-surface)"
+                      stroke="var(--color-line)"
+                    />
+                    <text
+                      x={n.x}
+                      y={n.y - n.r - 13}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fontSize={12}
+                      fill="var(--color-ink)"
+                      className="select-none"
+                    >
+                      {n.name}
+                    </text>
+                  </g>
+                )}
+                {(showRoleText || hover === n.id) && (
+                  <text
+                    x={n.x}
+                    y={n.y + n.r + 12}
+                    textAnchor="middle"
+                    fontSize={12}
+                    fill="var(--color-ink-soft)"
+                    className="select-none"
+                  >
+                    {n.role}
+                  </text>
+                )}
               </g>
             )
           })}

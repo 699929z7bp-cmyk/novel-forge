@@ -1,4 +1,5 @@
 import type { CharacterRow, RelationRow } from '../db/types'
+import { nameUnits, nodeRadius, ringAngles, ringRadius } from './graphLabel'
 
 /** 关系类型固定一档，方便图例和筛选；自定义类型也允许（不在这张表里的照原样显示） */
 export const RELATION_TYPES = ['血缘', '婚姻', '盟友', '对立', '师徒', '上下级', '暗恋', '竞争'] as const
@@ -77,10 +78,17 @@ export function layoutGraph(
     nodeCount <= 2 ? 0.52 : nodeCount <= 4 ? 0.78 : isolated.length > 0 && opts.includeIsolated ? 1.12 : 1
   const rx = Math.min(width / 2 - 58, Math.max(56, (width / 2 - 74) * spread))
   const ry = Math.min(height / 2 - 46, Math.max(44, (height / 2 - 62) * spread))
-  const radius = nodeCount > 8 ? 17 : nodeCount > 4 ? 20 : 24
+  // 圆点得放得下名字（B8 / C-P1-3）：以前固定 17px，四个字只能挤到 7px 还被截成「人物0…」。
+  // 现在按这张图里最长的名字抬一点，最多比基准大 10，环上不至于互相压住
+  const longest = inGraph.reduce((m, c) => Math.max(m, nameUnits(c.name || '未命名')), 0)
+  // 圆能多大是周长说了算：30 个节点分一圈，每个至少要有 2r + 8 的弧长，
+  // 否则椭圆两端会叠在一起（等角度摆法在两端弧长最短）
+  const radius = ringRadius(rx, ry, nodeCount, nodeRadius(nodeCount, longest))
+  // 按弧长等分，而不是等角度
+  const angles = ringAngles(rx, ry, nodeCount)
 
   const nodes: GraphNode[] = inGraph.map((c, i) => {
-    const angle = -Math.PI / 2 + (i * 2 * Math.PI) / Math.max(1, nodeCount)
+    const angle = angles[i] ?? -Math.PI / 2
     // 只有一个人物时直接放正中，别孤零零挂在顶上
     const single = nodeCount === 1
     return {
