@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
 const cls = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(' ')
 
@@ -112,7 +113,9 @@ export function Dialog({
     }
   }, [onClose, dismissOnScrim])
 
-  return (
+  // 一律挂到 body：弹层落在带 transform / filter / backdrop-blur 的祖先里时，
+  // `fixed` 会退化成「相对那个祖先定位」，面板被顶到视口外（B10 实测 y=-283）。
+  return createPortal(
     <div className={cls('scrim fixed inset-0 z-50 flex', SHELL[mode], scrimClassName)}>
       <div
         ref={panel}
@@ -124,6 +127,7 @@ export function Dialog({
       >
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
