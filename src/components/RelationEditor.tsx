@@ -18,6 +18,7 @@ import {
 import { ConfirmButton } from './ConfirmButton'
 import { Btn, EmptyHint, Input, Select } from './ui'
 import { REL_PAGE, nextShown, pageLabel, remaining } from '../lib/listWindow'
+import { REL_FILTERS, emptyFilterText, filterCounts, filterRelations, type RelFilter } from '../lib/relationFilter'
 
 /**
  * 关系编辑：一条 = 两个人 + 关系类型 + 建立章 + 备注。
@@ -31,12 +32,15 @@ function Row({
   characters,
   readOnly,
   onDelete,
+  chapterCount = 0,
 }: {
   row: RelationRow
   characters: CharacterRow[]
   readOnly: boolean
   /** 删除走父级：回收站 + 撤销 + Ctrl+Z 是同一件事，只在父级挂一次 */
   onDelete?: (row: RelationRow) => void
+  /** 这本书现在有幾章：章号超过它就是「还不存在的章」 */
+  chapterCount?: number
 }) {
   const [draft, setDraft] = useState<RelationRow>(row)
   const pending = useRef<Record<string, unknown>>({})
@@ -123,6 +127,11 @@ function Row({
   /** 这条边怎么称呼：「顾长风 → 沈砚 · 对立」。回收站、toast、读屏都用这一句 */
   const nameOf = (id: number) => characters.find((c) => c.id === id)?.name || '未命名'
   const edgeLabel = `${nameOf(row.fromId)} → ${nameOf(row.toId)} · ${draft.type}`
+  /**
+   * 章号超出这本书的章数（C-P1-2）：不拦保存 —— 常见是先记关系、后补章。
+   * 但必须说清楚，不然 12 章的书里安静地躺着一个「第 99 章」。
+   */
+  const overChapter = chapterCount > 0 && draft.sinceChapter != null && draft.sinceChapter > chapterCount
 
   const options = characters.map((c) => (
     <option key={c.id} value={c.id}>
@@ -169,11 +178,15 @@ function Row({
           {options}
         </Select>
       </div>
-      <div className="col-span-2">
+      {/* warn 描边挂在格子上：Input 自带 .ctl 的边框/底色，直接改 class 会被它压掉 */}
+      <div className={`col-span-2 ${overChapter ? 'rounded-lg ring-1 ring-warn-line-strong' : ''}`}>
         <Input
           type="number"
           min={1}
+          max={chapterCount > 0 ? chapterCount : undefined}
           aria-label="从第几章开始"
+          aria-invalid={overChapter || undefined}
+          title={overChapter ? `这本书只有 ${chapterCount} 章` : undefined}
           value={draft.sinceChapter == null ? '' : String(draft.sinceChapter)}
           placeholder="第几章"
           disabled={readOnly}
@@ -200,14 +213,25 @@ function Row({
           </ConfirmButton>
         )}
       </div>
-      <div className="col-span-12">
+      {overChapter && (
+        <div className="col-span-12 -mt-1 text-small leading-relaxed text-warn-ink-soft">
+          这本书只有 {chapterCount} 章 —— 第 {draft.sinceChapter} 章还不存在。章号先照你说的存着，写到那一章再回来改。
+        </div>
+      )}
+      <div className="col-span-12 flex items-center gap-2">
         <Input
           aria-label="关系说明"
+          maxLength={80}
+          className="min-w-0 flex-1"
           value={draft.note}
           placeholder="这条关系的一句话说明（可空）"
           disabled={readOnly}
           onChange={(e) => patch('note', e.target.value)}
         />
+        {/* 80 字上限（C-P1-2 / C-P2-10）：不写计数，作者永远不知道自己快到顶了 */}
+        <span className="shrink-0 text-small tabular-nums text-ink-soft/70" aria-hidden>
+          {draft.note.length}/80
+        </span>
       </div>
     </div>
   )
@@ -220,6 +244,9 @@ export function RelationEditor({
   readOnly = false,
   issues = [],
   onFixed,
+  filter: filterProp,
+  onFilterChange,
+  chapterCount = 0,
 }: {
   projectId: number
   characters: CharacterRow[]
@@ -229,6 +256,11 @@ export function RelationEditor({
   /** 体检出的关系硬伤：自连 / 悬空 / 重复，逐条给修复入口 */
   issues?: RelationIssue[]
   onFixed?: () => void
+  /** 受控筛选：体检条「关系硬伤 N 处」点进来时由外面置为 issue；不传就自己管 */
+  filter?: RelFilter
+  onFilterChange?: (v: RelFilter) => void
+  /** 这本书的章数：章号超过它就是「还不存在的章」 */
+  chapterCount?: number
 }) {
   const relations = useLiveQuery(
     () => db.relations.where('projectId').equals(projectId).toArray(),
@@ -273,15 +305,32 @@ export function RelationEditor({
     return () => window.removeEventListener('keydown', onKey)
   }, [readOnly])
 
+  /** 三种看法 + 类型下拉（C-P1-1）；和 focusId 叠在一起生效 */
+  const [selfFilter, setSelfFilter] = useState<RelFilter>('all')
+  const [typeFilter, setTypeFilter] = useState('')
+  const curFilter = filterProp ?? selfFilter
+  const setCurFilter = (v: RelFilter) => {
+    setSelfFilter(v)
+    onFilterChange?.(v)
+  }
+  const clearFilters = () => {
+    setCurFilter('all')
+    setTypeFilter('')
+  }
+
   /** 关系区分页（C-P0-6）：默认 10 条，够看完再往下翻 */
   const [relShown, setRelShown] = useState(REL_PAGE)
   useEffect(() => {
     setRelShown(REL_PAGE)
-  }, [focusId, relations?.length])
+  }, [focusId, relations?.length, curFilter, typeFilter])
 
   if (!relations) return <div className="h-20 animate-pulse rounded-xl bg-paper-deep" />
 
-  const shown = focusId == null ? relations : relations.filter((r) => r.fromId === focusId || r.toId === focusId)
+  // 硬伤 id 来自体检（relationLint），chip 上的数字和「点了能剩几条」必须同源
+  const issueIds = issues.map((i) => i.id)
+  const counts = filterCounts(relations, { focusId, type: typeFilter, issueIds })
+  const shown = filterRelations(relations, { focusId, filter: curFilter, type: typeFilter, issueIds })
+  const filtering = curFilter !== 'all' || typeFilter !== ''
 
   const add = async () => {
     if (readOnly) return
@@ -363,7 +412,58 @@ export function RelationEditor({
         </Btn>
       </div>
 
-      {issues.length > 0 && (
+      {/* 三种看法 + 类型（C-P1-1）：数字就写在 chip 上，别让人点开才知道有几条 */}
+      {relations.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 text-small" data-testid="nf-rel-filters">
+          {REL_FILTERS.map((f) => {
+            const n = f.key === 'all' ? counts.all : f.key === 'issue' ? counts.issue : counts.nochapter
+            const on = curFilter === f.key
+            return (
+              <button
+                key={f.key}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setCurFilter(f.key)}
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 transition-colors ${
+                  on
+                    ? 'border-brand/45 bg-brand/10 text-brand'
+                    : n === 0
+                      ? 'border-line/70 text-ink-soft/60 hover:text-ink-soft'
+                      : 'border-line text-ink-soft hover:text-ink'
+                }`}
+              >
+                {f.label}
+                <b className="tabular-nums font-medium">{n}</b>
+              </button>
+            )
+          })}
+          <Select
+            compact
+            aria-label="按关系类型筛选"
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+          >
+            <option value="">全部类型</option>
+            {RELATION_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </Select>
+          {filtering && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="ml-auto rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:text-ink"
+            >
+              清除筛选
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* 已经筛到「只看硬伤」时，这条提示和下面的列表是同一批东西，别叠着占两屏 */}
+      {issues.length > 0 && curFilter !== 'issue' && (
         <div className="space-y-1.5 rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-small text-warn-ink-soft">
           <span className="font-medium">关系里有 {issues.length} 处硬伤，点一条删一条：</span>
           {issues.slice(0, 6).map((issue, i) => (
@@ -386,12 +486,24 @@ export function RelationEditor({
 
       {characters.length < 2 ? (
         <EmptyHint>至少要有两个人物才能连关系。先在上面加人。</EmptyHint>
-      ) : shown.length === 0 ? (
+      ) : shown.length === 0 && counts.all === 0 ? (
         <EmptyHint>
           {focusId == null
             ? '还没有关系。主角和对手之间连一条「对立」，谱系图就有骨架了。'
             : '这个人还没有关系。用上面的「+ 连一条关系」把他接进网里。'}
         </EmptyHint>
+      ) : shown.length === 0 ? (
+        // 被筛空 ≠ 真没有：这两种情况说反了，作者会以为关系丢了
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-line px-3 py-4 text-small text-ink-soft">
+          <span>{emptyFilterText({ filter: curFilter, type: typeFilter, focusId })}</span>
+          <button
+            type="button"
+            onClick={clearFilters}
+            className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/35 hover:text-ink"
+          >
+            清除筛选
+          </button>
+        </div>
       ) : (
         // 8 条长备注就能把这一节撑到 1000px，把「弧线速览」「人物档案」顶到三屏之外。
         // 列表本身给个视口上限、自己滚；上面「+ 连一条关系」和下面的失效清理始终露在外面。
@@ -402,6 +514,7 @@ export function RelationEditor({
               row={r}
               characters={characters}
               readOnly={readOnly}
+              chapterCount={chapterCount}
               onDelete={(row) => void trashRows([row], true)}
             />
           ))}

@@ -146,8 +146,10 @@ const chars = async (w, h) => {
     const relSec = [...document.querySelectorAll('section')].filter((s) => s.textContent?.includes('关系'))[1]
     const scroller = relSec ? [...relSec.querySelectorAll('div')].find((d) => getComputedStyle(d).overflowY === 'auto') : null
     out.relScroll = scroller ? { ch: scroller.clientHeight, sh: scroller.scrollHeight } : null
-    const chipBox = document.querySelector('[class*="rounded-2xl"]')
-    const chips = chipBox ? [...chipBox.querySelectorAll('button')] : []
+    // 配额卡那一格：B7 起体检条里的「三件套齐全」也变成了 button，
+    // 再按「整块 rounded-2xl 里所有 button」数会把统计数算进第一行 —— 直接量配额网格
+    const quota = document.querySelector('[data-testid="nf-quota"]')
+    const chips = quota ? [...quota.children] : []
     const firstTop = chips.length ? Math.round(chips[0].getBoundingClientRect().top) : null
     out.chipsInRow1 = chips.filter((c) => Math.round(c.getBoundingClientRect().top) === firstTop).length
     out.overflowX = document.documentElement.scrollWidth - document.documentElement.clientWidth
