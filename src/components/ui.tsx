@@ -78,8 +78,16 @@ export function Textarea({
 export function Select({ className, children, compact, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { compact?: boolean }) {
   // compact：表格行内/工具栏等紧凑下拉，只要焦点态和自绘箭头（ctl + ctl-select），
   // 不带 controlBase 的 w-full/px-3/text-body，避免撑破原尺寸。
+  //
+  // 定高（h-7 / h-8）的下拉要多挂 ctl-select-fixedh：这类盒子里 py-2 上下各啃 8px，
+  // 28px 只剩 12px 给字，看起来就是「只看到半个字」。竖向内边距归零由 CSS 负责，
+  // 因为组件类不带 layer，能压过 Tailwind 的 py-*（试过 py-0，被 py-2 盖掉）。
+  const fixedH = /\bh-\d/.test(className ?? '')
   return (
-    <select {...rest} className={cls(compact ? 'ctl' : controlBase, 'ctl-select', className)}>
+    <select
+      {...rest}
+      className={cls(compact ? 'ctl' : controlBase, 'ctl-select', fixedH && 'ctl-select-fixedh', className)}
+    >
       {children}
     </select>
   )

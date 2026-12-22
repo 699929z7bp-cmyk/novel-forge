@@ -2165,7 +2165,7 @@ function ChapterPlanInner() {
                 if (v) applyView(v)
               }}
               aria-label="常用视图"
-              className="h-7 max-w-[12rem] text-small"
+              className="h-7 max-w-[13rem] text-small"
             >
               <option value="">当前筛选</option>
               {views.map((v) => (
@@ -2213,7 +2213,7 @@ function ChapterPlanInner() {
               value={fVolume}
               onChange={(e) => { setFVolume(e.target.value); touchFilter() }}
               aria-label="按卷筛选"
-              className="h-7 max-w-[12rem] text-small"
+              className="h-7 max-w-[13rem] text-small"
             >
               <option value="all">全部卷</option>
               {(volumes ?? []).map((v) => (
@@ -2227,7 +2227,7 @@ function ChapterPlanInner() {
               value={fSideLine}
               onChange={(e) => { setFSideLine(e.target.value); touchFilter() }}
               aria-label="按支线筛选"
-              className={`h-7 max-w-[10rem] text-small ${advancedOpen ? '' : 'hidden'}`}
+              className={`h-7 max-w-[13rem] text-small ${advancedOpen ? '' : 'hidden'}`}
             >
               <option value="all">全部支线</option>
               {sideLineOptions.map((s) => (
@@ -2238,7 +2238,7 @@ function ChapterPlanInner() {
               value={fViewpoint}
               onChange={(e) => { setFViewpoint(e.target.value); touchFilter() }}
               aria-label="按视角筛选"
-              className={`h-7 max-w-[10rem] text-small ${advancedOpen ? '' : 'hidden'}`}
+              className={`h-7 max-w-[13rem] text-small ${advancedOpen ? '' : 'hidden'}`}
             >
               <option value="all">全部视角</option>
               {viewpointOptions.map((s) => (
@@ -2249,7 +2249,7 @@ function ChapterPlanInner() {
               value={fStatus}
               onChange={(e) => { setFStatus(e.target.value as typeof fStatus); touchFilter() }}
               aria-label="按状态筛选"
-              className="h-7 max-w-[10rem] text-small"
+              className="h-7 max-w-[13rem] text-small"
             >
               <option value="all">全部状态</option>
               <option value="draft">未完成（待写/规划）</option>
@@ -2259,7 +2259,7 @@ function ChapterPlanInner() {
               value={fGap}
               onChange={(e) => { setFGap(e.target.value as typeof fGap); touchFilter() }}
               aria-label="按缺字段筛选"
-              className="h-7 max-w-[10rem] text-small"
+              className="h-7 max-w-[13rem] text-small"
             >
               <option value="all">不限缺项</option>
               <option value="goal">缺目标</option>
@@ -2272,7 +2272,7 @@ function ChapterPlanInner() {
               value={fAlarm}
               onChange={(e) => { setFAlarm(e.target.value as typeof fAlarm); touchFilter() }}
               aria-label="按报警级筛选"
-              className={`h-7 max-w-[10rem] text-small ${advancedOpen ? '' : 'hidden'}`}
+              className={`h-7 max-w-[13rem] text-small ${advancedOpen ? '' : 'hidden'}`}
             >
               <option value="all">全部报警级</option>
               <option value="red">仅红警</option>
@@ -2282,7 +2282,7 @@ function ChapterPlanInner() {
               value={fHook}
               onChange={(e) => { setFHook(e.target.value); touchFilter() }}
               aria-label="按钩子类型筛选"
-              className={`h-7 max-w-[10rem] text-small ${advancedOpen ? '' : 'hidden'}`}
+              className={`h-7 max-w-[13rem] text-small ${advancedOpen ? '' : 'hidden'}`}
             >
               <option value="all">全部钩子</option>
               {HOOK_TYPES.map((h) => (
@@ -2293,7 +2293,7 @@ function ChapterPlanInner() {
               value={fPleasure}
               onChange={(e) => { setFPleasure(e.target.value); touchFilter() }}
               aria-label="按爽点类型筛选"
-              className={`h-7 max-w-[10rem] text-small ${advancedOpen ? '' : 'hidden'}`}
+              className={`h-7 max-w-[13rem] text-small ${advancedOpen ? '' : 'hidden'}`}
             >
               <option value="all">全部爽点</option>
               {PLEASURE_TYPES.map((p) => (
@@ -2304,7 +2304,7 @@ function ChapterPlanInner() {
               value={fBody}
               onChange={(e) => { setFBody(e.target.value as typeof fBody); touchFilter() }}
               aria-label="按有无正文筛选"
-              className={`h-7 max-w-[10rem] text-small ${advancedOpen ? '' : 'hidden'}`}
+              className={`h-7 max-w-[13rem] text-small ${advancedOpen ? '' : 'hidden'}`}
             >
               <option value="all">不限正文</option>
               <option value="has">已有正文</option>
@@ -2805,7 +2805,10 @@ function ChapterPlanInner() {
                                     }}
                                     aria-label={`第 ${row.index} 章 移到卷`}
                                     title="移到指定卷的卷尾"
-                                    className="h-6 max-w-[7rem] text-small opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                                    className="h-6 text-small opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                                    // 悬停才出现的「移到卷…」：按内容宽度长（w-full 会把卷名截成两个字），
+                                    // 上限 14rem 防止长卷名把整行顶歪
+                                    style={{ width: 'auto', maxWidth: '14rem' }}
                                   >
                                     <option value="" disabled>移到卷…</option>
                                     {(volumes ?? []).map((v) => (
