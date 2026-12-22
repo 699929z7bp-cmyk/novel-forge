@@ -150,7 +150,7 @@ export function CharacterReverseDialog({
             <>
               {' '}
               本次扫了 <strong className="text-ink">{scanned.length}</strong> 章 ·{' '}
-              <strong className="text-ink">{Math.round(wordCount / 1000)}</strong> 千字。
+              <strong className="text-ink">{wordCount >= 1000 ? (wordCount / 1000).toFixed(1) : wordCount}</strong>{wordCount >= 1000 ? ' 千字' : ' 字'}。
             </>
           )}
         </p>
@@ -201,7 +201,7 @@ export function CharacterReverseDialog({
                     <th className="w-8 px-2 py-1.5 text-left">选</th>
                     <th className="px-2 py-1.5 text-left">名字</th>
                     <th className="w-28 px-2 py-1.5 text-left">证据</th>
-                    <th className="w-24 px-2 py-1.5 text-left">功能位</th>
+                    <th className="w-28 px-2 py-1.5 text-left">功能位</th>
                     <th className="w-14 px-2 py-1.5 text-right">次数</th>
                     <th className="w-16 px-2 py-1.5 text-right">首现</th>
                   </tr>
@@ -230,7 +230,7 @@ export function CharacterReverseDialog({
                           value={r.role}
                           aria-label={`${r.name} 的功能位`}
                           data-testid="nf-char-reverse-role"
-                          className="h-7 py-0 text-small"
+                          className="h-8 py-0 pl-2 pr-7 text-small"
                           onChange={(e) => patch(r.name, { role: e.target.value })}
                         >
                           {CHARACTER_ROLES.map((t) => (
