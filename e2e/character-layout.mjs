@@ -143,7 +143,8 @@ const chars = async (w, h) => {
     out.overlaps = hits
     out.arcTop = Math.round(sec('弧线速览').getBoundingClientRect().top + window.scrollY)
     // 关系列表：8 条长备注，改前把这一节撑到 1000px+
-    const relSec = [...document.querySelectorAll('section')].filter((s) => s.textContent?.includes('关系'))[1]
+    // 选的必须是「关系区」那一节：B11 之后页面上有多节含「关系」字样，改按导出按钮定位
+    const relSec = [...document.querySelectorAll('section')].find((s) => s.querySelector('[data-testid="nf-relations-csv"]'))
     const scroller = relSec ? [...relSec.querySelectorAll('div')].find((d) => getComputedStyle(d).overflowY === 'auto') : null
     out.relScroll = scroller ? { ch: scroller.clientHeight, sh: scroller.scrollHeight } : null
     // 配额卡那一格：B7 起体检条里的「三件套齐全」也变成了 button，
@@ -213,6 +214,68 @@ checkOk('960 设定页搜索框吃满整宽（≥500，改前 134）', s960.sear
 checkOk('960 详情在列表下方（改前是右边 324px 窄缝）', s960.stacked === true, s960.stacked)
 checkOk('960 详情拿到整栏宽度（≥600）', s960.detailW >= 600, s960.detailW)
 check('960 横向不溢出', s960.overflowX, 0)
+
+/* ---------------- 下拉框（全局规则）：文字居中、一个字都不许截 ---------------- */
+const selAudit = async (hash, w, h) => {
+  await page.setViewportSize({ width: w, height: h })
+  await page.goto(`${BASE}/#/${hash}`, { waitUntil: 'domcontentloaded' })
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await sleep(1200)
+  // 章节页的「高级筛选」默认收起，那 7 个下拉盒宽会是 0，先点开再量
+  if (hash === 'chapters') {
+    const adv = page.getByRole('button', { name: /高级筛选/ })
+    if (await adv.count()) {
+      await adv.first().click()
+      await sleep(400)
+    }
+  }
+  return page.evaluate(() => {
+    const cv = document.createElement('canvas').getContext('2d')
+    let total = 0
+    let notCenter = 0
+    let clipped = 0
+    const sample = []
+    document.querySelectorAll('select').forEach((s) => {
+      const box = s.getBoundingClientRect()
+      if (box.width < 1) return // 隐藏态量不到
+      total++
+      const cs = getComputedStyle(s)
+      if (cs.textAlign !== 'center') notCenter++
+      cv.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`
+      const avail = box.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+      let worst = 0
+      for (const o of s.options) worst = Math.max(worst, cv.measureText(o.textContent || '').width)
+      if (worst > avail + 1) {
+        clipped++
+        if (sample.length < 3) sample.push(`${s.getAttribute('aria-label') || '?'} ${Math.round(worst)}>${Math.round(avail)}`)
+      }
+      // 竖向：定高的下拉不许把字挤没（内容盒至少 1.2 倍行高）
+      const innerH = box.height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 2
+      const lineH = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.5
+      if (innerH < parseFloat(cs.fontSize) * 1.15 && lineH > innerH) {
+        clipped++
+        if (sample.length < 3) sample.push(`竖向内盒 ${Math.round(innerH)}px < 字高`)
+      }
+    })
+    return { total, notCenter, clipped, sample }
+  })
+}
+
+const selPages = [
+  ['characters', 1280, 840],
+  ['chapters', 1280, 840],
+  ['setting', 1280, 840],
+  ['characters', 960, 620],
+  ['chapters', 960, 620],
+]
+let selTotal = 0
+for (const [hash, w, h] of selPages) {
+  const a = await selAudit(hash, w, h)
+  selTotal += a.total
+  checkOk(`${w} ${hash} 下拉文字居中（偏了 ${a.notCenter} 个 / 共 ${a.total}）`, a.notCenter === 0, a.notCenter)
+  checkOk(`${w} ${hash} 下拉一个字都不许截（${a.clipped} 个）`, a.clipped === 0, a.sample)
+}
+checkOk(`下拉总数对得上（≥40 个量到）`, selTotal >= 40, selTotal)
 
 check('页面无 JS 报错', errors.length, 0)
 

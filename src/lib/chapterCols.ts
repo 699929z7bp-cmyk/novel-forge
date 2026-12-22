@@ -21,12 +21,13 @@ export const COL_DEFAULTS: Record<ColKey, number> = {
   storyDay: 64,
   goal: 180,
   conflict: 180,
-  hook: 84,
-  pleasure: 84,
+  // 钩子 / 爽点 / 状态这几列里塞的是下拉框：撑够「新信息」「写作中」三个字
+  hook: 92,
+  pleasure: 92,
   people: 130,
   wordTarget: 84,
   words: 64,
-  status: 72,
+  status: 88,
 }
 
 export const COL_MIN = 80

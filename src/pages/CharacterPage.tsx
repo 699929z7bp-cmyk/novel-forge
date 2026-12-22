@@ -30,6 +30,8 @@ import { CharacterReverseDialog } from '../components/CharacterReverseDialog'
 import { buildCharacterListCsv, buildRelationsCsv } from '../lib/export/relations'
 import { exportGraphPng, exportGraphSvg } from '../lib/export/graph'
 import { downloadFile } from '../lib/export'
+import { ConflictMatrix } from '../components/ConflictMatrix'
+import { RelationTimeline } from '../components/RelationTimeline'
 
 /**
  * 人物卡头部的「出场 7 章」徽章（B9 / C-P1-7）。
@@ -330,10 +332,19 @@ function CharacterInner() {
    * 其余三种只是「临时看法」，不动库。
    */
   const [charSort, setCharSort] = useState<CharSort>('manual')
+  /** 群像结构（矩阵 / 演进）用和档案区同一套顺序：换排序时两张表一起换，人不会跳位 */
+  const matrixChars = useMemo(
+    () => sortCharacters(characters ?? [], charSort, { seen }),
+    [characters, charSort, seen],
+  )
   /** 批量选择默认关：30 张卡常驻一列复选框是噪声，要删一批时再开 */
   const [bulkOn, setBulkOn] = useState(false)
   /** 「从正文反推人物」对话框（B10 / C-P1-8） */
   const [reverseOpen, setReverseOpen] = useState(false)
+  /** 群像结构区两种看法（B11）：矩阵 / 演进 */
+  const [groupView, setGroupView] = useState<'matrix' | 'timeline'>('matrix')
+  /** 群像结构默认收起：页面上半部分已经够长，矩阵是想看时才看的东西 */
+  const [groupOpen, setGroupOpen] = useState(false)
   /** 关系图那张 SVG：导出 PNG / SVG 直接从 DOM 拿（页面上只有一张） */
   const graphSvg = () => document.querySelector<SVGSVGElement>('svg[data-testid="nf-rel-graph"]')
   /** 导出关系表 CSV（B10 / C-P1-9）：名字解析不到的边留空，不报错 */
@@ -730,6 +741,65 @@ function CharacterInner() {
               </Btn>
             )}
           </div>
+        )}
+      </Section>
+
+      <Section
+        title="群像结构"
+        desc={
+          groupOpen
+            ? '同一批人两种看法：矩阵看「谁和谁从没同框」，演进看「关系在哪一章长出来」。都只读，改还是去下面的关系区。'
+            : '点「展开」：矩阵看谁和谁从没同框，演进看关系在哪一章长出来。'
+        }
+        actions={
+          <div className="flex items-center gap-1.5">
+            {groupOpen && (
+            <button
+              type="button"
+              data-testid="nf-groupview-matrix"
+              aria-pressed={groupView === 'matrix'}
+              onClick={() => setGroupView('matrix')}
+              className={`rounded-md border px-2 py-0.5 text-small transition-colors ${
+                groupView === 'matrix' ? 'border-brand/40 bg-brand/10 text-brand' : 'border-line text-ink-soft hover:text-ink'
+              }`}
+            >
+              冲突矩阵
+            </button>
+            )}
+            {groupOpen && (
+            <button
+              type="button"
+              data-testid="nf-groupview-timeline"
+              aria-pressed={groupView === 'timeline'}
+              onClick={() => setGroupView('timeline')}
+              className={`rounded-md border px-2 py-0.5 text-small transition-colors ${
+                groupView === 'timeline' ? 'border-brand/40 bg-brand/10 text-brand' : 'border-line text-ink-soft hover:text-ink'
+              }`}
+            >
+              关系演进
+            </button>
+            )}
+            <button
+              type="button"
+              data-testid="nf-group-open"
+              aria-expanded={groupOpen}
+              onClick={() => setGroupOpen((v) => !v)}
+              className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+            >
+              {groupOpen ? '收起' : '展开'}
+            </button>
+          </div>
+        }
+      >
+        {!groupOpen ? null : groupView === 'matrix' ? (
+          <ConflictMatrix
+            characters={matrixChars}
+            relations={relationsAll}
+            chapterTotal={(chapters ?? []).length}
+            roleColor={roleColor}
+          />
+        ) : (
+          <RelationTimeline characters={matrixChars} relations={relationsAll} chapterTotal={(chapters ?? []).length} />
         )}
       </Section>
 

@@ -282,6 +282,8 @@ await page.goto(`${BASE}/#/characters`, { waitUntil: 'domcontentloaded' })
 await page.reload({ waitUntil: 'domcontentloaded' })
 await page.getByText('弧线速览').first().waitFor({ timeout: 20000 })
 const purgeBtn = page.getByRole('button', { name: '清理失效关系' })
+// 入口是在关系区载完之后才出现的：先等它挂上来再数，直接数会读到 0（新机器上偶发）
+await purgeBtn.first().waitFor({ timeout: 15000 })
 ok('失效边出现「清理失效关系」入口', (await purgeBtn.count()) === 1)
 await purgeBtn.click()
 await sleep(250)

@@ -175,9 +175,21 @@ try {
       return m ? Number(m[1].replace(/,/g, '')) : null
     })
 
+  // 等某个字数稳定落定：写库 + 两页各自重算都要时间，固定 sleep 在门禁满载时会假红
+  const waitWords = async (page, want, tries = 40) => {
+    for (let i = 0; i < tries; i++) {
+      if ((await sideWords(page)) === want) return true
+      await sleep(200)
+    }
+    return false
+  }
+
   // B 页停在总览（只读窗口），拿到初始 10 字
   await B.goto(`${BASE}/#/overview`, { waitUntil: 'domcontentloaded' })
-  await sleep(1200)
+  // 总览的字数块要先挂上再读，否则读到 null（机器一慢就假红）
+  await B.waitForSelector('[data-testid="sidebar-words"], [data-testid="manuscript-words"]', { timeout: 20000 })
+  await waitWords(B, 10)
+  await B.waitForTimeout(200)
   check('两页初始字数都是 10', { A: await sideWords(A), B: await sideWords(B) }, { A: 10, B: 10 })
 
   // A 页进正文，补 5 个字
@@ -190,7 +202,9 @@ try {
   await ta.click()
   await ta.press('End')
   await ta.type('甲乙丙丁戊', { delay: 25 })
-  await A.waitForTimeout(1200)
+  await waitWords(A, 15)
+  await waitWords(B, 15)
+  await A.waitForTimeout(300)
 
   const after = { A: await sideWords(A), B: await sideWords(B) }
   check('A 页写完是 15', after.A, 15)
@@ -200,7 +214,9 @@ try {
   // 再写 5 个字：确认是持续同步，不是只对了一次
   await ta.press('End')
   await ta.type('天地玄黄宇', { delay: 25 })
-  await A.waitForTimeout(1200)
+  await waitWords(A, 20)
+  await waitWords(B, 20)
+  await A.waitForTimeout(300)
   check('第二次写完后两页都是 20', { A: await sideWords(A), B: await sideWords(B) }, { A: 20, B: 20 })
 
   check('全程无页面异常', errors, [])
