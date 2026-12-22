@@ -510,8 +510,49 @@ function CharacterInner() {
           </>
         }
       >
+        {/* 吸顶功能位索引（C-P0-6 第 5 条）：人在第 20 张卡时，不用滚回页面顶上点配额卡。
+            和体检条那六张卡是同一个 roleFilter，点哪个都算数 */}
+        <div
+          data-testid="nf-role-index"
+          className="sticky top-0 z-10 -mt-1 mb-2 flex flex-wrap items-center gap-1.5 rounded-lg border border-line bg-surface/95 px-2 py-1.5 backdrop-blur"
+        >
+          <span className="text-small text-ink-soft/85">功能位</span>
+          {stats.roles.map((r) => {
+            const on = roleFilter === r.role
+            return (
+              <button
+                key={r.role}
+                type="button"
+                aria-pressed={on}
+                onClick={() => pickRole(r.role)}
+                title={`${r.role}：${r.count} 人 / 要 ${r.label}`}
+                className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-small transition-colors ${
+                  on
+                    ? 'border-brand/45 bg-brand/10 text-brand'
+                    : r.ok
+                      ? 'border-line text-ink-soft hover:text-ink'
+                      : 'border-warn-line-strong bg-warn-bg text-warn-ink-soft'
+                }`}
+              >
+                {r.role}
+                <b className="tabular-nums font-medium">{r.count}</b>
+              </button>
+            )
+          })}
+          {roleFilter && (
+            <button
+              type="button"
+              onClick={() => setRoleFilter('')}
+              className="ml-auto rounded-md border border-line px-1.5 py-0.5 text-small text-ink-soft transition-colors hover:text-ink"
+            >
+              看清全部
+            </button>
+          )}
+        </div>
+
         <EntityList
           table={db.characters}
+          defaultCollapsed
           projectId={projectId}
           fields={fields}
           deleteNote={(row) =>
