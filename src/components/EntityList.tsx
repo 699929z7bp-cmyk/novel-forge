@@ -33,6 +33,13 @@ export interface FieldDef {
   placeholder?: string
   /** 占满整行 */
   wide?: boolean
+  /**
+   * 字段分组标题（B9 / C-P1-6）：同名连续渲染成一个小节，可折叠。
+   * 不传 = 老行为（14 项平铺在 868px 的卡里）。
+   */
+  group?: string
+  /** 必填：空着时那一格出黄框 + 标「必填」（三件套用） */
+  required?: boolean
   /** number / chapter 的最小值与步长；chapter 默认 1 / 1 */
   min?: number
   max?: number
@@ -133,6 +140,49 @@ function EntityCard<T extends RowLike>({
     fields.filter((f) => f.type === 'chapter' || f.type === 'positiveInt').map((f) => f.key),
   )
   const sanitizeKey = (key: string) => isVolumeKey(key) || intKeys.has(key)
+  // 字段分组（B9 / C-P1-6）：同名相邻字段并成一个小节，卡片从「14 项平铺 868px」变成 5 个可折叠小节
+  const hasValue = (v: unknown) =>
+    Array.isArray(v) ? v.length > 0 : v == null ? false : typeof v === 'string' ? v.trim() !== '' : true
+  const fieldGroups: { key: string; fields: FieldDef[] }[] = []
+  for (const f of fields) {
+    const key = f.group ?? ''
+    const hit = fieldGroups.find((g) => g.key === key)
+    if (hit) hit.fields.push(f)
+    else fieldGroups.push({ key, fields: [f] })
+  }
+  // 只记「点过」的组：默认开着的组（三件套）被收起来也能记住
+  const [groupFlip, setGroupFlip] = useState<Record<string, boolean>>({})
+  const groupDefaultOpen = (key: string) => key.startsWith('三件套')
+  const groupOpen = (key: string) => (groupFlip[key] ? !groupDefaultOpen(key) : groupDefaultOpen(key))
+  const toggleGroup = (key: string) => setGroupFlip((prev) => ({ ...prev, [key]: !prev[key] }))
+  const renderOne = (f: FieldDef) => {
+    const labelId = `${uid}-${f.key}`
+    const empty = !hasValue((draft as unknown as Record<string, unknown>)[f.key])
+    // 必填没写：整格黄框 —— 光靠标签上的两个字，作者扫卡时看不见
+    const warn = Boolean(f.required) && empty
+    return (
+      <div
+        key={f.key}
+        data-testid={warn ? `nf-req-missing-${f.key}` : undefined}
+        className={`${f.wide ? 'col-span-2' : ''} ${warn ? 'rounded-lg px-2 py-1.5 ring-1 ring-warn-line-strong' : ''}`}
+      >
+        <span id={labelId} className="mb-1 flex items-center gap-1.5 text-small font-medium text-ink-soft">
+          {f.label}
+          {f.required && (
+            <span className={warn ? 'rounded bg-warn-bg px-1 text-warn-ink-soft' : 'text-ink-soft/55'}>必填</span>
+          )}
+        </span>
+        {renderField(
+          f,
+          (draft as unknown as Record<string, unknown>)[f.key],
+          (v) => patch(f.key, v),
+          labelId,
+          readOnly,
+          characters,
+        )}
+      </div>
+    )
+  }
   const pending = useRef<Record<string, unknown>>({})
   const timer = useRef<number | undefined>(undefined)
   const dirty = useRef(false)
@@ -316,22 +366,33 @@ function EntityCard<T extends RowLike>({
         </div>
       </div>
       {isOpen && (
-        <div className="grid gap-3 p-4 grid-cols-2">
-          {fields.map((f) => {
-            const labelId = `${uid}-${f.key}`
+        <div className="space-y-2 p-4">
+          {fieldGroups.map((g) => {
+            const filled = g.fields.filter((f) => hasValue((draft as unknown as Record<string, unknown>)[f.key])).length
+            const missingRequired = g.fields.filter(
+              (f) => f.required && !hasValue((draft as unknown as Record<string, unknown>)[f.key]),
+            ).length
+            // 没分组的字段照老样子平铺（别的表还在用这个组件）
+            if (!g.key) return <div key="flat" className="grid gap-3 grid-cols-2">{g.fields.map(renderOne)}</div>
+            const open = groupOpen(g.key)
             return (
-              <div key={f.key} className={f.wide ? 'col-span-2' : undefined}>
-                <span id={labelId} className="mb-1 block text-small font-medium text-ink-soft">
-                  {f.label}
-                </span>
-                {renderField(
-                  f,
-                  (draft as unknown as Record<string, unknown>)[f.key],
-                  (v) => patch(f.key, v),
-                  labelId,
-                  readOnly,
-                  characters,
-                )}
+              <div key={g.key} data-testid={`nf-group-${g.key}`} className="rounded-lg border border-line/80">
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => toggleGroup(g.key)}
+                  className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-1.5 text-left transition-colors hover:bg-paper/60"
+                >
+                  <span className="w-3 text-small text-ink-soft">{open ? '▾' : '▸'}</span>
+                  <span className="text-small font-medium text-ink">{g.key}</span>
+                  <span className="text-small tabular-nums text-ink-soft/85">
+                    {filled}/{g.fields.length}
+                  </span>
+                  {missingRequired > 0 && (
+                    <span className="text-small text-warn-ink-soft">缺 {missingRequired} 项必填</span>
+                  )}
+                </button>
+                {open && <div className="grid gap-3 px-2.5 pb-2.5 pt-1 grid-cols-2">{g.fields.map(renderOne)}</div>}
               </div>
             )
           })}
@@ -506,6 +567,7 @@ export function EntityList<T extends RowLike>({
   /** 默认收起：人物这种 30+ 张的页面，收起态只留标题行 + 徽章 */
   defaultCollapsed,
   idFilter,
+  sortRows,
   bulk,
   characters,
   rowExtra,
@@ -549,6 +611,11 @@ export function EntityList<T extends RowLike>({
    * null / 不传 = 不过滤；空数组 = 故意的 0 张，别当成「不过滤」
    */
   idFilter?: ID[] | null
+  /**
+   * 外面的排序器（B9 / C-P1-10）：拿到「已按 order / createdAt 排好的」行，返回新顺序。
+   * 传了就以它为准 —— 人物页要在「手动 / 功能位 / 首现章 / 姓名」之间切。
+   */
+  sortRows?: (rows: T[]) => T[]
   /** 批量选择：复选框 + 底部批量删除条 */
   bulk?: boolean
   /** character-picker 字段候选项 */
@@ -644,8 +711,8 @@ export function EntityList<T extends RowLike>({
 
   const q = query.trim().toLowerCase()
   const hasVolume = fields.some((f) => f.key === 'revealVolume')
-  const visible = [...(rows ?? [])]
-    .sort((a, b) => sortKey(a) - sortKey(b))
+  const base = [...(rows ?? [])].sort((a, b) => sortKey(a) - sortKey(b))
+  const visible = (sortRows ? sortRows(base) : base)
     .filter((r) => {
       const rec = r as unknown as Record<string, unknown>
       // 两边都 trim：配额统计是用 trim 过的值算的，这里不 trim 会「数字 2、筛出来 1」
@@ -829,6 +896,20 @@ export function EntityList<T extends RowLike>({
           >
             全部展开
           </button>
+        </div>
+      )}
+      {bulk && !readOnly && visible.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-small text-ink-soft">
+          {/* 一次删 5 个人不该点 5 下勾：先把当前筛选出来的全勾上，再单个取消 */}
+          <button
+            type="button"
+            onClick={() => setSelected(new Set(visible.map((r) => r.id!).filter((x) => x != null)))}
+            disabled={selected.size >= visible.length}
+            className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/35 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            全选当前 {visible.length} 张
+          </button>
+          <span className="tabular-nums">已选 {selected.size}</span>
         </div>
       )}
       {hint && <p className="text-small leading-relaxed text-ink-soft">{hint}</p>}

@@ -148,6 +148,11 @@ export interface CharacterRow extends BaseRow {
   factionId?: ID
   /** 人物弧光：起点 → 终点的变化（可选） */
   arc?: string
+  /**
+   * 手排顺序（0.1.63 起）：档案区点 ↑ ↓ 时写入，1 起连续。
+   * 没写过的按 createdAt 排在后面 —— 老数据不用迁移。
+   */
+  order?: number
 }
 
 export interface PowerTier {

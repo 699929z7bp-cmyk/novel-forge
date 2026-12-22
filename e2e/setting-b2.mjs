@@ -160,6 +160,14 @@ try {
     if (await expandAll.first().isEnabled()) await expandAll.first().click()
     await sleep(400)
   }
+  // B9 起卡片字段分成 5 个可折叠小节（三件套默认开、其余收起）：
+  // 标签仍在这张卡里，但要多点一下小节头 —— 点前几张卡的收起小节就够了
+  for (let i = 0; i < 12; i++) {
+    const closed = page.locator('[data-testid^="nf-group-"] button[aria-expanded="false"]')
+    if ((await closed.count()) === 0) break
+    await closed.first().click()
+    await sleep(120)
+  }
   const charBody = await page.locator('main').first().innerText()
   for (const label of ['外貌形象', '性格', '口头禅 / 语言习惯', '信物 / 随身物', '阵营', '人物弧光']) {
     check(`人物字段「${label}」在人物谱系可见`, charBody.includes(label), true)
