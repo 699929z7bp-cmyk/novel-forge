@@ -105,6 +105,17 @@ await page.goto(`${BASE}/#/characters`, { waitUntil: 'domcontentloaded' })
 await page.reload({ waitUntil: 'domcontentloaded' })
 await page.getByText('弧线速览').first().waitFor({ timeout: 20000 })
 
+/* B6 起人物档案默认收起：这些用例要动卡里的输入框，先点「全部展开」 */
+const expandArchive = async () => {
+  const b = page.getByRole('button', { name: '全部展开' })
+  if (await b.count()) {
+    if (await b.first().isEnabled()) await b.first().click()
+    await sleep(200)
+  }
+}
+
+await expandArchive()
+
 const bodyText = async () => (await page.locator('body').innerText()).replace(/\s+/g, ' ')
 
 /* 1. 体检条：阵营对不上 1（只有李四） */

@@ -12,6 +12,7 @@ import { Badge, Btn, Checkbox, EmptyHint, Input, Select, Textarea } from './ui'
 import { TagInput } from './TagInput'
 import { ConfirmButton } from './ConfirmButton'
 import { CharacterPicker } from './CharacterPicker'
+import { WINDOW_INIT, nextShown, remaining, windowLabel } from '../lib/listWindow'
 
 export interface FieldDef {
   key: string
@@ -75,6 +76,8 @@ function EntityCard<T extends RowLike>({
   canDown,
   cardId,
   collapsible,
+  open,
+  onToggleOpen,
   bulk,
   selected,
   onToggleSelect,
@@ -101,6 +104,9 @@ function EntityCard<T extends RowLike>({
   cardId?: string
   /** 卡片可折叠正文区；不传则常驻展开 */
   collapsible?: boolean
+  /** 展开与否由列表统一管：工具条要能一次收起三十张 */
+  open?: boolean
+  onToggleOpen?: () => void
   /** 批量选择：头部显示复选框 */
   bulk?: boolean
   selected?: boolean
@@ -118,7 +124,8 @@ function EntityCard<T extends RowLike>({
   focus?: boolean
 }) {
   const [draft, setDraft] = useState<T>(row)
-  const [open, setOpen] = useState(true)
+  // 常驻展开的页面（不传 collapsible）照旧；能收起的页面由列表决定
+  const isOpen = collapsible ? Boolean(open) : true
   // 字段名是 <span>，控件是兄弟节点：不显式指过去，读屏只会念「编辑框」
   const uid = useId()
   // chapter / positiveInt / 卷次都是「从 1 起的整数」：入口与入库前都过一遍 clampVolume
@@ -228,7 +235,7 @@ function EntityCard<T extends RowLike>({
   return (
     <div
       id={cardId}
-      className={`rounded-xl border bg-surface ${
+      className={`group rounded-xl border bg-surface ${
         focus ? 'border-brand/45 ring-2 ring-brand/25' : 'border-line'
       }`}
     >
@@ -245,7 +252,7 @@ function EntityCard<T extends RowLike>({
             className={`min-w-0 break-words text-sm font-semibold text-ink ${
               collapsible ? 'cursor-pointer select-none' : undefined
             }`}
-            onClick={collapsible ? () => setOpen((v) => !v) : undefined}
+            onClick={collapsible ? onToggleOpen : undefined}
           >
             {titleValue || (titleIndex != null ? `第 ${titleIndex} 卷` : <span className="font-normal text-ink-soft/85">未命名</span>)}
           </span>
@@ -255,12 +262,12 @@ function EntityCard<T extends RowLike>({
           {collapsible && (
             <button
               type="button"
-              aria-label={open ? '折叠卡片' : '展开卡片'}
-              aria-expanded={open}
-              onClick={() => setOpen((v) => !v)}
+              aria-label={isOpen ? `折叠「${titleValue || '未命名'}」` : `展开「${titleValue || '未命名'}」`}
+              aria-expanded={isOpen}
+              onClick={onToggleOpen}
               className="inline-flex h-11 w-11 items-center justify-center rounded-md text-small text-ink-soft/85 transition hover:bg-paper-deep hover:text-ink"
             >
-              {open ? '▾' : '▸'}
+              {isOpen ? '▾' : '▸'}
             </button>
           )}
           {label.text && (
@@ -297,7 +304,10 @@ function EntityCard<T extends RowLike>({
               itemName={titleValue || '未命名'}
               detail={deleteNote}
               title="删除这一条？（可在回收站恢复 7 天）"
-              className="inline-flex h-11 shrink-0 items-center rounded-md px-3 text-small text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-danger-bg hover:text-danger-ink"
+              // 收起态 30 张卡各挂一个「删除」= 一列红字噪声；只在该卡被指到 / 键盘聚焦时露出来
+              className={`inline-flex h-11 shrink-0 items-center rounded-md px-3 text-small text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-danger-bg hover:text-danger-ink ${
+                collapsible && !isOpen ? 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100' : ''
+              }`}
               confirmClassName="inline-flex h-11 shrink-0 items-center rounded-md px-3 text-small font-medium text-danger-ink hover:bg-danger-bg-strong"
             >
               删除
@@ -305,7 +315,7 @@ function EntityCard<T extends RowLike>({
           )}
         </div>
       </div>
-      {open && (
+      {isOpen && (
         <div className="grid gap-3 p-4 grid-cols-2">
           {fields.map((f) => {
             const labelId = `${uid}-${f.key}`
@@ -493,6 +503,8 @@ export function EntityList<T extends RowLike>({
   onAdd,
   cardId,
   collapsible,
+  /** 默认收起：人物这种 30+ 张的页面，收起态只留标题行 + 徽章 */
+  defaultCollapsed,
   bulk,
   characters,
   rowExtra,
@@ -529,6 +541,8 @@ export function EntityList<T extends RowLike>({
   cardId?: (row: T) => string
   /** 卡片可折叠正文区 */
   collapsible?: boolean
+  /** 默认收起（配合 collapsible）：30 张卡不该一进来就全展开 */
+  defaultCollapsed?: boolean
   /** 批量选择：复选框 + 底部批量删除条 */
   bulk?: boolean
   /** character-picker 字段候选项 */
@@ -550,6 +564,25 @@ export function EntityList<T extends RowLike>({
   )
   const [query, setQuery] = useState('')
   const [filterVal, setFilterVal] = useState('')
+  /**
+   * 卡片的展开状态：集合里存的是「和默认不一样的」那些 id。
+   * 默认收起（defaultCollapsed）时集合 = 展开的；默认展开时集合 = 收起的。
+   * 这样两个按钮都只有一行逻辑，也不会在数据到达前就写死一批 id。
+   */
+  const [flipped, setFlipped] = useState<Set<ID>>(new Set())
+  const isOpen = (id: ID) => (defaultCollapsed ? flipped.has(id) : !flipped.has(id))
+  const toggleOpen = (id: ID) =>
+    setFlipped((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  const openCount = (list: T[]) => list.filter((r) => r.id != null && isOpen(r.id)).length
+  const collapseAll = () =>
+    setFlipped(defaultCollapsed ? new Set() : new Set(visible.map((r) => r.id!).filter((x) => x != null)))
+  const expandAll = () =>
+    setFlipped(defaultCollapsed ? new Set(visible.map((r) => r.id!).filter((x) => x != null)) : new Set())
   /** 有外面给的 filterValue 就以它为准，内部只负责兜底 */
   const fv = filterValue ?? filterVal
   const setFv = (v: string) => {
@@ -603,11 +636,9 @@ export function EntityList<T extends RowLike>({
     return () => window.removeEventListener('keydown', onKey)
   }, [readOnly])
 
-  if (!rows) return <div className="h-24 animate-pulse rounded-xl bg-paper-deep" />
-
   const q = query.trim().toLowerCase()
   const hasVolume = fields.some((f) => f.key === 'revealVolume')
-  const visible = [...rows]
+  const visible = [...(rows ?? [])]
     .sort((a, b) => sortKey(a) - sortKey(b))
     .filter((r) => {
       const rec = r as unknown as Record<string, unknown>
@@ -620,6 +651,56 @@ export function EntityList<T extends RowLike>({
       }
       return true
     })
+
+  /* 窗口化（C-P0-6）：30 人时 645 个控件、DOM 6914；先挂 40 张，滚到底再追加 40。
+     张数变了（换筛选 / 搜索）就回到 40，避免「筛完只剩 3 张还挂着 40 张的空档」 */
+  const [shown, setShown] = useState(WINDOW_INIT)
+  useEffect(() => {
+    setShown(WINDOW_INIT)
+  }, [q, fv, onlyUnmarked])
+
+  /** 被 route 深链点名的卡一定要在 DOM 里，否则 scrollIntoView 找不到目标就永远不重试 */
+  useEffect(() => {
+    if (focusId == null) return
+    const at = visible.findIndex((r) => r.id === focusId)
+    if (at >= 0 && at >= shown) setShown(at + 1)
+    // 深链点名的卡直接展开：滚过去看到一条折起来的标题行等于没到
+    if (defaultCollapsed && at >= 0) setFlipped((prev) => (prev.has(focusId) ? prev : new Set(prev).add(focusId)))
+  }, [focusId, shown, visible, defaultCollapsed])
+
+  const moreRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = moreRef.current
+    if (!el || shown >= visible.length) return
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) setShown((v) => nextShown(v, visible.length))
+      },
+      { rootMargin: '600px' },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [shown, visible.length])
+
+  // 骨架要长成「以后的样子」：三张卡的高度，不是一条 96px 的横杠。
+  // 否则数据一到页面高度瞬间撑开，滚动位置归零（C-P1-12）
+  if (!rows)
+    return (
+      <div className="space-y-3" aria-busy="true" aria-label="还在读这一栏">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="rounded-xl border border-line bg-surface">
+            <div className="flex items-center gap-2 border-b border-line px-4 py-3">
+              <div className="h-3.5 w-24 animate-pulse rounded bg-paper-deep" />
+              <div className="h-3 w-12 animate-pulse rounded bg-paper-deep" />
+            </div>
+            <div className="space-y-3 p-4">
+              <div className="h-9 animate-pulse rounded bg-paper-deep/70" />
+              <div className="h-9 animate-pulse rounded bg-paper-deep/70" />
+            </div>
+          </div>
+        ))}
+      </div>
+    )
 
   const add = async () => {
     if (readOnly) return
@@ -720,6 +801,29 @@ export function EntityList<T extends RowLike>({
           </span>
         </div>
       )}
+      {collapsible && visible.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-small text-ink-soft">
+          <span className="tabular-nums" role="status" aria-live="polite">
+            当前展开 {openCount(visible)} 张
+          </span>
+          <button
+            type="button"
+            onClick={collapseAll}
+            disabled={openCount(visible) === 0}
+            className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/35 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            全部收起
+          </button>
+          <button
+            type="button"
+            onClick={expandAll}
+            disabled={openCount(visible) === visible.length}
+            className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/35 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            全部展开
+          </button>
+        </div>
+      )}
       {hint && <p className="text-small leading-relaxed text-ink-soft">{hint}</p>}
       {visible.length === 0 ? (
         <EmptyHint>
@@ -732,7 +836,7 @@ export function EntityList<T extends RowLike>({
         </EmptyHint>
       ) : (
         <div className="space-y-3">
-          {visible.map((row, i) => (
+          {visible.slice(0, shown).map((row, i) => (
             <EntityCard
               key={row.id}
               row={row}
@@ -755,8 +859,22 @@ export function EntityList<T extends RowLike>({
               derive={derive}
               deleteNote={deleteNote?.(row) ?? undefined}
               focus={focusId != null && row.id === focusId}
+              open={row.id != null && isOpen(row.id)}
+              onToggleOpen={() => row.id != null && toggleOpen(row.id)}
             />
           ))}
+          {shown < visible.length && (
+            <div ref={moreRef} className="flex items-center justify-center gap-2 py-2 text-small text-ink-soft">
+              <span className="tabular-nums">{windowLabel(shown, visible.length)}</span>
+              <button
+                type="button"
+                onClick={() => setShown((v) => nextShown(v, visible.length))}
+                className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/35 hover:text-ink"
+              >
+                再显示 {remaining(shown, visible.length)} 张
+              </button>
+            </div>
+          )}
         </div>
       )}
       {bulk && !readOnly && selected.size > 0 && (

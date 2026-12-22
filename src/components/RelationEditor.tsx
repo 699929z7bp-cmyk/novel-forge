@@ -17,6 +17,7 @@ import {
 } from '../lib/saveStatus'
 import { ConfirmButton } from './ConfirmButton'
 import { Btn, EmptyHint, Input, Select } from './ui'
+import { REL_PAGE, nextShown, pageLabel, remaining } from '../lib/listWindow'
 
 /**
  * 关系编辑：一条 = 两个人 + 关系类型 + 建立章 + 备注。
@@ -272,6 +273,12 @@ export function RelationEditor({
     return () => window.removeEventListener('keydown', onKey)
   }, [readOnly])
 
+  /** 关系区分页（C-P0-6）：默认 10 条，够看完再往下翻 */
+  const [relShown, setRelShown] = useState(REL_PAGE)
+  useEffect(() => {
+    setRelShown(REL_PAGE)
+  }, [focusId, relations?.length])
+
   if (!relations) return <div className="h-20 animate-pulse rounded-xl bg-paper-deep" />
 
   const shown = focusId == null ? relations : relations.filter((r) => r.fromId === focusId || r.toId === focusId)
@@ -389,7 +396,7 @@ export function RelationEditor({
         // 8 条长备注就能把这一节撑到 1000px，把「弧线速览」「人物档案」顶到三屏之外。
         // 列表本身给个视口上限、自己滚；上面「+ 连一条关系」和下面的失效清理始终露在外面。
         <div className="max-h-[42vh] space-y-2 overflow-y-auto pr-0.5">
-          {shown.map((r) => (
+          {shown.slice(0, relShown).map((r) => (
             <Row
               key={r.id}
               row={r}
@@ -398,6 +405,29 @@ export function RelationEditor({
               onDelete={(row) => void trashRows([row], true)}
             />
           ))}
+        </div>
+      )}
+
+      {shown.length > REL_PAGE && (
+        <div className="flex items-center gap-2 text-small text-ink-soft">
+          <span className="tabular-nums">{pageLabel(relShown, shown.length)}</span>
+          {relShown < shown.length ? (
+            <button
+              type="button"
+              onClick={() => setRelShown((n) => nextShown(n, shown.length, REL_PAGE))}
+              className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/35 hover:text-ink"
+            >
+              再显示 {remaining(relShown, shown.length)} 条
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setRelShown(REL_PAGE)}
+              className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/35 hover:text-ink"
+            >
+              收起到 {REL_PAGE} 条
+            </button>
+          )}
         </div>
       )}
 
