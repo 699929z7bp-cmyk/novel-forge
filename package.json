@@ -2,7 +2,7 @@
   "name": "novel-forge",
   "private": true,
   "license": "UNLICENSED",
-  "version": "0.1.66",
+  "version": "0.1.67",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -36,7 +36,7 @@
     "desktop:installer": "tauri build --no-bundle && \"%LOCALAPPDATA%\\tauri\\NSIS\\Bin\\makensis.exe\" /V2 /INPUTCHARSET UTF8 installer/novel-forge.nsi",
     "desktop:no-build": "pwsh -NoProfile -File scripts/build-installer.ps1 -SkipBuild",
     "test:e2e:characters": "node e2e/verify-character-foreshadow.mjs",
-    "test:e2e:character": "node e2e/preflight.mjs && node e2e/character-b1.mjs && node e2e/character-b2.mjs && node e2e/character-b3.mjs && node e2e/character-layout.mjs && node e2e/character-b4.mjs && node e2e/character-b5.mjs && node e2e/character-b6.mjs && node e2e/character-b7.mjs && node e2e/character-b8.mjs && node e2e/character-b9.mjs && node e2e/character-b10.mjs && node e2e/character-b11.mjs",
+    "test:e2e:character": "node e2e/preflight.mjs && node e2e/character-b1.mjs && node e2e/character-b2.mjs && node e2e/character-b3.mjs && node e2e/character-layout.mjs && node e2e/character-b4.mjs && node e2e/character-b5.mjs && node e2e/character-b6.mjs && node e2e/character-b7.mjs && node e2e/character-b8.mjs && node e2e/character-b9.mjs && node e2e/character-b10.mjs && node e2e/character-b11.mjs && node e2e/character-b13.mjs",
     "test:e2e:character:b1": "node e2e/character-b1.mjs",
     "test:e2e:character:b2": "node e2e/character-b2.mjs",
     "test:e2e:character:b3": "node e2e/character-b3.mjs",
@@ -79,7 +79,8 @@
     "test:e2e:setting:b24": "node e2e/setting-b24.mjs",
     "test:e2e:setting:b25": "node e2e/setting-b25.mjs",
     "test:e2e:character:b10": "node e2e/character-b10.mjs",
-    "test:e2e:character:b11": "node e2e/character-b11.mjs"
+    "test:e2e:character:b11": "node e2e/character-b11.mjs",
+    "test:e2e:character:b13": "node e2e/character-b13.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",

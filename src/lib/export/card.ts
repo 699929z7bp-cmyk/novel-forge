@@ -69,25 +69,17 @@ export function cardHeight(input: CardInput, width = CARD_W): number {
 
 const FONT_STACK = '"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif'
 
-/** 画一张卡，返回 PNG 字节。纯 canvas，不依赖 DOM 之外的东西 */
-export async function renderCard(input: CardInput, scale = 2): Promise<BuiltFile> {
+/** 把一张卡画在画布上「从 top 开始、高 height」的那一段（单张和拼长图共用一套画法） */
+function paintCard(ctx: CanvasRenderingContext2D, input: CardInput, top: number, height: number) {
   const width = CARD_W
-  const height = cardHeight(input, width)
-  const canvas = document.createElement('canvas')
-  canvas.width = width * scale
-  canvas.height = height * scale
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('这台机器不给画布，导不了图')
-  ctx.scale(scale, scale)
-
   // 底：浅纸色 + 顶部一条品牌色，深色主题下也照这个来（导出物要能当素材，不跟主题变）
   ctx.fillStyle = '#faf8f4'
-  ctx.fillRect(0, 0, width, height)
+  ctx.fillRect(0, top, width, height)
   ctx.fillStyle = '#2f6b57'
-  ctx.fillRect(0, 0, width, 6)
+  ctx.fillRect(0, top, width, 6)
 
   const inner = width - CARD_PAD * 2
-  let y = CARD_PAD
+  let y = top + CARD_PAD
 
   ctx.fillStyle = '#7c7a74'
   ctx.font = `16px ${FONT_STACK}`
@@ -137,12 +129,63 @@ export async function renderCard(input: CardInput, scale = 2): Promise<BuiltFile
   if (input.footer) {
     ctx.fillStyle = '#9c988f'
     ctx.font = `15px ${FONT_STACK}`
-    ctx.fillText(input.footer, CARD_PAD, height - CARD_PAD + 8)
+    ctx.fillText(input.footer, CARD_PAD, top + height - CARD_PAD + 8)
   }
+}
+
+/** 画一张卡，返回 PNG 字节。纯 canvas，不依赖 DOM 之外的东西 */
+export async function renderCard(input: CardInput, scale = 2): Promise<BuiltFile> {
+  const height = cardHeight(input)
+  const canvas = document.createElement('canvas')
+  canvas.width = CARD_W * scale
+  canvas.height = height * scale
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('这台机器不给画布，导不了图')
+  ctx.scale(scale, scale)
+  paintCard(ctx, input, 0, height)
 
   const blob = await new Promise<Blob | null>((res) => canvas.toBlob((b) => res(b), 'image/png'))
   if (!blob) throw new Error('导出失败：画布没给出图')
   return { name: `${safeName(input.title)}.png`, mime: 'image/png', bytes: new Uint8Array(await blob.arrayBuffer()) }
+}
+
+/** 拼长图时两张卡之间留的空：够分得开，又不至于像断页 */
+const SHEET_GAP = 24
+
+/** 长图总高（纯函数，好测）：所有卡 + 卡间空 */
+export function cardSheetHeight(inputs: CardInput[], width = CARD_W): number {
+  if (inputs.length === 0) return 0
+  return inputs.reduce((sum, i) => sum + cardHeight(i, width), 0) + SHEET_GAP * (inputs.length - 1)
+}
+
+/**
+ * 多张卡拼成一张竖长图（C-P2-4）。
+ * 看完即知：一条关系、一次宣发要发给对方 8 个文件是灾难；一张长图能直接丢进群和文档。
+ */
+export async function renderCardSheet(inputs: CardInput[], scale = 2): Promise<BuiltFile> {
+  if (inputs.length === 0) throw new Error('没有勾选任何一张卡')
+  const total = cardSheetHeight(inputs)
+  const canvas = document.createElement('canvas')
+  canvas.width = CARD_W * scale
+  // 画布有高度上限（浏览器约 32767px）：18 张卡在 2 倍图下就会撞顶，提前说清楚而不是导出一张黑图
+  if (total * scale > 32000) throw new Error(`一次拼 ${inputs.length} 张太长了，分两批导`)
+  canvas.height = total * scale
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('这台机器不给画布，导不了图')
+  ctx.scale(scale, scale)
+  let top = 0
+  for (const input of inputs) {
+    const h = cardHeight(input)
+    paintCard(ctx, input, top, h)
+    top += h + SHEET_GAP
+  }
+  const blob = await new Promise<Blob | null>((res) => canvas.toBlob((b) => res(b), 'image/png'))
+  if (!blob) throw new Error('导出失败：画布没给出图')
+  return {
+    name: `${safeName(`人物卡 ×${inputs.length}`)}.png`,
+    mime: 'image/png',
+    bytes: new Uint8Array(await blob.arrayBuffer()),
+  }
 }
 
 const safeName = (s: string): string =>
@@ -154,6 +197,18 @@ const safeName = (s: string): string =>
 /** 直接落盘（导出按钮调这个，失败由调用方 toast）。这里不引 index 的 downloadFile：会绕成循环依赖 */
 export async function exportCard(input: CardInput): Promise<void> {
   const file = await renderCard(input)
+  const view = new Uint8Array(file.bytes)
+  const url = URL.createObjectURL(new Blob([view.buffer as ArrayBuffer], { type: file.mime }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = file.name
+  a.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+/** 直接落盘多张拼成的长图（C-P2-4）；失败由调用方 toast */
+export async function exportCardSheet(inputs: CardInput[]): Promise<void> {
+  const file = await renderCardSheet(inputs)
   const view = new Uint8Array(file.bytes)
   const url = URL.createObjectURL(new Blob([view.buffer as ArrayBuffer], { type: file.mime }))
   const a = document.createElement('a')

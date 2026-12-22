@@ -2,7 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import type { CharacterRow, ID, RelationRow } from '../db/types'
-import { RELATION_TYPES } from '../lib/relations'
+import {
+  RELATION_TYPE_MAXCOUNT,
+  RELATION_TYPE_MAXLEN,
+  mergeRelationType,
+  relationTypeOptions,
+} from '../lib/relations'
 import type { RelationIssue } from '../lib/pedigree'
 import { noteError } from '../lib/errorLog'
 import { restoreSetting, trashSetting } from '../lib/trash'
@@ -33,6 +38,8 @@ function Row({
   readOnly,
   onDelete,
   chapterCount = 0,
+  types,
+  onAddType,
 }: {
   row: RelationRow
   characters: CharacterRow[]
@@ -41,6 +48,10 @@ function Row({
   onDelete?: (row: RelationRow) => void
   /** 这本书现在有幾章：章号超过它就是「还不存在的章」 */
   chapterCount?: number
+  /** 可选的关系类型：预设 8 种 + 本书自建的（C-P2-1） */
+  types: string[]
+  /** 新建一个自定义类型；返回落库后的类型名，null = 没加成 */
+  onAddType?: (name: string) => Promise<string | null>
 }) {
   const [draft, setDraft] = useState<RelationRow>(row)
   const pending = useRef<Record<string, unknown>>({})
@@ -116,6 +127,28 @@ function Row({
     timer.current = window.setTimeout(() => void flushRef.current(), 350)
   }
 
+  /**
+   * 自定义类型（C-P2-1）：选到「+ 自定义类型…」才展开一行输入。
+   * 不做常驻输入框 —— 30 条关系里 29 条用的是预设，多一个空格就是每天多看一眼。
+   */
+  const [typeOpen, setTypeOpen] = useState(false)
+  const [typeName, setTypeName] = useState('')
+  const [typeBusy, setTypeBusy] = useState(false)
+  const commitType = async () => {
+    if (typeBusy || readOnly) return
+    setTypeBusy(true)
+    try {
+      const name = await onAddType?.(typeName)
+      if (name) {
+        patch('type', name)
+        setTypeOpen(false)
+        setTypeName('')
+      }
+    } finally {
+      setTypeBusy(false)
+    }
+  }
+
   const del = async () => {
     if (readOnly || row.id == null) return
     // 先把没落库的 350ms 输入冲掉，免得回收站里存的是「半截备注」
@@ -154,17 +187,32 @@ function Row({
       <div className="col-span-2">
         <Select
           aria-label="关系类型"
+          data-testid="nf-rel-type"
+          className="ctl-select-tight"
           value={draft.type}
           disabled={readOnly}
-          onChange={(e) => patch('type', e.target.value)}
+          onChange={(e) => {
+            // 这一项不是类型，是「再加一种」的入口：不改数据，只把输入行张开
+            if (e.target.value === '__custom__') {
+              setTypeOpen(true)
+              return
+            }
+            patch('type', e.target.value)
+          }}
         >
-          {RELATION_TYPES.map((t) => (
+          {/* types 已经是「预设 8 种 + 本书自建」，父级按这个顺序算好传下来 */}
+          {types.map((t) => (
             <option key={t} value={t}>
               {t}
             </option>
           ))}
-          {!RELATION_TYPES.includes(draft.type as (typeof RELATION_TYPES)[number]) && (
-            <option value={draft.type}>{draft.type}</option>
+          {/* 旧数据里的类型不在任何一张表里也照原样列出来，别把作者写过的东西弄丢 */}
+          {!types.includes(draft.type) && <option value={draft.type}>{draft.type}</option>}
+          {!readOnly && (
+            /* 标签只留 4 个字：这格只有 2 栏宽（46px 可用），「+ 自定义类型…」实测 97px，会被箭头切掉一半 */
+            <option value="__custom__" title="加一种这本书专用的关系类型">
+              自定义…
+            </option>
           )}
         </Select>
       </div>
@@ -233,6 +281,54 @@ function Row({
           {draft.note.length}/80
         </span>
       </div>
+      {typeOpen && (
+        <div
+          data-testid="nf-rel-type-new"
+          className="col-span-12 flex flex-wrap items-center gap-2 rounded-lg border border-brand/30 bg-brand/5 px-2 py-1.5"
+        >
+          <span className="text-small text-ink-soft">新类型</span>
+          <Input
+            aria-label="新关系类型名"
+            maxLength={RELATION_TYPE_MAXLEN}
+            className="min-w-0 flex-1"
+            value={typeName}
+            placeholder={`最多 ${RELATION_TYPE_MAXLEN} 个字，例如「夺舍」`}
+            onChange={(e) => setTypeName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                void commitType()
+              }
+              if (e.key === 'Escape') {
+                setTypeOpen(false)
+                setTypeName('')
+              }
+            }}
+          />
+          <button
+            type="button"
+            data-testid="nf-rel-type-save"
+            disabled={typeBusy || !typeName.trim()}
+            onClick={() => void commitType()}
+            className="rounded-md border border-brand/40 bg-surface px-2 py-0.5 text-small text-brand transition-colors hover:bg-brand/10 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            存成这本书的类型
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setTypeOpen(false)
+              setTypeName('')
+            }}
+            className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:text-ink"
+          >
+            取消
+          </button>
+          <span className="w-full text-small leading-relaxed text-ink-soft/85">
+            存下来以后，这本书每条关系都能直接选它；换设备、备份、同步都跟着书走。
+          </span>
+        </div>
+      )}
     </div>
   )
 }
@@ -266,6 +362,12 @@ export function RelationEditor({
     () => db.relations.where('projectId').equals(projectId).toArray(),
     [projectId],
   )
+  /**
+   * 本书的关系类型（C-P2-1）：预设 8 种 + 作者自己加的。
+   * 存在项目行上而不是 localStorage —— 关系类型是这本书的设定，换设备必须还在。
+   */
+  const project = useLiveQuery(() => db.projects.get(projectId), [projectId])
+  const types = relationTypeOptions(project?.relationTypes)
 
   // 钩子必须在提前 return 之前：relations 还没读出来时也不能少一个 useRef / useEffect
   /** 最近一次删除进回收站的那几条：撤销与 Ctrl+Z 共用（relation-trash） */
@@ -331,6 +433,33 @@ export function RelationEditor({
   const counts = filterCounts(relations, { focusId, type: typeFilter, issueIds })
   const shown = filterRelations(relations, { focusId, filter: curFilter, type: typeFilter, issueIds })
   const filtering = curFilter !== 'all' || typeFilter !== ''
+
+  /** 新建一种自定义关系类型：落库到项目行，然后这条关系直接用上 */
+  const addType = async (raw: string): Promise<string | null> => {
+    if (readOnly) return null
+    const res = mergeRelationType(project?.relationTypes, raw)
+    if (res.reason === 'empty') {
+      toast('先给它起个名字', 'error')
+      return null
+    }
+    if (res.reason === 'limit') {
+      toast(`这本书已经自建了 ${RELATION_TYPE_MAXCOUNT} 种关系类型，够用了`, 'error')
+      return null
+    }
+    if (res.reason === 'dup') {
+      toast(`「${res.type}」已经有了，直接选它就行`, 'ok')
+      return res.type
+    }
+    try {
+      await db.projects.update(projectId, { relationTypes: res.list, updatedAt: Date.now() })
+      toast(`已加上「${res.type}」，这本书每条关系都能选它`, 'ok')
+      return res.type
+    } catch (err) {
+      noteError(err, 'relation-type-add')
+      toast('这个类型没存进项目，再试一次', 'error')
+      return null
+    }
+  }
 
   const add = async () => {
     if (readOnly) return
@@ -444,7 +573,7 @@ export function RelationEditor({
             onChange={(e) => setTypeFilter(e.target.value)}
           >
             <option value="">全部类型</option>
-            {RELATION_TYPES.map((t) => (
+            {types.map((t) => (
               <option key={t} value={t}>
                 {t}
               </option>
@@ -515,6 +644,8 @@ export function RelationEditor({
               characters={characters}
               readOnly={readOnly}
               chapterCount={chapterCount}
+              types={types}
+              onAddType={addType}
               onDelete={(row) => void trashRows([row], true)}
             />
           ))}

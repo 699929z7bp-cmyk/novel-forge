@@ -998,6 +998,13 @@ th .ctl-select {
   background-position: right 0.45rem center;
 }
 
+/* 12 栏网格里的窄下拉（关系行的「关系类型」只有 2 格宽）：1.5rem 两边直接吃掉整个盒子，
+   加到「自定义…」这一项时字就被截了。收成小一号，箭头位跟着往里挪。 */.ctl-select.ctl-select-tight {
+  padding-left: 0.4rem;
+  padding-right: 1.2rem;
+  background-position: right 0.35rem center;
+}
+
 html.dark .ctl-select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23a09889' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }

@@ -36,6 +36,11 @@ export interface Project {
   pitchChecks?: string[]
   /** 细纲常用视图：本书已存的筛选组合；跟着项目行走，随备份 / 同步跨设备带走 */
   planViews?: Array<{ id: string; name: string; filter: object; savedAt: number }>
+  /**
+   * 本书自建的关系类型（C-P2-1）：只存作者自己加的，预设 8 种永远在。
+   * 跟着项目行走 —— 关系是这本书的设定，换设备就得还在。
+   */
+  relationTypes?: string[]
   /** 频道，决定指标与节奏 */
   channel: string
   /** 挂到哪个「宇宙 / 系列」下；null = 独立单本 */

@@ -575,6 +575,7 @@ export function EntityList<T extends RowLike>({
   deleteNote,
   afterDelete,
   focusId,
+  bulkExtra,
 }: {
   table: Table<T, number>
   projectId: ID
@@ -630,6 +631,11 @@ export function EntityList<T extends RowLike>({
   afterDelete?: (row: T) => void | Promise<void>
   /** 从别处带 ?id= 进来：自动滚到这张卡并描边（配合 cardId） */
   focusId?: ID
+  /**
+   * 批量条上的额外动作（C-P2-4：勾了几张就导成一张长图）。
+   * 传函数而不是节点：里面要拿到「当前真正勾中的行」，页面自己不用再维护一份选中集。
+   */
+  bulkExtra?: (picked: T[]) => ReactNode
 }) {
   const rows = useLiveQuery(
     () => table.where('projectId').equals(projectId).toArray(),
@@ -968,6 +974,7 @@ export function EntityList<T extends RowLike>({
       {bulk && !readOnly && selected.size > 0 && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-paper-deep/50 px-3 py-2.5">
           <span className="text-small text-ink-soft">已选 {selected.size} 条</span>
+          {bulkExtra?.(rows.filter((r) => r.id != null && selected.has(r.id)))}
           <button
             type="button"
             onClick={bulkRemove}

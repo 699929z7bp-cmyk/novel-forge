@@ -3,6 +3,67 @@ import { nameUnits, nodeRadius, ringAngles, ringRadius } from './graphLabel'
 
 /** 关系类型固定一档，方便图例和筛选；自定义类型也允许（不在这张表里的照原样显示） */
 export const RELATION_TYPES = ['血缘', '婚姻', '盟友', '对立', '师徒', '上下级', '暗恋', '竞争'] as const
+/** 自定义类型只允许这几个字：下拉框宽 2 格，长一点就被箭头吃掉（和 B12 同一条规矩） */
+export const RELATION_TYPE_MAXLEN = 6
+/** 一本书最多自建多少种：超过这个数，下拉框自己就成了一篇设定 */
+export const RELATION_TYPE_MAXCOUNT = 12
+
+/** 预设 8 种 + 本书自建的，去重、去空、保序。下拉和筛选都用这一份 */
+export function relationTypeOptions(custom?: string[] | null): string[] {
+  const out: string[] = [...RELATION_TYPES]
+  const seen = new Set(out)
+  for (const raw of custom ?? []) {
+    const name = String(raw ?? '').trim().slice(0, RELATION_TYPE_MAXLEN)
+    if (!name || seen.has(name)) continue
+    seen.add(name)
+    out.push(name)
+    if (out.length >= RELATION_TYPES.length + RELATION_TYPE_MAXCOUNT) break
+  }
+  return out
+}
+
+/**
+ * 把一个新类型并进项目自建表（C-P2-1）。
+ * 返回 added=false 有两种情况：重名（含预设）和超上限 —— 调用方要用不同文案。
+ * 不在这里弹 toast：库层不碰界面，测试也好写。
+ */
+export function mergeRelationType(
+  custom: string[] | null | undefined,
+  raw: string,
+): { list: string[]; type: string; added: boolean; reason?: 'dup' | 'limit' | 'empty' } {
+  const list = (custom ?? []).map((x) => String(x ?? '').trim()).filter(Boolean)
+  const name = String(raw ?? '').replace(/\s+/g, '').trim().slice(0, RELATION_TYPE_MAXLEN)
+  if (!name) return { list, type: '', added: false, reason: 'empty' }
+  if (RELATION_TYPES.includes(name as (typeof RELATION_TYPES)[number]) || list.includes(name)) {
+    return { list, type: name, added: false, reason: 'dup' }
+  }
+  if (list.length >= RELATION_TYPE_MAXCOUNT) return { list, type: name, added: false, reason: 'limit' }
+  return { list: [...list, name], type: name, added: true }
+}
+
+/**
+ * 枢纽 top3（C-P2-2）：以前只报第一名，第二名起全是暗的。
+ * 按度数降序，同分按名字拼音，取前 n（默认 3），0 条关系的边不算。
+ */
+export function relationHubs(
+  characters: CharacterRow[],
+  relations: RelationRow[],
+  n = 3,
+): Array<{ id: number; name: string; count: number }> {
+  const byId = new Map<number, CharacterRow>()
+  characters.forEach((c) => c.id != null && byId.set(c.id, c))
+  const deg = new Map<number, number>()
+  relations.forEach((r) => {
+    if (!byId.has(r.fromId) || !byId.has(r.toId)) return
+    deg.set(r.fromId, (deg.get(r.fromId) ?? 0) + 1)
+    deg.set(r.toId, (deg.get(r.toId) ?? 0) + 1)
+  })
+  return [...deg.entries()]
+    .filter(([, count]) => count > 0)
+    .map(([id, count]) => ({ id, name: byId.get(id)?.name || '未命名', count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-Hans-CN'))
+    .slice(0, n)
+}
 
 export interface GraphNode {
   id: number
