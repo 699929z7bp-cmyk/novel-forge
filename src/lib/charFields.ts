@@ -16,5 +16,6 @@ export const charFields: FieldDef[] = [
   { key: 'keepsake', label: '信物 / 随身物', type: 'text' },
   { key: 'faction', label: '所属阵营 / 势力', type: 'text' },
   { key: 'arc', label: '人物弧光：起点 → 终点的变化', type: 'textarea', wide: true },
-  { key: 'firstChapter', label: '首次出场章', type: 'chapter' },
+  // 手填的是「计划」，正文实测才是事实：B1 起卡片上双值并列显示
+  { key: 'firstChapter', label: '计划首次出场章', type: 'chapter' },
 ]

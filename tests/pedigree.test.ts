@@ -31,6 +31,32 @@ test('同章按本地 id 稳序；随附出场标记与三件套完成度', () =
   assert.equal(arcOrder([mk(7, null)])[0].onStage, false)
 })
 
+test('弧线排序：正文实测优先于手填（B1 / C-P0-1）', () => {
+  // 1 手填第 1 章但正文第 9 章才露面；2 手填第 5 章、正文第 2 章露面；3 手填第 3 章、正文没出现
+  const seen = new Map<number, { firstSeen: number | null }>([
+    [1, { firstSeen: 9 }],
+    [2, { firstSeen: 2 }],
+  ])
+  const out = arcOrder([mk(1, 1), mk(2, 5), mk(3, 3)], seen)
+  // 2（实测第 2 章）→ 3（没实测，按计划第 3 章）→ 1（实测第 9 章，手填的 1 不作数）
+  assert.deepEqual(out.map((e) => e.char.id), [2, 3, 1])
+  assert.deepEqual(out.map((e) => e.source), ['text', 'plan', 'text'])
+  assert.equal(out[0].firstChapter, 2)
+  assert.equal(out[0].plannedFirst, 5)
+  // 手填第 3 章的那位：正文没出现，source=plan，章号仍按手填展示
+  assert.equal(out[1].firstChapter, 3)
+  assert.equal(out[1].firstSeen, null)
+  assert.equal(out[2].firstSeen, 9)
+  assert.equal(out[2].plannedFirst, 1)
+})
+
+test('弧线排序：不传实测索引时退回旧行为（按手填），source 标 plan/none', () => {
+  const out = arcOrder([mk(1, null), mk(2, 4)])
+  assert.deepEqual(out.map((e) => e.char.id), [2, 1])
+  assert.deepEqual(out.map((e) => e.source), ['plan', 'none'])
+  assert.equal(out[1].firstChapter, null)
+})
+
 const withRole = (id: number, role: string): CharacterRow => ({ ...mk(id, 1), role })
 
 test('功能位配额：上下限都算，两个主角不再显示绿灯', () => {

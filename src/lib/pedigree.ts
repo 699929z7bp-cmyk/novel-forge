@@ -181,21 +181,47 @@ export function pedigreeVerdict(s: PedigreeStats): string {
 
 export interface ArcEntry {
   char: CharacterRow
+  /** 排序与展示用的章号：正文实测优先，其次手填；两者都没有 = null */
   firstChapter: number | null
-  /** 是否已记出场章 */
+  /** 手填的「计划首次出场章」 */
+  plannedFirst: number | null
+  /** 正文实测首现章（B1 接入后才有） */
+  firstSeen: number | null
+  /** 章号是从哪来的：正文实测 / 手填计划 / 都没有 */
+  source: 'text' | 'plan' | 'none'
+  /** 是否已有章号（实测或计划） */
   onStage: boolean
   three: ThreePiece
 }
 
-/** 弧线速览排序：有出场章的按章号在前，未出场的统一置后；同章按本地 id 稳序 */
-export function arcOrder(characters: CharacterRow[]): ArcEntry[] {
+/**
+ * 弧线速览排序：按「正文实测首现」排，没实测再退到手填计划。
+ *
+ * 为什么实测优先：手填章号是打算，正文才是事实。一个人物手填第 1 章、
+ * 实际第 9 章才露面，弧线仍该排在第九位 —— 否则作者按这张图排节奏，
+ * 排出来的是他的计划表，不是读者看到的登场顺序。
+ *
+ * @param seen 可选：`characterSeen()` 的产物。不传就退化为「按手填排」（旧行为）。
+ */
+export function arcOrder(
+  characters: CharacterRow[],
+  seen?: Map<number, { firstSeen: number | null }>,
+): ArcEntry[] {
   return characters
-    .map((char) => ({
-      char,
-      firstChapter: char.firstChapter ?? null,
-      onStage: char.firstChapter != null,
-      three: charThree(char),
-    }))
+    .map((char) => {
+      const planned = char.firstChapter ?? null
+      const firstSeen = char.id != null ? (seen?.get(char.id)?.firstSeen ?? null) : null
+      const firstChapter = firstSeen ?? planned
+      return {
+        char,
+        firstChapter,
+        plannedFirst: planned,
+        firstSeen,
+        source: firstSeen != null ? ('text' as const) : planned != null ? ('plan' as const) : ('none' as const),
+        onStage: firstChapter != null,
+        three: charThree(char),
+      }
+    })
     .sort((a, b) => {
       const aa = a.firstChapter ?? Number.MAX_SAFE_INTEGER
       const bb = b.firstChapter ?? Number.MAX_SAFE_INTEGER

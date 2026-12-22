@@ -17,6 +17,7 @@ import { can, ROLE_HINT } from '../lib/permission'
 import { useRole } from '../lib/useRole'
 import { roleColor, RELATION_TYPES } from '../lib/relations'
 import { pedigreeStats, pedigreeVerdict, arcOrder } from '../lib/pedigree'
+import { characterSeen, unseenCharacters } from '../lib/characterTextIndex'
 import { sanitizeVolumeRow } from '../lib/volumes'
 
 function CharacterInner() {
@@ -54,6 +55,11 @@ function CharacterInner() {
     () => db.volumes.where('projectId').equals(projectId).toArray(),
     [projectId],
   )
+  /** B1 / C-P0-1：本页第一次真的读正文 —— 以前「第几章出场」是手填的，页面从不看 chapters */
+  const chapters = useLiveQuery(
+    () => db.chapters.where('projectId').equals(projectId).toArray(),
+    [projectId],
+  )
   const volumes = (volumesRaw ?? []).map(sanitizeVolumeRow)
   /** 人物 → 所属卷反查：卷卡挂了哪些人物，人物卡就回显哪些卷 */
   const charVolumes = useMemo(() => {
@@ -84,7 +90,11 @@ function CharacterInner() {
   }, [relations])
 
   const focusName = characters?.find((c) => c.id === focusId)?.name || '这个人'
-  const arcs = useMemo(() => arcOrder(characters ?? []), [characters])
+  /** 每个人在正文里的首现 / 末现 / 次数 / 依据句（正名 + 别名，同一套引用口径） */
+  const seen = useMemo(() => characterSeen(characters ?? [], chapters ?? []), [characters, chapters])
+  const unseen = useMemo(() => unseenCharacters(characters ?? [], seen), [characters, seen])
+  /** 实测优先：手填第 1 章、正文第 9 章才露面的，按第九位排 */
+  const arcs = useMemo(() => arcOrder(characters ?? [], seen), [characters, seen])
   /** 第36项：每个角色最近一次关系推进章（弧线进度） */
   const lastRelChapter = useMemo(() => {
     const m = new Map<number, number>()
@@ -154,6 +164,14 @@ function CharacterInner() {
           {stats.hub && stats.hub.count > 0 && (
             <span className="text-ink-soft/85">
               枢纽 {stats.hub.name} · {stats.hub.count} 条
+            </span>
+          )}
+          {stats.total > 0 && (
+            <span
+              className={unseen.length ? 'text-warn-ink-soft' : 'text-ink-soft/85'}
+              title="按正文逐章检索姓名与别名算出来的：这些人一次都没在正文里露面（手填的章号不算）"
+            >
+              正文未出现 <b className="font-semibold tabular-nums">{unseen.length}</b>
             </span>
           )}
           {stats.issues.length > 0 && <span className="text-danger-ink/85">关系硬伤 {stats.issues.length} 处</span>}
@@ -330,7 +348,7 @@ function CharacterInner() {
 
       <Section
         title="弧线速览"
-        desc="按出场章排：谁先上、想要什么、被什么挡住、关系怎么变；没记出场章的排在最后。"
+        desc="按正文实测首现章排：谁先上、想要什么、被什么挡住、关系怎么变。正文里还没露面的排在最后 —— 手填的章号只当计划看。"
       >
         {arcs.length === 0 ? (
           <div className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-small text-ink-soft">
@@ -338,8 +356,10 @@ function CharacterInner() {
           </div>
         ) : (
           <div className="space-y-2">
-            {arcs.map(({ char, firstChapter, onStage, three }) => {
+            {arcs.map(({ char, firstChapter, plannedFirst, firstSeen, source, three }) => {
               const lastCh = char.id != null ? lastRelChapter.get(char.id) : undefined
+              const hit = char.id != null ? seen.get(char.id) : undefined
+              const drift = firstSeen != null && plannedFirst != null && plannedFirst !== firstSeen
               return (
               <div key={char.id} className="rounded-xl border border-line bg-paper/40 p-3">
                 <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
@@ -354,17 +374,34 @@ function CharacterInner() {
                   >
                     导出卡
                   </button>
-                  <Badge tone={onStage ? 'brand' : 'warn'}>
-                    {onStage ? `第 ${firstChapter} 章出场` : '未出场'}
+                  {/* 双值：正文实测在前，手填的偏差用黄字标出来 —— 这里以前只有一个手填数字 */}
+                  <Badge tone={source === 'text' ? 'brand' : 'warn'}>
+                    {source === 'text' ? `正文首现 第 ${firstSeen} 章` : source === 'plan' ? '正文未出现' : '正文未出现 · 未规划'}
                   </Badge>
+                  {drift && (
+                    <span
+                      className="text-small text-warn-ink-soft"
+                      title="手填的计划章和正文实测不一致；排序按正文算"
+                    >
+                      手填第 {plannedFirst} 章
+                    </span>
+                  )}
+                  {source === 'plan' && (
+                    <span className="text-small text-ink-soft/85">计划第 {plannedFirst} 章</span>
+                  )}
+                  {hit && (
+                    <span className="text-small tabular-nums text-ink-soft/85" title={hit.evidence || undefined}>
+                      正文 {hit.hitCount} 次
+                    </span>
+                  )}
                   <span className="font-medium text-ink">{char.name || '未命名'}</span>
                   <Badge>{char.role || '未定功能位'}</Badge>
                   {three.filled < 3 && <span className="text-small text-warn-ink-soft">三件套缺 {3 - three.filled}</span>}
                   {/* 第36项：章节区间 + 当前推进到哪 */}
-                  {onStage && (
+                  {firstChapter != null && (
                     <span className="ml-auto text-small tabular-nums text-ink-soft/85">
-                      {lastCh != null && lastCh > firstChapter!
-                        ? `第 ${firstChapter}–${lastCh} 章 · 推进到第 ${lastCh} 章`
+                      {lastCh != null && lastCh > (firstChapter ?? 0)
+                        ? `第 ${firstChapter}–${lastCh} 章 · 关系最晚推进到第 ${lastCh} 章`
                         : `第 ${firstChapter} 章起 · 关系尚未推进`}
                     </span>
                   )}
@@ -442,6 +479,19 @@ function CharacterInner() {
           badge={(d) => (
             <span className="inline-flex items-center gap-1.5">
               <Badge>{d.role || '未定功能位'}</Badge>
+              {d.id != null &&
+                (seen.get(Number(d.id)) ? (
+                  <span
+                    className="text-small tabular-nums text-ink-soft/85"
+                    title={`正文共出现 ${seen.get(Number(d.id))!.hitCount} 次，首现第 ${seen.get(Number(d.id))!.firstSeen} 章`}
+                  >
+                    正文 {seen.get(Number(d.id))!.hitCount} 次
+                  </span>
+                ) : (
+                  <span className="text-small text-warn-ink-soft" title="正文里还没检索到这个名字或它的别名">
+                    正文未出现
+                  </span>
+                ))}
               {(charVolumes.get(Number(d.id)) ?? []).map((label) => (
                 <Badge key={label} tone="brand">{label}</Badge>
               ))}
