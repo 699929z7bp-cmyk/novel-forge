@@ -63,6 +63,7 @@ import { reorderChapters } from '../lib/renumber'
 import { noteError } from '../lib/errorLog'
 import { toast } from '../lib/toast'
 import { registerFlusher } from '../lib/flush'
+import { hasLive } from '../lib/characterRefs'
 
 
 /** 表头高度（密度档位不改表头） */
@@ -94,6 +95,11 @@ function ChapterPlanInner() {
   const characters = useLiveQuery(
     () => db.characters.where('projectId').equals(projectId).toArray(),
     [projectId],
+  )
+  /** B3 / C-P0-3：出场名单按活人算 —— 已删人物的 id 不算「这一章有人」 */
+  const aliveChars = useMemo(
+    () => new Set((characters ?? []).map((c) => c.id).filter((x): x is number => x != null)),
+    [characters],
   )
   const volumes = useLiveQuery(
     () => db.volumes.where('projectId').equals(projectId).toArray(),
@@ -445,9 +451,9 @@ function ChapterPlanInner() {
       conflict: sorted.filter((c) => !!(c.conflict ?? '').trim()).length,
       hook: sorted.filter((c) => !!c.hookType).length,
       pleasure: sorted.filter((c) => !!c.pleasureType).length,
-      people: sorted.filter((c) => (c.characterIds ?? []).length > 0).length,
+      people: sorted.filter((c) => hasLive(c.characterIds, aliveChars)).length,
     }),
-    [sorted],
+    [sorted, aliveChars],
   )
 
   /** 细纲完成口径：收口条、侧栏、总览、项目库主按钮同一个纯函数 */
@@ -506,7 +512,7 @@ function ChapterPlanInner() {
           conflict: !!(c.conflict ?? '').trim(),
           hook: !!c.hookType,
           pleasure: !!c.pleasureType,
-          people: (c.characterIds ?? []).length > 0,
+          people: hasLive(c.characterIds, aliveChars),
         }
         if (filled[fGap]) return false
       }

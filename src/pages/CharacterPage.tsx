@@ -19,6 +19,7 @@ import { roleColor, RELATION_TYPES } from '../lib/relations'
 import { pedigreeStats, pedigreeVerdict, arcOrder } from '../lib/pedigree'
 import { characterSeen, unseenCharacters } from '../lib/characterTextIndex'
 import { findFactionByName, strayFactionCharacters } from '../lib/factionMatch'
+import { characterRefs, danglingTotal, deleteNoteOf, purgePlan } from '../lib/characterRefs'
 import { sanitizeVolumeRow } from '../lib/volumes'
 
 function CharacterInner() {
@@ -81,6 +82,17 @@ function CharacterInner() {
     [characters, factions],
   )
   const volumes = (volumesRaw ?? []).map(sanitizeVolumeRow)
+  const chaptersAll = chapters ?? []
+  const relationsAll = relations ?? []
+  /** 活着的人：所有「本卷 / 本章有几个人」的计数都只认这一集合（B3 / C-P0-3） */
+  const aliveIds = useMemo(
+    () => new Set((characters ?? []).map((c) => c.id).filter((x): x is number => x != null)),
+    [characters],
+  )
+  const dangling = useMemo(
+    () => danglingTotal(chaptersAll, volumes, aliveIds),
+    [chaptersAll, volumes, aliveIds],
+  )
   /** 人物 → 所属卷反查：卷卡挂了哪些人物，人物卡就回显哪些卷 */
   const charVolumes = useMemo(() => {
     const m = new Map<number, string[]>()
@@ -192,6 +204,14 @@ function CharacterInner() {
               title="按正文逐章检索姓名与别名算出来的：这些人一次都没在正文里露面（手填的章号不算）"
             >
               正文未出现 <b className="font-semibold tabular-nums">{unseen.length}</b>
+            </span>
+          )}
+          {dangling > 0 && (
+            <span
+              className="text-danger-ink/85"
+              title="章节或卷的出场名单里存着已删人物的 id：数字会虚高（「本卷 5 个人」里其实有一个已经不在了）。删人之后会自动清，这里的是历史遗留"
+            >
+              失效挂靠 <b className="font-semibold tabular-nums">{dangling}</b>
             </span>
           )}
           {strayFactions.length > 0 && (
@@ -477,6 +497,34 @@ function CharacterInner() {
           table={db.characters}
           projectId={projectId}
           fields={fields}
+          deleteNote={(row) =>
+            deleteNoteOf(
+              characterRefs(row.id!, chaptersAll, volumes),
+              relationsAll.filter((r) => r.fromId === row.id || r.toId === row.id).length,
+            )
+          }
+          afterDelete={async (row) => {
+            const id = row.id
+            if (id == null) return
+            // 进回收站之后：把章节 / 卷里的他摘掉，把关系线删掉 ——
+            // 留着只会让「本卷 N 人」虚高、关系图出现 ghost 点
+            const nextAlive = new Set([...aliveIds].filter((x) => x !== id))
+            // 章与卷分两次算：两张表的 id 各自从 1 开始，混在一起会写错表
+            const chPlan = purgePlan(chaptersAll, [], nextAlive)
+            const volPlan = purgePlan([], volumes, nextAlive)
+            await db.transaction('rw', db.chapters, db.volumes, db.relations, async () => {
+              for (const r of chPlan) {
+                await db.chapters.update(r.id!, { characterIds: r.characterIds, updatedAt: Date.now() } as never)
+              }
+              for (const r of volPlan) {
+                await db.volumes.update(r.id!, { characterIds: r.characterIds, updatedAt: Date.now() } as never)
+              }
+              const rels = await db.relations.where('projectId').equals(projectId).toArray()
+              for (const r of rels) {
+                if (r.fromId === id || r.toId === id) await db.relations.delete(r.id!)
+              }
+            })
+          }}
           derive={(key, value) => {
             if (key !== 'faction') return
             // 选了势力名就同时写 id；清空则两边一起清，别留一个指向旧势力的 id

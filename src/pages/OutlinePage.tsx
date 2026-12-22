@@ -37,6 +37,7 @@ import {
   type AiVolumeDraft,
 } from '../lib/aiOutline'
 import { VOLUME_TEMPLATES, pickTemplate } from '../lib/volumeTemplates'
+import { splitIds } from '../lib/characterRefs'
 
 const volumeFields: FieldDef[] = [
   { key: 'title', label: '卷名', type: 'text' },
@@ -268,6 +269,11 @@ function OutlineInner() {
   const characters = useLiveQuery(
     () => db.characters.where('projectId').equals(projectId).toArray(),
     [projectId],
+  )
+  /** B3 / C-P0-3：卷里存着已删人物的 id 时，「N 人物」按活人算，多出来的单独标「失效」 */
+  const aliveCharIds = useMemo(
+    () => new Set((characters ?? []).map((c) => c.id).filter((x): x is number => x != null)),
+    [characters],
   )
 
   // 命令面板 / 外链带 #vol-<id> 进来：数据就绪后滚到对应卷卡片
@@ -748,7 +754,7 @@ function OutlineInner() {
             const v = d as VolumeRow
             const filled = fourOf(v as (typeof sorted)[number])
             const prog = progressByVol.get(d.id)
-            const picked = Array.isArray(v.characterIds) ? v.characterIds : []
+            const picked = splitIds(Array.isArray(v.characterIds) ? v.characterIds : [], aliveCharIds)
             return (
               <>
                 <Badge>
@@ -756,7 +762,12 @@ function OutlineInner() {
                 </Badge>
                 <Badge tone={filled === 4 ? 'brand' : 'warn'}>四件 {filled}/4</Badge>
                 {v.status && <Badge tone="muted">{v.status}</Badge>}
-                {picked.length > 0 && <Badge tone="neutral">{picked.length} 人物</Badge>}
+                {picked.alive.length > 0 && <Badge tone="neutral">{picked.alive.length} 人物</Badge>}
+                {picked.dangling.length > 0 && (
+                  <Badge tone="warn" title="名单里存着已删人物的 id：数字按活人算，重选一次即可清掉">
+                    失效 {picked.dangling.length}
+                  </Badge>
+                )}
                 {prog && prog.planned > 0 && (
                   <Badge tone={prog.pct >= 100 ? 'brand' : 'muted'}>
                     {prog.written.toLocaleString()} / {wan(prog.planned)} 字 · {prog.pct}%
