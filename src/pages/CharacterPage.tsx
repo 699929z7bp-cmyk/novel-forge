@@ -9,7 +9,7 @@ import type { RelFilter } from '../lib/relationFilter'
 import { RelationGraph } from '../components/RelationGraph'
 import { RequireProject } from '../components/RequireProject'
 import { NextStepBar } from '../components/NextStepBar'
-import { Badge, Btn, PageHeader, Section } from '../components/ui'
+import { Badge, Btn, PageHeader, Section, Select } from '../components/ui'
 import { exportCard, personCard } from '../lib/export/card'
 import { useApp } from '../store/app'
 import { charFields } from '../lib/charFields'
@@ -17,7 +17,8 @@ import { CHARACTER_ROLES } from '../lib/options'
 import { can, ROLE_HINT } from '../lib/permission'
 import { useRole } from '../lib/useRole'
 import { roleColor, RELATION_TYPES } from '../lib/relations'
-import { pedigreeStats, pedigreeVerdict, arcOrder } from '../lib/pedigree'
+import { pedigreeStats, pedigreeVerdict, arcOrder, type ArcEntry } from '../lib/pedigree'
+import { ARC_SORTS, groupArcs, sortHint, type ArcGroupKey, type ArcSort } from '../lib/arcView'
 import { characterSeen, unseenCharacters } from '../lib/characterTextIndex'
 import { findFactionByName, strayFactionCharacters } from '../lib/factionMatch'
 import { characterRefs, danglingTotal, deleteNoteOf, purgePlan } from '../lib/characterRefs'
@@ -139,6 +140,77 @@ function CharacterInner() {
     })
     return m
   }, [relations])
+  /** 弧线速览：分区（B8 / C-P1-5）+ 排序 */
+  const [arcSort, setArcSort] = useState<ArcSort>('first')
+  /** 用户亲手开合过的分区；没碰过的看人数自动定（> 10 人先收起 —— 那已经是名单，不是弧线） */
+  const [arcOpen, setArcOpen] = useState<Partial<Record<ArcGroupKey, boolean>>>({})
+  const arcGroups = useMemo(() => groupArcs(arcs, arcSort), [arcs, arcSort])
+  /** 一张弧线卡（头部顺序见 C-P1-4） */
+  const arcCard = (e: ArcEntry) => {
+    const { char, firstChapter, plannedFirst, firstSeen, source, three } = e
+    const lastCh = char.id != null ? lastRelChapter.get(char.id) : undefined
+    const hit = char.id != null ? seen.get(char.id) : undefined
+    const drift = firstSeen != null && plannedFirst != null && plannedFirst !== firstSeen
+    return (
+      <div key={char.id ?? `n${firstChapter ?? 'x'}`} data-testid="nf-arc-card" className="rounded-xl border border-line bg-paper/40 p-3">
+        {/* C-P1-4：头部顺序固定 徽章 → 名字 → 功能位 → 三件套 → 区间 → 导出卡。
+            以前导出按钮自己在最前面带 ml-auto、区间也带 ml-auto，两个抢边距，结果导出贴在最左 */}
+        <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+          <Badge tone={source === 'text' ? 'brand' : 'warn'}>
+            {source === 'text' ? `正文首现 第 ${firstSeen} 章` : source === 'plan' ? '正文未出现' : '正文未出现 · 未规划'}
+          </Badge>
+          {drift && (
+            <span className="text-small text-warn-ink-soft" title="手填的计划章和正文实测不一致；排序按正文算">
+              手填第 {plannedFirst} 章
+            </span>
+          )}
+          {source === 'plan' && <span className="text-small text-ink-soft/85">计划第 {plannedFirst} 章</span>}
+          {hit && (
+            <span className="text-small tabular-nums text-ink-soft/85" title={hit.evidence || undefined}>
+              正文 {hit.hitCount} 次
+            </span>
+          )}
+          <span className="font-medium text-ink">{char.name || '未命名'}</span>
+          <Badge>{char.role || '未定功能位'}</Badge>
+          {three.filled < 3 && <span className="text-small text-warn-ink-soft">三件套缺 {3 - three.filled}</span>}
+          <div className="ml-auto flex items-center gap-1.5">
+            {firstChapter != null && (
+              <span className="text-small tabular-nums text-ink-soft/85">
+                {lastCh != null && lastCh > (firstChapter ?? 0)
+                  ? `第 ${firstChapter}–${lastCh} 章 · 关系最晚推进到第 ${lastCh} 章`
+                  : `第 ${firstChapter} 章起 · 关系尚未推进`}
+              </span>
+            )}
+            <button
+              type="button"
+              data-testid="nf-card-person"
+              title="导出这张人物卡（PNG，宣发可直接用）"
+              onClick={() => {
+                void exportCard(personCard('', char as unknown as Record<string, unknown>)).catch(() => {})
+              }}
+              className="rounded border border-line px-1.5 py-0.5 text-micro text-ink-soft hover:border-brand/40 hover:text-brand"
+            >
+              导出卡
+            </button>
+          </div>
+        </div>
+        <div className="grid gap-2 text-small grid-cols-3">
+          <div>
+            <div className="text-small text-ink-soft">目标</div>
+            <div className="text-ink-soft">{char.want || '—'}</div>
+          </div>
+          <div>
+            <div className="text-small text-ink-soft">障碍</div>
+            <div className="text-ink-soft">{char.obstacle || '—'}</div>
+          </div>
+          <div>
+            <div className="text-small text-ink-soft">弧线走向</div>
+            <div className="text-ink-soft">{char.relationCurve || '—'}</div>
+          </div>
+        </div>
+      </div>
+    )
+  }
   /** 点配额卡筛档案区（再点一次清掉）；和下拉是同一个 state */
   const [roleFilter, setRoleFilter] = useState('')
   /** 「三件套齐全 18/30」点一下：档案区只看没写全的那批（C-P1-11） */
@@ -472,79 +544,50 @@ function CharacterInner() {
 
       <Section
         title="弧线速览"
-        desc="按正文实测首现章排：谁先上、想要什么、被什么挡住、关系怎么变。正文里还没露面的排在最后 —— 手填的章号只当计划看。"
+        desc="先按来源分区，再在分区里换排序：正文已经露面的、只填了计划章的、两样都没有的。正文才是事实，手填章号只当计划看。"
+        actions={
+          arcs.length > 0 ? (
+            <div className="flex items-center gap-1.5">
+              <span className="text-small text-ink-soft/85">排序</span>
+              <Select compact aria-label="弧线排序" value={arcSort} onChange={(e) => setArcSort(e.target.value as ArcSort)}>
+                {ARC_SORTS.map((s) => (
+                  <option key={s.key} value={s.key}>
+                    {s.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          ) : undefined
+        }
       >
         {arcs.length === 0 ? (
           <div className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-small text-ink-soft">
             还没有人物。先在下面建档，这里会按出场章排成一条弧线。
           </div>
         ) : (
-          <div className="space-y-2">
-            {arcs.map(({ char, firstChapter, plannedFirst, firstSeen, source, three }) => {
-              const lastCh = char.id != null ? lastRelChapter.get(char.id) : undefined
-              const hit = char.id != null ? seen.get(char.id) : undefined
-              const drift = firstSeen != null && plannedFirst != null && plannedFirst !== firstSeen
+          <div className="space-y-3">
+            <div className="text-small text-ink-soft/85" data-testid="nf-arc-sorthint">
+              {sortHint(arcSort)}
+            </div>
+            {arcGroups.map((g) => {
+              const closed = !(arcOpen[g.key] ?? g.items.length <= 10)
               return (
-              <div key={char.id} className="rounded-xl border border-line bg-paper/40 p-3">
-                <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                <div key={g.key} data-testid={`nf-arc-group-${g.key}`} className="rounded-xl border border-line/70">
                   <button
                     type="button"
-                    data-testid="nf-card-person"
-                    title="导出这张人物卡（PNG，宣发可直接用）"
-                    onClick={() => {
-                      void exportCard(personCard('', char as unknown as Record<string, unknown>)).catch(() => {})
-                    }}
-                    className="ml-auto rounded border border-line px-1.5 py-0.5 text-micro text-ink-soft hover:border-brand/40 hover:text-brand"
+                    aria-expanded={!closed}
+                    onClick={() => setArcOpen((cur) => ({ ...cur, [g.key]: closed }))}
+                    className="flex w-full items-center gap-1.5 px-3 py-2 text-left transition-colors hover:bg-paper/60"
+                    title={g.desc}
                   >
-                    导出卡
+                    <span className="w-3 text-small text-ink-soft">{closed ? '▸' : '▾'}</span>
+                    <span className="font-medium text-ink">{g.label}</span>
+                    <b className="tabular-nums text-ink">{g.items.length}</b>
+                    <span className="text-small text-ink-soft/85">人</span>
+                    <span className="ml-auto hidden truncate text-small text-ink-soft/85 min-[1000px]:block">{g.desc}</span>
                   </button>
-                  {/* 双值：正文实测在前，手填的偏差用黄字标出来 —— 这里以前只有一个手填数字 */}
-                  <Badge tone={source === 'text' ? 'brand' : 'warn'}>
-                    {source === 'text' ? `正文首现 第 ${firstSeen} 章` : source === 'plan' ? '正文未出现' : '正文未出现 · 未规划'}
-                  </Badge>
-                  {drift && (
-                    <span
-                      className="text-small text-warn-ink-soft"
-                      title="手填的计划章和正文实测不一致；排序按正文算"
-                    >
-                      手填第 {plannedFirst} 章
-                    </span>
-                  )}
-                  {source === 'plan' && (
-                    <span className="text-small text-ink-soft/85">计划第 {plannedFirst} 章</span>
-                  )}
-                  {hit && (
-                    <span className="text-small tabular-nums text-ink-soft/85" title={hit.evidence || undefined}>
-                      正文 {hit.hitCount} 次
-                    </span>
-                  )}
-                  <span className="font-medium text-ink">{char.name || '未命名'}</span>
-                  <Badge>{char.role || '未定功能位'}</Badge>
-                  {three.filled < 3 && <span className="text-small text-warn-ink-soft">三件套缺 {3 - three.filled}</span>}
-                  {/* 第36项：章节区间 + 当前推进到哪 */}
-                  {firstChapter != null && (
-                    <span className="ml-auto text-small tabular-nums text-ink-soft/85">
-                      {lastCh != null && lastCh > (firstChapter ?? 0)
-                        ? `第 ${firstChapter}–${lastCh} 章 · 关系最晚推进到第 ${lastCh} 章`
-                        : `第 ${firstChapter} 章起 · 关系尚未推进`}
-                    </span>
-                  )}
+                  {!closed && <div className="space-y-2 px-2 pb-2">{g.items.map(arcCard)}</div>}
                 </div>
-                <div className="grid gap-2 text-small grid-cols-3">
-                  <div>
-                    <div className="text-small text-ink-soft">目标</div>
-                    <div className="text-ink-soft">{char.want || '—'}</div>
-                  </div>
-                  <div>
-                    <div className="text-small text-ink-soft">障碍</div>
-                    <div className="text-ink-soft">{char.obstacle || '—'}</div>
-                  </div>
-                  <div>
-                    <div className="text-small text-ink-soft">弧线走向</div>
-                    <div className="text-ink-soft">{char.relationCurve || '—'}</div>
-                  </div>
-                </div>
-              </div>
               )
             })}
           </div>
