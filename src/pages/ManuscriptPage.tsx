@@ -2391,7 +2391,9 @@ function Editor({
             {saving ? '保存中…' : chapterSaveLabel.text ? `本章${chapterSaveLabel.text}` : '未改动 · 点此保存'}
           </button>
 
-          <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-line" />
+          {/* 组分隔线只在 1280 以上出现：960 工具条会折成两行，
+              分隔线单挂在行尾像一根多余的竖线（实测 960 行尾「章」后面就吊着一根） */}
+          <span aria-hidden data-testid="nf-tb-sep" className="mx-0.5 hidden h-4 w-px shrink-0 bg-line min-[1280px]:block" />
 
           {/* 组 2 · 导出 / 复制：宽屏一个「导出」入口收四档（原来只有 Markdown 一档，
               想投带缩进的稿子得把窗口缩到 1279 以下才找得到；现在宽窄两套都能摸到 Word） */}
@@ -2580,7 +2582,7 @@ function Editor({
             )}
           </Popover>
 
-          <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-line" />
+          <span aria-hidden data-testid="nf-tb-sep" className="mx-0.5 hidden h-4 w-px shrink-0 bg-line min-[1280px]:block" />
 
           {/* 组 3 · 排版 / 专注 / 随查 */}
           <button
