@@ -14,6 +14,8 @@ export function ConfirmButton({
   detail,
   className = '',
   confirmClassName = '',
+  /** 摆后果时改成贴在按钮下方的浮层：行内只剩 60px 宽时，长句会把按钮挤成竖条 */
+  popover = false,
 }: {
   onConfirm: () => void | Promise<void>
   children?: React.ReactNode
@@ -25,6 +27,7 @@ export function ConfirmButton({
   detail?: string
   className?: string
   confirmClassName?: string
+  popover?: boolean
 }) {
   const [armed, setArmed] = useState(false)
 
@@ -52,7 +55,13 @@ export function ConfirmButton({
   }
 
   return (
-    <span className="inline-flex items-center gap-2">
+    <span
+      className={
+        popover
+          ? 'absolute right-0 top-full z-30 mt-1 inline-flex w-60 flex-wrap items-center justify-end gap-2 rounded-lg border border-danger-line-strong bg-surface p-2 text-right shadow-lg'
+          : 'inline-flex items-center gap-2'
+      }
+    >
       {detail && (
         <span className="max-w-72 text-small leading-relaxed text-danger-ink/90">{detail}</span>
       )}
@@ -67,8 +76,7 @@ export function ConfirmButton({
         await onConfirm()
       }}
       className={
-        confirmClassName ||
-        'rounded-md border border-danger-line-strong bg-danger-bg px-1.5 py-0.5 text-small font-medium text-danger-ink hover:bg-danger-bg-strong'
+        `whitespace-nowrap ${confirmClassName || 'rounded-md border border-danger-line-strong bg-danger-bg px-1.5 py-0.5 text-small font-medium text-danger-ink hover:bg-danger-bg-strong'}`
       }
     >
       {confirmText}

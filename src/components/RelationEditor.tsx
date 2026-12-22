@@ -182,7 +182,7 @@ function Row({
           }}
         />
       </div>
-      <div className="col-span-2 justify-self-end">
+      <div className="relative col-span-2 justify-self-end">
         {readOnly ? (
           <span className="text-small text-ink-soft/85">{label.text}</span>
         ) : (
@@ -190,7 +190,8 @@ function Row({
             onConfirm={del}
             itemName={edgeLabel}
             title="删进回收站，7 天内可恢复"
-            detail="回收站留 7 天；toast 上的「撤销」和 Ctrl+Z 都能立刻撤回"
+            detail="移入回收站，7 天内可恢复；toast 的「撤销」和 Ctrl+Z 能立刻撤回"
+            popover
             className="text-small text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:text-danger-ink"
           >
             {/* 名字给读屏，眼睛看见的还是两个字 */}
