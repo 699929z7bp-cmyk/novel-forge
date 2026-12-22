@@ -185,8 +185,10 @@ const rowInside = (page, id) =>
   }))
   check('960：没有横向溢出', overflow.doc <= 1 && overflow.body <= 1, true)
 
-  /* 布局（第 1.5 批）：960 是可开到的最小窗口，它必须已经是「列表 + 详情」双栏。
-     以前双栏断点在 1024，960 落进单列：选完一条要往下滚 541px 才看见字段。 */
+  /* 布局批（v0.1.57）：并排断点从 1024 提到 1180。
+     960 里并排会把详情压到 324px、工具条四件在 318px 里换行压字，所以 960 现在是
+     「列表在上、详情在下」，各自吃满整宽；为了不回到「选完要往下翻 541px」，
+     选行时会把详情顶进视口（scrollIntoView）。 */
   const cols = await page.evaluate(() => {
     const list = document.querySelector('[role="listbox"]')
     const listCard = list?.closest('div[class*="rounded"]')
@@ -200,11 +202,23 @@ const rowInside = (page, id) =>
     const tabs = document.querySelector('[role="tablist"]')
     return { list: box(listCard), detail: box(detail), tabs: box(tabs) }
   })
-  note('960 分栏', cols)
-  check('960：列表与详情左右并排（不再选完往下滚）', !!cols.list && !!cols.detail && cols.detail.x >= cols.list.x + cols.list.w - 2, true)
-  check('960：详情栏宽 ≥ 300px（够放字段，不是挤成一条）', !!cols.detail && cols.detail.w >= 300, true)
-  check('960：分区导航横排成一行，把 168px 让给内容', !!cols.tabs && cols.tabs.w > 400, true)
-  check('960：工作台起点在首屏内（< 600px）', !!cols.list && cols.list.y < 600, true)
+  note('960 堆叠', cols)
+  check('960：详情在列表下方（上下堆叠，不再挤成右边一条窄缝）', !!cols.list && !!cols.detail && cols.detail.y >= cols.list.y + 200, true)
+  check('960：详情拿到整栏宽（≥600，改前 324）', !!cols.detail && cols.detail.w >= 600, true)
+  check('960：列表吃满整栏（≥600，改前 340）', !!cols.list && cols.list.w >= 600, true)
+  check('960：分区导航是一张横排卡片，把 168px 让给内容', !!cols.tabs && cols.tabs.w > 400, true)
+  check('960：分区导航在首屏内（< 600px）', !!cols.tabs && cols.tabs.y < 600, true)
+
+  /* 选完一行，详情要自己滚进视口 —— 否则「上下堆叠」就退回老毛病 */
+  await rows(page).first().click()
+  await sleep(700)
+  const after = await page.evaluate(() => {
+    const field = document.querySelector('[data-setting-field]')
+    const r = field?.getBoundingClientRect()
+    return { top: r ? Math.round(r.top) : null, scrollY: Math.round(window.scrollY) }
+  })
+  note('960 选行后', after)
+  check('960：选完一条，详情已滚进视口（字段 top 在 0~620 之间）', after.top != null && after.top >= 0 && after.top <= 620, true)
   check('960：无页面异常', errors, [])
   await ctx.close()
 }

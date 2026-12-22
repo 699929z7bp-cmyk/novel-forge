@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CharacterRow, RelationRow } from '../db/types'
 import { layoutGraph, relationCoverage, roleColor } from '../lib/relations'
+import { pickEdgeLabels } from '../lib/graphLabels'
 import { CHARACTER_ROLES } from '../lib/options'
 
 /** 缩放档位：放大看密集关系，缩小看全貌 */
@@ -63,7 +64,10 @@ export function RelationGraph({
     [relations, relationTypes],
   )
   // 高度跟随人数：人越多圆布局越需要纵向空间，避免节点和角色名挤在一起
-  const autoHeight = Math.max(height, Math.min(560, 260 + characters.length * 14))
+  // 高度跟视口走：以前最长 560，12 个人就占掉大半视口，把弧线与档案顶到第 3、4 屏。
+  // 现在按窗口高取 46%（300–520），人多只在区间里加，不再无限拉长。
+  const vhCap = Math.max(300, Math.min(520, Math.round((typeof window === 'undefined' ? 840 : window.innerHeight) * 0.46)))
+  const autoHeight = Math.max(height, Math.min(vhCap, 240 + characters.length * 12))
   const { nodes, edges, isolated, width: viewWidth } = useMemo(
     () => layoutGraph(characters, shownRelations, { width: autoWidth, height: autoHeight, includeIsolated: true }),
     [characters, shownRelations, autoWidth, autoHeight],
@@ -133,6 +137,21 @@ export function RelationGraph({
   const vbH = autoHeight / zoom
   const vbX = (viewWidth - vbW) / 2 + pan.x
   const vbY = (autoHeight - vbH) / 2 + pan.y
+  /** 边标签避让：撞到节点或别的标签就不画字（线和 title 仍在，悬停能看全） */
+  const edgeLabelIds = useMemo(() => {
+    const labels = shownEdges.map((e) => ({
+      id: e.id,
+      text: `${e.type}${e.sinceChapter != null ? ` · 第${e.sinceChapter}章` : ''}`,
+      x: e.lx,
+      y: e.ly,
+    }))
+    const nodes = shownNodes.map((n) => ({ x: n.x, y: n.y, r: n.r, name: n.name }))
+    const kept = pickEdgeLabels(labels, nodes)
+    // 悬停 / 聚焦的那几条一定要看得见：它们的标签永远画
+    for (const e of shownEdges) if (edgeLook(e.from.id, e.to.id).hot) kept.add(e.id)
+    return kept
+  }, [shownEdges, shownNodes])
+
   const canZoomIn = zoomIdx < ZOOM_STEPS.length - 1
   const canZoomOut = zoomIdx > 0
 
@@ -250,6 +269,7 @@ export function RelationGraph({
                     strokeDasharray={dash}
                   />
                 )}
+                {edgeLabelIds.has(e.id) && (
                 <text
                   x={e.lx}
                   y={e.ly}
@@ -268,6 +288,7 @@ export function RelationGraph({
                     <tspan fill="var(--color-ink-soft)"> · 第{e.sinceChapter}章</tspan>
                   )}
                 </text>
+                )}
               </g>
             )
           })}

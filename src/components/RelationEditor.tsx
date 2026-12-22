@@ -319,7 +319,13 @@ export function RelationEditor({
             : '这个人还没有关系。用上面的「+ 连一条关系」把他接进网里。'}
         </EmptyHint>
       ) : (
-        shown.map((r) => <Row key={r.id} row={r} characters={characters} readOnly={readOnly} />)
+        // 8 条长备注就能把这一节撑到 1000px，把「弧线速览」「人物档案」顶到三屏之外。
+        // 列表本身给个视口上限、自己滚；上面「+ 连一条关系」和下面的失效清理始终露在外面。
+        <div className="max-h-[42vh] space-y-2 overflow-y-auto pr-0.5">
+          {shown.map((r) => (
+            <Row key={r.id} row={r} characters={characters} readOnly={readOnly} />
+          ))}
+        </div>
       )}
 
       {broken.length > 0 && (

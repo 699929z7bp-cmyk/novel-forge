@@ -936,6 +936,7 @@ export function SettingWorkbench<T extends RowLike>({
   const lastTrash = useRef<ID[] | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const importRef = useRef<HTMLInputElement>(null)
+  const detailRef = useRef<HTMLDivElement>(null)
   const [imp, setImp] = useState<ImportPlan | null>(null)
   const [cap, setCap] = useState(WINDOW_INIT)
   /** 卷次视图（第 7 批 #4）：'' = 全部卷，'none' = 未标卷，'3' = 第 3 卷 */
@@ -1149,6 +1150,12 @@ export function SettingWorkbench<T extends RowLike>({
     }
   }
 
+  /** 窄窗口（<1180）详情在列表下面：选完一行顺手把它顶进视口，省一次手工滚动 */
+  const revealDetail = () => {
+    if (window.innerWidth >= 1180) return
+    requestAnimationFrame(() => detailRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+  }
+
   /** Shift 连选：批量标卷前先选一段，不用点二十次 */
   const clickRow = (id: number, shift: boolean) => {
     if (shift && anchor != null) {
@@ -1164,6 +1171,7 @@ export function SettingWorkbench<T extends RowLike>({
     }
     setSelected(id)
     setAnchor(id)
+    revealDetail()
   }
 
   const selectedRow = visible.find((r) => r.id === selected) ?? null
@@ -1531,21 +1539,25 @@ export function SettingWorkbench<T extends RowLike>({
     })),
   ].filter((c) => c.n > 0 || c.key === quick)
 
+  // 960–1179 不再并排：左栏导航 + 列表已经把宽度吃光，详情只剩 320px，
+  // 表单挤成竖条、工具条文字互相压。窄窗口改「列表在上、详情在下」，各自吃满整宽。
   return (
-    <div className="grid gap-3 min-[960px]:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]">
+    <div className="grid gap-3 min-[1180px]:grid-cols-[minmax(260px,320px)_minmax(0,1fr)]">
       {/* 中栏：列表
           P2-E8：61 条名词时这张卡片会长到 3400px，把「＋加一个」顶到第二屏去。
           所以任何窗口都给它一个视口内的高度上限，列表自己在里面滚 ——
           高度上限以前挂在 lg:(1024) 上，960 最小窗口里列表按内容撑到 2500px，
           详情被顶到 4000px 之外（审查 P0-1）。粘顶与并排仍然只在 lg 生效。 */}
-      <div className="flex min-h-0 max-h-[calc(100vh-9rem)] flex-col rounded-xl border border-line bg-surface min-[960px]:sticky min-[960px]:top-2 min-[960px]:self-start">
+      <div className="flex min-h-0 max-h-[calc(100vh-9rem)] flex-col rounded-xl border border-line bg-surface min-[1180px]:sticky min-[1180px]:top-2 min-[1180px]:self-start">
         <div className="space-y-2 border-b border-line px-2.5 py-2">
-          <div className="flex items-center gap-1.5">
+          {/* 搜索框至少 9rem、按钮不换行：以前四件挤在 318px 里，输入框被压到 134px，
+              按钮文字在 h-8 的盒子里换行溢出，压到下一行的下拉上 */}
+          <div className="flex flex-wrap items-center gap-1.5">
             <Input
-              placeholder="搜索… 空格=同时满足，-词=排除，字段:值=限定"
+              placeholder="搜索…（空格=都要有，-词=排除）"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="h-8 min-w-0 flex-1"
+              className="h-8 w-full min-w-0 flex-1 basis-full"
               aria-label="搜索这一栏"
               aria-describedby="nf-set-q-hint"
               title={QUERY_HINT}
@@ -1569,7 +1581,7 @@ export function SettingWorkbench<T extends RowLike>({
                   type="button"
                   onClick={() => importRef.current?.click()}
                   title="导入 CSV / JSON：CSV 表头写字段名，JSON 写字段 key"
-                  className="inline-flex h-8 shrink-0 items-center rounded-md border border-line px-2 text-small text-ink-soft hover:border-ink-soft/35 hover:text-ink"
+                  className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-md border border-line px-2 text-small text-ink-soft hover:border-ink-soft/35 hover:text-ink"
                 >
                   导入
                 </button>
@@ -1579,7 +1591,7 @@ export function SettingWorkbench<T extends RowLike>({
               type="button"
               onClick={cycleDensity}
               title={`密度：${DENSITY_LABEL[density]}（D 切换）`}
-              className="inline-flex h-8 shrink-0 items-center rounded-md border border-line px-2 text-small text-ink-soft hover:border-ink-soft/35 hover:text-ink"
+              className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-md border border-line px-2 text-small text-ink-soft hover:border-ink-soft/35 hover:text-ink"
             >
               {DENSITY_LABEL[density]}
             </button>
@@ -1595,7 +1607,7 @@ export function SettingWorkbench<T extends RowLike>({
               <Select
                 value={typeVal}
                 onChange={(e) => setTypeVal(e.target.value)}
-                className="h-7 max-w-32 text-small"
+                className="h-7 min-w-24 flex-1 text-small"
                 aria-label={`按${config.typeFilter.label}筛选`}
               >
                 <option value="">全部{config.typeFilter.label}</option>
@@ -1610,7 +1622,7 @@ export function SettingWorkbench<T extends RowLike>({
               <Select
                 value={volView}
                 onChange={(e) => setVolView(e.target.value)}
-                className="h-7 max-w-28 text-small"
+                className="h-7 min-w-24 flex-1 text-small"
                 aria-label="按释放卷看"
                 data-testid="nf-set-volume-view"
               >
@@ -1627,7 +1639,7 @@ export function SettingWorkbench<T extends RowLike>({
               type="button"
               aria-pressed={quick === 'all'}
               onClick={() => setQuick('all')}
-              className={`inline-flex h-7 items-center rounded-md border px-2 text-small ${
+              className={`inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-md border px-2 text-small ${
                 quick === 'all' ? 'border-brand/40 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
               }`}
             >
@@ -1641,7 +1653,7 @@ export function SettingWorkbench<T extends RowLike>({
                 data-quick={c.key}
                 aria-pressed={quick === c.key}
                 onClick={() => setQuick((v) => (v === c.key ? 'all' : c.key))}
-                className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-small ${
+                className={`inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-2 text-small ${
                   quick === c.key
                     ? 'border-warn-line-strong bg-warn-bg text-warn-ink'
                     : 'border-line text-ink-soft hover:border-ink-soft/35 hover:text-ink'
@@ -1724,20 +1736,22 @@ export function SettingWorkbench<T extends RowLike>({
           className="thin-scroll min-h-[240px] flex-1 overflow-y-auto p-1 outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
         >
           {visible.length === 0 ? (
-            <div className="p-3">
-              <EmptyHint>
+            // 列表卡片本身已经有边框，里面再套两个虚线大框就变成「三层面板」，
+            // 空态只留一行话 + 一个文字入口，视觉上层级才对。
+            <div className="flex min-h-[180px] flex-col items-center justify-center gap-1.5 px-3 py-6 text-center">
+              <p className="max-w-[30rem] text-small leading-relaxed text-ink-soft">
                 {query.trim()
                   ? `没搜到「${query.trim()}」—— 换个词，或清空搜索看全部。`
                   : quick !== 'all'
                     ? '这个筛选下没有条目 —— 切回「全部」看看。'
                     : (config.empty ?? '还没有内容。先加一条，别急着填满。')}
-              </EmptyHint>
+              </p>
               {!readOnly && rows.length === 0 && (
                 <button
                   type="button"
                   data-testid="nf-set-template"
                   onClick={downloadTemplate}
-                  className="mt-1 w-full rounded-lg border border-dashed border-line px-2 py-1.5 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+                  className="rounded-md px-2 py-1 text-small text-brand/90 transition-colors hover:bg-brand/10 hover:text-brand"
                 >
                   从 Excel 批量导入？先下载模板（表头 + 一行示例）
                 </button>
@@ -1950,7 +1964,7 @@ export function SettingWorkbench<T extends RowLike>({
       </div>
 
       {/* 右栏：详情 */}
-      <div className="min-w-0 space-y-3">
+      <div ref={detailRef} className="min-w-0 space-y-3">
         {config.hint && <p className="px-0.5 text-small leading-relaxed text-ink-soft">{config.hint}</p>}
         {config.detailTop}
         {selectedRow ? (
@@ -1977,7 +1991,7 @@ export function SettingWorkbench<T extends RowLike>({
             aside={config.detailAside?.(selectedRow)}
           />
         ) : (
-          <EmptyHint>左边选一条，这里才会展开字段 —— 列表负责找，详情负责改。</EmptyHint>
+          <EmptyHint>在列表里点一条，这里才会展开字段 —— 列表负责找，详情负责改。</EmptyHint>
         )}
 
         {/* 导入预览（P0-5）：先看清新增/重名/跳过各多少，再决定写不写 */}
