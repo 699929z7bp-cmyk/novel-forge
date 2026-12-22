@@ -226,7 +226,9 @@ function CharacterInner() {
         </div>
         <p className="mt-1.5 text-small leading-relaxed text-ink-soft">{verdict}</p>
         {/* 第36项：功能位配额改小卡片，一眼看出每个位现有 / 要多少 / 补没补 */}
-        <div className="mt-2.5 grid gap-1.5 grid-cols-3 xl:grid-cols-6">
+        {/* 6 列在 1280 下每张只剩 155px，「每卷 1 个 · 1 卷」被拆两行、卡高也不齐；
+            改成 3 列起步、1200 以上 4 列，宁可两行也不挤成窄长条 */}
+        <div className="mt-2.5 grid gap-1.5 grid-cols-3 min-[1200px]:grid-cols-4">
           {stats.roles.map((r) => {
             const over = r.count > r.max
             return (

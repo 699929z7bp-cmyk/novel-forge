@@ -218,14 +218,25 @@ const listbox = (page) => page.locator('[role="listbox"]')
   }))
   check('1024：没有横向溢出（页面不许出横向滚动条）', overflow.doc <= 1 && overflow.body <= 1, true)
   check('1024：列表还在（不许整栏被挤没）', (await rows(page).count()) > 0, true)
-  const listW = await page.evaluate(() => {
+  const box = await page.evaluate(() => {
     const list = document.querySelector('[role="listbox"]')
     const card = list?.closest('div[class*="rounded"]') || list?.parentElement
     const r = card?.getBoundingClientRect()
-    return r ? Math.round(r.width) : null
+    // 详情栏是列表卡片的下一个兄弟
+    const detail = card?.nextElementSibling?.getBoundingClientRect()
+    return {
+      w: r ? Math.round(r.width) : null,
+      stacked: r && detail ? detail.top >= r.bottom - 2 : null,
+      detailW: detail ? Math.round(detail.width) : null,
+    }
   })
-  check('1024：列表列宽仍在 260~345（不塌成一条缝）', listW != null && listW >= 260 && listW <= 345, true)
-  note('1024 列表列宽', listW)
+  // 布局批（v0.1.57）：并排断点从 1024 提到 1180 —— 1024 里并排会把详情压到 324px、
+  // 工具条四件在 318px 里换行压字。1024 现在是「列表在上、详情在下」，各自吃满整宽。
+  check('1024：列表吃满整栏（≥600，不再被并排挤成 340）', box.w != null && box.w >= 600, true)
+  check('1024：详情在列表下方（上下堆叠）', box.stacked === true, true)
+  check('1024：详情也吃满整栏（≥600，以前只剩 324）', box.detailW != null && box.detailW >= 600, true)
+  note('1024 列表列宽', box.w)
+  note('1024 详情列宽', box.detailW)
   check('1024：无页面异常', errors, [])
   await ctx.close()
 }

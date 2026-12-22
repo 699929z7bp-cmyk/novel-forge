@@ -1623,7 +1623,7 @@ function SettingInner() {
               tabRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[to]?.focus()
             })
           }}
-          className="thin-scroll flex h-fit w-full flex-row flex-wrap gap-1 self-start min-[1280px]:sticky min-[1280px]:top-2 min-[1280px]:w-[168px] min-[1280px]:flex-col min-[1280px]:flex-nowrap"
+          className="thin-scroll flex h-fit w-full flex-row flex-wrap gap-0.5 self-start rounded-xl border border-line bg-surface p-1.5 min-[1280px]:sticky min-[1280px]:top-2 min-[1280px]:w-[168px] min-[1280px]:flex-col min-[1280px]:flex-nowrap"
         >
           {TABS.map((x) => {
             const n = counts[x] ?? 0
@@ -1635,14 +1635,20 @@ function SettingInner() {
                 aria-selected={on}
                 tabIndex={on ? 0 : -1}
                 onClick={() => pick(x)}
-                className={`flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-left text-small transition-colors min-[1280px]:w-full ${
-                  on ? 'bg-brand/10 text-ink ring-1 ring-inset ring-brand/20' : 'text-ink-soft hover:bg-paper-deep/70 hover:text-ink'
+                className={`flex shrink-0 items-center gap-1.5 rounded-lg border-l-2 px-2 py-1.5 text-left text-small transition-colors min-[1280px]:w-full ${
+                  on
+                    ? 'border-brand bg-brand/10 font-medium text-ink'
+                    : 'border-transparent text-ink-soft hover:bg-paper-deep/70 hover:text-ink'
                 }`}
               >
                 <span className="truncate">{x}</span>
                 {/* 光秃秃一个数会被读成「完成度」；带量词才知道是「这一栏有几条」。
                     力量体系数的是等级，不是条目，必须写「级」。 */}
-                <span className={`ml-auto shrink-0 text-small tabular-nums ${on ? 'text-brand/70' : 'text-ink-soft/85'}`}>
+                <span
+                  className={`ml-auto shrink-0 rounded-full px-1.5 text-micro tabular-nums ${
+                    on ? 'bg-brand/15 text-brand' : 'bg-paper-deep/60 text-ink-soft/85'
+                  }`}
+                >
                   {n}
                   {' '}
                   {tabUnit(x)}
