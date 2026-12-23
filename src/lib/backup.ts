@@ -33,6 +33,8 @@ const TABLES = [
   'universes',
   'members',
   'contracts',
+  /* v28：选题四环 / 扫榜 / 避雷。是作者自己的判断记录，必须跟着书走 */
+  'topicBoards',
 ] as const
 
 type TableName = (typeof TABLES)[number]

@@ -17,6 +17,8 @@ import { examplesFor } from '../lib/pitchExamples'
 import { useApp } from '../store/app'
 import { RequireProject } from '../components/RequireProject'
 import { TagInput } from '../components/TagInput'
+import { TopicRings } from '../components/TopicRings'
+import { emptyBoard, normalizeBoard, topicGate, type TopicBoard } from '../lib/topicBoard'
 import { NextStepBar } from '../components/NextStepBar'
 import { PageSkeleton, Badge, Checkbox, Chip, Field, Input, PageHeader, ProgressRing, Section, Select, Textarea } from '../components/ui'
 
@@ -222,6 +224,10 @@ function TermBook() {
 function SetupInner() {
   const id = useApp((s) => s.currentProjectId)!
   const project = useLiveQuery(() => db.projects.get(id), [id])
+  /** 四环 / 扫榜 / 避雷：单独一张表，一条项目一行 */
+  const boardRow = useLiveQuery(() => db.topicBoards.get(id), [id])
+  /** 对标本数复用对标页的 benchmarks 表，不在这页重复录入 */
+  const benchCount = useLiveQuery(() => db.benchmarks.where('projectId').equals(id).count(), [id]) ?? 0
 
   const [draft, setDraft] = useState<Project | null>(null)
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
@@ -517,6 +523,23 @@ function SetupInner() {
   const passed = topic.passed
   /** 分节完成反馈：口径与右侧体检完全一致，都从 checks 取 */
   const checkOk = (k: string) => checks.find((c) => c.key === k)?.ok ?? false
+  /** 市场证据层：与表单体检分开算，互不冒充 */
+  const board = normalizeBoard(boardRow ?? emptyBoard(id), id)
+  const marketEvidence = { benchmarkCount: benchCount, pitchLen }
+  const marketGate = topicGate(board, marketEvidence)
+  /** 写入口统一走这里：只读身份直接吞掉，不靠给每个滑块加 disabled */
+  const saveBoard = (next: TopicBoard) => {
+    if (readOnly) {
+      if (!readonlyWarned.current) {
+        readonlyWarned.current = true
+        toast('当前身份是只读，四环评分没有保存。', 'error')
+      }
+      return
+    }
+    void db.topicBoards
+      .put({ ...next, projectId: id, updatedAt: Date.now() })
+      .catch(() => toast('四环评分没写进本地，请再试一次', 'error'))
+  }
   const genreDone = checkOk('genre') && checkOk('sub') && checkOk('tags') && checkOk('channel')
   const pitchDone = checkOk('pitch')
   const lengthDone = checkOk('target') && checkOk('length')
@@ -1042,6 +1065,26 @@ function SetupInner() {
           </Section>
           </div>
 
+          <div id="sec-market" className="scroll-mt-24">
+          <Section
+            title="四环评分与市场证据"
+            desc="选题不是填表：题材、卖点、竞争、合规各 25 分，总分 80 才准入，且扫榜 / 对标 / 卖点 / 避雷都要有实据。"
+            actions={
+              marketGate.ok ? (
+                <Badge tone="brand">已准入</Badge>
+              ) : (
+                <Badge tone="muted">证据差 {marketGate.total - marketGate.done} 项</Badge>
+              )
+            }
+          >
+            <TopicRings
+              board={board}
+              evidence={marketEvidence}
+              readOnly={readOnly}
+              onChange={saveBoard}
+            />
+          </Section>
+          </div>
           <div id="sec-length" className="scroll-mt-24">
           <Section title="篇幅与更新（倒推产能）" desc="先把字数与节奏定死，再决定日更能不能撑住。" actions={lengthDone ? <Badge tone="brand">已成形</Badge> : <Badge tone="muted">待补</Badge>}>
             <div className="grid gap-4 grid-cols-2">

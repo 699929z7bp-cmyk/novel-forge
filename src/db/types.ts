@@ -694,6 +694,12 @@ export interface DirectionProfile {
    * 老数据没有这张表，合并时退回整行 updatedAt。
    */
   fieldAt?: Record<string, number>
+  /**
+   * 五支柱定调里需要新填的 13 个空位（键见 lib/directionPillars 的 PILLAR_NEW_KEYS）。
+   * 另外 4 项（一句话定位 / 作品类型 / 视角 / 哪里不一样）直接派生自本行与项目行，
+   * 不在这里重复存一份，避免同一件事两个地方各说各话。
+   */
+  pillars?: Record<string, string>
 }
 /** 架空年表：一条 = 一个历史节点。order 决定先后，跟章节号无关。 */
 export interface TimelineRow {

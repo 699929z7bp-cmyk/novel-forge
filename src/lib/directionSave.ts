@@ -10,7 +10,7 @@ import { stampFields } from './fieldMerge'
 import type { DirectionHistoryEntry, DirectionProfile, ID } from '../db/types'
 
 /** 锁定时不允许改的字段：六维 + 一句话 + 纪律 + 备注 */
-export const LOCKED_FIELDS = ['pov', 'structure', 'tone', 'style', 'mainPleasure', 'mainHook', 'oneLine', 'discipline', 'note'] as const
+export const LOCKED_FIELDS = ['pov', 'structure', 'tone', 'style', 'mainPleasure', 'mainHook', 'oneLine', 'discipline', 'note', 'pillars'] as const
 
 export const FIELD_LABEL: Record<string, string> = {
   pov: '视角',
@@ -24,6 +24,7 @@ export const FIELD_LABEL: Record<string, string> = {
   oneLine: '一句话定位',
   discipline: '写作纪律',
   note: '备注',
+  pillars: '五支柱',
 }
 
 /** 改了这些，说明「怎么写」变了，要算影响面 */
