@@ -59,3 +59,21 @@ test('卖点示例：任何大类都给满 5 条，同大类排前面', () => {
   assert.equal(xianxia.length, 5)
   assert.ok(xianxia.every((x) => x.line && x.note))
 })
+test('选题卡：有立项结论时单列一行，准入与否都说清楚', () => {
+  const admitted = topicCardText({
+    title: '修剑人',
+    passed: 8,
+    total: 8,
+    rings: { total: 83, admitted: true, evidenceDone: 5, evidenceTotal: 5 },
+  })
+  assert.match(admitted, /立项：四环 83\/100 · 已准入/)
+
+  const rejected = topicCardText({
+    title: '修剑人',
+    rings: { total: 62, admitted: false, evidenceDone: 3, evidenceTotal: 5 },
+  })
+  assert.match(rejected, /立项：四环 62\/100 · 未准入（门槛 80 · 证据 3\/5）/)
+
+  // 没有四环记录的老书：整行不出现，不输出「四环 0/100」
+  assert.ok(!topicCardText({ title: '老书' }).includes('立项：'))
+})
