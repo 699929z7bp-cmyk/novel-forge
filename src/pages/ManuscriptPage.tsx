@@ -1240,15 +1240,6 @@ function Editor({
         e.preventDefault()
         setFindOpen(true)
         requestAnimationFrame(() => document.getElementById('nf-find')?.focus())
-      } else if (e.key === 'Escape') {
-        /* 有弹层开着时这一下 Esc 归弹层：一次按键只关一层。
-           React 在事件里 setState 后、DOM 还没提交，这里仍能查到那层 role=dialog。 */
-        if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
-        if (findOpen) {
-          setFindOpen(false)
-          setFindTerm('')
-          setFindHit(null)
-        }
       }
     }
     window.addEventListener('keydown', onKey)
@@ -1559,6 +1550,30 @@ function Editor({
     setTtsPlaying(false)
     setTtsAt(-1)
   }, [])
+  /** Esc 逐层关闭（R2-5）：查找 → 朗读 → 排版，一次只关一层。
+   *  原来只处理查找条，Aa 排版面板与朗读条开着时按 Esc 完全没反应，两块面板还能同时堆在纸面上
+   *  （1280 实测吃掉 216px，960 直接把纸面压到 240px 的底线）。放在这里是因为要调 ttsStop，
+   *  而它在上面那个 effect 之后才声明（提前引用会撞 TDZ）。 */
+  useEffect(() => {
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      /* 有模态弹层开着时这一下 Esc 归弹层 */
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
+      if (findOpen) {
+        setFindOpen(false)
+        setFindTerm('')
+        setFindHit(null)
+      } else if (ttsOpen) {
+        ttsStop()
+        setTtsOpen(false)
+      } else if (typeOpen) {
+        setTypeOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onEsc)
+    return () => window.removeEventListener('keydown', onEsc)
+  }, [findOpen, ttsOpen, typeOpen, ttsStop])
+
   /* 一句读完再排下一句，不用引擎自己的队列：要「读到哪句就标哪句」，
      整段一起塞进队列就没有逐句回调了。 */
   const ttsRun = useCallback(
@@ -2591,7 +2606,15 @@ function Editor({
 
           {/* 组 3 · 排版 / 专注 / 随查 */}
           <button
-            onClick={() => setTypeOpen((v) => !v)}
+            onClick={() => {
+              /* 两个上方面板不许一起开着占纸面（R2-5）：开这个就收那个 */
+              const next = !typeOpen
+              if (next && ttsOpen) {
+                ttsStop()
+                setTtsOpen(false)
+              }
+              setTypeOpen(next)
+            }}
             title="排版：字号、行距、栏宽"
             aria-expanded={typeOpen}
             className={`inline-flex h-7 shrink-0 items-center rounded-md border px-1.5 text-small transition-colors ${
@@ -2605,7 +2628,10 @@ function Editor({
           <button
             onClick={() => {
               if (ttsOpen) ttsStop()
-              setTtsOpen((v) => !v)
+              const next = !ttsOpen
+              /* 同理：开朗读就收排版面板，别让两块面板一起把纸面挤到 240px 底线 */
+              if (next) setTypeOpen(false)
+              setTtsOpen(next)
             }}
             title="朗读校对：让机器念一遍，耳朵比眼睛更容易抓到别扭的句子"
             aria-pressed={ttsOpen}
@@ -3665,8 +3691,8 @@ function Editor({
                         <Badge tone={open ? 'warn' : 'muted'}>{open ? '待处理' : '已处理'}</Badge>
                         <span className="min-w-0 flex-1 truncate text-small text-ink-soft/85">{authorLabel(a)}</span>
                       </div>
-                      <p className="mt-1 truncate text-small text-ink-soft/85">「{a.anchor.slice(0, 24)}」</p>
-                      <p className="mt-1 text-small leading-relaxed text-ink">{a.body}</p>
+                      <p className="mt-1 truncate text-small text-ink-soft/85">「{(a.anchor ?? '').slice(0, 24)}」</p>
+                      <p className="mt-1 text-small leading-relaxed text-ink">{a.body || '（这条批注没有留下正文）'}</p>
                       {a.reply && (
                         <div className="mt-1.5 rounded-lg border border-line/70 bg-paper/60 px-2.5 py-2 text-small leading-relaxed text-ink-soft">
                           <span className="font-medium text-ink">{a.replyBy || '本机'} 回复：</span>

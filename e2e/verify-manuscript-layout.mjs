@@ -187,6 +187,86 @@ for (const [w, h] of [[1440, 900], [1280, 840], [960, 620]]) {
   await ctx.close()
 }
 
+/* R2-5：四个浮层的键盘闭环 —— Aa / 朗读 / 查找 / 批注 都要能被 Esc 收起，
+   并且批注里混进「半截导入」的坏记录时，不许把整页正文拖白。
+   高度判据用「Esc 后回到基线 ±6px」，不写死 173px，字号/行距再调也不会假红。 */
+{
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 840 } })
+  const page = await ctx.newPage()
+  const errs = []
+  page.on('pageerror', (e) => errs.push(e.message))
+  await page.goto(BASE)
+  await seed(page, LONG)
+  const annOk = await page.evaluate(() => new Promise((res) => {
+    const r = indexedDB.open('novel-forge')
+    r.onsuccess = () => {
+      const db = r.result
+      if (!db.objectStoreNames.contains('annotations')) return res(false)
+      const now = Date.now()
+      const tx = db.transaction(['annotations'], 'readwrite')
+      const st = tx.objectStore('annotations')
+      st.clear()
+      for (let i = 0; i < 3; i++) {
+        st.put({ gid: crypto.randomUUID(), projectId: 1, chapterNo: 1, start: 4 + i * 20, end: 8 + i * 20,
+          anchor: '推开窗', body: '这句留白太长', author: '编辑甲', role: '编辑', status: 'open', createdAt: now, updatedAt: now })
+      }
+      /* 半截导入的坏记录：没有 anchor / body —— 只该这一行显示成「没有留下正文」 */
+      st.put({ gid: crypto.randomUUID(), projectId: 1, chapterNo: 1, start: 0, end: 1,
+        author: '导入', role: '编辑', status: 'open', createdAt: now, updatedAt: now })
+      tx.oncomplete = () => res(true)
+      tx.onerror = () => res(false)
+    }
+    r.onerror = () => res(false)
+  }))
+  check('批注样本写入（含 1 条缺 anchor/body 的坏记录）', annOk === true, annOk)
+
+  await page.goto(BASE + '/#/manuscript?index=1')
+  await page.waitForSelector('textarea[aria-label="正文编辑区"]', { timeout: 20000 })
+  await sleep(900)
+  const paper = () => page.evaluate(() => Math.round(document.querySelector('textarea[aria-label="正文编辑区"]')?.clientHeight ?? -1))
+  const base = await paper()
+
+  const layer = async (name, open) => {
+    const before = await paper()
+    await open()
+    await sleep(650)
+    const opened = await paper()
+    await page.keyboard.press('Escape')
+    await sleep(650)
+    const after = await paper()
+    check(`1280 ${name}：开时压纸面、Esc 收回基线`, opened > 0 && opened < before && Math.abs(after - base) <= 6, { before, opened, after, base })
+  }
+
+  await layer('Aa 排版面板', () => page.locator('button', { hasText: /^Aa$/ }).first().click())
+  await layer('朗读条', () => page.locator('[data-testid="tts-toggle"]').click())
+  await layer('查找条（Ctrl+F）', async () => { await page.locator('textarea[aria-label="正文编辑区"]').click(); await page.keyboard.press('Control+f') })
+
+  /* 批注是模态框：正文不消失、框能开、Esc 能关 */
+  const beforeAnn = await paper()
+  await page.locator('button', { hasText: /^批注/ }).first().click()
+  await sleep(800)
+  const ann = await page.evaluate(() => ({
+    dlg: document.querySelectorAll('[role="dialog"]').length,
+    modal: !!document.querySelector('[role="dialog"][aria-modal="true"]'),
+    ta: !!document.querySelector('textarea[aria-label="正文编辑区"]'),
+    badRow: /（这条批注没有留下正文）/.test(document.body.innerText),
+    rows: document.querySelectorAll('li[id^="ann-"]').length,
+  }))
+  check('1280 批注：模态框打开且正文还在', ann.dlg === 1 && ann.modal && ann.ta && ann.rows >= 4, ann)
+  check('1280 批注：缺 anchor/body 的坏记录按「没有留下正文」显示', ann.badRow, ann.badRow)
+  await page.keyboard.press('Escape')
+  await sleep(600)
+  const closed = await page.evaluate(() => ({
+    dlg: document.querySelectorAll('[role="dialog"]').length,
+    h: Math.round(document.querySelector('textarea[aria-label="正文编辑区"]')?.clientHeight ?? -1),
+    crash: /出了点问题/.test(document.body.innerText),
+  }))
+  check('1280 批注：Esc 关得掉、纸面复原、没有崩白', closed.dlg === 0 && Math.abs(closed.h - beforeAnn) <= 6 && !closed.crash, { ...closed, beforeAnn })
+  check('1280 全程无未捕获异常', errs.length === 0, errs.slice(0, 2))
+
+  await ctx.close()
+}
+
 await browser.close()
 server.kill()
 const ok = R.every(Boolean)
