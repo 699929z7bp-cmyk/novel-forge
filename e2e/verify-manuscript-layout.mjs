@@ -97,6 +97,21 @@ const probe = (page) => page.evaluate(() => {
     seps: [...document.querySelectorAll('[data-testid="nf-tb-sep"]')].filter((s) => s.offsetParent !== null).length,
     /* R2-2：底栏高度 = 折了几行。960 原本 99px（三行），收掉「本轮时长/速度」后应 ≤80（两行） */
     footerH: Math.round(document.querySelector('[data-testid="ms-footer"]')?.getBoundingClientRect().height ?? -1),
+    /* R2-4：进度条这一段曾被压成 1px，里面的「44%」溢出压在「1,120」上（重叠 36–51px）。
+       现在带宽底线，且百分比右边到字数左边至少留 8px */
+    foot: (() => {
+      const f = document.querySelector('[data-testid="ms-footer"]')
+      if (!f) return null
+      const bar = f.querySelector('div[class*="h-1.5"]')
+      const g = document.querySelector('[data-testid="manuscript-goal"]')?.getBoundingClientRect()
+      const wb = document.querySelector('[data-testid="manuscript-words"]')?.getBoundingClientRect()
+      return {
+        h: Math.round(f.getBoundingClientRect().height),
+        asideOpen: !!document.querySelector('aside[aria-label="随查"]'),
+        barW: bar ? Math.round(bar.getBoundingClientRect().width) : -1,
+        goalGap: g && wb ? Math.round(wb.x - g.right) : -999,
+      }
+    })(),
     /* R2-3：页头章标题原来只有 input 默认 20 字宽（186px），宽屏也 12 字硬切 */
     title: (() => {
       const inp = document.querySelector('input[aria-label="章节标题"]')
@@ -126,7 +141,10 @@ for (const [w, h] of [[1440, 900], [1280, 840], [960, 620]]) {
   const [minLines, minChars] = w >= 1440 ? [20, 38] : w >= 1280 ? [18, 33] : [10, 30]
   check(`${tag} 一屏 ≥${minLines} 行且 ≥${minChars} 字/行`, m.lines >= minLines && m.chars >= minChars, { lines: m.lines, chars: m.chars })
   check(`${tag} 组分隔线${w >= 1280 ? '在（2 根）' : '不出现（折行不吊竖线）'}`, m.seps === (w >= 1280 ? 2 : 0), m.seps)
-  check(`${tag} 底栏不超过 ${w >= 1280 ? 1 : 2} 行（高 ≤${w >= 1280 ? 56 : 80}px）`, m.footerH > 0 && m.footerH <= (w >= 1280 ? 56 : 80), m.footerH)
+  /* 行数按「随查当下是不是开着」判：1440 默认就开着，底栏允许两行（R2-4 用换行换掉重叠） */
+  const footMax = m.foot.asideOpen || w < 1280 ? 80 : 56
+  check(`${tag} 底栏不超过 ${footMax === 56 ? 1 : 2} 行（≤${footMax}px）`, m.foot.h > 0 && m.foot.h <= footMax, { h: m.foot.h, asideOpen: m.foot.asideOpen })
+  check(`${tag} 进度百分比不压到字数（间距 ≥8px，条 ≥24px）`, m.foot.goalGap >= 8 && m.foot.barW >= 24, { gap: m.foot.goalGap, barW: m.foot.barW })
   const minTitle = w >= 1280 ? 40 : 24
   check(`${tag} 页头章标题 ≥` + minTitle + ` 字宽且悬停看全名`, !!m.title && m.title.chars >= minTitle && m.title.tip && m.title.optTip, m.title)
 
