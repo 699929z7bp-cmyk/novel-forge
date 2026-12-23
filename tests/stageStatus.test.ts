@@ -190,3 +190,34 @@ test('选题：短篇的日更仍是必填（产品决定保留）', () => {
   assert.equal(withDaily.checks.find((c) => c.key === 'length')?.ok, true)
   assert.equal(withDaily.passed, 7)
 })
+test('选题：体检全过但市场准入没过，不算完成，并把证据缺口写在 val 上', () => {
+  const full = {
+    ...base,
+    project: {
+      genreGroup: '玄幻',
+      subGenres: ['东方玄幻'],
+      tags: ['系统', '重生', '穿越'],
+      channel: '男频免费',
+      pitch: '落魄少年靠一口破钟翻身，每次敲钟都能回到前一天',
+      topicLine: '少年逆袭',
+      targetWords: 600000,
+      chapterWords: 2000,
+      dailyWords: 6000,
+    } as Project,
+  }
+  // 不传 topicGate：这一层不参与判定，保持旧调用（侧栏等）不变
+  assert.equal(byTo(getStageStatuses(full))['/setup'].done, true)
+
+  const gated = byTo(getStageStatuses({ ...full, topicGate: { ok: false, done: 3, total: 5 } }))
+  assert.equal(gated['/setup'].done, false)
+  assert.equal(gated['/setup'].started, true)
+  assert.match(gated['/setup'].val, /证据 3\/5/)
+
+  const passed = byTo(getStageStatuses({ ...full, topicGate: { ok: true, done: 5, total: 5 } }))
+  assert.equal(passed['/setup'].done, true)
+  assert.match(passed['/setup'].val, /玄幻/)
+
+  // 体检自己就没过时，准入过没过都不算完成
+  const half = { ...base, project: { genreGroup: '玄幻' } as Project }
+  assert.equal(byTo(getStageStatuses({ ...half, topicGate: { ok: true, done: 5, total: 5 } }))['/setup'].done, false)
+})

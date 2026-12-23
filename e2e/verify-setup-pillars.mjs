@@ -97,7 +97,7 @@ try {
           title: '四环冒烟',
           genreGroup: '玄幻',
           subGenres: ['东方玄幻'],
-          tags: ['升级流', '热血'],
+          tags: ['升级流', '热血', '系统'],
           pitch: '一个被逐出宗门的废柴，靠替人修剑修出剑心',
           channel: '男频免费',
           targetWords: 1000000,
@@ -215,6 +215,38 @@ try {
   await page.waitForSelector('#sec-pillars', { timeout: 20000 })
   near('刷新后整体仍 35%', await page.locator('[data-testid="pillar-overall"]').innerText(), '35%')
   near('刷新后主题母题仍在', await page.locator('input[aria-label="五支柱 定调 主题母题"]').inputValue(), '不肯认命')
+
+  /** 总览的「写作」区默认收起：点开标题才渲染卡片；展开状态会存进 pref，第二次进来就已展开 */
+  const openWriting = async () => {
+    for (let i = 0; i < 3; i++) {
+      if (await page.locator('[data-testid="ov-topic-score"]').isVisible().catch(() => false)) return
+      const head = page.getByRole('button', { name: /写作/ }).first()
+      await head.click({ timeout: 8000 }).catch((e) => console.log('click fail', String(e).slice(0, 80)))
+      await sleep(500)
+    }
+  }
+
+  /* ---------- 总览：立项体检三格 + ① 阶段跟着准入走 ---------- */
+  await page.goto(`${BASE}/#/overview`)
+  await openWriting()
+  await page.waitForSelector('[data-testid="ov-topic-score"]', { timeout: 25000 })
+  const scoreTile = await page.locator('[data-testid="ov-topic-score"]').innerText()
+  check('总览四环总分 80', scoreTile.includes('80'), true)
+  check('总览显示已准入', scoreTile.includes('已准入'), true)
+  const pillarTile = await page.locator('[data-testid="ov-pillars"]').innerText()
+  check('总览五支柱 35%', pillarTile.includes('35'), true)
+  check('① 完成时阶段值仍是题材 · 频道', (await page.getByText('玄幻 · 男频免费').count()) > 0, true)
+
+  // 把题材环拉回 0：四环 60 分，准入立刻失效，总览与 ① 一起改口
+  await page.goto(`${BASE}/#/setup`)
+  await page.waitForSelector('#sec-market', { timeout: 20000 })
+  await page.locator('input[aria-label="题材 评分"]').fill('0')
+  await sleep(700)
+  await page.goto(`${BASE}/#/overview`)
+  await openWriting()
+  await page.waitForSelector('[data-testid="ov-topic-score"]', { timeout: 25000 })
+  check('四环掉回 60 后总览改说未准入', (await page.locator('[data-testid="ov-topic-score"]').innerText()).includes('未准入'), true)
+  check('① 的阶段值改说证据缺口 4/5', (await page.getByText('证据 4/5').count()) > 0, true)
 
   check('全程无页面异常', errors, [])
   await ctx.close()

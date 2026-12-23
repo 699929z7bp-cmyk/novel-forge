@@ -41,6 +41,12 @@ export interface StageStatusInput {
   chapterBlocking?: number
   /** 大纲红线数：填满也拦住「细纲」这一步，和大纲页收口条同一个完成定义 */
   volumeBlocking?: number
+  /**
+   * 市场准入（四环 80 分 + 五项证据）：这里只收结论，算式在 lib/topicBoard.topicGate。
+   * 不传 = 这一层不参与判定（侧栏圆点等调用不为难）；总览显式传，于是
+   * 「体检 8/8、四环 40 分」不会再被标成完成。
+   */
+  topicGate?: { ok: boolean; done: number; total: number }
 }
 
 export interface StageStatus {
@@ -73,8 +79,12 @@ export function getStageStatuses(i: StageStatusInput): StageStatus[] {
       n: meta('/setup').n,
       label: meta('/setup').label,
       started: topic.level !== 'empty',
-      done: topic.level === 'ready',
-      val: [p?.genreGroup, p?.channel].filter(Boolean).join(' · ') || '未选题',
+      // 两道门都要过：表单体检全过 + 市场准入（分数与证据）。缺哪道都在 val 里说出来
+      done: topic.level === 'ready' && (i.topicGate?.ok ?? true),
+      val:
+        i.topicGate && !i.topicGate.ok
+          ? `${topic.passed}/${topic.total} · 证据 ${i.topicGate.done}/${i.topicGate.total}`
+          : [p?.genreGroup, p?.channel].filter(Boolean).join(' · ') || '未选题',
     },
     {
       to: '/direction',

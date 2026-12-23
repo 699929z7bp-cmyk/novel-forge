@@ -562,7 +562,13 @@ function SetupInner() {
 
   /** 复制选题卡：失败要出声，不能按钮点下去没反应 */
   const copyTopicCard = async () => {
-    const text = topicCardText({ ...draft, passed, total: checks.length })
+    const text = topicCardText({
+      ...draft,
+      passed,
+      total: checks.length,
+      // 四环准入跟着选题卡一起发出去：编辑看的是「过没过」，不是「填了几项」
+      rings: { total: marketGate.counts.score, admitted: marketGate.ok, evidenceDone: marketGate.done, evidenceTotal: marketGate.total },
+    })
     const ok = await copyText(text)
     if (!ok) {
       toast('复制没成功：浏览器不允许写剪贴板，可以手动选中文本复制', 'error')
