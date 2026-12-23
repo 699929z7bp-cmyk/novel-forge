@@ -2327,11 +2327,13 @@ function Editor({
         </div>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
-        <div className="flex min-w-0 items-center gap-2">
+        {/* 标题这一组吃剩余宽度：原来 input 只有默认 20 字宽（186px），1440 屏也照样 12 字截断 —— 宽屏白瞎半行 */}
+        <div className="flex min-w-0 flex-1 basis-[220px] items-center gap-2">
           <span className="shrink-0 text-small text-ink-soft/85">第 {chapter.index} 章</span>
           <input
             aria-label="章节标题"
             readOnly={!canEdit}
+            title={titleDraft || '章节标题'}
             className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1 py-0.5 text-sm font-semibold outline-none hover:border-line focus:border-brand focus:bg-surface read-only:pointer-events-none"
             value={titleDraft}
             onChange={(e) => setTitleDraft(e.target.value)}
@@ -3911,6 +3913,7 @@ const ChapterListItem = memo(
         tabIndex={-1}
         role="option"
         aria-selected={active}
+        title={`第 ${c.index} 章 ${c.title || '未命名'}`}
         aria-label={`第 ${c.index} 章 ${c.title || '未命名'}，${stateWord}，${c.wordCount ? `${c.wordCount} 字` : '还没写'}`}
         data-active={active}
         data-state={done ? 'done' : empty ? 'empty' : 'draft'}

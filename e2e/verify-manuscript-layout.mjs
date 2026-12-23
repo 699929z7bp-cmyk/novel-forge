@@ -43,7 +43,7 @@ const seed = (page, text) => page.evaluate((t) => new Promise((res) => {
     const tx = db.transaction(clear, 'readwrite')
     for (const x of clear) tx.objectStore(x).clear()
     tx.objectStore('projects').put({ id: 1, gid: crypto.randomUUID(), title: '布局回归', genreGroup: '玄幻', subGenres: [], tags: [], pitch: '', channel: '男频免费', chapterWords: 2500, createdAt: now, updatedAt: now })
-    tx.objectStore('chapters').put({ id: 1, gid: crypto.randomUUID(), projectId: 1, index: 1, title: '第一章', goal: '目标', conflict: '', hookType: '', pleasureType: '', characterIds: [], wordTarget: 2500, content: t, status: 'draft', createdAt: now, updatedAt: now })
+    tx.objectStore('chapters').put({ id: 1, gid: crypto.randomUUID(), projectId: 1, index: 1, title: '雪落青石阶上他推开窗看见城门外那面旧旗换了颜色', goal: '目标', conflict: '', hookType: '', pleasureType: '', characterIds: [], wordTarget: 2500, content: t, status: 'draft', createdAt: now, updatedAt: now })
     tx.oncomplete = () => res(true)
     tx.onerror = () => res(false)
   }
@@ -97,6 +97,15 @@ const probe = (page) => page.evaluate(() => {
     seps: [...document.querySelectorAll('[data-testid="nf-tb-sep"]')].filter((s) => s.offsetParent !== null).length,
     /* R2-2：底栏高度 = 折了几行。960 原本 99px（三行），收掉「本轮时长/速度」后应 ≤80（两行） */
     footerH: Math.round(document.querySelector('[data-testid="ms-footer"]')?.getBoundingClientRect().height ?? -1),
+    /* R2-3：页头章标题原来只有 input 默认 20 字宽（186px），宽屏也 12 字硬切 */
+    title: (() => {
+      const inp = document.querySelector('input[aria-label="章节标题"]')
+      if (!inp) return null
+      const b = inp.getBoundingClientRect()
+      const fs = parseFloat(getComputedStyle(inp).fontSize)
+      const opt = document.querySelector('#ch-opt-1 button, [id^="ch-opt-"]')
+      return { w: Math.round(b.width), chars: Math.floor((b.width - 8) / fs), tip: !!inp.getAttribute('title'), optTip: !!opt?.getAttribute('title') }
+    })(),
   }
 })
 
@@ -118,6 +127,8 @@ for (const [w, h] of [[1440, 900], [1280, 840], [960, 620]]) {
   check(`${tag} 一屏 ≥${minLines} 行且 ≥${minChars} 字/行`, m.lines >= minLines && m.chars >= minChars, { lines: m.lines, chars: m.chars })
   check(`${tag} 组分隔线${w >= 1280 ? '在（2 根）' : '不出现（折行不吊竖线）'}`, m.seps === (w >= 1280 ? 2 : 0), m.seps)
   check(`${tag} 底栏不超过 ${w >= 1280 ? 1 : 2} 行（高 ≤${w >= 1280 ? 56 : 80}px）`, m.footerH > 0 && m.footerH <= (w >= 1280 ? 56 : 80), m.footerH)
+  const minTitle = w >= 1280 ? 40 : 24
+  check(`${tag} 页头章标题 ≥` + minTitle + ` 字宽且悬停看全名`, !!m.title && m.title.chars >= minTitle && m.title.tip && m.title.optTip, m.title)
 
   /* 3-1 遗留：窄窗点「随查」不能只亮灯。960 太窄（开了正文只剩 460px 左右），
      应当给一条 1.8s 提示且不亮灯、不出栏；1280 够宽，点了要真的出栏。 */
