@@ -11,6 +11,8 @@ import { AiCandidates } from '../components/AiCandidates'
 import { AiDirectionDraft } from '../components/AiDirectionDraft'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { useDraft } from '../hooks/useDraft'
+import { DirectionPillars } from '../components/DirectionPillars'
+import { overallPct, pillarGate, pillarValues, pillarsOf } from '../lib/directionPillars'
 import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
 import { HOOK_TYPES, PLEASURE_TYPES, POVS, STRUCTURES, STYLES, TONES, type ChoiceDef } from '../lib/options'
@@ -306,6 +308,10 @@ function DirectionInner() {
   if (!status) return <PageSkeleton main="h-64" rows={2} />
 
   const oneLineState = composeOneLineState(dir)
+  /** 五支柱：17 项里 4 项派生、13 项新填，百分比全自动 */
+  const pillarList = pillarsOf(pillarValues(dir, project))
+  const pillarPct = overallPct(pillarList)
+  const pillarOk = pillarGate(pillarList).ok
   const oneLine = oneLineState.text
   const progress = status.completion
   const gaps = status.gaps.map((g) => ({ label: g.label, id: g.section, ok: g.ok }))
@@ -759,6 +765,23 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
 
       <div className="grid grid-cols-[minmax(0,1fr)_280px] gap-4">
         <div className="flex min-w-0 flex-col gap-3 lg:gap-4">
+
+          <div id="sec-pillars" className="order-2 scroll-mt-24 lg:order-none">
+            <Section
+              title="五支柱（定调体检）"
+              desc="17 个空位、5 根支柱：定调支柱必须齐，整体过 60% 才算这套定调能落地。带「来自」的 4 项与下面的六维共用一份数据，不用填两遍。"
+              actions={
+                pillarOk ? <Badge tone="brand">五支柱达标</Badge> : <Badge tone="muted">五支柱 {pillarPct}%</Badge>
+              }
+            >
+              <DirectionPillars
+                dir={dir}
+                project={project}
+                readOnly={locked}
+                onPatch={(pillars) => patch({ pillars })}
+              />
+            </Section>
+          </div>
 
           {project?.verdict && (
             <details className="order-9 rounded-xl border border-line/80 bg-surface px-3.5 py-2.5 text-small leading-relaxed shadow-[var(--shadow-card)]">
