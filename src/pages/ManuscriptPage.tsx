@@ -3293,7 +3293,10 @@ function Editor({
           </span>
         )}
 
-        <div className="flex min-w-0 flex-1 items-center gap-2">
+        {/* 进度条这一段原来能被压到 1px：里面的条（min 24）和百分比（32）就溢出到字数上，
+            「44%」直接压在「1,120」上（R2-4 实测量到重叠 36–51px）。给这一段一个 64px 的底线，
+            宽度不够就让底栏换行，绝不重叠 */}
+        <div className="flex min-w-[64px] flex-1 items-center gap-2">
           <div className="h-1.5 min-w-6 flex-1 overflow-hidden rounded-full bg-line">
             <div
               className={`h-full min-w-[2px] rounded-full ${rawPct > 100 ? 'bg-danger-dot' : 'bg-brand'}`}
@@ -3324,7 +3327,9 @@ function Editor({
             className="ml-2 text-brand inline"
             title={`本轮 ${formatDuration(sessionElapsed)} · 平均 ${sessionSpeed} 字/分（只在本机内存里算，不落库）`}
           >
-            本轮 {sessionDelta < 0 ? '−' : '+'}{Math.abs(sessionDelta).toLocaleString()}
+            {/* 「本轮」两个字不藏：藏了只剩一个 +0，作者看不出这是什么；挤的时候只去掉空格 */}
+            <span className={footTight ? '' : 'mr-1'}>本轮</span>
+            {sessionDelta < 0 ? '−' : '+'}{Math.abs(sessionDelta).toLocaleString()}
             {/* 底栏按「实际能用的宽度」降级，不看窗口宽：1280 开着随查只剩 556px，
                 底栏会挤成三行（99px）。本轮时长与速度是写完之后回看的，不是写作时盯的，
                 挤的时候收进 title；宽的时候照常显示 */}

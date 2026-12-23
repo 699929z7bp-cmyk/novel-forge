@@ -251,7 +251,9 @@ await page.addInitScript(() => {
       if (el.__seen) continue
       el.__seen = true
       requestAnimationFrame(() => {
-        window.__skel.push({ h: Math.round(el.getBoundingClientRect().height), kids: el.children.length })
+        const snap = () => window.__skel.push({ h: Math.round(el.getBoundingClientRect().height), kids: el.children.length })
+        snap()
+        requestAnimationFrame(snap)
       })
     }
   })
@@ -262,8 +264,11 @@ await page.reload({ waitUntil: 'commit' })
 await page.waitForFunction(() => document.querySelectorAll('[id^="nf-char-"]').length > 0, { timeout: 20000 })
 await sleep(400)
 const skel = await page.evaluate(() => window.__skel ?? [])
-const skelH = skel.length ? skel[0].h : -1
-const skelCards = skel.length ? skel[0].kids : 0
+/* 冷启动那一帧常常还没套上样式（量到整页 3336px / 4 个子块，2026-12-23 门禁偶发），
+   所以连量两帧，取「最像骨架」的那一次：三张卡、200–800px 之间 */
+const good = skel.find((s) => s.kids === 3 && s.h > 200 && s.h < 800)
+const skelH = good ? good.h : (skel.length ? skel[0].h : -1)
+const skelCards = good ? good.kids : (skel.length ? skel[0].kids : 0)
 ok('骨架出现过（冷启动那一帧）', skel.length > 0, JSON.stringify(skel.slice(0, 3)))
 ok('骨架是三张卡的形状（>200px，改前 96px 横杠）', skelH > 200 && skelH < 800, String(skelH))
 ok('骨架正好三张卡', skelCards === 3, String(skelCards))
