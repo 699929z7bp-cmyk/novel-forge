@@ -48,3 +48,4 @@ _patch-layout.mjs
 /启动创作台.cmd
 /启动创作台.ps1
 tsconfig.tsbuildinfo
+.trash/
