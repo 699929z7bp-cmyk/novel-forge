@@ -1489,6 +1489,9 @@ function Editor({
   const canOpen = room >= ASIDE_MIN
   const asideNarrow = !!asideOn && !canOpen
   const asideShown = !!asideOn && !zen && !asideNarrow
+  /** 底栏实际可用宽：开着随查时要把栏宽减掉，不能只看窗口（R2-2） */
+  const footW = (workW || window.innerWidth) - (asideShown ? asideFit : 0)
+  const footTight = workW > 0 && footW < 620
   /* 窄窗点「随查」的诚实反馈（3-1 遗留）：
      原来点了只会亮灯、栏不出现，作者以为坏了。现在这种「开了也看不见」的点击
      不改偏好、不亮灯，只在工具条下给一条 1.8 秒提示，说清怎么才能用上。
@@ -3253,7 +3256,7 @@ function Editor({
       </div>
 
       {/* 底栏分三组，别把五段数字排成一条：翻章 / 进度（百分比跟着条走）/ 字数（数字比单位重） / 保存状态 */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line bg-surface px-5 py-2.5">
+      <div data-testid="ms-footer" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line bg-surface px-5 py-2.5">
         <div className="flex shrink-0 items-center gap-1">
           <Btn
             size="sm"
@@ -3320,7 +3323,10 @@ function Editor({
             title={`本轮 ${formatDuration(sessionElapsed)} · 平均 ${sessionSpeed} 字/分（只在本机内存里算，不落库）`}
           >
             本轮 {sessionDelta < 0 ? '−' : '+'}{Math.abs(sessionDelta).toLocaleString()}
-            <span className="ml-1 text-ink-soft/60">· {formatDuration(sessionElapsed)} · {sessionSpeed} 字/分</span>
+            {/* 底栏按「实际能用的宽度」降级，不看窗口宽：1280 开着随查只剩 556px，
+                底栏会挤成三行（99px）。本轮时长与速度是写完之后回看的，不是写作时盯的，
+                挤的时候收进 title；宽的时候照常显示 */}
+            <span className={`ml-1 text-ink-soft/60 ${footTight ? 'hidden' : 'inline'}`}>· {formatDuration(sessionElapsed)} · {sessionSpeed} 字/分</span>
           </span>
           {/* E-5 区间带：目标条回答「离我自己定的目标多远」，区间带回答「在平台眼里算不算一章」 */}
           <span
