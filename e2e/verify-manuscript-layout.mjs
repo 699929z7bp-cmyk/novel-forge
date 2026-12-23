@@ -95,6 +95,8 @@ const probe = (page) => page.evaluate(() => {
     hits,
     /* 组分隔线：960 折成两行时不能有单吊在行尾的竖线（R2 复验发现） */
     seps: [...document.querySelectorAll('[data-testid="nf-tb-sep"]')].filter((s) => s.offsetParent !== null).length,
+    /* R2-2：底栏高度 = 折了几行。960 原本 99px（三行），收掉「本轮时长/速度」后应 ≤80（两行） */
+    footerH: Math.round(document.querySelector('[data-testid="ms-footer"]')?.getBoundingClientRect().height ?? -1),
   }
 })
 
@@ -115,6 +117,7 @@ for (const [w, h] of [[1440, 900], [1280, 840], [960, 620]]) {
   const [minLines, minChars] = w >= 1440 ? [20, 38] : w >= 1280 ? [18, 33] : [10, 30]
   check(`${tag} 一屏 ≥${minLines} 行且 ≥${minChars} 字/行`, m.lines >= minLines && m.chars >= minChars, { lines: m.lines, chars: m.chars })
   check(`${tag} 组分隔线${w >= 1280 ? '在（2 根）' : '不出现（折行不吊竖线）'}`, m.seps === (w >= 1280 ? 2 : 0), m.seps)
+  check(`${tag} 底栏不超过 ${w >= 1280 ? 1 : 2} 行（高 ≤${w >= 1280 ? 56 : 80}px）`, m.footerH > 0 && m.footerH <= (w >= 1280 ? 56 : 80), m.footerH)
 
   /* 3-1 遗留：窄窗点「随查」不能只亮灯。960 太窄（开了正文只剩 460px 左右），
      应当给一条 1.8s 提示且不亮灯、不出栏；1280 够宽，点了要真的出栏。 */
@@ -147,6 +150,9 @@ for (const [w, h] of [[1440, 900], [1280, 840], [960, 620]]) {
       hint: !!document.querySelector('[data-testid="aside-hint"]'),
     }))
     check(`${tag} 点随查能真的开/关`, now.aside !== was && !now.hint, { was, now })
+    /* 随查开着时栏宽被吃掉，底栏必须仍然 ≤2 行（R2-2：1280 开栏曾挤成三行 99px） */
+    const fh = await page.evaluate(() => Math.round(document.querySelector('[data-testid="ms-footer"]').getBoundingClientRect().height))
+    check(`${tag} 随查${now.aside ? '开着' : '收起'}时底栏 ≤2 行`, fh <= (now.aside ? 80 : 56), fh)
   }
 
   await ctx.close()
