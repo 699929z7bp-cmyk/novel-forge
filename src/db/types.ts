@@ -133,6 +133,8 @@ export interface CharacterRow extends BaseRow {
   aliases: string[]
   /** 功能位 */
   role: string
+  /** 戏份档位（0.1.83）：主角 / 配角 / 小配角 —— 决定这一档的档案要填几项 */
+  tier?: string
   want: string
   obstacle: string
   relationCurve: string

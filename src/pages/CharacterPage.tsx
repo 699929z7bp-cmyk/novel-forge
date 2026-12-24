@@ -14,6 +14,10 @@ import { Badge, Btn, PageHeader, Section, Select } from '../components/ui'
 import { exportCard, exportCardSheet, personCard } from '../lib/export/card'
 import { useApp } from '../store/app'
 import { charFields } from '../lib/charFields'
+import { CharacterDialog } from '../components/CharacterDialog'
+import { CHAR_TIERS, TIER_DEFS, inferTier, missingMust, tierSummary } from '../lib/charTiers'
+import type { FieldDef } from '../components/EntityList'
+import type { CharacterRow } from '../db/types'
 import { CHAR_SORTS, manualOrder, sortCharacters, type CharSort } from '../lib/charSort'
 import { CHARACTER_ROLES } from '../lib/options'
 import { can, ROLE_HINT } from '../lib/permission'
@@ -125,6 +129,12 @@ function CharacterInner() {
   const role = useRole()
   const canEdit = can(role, 'plan')
   const readOnly = !canEdit
+  /**
+   * 人物档案弹窗（0.1.83）：新建走「+ 加一个人物」，编辑走卡片底部「编辑档案」。
+   * 弹窗里按主角 / 配角 / 小配角三档摆字段 —— 档位决定这一档要填几项。
+   */
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [editingChar, setEditingChar] = useState<CharacterRow | null>(null)
 
   /** 点一个人只看他那一圈；图上的高亮和下面的关系列表共用这一个状态 */
   const [focusId, setFocusId] = useState<number | null>(null)
@@ -169,10 +179,22 @@ function CharacterInner() {
     [factions],
   )
   /** 阵营选择器：势力名是选项，id 由 derive 顺带写进 factionId（改名级联靠它） */
-  const fields = useMemo(
-    () => charFields.map((f) => (f.key === 'faction' ? { ...f, options: factionNames } : f)),
-    [factionNames],
-  )
+  const fields = useMemo(() => {
+    // 戏份档位插在姓名之前：先定「这个人要写多重」，再填名字
+    const tierField: FieldDef = {
+      key: 'tier',
+      label: '戏份档位',
+      type: 'select',
+      options: [...CHAR_TIERS],
+      group: '身份与挂靠',
+    }
+    const out: FieldDef[] = []
+    for (const f of charFields) {
+      if (f.key === 'name') out.push(tierField)
+      out.push(f.key === 'faction' ? { ...f, options: factionNames } : f)
+    }
+    return out
+  }, [factionNames])
   /** 名字填了但势力表里没有的人：卡片里已逐条黄字，这里给一条可扫的汇总 */
   const strayFactions = useMemo(
     () => strayFactionCharacters(characters ?? [], factions ?? []),
@@ -227,6 +249,8 @@ function CharacterInner() {
     [characters, relations, volumes.length],
   )
   const verdict = useMemo(() => pedigreeVerdict(stats), [stats])
+  /** 档位分布：每档有几个人、其中「这一档必填齐了」几个 —— 体检条那一行用它 */
+  const tierStats = useMemo(() => tierSummary(characters ?? []), [characters])
   const linkedIds = useMemo(() => {
     const set = new Set<number>()
     ;(relations ?? []).forEach((r) => {
@@ -443,6 +467,17 @@ function CharacterInner() {
     requestAnimationFrame(() => relSpot.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
   }
   /**
+   * 档案弹窗 / 卡片徽章 → 关系区（0.1.84）。
+   * 只做「把他设成焦点 + 滚过去」。筛选要退回「全部」：停在「只看硬伤」时，
+   * 他那些没出问题的关系会被筛掉，作者点进来反而看到空列表，会以为线丢了。
+   */
+  const gotoRelations = (id: number) => {
+    setDialogOpen(false)
+    if (relFilter !== 'all') setRelFilter('all')
+    setFocusId(id)
+    requestAnimationFrame(() => relSpot.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+  }
+  /**
    * ↑ ↓ 换位（B9 / C-P1-10）。第一次点的时候大多数人还没有 order：
    * 先把「现在看到的顺序」整体夯实成 1..N，再交换这两个 —— 否则只交换两个值，
    * 剩下的人依旧落在 createdAt 那一段，按钮看着像没反应。
@@ -586,6 +621,24 @@ function CharacterInner() {
               {stats.rolesOk}
             </b>
             /{stats.roles.length}
+          </span>
+          <span
+            className="flex flex-wrap items-center gap-1"
+            data-testid="nf-tiers"
+            title="戏份档位决定每档要填几项：主角 6 / 配角 4 / 小配角 3（分子是这一档必填齐了的人数）"
+          >
+            <span className="text-ink-soft/70">档位</span>
+            {tierStats.map((x) => (
+              <span
+                key={x.tier}
+                className={x.count > 0 && x.done < x.count ? 'text-warn-ink-soft' : 'text-ink-soft/85'}
+              >
+                {x.tier}
+                <b className="ml-0.5 font-semibold tabular-nums">
+                  {x.done}/{x.count}
+                </b>
+              </span>
+            ))}
           </span>
           {stats.hubs.length > 0 && (
             <span className="flex flex-wrap items-center gap-1" data-testid="nf-hubs">
@@ -1223,9 +1276,53 @@ function CharacterInner() {
           idFilter={idFilter}
           collapsible
           readOnly={readOnly}
+          onAddClick={() => {
+            setEditingChar(null)
+            setDialogOpen(true)
+          }}
           badge={(d) => (
             <span className="inline-flex items-center gap-1.5">
+              {(() => {
+                const t = inferTier(d)
+                const left = missingMust(d as unknown as Record<string, unknown>, t).length
+                return (
+                  <button
+                    type="button"
+                    data-testid="nf-char-tier"
+                    title={`戏份档位「${t}档」：这一档必填 ${TIER_DEFS[t].must.length} 项${left ? `，还差 ${left} 项` : '，已齐'}。点一下打开档案弹窗`}
+                    onClick={() => {
+                      setEditingChar(d as unknown as CharacterRow)
+                      setDialogOpen(true)
+                    }}
+                    className="rounded transition-opacity hover:opacity-75"
+                  >
+                    <Badge tone={t === '主角' ? 'brand' : undefined}>
+                      {t}档
+                      {left ? ` · 缺 ${left} 项` : ''}
+                    </Badge>
+                  </button>
+                )
+              })()}
               <Badge>{d.role || '未定功能位'}</Badge>
+              {d.id != null &&
+                (() => {
+                  const n = relationsAll.filter((r) => r.fromId === d.id || r.toId === d.id).length
+                  return n === 0 ? (
+                    <span className="text-small text-ink-soft/80" title="一条关系都没有：谱系图上他是灰点">
+                      无关系
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      data-testid="nf-char-links"
+                      title={`这个人身上 ${n} 条关系：点一下滚到关系区，只看他`}
+                      onClick={() => gotoRelations(Number(d.id))}
+                      className="rounded text-small tabular-nums text-ink-soft transition-colors hover:text-brand"
+                    >
+                      关系 {n}
+                    </button>
+                  )
+                })()}
               {d.id != null &&
                 (seen.get(Number(d.id)) ? (
                   <span
@@ -1260,6 +1357,25 @@ function CharacterInner() {
       </div>
 
       {reverseOpen && <CharacterReverseDialog projectId={projectId} onClose={() => setReverseOpen(false)} />}
+      {dialogOpen && (
+        <CharacterDialog
+          projectId={projectId}
+          characters={characters ?? []}
+          relations={relationsAll}
+          factionNames={factionNames}
+          initial={editingChar}
+          readOnly={readOnly}
+          onClose={() => {
+            setDialogOpen(false)
+            setEditingChar(null)
+          }}
+          onSaved={(row) => {
+            setEditingChar(null)
+            if (row.id != null) setFocusId(Number(row.id))
+          }}
+          onGotoRelations={gotoRelations}
+        />
+      )}
 
       <NextStepBar
         step="❖ 人物谱系"

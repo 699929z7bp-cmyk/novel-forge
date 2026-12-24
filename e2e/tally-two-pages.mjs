@@ -201,7 +201,7 @@ try {
   const ta = A.locator('#manuscript-body')
   await ta.click()
   await ta.press('End')
-  await ta.type('甲乙丙丁戊', { delay: 25 })
+  await ta.type('甲乙丙丁戊', { delay: 80 })
   await waitWords(A, 15)
   await waitWords(B, 15)
   await A.waitForTimeout(300)
@@ -213,7 +213,7 @@ try {
 
   // 再写 5 个字：确认是持续同步，不是只对了一次
   await ta.press('End')
-  await ta.type('天地玄黄宇', { delay: 25 })
+  await ta.type('天地玄黄宇', { delay: 80 })
   await waitWords(A, 20)
   await waitWords(B, 20)
   await A.waitForTimeout(300)
