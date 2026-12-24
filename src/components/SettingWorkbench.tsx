@@ -23,6 +23,8 @@ import type { RefSummary } from '../lib/settingIndex'
 import { cascadeFactionRename, syncFactionIds } from '../lib/factionRelations'
 import type { FieldDef } from '../lib/settingFields'
 
+import { insertIntoField } from '../lib/fieldInsert'
+import { SettingMaterial } from './SettingMaterial'
 /**
  * 设定工作台（B2-4 ~ B2-9）。
  *
@@ -901,6 +903,7 @@ export function SettingWorkbench<T extends RowLike>({
   initialQuick,
   initialQuery,
   initialId,
+  projectId,
   onStateChange,
   refs,
   unused,
@@ -908,6 +911,8 @@ export function SettingWorkbench<T extends RowLike>({
 }: {
   config: WorkbenchConfig<T>
   readOnly: boolean
+  /** 取素材要按项目取（内置库是全局，本项目素材卡是这台的） */
+  projectId: number
   initialQuick?: string
   initialQuery?: string
   initialId?: number | null
@@ -937,6 +942,10 @@ export function SettingWorkbench<T extends RowLike>({
   const listRef = useRef<HTMLDivElement>(null)
   const importRef = useRef<HTMLInputElement>(null)
   const detailRef = useRef<HTMLDivElement>(null)
+  /** 最后碰过的那个字段：取素材要插进它末尾，插错格比插不进去更烦 */
+  const lastField = useRef<{ key: string; el: HTMLElement } | null>(null)
+  const [lastFieldKey, setLastFieldKey] = useState('')
+  const lastFieldLabel = fields.find((f) => f.key === lastFieldKey)?.label ?? null
   const [imp, setImp] = useState<ImportPlan | null>(null)
   const [cap, setCap] = useState(WINDOW_INIT)
   /** 卷次视图（第 7 批 #4）：'' = 全部卷，'none' = 未标卷，'3' = 第 3 卷 */
@@ -1175,6 +1184,20 @@ export function SettingWorkbench<T extends RowLike>({
   }
 
   const selectedRow = visible.find((r) => r.id === selected) ?? null
+
+  /** 取素材落字：追加到「最后碰过那一格」的末尾，失败时明说原因（插错格比插不进去更烦） */
+  const insertMaterial = (block: string) => {
+    const f = lastField.current
+    if (!f) {
+      toast('先点一下要填的那一格，再取素材')
+      return
+    }
+    if (!insertIntoField(f.el, block)) {
+      toast('这一格的输入框没接住，换一格再试', 'error')
+      return
+    }
+    setLastFieldKey(f.key)
+  }
   const pickSibling = (dir: 1 | -1) => {
     const i = visible.findIndex((r) => r.id === selected)
     const next = visible[Math.min(visible.length - 1, Math.max(0, i + dir))]
@@ -1964,9 +1987,41 @@ export function SettingWorkbench<T extends RowLike>({
       </div>
 
       {/* 右栏：详情 */}
-      <div ref={detailRef} className="min-w-0 space-y-3">
-        {config.hint && <p className="px-0.5 text-small leading-relaxed text-ink-soft">{config.hint}</p>}
+      <div
+        ref={detailRef}
+        className="min-w-0 space-y-3"
+        onFocusCapture={(e) => {
+          // 记「最后碰过哪一格」：字段自带 data-setting-field，认它比认 DOM 顺序可靠
+          const el = e.target as HTMLElement
+          // 素材面板自己的输入框 / 按钮不抢目标：作者点搜索框不是为了换字段
+          if (el.closest('[data-nf-field-keep]')) return
+          // 兜底认 data-field：下拉 / 标签这类字段只有外层 div 带 key，靠它才知道作者刚碰了哪一格
+          const box = el.closest('[data-setting-field],[data-field]')
+          const key = box?.getAttribute('data-setting-field') ?? box?.getAttribute('data-field') ?? ''
+          if (!key) return
+          const def = fields.find((f) => f.key === key)
+          if (!def) return
+          // 只有纯文本字段能插：tags 里也有 input，但那是标签输入框，插进去等于写坏一个标签
+          if (def.type !== 'text' && def.type !== 'textarea') {
+            lastField.current = null
+            setLastFieldKey('')
+            return
+          }
+          const field = box?.matches('input,textarea') ? (box as HTMLElement) : box?.querySelector<HTMLElement>('input,textarea')
+          if (!field) return
+          lastField.current = { key, el: field }
+          setLastFieldKey(key)
+        }}
+      >
         {config.detailTop}
+        {selectedRow && (
+          <SettingMaterial
+            projectId={projectId}
+            readOnly={readOnly}
+            targetLabel={lastFieldLabel}
+            onInsert={(block) => insertMaterial(block)}
+          />
+        )}
         {selectedRow ? (
           <DetailPane
             key={selectedRow.id}
