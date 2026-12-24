@@ -7,6 +7,7 @@ import { chaptersOf } from '../db/queries'
 import type { Issue, IssueType } from '../lib/checks'
 import type { ChapterRow } from '../db/types'
 import { ISSUE_TYPES, runChecks, TYPE_DESC, TYPE_LABEL } from '../lib/checks'
+import { pillarValues } from '../lib/directionPillars'
 import { RequireProject } from '../components/RequireProject'
 import { PageSkeleton, Badge, Btn, Checkbox, EmptyHint, Input, PageHeader, Section, Select } from '../components/ui'
 import { ConfirmButton } from '../components/ConfirmButton'
@@ -250,7 +251,7 @@ function RevisionInner() {
   const setChecks = useApp((s) => s.setChecks)
   const [params, setParams] = useSearchParams()
   const isType = (v: string | null): v is IssueType =>
-    v === 'setting' || v === 'alias' || v === 'timeline' || v === 'numeric'
+    v === 'pillar' || v === 'setting' || v === 'alias' || v === 'timeline' || v === 'numeric'
   const [tab, setTabState] = useState<'all' | IssueType>(() =>
     isType(params.get('type')) ? (params.get('type') as IssueType) : 'all',
   )
@@ -297,9 +298,11 @@ function RevisionInner() {
         numericFacts: numericFacts ?? [],
         tiers: powerSystem?.tiers ?? [],
         jumpRule: powerSystem?.jumpRule ?? '',
+        // 定调检查：方向页五支柱的口径要在正文上兑现；没建方向就整类不跑
+        pillars: dir ? pillarValues(dir, null) : undefined,
         config: checksCfg,
       }),
-    [chapters, characters, constraints, numericFacts, powerSystem, checksCfg],
+    [chapters, characters, constraints, numericFacts, powerSystem, dir, checksCfg],
   )
 
   if (!chapters || !characters || !constraints || !numericFacts || !dismissed) {
@@ -373,7 +376,7 @@ function RevisionInner() {
       <PageHeader
         step="⑧"
         title="修订 · 一致性校验"
-        desc="四类规则化校验：设定越界、称谓混用、时间线倒序、数值冲突。机器只负责「找出来并定位到章」，是不是错由你判断 —— 判断完可以标忽略，不会再反复冒出来。"
+        desc="五类规则化校验：设定越界、称谓混用、时间线倒序、数值冲突，外加一类「定调落地」——方向页五支柱定的口径，正文有没有兑现。机器只负责「找出来并定位到章」，是不是错由你判断 —— 判断完可以标忽略，不会再反复冒出来。"
         actions={
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-small text-ink-soft">
             <span>
@@ -395,7 +398,7 @@ function RevisionInner() {
         </EmptyHint>
       )}
 
-      <div className="grid gap-3 grid-cols-4">
+      <div className="grid gap-3 grid-cols-5">
         {ISSUE_TYPES.filter((t) => t.card).map((t) => (
           <button
             key={t.key}

@@ -1,7 +1,8 @@
 import type { ChapterRow, CharacterRow, ConstraintRow, NumericFactRow } from '../db/types'
 import { hasNumericValue } from './numericValue'
+import { runPillarChecks } from './pillarRules'
 
-export type IssueType = 'setting' | 'alias' | 'timeline' | 'numeric' | 'tier'
+export type IssueType = 'pillar' | 'setting' | 'alias' | 'timeline' | 'numeric' | 'tier'
 
 export interface Issue {
   /** 稳定 key：用于「忽略」，同一问题不会反复冒出来 */
@@ -29,6 +30,7 @@ export const DEFAULT_CHECKS: CheckConfig = { aliasForms: 3 }
  * 新增一个校验类型时，标签/描述/统计卡在这里一处登记即可（检测分支仍在 runChecks 内）。
  */
 export const ISSUE_TYPES = [
+  { key: 'pillar', label: '定调', card: true, desc: '方向页五支柱定下的口径，正文没兑现：人称口径、情绪内核、主题母题、黄金三章卖点。判不了的规则不跑，只报词表能确认的' },
   { key: 'setting', label: '设定', card: true, desc: '金手指约束：同一段里既出现了能力词，又出现了禁区条件 → 疑似越界，交人确认' },
   { key: 'alias', label: '称谓', card: true, desc: '同一章里同一个人用了多种称呼 → 读者容易认错人' },
   { key: 'timeline', label: '时间线', card: true, desc: '故事天数倒序 → 昨天刚入门，今天说入门三年' },
@@ -166,6 +168,8 @@ export function runChecks(input: {
   tiers?: { name: string }[]
   /** 力量体系的「越级规则」。正文写了越级，这里却空着 → 报「越级没写代价」 */
   jumpRule?: string
+  /** 五支柱当前值（含派生项，来自 directionPillars.pillarValues）。不传就不跑定调检查 */
+  pillars?: Record<string, string>
 }): Issue[] {
   const { chapters, characters, constraints, numericFacts, config } = input
   const sorted = [...chapters].sort((a, b) => a.index - b.index)
@@ -331,7 +335,12 @@ export function runChecks(input: {
     }
   }
 
-  const order: IssueType[] = ['timeline', 'setting', 'alias', 'numeric', 'tier']
+  /* 7. 定调落地：人称口径 / 情绪内核 / 主题母题 / 黄金三章卖点 */
+  if (input.pillars) {
+    issues.push(...runPillarChecks({ chapters: sorted, pillars: input.pillars }))
+  }
+
+  const order: IssueType[] = ['pillar', 'timeline', 'setting', 'alias', 'numeric', 'tier']
   return issues.sort(
     (a, b) =>
       order.indexOf(a.type) - order.indexOf(b.type) || a.chapterIndex - b.chapterIndex,
