@@ -335,6 +335,8 @@ function OverviewInner() {
       d.constraints.length,
       d.numericFacts.length,
       d.dismissed.length,
+      // 五支柱怎么填也决定结果：只认值的长度和，改一个字就重算一次
+      d.direction ? Object.values(pillarValues(d.direction, d.project)).map((v) => v.length).join(',') : '',
       words,
     ].join(':')
   }, [data])
@@ -352,12 +354,16 @@ function OverviewInner() {
           numericFacts: d.numericFacts,
           tiers: d.powerSystems?.tiers ?? [],
           jumpRule: d.powerSystems?.jumpRule ?? '',
+          pillars: d.direction ? pillarValues(d.direction, d.project) : undefined,
           config: checksCfg,
         }).filter((i) => !d.dismissed.some((x) => x.key === i.key)),
       )
     }, 5000)
     return () => window.clearTimeout(id)
   }, [checksKey, checksCfg])
+
+  /** 定调落地：五支柱口径在正文里没兑现的条数（null = 还没算完） */
+  const pillarIssueN = issues ? issues.filter((i) => i.type === 'pillar').length : null
 
   const view = useMemo(() => {
     if (!data || !data.project) return null
@@ -1311,7 +1317,7 @@ function OverviewInner() {
             </span>
           }
         >
-          <div className="grid gap-2 sm:grid-cols-3">
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
             <Link
               to="/setup#sec-market"
               data-testid="ov-topic-score"
@@ -1370,6 +1376,23 @@ function OverviewInner() {
                     ? `定调 ${view.corePillar.filled}/${view.corePillar.filledOf} · 缺 ${view.corePillar.missing[0] ?? ''}`
                     : '整体还没到 60%'}
               </div>
+            </Link>
+            <Link
+              to="/revision?type=pillar"
+              data-testid="ov-pillar-landing"
+              className="min-w-0 rounded-xl border border-line/70 bg-paper/40 px-3 py-2.5 transition-colors hover:border-brand/45"
+            >
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-small text-ink-soft">定调落地</span>
+                <Badge tone={pillarIssueN ? 'warn' : 'muted'}>
+                  {pillarIssueN == null ? '计算中' : pillarIssueN === 0 ? '干净' : '待确认'}
+                </Badge>
+              </div>
+              <div className="mt-1 text-lg font-semibold tabular-nums text-ink">
+                {pillarIssueN == null ? '—' : pillarIssueN}
+                <span className="ml-0.5 text-small font-normal text-ink-soft">条</span>
+              </div>
+              <div className="mt-0.5 truncate text-small text-ink-soft">人称 · 情绪 · 母题 · 卖点 查正文</div>
             </Link>
           </div>
         </Card>
