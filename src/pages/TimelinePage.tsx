@@ -6,6 +6,7 @@ import type { ID, TimelineRow } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
 import { Badge, PageHeader, Section } from '../components/ui'
 import { EntityList, type FieldDef } from '../components/EntityList'
+import { RowMaterial } from '../components/RowMaterial'
 import { can } from '../lib/permission'
 import { useRole } from '../lib/useRole'
 import { noteError } from '../lib/errorLog'
@@ -194,6 +195,10 @@ function TimelineInner() {
           readOnly={readOnly}
           searchable
           collapsible
+          insertable={['textarea']}
+          rowAside={(_draft, _patch, field) => (
+            <RowMaterial projectId={projectId} readOnly={readOnly} target={field} testid="tlmat" />
+          )}
           onReorder={move}
           cardId={(r) => `timeline-${r.id}`}
           rowExtra={(r) =>

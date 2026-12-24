@@ -608,6 +608,7 @@ export function EntityList<T extends RowLike>({
   initialFilter,
   onReorder,
   onAdd,
+  onAddClick,
   cardId,
   collapsible,
   /** 默认收起：人物这种 30+ 张的页面，收起态只留标题行 + 徽章 */
@@ -647,6 +648,8 @@ export function EntityList<T extends RowLike>({
   onReorder?: (id: ID, dir: -1 | 1) => void
   /** 自定义新增：需要事务内重查序号防并发重复时传；不传走 table.add(makeDefault(rows)) */
   onAdd?: (rows: T[]) => Promise<void>
+  /** 新增按钮改成开弹窗（人物档案弹窗就是走这条）：传了就不再直接塞一张空卡 */
+  onAddClick?: () => void
   /** 从 URL 带进来的筛选：'no-volume' = 只看未标释放卷 */
   initialFilter?: string
   /** 卡片锚点 id 生成器；不传则卡片不带锚点 */
@@ -1046,7 +1049,7 @@ export function EntityList<T extends RowLike>({
         </div>
       )}
       {!readOnly && (
-        <Btn onClick={add} className="w-full border-dashed">
+        <Btn onClick={onAddClick ?? add} className="w-full border-dashed">
           + {addLabel}
         </Btn>
       )}

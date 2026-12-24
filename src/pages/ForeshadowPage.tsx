@@ -6,6 +6,9 @@ import { chaptersOf } from '../db/queries'
 import type { ForeshadowRow, ID, VolumeRow } from '../db/types'
 import { chapterVolume, volumeLabel } from '../lib/volumes'
 import { RequireProject } from '../components/RequireProject'
+import { RowMaterial } from '../components/RowMaterial'
+import { insertIntoField } from '../lib/fieldInsert'
+import { trackField } from '../lib/fieldTarget'
 import { Btn, Checkbox, EmptyHint, Input, PageHeader, Section, StatCard, Textarea } from '../components/ui'
 import { NextStepBar } from '../components/NextStepBar'
 import { useApp } from '../store/app'
@@ -87,6 +90,10 @@ function ForeshadowItem({
   const warned = useRef(false)
   const save = useSaveStatus((s) => s.map[`foreshadows:${f.id ?? 'new'}`])
   const label = saveLabel(save)
+  // 取素材：点过哪一格就插哪一格，判定规则同设定页 / 人物卡（src/lib/fieldTarget.ts）
+  const projectId = useApp((s) => s.currentProjectId) ?? 0
+  const lastField = useRef<{ key: string; el: HTMLElement } | null>(null)
+  const [lastFieldKey, setLastFieldKey] = useState('')
 
   // 库里的值变了（别处改的、刚新增的）就跟着刷新，但自己正在打字时不打断
   useEffect(() => {
@@ -163,7 +170,19 @@ function ForeshadowItem({
   const vol = chapterVolume(volumes, draft.plantChapter ?? 0)
 
   return (
-    <div className={`rounded-xl border bg-surface transition-[border-color,box-shadow] ${expanded ? 'border-line shadow-sm' : 'border-line/70'}`}>
+    <div className={`rounded-xl border bg-surface transition-[border-color,box-shadow] ${expanded ? 'border-line shadow-sm' : 'border-line/70'}`}
+      onFocusCapture={(e) => {
+        const t = trackField(e.target, (k) => (k === 'content' || k === 'note' ? 'text' : 'unknown'))
+        if (t.act === 'keep') return
+        if (t.act === 'clear') {
+          lastField.current = null
+          setLastFieldKey('')
+          return
+        }
+        lastField.current = { key: t.key, el: t.el }
+        setLastFieldKey(t.key)
+      }}
+    >
       <button
         type="button"
         onClick={onToggle}
@@ -202,7 +221,7 @@ function ForeshadowItem({
 
       {expanded && (
         <div className="grid gap-3 border-t border-line px-3.5 py-3 grid-cols-2">
-          <label className="col-span-2">
+          <label className="col-span-2" data-field="content">
             <span className="mb-1 flex items-baseline justify-between gap-2 text-small font-medium text-ink-soft">
               <span>这条伏笔是什么</span>
               <span className="font-normal tabular-nums text-ink-soft/85">{label.text}</span>
@@ -250,7 +269,7 @@ function ForeshadowItem({
               onChange={(e) => patch('planChapter', clampVolume(e.target.value))}
             />
           </label>
-          <label className="col-span-2">
+          <label className="col-span-2" data-field="note">
             <span className="mb-1 block text-small font-medium text-ink-soft">
               回收思路
               <span className="ml-1.5 font-normal text-ink-soft/85">想到就记，不用等到写那一章</span>
@@ -327,6 +346,23 @@ function ForeshadowItem({
                 {confirming ? '再点一次删除' : '删除'}
               </button>
             )}
+          </div>
+          <div className="col-span-2">
+            <RowMaterial
+              projectId={projectId}
+              readOnly={readOnly}
+              testid="fsmat"
+              target={
+                lastFieldKey
+                  ? {
+                      key: lastFieldKey,
+                      label: lastFieldKey === 'content' ? '这条伏笔是什么' : '回收思路',
+                      insert: (block: string) =>
+                        lastField.current ? insertIntoField(lastField.current.el, block) : false,
+                    }
+                  : undefined
+              }
+            />
           </div>
         </div>
       )}
