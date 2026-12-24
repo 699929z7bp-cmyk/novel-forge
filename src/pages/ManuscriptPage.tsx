@@ -8,6 +8,7 @@ import type { AnnotationRow, ChapterBrief, ChapterRow, SnapshotRow } from '../db
 import { RequireProject } from '../components/RequireProject'
 import { PageSkeleton, Badge, Btn, EmptyHint, Select, Textarea } from '../components/ui'
 import { ExportMenu } from '../components/ExportMenu'
+import { MaterialAside } from '../components/MaterialAside'
 import { Popover } from '../components/Popover'
 import { Dialog } from '../components/Dialog'
 import { useApp } from '../store/app'
@@ -28,6 +29,7 @@ import { chapterQuery } from '../lib/chapterSearch'
 import { splitSentences, sentenceAt, TTS_RATES, normalizeRate, type TtsRate } from '../lib/tts'
 import { chapterSelfCheck, warnCount } from '../lib/selfCheck'
 import { hasNumericValue } from '../lib/numericValue'
+import { applyInsert } from '../lib/insertMaterial'
 import { voiceSamples } from '../lib/voiceSamples'
 import { presenceKey, beat, othersHere, leave, PRESENCE_BEAT } from '../lib/presence'
 import { wordBand } from '../lib/wordBand'
@@ -812,6 +814,22 @@ function Editor({
     const res = insertSceneBreak(el.value, el.selectionStart ?? el.value.length)
     onChange(res.text)
     requestAnimationFrame(() => el.setSelectionRange(res.caret, res.caret))
+  }
+
+  /** 素材卡：把一段素材正文插进这一章。走 onChange —— 撤销栈、20ms 落盘、冲突检测都跟着正常走 */
+  const insertBlock = (block: string, where: 'caret' | 'end') => {
+    if (!canEditRef.current) {
+      toast('当前是只读或审阅模式，改不了正文', 'error')
+      return
+    }
+    const el = bodyEl()
+    const r = applyInsert(latest.current, el?.selectionStart ?? latest.current.length, block, where)
+    if (r.text === latest.current) {
+      toast('这条素材没有可插的正文', 'error')
+      return
+    }
+    onChange(r.text)
+    requestAnimationFrame(() => el?.setSelectionRange(r.caret, r.caret))
   }
 
   /** 复制/导出本章：先把没落盘的字 flush 进去，再取 latest，避免拷到上一拍的旧文本 */
@@ -1836,15 +1854,16 @@ function Editor({
   const liveRules = (rules ?? []).filter((r) => r.enabled)
 
   /* 折叠态（9-4）：记「哪些卡收起来了」。第一次进正文页默认收起「写作纪律」——
-     那是核对时才看的东西，常驻会把「写到的人」和「本章伏笔」挤出第一屏。 */
+     那是核对时才看的东西，常驻会把「写到的人」和「本章伏笔」挤出第一屏。
+     素材卡也默认收起：1.1MB 索引，展开才拉，不让每个打开正文页的人先付这笔。 */
   const [closedCards, setClosedCards] = useState<string[]>(() => {
     const v = safeGet('nf:aside-cards')
-    if (v == null) return ['disc', 'check']
+    if (v == null) return ['disc', 'check', 'mat']
     try {
       const a = JSON.parse(v)
-      return Array.isArray(a) ? a.filter((x): x is string => typeof x === 'string') : ['disc', 'check']
+      return Array.isArray(a) ? a.filter((x): x is string => typeof x === 'string') : ['disc', 'check', 'mat']
     } catch {
-      return ['disc', 'check']
+      return ['disc', 'check', 'mat']
     }
   })
   const toggleCard = (id: string) => {
@@ -1881,6 +1900,18 @@ function Editor({
           </div>
         </AsideCard>
       )}
+
+      {/* 素材：写到卡住那一刻，最需要的是一句能马上用上的景物/台词。
+          卡片收起就不挂载，展开才拉索引；插入走 onChange，撤销与落盘都跟着正常走。 */}
+      <AsideCard
+        id="mat"
+        title="素材"
+        collapsed={closedCards.includes('mat')}
+        onToggle={() => toggleCard('mat')}
+      >
+        <MaterialAside projectId={chapter.projectId} chapterIndex={chapter.index} onInsert={insertBlock} />
+      </AsideCard>
+
       {/* 写到第三章就忘了这一章要干什么：细纲就摆在正文旁边，不用切页 */}
       {(chapter.goal || chapter.conflict || chapter.hookType || chapter.pleasureType) && (
         <AsideCard
