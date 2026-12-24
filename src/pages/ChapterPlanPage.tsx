@@ -20,6 +20,7 @@ import { PlanHistoryDrawer } from '../components/PlanHistoryDrawer'
 import { ChapterStats } from '../components/ChapterStats'
 import { TrashPanel } from '../components/TrashPanel'
 import { ChapterSettingBrief } from '../components/ChapterSettingBrief'
+import { MaterialPicker } from '../components/MaterialPicker'
 import { EmptyGuide } from '../components/EmptyGuide'
 import { ScrollFade } from '../components/ScrollFade'
 import { useApp } from '../store/app'
@@ -35,6 +36,7 @@ import { parseImportLines, type ImportMode, type ImportRow } from '../lib/chapte
 import { pickChapterTemplate } from '../lib/chapterTemplates'
 import { listPlanHistory, snapshotPlan, extractPlan, ensureBaselineSnapshot } from '../lib/planHistory'
 import { isDone, statusLabel, STATUS_OPTIONS } from '../lib/chapterStatusValue'
+import { insertAt } from '../lib/insertMaterial'
 import type { ChapterStatus } from '../db/types'
 import type { PlanSnapshotFields, SnapshotRow } from '../db/types'
 import {
@@ -269,6 +271,11 @@ function ChapterPlanInner() {
   const [editorId, setEditorId] = useState<ID | null>(null)
   const [draftGoal, setDraftGoal] = useState('')
   const [draftConflict, setDraftConflict] = useState('')
+  /** 细纲弹窗里的「取素材」：插到最近编辑的那个字段的光标处，不用切到素材页复制粘贴 */
+  const [matOpen, setMatOpen] = useState(false)
+  const [matField, setMatField] = useState<'goal' | 'conflict'>('goal')
+  const goalEl = useRef<HTMLTextAreaElement | null>(null)
+  const confEl = useRef<HTMLTextAreaElement | null>(null)
   // P3-1 细纲历史版本：打开某章的历史抽屉 + 列表 + 二次确认
   const [historyId, setHistoryId] = useState<ID | null>(null)
   const [planSnaps, setPlanSnaps] = useState<SnapshotRow[]>([])
@@ -1255,12 +1262,31 @@ function ChapterPlanInner() {
     setEditorId(row.id!)
     setDraftGoal(row.goal ?? '')
     setDraftConflict(row.conflict ?? '')
+    setMatOpen(false)
   }
 
   const saveEditor = () => {
     if (editorId == null) return
     save(editorId, { goal: draftGoal, conflict: draftConflict })
     setEditorId(null)
+  }
+
+  /** 细纲弹窗取素材：落到「正在编辑的那个字段」的光标处，插完把光标放到块末尾，接着往下写 */
+  const insertIntoDraft = (block: string) => {
+    const field = matField
+    const el = field === 'goal' ? goalEl.current : confEl.current
+    /* 光标直接读 DOM，不自己记：textarea 失焦后 selectionStart 还在原处，
+       而记一遍再同步，在「点插入之前光标刚挪过」时容易慢一格，插错位置 */
+    const at = el ? el.selectionStart : 0
+    const r = insertAt(field === 'goal' ? draftGoal : draftConflict, at, block)
+    if (field === 'goal') setDraftGoal(r.text)
+    else setDraftConflict(r.text)
+    // 等这一帧的受控值落到 DOM 上，再把光标还给作者
+    requestAnimationFrame(() => {
+      if (!el) return
+      el.focus()
+      el.setSelectionRange(r.caret, r.caret)
+    })
   }
 
   // —— P3-1 细纲历史版本 ——
@@ -2079,9 +2105,12 @@ function ChapterPlanInner() {
                   grow
                   rows={3}
                   value={draftGoal}
-                  onChange={(e) => setDraftGoal(e.target.value)}
+                  onChange={(e) => {
+                    setDraftGoal(e.target.value)
+                  }}
                   placeholder="这一章主角要做什么"
                   aria-label="本章目标"
+                  onFocus={(e) => { goalEl.current = e.currentTarget; setMatField('goal') }}
                 />
               </div>
               <div>
@@ -2090,9 +2119,12 @@ function ChapterPlanInner() {
                   grow
                   rows={3}
                   value={draftConflict}
-                  onChange={(e) => setDraftConflict(e.target.value)}
+                  onChange={(e) => {
+                    setDraftConflict(e.target.value)
+                  }}
                   placeholder="谁和谁、卡在哪"
                   aria-label="核心冲突"
+                  onFocus={(e) => { confEl.current = e.currentTarget; setMatField('conflict') }}
                 />
               </div>
             </div>
@@ -2103,6 +2135,31 @@ function ChapterPlanInner() {
               chapterIndex={editorChapter.index}
               volumes={volumes ?? []}
             />
+            {/* 取素材：细纲最常缺的就是具体桥段，搜到就插，省一次切页复制 */}
+            <div className="mt-4 rounded-xl border border-line bg-paper-deep/40 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="min-w-0 text-small font-medium text-ink">
+                  取素材
+                  <span className="ml-1.5 text-micro font-normal text-ink-soft/85">
+                    插到「{matField === 'goal' ? '本章目标' : '核心冲突'}」的光标处
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMatOpen((v) => !v)}
+                  aria-expanded={matOpen}
+                  data-testid="plan-mat-toggle"
+                  className="shrink-0 rounded-lg border border-line px-2 py-0.5 text-micro text-ink-soft hover:bg-paper-deep"
+                >
+                  {matOpen ? '收起' : '展开素材库'}
+                </button>
+              </div>
+              {matOpen && (
+                <div className="mt-2.5">
+                  <MaterialPicker projectId={projectId} onInsert={insertIntoDraft} testid="planmat" />
+                </div>
+              )}
+            </div>
             <div className="mt-5 flex justify-end gap-2">
               <Btn variant="ghost" onClick={() => setEditorId(null)}>
                 取消
