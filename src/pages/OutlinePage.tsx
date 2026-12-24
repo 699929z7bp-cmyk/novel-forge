@@ -12,6 +12,7 @@ import type { FieldDef } from '../components/EntityList'
 import { EntityList } from '../components/EntityList'
 import { RequireProject } from '../components/RequireProject'
 import { Badge, Btn, EmptyHint, PageHeader, Section } from '../components/ui'
+import { VolumeMaterial } from '../components/VolumeMaterial'
 import { NextStepBar } from '../components/NextStepBar'
 import { useApp } from '../store/app'
 import {
@@ -745,6 +746,17 @@ function OutlineInner() {
           onReorder={moveVolume}
           onAdd={addVolume}
           cardId={(v) => `vol-${v.id}`}
+          rowAside={
+            readOnly
+              ? undefined
+              : (draft, patch) => (
+                  <VolumeMaterial
+                    projectId={projectId}
+                    row={draft as unknown as Record<string, unknown>}
+                    patch={patch}
+                  />
+                )
+          }
           searchable
           collapsible
           bulk

@@ -90,6 +90,7 @@ function EntityCard<T extends RowLike>({
   onToggleSelect,
   characters,
   rowExtra,
+  rowAside,
   derive,
   deleteNote,
   focus,
@@ -102,6 +103,11 @@ function EntityCard<T extends RowLike>({
   readOnly: boolean
   /** 卡片字段区下方的附加内容（如「跳到正文第 N 章」链接）；拿到当前草稿 */
   rowExtra?: (draft: T) => ReactNode
+  /**
+   * 卡片底部可写区（如大纲页的「取素材」）：
+   * 和 rowExtra 的区别是它也拿到 patch，能把这卡自己的字段改掉（走同一条草稿→落盘通道）
+   */
+  rowAside?: (draft: T, patch: (key: string, value: unknown) => void) => ReactNode
   onDelete: () => Promise<void>
   /** 上移 / 下移；不传则卡片不显示排序按钮 */
   onReorder?: (dir: -1 | 1) => void
@@ -399,6 +405,7 @@ function EntityCard<T extends RowLike>({
         </div>
       )}
       {open && rowExtra?.(draft)}
+      {open && rowAside?.(draft, patch)}
     </div>
   )
 }
@@ -571,6 +578,7 @@ export function EntityList<T extends RowLike>({
   bulk,
   characters,
   rowExtra,
+  rowAside,
   derive,
   deleteNote,
   afterDelete,
@@ -623,6 +631,8 @@ export function EntityList<T extends RowLike>({
   characters?: CharacterRow[]
   /** 卡片底部附加内容；拿到当前草稿，可放跳转链接等 */
   rowExtra?: (draft: T) => ReactNode
+  /** 卡片底部可写区：拿到当前草稿和 patch，能改这张卡自己的字段（走同一条落盘通道） */
+  rowAside?: (draft: T, patch: (key: string, value: unknown) => void) => ReactNode
   /** 字段写入时的附带列（见 EntityCard.derive） */
   derive?: (key: string, value: unknown, draft: T) => Partial<T> | void
   /** 删除确认里摆出的后果（如「还会从 3 章里摘掉他」）；返回 null 就不显示 */
@@ -950,6 +960,7 @@ export function EntityList<T extends RowLike>({
               onToggleSelect={() => row.id != null && toggleSelect(row.id)}
               characters={characters}
               rowExtra={rowExtra}
+              rowAside={rowAside}
               derive={derive}
               deleteNote={deleteNote?.(row) ?? undefined}
               focus={focusId != null && row.id === focusId}
