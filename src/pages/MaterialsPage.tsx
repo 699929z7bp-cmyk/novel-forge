@@ -7,6 +7,7 @@ import { RequireProject } from '../components/RequireProject'
 import { Badge, Btn, PageHeader, Section } from '../components/ui'
 import { EntityList, type FieldDef } from '../components/EntityList'
 import { BuiltinLibrary } from '../components/BuiltinLibrary'
+import { ToolKitBoard } from '../components/ToolKitBoard'
 import { can } from '../lib/permission'
 import { useRole } from '../lib/useRole'
 import { noteError } from '../lib/errorLog'
@@ -198,7 +199,7 @@ function MaterialsInner() {
   /** 素材是世界观/创作资料：作者 / 编辑可写，运营 / 只读只看（与设定页「改设定」口径一致） */
   const readOnly = !can(role, 'edit')
   /** 第42项：卡片 / 列表视图切换 */
-  const [view, setView] = useState<'cards' | 'list' | 'lib'>('cards')
+  const [view, setView] = useState<'cards' | 'list' | 'lib' | 'tools'>('cards')
 
   const move = async (id: ID, dir: -1 | 1) => {
     if (readOnly) return
@@ -254,6 +255,15 @@ function MaterialsInner() {
               >
                 内置库
               </button>
+              <button
+                type="button"
+                aria-pressed={view === 'tools'}
+                onClick={() => setView('tools')}
+                className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'tools' ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
+                data-testid="materials-tab-tools"
+              >
+                工具台
+              </button>
             </div>
           </div>
         }
@@ -269,6 +279,13 @@ function MaterialsInner() {
           desc="随软件带的 6,000+ 条写作模板（选题、开篇、人设、对话、场景、文风、题材套路），搜到合适的点「收进本项目」就变成你自己的素材卡。"
         >
           <BuiltinLibrary projectId={projectId} readOnly={readOnly} />
+        </Section>
+      ) : view === 'tools' ? (
+        <Section
+          title="工具台"
+          desc="内置库里 443 个「带空骨架」的模板：填书名、主角名、类型这些空，直接出一段能喂给 AI 的完整提示词；也能存成素材卡，正文 / 细纲 / 大纲三处都能插。"
+        >
+          <ToolKitBoard projectId={projectId} readOnly={readOnly} />
         </Section>
       ) : (
       <Section title="素材列表" desc="条目即改即存；引用章可以直接跳过去看正文。删除进回收站，7 天内可恢复。">
