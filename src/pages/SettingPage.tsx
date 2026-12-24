@@ -1704,6 +1704,7 @@ function SettingInner() {
               initialQuery={q}
               initialId={urlId}
               onStateChange={writeUrl}
+              projectId={projectId}
               refs={tabRefs.refs}
               unused={tabRefs.unused}
               onOpenChapter={openChapter}
