@@ -24,6 +24,7 @@ import { cascadeFactionRename, syncFactionIds } from '../lib/factionRelations'
 import type { FieldDef } from '../lib/settingFields'
 
 import { insertIntoField } from '../lib/fieldInsert'
+import { trackField } from '../lib/fieldTarget'
 import { SettingMaterial } from './SettingMaterial'
 /**
  * 设定工作台（B2-4 ~ B2-9）。
@@ -1991,26 +1992,20 @@ export function SettingWorkbench<T extends RowLike>({
         ref={detailRef}
         className="min-w-0 space-y-3"
         onFocusCapture={(e) => {
-          // 记「最后碰过哪一格」：字段自带 data-setting-field，认它比认 DOM 顺序可靠
-          const el = e.target as HTMLElement
-          // 素材面板自己的输入框 / 按钮不抢目标：作者点搜索框不是为了换字段
-          if (el.closest('[data-nf-field-keep]')) return
-          // 兜底认 data-field：下拉 / 标签这类字段只有外层 div 带 key，靠它才知道作者刚碰了哪一格
-          const box = el.closest('[data-setting-field],[data-field]')
-          const key = box?.getAttribute('data-setting-field') ?? box?.getAttribute('data-field') ?? ''
-          if (!key) return
-          const def = fields.find((f) => f.key === key)
-          if (!def) return
-          // 只有纯文本字段能插：tags 里也有 input，但那是标签输入框，插进去等于写坏一个标签
-          if (def.type !== 'text' && def.type !== 'textarea') {
+          // 记「最后碰过哪一格」：keep / set / clear 的三段判定与人物卡共用一份（src/lib/fieldTarget.ts）
+          const t = trackField(e.target, (k) => {
+            const def = fields.find((f) => f.key === k)
+            if (!def) return 'unknown'
+            return def.type === 'text' || def.type === 'textarea' ? 'text' : 'other'
+          })
+          if (t.act === 'keep') return
+          if (t.act === 'clear') {
             lastField.current = null
             setLastFieldKey('')
             return
           }
-          const field = box?.matches('input,textarea') ? (box as HTMLElement) : box?.querySelector<HTMLElement>('input,textarea')
-          if (!field) return
-          lastField.current = { key, el: field }
-          setLastFieldKey(key)
+          lastField.current = { key: t.key, el: t.el }
+          setLastFieldKey(t.key)
         }}
       >
         {config.detailTop}

@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 
 import { EntityList } from '../components/EntityList'
+import { RowMaterial } from '../components/RowMaterial'
 import { RelationEditor } from '../components/RelationEditor'
 import type { RelFilter } from '../lib/relationFilter'
 import { RelationGraph } from '../components/RelationGraph'
@@ -1159,6 +1160,12 @@ function CharacterInner() {
             const hit = findFactionByName(factions ?? [], String(value ?? ''))
             return { factionId: hit?.id }
           }}
+          insertable={['textarea']}
+          rowAside={(_draft, _patch, field) => (
+            <div className="px-4 pb-3">
+              <RowMaterial projectId={projectId} readOnly={readOnly} target={field} />
+            </div>
+          )}
           titleKey="name"
           addLabel="加一个人物"
           makeDefault={() => ({
