@@ -9,6 +9,8 @@ import { clearSaveState, markSaveError, markSaved, markSaving, saveLabel, useSav
 import { clampVolume, isVolumeKey } from '../lib/volume'
 import { restoreSetting, settingTableLabel, trashSetting } from '../lib/trash'
 import { Badge, Btn, Checkbox, EmptyHint, Input, Select, Textarea } from './ui'
+import { trackField } from '../lib/fieldTarget'
+import { insertIntoField } from '../lib/fieldInsert'
 import { TagInput } from './TagInput'
 import { ConfirmButton } from './ConfirmButton'
 import { CharacterPicker } from './CharacterPicker'
@@ -46,6 +48,8 @@ export interface FieldDef {
   step?: number
 }
 
+export type FieldType = FieldDef['type']
+
 export interface RowLike {
   id?: ID
   projectId: ID
@@ -59,6 +63,8 @@ const sortKey = (r: RowLike): number => {
   return typeof v === 'number' ? v : r.createdAt
 }
 
+/** rowAside 拿到的「当前能插素材的那一格」：作者还没点过字段时是 undefined */
+export type RowFieldAside = { key: string; label: string; insert: (block: string) => boolean }
 const toneClass = (tone: 'muted' | 'ok' | 'warn' | 'busy'): string =>
   tone === 'warn'
     ? 'text-danger-ink'
@@ -91,6 +97,7 @@ function EntityCard<T extends RowLike>({
   characters,
   rowExtra,
   rowAside,
+  insertable,
   derive,
   deleteNote,
   focus,
@@ -107,7 +114,9 @@ function EntityCard<T extends RowLike>({
    * 卡片底部可写区（如大纲页的「取素材」）：
    * 和 rowExtra 的区别是它也拿到 patch，能把这卡自己的字段改掉（走同一条草稿→落盘通道）
    */
-  rowAside?: (draft: T, patch: (key: string, value: unknown) => void) => ReactNode
+  rowAside?: (draft: T, patch: (key: string, value: unknown) => void, field?: RowFieldAside) => ReactNode
+  /** 哪些字段类型允许插素材；人物卡只放开 textarea，短字段插整条素材会挤成一行 */
+  insertable?: FieldType[]
   onDelete: () => Promise<void>
   /** 上移 / 下移；不传则卡片不显示排序按钮 */
   onReorder?: (dir: -1 | 1) => void
@@ -137,6 +146,15 @@ function EntityCard<T extends RowLike>({
   focus?: boolean
 }) {
   const [draft, setDraft] = useState<T>(row)
+  // 「刚才碰过哪一格」：设定页那套 keep / set / clear 判定搬到卡片里，规则在 src/lib/fieldTarget.ts
+  const lastField = useRef<{ key: string; el: HTMLElement } | null>(null)
+  const [lastFieldKey, setLastFieldKey] = useState('')
+  const insertableTypes = insertable ?? (['text', 'textarea'] as FieldType[])
+  const lastFieldLabel = fields.find((f) => f.key === lastFieldKey)?.label ?? null
+  const insertIntoLast = (block: string) => {
+    const f = lastField.current
+    return f ? insertIntoField(f.el, block) : false
+  }
   // 常驻展开的页面（不传 collapsible）照旧；能收起的页面由列表决定
   const isOpen = collapsible ? Boolean(open) : true
   // 字段名是 <span>，控件是兄弟节点：不显式指过去，读屏只会念「编辑框」
@@ -170,6 +188,7 @@ function EntityCard<T extends RowLike>({
       <div
         key={f.key}
         data-testid={warn ? `nf-req-missing-${f.key}` : undefined}
+        data-field={f.key}
         className={`${f.wide ? 'col-span-2' : ''} ${warn ? 'rounded-lg px-2 py-1.5 ring-1 ring-warn-line-strong' : ''}`}
       >
         <span id={labelId} className="mb-1 flex items-center gap-1.5 text-small font-medium text-ink-soft">
@@ -294,6 +313,21 @@ function EntityCard<T extends RowLike>({
       className={`group rounded-xl border bg-surface ${
         focus ? 'border-brand/45 ring-2 ring-brand/25' : 'border-line'
       }`}
+      onFocusCapture={(e) => {
+        const t = trackField(e.target, (k) => {
+          const def = fields.find((f) => f.key === k)
+          if (!def) return 'unknown'
+          return insertableTypes.includes(def.type) ? 'text' : 'other'
+        })
+        if (t.act === 'keep') return
+        if (t.act === 'clear') {
+          lastField.current = null
+          setLastFieldKey('')
+          return
+        }
+        lastField.current = { key: t.key, el: t.el }
+        setLastFieldKey(t.key)
+      }}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line px-4 py-2.5">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -405,7 +439,12 @@ function EntityCard<T extends RowLike>({
         </div>
       )}
       {open && rowExtra?.(draft)}
-      {open && rowAside?.(draft, patch)}
+      {open &&
+        rowAside?.(draft, patch, {
+          key: lastFieldKey,
+          label: lastFieldLabel ?? '',
+          insert: insertIntoLast,
+        })}
     </div>
   )
 }
@@ -579,6 +618,7 @@ export function EntityList<T extends RowLike>({
   characters,
   rowExtra,
   rowAside,
+  insertable,
   derive,
   deleteNote,
   afterDelete,
@@ -632,7 +672,9 @@ export function EntityList<T extends RowLike>({
   /** 卡片底部附加内容；拿到当前草稿，可放跳转链接等 */
   rowExtra?: (draft: T) => ReactNode
   /** 卡片底部可写区：拿到当前草稿和 patch，能改这张卡自己的字段（走同一条落盘通道） */
-  rowAside?: (draft: T, patch: (key: string, value: unknown) => void) => ReactNode
+  rowAside?: (draft: T, patch: (key: string, value: unknown) => void, field?: RowFieldAside) => ReactNode
+  /** 哪些字段类型允许插素材（见 EntityCard.insertable） */
+  insertable?: FieldType[]
   /** 字段写入时的附带列（见 EntityCard.derive） */
   derive?: (key: string, value: unknown, draft: T) => Partial<T> | void
   /** 删除确认里摆出的后果（如「还会从 3 章里摘掉他」）；返回 null 就不显示 */
@@ -961,6 +1003,7 @@ export function EntityList<T extends RowLike>({
               characters={characters}
               rowExtra={rowExtra}
               rowAside={rowAside}
+              insertable={insertable}
               derive={derive}
               deleteNote={deleteNote?.(row) ?? undefined}
               focus={focusId != null && row.id === focusId}
