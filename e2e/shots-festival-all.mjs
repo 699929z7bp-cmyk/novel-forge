@@ -39,7 +39,7 @@ const rows = []
 for (const id of ids) {
   await page.evaluate((f) => localStorage.setItem('nf:festival-preview', f), id)
   await page.reload({ waitUntil: 'domcontentloaded' })
-  await sleep(1500)
+  await sleep(3200)
   const info = await page.evaluate(() => {
     const html = document.documentElement
     const ov = document.querySelector('.fest-overlay')
