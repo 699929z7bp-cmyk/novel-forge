@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { activeFestival, type DecorKind, type FestivalMeta } from '../lib/festival'
+import { activeFestival, type FestivalMeta } from '../lib/festival'
 
 /** 确定性伪随机：同一索引同一盐值结果恒定，避免每次渲染位置/时长跳变 */
 function pseudo(i: number, salt: number): number {
@@ -15,19 +15,21 @@ interface ParticleProps {
   dur: [number, number]
   sway: number
   radius: string
+  salt?: number
 }
 
-function Particles({ count, palette, size, dur, sway, radius }: ParticleProps) {
+function Particles({ count, palette, size, dur, sway, radius, salt = 0 }: ParticleProps) {
   return (
     <>
       {Array.from({ length: count }, (_, i) => {
+        const j = i + salt * 100
         const style = {
-          '--x': `${pseudo(i, 3) * 100}%`,
+          '--x': `${pseudo(j, 3) * 100}%`,
           '--pc': palette[i % palette.length],
-          '--size': `${size[0] + pseudo(i, 11) * (size[1] - size[0])}px`,
-          '--dur': `${dur[0] + pseudo(i, 13) * (dur[1] - dur[0])}s`,
-          '--delay': `${pseudo(i, 7) * dur[1]}s`,
-          '--sway': `${(pseudo(i, 17) - 0.5) * 2 * sway}px`,
+          '--size': `${(size[0] + pseudo(j, 11) * (size[1] - size[0])).toFixed(1)}px`,
+          '--dur': `${(dur[0] + pseudo(j, 13) * (dur[1] - dur[0])).toFixed(1)}s`,
+          '--delay': `${(pseudo(j, 7) * dur[1]).toFixed(1)}s`,
+          '--sway': `${((pseudo(j, 17) - 0.5) * 2 * sway).toFixed(0)}px`,
           '--radius': radius,
         } as CSSProperties
         return <span key={i} className="fest-particle" style={style} />
@@ -47,8 +49,75 @@ function Lantern({ side }: { side: 'left' | 'right' }) {
   )
 }
 
-function Decor({ decor }: { decor: DecorKind }) {
-  switch (decor) {
+/* ---------------- 圣诞专用装饰 ---------------- */
+
+/** 灯串与松枝共用的下垂曲线：贴着窗口上沿的一串浅弧，灯必须长在线上 */
+const sagY = (t: number) => 8 + Math.sin(t * Math.PI * 3.2) * 4
+
+const LIGHT_COLORS = ['#e5322d', '#f2c14e', '#2f9e6a', '#4a90d9', '#f7f2e7']
+const LIGHTS = 20
+
+function Garland() {
+  const d = Array.from({ length: 81 }, (_, i) => {
+    const t = i / 80
+    return `${i ? 'L' : 'M'}${(t * 100).toFixed(2)},${sagY(t).toFixed(2)}`
+  }).join(' ')
+
+  return (
+    <div className="fest-garland" aria-hidden>
+      <svg viewBox="0 0 100 20" preserveAspectRatio="none">
+        {/* 松枝：粗一点的深绿当针叶，细金线当电线，灯就挂在这条线上 */}
+        <path d={d} fill="none" stroke="var(--fest-pine)" strokeWidth="3.2" strokeLinecap="round" opacity="0.3" vectorEffect="non-scaling-stroke" />
+        <path d={d} fill="none" stroke="var(--fest-gold)" strokeWidth="1" opacity="0.6" vectorEffect="non-scaling-stroke" />
+      </svg>
+      {Array.from({ length: LIGHTS }, (_, i) => {
+        const t = (i + 0.5) / LIGHTS
+        return (
+          <span
+            key={i}
+            className="fest-light"
+            style={
+              {
+                left: `${(t * 100).toFixed(2)}%`,
+                top: `${((sagY(t) / 20) * 100).toFixed(2)}%`,
+                '--c': LIGHT_COLORS[i % LIGHT_COLORS.length],
+                '--d': `${((i % 6) * 0.42).toFixed(2)}s`,
+              } as CSSProperties
+            }
+          />
+        )
+      })}
+    </div>
+  )
+}
+
+function Snow() {
+  return (
+    <>
+      {/* 远 / 中 / 近三层：远层细密发灰、近层偏大带虚化，才有落雪的纵深 */}
+      <div className="fest-snow-layer far">
+        <Particles count={26} palette={['var(--fest-snow)', '#e6f0f8']} size={[2, 3.6]} dur={[20, 28]} sway={26} radius="50%" salt={1} />
+      </div>
+      <div className="fest-snow-layer mid">
+        <Particles count={24} palette={['var(--fest-snow)', '#eaf4fb']} size={[4, 6]} dur={[13, 18]} sway={30} radius="50%" salt={2} />
+      </div>
+      <div className="fest-snow-layer near">
+        <Particles count={18} palette={['var(--fest-snow)']} size={[8, 13]} dur={[9, 13]} sway={36} radius="50%" salt={3} />
+      </div>
+    </>
+  )
+}
+
+function Decor({ meta }: { meta: FestivalMeta }) {
+  if (meta.id === 'christmas') {
+    return (
+      <>
+        <Garland />
+        <Snow />
+      </>
+    )
+  }
+  switch (meta.decor) {
     case 'lantern':
       return (
         <>
@@ -115,16 +184,7 @@ function Decor({ decor }: { decor: DecorKind }) {
         />
       )
     case 'snow':
-      return (
-        <Particles
-          count={16}
-          palette={['#ffffff', '#dceaf5', '#c9dcee']}
-          size={[4, 8]}
-          dur={[9, 14]}
-          sway={22}
-          radius="50%"
-        />
-      )
+      return <Snow />
     case 'leaves':
       return (
         <Particles
@@ -165,7 +225,32 @@ export function FestivalOverlay() {
   if (!meta) return null
   return (
     <div className="fest-overlay" aria-hidden="true">
-      <Decor decor={meta.decor} />
+      <Decor meta={meta} />
     </div>
+  )
+}
+
+/**
+ * 页头那枚节日徽标：只写节日名，tagline 挂在 title 上。
+ * 节日氛围本来靠颜色与装饰说话，再加一句诗会把顶栏挤乱。
+ */
+export function FestivalBadge() {
+  const [meta, setMeta] = useState<FestivalMeta | null>(() => activeFestival())
+
+  useEffect(() => {
+    const refresh = () => setMeta(activeFestival())
+    window.addEventListener('nf:festival', refresh)
+    return () => window.removeEventListener('nf:festival', refresh)
+  }, [])
+
+  if (!meta) return null
+  return (
+    <span
+      className="fest-badge hidden h-6 shrink-0 items-center gap-1.5 rounded-full px-2 text-small leading-none min-[1180px]:inline-flex"
+      title={`${meta.name} · ${meta.tagline}`}
+    >
+      <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--fest-gold, var(--color-accent))' }} />
+      {meta.name}
+    </span>
   )
 }
