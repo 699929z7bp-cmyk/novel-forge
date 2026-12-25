@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { activeFestival, type FestivalMeta } from '../lib/festival'
+import { activeFestival, readFestivalPreview, type FestivalMeta } from '../lib/festival'
 
 /** 确定性伪随机：同一索引同一盐值结果恒定，避免每次渲染位置/时长跳变 */
 function pseudo(i: number, salt: number): number {
@@ -16,9 +16,11 @@ interface ParticleProps {
   sway: number
   radius: string
   salt?: number
+  /** 额外的类：心形这类靠 CSS 改形状的粒子从这里进来 */
+  extra?: string
 }
 
-function Particles({ count, palette, size, dur, sway, radius, salt = 0 }: ParticleProps) {
+function Particles({ count, palette, size, dur, sway, radius, salt = 0, extra }: ParticleProps) {
   return (
     <>
       {Array.from({ length: count }, (_, i) => {
@@ -32,20 +34,65 @@ function Particles({ count, palette, size, dur, sway, radius, salt = 0 }: Partic
           '--sway': `${((pseudo(j, 17) - 0.5) * 2 * sway).toFixed(0)}px`,
           '--radius': radius,
         } as CSSProperties
-        return <span key={i} className="fest-particle" style={style} />
+        return <span key={i} className={extra ? `fest-particle ${extra}` : 'fest-particle'} style={style} />
       })}
     </>
   )
 }
 
-function Lantern({ side }: { side: 'left' | 'right' }) {
+/** 星点：只闪不落，给夜空与焰火用 */
+function Sparks({ count, palette, salt = 0 }: { count: number; palette: string[]; salt?: number }) {
   return (
-    <span className="fest-lantern" style={side === 'left' ? { left: 28 } : { right: 28 }}>
-      <span className="fest-lantern-cap top" />
-      <span className="fest-lantern-body" />
-      <span className="fest-lantern-cap bottom" />
-      <span className="fest-lantern-tail" />
-    </span>
+    <>
+      {Array.from({ length: count }, (_, i) => {
+        const j = i + salt * 100
+        return (
+          <span
+            key={i}
+            className="fest-star"
+            style={
+              {
+                left: `${(pseudo(j, 3) * 100).toFixed(2)}%`,
+                top: `${(pseudo(j, 5) * 78).toFixed(2)}%`,
+                '--size': `${(2.6 + pseudo(j, 11) * 3.6).toFixed(1)}px`,
+                '--dur': `${(2 + pseudo(j, 13) * 3).toFixed(1)}s`,
+                '--delay': `${(pseudo(j, 7) * 3).toFixed(1)}s`,
+                '--c': palette[i % palette.length],
+              } as CSSProperties
+            }
+          />
+        )
+      })}
+    </>
+  )
+}
+
+/**
+ * 顶栏下沿的悬挂带：小灯笼（春节 / 元宵）或三角彩旗（国庆 / 跨年）。
+ * 挂在 56px 下沿，正好落进页面标题上方那条留白，不会盖住顶栏按钮。
+ */
+function HangRow({ count, kind, palette }: { count: number; kind: 'lantern' | 'flag'; palette: string[] }) {
+  return (
+    <div className="fest-hang" aria-hidden>
+      {Array.from({ length: count }, (_, i) => {
+        // 从 22% 起排：左边 22% 是侧栏，挂饰压到项目卡片上像是画错了
+        const t = 0.22 + ((i + 0.5) / count) * 0.75
+        const style = {
+          left: `${(t * 100).toFixed(2)}%`,
+          '--pc': palette[i % palette.length],
+          '--c': palette[i % palette.length],
+          '--drop': `${(4 + pseudo(i, 19) * 8).toFixed(0)}px`,
+          '--d': `${((i % 5) * 0.55).toFixed(2)}s`,
+        } as CSSProperties
+        return kind === 'lantern' ? (
+          <span key={i} className="fest-hang-lantern" style={style}>
+            <i />
+          </span>
+        ) : (
+          <span key={i} className="fest-flag" style={style} />
+        )
+      })}
+    </div>
   )
 }
 
@@ -108,93 +155,100 @@ function Snow() {
   )
 }
 
+/* ---------------- 各节日的专用装饰 ---------------- */
+
+/** 中秋的云：两层柔光椭圆横着慢慢漂，月亮才不是一张贴纸 */
+function Clouds() {
+  return (
+    <>
+      <span className="fest-cloud" style={{ top: '92px', right: 'calc(0px + 120px)', '--w': '210px', '--dx': '-42px', '--dur': '52s' } as CSSProperties} />
+      <span className="fest-cloud" style={{ top: '132px', right: '-10px', '--w': '140px', '--dx': '30px', '--dur': '38s', '--delay': '-12s' } as CSSProperties} />
+    </>
+  )
+}
+
+/**
+ * 装饰按节日分派。原则一样：都挂在顶栏下沿或四角，不压正文、不挡按钮；
+ * 颜色一律走 CSS 变量，换节日只换色不换结构。
+ */
 function Decor({ meta }: { meta: FestivalMeta }) {
-  if (meta.id === 'christmas') {
-    return (
-      <>
-        <Garland />
-        <Snow />
-      </>
-    )
-  }
-  switch (meta.decor) {
-    case 'lantern':
+  switch (meta.id) {
+    case 'christmas':
       return (
         <>
-          <Lantern side="left" />
-          <Lantern side="right" />
+          <Garland />
+          <Snow />
         </>
       )
-    case 'moon':
+    case 'spring':
+      // 春节：一排红灯笼 + 碎金，灯笼要正红
+      return (
+        <>
+          <HangRow count={9} kind="lantern" palette={['#c0392b', '#b5301f', '#c8402f']} />
+          <Particles count={20} palette={['#e8b84b', '#f6d68a', '#d9a441']} size={[3, 6]} dur={[9, 14]} sway={22} radius="50%" salt={4} />
+        </>
+      )
+    case 'lantern':
+      // 元宵：同款灯笼但偏橙，暖光点点
+      return (
+        <>
+          <HangRow count={9} kind="lantern" palette={['#d2691e', '#e07b2b', '#c85f18']} />
+          <Particles count={16} palette={['#f0c06a', '#ffe6b8', '#e8a75b']} size={[4, 7]} dur={[10, 15]} sway={26} radius="50%" salt={5} />
+        </>
+      )
+    case 'midautumn':
       return (
         <>
           <div className="fest-moon" />
+          <Clouds />
+          <Particles count={16} palette={['#e0b34e', '#f0d98a', '#d9a441']} size={[4, 7]} dur={[10, 15]} sway={22} radius="50% 40%" salt={6} />
+        </>
+      )
+    case 'qixi':
+      return (
+        <>
+          <div className="fest-milkyway" />
+          <Sparks count={26} palette={['#8b7ae8', '#c9a227', '#b9a6ff']} />
+          <Particles count={10} palette={['#e8a7b8', '#d65a7a', '#f3c6d1']} size={[6, 9]} dur={[11, 16]} sway={22} radius="50% 40%" salt={7} />
+        </>
+      )
+    case 'national':
+      return (
+        <>
+          <HangRow count={16} kind="flag" palette={['#c8161d', '#e8b84b']} />
+          <div className="fest-streamer" />
+          <Sparks count={18} palette={['#c8161d', '#e8b84b', '#e08b1f']} salt={2} />
+        </>
+      )
+    case 'newyear':
+      return (
+        <>
+          <HangRow count={16} kind="flag" palette={['#3b5bdb', '#e8b84b', '#8aa4ff']} />
+          <Sparks count={16} palette={['#3b5bdb', '#e8b84b', '#7a86f0']} salt={3} />
           <Particles
-            count={10}
-            palette={['#e0b34e', '#f0d98a', '#d9a441']}
-            size={[5, 8]}
-            dur={[8, 12]}
-            sway={24}
-            radius="50% 40%"
+            count={20}
+            palette={['#e8b84b', '#c0392b', '#4cb8a8', '#3b5bdb', '#d65a7a']}
+            size={[5, 10]}
+            dur={[7, 11]}
+            sway={30}
+            radius="2px"
+            salt={9}
           />
         </>
       )
-    case 'stars':
+    case 'valentine':
       return (
         <>
-          {Array.from({ length: 16 }, (_, i) => (
-            <span
-              key={i}
-              className="fest-star"
-              style={
-                {
-                  left: `${pseudo(i, 3) * 100}%`,
-                  top: `${pseudo(i, 5) * 70}%`,
-                  '--size': `${2 + pseudo(i, 11) * 3}px`,
-                  '--dur': `${2 + pseudo(i, 13) * 3}s`,
-                  '--delay': `${pseudo(i, 7) * 3}s`,
-                } as CSSProperties
-              }
-            />
-          ))}
+          <Particles count={16} palette={['#d65a7a', '#e8a7b8', '#c9436a']} size={[9, 14]} dur={[9, 14]} sway={26} radius="50%" extra="fest-heart" salt={10} />
+          <Particles count={10} palette={['#e8a7b8', '#f3c6d1']} size={[6, 9]} dur={[10, 14]} sway={22} radius="50% 40%" salt={11} />
         </>
       )
-    case 'flags':
-      return <div className="fest-streamer" />
-    case 'confetti':
+    case 'dragon':
       return (
-        <Particles
-          count={14}
-          palette={['#e8b84b', '#c0392b', '#4cb8a8', '#3b5bdb', '#d65a7a']}
-          size={[6, 10]}
-          dur={[7, 11]}
-          sway={30}
-          radius="2px"
-        />
-      )
-    case 'petals':
-      return (
-        <Particles
-          count={12}
-          palette={['#e8a7b8', '#d65a7a', '#f3c6d1']}
-          size={[7, 11]}
-          dur={[8, 12]}
-          sway={26}
-          radius="50% 40%"
-        />
-      )
-    case 'snow':
-      return <Snow />
-    case 'leaves':
-      return (
-        <Particles
-          count={12}
-          palette={['#6b9e3f', '#2f7d5b', '#8fb86a']}
-          size={[7, 11]}
-          dur={[8, 12]}
-          sway={26}
-          radius="50% 10%"
-        />
+        <>
+          <div className="fest-ribbon" />
+          <Particles count={18} palette={['#6b9e3f', '#2f7d5b', '#8fb86a']} size={[8, 13]} dur={[8, 13]} sway={26} radius="50% 10%" salt={12} />
+        </>
       )
     default:
       return null
@@ -204,7 +258,7 @@ function Decor({ meta }: { meta: FestivalMeta }) {
 /**
  * 全局节日氛围层：命中节日时在 <html> 挂 data-festival，并铺一层不交互的装饰。
  * 不命中或开关关闭时返回 null，也不留下任何属性。
- * 监听 nf:festival 事件：设置页切换开关后，同标签内即时重算，不必刷新。
+ * 监听 nf:festival 事件：设置页切换开关 / 换试看节日后，同标签内即时重算，不必刷新。
  */
 export function FestivalOverlay() {
   const [meta, setMeta] = useState<FestivalMeta | null>(() => activeFestival())
@@ -225,6 +279,8 @@ export function FestivalOverlay() {
   if (!meta) return null
   return (
     <div className="fest-overlay" aria-hidden="true">
+      {/* 每个节日都有的一层顶部色雾：白纸上只靠小装饰，远看什么也没有 */}
+      <div className="fest-wash" />
       <Decor meta={meta} />
     </div>
   )
@@ -244,13 +300,16 @@ export function FestivalBadge() {
   }, [])
 
   if (!meta) return null
+  // 试看时要说明「这不是今天」，否则十二月挂个「中秋」像 bug
+  const previewing = readFestivalPreview() === meta.id
   return (
     <span
       className="fest-badge hidden h-6 shrink-0 items-center gap-1.5 rounded-full px-2 text-small leading-none min-[1180px]:inline-flex"
-      title={`${meta.name} · ${meta.tagline}`}
+      title={`${meta.name} · ${meta.tagline}${previewing ? '（试看中）' : ''}`}
     >
-      <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--fest-gold, var(--color-accent))' }} />
+      <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--fest-c, var(--color-accent))' }} />
       {meta.name}
+      {previewing && <span className="text-ink-soft/70">试看</span>}
     </span>
   )
 }

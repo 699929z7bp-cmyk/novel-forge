@@ -1,6 +1,6 @@
 [package]
 name = "novel-forge"
-version = "0.1.92"
+version = "0.1.93"
 description = "墨稿 桌面版"
 authors = ["novel-forge"]
 edition = "2021"

@@ -1,6 +1,6 @@
 /**
  * 节日氛围识别：按真实日期命中公历 / 农历节日，返回氛围元数据。
- * 纯函数，不碰 DOM；开关持久化在文件末尾单独提供。
+ * 纯函数，不碰 DOM；开关与「试看」的持久化在文件末尾单独提供。
  *
  * 农历节日不跑日期换算，直接挂「公历日期对照表」：每一年的春节、端午、七夕、中秋
  * 公历日期是确定值，对照锚点可核对；表外年份未命中就回落到默认，绝不错显示。
@@ -35,18 +35,23 @@ export interface FestivalMeta {
   decor: DecorKind
   /** 同一天撞多个节时的优先级，高者优先 */
   rank: number
+  /**
+   * 装饰用的两个色：主色 / 副色。只给设置页的试看色点用，
+   * 与 index.css 里各节日的 --fest-a / --fest-b 是同两个值，改色时两处一起改。
+   */
+  tone: [string, string]
 }
 
 export const FESTIVALS: FestivalMeta[] = [
-  { id: 'spring', name: '春节', tagline: '爆竹声中一岁除，春风送暖入屠苏', decor: 'lantern', rank: 100 },
-  { id: 'midautumn', name: '中秋', tagline: '但愿人长久，千里共婵娟', decor: 'moon', rank: 90 },
-  { id: 'lantern', name: '元宵', tagline: '东风夜放花千树，一夜鱼龙舞', decor: 'lantern', rank: 80 },
-  { id: 'dragon', name: '端午', tagline: '彩线轻缠红玉臂，小符斜挂绿云鬟', decor: 'leaves', rank: 70 },
-  { id: 'qixi', name: '七夕', tagline: '迢迢牵牛星，皎皎河汉女', decor: 'stars', rank: 60 },
-  { id: 'national', name: '国庆', tagline: '山河锦绣，国泰民安', decor: 'flags', rank: 50 },
-  { id: 'newyear', name: '跨年 · 元旦', tagline: '新岁将启，万象更新', decor: 'confetti', rank: 40 },
-  { id: 'christmas', name: '圣诞', tagline: '岁末寒天，灯火可亲', decor: 'snow', rank: 30 },
-  { id: 'valentine', name: '情人节', tagline: '愿有岁月可回首', decor: 'petals', rank: 20 },
+  { id: 'spring', name: '春节', tagline: '爆竹声中一岁除，春风送暖入屠苏', decor: 'lantern', rank: 100, tone: ['#c0392b', '#e8b84b'] },
+  { id: 'midautumn', name: '中秋', tagline: '但愿人长久，千里共婵娟', decor: 'moon', rank: 90, tone: ['#a8791f', '#e0b34e'] },
+  { id: 'lantern', name: '元宵', tagline: '东风夜放花千树，一夜鱼龙舞', decor: 'lantern', rank: 80, tone: ['#d2691e', '#f0c06a'] },
+  { id: 'dragon', name: '端午', tagline: '彩线轻缠红玉臂，小符斜挂绿云鬟', decor: 'leaves', rank: 70, tone: ['#2f7d5b', '#6b9e3f'] },
+  { id: 'qixi', name: '七夕', tagline: '迢迢牵牛星，皎皎河汉女', decor: 'stars', rank: 60, tone: ['#6a5acd', '#e8c46a'] },
+  { id: 'national', name: '国庆', tagline: '山河锦绣，国泰民安', decor: 'flags', rank: 50, tone: ['#c8161d', '#e8b84b'] },
+  { id: 'newyear', name: '跨年 · 元旦', tagline: '新岁将启，万象更新', decor: 'confetti', rank: 40, tone: ['#3b5bdb', '#e8b84b'] },
+  { id: 'christmas', name: '圣诞', tagline: '岁末寒天，灯火可亲', decor: 'snow', rank: 30, tone: ['#17694a', '#c31f2b'] },
+  { id: 'valentine', name: '情人节', tagline: '愿有岁月可回首', decor: 'petals', rank: 20, tone: ['#d65a7a', '#e8a7b8'] },
 ]
 
 /** 农历节日的公历日期对照：key 为本地日期 YYYY-MM-DD，value 为节日标识 */
@@ -96,6 +101,10 @@ export function getFestivalMeta(id: FestivalId): FestivalMeta {
   return FESTIVALS.find((f) => f.id === id) ?? FESTIVALS[0]
 }
 
+export function isFestivalId(v: string | null): v is FestivalId {
+  return !!v && FESTIVALS.some((f) => f.id === v)
+}
+
 /* ---------------- 开关持久化 ---------------- */
 
 const FESTIVAL_KEY = 'nf:festival'
@@ -117,9 +126,37 @@ export function saveFestivalEnabled(v: boolean): void {
   }
 }
 
-/** 综合开关与识别：开关关闭或当天非节日时返回 null。 */
+/* ---------------- 试看（不等节日也能看每一套） ---------------- */
+
+const PREVIEW_KEY = 'nf:festival-preview'
+
+/** 试看某一天的节日：存的节日 id；空 = 按真实日期。 */
+export function readFestivalPreview(): FestivalId | null {
+  try {
+    const v = localStorage.getItem(PREVIEW_KEY)
+    return isFestivalId(v) ? v : null
+  } catch {
+    return null
+  }
+}
+
+export function saveFestivalPreview(id: FestivalId | null): void {
+  try {
+    if (id) localStorage.setItem(PREVIEW_KEY, id)
+    else localStorage.removeItem(PREVIEW_KEY)
+  } catch {
+    /* 同上 */
+  }
+}
+
+/**
+ * 综合开关、试看与日期：开关关闭 → null；试看优先于日期；
+ * 都没有则按今天命中；非节日返回 null。
+ */
 export function activeFestival(date: Date = new Date()): FestivalMeta | null {
   if (!readFestivalEnabled()) return null
+  const preview = readFestivalPreview()
+  if (preview) return getFestivalMeta(preview)
   const id = detectFestival(date)
   return id ? getFestivalMeta(id) : null
 }
