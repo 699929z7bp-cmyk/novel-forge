@@ -239,7 +239,7 @@ function Decor({ meta }: { meta: FestivalMeta }) {
     case 'valentine':
       return (
         <>
-          <Particles count={16} palette={['#d65a7a', '#e8a7b8', '#c9436a']} size={[9, 14]} dur={[9, 14]} sway={26} radius="50%" extra="fest-heart" salt={10} />
+          <Particles count={18} palette={['#d65a7a', '#e8a7b8', '#c9436a']} size={[12, 18]} dur={[9, 14]} sway={26} radius="50%" extra="fest-heart" salt={10} />
           <Particles count={10} palette={['#e8a7b8', '#f3c6d1']} size={[6, 9]} dur={[10, 14]} sway={22} radius="50% 40%" salt={11} />
         </>
       )
