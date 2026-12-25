@@ -61,6 +61,7 @@ export const SETTINGS: SettingDef[] = [
   { key: 'nf:error-log', fallback: '[]', scope: 'device', reset: false, note: '最近 5 条错误，只给诊断用' },
   { key: 'nf:notif-read', fallback: '[]', scope: 'device', reset: false, note: '顶栏提醒已读的 key 列表；本机状态，不参与同步与重置' },
   { key: 'nf:setting-density', fallback: 'comfy', scope: 'device', reset: false, note: '设定列表密度：comfy / compact / tight；纯视图偏好，重置外观不清' },
+  { key: 'nf:setting-sort', fallback: 'order', scope: 'device', reset: false, note: '设定列表排序：order / recent / name / volume / refs / first；纯视图偏好，重置外观不清' },
   { key: 'nf:chapter-density', fallback: 'comfortable', scope: 'device', reset: false, note: '细纲列表密度：comfortable / compact / tight；纯视图偏好，重置外观不清' },
   { key: 'nf:chapter-group', fallback: 'volume', scope: 'device', reset: false, note: '细纲分组方式：volume / sideLine / viewpoint；纯视图偏好，重置外观不清' },
   { key: 'nf:setting-health-open', fallback: '0', scope: 'device', reset: false, note: '设定页体检区展开状态；默认收起（首屏留给工作台），展开过的人记住' },
@@ -83,6 +84,8 @@ export const SETTING_PREFIXES = [
   'nf:rescue:',
   'nf:cm-dirty:',
   'nf:seeded:',
+  // 设定页每栏上次看的类型 / 卷次（按表名拼）；清「本机设置」不该顺手把人的筛选清掉，故只登记前缀
+  'nf:setting-view:',
   'nf:lastChapter:',
   'nf:dir-fold:',
   // 设定引用索引的脏标记，按 projectId 拼：脏了下次进设定页整本重扫

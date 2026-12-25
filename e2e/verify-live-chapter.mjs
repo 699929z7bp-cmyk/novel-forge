@@ -8,7 +8,7 @@
  *     被 updatedAt 比对拦下（toast 出现），B 不静默覆盖 A。
  *  ③ 离线写：context.setOffline(true)，改格仍落库（纯本地 IndexedDB 不依赖网络）+ 关页兜底。
  *  ④ 写失败提示：注入一个抛错的 update，验证 error toast 出现（草稿保留由单测覆盖）。
- *  ⑤ 三档视口：1600 浅 / 1600 深 / 390 窄屏，无横向溢出、表格/窄卡切换正确。
+ *  ⑤ 三档桌面视口：1600 浅 / 1600 深 / 1000 窄窗，无横向溢出、表格/窄卡切换正确。
  *
  * 跑法：先 npm run build，再 node e2e/verify-live-chapter.mjs
  * 独立端口，自建库自清理，不碰用户数据。
@@ -292,11 +292,11 @@ async function runOffline() {
 }
 
 async function runViewports() {
-  console.log('\n===== 三档视口 =====')
+  console.log('\n===== 三档桌面视口 =====')
   for (const vp of [
     { name: '1600 浅', width: 1600, height: 900, theme: 'light' },
     { name: '1600 深', width: 1600, height: 900, theme: 'dark' },
-    { name: '390 窄屏', width: 390, height: 844, theme: 'light' },
+    { name: '1000 窄窗', width: 1000, height: 768, theme: 'light' },
   ]) {
     const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } })
     const page = await ctx.newPage()

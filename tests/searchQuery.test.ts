@@ -102,3 +102,10 @@ test('只有排除词时不高亮', () => {
 test('字段条款也参与高亮（高亮它的值）', () => {
   assert.equal(highlightOf(parseQuery('类型:地名', FIELDS)), '地名')
 })
+test('空:字段 = 这一格还空着（P1-6）', () => {
+  const g = getter({ name: '青云宗', type: '门派', definition: '', note: '待补' })
+  const fields = [...FIELDS, { key: 'note', label: '备注' }]
+  assert.deepEqual(parseQuery('空:定义', fields), [{ neg: false, kind: 'empty', key: 'definition', value: '' }])
+  assert.equal(matchClauses(g, parseQuery('空:定义', fields)), true)
+  assert.equal(matchClauses(getter({ ...row }), parseQuery('空:定义', fields)), false)
+})

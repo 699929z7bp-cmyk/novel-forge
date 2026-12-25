@@ -188,6 +188,28 @@ export function auditSettings(input: AuditInput): AuditItem[] {
     })
   }
 
+  /* 2b. 金手指缺「会崩的两问」：边界、代价。
+        只写了「能力是什么」的金手指，写到三十章就不得不越写越强 —— 编辑退稿的第一条
+        通常就是「主角没有约束」。六问全不全由体检卡算百分比，这里只点出最致命的两问：
+        两问都空着，说明这不是「还没写完」，是根本没设计约束。 */
+  for (const r of goldenFingers) {
+    if (r.id == null || !trim(r.name)) continue
+    const missing: string[] = []
+    if (!trim(r.boundary)) missing.push('② 边界')
+    if (!trim(r.cost)) missing.push('③ 代价')
+    if (missing.length < 2) continue
+    out.push({
+      key: `empty|goldenFingers|${r.id}`,
+      kind: 'empty',
+      level: 'yellow',
+      table: 'goldenFingers',
+      id: r.id,
+      name: r.name,
+      detail: `没写${missing.join('、')}。没有约束的能力，后面只能靠不停加设定撑住`,
+      tab: '金手指',
+    })
+  }
+
   /* 3. 名称 / 别名冲突：两个东西共用一个词，正文里出现时谁都认领不了。
      正名也进表 —— 「甲的正名」和「乙的别名」撞了，同样是分不清，只收别名会漏掉一半。 */
   type OwnerRec = { table: AuditTable; tab: string; id: ID; name: string; isName: boolean }
@@ -374,8 +396,9 @@ export function auditSettings(input: AuditInput): AuditItem[] {
     ['terms', '名词表', terms, refs.terms],
     ['factions', '势力', factions, refs.factions],
     ['goldenFingers', '金手指', goldenFingers, refs.goldenFingers],
-    // 数值表也进了引用索引（patternsFrom 里有 numericFacts），漏报会让「登记了 40 个数字、正文一个没用」看不出来
-    ['numerics', '数值表', numerics, refs.numerics],
+    // 数值表**不**进「从未引用」：引用索引按「名词」匹配，正文写「七栋」不会命中登记名「楼栋」，
+    // 于是每条数字都会永远挂在未引用里（实测 100% 误报），清单立刻失去可信度。
+    // 数值是否跟正文对得上，交给「正文对不上」的数值冲突扫描（它按 值 + 单位 比对，才是对的口径）。
   ]
   for (const [table, tab, rows, map] of unusedSpots) {
     for (const r of unusedOf(rows, map)) {

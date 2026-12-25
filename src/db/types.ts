@@ -4,6 +4,12 @@ export type ID = number
  *  判定口径见 lib/chapterStatusValue.ts 的 isDone() —— 别在这里写死比较。 */
 export type ChapterStatus = 'planning' | 'draft' | 'todo' | 'writing' | 'done' | 'published'
 
+/**
+ * 设定条目的生命周期（v26 可选字段，见 lib/settingLifecycle）：
+ * 在用 / 备查 / 废弃。备查与废弃不进「未引用 / 未标卷 / 缺定义」的自检。
+ */
+export type SettingLifecycle = '在用' | '备查' | '废弃'
+
 export interface BaseRow {
   id?: ID
   /** 全局唯一身份，跨设备同步/协作用；本地自增 id 不出本机 */
@@ -85,6 +91,8 @@ export interface WorldDimRow extends BaseRow {
   /** 第几卷揭露，null = 未释放 */
   revealVolume: number | null
   order: number
+  /** 设定状态：在用 / 备查 / 废弃（备查与废弃不进自检）。v26 可选字段 */
+  lifecycle?: SettingLifecycle
 }
 
 export interface GoldenFingerRow extends BaseRow {
@@ -98,6 +106,8 @@ export interface GoldenFingerRow extends BaseRow {
   revealVolume: number | null
   /** 第一次在正文里用它，第几章；null = 还没用（v21 新增，用于「出现太晚」） */
   awakeningChapter?: number | null
+  /** 设定状态：在用 / 备查 / 废弃（备查与废弃不进自检）。v26 可选字段 */
+  lifecycle?: SettingLifecycle
 }
 
 /** 势力 / 组织：宗门、家族、官府、帮派、教派等，与名词表里的「组织」条目互补 */
@@ -126,6 +136,8 @@ export interface FactionRow extends BaseRow {
   /** 第几卷揭露，null = 未释放 */
   revealVolume: number | null
   order: number
+  /** 设定状态：在用 / 备查 / 废弃（备查与废弃不进自检）。v26 可选字段 */
+  lifecycle?: SettingLifecycle
 }
 
 export interface CharacterRow extends BaseRow {
@@ -200,6 +212,8 @@ export interface TermRow extends BaseRow {
   revealVolume?: number | null
   /** 备注（v21 迁移时把旧的「关联」「状态」拼到这里） */
   note?: string
+  /** 设定状态：在用 / 备查 / 废弃（备查与废弃不进自检）。v26 可选字段 */
+  lifecycle?: SettingLifecycle
 }
 
 /**
@@ -372,6 +386,8 @@ export interface ConstraintRow extends BaseRow {
   forbidKeyword: string
   note: string
   enabled: boolean
+  /** 设定状态：在用 / 备查 / 废弃（备查与废弃不进自检）。v26 可选字段 */
+  lifecycle?: SettingLifecycle
 }
 
 /** 数值登记表：正文里出现这个名词 + 单位，数字对不上就报 */
@@ -385,6 +401,8 @@ export interface NumericFactRow extends BaseRow {
   /** 允许偏差：正文数字落在 value ± tolerance 内不算冲突（「约三百人」）；null = 严格相等 */
   tolerance?: number | null
   note: string
+  /** 设定状态：在用 / 备查 / 废弃（备查与废弃不进自检）。v26 可选字段 */
+  lifecycle?: SettingLifecycle
 }
 
 /** 已忽略的问题（按稳定 key 记录，换版本也不会重复报） */

@@ -18,8 +18,8 @@ export interface QueryField {
 
 export interface Clause {
   neg: boolean
-  /** word = 整行任意位置；field = 只看指定字段 */
-  kind: 'word' | 'field'
+  /** word = 整行任意位置；field = 只看指定字段；empty = 这一格还空着 */
+  kind: 'word' | 'field' | 'empty'
   /** field 条款才有 */
   key?: string
   /** 已转小写，比较时两边都小写 */
@@ -42,6 +42,15 @@ export function parseQuery(raw: string, fields: readonly QueryField[] = []): Cla
     if (m && m.index != null && m.index > 0 && m.index < body.length - 1) {
       const left = body.slice(0, m.index).trim()
       const right = body.slice(m.index + 1).trim()
+      // 「空:定义」= 这一格还没填。长篇最常问的就是「哪几条还没写定义」，
+      // 用 -词 拼不出来（空字段不含任何词，正反都对）
+      if (left === '空' && right) {
+        const f2 = fields.find((f) => f.label === right || f.key === right)
+        if (f2) {
+          out.push({ neg, kind: 'empty', key: f2.key, value: '' })
+          continue
+        }
+      }
       const field = fields.find((f) => f.label === left || f.key === left)
       if (field && right) {
         out.push({ neg, kind: 'field', key: field.key, value: right.toLowerCase() })
@@ -58,8 +67,8 @@ export function parseQuery(raw: string, fields: readonly QueryField[] = []): Cla
  */
 export function matchClauses(getText: (key?: string) => string, clauses: readonly Clause[]): boolean {
   for (const c of clauses) {
-    const text = c.kind === 'field' ? getText(c.key) : getText()
-    const hit = text.includes(c.value)
+    const text = c.kind === 'field' || c.kind === 'empty' ? getText(c.key) : getText()
+    const hit = c.kind === 'empty' ? text.trim() === '' : text.includes(c.value)
     if (c.neg ? hit : !hit) return false
   }
   return true
@@ -80,4 +89,4 @@ export function highlightOf(clauses: readonly Clause[]): string {
 }
 
 /** 搜索框旁边的提示（空态里用一句说清语法，不写说明书） */
-export const QUERY_HINT = '空格=同时满足，-词=排除，字段:值=只在这个字段里找'
+export const QUERY_HINT = '空格=同时满足，-词=排除，字段:值=只在这个字段里找，空:字段=这一格还空着'

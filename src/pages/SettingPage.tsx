@@ -25,6 +25,11 @@ import { hasNumericValue, numericLabel } from '../lib/numericValue'
 import { migrateFactionRelationIds } from '../lib/factionRelations'
 import { useRole } from '../lib/useRole'
 import { SETTING_TITLE_KEY, fieldsOf, requiredKeysOf } from '../lib/settingFields'
+import { outOfAudit } from '../lib/settingLifecycle'
+import { DEFAULT_CHECKS, runChecks, type Issue } from '../lib/checks'
+import { bookHistory, type ChangeLogRow } from '../lib/settingChangeLog'
+import { diffLabel } from '../lib/settingDiff'
+import { Dialog } from '../components/Dialog'
 
 import { EMPTY_FACTS, groupOf, settingStatus } from '../lib/settingStatus'
 import { summarizeSave, useSaveStatus, clearSaveState, markSaveError, markSaved, markSaving } from '../lib/saveStatus'
@@ -51,9 +56,14 @@ import { exportCard, tierLadder } from '../lib/export/card'
  * 「人物」不再是设定页的一个 tab —— 人物有自己的一页（谱系 / 小传 / 关系图），
  * 在这里再开一个只读入口，等于同一件事三个地方说三遍。
  *
- * 布局：≥1280 左分区导航 + 中列表 + 右详情；窄屏把分区摊到上方。
+ * 布局：≥1280 左分区导航 + 中列表 + 右详情；1280 以下（窗口最小 960）把分区导航摊到上方横排。
+ * 这套断点只服务桌面窗口的宽窄，不含任何移动端形态（无抽屉、无底部标签栏、无折叠菜单）。
  */
 type Tab = (typeof TABS)[number]
+
+/** 备查 / 废弃的设定不算「家底」：它们是有意不写进正文的，混进完成度只会把分数抬高 */
+const liveOnly = <T extends { lifecycle?: '在用' | '备查' | '废弃' }>(rows: T[]): T[] =>
+  rows.filter((r) => !outOfAudit(r))
 
 const HEALTH_KEY = 'nf:setting-health-open'
 /** 自检默认也收起：它是「诊断」，不是「工作区」。默认展开时它一个人吃掉一屏多 */
@@ -499,6 +509,15 @@ function SettingInner() {
   // 展开过的人记成 '1'，下次进来仍是展开的 —— 不跟人的习惯对着干。
   const [healthOpen, setHealthOpen] = useState(() => localStorage.getItem(HEALTH_KEY) === '1')
   const [auditOpen, setAuditOpen] = useState(() => localStorage.getItem(AUDIT_KEY) === '1')
+  /** 数值 / 境界与正文对不上的扫描结果：只按需跑（整本正文读一遍不进首屏） */
+  const [scan, setScan] = useState<{ at: number; items: Issue[] } | null>(null)
+  const [scanning, setScanning] = useState(false)
+  // 默认收起：体检 / 自检都收着，这一块若常开，960 首屏的 tablist 会被顶到 y=631（门槛 600）。
+  // 扫描时自动展开（点了要有东西看），平时只留一行摘要。
+  const [scanOpen, setScanOpen] = useState(false)
+  /** 全书改动流水（P1-5） */
+  const [logOpen, setLogOpen] = useState(false)
+  const [logRows, setLogRows] = useState<ChangeLogRow[] | null>(null)
 
   /** 老深链 / 老书签：?tab=人物 直接送到人物谱系，不给 404 也不留空 tab */
   useEffect(() => {
@@ -548,7 +567,8 @@ function SettingInner() {
   const counts = useMemo(
     () =>
       ({
-        世界观: lists?.world.length ?? 0,
+        // 世界观按维度计数：同一维度多出一行（导入 / 旧迁移留下的）不该显示成「6 维」
+        世界观: lists ? new Set(lists.world.map((w) => String(w.dimension ?? ''))).size : 0,
         势力: lists?.facs.length ?? 0,
         金手指: lists?.gfs.length ?? 0,
         力量体系: lists?.tiers.length ?? 0,
@@ -570,14 +590,14 @@ function SettingInner() {
       settingStatus(
         lists
           ? {
-              world: lists.world,
-              factions: lists.facs,
-              goldenFingers: lists.gfs,
+              world: liveOnly(lists.world),
+              factions: liveOnly(lists.facs),
+              goldenFingers: liveOnly(lists.gfs),
               characters: lists.chars,
               tiers: lists.tiers,
-              terms: lists.terms,
-              constraints: lists.cons,
-              numerics: lists.nums,
+              terms: liveOnly(lists.terms),
+              constraints: liveOnly(lists.cons),
+              numerics: liveOnly(lists.nums),
             }
           : EMPTY_FACTS,
       ),
@@ -684,13 +704,13 @@ function SettingInner() {
   const audit = useMemo(() => {
     if (!lists) return []
     return auditSettings({
-      terms: lists.terms,
-      factions: lists.facs,
-      goldenFingers: lists.gfs,
+      terms: liveOnly(lists.terms),
+      factions: liveOnly(lists.facs),
+      goldenFingers: liveOnly(lists.gfs),
       characters: lists.chars,
-      numerics: lists.nums,
-      world: lists.world,
-      constraints: lists.cons,
+      numerics: liveOnly(lists.nums),
+      world: liveOnly(lists.world),
+      constraints: liveOnly(lists.cons),
       volumeCount: lists.vols,
       tiers: lists.tiers,
       powerRelation: lists.relation,
@@ -783,6 +803,54 @@ function SettingInner() {
     navigate(`/manuscript?index=${chapterIndex}&hit=${encodeURIComponent(term)}`)
   }
 
+  /**
+   * 扫一遍正文（P0-1）。
+   *
+   * 判定不在这里重写：直接吃 lib/checks 里那一套（数值容差 / 单位同义 / 境界跨度 /
+   * 越级没写代价），只滤出 numeric 与 tier 两类 —— 于是「设定页说 3 处、正文页说 3 处」，
+   * 永远不会出现两套口径各说各话。只读本机正文，不改稿。
+   */
+  const scanContent = async () => {
+    if (scanning) return
+    setScanning(true)
+    setScanOpen(true)
+    try {
+      const [chapters, characters, constraints, numericFacts, ps] = await Promise.all([
+        db.chapters.where('projectId').equals(projectId).toArray(),
+        db.characters.where('projectId').equals(projectId).toArray(),
+        db.constraints.where('projectId').equals(projectId).toArray(),
+        db.numericFacts.where('projectId').equals(projectId).toArray(),
+        db.powerSystems.get(projectId),
+      ])
+      const items = runChecks({
+        chapters,
+        characters,
+        constraints: constraints.filter((c) => !outOfAudit(c)),
+        numericFacts: numericFacts.filter((n) => !outOfAudit(n)),
+        config: DEFAULT_CHECKS,
+        tiers: ps?.tiers,
+        jumpRule: ps?.jumpRule,
+      }).filter((i) => i.type === 'numeric' || i.type === 'tier')
+      setScan({ at: Date.now(), items })
+    } catch (err) {
+      noteError(err, 'setting-content-scan')
+      toast('扫不动：正文读不出来，稍后再试', 'error')
+    } finally {
+      setScanning(false)
+    }
+  }
+
+  const openChangeLog = () => {
+    setLogOpen(true)
+    setLogRows(null)
+    void bookHistory(projectId)
+      .then(setLogRows)
+      .catch((err) => {
+        noteError(err, 'setting-change-log')
+        setLogRows([])
+      })
+  }
+
   const seedWorld = async () => {
     const t0 = now()
     await db.worldDims.bulkAdd(
@@ -791,6 +859,7 @@ function SettingInner() {
         dimension: d,
         content: '',
         revealVolume: null,
+        lifecycle: '在用',
         order: i + 1,
         createdAt: t0,
         updatedAt: t0,
@@ -878,7 +947,7 @@ function SettingInner() {
     const BUILDERS: Record<string, () => WorkbenchConfig<never>> = {
       '世界观': () => ({
         table: db.worldDims,
-        fields: fieldsOf('世界观'),
+        fields: fieldsOf('世界观', { worldDims: lists.world.map((w) => w.dimension) }),
         titleKey: SETTING_TITLE_KEY['世界观'],
         addLabel: '加一个维度',
         rows: lists.world,
@@ -905,6 +974,7 @@ function SettingInner() {
             dimension: free,
             content: '',
             revealVolume: null,
+            lifecycle: '在用',
             order: nextOrder(rows as unknown as { order?: number }[]),
             createdAt: t,
             updatedAt: t,
@@ -977,6 +1047,7 @@ function SettingInner() {
           enemies: [],
           note: '',
           revealVolume: null,
+          lifecycle: '在用',
           order: nextOrder(rows as unknown as { order?: number }[]),
           createdAt: t,
           updatedAt: t,
@@ -1033,6 +1104,7 @@ function SettingInner() {
           counter: '',
           revealVolume: null,
           awakeningChapter: null,
+          lifecycle: '在用',
           createdAt: t,
           updatedAt: t,
         }),
@@ -1095,6 +1167,7 @@ function SettingInner() {
           definition: '',
           revealVolume: null,
           note: '',
+          lifecycle: '在用',
           createdAt: t,
           updatedAt: t,
         }),
@@ -1136,6 +1209,7 @@ function SettingInner() {
           forbidKeyword: '',
           note: '',
           enabled: true,
+          lifecycle: '在用',
           createdAt: t,
           updatedAt: t,
         }),
@@ -1188,6 +1262,7 @@ function SettingInner() {
           unitAliases: [],
           tolerance: null,
           note: '',
+          lifecycle: '在用',
           createdAt: t,
           updatedAt: t,
         }),
@@ -1201,7 +1276,6 @@ function SettingInner() {
   return (
     <div className="space-y-4">
       <PageHeader
-        step="③"
         title="设定"
         desc="设定库是全书的地基：人名、境界、名词写在这里，后面才查得动、校得出来。标了卷次才会进卷一释放清单；没标的会一直挂在未标里。"
         actions={
@@ -1212,7 +1286,7 @@ function SettingInner() {
                 type="button"
                 onClick={() => setLibOpen(true)}
                 data-testid="nf-lib-open"
-                className="inline-flex h-8 items-center rounded-lg border border-line px-2.5 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-ink"
+                className="inline-flex h-8 items-center rounded-lg px-2 text-small text-ink-soft/85 transition-colors hover:bg-paper-deep hover:text-ink"
                 title="从同系列的另一本书里复制设定（同名自动跳过，可撤销）"
               >
                 从系列带入
@@ -1243,7 +1317,7 @@ function SettingInner() {
         </div>
       )}
 
-      <DirectionRuler projectId={projectId} note="设定要跟视角、基调对得上" />
+      <DirectionRuler projectId={projectId} />
 
       <Section
         title="地基体检"
@@ -1272,18 +1346,20 @@ function SettingInner() {
                 从未引用 {auditN.unused} 条 →
               </button>
             )}
-            <button
-              type="button"
-              onClick={toggleHealth}
-              aria-expanded={healthOpen}
-              className="inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/35 hover:text-ink "
-            >
-              {healthOpen ? '收起' : '展开'}
-            </button>
+            {status.gaps > 0 && (
+              <button
+                type="button"
+                onClick={toggleHealth}
+                aria-expanded={healthOpen}
+                className="inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/35 hover:text-ink "
+              >
+                {healthOpen ? '收起' : '展开'}
+              </button>
+            )}
           </div>
         }
       >
-        {healthOpen ? (
+        {healthOpen && status.gaps > 0 ? (
           <>
             <div className="grid gap-2 grid-cols-2 xl:grid-cols-4">
               <HealthTile
@@ -1415,17 +1491,7 @@ function SettingInner() {
                 一键修复
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                chooseAuditKind('all')
-                setParams(tab === '世界观' ? {} : { tab }, { replace: true })
-              }}
-              className="inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color] hover:border-ink-soft/35 hover:text-ink "
-              title="清掉筛选，回到全部条目"
-            >
-              清空筛选
-            </button>
+
             <button
               type="button"
               onClick={toggleAudit}
@@ -1582,6 +1648,97 @@ function SettingInner() {
           </div>
         )}
         </>
+        )}
+      </Section>
+
+      <Section
+        title="正文对不上"
+        desc={
+          scanOpen
+            ? '数值表与境界名被正文写错的地方。判定与正文页「校验」同一套代码，只报候选，不改字。'
+            : undefined
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-2 text-small text-ink-soft">
+            <span className="tabular-nums" aria-live="polite">
+              {scanning ? '正在扫正文…' : scan ? `${scan.items.length} 处` : '还没扫过'}
+            </span>
+            {scan && (
+              <span className="text-ink-soft/70 tabular-nums">
+                扫于 {new Date(scan.at).toLocaleTimeString('zh-CN', { hour12: false })}
+              </span>
+            )}
+            <button
+              type="button"
+              data-testid="nf-scan-content"
+              onClick={() => void scanContent()}
+              disabled={scanning || !lists?.chs}
+              className="inline-flex items-center rounded-md border border-brand/40 px-2 text-small text-brand transition-colors hover:bg-brand/8 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {scan ? '重新扫' : '扫一遍正文'}
+            </button>
+            {scan && scan.items.length > 0 && (
+              <Link to="/revision" className="text-brand underline decoration-line underline-offset-2">
+                去正文校验 →
+              </Link>
+            )}
+            <button
+              type="button"
+              data-testid="nf-scan-toggle"
+              aria-expanded={scanOpen}
+              onClick={() => setScanOpen((v) => !v)}
+              className="inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/35 hover:text-ink"
+            >
+              {scanOpen ? '收起明细' : '看明细'}
+            </button>
+          </div>
+        }
+      >
+        {scanOpen && (
+          <>
+        {!scan ? (
+          <p className="text-small leading-relaxed text-ink-soft">
+            {lists?.chs
+              ? `全书 ${lists.chs} 章。点一下把登记的数与境界名跟正文对一遍 —— 只读本机稿子，不动一个字。`
+              : '还没有正文：写下第一章之后再来扫。'}
+          </p>
+        ) : scan.items.length === 0 ? (
+          <p className="text-small leading-relaxed text-ink-soft">
+            扫完 {lists?.chs ?? 0} 章：登记的数与境界名都对得上。改过正文后点「重新扫」。
+          </p>
+        ) : (
+          <ul className="divide-y divide-line/70">
+            {scan.items.slice(0, 30).map((it) => (
+              <li key={it.key}>
+                <button
+                  type="button"
+                  data-testid="nf-scan-item"
+                  onClick={() => navigate(`/manuscript?index=${it.chapterIndex}&hit=${encodeURIComponent(it.hits[0] ?? '')}`)}
+                  className="flex w-full items-start gap-2 px-0.5 py-1.5 text-left text-small leading-relaxed hover:text-ink"
+                >
+                  <span
+                    className={`mt-0.5 shrink-0 rounded px-1 text-micro ${
+                      it.level === 'red' ? 'bg-danger-bg text-danger-ink' : 'bg-paper-deep text-ink-soft'
+                    }`}
+                  >
+                    {it.level === 'red' ? '严重' : '候选'}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="font-medium text-ink">{it.title}</span>
+                    <span className="text-ink-soft"> · {it.detail}</span>
+                  </span>
+                  <span className="shrink-0 text-ink-soft/70">第 {it.chapterIndex} 章 →</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {scan && scan.items.length > 30 && (
+          <p className="mt-2 text-small text-ink-soft">
+            还有 {scan.items.length - 30} 条 —— 去「正文 · 校验」按章看，那里能逐条忽略。
+          </p>
+        )}
+          </>
         )}
       </Section>
 
@@ -1748,20 +1905,31 @@ function SettingInner() {
           <span className="ml-auto flex items-center gap-2">
             <button
               type="button"
+              data-testid="nf-change-log"
+              onClick={openChangeLog}
+              title="全书设定最近改了什么、谁改的、动了哪几格"
+              className="inline-flex items-center rounded-md border border-line px-2 text-small transition-[color,border-color] hover:border-ink-soft/35 hover:text-ink"
+            >
+              改动流水
+            </button>
+            <button
+              type="button"
               onClick={() => setTrashOpen((v) => !v)}
               aria-expanded={trashOpen}
               className="inline-flex items-center rounded-md border border-line px-2 text-small transition-[color,border-color] hover:border-ink-soft/35 hover:text-ink "
             >
               回收站{trashRows?.length ? `（${trashRows.length}）` : ''}
             </button>
-            <button
-              type="button"
-              onClick={() => setErrOpen((v) => !v)}
-              aria-expanded={errOpen}
-              className="inline-flex items-center rounded-md border border-line px-2 text-small transition-[color,border-color] hover:border-ink-soft/35 hover:text-ink "
-            >
-              本页错误{recentErrors().length ? `（${recentErrors().length}）` : ''}
-            </button>
+            {recentErrors().length > 0 && (
+              <button
+                type="button"
+                onClick={() => setErrOpen((v) => !v)}
+                aria-expanded={errOpen}
+                className="inline-flex items-center rounded-md border border-line px-2 text-small transition-[color,border-color] hover:border-ink-soft/35 hover:text-ink "
+              >
+                页面异常（{recentErrors().length}）
+              </button>
+            )}
           </span>
         </div>
 
@@ -1839,6 +2007,61 @@ function SettingInner() {
             )}
           </div>
         )}
+        {logOpen && (
+          <Dialog
+            label="全书改动流水"
+            onClose={() => setLogOpen(false)}
+            panelClassName="w-full max-w-2xl rounded-2xl border border-line bg-surface p-4 shadow-xl"
+          >
+            <h2 className="text-sm font-semibold text-ink">改动流水 · 最近 80 版</h2>
+            <p className="mt-1 text-small leading-relaxed text-ink-soft">
+              每条设定只留最近 20 版；这里按时间倒序把全书拼在一起。点一条回到那条设定。
+            </p>
+            {logRows == null ? (
+              <p className="mt-3 text-small text-ink-soft">正在读…</p>
+            ) : logRows.length === 0 ? (
+              <p className="mt-3 text-small text-ink-soft">还没有改动记录：改一格、标一次卷，这里就会出现。</p>
+            ) : (
+              <ul className="mt-2 max-h-[60vh] divide-y divide-line/70 overflow-y-auto" data-testid="nf-change-log-list">
+                {logRows.map((r) => {
+                  const to = r.tab === '人物谱系' ? '/characters' : `/setting?tab=${encodeURIComponent(r.tab)}&id=${r.rowId}`
+                  return (
+                    <li key={r.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLogOpen(false)
+                          navigate(to)
+                        }}
+                        className="flex w-full items-baseline gap-2 px-0.5 py-1.5 text-left text-small leading-relaxed hover:text-ink"
+                      >
+                        <span className="shrink-0 tabular-nums text-ink-soft/70">
+                          {new Date(r.at).toLocaleString('zh-CN', {
+                            month: '2-digit',
+                            day: '2-digit',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                        <span className="shrink-0 rounded bg-paper-deep px-1 text-micro text-ink-soft">{r.tab}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="font-medium text-ink">{r.name}</span>
+                          <span className="text-ink-soft">
+                            {' · '}
+                            {r.action}
+                            {r.fields.length ? ` · ${r.fields.map(diffLabel).slice(0, 4).join('、')}${r.fields.length > 4 ? '…' : ''}` : ''}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-ink-soft/70">{r.actor}</span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </Dialog>
+        )}
+
       </div>
     </div>
   )
