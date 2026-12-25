@@ -490,6 +490,41 @@ function HealthTile({
   )
 }
 
+/**
+ * 诊断行（L-01）。
+ *
+ * 以前体检 / 自检 / 正文对不上是三张 Section 卡：每张自带 16px 上内边距 + 22px 标题 + 10px 下内边距
+ * + 空 body 的 20px 下内边距，折叠着也要 72px，三张就是 360px。1280×840 下工作区被顶到 y=502，
+ * 960×620 下整块跑到屏外（y=657，一行设定都看不见）。
+ *
+ * 现在三行并进一张卡：一行 32px，标题在左、计数与按钮跟在后面、展开的内容在下一行铺满宽度。
+ * 语义仍是 <section>（含标题与自己的「展开」按钮），e2e 的「设定自检」定位与折叠记忆都不变。
+ */
+function DiagRow({
+  title,
+  open,
+  actions,
+  children,
+  className,
+}: {
+  title: string
+  open: boolean
+  actions: React.ReactNode
+  children: React.ReactNode
+  className?: string
+}) {
+  return (
+    <section className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-1.5 ${className ?? ''}`}>
+      <h2 className="flex shrink-0 items-center gap-1.5 text-h3 font-semibold text-ink">
+        <span aria-hidden className="h-3 w-[3px] shrink-0 rounded-full bg-brand" />
+        {title}
+      </h2>
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-small text-ink-soft">{actions}</div>
+      {open && <div className="w-full pt-1.5">{children}</div>}
+    </section>
+  )
+}
+
 function SettingInner() {
   const projectId = useApp((s) => s.currentProjectId)!
   const [params, setParams] = useSearchParams()
@@ -1319,9 +1354,11 @@ function SettingInner() {
 
       <DirectionRuler projectId={projectId} />
 
-      <Section
+      {/* 三块诊断并成一张卡（L-01）：折叠态从 363px 收到约 100px，工作区才回到首屏 */}
+      <div className="divide-y divide-line/70 rounded-xl border border-line bg-surface">
+      <DiagRow
         title="地基体检"
-        desc={healthOpen ? '只回答「有没有、够不够」，不评价好坏。点一格直接跳过去。' : undefined}
+        open={healthOpen}
         actions={
           <div className="flex flex-wrap items-center gap-2 text-small text-ink-soft">
             <span className="tabular-nums">
@@ -1469,11 +1506,11 @@ function SettingInner() {
             </div>
           </div>
         )}
-      </Section>
+      </DiagRow>
 
-      <Section
+      <DiagRow
         title="设定自检"
-        desc="只说对不上的地方，不评价写得好不好。每一条都能点回具体设定去改。"
+        open={auditOpen}
         actions={
           <div className="flex flex-wrap items-center gap-1.5 text-small text-ink-soft">
             <span className="tabular-nums">
@@ -1649,15 +1686,11 @@ function SettingInner() {
         )}
         </>
         )}
-      </Section>
+      </DiagRow>
 
-      <Section
+      <DiagRow
         title="正文对不上"
-        desc={
-          scanOpen
-            ? '数值表与境界名被正文写错的地方。判定与正文页「校验」同一套代码，只报候选，不改字。'
-            : undefined
-        }
+        open={scanOpen}
         actions={
           <div className="flex flex-wrap items-center gap-2 text-small text-ink-soft">
             <span className="tabular-nums" aria-live="polite">
@@ -1740,7 +1773,8 @@ function SettingInner() {
         )}
           </>
         )}
-      </Section>
+      </DiagRow>
+      </div>
 
       {libOpen && (
         <UniverseImportDialog projectId={projectId} onClose={() => setLibOpen(false)} onDone={() => {}} />
