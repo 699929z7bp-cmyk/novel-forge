@@ -212,7 +212,7 @@ export function SettingReverseDialog({ projectId, onClose }: { projectId: number
               <button
                 type="button"
                 onClick={() => setRows((prev) => (prev ? prev.map((r) => ({ ...r, picked: picked.length !== prev.length })) : prev))}
-                className="rounded border border-line px-2 py-0.5 text-small text-ink-soft hover:border-ink-soft/35 hover:text-ink"
+                className="rounded border border-line px-2 py-0.5 text-small text-ink-soft hover:border-ink-soft/60 hover:text-ink"
               >
                 {picked.length === rows.length ? '全不选' : '全选'}
               </button>
@@ -227,7 +227,7 @@ export function SettingReverseDialog({ projectId, onClose }: { projectId: number
                   {aiBusy ? 'AI 写着…' : `让 AI 写定义（${picked.length} 条）`}
                 </button>
               ) : (
-                <span className="text-micro text-ink-soft/80">AI 未开启：定义可以先空着，落库后在名词表里补。</span>
+                <span className="text-micro text-ink-soft/85">AI 未开启：定义可以先空着，落库后在名词表里补。</span>
               )}
             </div>
 
@@ -259,7 +259,7 @@ export function SettingReverseDialog({ projectId, onClose }: { projectId: number
                       </td>
                       <td className="px-2 py-1.5">
                         <div className="font-medium text-ink">{r.name}</div>
-                        {r.quote && <div className="mt-0.5 text-micro leading-relaxed text-ink-soft/80">「{r.quote}」</div>}
+                        {r.quote && <div className="mt-0.5 text-micro leading-relaxed text-ink-soft/85">「{r.quote}」</div>}
                       </td>
                       <td className="px-2 py-1.5">
                         {r.type === '组织' ? (

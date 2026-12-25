@@ -213,7 +213,7 @@ function ShareDialog({ projectId, onClose }: { projectId: number; onClose: () =>
                 <a className="text-brand hover:underline" href={`#/s/${s.token}`} target="_blank" rel="noreferrer">
                   打开看看
                 </a>
-                <span className="truncate text-ink-soft/70" title={shareLink(s.token)}>
+                <span className="truncate text-ink-soft/85" title={shareLink(s.token)}>
                   {shareLink(s.token).replace(/^https?:\/\//, '')}
                 </span>
                 {!s.revokedAt && (

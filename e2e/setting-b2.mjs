@@ -464,10 +464,10 @@ try {
   check('刷新后仍是收起状态（记住偏好）', true, true)
 
   const body15 = await page.locator('main').first().innerText()
-  // 设定页不再挂 NextStepBar：页脚收成一句，体检总分与它必须同口径
+  // D-06：页脚不再重复报分数，全页只留体检这一处「设定 x/8」
   const hits = [...body15.matchAll(/设定 (\d+)\/(\d+)/g)].map((m) => `${m[1]}/${m[2]}`)
-  check('体检与页脚收口都报同一个分母 8', [hits.length >= 2, hits.every((h) => h.endsWith('/8'))], [true, true])
-  check('体检与页脚数字一致', hits[0], hits[hits.length - 1])
+  check('设定 x/8 只在体检出现一次（页脚不再复读）', hits.length, 1)
+  check('体检分母是 8', hits[0]?.endsWith('/8'), true)
   check('设定页不再有「③ 设定」阶段条', /③ 设定/.test(body15), false)
   await page.getByRole('button', { name: /未标释放卷 \d+ 条/ }).click()
   await sleep(600)
@@ -487,7 +487,7 @@ try {
   await page.goto(`${BASE}/#/setting?tab=势力`, { waitUntil: 'domcontentloaded' })
   await rows.first().waitFor({ timeout: 20000 })
   await page.keyboard.press('Control+k')
-  const paletteInput = page.locator('input[placeholder*="搜索"], input[role="combobox"], input[autofocus]').first()
+  const paletteInput = page.locator('[data-testid="nf-set-search"], input[placeholder*="搜名字"]').first()
   await paletteInput.waitFor({ timeout: 5000 })
   await paletteInput.fill('破剑')
   await sleep(400)

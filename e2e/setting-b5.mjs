@@ -276,7 +276,7 @@ const listbox = (page) => page.locator('[role="listbox"]')
   })
   await sleep(200)
 
-  const search = page.locator('input[placeholder^="搜索…"]').first()
+  const search = page.getByTestId('nf-set-search').first()
   await search.fill('青蚨')
   await sleep(300)
   check('搜「青蚨」只命中一条', await rows(page).count(), 1)
