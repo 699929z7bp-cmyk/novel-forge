@@ -163,7 +163,7 @@ export function BenchManualEntry({
                   </div>
                 </div>
                 {dup ? (
-                  <span className="shrink-0 text-small text-ink-soft/70">已在库</span>
+                  <span className="shrink-0 text-small text-ink-soft/85">已在库</span>
                 ) : (
                   <Btn variant="ghost" size="sm" onClick={() => dropRow(i)} className="shrink-0">
                     移除

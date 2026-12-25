@@ -7,7 +7,7 @@ import { SettingReverseDialog } from '../components/SettingReverseDialog'
 import { UniverseImportDialog } from '../components/UniverseImportDialog'
 import { db, emptyPowerSystem, now } from '../db/db'
 import type { PowerSystem, SettingRefRow } from '../db/types'
-import { SettingWorkbench, type QuickExtra, type WorkbenchConfig } from '../components/SettingWorkbench'
+import { SettingWorkbench, type QuickExtra, type SettingExportApi, type WorkbenchConfig } from '../components/SettingWorkbench'
 import { RequireProject } from '../components/RequireProject'
 import { GoldenCostAi, WorldContentAi } from '../components/SettingAssist'
 import { DirectionRuler } from '../components/DirectionRuler'
@@ -475,7 +475,7 @@ function HealthTile({
       type="button"
       onClick={onJump}
       className={`rounded-xl border px-3 py-2.5 text-left transition-[border-color,background-color] ${
-        ok ? 'border-brand/35 bg-brand/[0.04]' : 'border-line bg-surface hover:border-ink-soft/60'
+        ok ? 'border-brand/45 bg-brand/[0.04]' : 'border-line bg-surface hover:border-ink-soft/60'
       }`}
     >
       <div className="flex items-baseline justify-between gap-2">
@@ -777,6 +777,8 @@ function SettingInner() {
   /** 从正文反推设定（第 11 批 #16）：只出候选，勾选后才写名词表 */
   const [reverseOpen, setReverseOpen] = useState(false)
   const [libOpen, setLibOpen] = useState(false)
+  /** D-08：导出只留页头一个入口 —— 工作台把「当前几条 / 选中几条 / 怎么导」上报到这里 */
+  const [exportApi, setExportApi] = useState<SettingExportApi | null>(null)
   const [auditKind, setAuditKind] = useState<AuditKind | 'all'>('all')
   /** 自检列表分页：长列表不再硬截断在前 20 条 */
   const [auditPage, setAuditPage] = useState(0)
@@ -1063,7 +1065,7 @@ function SettingInner() {
                     <Link
                       key={c.id}
                       to="/characters"
-                      className="rounded border border-line px-1.5 py-0.5 text-ink-soft hover:border-brand/40 hover:text-brand"
+                      className="rounded border border-line px-1.5 py-0.5 text-ink-soft hover:border-brand/45 hover:text-brand"
                     >
                       {c.name}
                       <span className="ml-1 text-ink-soft/85">{c.role || '未定功能位'}</span>
@@ -1359,7 +1361,7 @@ function SettingInner() {
                 从系列带入
               </button>
             )}
-            <SettingBibleMenu projectId={projectId} />
+            <SettingBibleMenu projectId={projectId} current={config ? exportApi : null} />
             {save.text && (
               <span
                 aria-live="polite"
@@ -1469,7 +1471,7 @@ function SettingInner() {
                   onClick={() => pick(g.label as Tab)}
                   className={`inline-flex items-center gap-1 rounded-md border px-2 text-small transition-[color,border-color,background-color] ${
                     g.filled
-                      ? 'border-brand/30 bg-brand/[0.04] text-brand'
+                      ? 'border-brand/25 bg-brand/[0.04] text-brand'
                       : 'border-line text-ink-soft hover:border-ink-soft/60 hover:text-ink'
                   }`}
                 >
@@ -1526,7 +1528,7 @@ function SettingInner() {
                     key={g.key}
                     type="button"
                     onClick={() => pick(g.label as Tab)}
-                    className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-small text-left transition-colors hover:border-brand/40 hover:text-ink"
+                    className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-small text-left transition-colors hover:border-brand/45 hover:text-ink"
                     title={g.note || '点开这一栏'}
                   >
                     <span className="shrink-0 font-medium text-ink">{g.label}</span>
@@ -1554,7 +1556,7 @@ function SettingInner() {
                 type="button"
                 onClick={() => setFixOpen(true)}
                 data-testid="nf-fix-open"
-                className="inline-flex items-center rounded-md border border-brand/40 px-2 text-small text-brand transition-colors hover:bg-brand/8"
+                className="inline-flex items-center rounded-md border border-brand/45 px-2 text-small text-brand transition-colors hover:bg-brand/8"
                 title="把「没名字 / 标了不存在的卷 / 没标释放卷 / 数值没单位」一次修掉（每条都留历史，可撤销）"
               >
                 一键修复
@@ -1580,7 +1582,7 @@ function SettingInner() {
             aria-pressed={auditKind === 'all'}
             onClick={() => chooseAuditKind('all')}
             className={`inline-flex items-center gap-1 rounded-md border px-2 text-small transition-[color,border-color,background-color] ${
-              auditKind === 'all' ? 'border-brand/40 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
+              auditKind === 'all' ? 'border-brand/45 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
             }`}
           >
             所有类型 <span className="tabular-nums opacity-80">{audit.length}</span>
@@ -1599,7 +1601,7 @@ function SettingInner() {
                   n === 0
                     ? 'border-line/60 text-ink-soft/60'
                     : on
-                      ? 'border-brand/40 bg-brand/8 text-brand'
+                      ? 'border-brand/45 bg-brand/8 text-brand'
                       : k === 'unnamed'
                         ? 'border-danger-line text-danger-ink hover:bg-danger-bg'
                         : 'border-line text-ink-soft hover:text-ink'
@@ -1701,7 +1703,7 @@ function SettingInner() {
                 type="button"
                 disabled={auditPageSafe === 0}
                 onClick={() => setAuditPage((p) => Math.max(0, p - 1))}
-                className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-brand/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-brand/45 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
               >
                 ← 上一页
               </button>
@@ -1709,7 +1711,7 @@ function SettingInner() {
                 type="button"
                 disabled={auditPageSafe >= auditPageCount - 1}
                 onClick={() => setAuditPage((p) => Math.min(auditPageCount - 1, p + 1))}
-                className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-brand/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-brand/45 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
               >
                 下一页 →
               </button>
@@ -1738,7 +1740,7 @@ function SettingInner() {
               data-testid="nf-scan-content"
               onClick={() => void scanContent()}
               disabled={scanning || !lists?.chs}
-              className="inline-flex items-center rounded-md border border-brand/40 px-2 text-small text-brand transition-colors hover:bg-brand/8 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center rounded-md border border-brand/45 px-2 text-small text-brand transition-colors hover:bg-brand/8 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {scan ? '重新扫' : '扫一遍正文'}
             </button>
@@ -1846,7 +1848,7 @@ function SettingInner() {
               tabRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[to]?.focus()
             })
           }}
-          className="thin-scroll flex h-fit w-full flex-row flex-wrap gap-0.5 self-start rounded-xl border border-line bg-surface p-1.5 min-[1440px]:sticky min-[1440px]:top-2 min-[1440px]:w-[168px] min-[1440px]:flex-col min-[1440px]:flex-nowrap"
+          className="thin-scroll flex h-fit w-full flex-row flex-nowrap gap-0.5 self-start overflow-x-auto rounded-xl border border-line bg-surface p-1.5 min-[1440px]:sticky min-[1440px]:top-2 min-[1440px]:w-[168px] min-[1440px]:flex-col min-[1440px]:flex-nowrap"
         >
           {TABS.map((x) => {
             const n = counts[x] ?? 0
@@ -1860,16 +1862,19 @@ function SettingInner() {
                 onClick={() => pick(x)}
                 className={`flex shrink-0 items-center gap-1.5 rounded-lg border-l-2 px-2 py-1.5 text-left text-small transition-colors min-[1440px]:w-full ${
                   on
-                    ? 'border-brand bg-brand/10 font-medium text-ink'
+                    ? 'border-brand bg-brand/8 font-medium text-ink'
                     : 'border-transparent text-ink-soft hover:bg-paper-deep/70 hover:text-ink'
                 }`}
               >
                 <span className="truncate">{x}</span>
                 {/* 光秃秃一个数会被读成「完成度」；带量词才知道是「这一栏有几条」。
                     力量体系数的是等级，不是条目，必须写「级」。 */}
+                {/* 横向分区条（<1440）空间紧：7 个分区 + 数字比一行宽 40px，硬塞会把
+                    「数值表」切在右边看不出还有。所以 <1290 只留名字，数字在列表头的
+                    「12 / 12」和筛选项里都还在；1440 起分区条改左侧纵排，数字全在。 */}
                 <span
-                  className={`ml-auto shrink-0 rounded-full px-1.5 text-micro tabular-nums ${
-                    on ? 'bg-brand/15 text-brand' : 'bg-paper-deep/60 text-ink-soft/85'
+                  className={`ml-auto hidden shrink-0 rounded-full px-1.5 text-micro tabular-nums min-[1290px]:inline ${
+                    on ? 'bg-brand/25 text-brand' : 'bg-paper-deep/60 text-ink-soft/85'
                   }`}
                 >
                   {n}
@@ -1911,7 +1916,7 @@ function SettingInner() {
                         toast('导出失败：这台机器不让画布出图', 'error'),
                       )
                     }}
-                    className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft hover:border-brand/40 hover:text-brand"
+                    className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
                   >
                     导出境界图
                   </button>
@@ -1931,6 +1936,7 @@ function SettingInner() {
               refs={tabRefs.refs}
               unused={tabRefs.unused}
               onOpenChapter={openChapter}
+              onExportApi={setExportApi}
             />
           ) : (
             <PageSkeleton main="h-64" rows={3} />

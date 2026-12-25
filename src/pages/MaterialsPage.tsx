@@ -88,7 +88,7 @@ function MaterialCards({ projectId, readOnly }: { projectId: ID; readOnly: boole
             aria-pressed={kind === k}
             onClick={() => setKind(k)}
             className={`rounded-lg border px-2.5 py-1 text-small transition-colors ${
-              kind === k ? 'border-brand/35 bg-brand/10 font-medium text-brand' : 'border-line text-ink-soft hover:text-ink'
+              kind === k ? 'border-brand/45 bg-brand/8 font-medium text-brand' : 'border-line text-ink-soft hover:text-ink'
             }`}
           >
             {k === 'all' ? `全部 ${(rows ?? []).length}` : k}
@@ -102,7 +102,7 @@ function MaterialCards({ projectId, readOnly }: { projectId: ID; readOnly: boole
             aria-pressed={used === u}
             onClick={() => setUsed(u)}
             className={`rounded-lg border px-2 py-1 text-small transition-colors ${
-              used === u ? 'border-brand/35 bg-brand/10 text-brand' : 'border-line text-ink-soft hover:text-ink'
+              used === u ? 'border-brand/45 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
             }`}
           >
             {u === 'all' ? '全部' : u === 'used' ? '已引用' : '未引用'}
@@ -117,7 +117,7 @@ function MaterialCards({ projectId, readOnly }: { projectId: ID; readOnly: boole
             type="button"
             aria-pressed={!tag}
             onClick={() => setTag('')}
-            className={`rounded-full border px-2 py-0.5 text-small ${!tag ? 'border-brand/35 bg-brand/10 text-brand' : 'border-line text-ink-soft hover:text-ink'}`}
+            className={`rounded-full border px-2 py-0.5 text-small ${!tag ? 'border-brand/45 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'}`}
           >
             全部
           </button>
@@ -127,7 +127,7 @@ function MaterialCards({ projectId, readOnly }: { projectId: ID; readOnly: boole
               type="button"
               aria-pressed={tag === t}
               onClick={() => setTag(tag === t ? '' : t)}
-              className={`rounded-full border px-2 py-0.5 text-small ${tag === t ? 'border-brand/35 bg-brand/10 text-brand' : 'border-line text-ink-soft hover:text-ink'}`}
+              className={`rounded-full border px-2 py-0.5 text-small ${tag === t ? 'border-brand/45 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'}`}
             >
               #{t}
             </button>
@@ -157,7 +157,7 @@ function MaterialCards({ projectId, readOnly }: { projectId: ID; readOnly: boole
       ) : (
         <div className="grid grid-cols-2 gap-3">
           {shown.map((r) => (
-            <article key={r.id} className="flex flex-col rounded-xl border border-line bg-surface p-3.5">
+            <article key={r.id} className="flex flex-col rounded-xl border border-line bg-surface p-4">
               <div className="flex flex-wrap items-center gap-1.5">
                 {!readOnly && (
                   <input
@@ -235,7 +235,7 @@ function MaterialsInner() {
                 type="button"
                 aria-pressed={view === 'cards'}
                 onClick={() => setView('cards')}
-                className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'cards' ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
+                className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'cards' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
               >
                 卡片
               </button>
@@ -243,7 +243,7 @@ function MaterialsInner() {
                 type="button"
                 aria-pressed={view === 'list'}
                 onClick={() => setView('list')}
-                className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'list' ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
+                className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'list' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
               >
                 列表
               </button>
@@ -251,7 +251,7 @@ function MaterialsInner() {
                 type="button"
                 aria-pressed={view === 'lib'}
                 onClick={() => setView('lib')}
-                className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'lib' ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
+                className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'lib' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
               >
                 内置库
               </button>
@@ -259,7 +259,7 @@ function MaterialsInner() {
                 type="button"
                 aria-pressed={view === 'tools'}
                 onClick={() => setView('tools')}
-                className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'tools' ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
+                className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'tools' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
                 data-testid="materials-tab-tools"
               >
                 工具台

@@ -309,7 +309,9 @@ try {
   await sleep(300)
   check('空格把当前行加入批量选择', (await page.locator('main').first().innerText()).includes('已选 1 条'), true)
   const dl = page.waitForEvent('download', { timeout: 6000 }).catch(() => null)
-  await page.getByRole('button', { name: '导出选中' }).click()
+  // D-08：导出收进页头一个菜单，批量条上不再单独放按钮
+  await page.getByRole('button', { name: '导出', exact: true }).click()
+  await page.getByTestId('nf-export-picked-csv').click()
   const got = await dl
   check('导出选中给出一个 CSV 文件', !!got && /\.csv$/i.test(got.suggestedFilename()), true)
   check('导出后选择还在（可以接着批量改）', (await page.locator('main').first().innerText()).includes('已选 1 条'), true)

@@ -126,7 +126,7 @@ export function FactionGraph({
                 onClick={() => r.id != null && onPick?.(r.id)}
                 className={onPick ? 'cursor-pointer' : undefined}
               >
-                <circle r={9} className="fill-surface stroke-brand/50" strokeWidth={1.4} />
+                <circle r={9} className="fill-surface stroke-brand/45" strokeWidth={1.4} />
                 <text
                   y={-14}
                   textAnchor="middle"
@@ -169,7 +169,7 @@ export function FactionGraph({
             有 {oneSided} 条关系只说了一半（A 写了 B，B 没写回 A）—— 画成淡线
           </span>
         )}
-        <span className="text-ink-soft/75">关系只在势力表里维护，名词表不重复登记</span>
+        <span className="text-ink-soft/85">关系只在势力表里维护，名词表不重复登记</span>
       </div>
     </div>
   )

@@ -58,7 +58,7 @@ export function AiCandidates({
     return (
       <div className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-small leading-relaxed text-ink-soft/85">
         <span>{label} —— AI 辅助未开启，</span>
-        <Link to="/ai" className="text-brand underline decoration-brand/30">
+        <Link to="/ai" className="text-brand underline decoration-brand/25">
           去配置 →
         </Link>
       </div>
@@ -96,7 +96,7 @@ export function AiCandidates({
               <li
                 key={item.id}
                 className={`flex items-start gap-2 rounded-md border bg-surface px-2.5 py-1.5 ${
-                  used ? 'border-brand/30 opacity-50' : 'border-line'
+                  used ? 'border-brand/25 opacity-50' : 'border-line'
                 }`}
               >
                 <span className="mt-0.5 w-4 shrink-0 text-center text-small text-ink-soft/85">{i + 1}</span>

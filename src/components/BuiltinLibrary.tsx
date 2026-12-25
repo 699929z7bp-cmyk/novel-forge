@@ -141,7 +141,7 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
           <span data-testid="lib-count">
             {result?.total ?? 0} 条命中 · 全库 {index.items.length.toLocaleString()} 条 / {(totalChars / 10000).toFixed(0)} 万字
           </span>
-          <span className="text-ink-soft/65">索引只在切到内置库时取一次，正文点开那条才取</span>
+          <span className="text-ink-soft/85">索引只在切到内置库时取一次，正文点开那条才取</span>
         </div>
       </div>
 
@@ -151,7 +151,7 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
           aria-pressed={cat === 'all'}
           onClick={() => setCat('all')}
           className={`rounded-full border px-2.5 py-1 text-small transition-colors ${
-            cat === 'all' ? 'border-brand/35 bg-brand/10 font-medium text-brand' : 'border-line text-ink-soft hover:text-ink'
+            cat === 'all' ? 'border-brand/45 bg-brand/8 font-medium text-brand' : 'border-line text-ink-soft hover:text-ink'
           }`}
         >
           全库 {index.items.length}
@@ -163,7 +163,7 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
             aria-pressed={cat === c.key}
             onClick={() => setCat(cat === c.key ? 'all' : c.key)}
             className={`rounded-full border px-2.5 py-1 text-small transition-colors ${
-              cat === c.key ? 'border-brand/35 bg-brand/10 font-medium text-brand' : 'border-line text-ink-soft hover:text-ink'
+              cat === c.key ? 'border-brand/45 bg-brand/8 font-medium text-brand' : 'border-line text-ink-soft hover:text-ink'
             }`}
           >
             {c.name} {c.n}
@@ -182,7 +182,7 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
                 key={c.key}
                 type="button"
                 onClick={() => setCat(c.key)}
-                className="rounded-lg border border-line px-2.5 py-1 text-small text-ink-soft transition-colors hover:border-brand/35 hover:text-brand"
+                className="rounded-lg border border-line px-2.5 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
               >
                 {c.name} <span className="opacity-60">{c.n}</span>
               </button>
@@ -200,7 +200,7 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
           {(result?.hits ?? []).map((it) => {
             const got = isCollected(mine ?? [], it.id)
             return (
-              <article key={it.id} className="flex flex-col rounded-xl border border-line bg-surface p-3.5">
+              <article key={it.id} className="flex flex-col rounded-xl border border-line bg-surface p-4">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Badge tone="muted">{catName(index, it.key)}</Badge>
                   {it.framework && <Badge tone="brand">{it.framework}</Badge>}
@@ -210,7 +210,7 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
                 <p className="mt-1.5 line-clamp-2 text-small text-ink-soft">{it.desc || '（没有一句话说明）'}</p>
                 <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-2">
                   {(it.tags ?? []).slice(0, 4).map((t) => <Badge key={t} tone="muted">#{t}</Badge>)}
-                  <span className="text-small text-ink-soft/70">{it.len} 字</span>
+                  <span className="text-small text-ink-soft/85">{it.len} 字</span>
                   <Btn size="xs" className="ml-auto" onClick={() => void openDetail(it)}>看全文</Btn>
                 </div>
               </article>

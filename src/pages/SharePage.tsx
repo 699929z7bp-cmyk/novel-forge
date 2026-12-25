@@ -148,7 +148,7 @@ export function SharePage() {
         <p className="mt-1 text-small text-ink-soft/85">{doc.meta.join(' · ')}</p>
 
         {/* 署名前置：写批注前就被看到，并即时存住 */}
-        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-surface px-3.5 py-2.5">
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-surface px-4 py-2.5">
           <label htmlFor="share-name" className="text-small font-medium text-ink-soft">
             我的署名
           </label>
@@ -395,7 +395,7 @@ function Item({
   const pending = notes.filter((n) => !n.resolved).length
 
   return (
-    <article className="panel px-3.5 py-3">
+    <article className="panel px-4 py-3">
       <div className="flex flex-wrap items-baseline gap-x-2">
         <h3 className="text-sm font-medium text-ink">{item.title}</h3>
         {item.meta && <span className="text-small text-ink-soft/85">{item.meta}</span>}
@@ -427,12 +427,12 @@ function Item({
                 <span className="text-ink-soft/85">
                   {n.author} · {T(n.at)}
                 </span>
-                <span className={`ml-1.5 ${n.resolved ? 'text-ink-soft/70 line-through' : 'text-ink'}`}>{n.text}</span>
+                <span className={`ml-1.5 ${n.resolved ? 'text-ink-soft/85 line-through' : 'text-ink'}`}>{n.text}</span>
               </span>
               <button
                 type="button"
                 onClick={() => n.id != null && onResolve(n.id, !n.resolved)}
-                className="shrink-0 text-ink-soft/80 hover:text-brand hover:underline"
+                className="shrink-0 text-ink-soft/85 hover:text-brand hover:underline"
               >
                 {n.resolved ? '重开' : '勾掉'}
               </button>

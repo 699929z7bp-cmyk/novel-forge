@@ -58,7 +58,7 @@ export function TopicRings({
   return (
     <div className="space-y-5">
       {/* 总分行：一眼看到「够不够 80」 */}
-      <div className="flex flex-wrap items-end gap-x-5 gap-y-2 rounded-xl border border-line/70 bg-paper/40 px-3.5 py-3">
+      <div className="flex flex-wrap items-end gap-x-5 gap-y-2 rounded-xl border border-line/70 bg-paper/40 px-4 py-3">
         <div>
           <div className="text-label text-ink-soft/85">四环总分</div>
           <div className="flex items-baseline gap-1.5">
@@ -100,11 +100,11 @@ export function TopicRings({
             <div key={r.key} className="rounded-xl border border-line/70 bg-surface px-3 py-2.5">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="flex items-baseline gap-1.5 text-small font-medium text-ink">
-                  <span className="font-mono text-micro text-ink-soft/70">{r.no}</span>
+                  <span className="font-mono text-micro text-ink-soft/85">{r.no}</span>
                   {r.label}
                 </span>
                 <span className="font-mono text-small tabular-nums text-ink-soft">
-                  <b className={v >= 20 ? 'text-brand' : v >= 12 ? 'text-ink' : 'text-ink-soft/70'}>{v}</b> / 25
+                  <b className={v >= 20 ? 'text-brand' : v >= 12 ? 'text-ink' : 'text-ink-soft/85'}>{v}</b> / 25
                 </span>
               </div>
               <p className="mt-0.5 text-micro leading-relaxed text-ink-soft/85">{r.hint}</p>
@@ -121,14 +121,14 @@ export function TopicRings({
                 style={{ accentColor: 'var(--color-brand)' }}
                 className="mt-2 h-1.5 w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
               />
-              <p className="mt-1 text-micro leading-relaxed text-ink-soft/70">25 分 = {r.full}</p>
+              <p className="mt-1 text-micro leading-relaxed text-ink-soft/85">25 分 = {r.full}</p>
             </div>
           )
         })}
       </div>
 
       {/* 准入判定：五项逐条，缺哪项一眼看见 */}
-      <div className="rounded-xl border border-line/70 bg-paper/40 px-3.5 py-3">
+      <div className="rounded-xl border border-line/70 bg-paper/40 px-4 py-3">
         <div className="mb-1.5 flex items-center justify-between">
           <span className="text-small font-medium text-ink">准入判定</span>
           <span className="text-micro text-ink-soft/85">五项全过才解锁②定调；分数不是评分游戏，每项都要有证据</span>
@@ -136,7 +136,7 @@ export function TopicRings({
         <ul className="grid grid-cols-2 gap-1" aria-label="准入五项">
           {gate.items.map((it) => (
             <li key={it.key} className="flex items-start gap-1.5 text-small leading-relaxed">
-              <span aria-hidden="true" className={it.ok ? 'text-brand' : 'text-ink-soft/45'}>
+              <span aria-hidden="true" className={it.ok ? 'text-brand' : 'text-ink-soft/60'}>
                 {it.ok ? '✓' : '○'}
               </span>
               <span className={it.ok ? 'text-ink-soft/85' : 'text-ink'}>
@@ -166,7 +166,7 @@ export function TopicRings({
           </span>
         </div>
         {board.scans.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-line px-3 py-4 text-center text-small text-ink-soft/80">
+          <p className="rounded-lg border border-dashed border-line px-3 py-4 text-center text-small text-ink-soft/85">
             还没有扫榜记录。去目标平台的榜上找 3 本同赛道的书，记下它们凭什么在榜上。
           </p>
         ) : (
@@ -266,7 +266,7 @@ export function TopicRings({
                 className={`tap rounded-lg border px-2.5 py-1 text-small transition-colors ${
                   on
                     ? 'border-danger-line bg-danger-bg font-medium text-danger-ink-strong'
-                    : 'border-line bg-surface text-ink-soft hover:border-ink-soft/40'
+                    : 'border-line bg-surface text-ink-soft hover:border-ink-soft/60'
                 } disabled:cursor-not-allowed disabled:opacity-60`}
               >
                 {r}
@@ -277,7 +277,7 @@ export function TopicRings({
         {board.risks.length === 0 && <p className="mt-1.5 text-micro text-ink-soft/85">一条都没勾，等于没做风险识别。</p>}
       </div>
 
-      <p className="text-micro leading-relaxed text-ink-soft/70">
+      <p className="text-micro leading-relaxed text-ink-soft/85">
         卖点 {evidence.pitchLen} 字、对标 {evidence.benchmarkCount} 本、扫榜 {scans} 条 —— 这三项分别来自「核心卖点」「对标」「本页」，改任一处这里的准入判定会立刻重算。
       </p>
     </div>

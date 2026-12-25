@@ -84,7 +84,7 @@ export function LicensePage() {
       />
 
       <Section title="当前权益" desc="档位由服务端授权码赋予，不影响写作、导出与同步；内测阶段全部功能开放。">
-        <div className="rounded-xl border border-brand/40 bg-surface p-3.5">
+        <div className="rounded-xl border border-brand/45 bg-surface p-4">
           <div className="flex items-center justify-between">
             <span className="text-sm font-semibold text-ink">{cur.name}</span>
             <Badge tone="brand">当前</Badge>

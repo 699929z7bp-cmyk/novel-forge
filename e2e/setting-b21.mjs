@@ -126,7 +126,9 @@ ok('卷次条写「第 1 卷 · 2 条」', /第 1 卷 · 2 条/.test((await stri
 
 /* 3. 导出这一卷清单 */
 const dl = page.waitForEvent('download', { timeout: 20000 })
-await page.getByTestId('nf-set-volume-export').click()
+// D-08：卷次条上的导出按钮已收进页头菜单，走「当前这一栏」
+await page.getByRole('button', { name: '导出', exact: true }).click()
+await page.getByTestId('nf-export-visible').click()
 const file = await (await dl).path()
 const csv = readFileSync(file, 'utf8')
 ok('清单是带 BOM 的 CSV', csv.charCodeAt(0) === 0xfeff)

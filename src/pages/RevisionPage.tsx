@@ -404,7 +404,7 @@ function RevisionInner() {
             key={t.key}
             onClick={() => setTab(tab === t.key ? 'all' : t.key)}
             className={`rounded-xl border px-4 py-3 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
-              tab === t.key ? 'border-brand bg-brand/5' : 'border-line bg-surface hover:border-ink-soft/30'
+              tab === t.key ? 'border-brand bg-brand/8' : 'border-line bg-surface hover:border-ink-soft/60'
             }`}
           >
             <div className="text-small text-ink-soft">{t.label}</div>
@@ -526,7 +526,7 @@ function RevisionInner() {
                     )}
                     <Link
                       to={`/manuscript?index=${chapterIndex}`}
-                      className="text-small text-brand underline decoration-brand/30 underline-offset-2"
+                      className="text-small text-brand underline decoration-brand/25 underline-offset-2"
                     >
                       打开这一章
                     </Link>

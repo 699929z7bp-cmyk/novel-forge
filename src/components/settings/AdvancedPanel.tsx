@@ -121,7 +121,7 @@ export function AdvancedPanel({ onSignedOut }: { onSignedOut: () => void }) {
         <details className="text-small text-ink-soft">
           <summary className="cursor-pointer select-none">
             当前：<span className="break-all font-medium text-ink">{getBaseUrl()}</span>
-            <span className="ml-1 text-ink-soft/80">（点开查看连接信息 / 修改）</span>
+            <span className="ml-1 text-ink-soft/85">（点开查看连接信息 / 修改）</span>
           </summary>
 
           <div className="mt-2 space-y-2">
@@ -228,7 +228,7 @@ export function AdvancedPanel({ onSignedOut }: { onSignedOut: () => void }) {
                     <button
                       type="button"
                       onClick={() => doRemoveEnv(e.name)}
-                      className="text-small text-ink-soft/70 hover:text-danger-ink"
+                      className="text-small text-ink-soft/85 hover:text-danger-ink"
                       aria-label={`删除环境 ${e.name}`}
                     >
                       删除

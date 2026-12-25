@@ -57,7 +57,7 @@ function TimelineAxis({ rows }: { rows: TimelineRow[] }) {
                 <div className="relative my-1 flex w-full items-center justify-center">
                   <span className="absolute left-0 right-0 top-1/2 h-px -translate-y-1/2 bg-line" aria-hidden />
                   <span className={`relative z-10 h-3 w-3 rounded-full ring-2 ring-surface ${flashback ? 'bg-warn-dot' : 'bg-brand'}`} />
-                  <span className="absolute -top-1 right-3 text-small tabular-nums text-ink-soft/70">{r.order}</span>
+                  <span className="absolute -top-1 right-3 text-small tabular-nums text-ink-soft/85">{r.order}</span>
                 </div>
                 {/* 披露章节（下） */}
                 <div className="text-small text-ink-soft/60">披露章</div>
@@ -73,7 +73,7 @@ function TimelineAxis({ rows }: { rows: TimelineRow[] }) {
                       第 {r.chapter} 章 →
                     </Link>
                   ) : (
-                    <span className="text-small text-ink-soft/50">未定</span>
+                    <span className="text-small text-ink-soft/60">未定</span>
                   )}
                 </div>
                 <div className="mt-1 w-full rounded-lg border border-line bg-surface px-2 py-1.5 text-center">
@@ -89,7 +89,7 @@ function TimelineAxis({ rows }: { rows: TimelineRow[] }) {
         <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-brand" />故事内时间（青绿）</span>
         <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-warn-dot" />披露章节（琥珀）</span>
         <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-warn-dot" />倒叙披露</span>
-        <span className="text-ink-soft/70">横向滚动看完全部节点；披露章比前一节点早，说明这段历史是倒着讲出来的。</span>
+        <span className="text-ink-soft/85">横向滚动看完全部节点；披露章比前一节点早，说明这段历史是倒着讲出来的。</span>
       </div>
     </div>
   )
@@ -146,7 +146,7 @@ function TimelineInner() {
                 type="button"
                 aria-pressed={view === 'axis'}
                 onClick={() => setView('axis')}
-                className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'axis' ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
+                className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'axis' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
               >
                 时间轴
               </button>
@@ -154,7 +154,7 @@ function TimelineInner() {
                 type="button"
                 aria-pressed={view === 'list'}
                 onClick={() => setView('list')}
-                className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'list' ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
+                className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'list' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
               >
                 列表
               </button>

@@ -69,8 +69,8 @@ export function VolumeMaterial({
                 data-testid={`vol-mat-field-${f.key}`}
                 className={`rounded-md border px-2 py-0.5 text-micro transition-colors ${
                   field === f.key
-                    ? 'border-brand/40 bg-brand/8 text-brand'
-                    : 'border-line text-ink-soft hover:border-ink-soft/35'
+                    ? 'border-brand/45 bg-brand/8 text-brand'
+                    : 'border-line text-ink-soft hover:border-ink-soft/60'
                 }`}
               >
                 {f.label}

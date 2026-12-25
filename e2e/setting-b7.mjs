@@ -132,7 +132,7 @@ try {
   await page.waitForTimeout(1000)
 
   /* ---------- 生成分享 ---------- */
-  await page.getByRole('button', { name: '导出设定集' }).click()
+  await page.getByRole('button', { name: '导出', exact: true }).click()
   await sleep(250)
   await page.getByRole('menuitem', { name: /分享只读链接/ }).click()
   await page.waitForTimeout(400)
@@ -165,7 +165,7 @@ try {
   has('定义在', body, '会飞的铜钱，母子相寻。')
   check('没有侧栏（不进工作台外壳）', await page.locator('aside').count(), 0)
   check('条目内没有可改设定的输入框', await page.locator('article input, article textarea').count(), 0)
-  check('没有「导出设定集」按钮', await page.getByRole('button', { name: '导出设定集' }).count(), 0)
+  check('没有「导出」按钮', await page.getByRole('button', { name: '导出', exact: true }).count(), 0)
 
   /* ---------- 留批注（新 UI 常驻提交条：先填署名，再选条目、写、提交） ---------- */
   await page.locator('#share-name').fill('读者')
@@ -205,7 +205,7 @@ try {
   /* ---------- 作者端看得到未处理 ---------- */
   await page.goto(`${BASE}/#/setting`, { waitUntil: 'domcontentloaded' })
   await page.waitForTimeout(900)
-  await page.getByRole('button', { name: '导出设定集' }).click()
+  await page.getByRole('button', { name: '导出', exact: true }).click()
   await sleep(250)
   await page.getByRole('menuitem', { name: /分享只读链接/ }).click()
   await page.waitForTimeout(500)
@@ -225,7 +225,7 @@ try {
 
   await page.goto(`${BASE}/#/setting`, { waitUntil: 'domcontentloaded' })
   await page.waitForTimeout(800)
-  await page.getByRole('button', { name: '导出设定集' }).click()
+  await page.getByRole('button', { name: '导出', exact: true }).click()
   await sleep(250)
   await page.getByRole('menuitem', { name: /分享只读链接/ }).click()
   await page.waitForTimeout(500)

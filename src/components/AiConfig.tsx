@@ -137,7 +137,7 @@ export function AiConfig() {
       </div>
 
       {askEgress && (
-        <div className="rounded-xl border border-brand/35 bg-brand/[0.06] p-3">
+        <div className="rounded-xl border border-brand/45 bg-brand/[0.06] p-3">
           <div className="text-small font-medium text-ink">开启前先看清楚：哪些内容会离开这台电脑</div>
           <ul className="mt-2 space-y-1 text-small leading-relaxed text-ink-soft">
             <li>· 会发送：你选中的正文片段、方向页的题材与关键词、以及你的提示词。</li>
@@ -229,7 +229,7 @@ export function AiConfig() {
             onClick={() => changePref(p.id)}
             aria-pressed={pref === p.id}
             className={`rounded-md border px-2 py-1 text-small transition-[color,background-color,border-color] ${
-              pref === p.id ? 'border-brand/40 bg-brand/10 text-ink' : 'border-line text-ink-soft hover:text-ink'
+              pref === p.id ? 'border-brand/45 bg-brand/8 text-ink' : 'border-line text-ink-soft hover:text-ink'
             }`}
           >
             {p.label}

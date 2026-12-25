@@ -88,14 +88,14 @@ export function TagInput({
         {value.map((tag) => (
           <span
             key={tag}
-            className="inline-flex max-w-full items-center gap-1 rounded-md bg-brand/10 px-1.5 py-0.5 text-small font-medium text-brand"
+            className="inline-flex max-w-full items-center gap-1 rounded-md bg-brand/8 px-1.5 py-0.5 text-small font-medium text-brand"
           >
             <span className="truncate">{tag}</span>
             {!disabled && (
               <button
                 type="button"
                 onClick={() => remove(tag)}
-                className="tap -my-1 -mr-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-brand/60 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-brand/10 hover:text-brand"
+                className="tap -my-1 -mr-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-brand/45 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-brand/8 hover:text-brand"
                 aria-label={`删除 ${tag}`}
               >
                 ×

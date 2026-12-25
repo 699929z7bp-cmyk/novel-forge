@@ -75,7 +75,7 @@ export function BodyImportDialog({ onClose }: { onClose: () => void }) {
             ))}
           </Select>
         </Field>
-        <label className="block cursor-pointer rounded-lg border border-dashed border-line bg-paper/50 px-3 py-4 text-center text-small text-ink-soft hover:border-brand/50">
+        <label className="block cursor-pointer rounded-lg border border-dashed border-line bg-paper/50 px-3 py-4 text-center text-small text-ink-soft hover:border-brand/45">
           {busy ? '正在解析…' : fileName ? `已选：${fileName}（点这里换一个）` : '点这里选 .docx / .epub / .txt 文件'}
           <input
             type="file"

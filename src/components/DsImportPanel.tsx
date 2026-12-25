@@ -383,12 +383,12 @@ export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }
                 每15分钟自动刷新
               </label>
               {lastUpdated && (
-                <span className="text-small tabular-nums text-ink-soft/80">数据更新于 {fmtHHMM(lastUpdated)}</span>
+                <span className="text-small tabular-nums text-ink-soft/85">数据更新于 {fmtHHMM(lastUpdated)}</span>
               )}
             </div>
           )}
           {board && auto && (
-            <p className="text-small text-ink-soft/70">自动刷新会消耗 API 额度，仅在长时间挂着看榜时开；默认关闭，手动刷新为主。</p>
+            <p className="text-small text-ink-soft/85">自动刷新会消耗 API 额度，仅在长时间挂着看榜时开；默认关闭，手动刷新为主。</p>
           )}
 
           {viewed.length > 0 && (
@@ -422,7 +422,7 @@ export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }
                         {b.hot && <span className="text-accent">{b.hot}</span>}
                       </div>
                       {b.synopsis && (
-                        <p className="mt-1 line-clamp-2 text-small leading-relaxed text-ink-soft/80">{b.synopsis}</p>
+                        <p className="mt-1 line-clamp-2 text-small leading-relaxed text-ink-soft/85">{b.synopsis}</p>
                       )}
                       {b.tags.length > 0 && (
                         <div className="mt-1 flex flex-wrap gap-1">
@@ -432,7 +432,7 @@ export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }
                         </div>
                       )}
                     </div>
-                    {dup && <span className="shrink-0 text-small text-ink-soft/70">已在库</span>}
+                    {dup && <span className="shrink-0 text-small text-ink-soft/85">已在库</span>}
                   </label>
                 )
               })}

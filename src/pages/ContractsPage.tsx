@@ -178,7 +178,7 @@ function ContractCard({ row, words }: { row: ContractRow; words: number }) {
                 <Badge tone={a.source === 'cloud' ? 'brand' : 'muted'}>{a.source === 'cloud' ? '云端' : '本机'}</Badge>
                 <span className="min-w-0 flex-1 truncate text-ink">{a.name}</span>
                 {a.note && <span className="text-ink-soft/85">{a.note}</span>}
-                <button type="button" onClick={() => void removeAttachment(i)} className="text-ink-soft/70 hover:text-danger-ink">移除</button>
+                <button type="button" onClick={() => void removeAttachment(i)} className="text-ink-soft/85 hover:text-danger-ink">移除</button>
               </li>
             ))}
           </ul>
@@ -216,7 +216,7 @@ function ContractCard({ row, words }: { row: ContractRow; words: number }) {
                 <span className="tabular-nums text-ink-soft">{p.at}</span>
                 <span className="font-medium tabular-nums text-ink">{money(p.amount)}</span>
                 {p.note && <span className="min-w-0 flex-1 truncate text-ink-soft/85">{p.note}</span>}
-                <button type="button" onClick={() => void removePayment(i)} className="ml-auto text-ink-soft/70 hover:text-danger-ink">移除</button>
+                <button type="button" onClick={() => void removePayment(i)} className="ml-auto text-ink-soft/85 hover:text-danger-ink">移除</button>
               </li>
             ))}
           </ul>

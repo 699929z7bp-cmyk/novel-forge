@@ -50,7 +50,7 @@ function Stat({ label, value, sub, tone, minor }: { label: string; value: string
       <div className="flex min-w-0 items-baseline gap-1.5 rounded-lg bg-paper/60 px-2.5 py-1.5 text-small">
         <span className="shrink-0 text-ink-soft/85">{label}</span>
         <b className={`truncate font-semibold tabular-nums ${color}`} title={value}>{value}</b>
-        {sub && <span className="truncate text-ink-soft/70" title={sub}>· {sub}</span>}
+        {sub && <span className="truncate text-ink-soft/85" title={sub}>· {sub}</span>}
       </div>
     )
   }
@@ -364,7 +364,7 @@ function OpsInner() {
             key={t.key}
             onClick={() => setTab(t.key)}
             className={`shrink-0 rounded-lg px-3 py-1.5 text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
-              tab === t.key ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover-row'
+              tab === t.key ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover-row'
             }`}
           >
             {t.label}
@@ -399,7 +399,7 @@ function OpsInner() {
               ? 'border-danger-line bg-danger-bg text-danger-ink-strong'
               : cap.risk === 'warn'
                 ? 'border-warn-line bg-warn-bg text-warn-ink'
-                : 'border-brand/30 bg-brand/5 text-brand'
+                : 'border-brand/25 bg-brand/8 text-brand'
           }`}>
             <div className="flex flex-wrap gap-x-3 gap-y-0.5">
               <span><b>结论</b> · {cap.risk === 'danger' ? '断更风险高' : cap.risk === 'warn' ? '存稿偏低' : '产能安全'}</span>
@@ -512,7 +512,7 @@ function OpsInner() {
                         86400000,
                     )
                     return (
-                      <tr key={p.daily} className={`border-b border-line/50 ${current ? 'bg-brand/5' : ''}`}>
+                      <tr key={p.daily} className={`border-b border-line/50 ${current ? 'bg-brand/8' : ''}`}>
                         <td className="px-2 py-2 text-small">
                           {fmt(p.daily)}
                           {current && (
@@ -743,7 +743,7 @@ function OpsInner() {
                   ? 'border-danger-line bg-danger-bg text-danger-ink-strong'
                   : ops.planGapPct > 0.2
                     ? 'border-warn-line bg-warn-bg text-warn-ink'
-                    : 'border-brand/30 bg-brand/5 text-brand'
+                    : 'border-brand/25 bg-brand/8 text-brand'
               }`}
             >
               实际日均 {fmt(Math.round(ops.avgWords))} 字，计划 {fmt(proj.dailyWords)} 字，偏差 {pct(ops.planGapPct)}。
@@ -809,7 +809,7 @@ function OpsInner() {
                           d.words === 0
                             ? 'bg-line'
                             : d.words >= proj.dailyWords
-                              ? 'bg-brand/70'
+                              ? 'bg-brand/100'
                               : 'bg-warn-bg/60'
                         }`}
                         style={{ height: `${Math.max(2, (d.words / barMax) * 64)}px` }}
@@ -844,7 +844,7 @@ function OpsInner() {
                             key={r.id}
                             ref={r.date === jumpDate ? jumpRef : undefined}
                             data-date={r.date}
-                            className={`border-b border-line/50 ${r.date === jumpDate ? 'bg-brand/10' : ''}`}
+                            className={`border-b border-line/50 ${r.date === jumpDate ? 'bg-brand/8' : ''}`}
                           >
                             <td className="px-1">
                               <input
@@ -934,7 +934,7 @@ function OpsInner() {
           desc="安排哪天发布哪一章。过了计划日还没勾选「已发布」的，会自动标红提醒。"
         >
           {/* 第45项：排期表单独立成卡，与下方表格明确分组 */}
-          <div className="panel mb-3 p-3.5">
+          <div className="panel mb-3 p-4">
             <div className="mb-2 text-small font-medium text-ink">新增一期排期</div>
             <div className="grid gap-2 grid-cols-[110px_150px_1fr_auto]">
               <Field label="章号">

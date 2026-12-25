@@ -138,7 +138,7 @@ export function AppearancePanel() {
               type="button"
               onClick={() => pickTheme(t.id)}
               className={`rounded-lg border px-3 py-2 text-small transition-[color,background-color,border-color] ${
-                theme === t.id ? 'border-brand/40 bg-brand/10 text-ink' : 'border-line text-ink-soft hover:text-ink'
+                theme === t.id ? 'border-brand/45 bg-brand/8 text-ink' : 'border-line text-ink-soft hover:text-ink'
               }`}
             >
               {t.label}
@@ -155,7 +155,7 @@ export function AppearancePanel() {
               type="button"
               onClick={() => pickPalette(p.id)}
               className={`flex items-center gap-3 rounded-lg border p-3 text-left transition-[color,background-color,border-color] ${
-                palette === p.id ? 'border-brand/40 bg-brand/10' : 'border-line hover:bg-paper/60'
+                palette === p.id ? 'border-brand/45 bg-brand/8' : 'border-line hover:bg-paper/60'
               }`}
             >
               {/* 预览要像一页纸：底色 + 主色标 + 两行字色，混成一个渐变等于没预览 */}
@@ -191,7 +191,7 @@ export function AppearancePanel() {
               type="button"
               onClick={() => pickViewMode(m.id)}
               className={`rounded-lg border p-3 text-left transition-[color,background-color,border-color] ${
-                viewMode === m.id ? 'border-brand/40 bg-brand/10' : 'border-line hover:bg-paper/60'
+                viewMode === m.id ? 'border-brand/45 bg-brand/8' : 'border-line hover:bg-paper/60'
               }`}
             >
               <span className="block text-small font-medium">{m.label}</span>
@@ -215,7 +215,7 @@ export function AppearancePanel() {
               type="button"
               onClick={() => pickDensity(d.id)}
               className={`rounded-lg border px-3 py-2 text-small transition-[color,background-color,border-color] ${
-                density === d.id ? 'border-brand/40 bg-brand/10 text-ink' : 'border-line text-ink-soft hover:text-ink'
+                density === d.id ? 'border-brand/45 bg-brand/8 text-ink' : 'border-line text-ink-soft hover:text-ink'
               }`}
             >
               {d.label}
@@ -233,7 +233,7 @@ export function AppearancePanel() {
             type="button"
             onClick={toggleFest}
             className={`rounded-lg border px-3 py-2 text-small transition-[color,background-color,border-color] ${
-              festOn ? 'border-brand/40 bg-brand/10 text-ink' : 'border-line text-ink-soft hover:text-ink'
+              festOn ? 'border-brand/45 bg-brand/8 text-ink' : 'border-line text-ink-soft hover:text-ink'
             }`}
           >
             {festOn ? '氛围已开启' : '氛围已关闭'}

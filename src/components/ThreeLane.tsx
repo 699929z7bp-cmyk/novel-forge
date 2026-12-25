@@ -80,7 +80,7 @@ export function ThreeLane({ volumes, timeline, foreshadows, chapters, progress }
 
       <div className="rounded-xl border border-line/70 bg-paper/40 px-3 pb-2.5 pt-1.5">
         {/* 刻度 */}
-        <div className="relative mb-1 h-4 text-small tabular-nums text-ink-soft/70" data-testid="nf-lane-axis">
+        <div className="relative mb-1 h-4 text-small tabular-nums text-ink-soft/85" data-testid="nf-lane-axis">
           {ticks.map((n, i) => (
             <span
               key={n}
@@ -99,7 +99,7 @@ export function ThreeLane({ volumes, timeline, foreshadows, chapters, progress }
             {bands.map((b) => (
               <div
                 key={b.id}
-                className="absolute inset-y-0 flex items-center overflow-hidden rounded-md border border-brand/35 bg-brand/[0.12] px-1.5 text-small text-ink"
+                className="absolute inset-y-0 flex items-center overflow-hidden rounded-md border border-brand/45 bg-brand/[0.12] px-1.5 text-small text-ink"
                 style={{ left: `${b.left}%`, width: `${b.width}%` }}
                 title={`${b.label} · 第 ${b.from}–${b.to} 章${b.hint ? ` · ${b.hint}` : ''}`}
               >
@@ -149,14 +149,14 @@ export function ThreeLane({ volumes, timeline, foreshadows, chapters, progress }
             style={{ height: `${Math.max(16, fsRows.length * 13 + (fsRest > 0 ? 18 : 0))}px` }}
           >
             {fsRows.length === 0 ? (
-              <div className="h-3.5 text-small leading-none text-ink-soft/70">没有两头都标了章的伏笔</div>
+              <div className="h-3.5 text-small leading-none text-ink-soft/85">没有两头都标了章的伏笔</div>
             ) : (
               fsRows.map((s, i) => (
                 <div
                   key={s.id}
                   data-state={s.state}
                   className={`absolute rounded-full ${
-                    s.state === 'late' ? 'bg-warn-dot' : s.state === 'resolved' ? 'bg-brand/45' : 'bg-ink-soft/30'
+                    s.state === 'late' ? 'bg-warn-dot' : s.state === 'resolved' ? 'bg-brand/45' : 'bg-ink-soft/60'
                   }`}
                   style={{ left: `${s.left}%`, width: `${s.width}%`, top: `${i * 13}px`, height: '7px' }}
                   title={`${s.hint || s.label} · 第 ${s.from} 章埋 → 第 ${s.to} 章${s.toIsActual ? '实际回收' : '计划回收'}${
@@ -167,7 +167,7 @@ export function ThreeLane({ volumes, timeline, foreshadows, chapters, progress }
             )}
             {fsRest > 0 && (
               <div
-                className="absolute text-small leading-none text-ink-soft/70"
+                className="absolute text-small leading-none text-ink-soft/85"
                 style={{ top: `${fsRows.length * 13 + 2}px` }}
               >
                 另外 {fsRest} 条画不下（去伏笔簿看）
@@ -183,15 +183,15 @@ export function ThreeLane({ volumes, timeline, foreshadows, chapters, progress }
           {ledger.map((v) => (
             <div key={v.id} className="flex flex-wrap items-baseline gap-x-2 text-small leading-relaxed">
               <span className="font-medium text-ink">{v.label}</span>
-              <span className="tabular-nums text-ink-soft/80">
+              <span className="tabular-nums text-ink-soft/85">
                 {v.from}–{v.to} 章
               </span>
-              <span className="tabular-nums text-ink-soft/80">埋 {v.setups}</span>
-              <span className="tabular-nums text-ink-soft/80">本卷收 {v.echoes}</span>
+              <span className="tabular-nums text-ink-soft/85">埋 {v.setups}</span>
+              <span className="tabular-nums text-ink-soft/85">本卷收 {v.echoes}</span>
               {v.carried > 0 && (
                 <span className="rounded bg-warn-bg px-1 text-warn-ink tabular-nums">欠 {v.carried} 条到后面收</span>
               )}
-              {v.pins > 0 && <span className="tabular-nums text-ink-soft/80">年表 {v.pins}</span>}
+              {v.pins > 0 && <span className="tabular-nums text-ink-soft/85">年表 {v.pins}</span>}
             </div>
           ))}
         </div>

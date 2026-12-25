@@ -29,7 +29,7 @@ export function ProjectSwitcher({ projects, currentId }: { projects: Project[]; 
           aria-expanded={open}
           aria-label="切换项目"
           title="切换项目"
-          className="tap inline-flex h-7 min-w-5 items-center justify-center rounded-md px-1 text-ink-soft/75 transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand/60"
+          className="tap inline-flex h-7 min-w-5 items-center justify-center rounded-md px-1 text-ink-soft/85 transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand/45"
         >
           <svg aria-hidden width="10" height="10" viewBox="0 0 10 10" fill="none" className="shrink-0">
             <path d="M2 3.9 5 6.9l3-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />

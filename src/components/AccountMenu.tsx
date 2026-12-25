@@ -52,7 +52,7 @@ export function AccountMenu() {
           aria-haspopup="menu"
           aria-expanded={open}
           title={signed ? `账号：${display}` : '未登录，当前只在本机'}
-          className="tap inline-flex h-7 items-center gap-1.5 rounded-md px-1 text-small leading-none text-ink-soft transition-colors hover:text-ink hover-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
+          className="tap inline-flex h-7 items-center gap-1.5 rounded-md px-1 text-small leading-none text-ink-soft transition-colors hover:text-ink hover-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
         >
           <span
             className={`grid h-5 w-5 place-items-center rounded-full text-small font-semibold ${
@@ -92,7 +92,7 @@ export function AccountMenu() {
               <div className={group}>
                 <Link to="/settings" onClick={close} role="menuitem" className={item}>
                   <span>偏好设置</span>
-                  <span className="flex items-center gap-0.5 text-small text-ink-soft/80">
+                  <span className="flex items-center gap-0.5 text-small text-ink-soft/85">
                     <Kbd>Ctrl</Kbd>
                     <Kbd>,</Kbd>
                   </span>
@@ -146,7 +146,7 @@ export function AccountMenu() {
               </Link>
               <Link to="/settings" onClick={close} role="menuitem" className={item}>
                 <span>偏好设置</span>
-                <span className="flex items-center gap-0.5 text-small text-ink-soft/80">
+                <span className="flex items-center gap-0.5 text-small text-ink-soft/85">
                   <Kbd>Ctrl</Kbd>
                   <Kbd>,</Kbd>
                 </span>

@@ -48,7 +48,7 @@ export function RelationTimeline({
           已标建立章 <b className="font-medium text-ink">{t.marked}</b> 条 · 没标{' '}
           <b className="font-medium text-ink">{t.unmarked}</b> 条 · 覆盖到第{' '}
           <b className="font-medium text-ink">{t.maxChapter}</b> 章
-          {chapterTotal > 0 && <span className="text-ink-soft/70">（这本书现在 {chapterTotal} 章）</span>}
+          {chapterTotal > 0 && <span className="text-ink-soft/85">（这本书现在 {chapterTotal} 章）</span>}
         </span>
         {pick !== 'all' && (
           <button
@@ -80,7 +80,7 @@ export function RelationTimeline({
             >
               <span
                 className={`w-2.5 rounded-sm transition-colors ${
-                  n === 0 ? 'bg-line/50' : on ? 'bg-brand' : 'bg-brand/45 group-hover:bg-brand/70'
+                  n === 0 ? 'bg-line/50' : on ? 'bg-brand' : 'bg-brand/45 group-hover:bg-brand/100'
                 }`}
                 style={{ height: h }}
               />
@@ -121,7 +121,7 @@ export function RelationTimeline({
                   计划中
                 </span>
               )}
-              <span className="text-micro text-ink-soft/80">{b.items.length} 条新关系</span>
+              <span className="text-micro text-ink-soft/85">{b.items.length} 条新关系</span>
             </div>
             <ul className="mt-1 space-y-0.5">
               {b.items.map((it) => (
@@ -131,7 +131,7 @@ export function RelationTimeline({
                   <span className="rounded border border-line px-1 text-micro text-ink-soft">{it.type}</span>
                   <span className="text-ink-soft/60">→</span>
                   <span className="text-ink">{it.toName}</span>
-                  {it.note && <span className="truncate text-micro text-ink-soft/75">「{it.note}」</span>}
+                  {it.note && <span className="truncate text-micro text-ink-soft/85">「{it.note}」</span>}
                 </li>
               ))}
             </ul>
@@ -139,7 +139,7 @@ export function RelationTimeline({
         ))}
       </div>
 
-      <p className="mt-1.5 text-micro leading-relaxed text-ink-soft/75">
+      <p className="mt-1.5 text-micro leading-relaxed text-ink-soft/85">
         柱子高低 = 这一章新连了几条关系；点一下只看那一章。同一对人可以在多章各有一条（先盟友后对立），图上按章分开算。
       </p>
     </div>

@@ -37,7 +37,7 @@ export function CoverThumb({
           className="h-full w-full object-cover"
         />
       ) : (
-        <div className="grid h-full w-full place-items-center text-micro leading-tight text-ink-soft/40">
+        <div className="grid h-full w-full place-items-center text-micro leading-tight text-ink-soft/60">
           无图
         </div>
       )}
@@ -47,7 +47,7 @@ export function CoverThumb({
 
 /** 名次奖牌：第1鎏金、第2银、第3铜（圆形描边轻光晕），第4名起墨灰小字 #4 */
 export function RankMedal({ rank }: { rank?: number }) {
-  if (!rank || rank <= 0) return <span className="grid h-8 w-8 place-items-center text-sm text-ink-soft/50">—</span>
+  if (!rank || rank <= 0) return <span className="grid h-8 w-8 place-items-center text-sm text-ink-soft/60">—</span>
   if (rank <= 3) {
     const medal =
       rank === 1
@@ -64,7 +64,7 @@ export function RankMedal({ rank }: { rank?: number }) {
       </span>
     )
   }
-  return <span className="grid h-8 w-8 place-items-center text-sm tabular-nums text-ink-soft/70">#{rank}</span>
+  return <span className="grid h-8 w-8 place-items-center text-sm tabular-nums text-ink-soft/85">#{rank}</span>
 }
 
 /** 动向徽标：↑朱砂红、↓黛青灰绿、—持平、NEW 朱印小方章；无动向不渲染 */
@@ -79,12 +79,12 @@ export function MovementBadge({ kind, delta }: { kind?: MoveKind; delta?: number
   }
   if (kind === 'out') {
     return (
-      <span className="inline-flex shrink-0 items-center rounded-[3px] border border-line bg-paper px-1 text-micro text-ink-soft/70" aria-label="已跌出榜单">
+      <span className="inline-flex shrink-0 items-center rounded-[3px] border border-line bg-paper px-1 text-micro text-ink-soft/85" aria-label="已跌出榜单">
         已下榜
       </span>
     )
   }
-  if (kind === 'flat') return <span className="text-sm text-ink-soft/50">—</span>
+  if (kind === 'flat') return <span className="text-sm text-ink-soft/60">—</span>
   const up = kind === 'up'
   return (
     <span

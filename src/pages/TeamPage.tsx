@@ -31,7 +31,7 @@ function FoldBlock({ title, summary, defaultOpen = false, children }: {
         aria-expanded={open}
         className="flex w-full items-center gap-2 px-4 py-3 text-left"
       >
-        <span className={`text-ink-soft/70 transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden>▸</span>
+        <span className={`text-ink-soft/85 transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden>▸</span>
         <span className="text-h3 font-semibold text-ink">{title}</span>
         {summary && <span className="ml-auto text-small text-ink-soft">{summary}</span>}
       </button>
@@ -156,7 +156,7 @@ export function TeamPage() {
       />
 
       {me === '只读' && (
-        <div className="rounded-xl border border-warn-line-strong bg-warn-bg px-3.5 py-2.5 text-small leading-relaxed text-warn-ink">
+        <div className="rounded-xl border border-warn-line-strong bg-warn-bg px-4 py-2.5 text-small leading-relaxed text-warn-ink">
           {ceiling.ceiling === '只读'
             ? '云端把这本书标成了「只读」：你在本机切什么身份都改不了它，只能看和导出。'
             : '当前本机身份是「只读」：选题页的写入会被拦下并提示，正文页请只导出、不要改稿。'}
@@ -179,7 +179,7 @@ export function TeamPage() {
                   <div className="flex flex-wrap items-baseline gap-2 text-small">
                     <span className="font-medium text-ink">第 {a.chapterNo} 章</span>
                     <span className="text-ink-soft/85">{authorLabel(a)}</span>
-                    <span className="text-ink-soft/70">「{a.anchor.slice(0, 16)}」</span>
+                    <span className="text-ink-soft/85">「{a.anchor.slice(0, 16)}」</span>
                   </div>
                   <p className="mt-1 text-small leading-relaxed text-ink">{a.body}</p>
                   {a.reply && (
@@ -192,7 +192,7 @@ export function TeamPage() {
                   <button
                     type="button"
                     onClick={() => void resolve(a)}
-                    className="rounded-md border border-line/70 px-2 py-1 text-small text-ink-soft hover:border-brand/40 hover:text-brand"
+                    className="rounded-md border border-line/70 px-2 py-1 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
                   >
                     标为已处理
                   </button>
@@ -228,7 +228,7 @@ export function TeamPage() {
           <div className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2 text-small leading-relaxed text-ink-soft">
             <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="text-ink">云端真实角色：{serverRoleLabel(ceiling.remote)}</span>
-              <span className="text-ink-soft/70">本机视角：{me}</span>
+              <span className="text-ink-soft/85">本机视角：{me}</span>
             </div>
             <div>{ROLE_HINT[me]}</div>
             <div className="mt-1 block text-warn-ink">{roleViewNote()}</div>
@@ -340,12 +340,12 @@ export function TeamPage() {
               </div>
 
               {invite && (
-                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-brand/30 bg-brand/5 px-3 py-2">
+                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-brand/25 bg-brand/8 px-3 py-2">
                   <span className="text-small text-ink-soft">邀请码</span>
                   <code className="rounded bg-surface px-2 py-1 font-mono text-sm tracking-widest text-ink">{invite.code}</code>
                   <Badge tone="brand">{invite.role === 'editor' ? '编辑' : '只读'}</Badge>
                   <Btn onClick={() => void copyCode()}>复制</Btn>
-                  <span className="text-small text-ink-soft/80">7 天内有效，用一次作废</span>
+                  <span className="text-small text-ink-soft/85">7 天内有效，用一次作废</span>
                 </div>
               )}
 

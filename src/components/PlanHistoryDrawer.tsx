@@ -37,7 +37,7 @@ export function PlanHistoryDrawer({
           {!readOnly && (
             <button
               onClick={onSaveVersion}
-              className="rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+              className="rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
             >
               存一版
             </button>
@@ -65,7 +65,7 @@ export function PlanHistoryDrawer({
                   })}
                 </span>
                 <span className="min-w-0 truncate text-small text-ink-soft/85">{s.reason}</span>
-                {i === 0 && <span className="shrink-0 rounded bg-brand/10 px-1 text-micro text-brand">最近</span>}
+                {i === 0 && <span className="shrink-0 rounded bg-brand/8 px-1 text-micro text-brand">最近</span>}
               </div>
               <p className="mt-1 line-clamp-2 text-small leading-relaxed text-ink-soft/85">
                 {s.plan?.goal || s.plan?.title || '（空）'}
@@ -78,7 +78,7 @@ export function PlanHistoryDrawer({
                     className={`rounded-md px-2 py-0.5 text-small transition-colors ${
                       confirmSnapId === s.id
                         ? 'bg-danger-solid text-white'
-                        : 'border border-line/70 text-ink-soft hover:border-brand/40 hover:text-brand'
+                        : 'border border-line/70 text-ink-soft hover:border-brand/45 hover:text-brand'
                     }`}
                   >
                     {confirmSnapId === s.id ? '确认恢复' : '恢复这一版'}

@@ -65,7 +65,7 @@ function FoldSection({
 
 const DAY = 86400000
 /** 打卡格子四档深浅：0 未记，1–4 由低到高 */
-const CHECKIN_CELL = ['bg-line/40', 'bg-brand/25', 'bg-brand/45', 'bg-brand/70', 'bg-brand']
+const CHECKIN_CELL = ['bg-line/40', 'bg-brand/25', 'bg-brand/45', 'bg-brand/100', 'bg-brand']
 
 /** 封面首字兜底色板：与项目库卡片同一套，无封面图时按书的身份取一色 */
 const STRIP = ['#0f6b62', '#b4791f', '#3f6b9c', '#8a5a86', '#a8562f']
@@ -159,7 +159,7 @@ function AllBooksPanel({ currentId }: { currentId: number }) {
           在写 {countOf('writing')} · 筹备 {countOf('prep')} · 搁置 {countOf('stalled')} · 完结 {countOf('done')}
         </span>
         <span className="ml-auto text-small tabular-nums text-ink-soft/85">累计 {totalWords.toLocaleString()} 字</span>
-        <span aria-hidden className="text-ink-soft/70">{open ? '▾' : '▸'}</span>
+        <span aria-hidden className="text-ink-soft/85">{open ? '▾' : '▸'}</span>
       </button>
       {open && (
         <div className="mt-3 space-y-3">
@@ -180,7 +180,7 @@ function AllBooksPanel({ currentId }: { currentId: number }) {
                         key={p.id}
                         type="button"
                         onClick={() => pick(p.id!)}
-                        className={`flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-left transition-colors ${active ? 'border-brand/40 bg-brand/5' : 'border-line/70 hover:border-brand/30'}`}
+                        className={`flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-left transition-colors ${active ? 'border-brand/45 bg-brand/8' : 'border-line/70 hover:border-brand/25'}`}
                       >
                         {p.cover ? (
                           <img src={p.cover} alt="" className="h-9 w-7 shrink-0 rounded object-cover ring-1 ring-line" />
@@ -731,7 +731,7 @@ function OverviewInner() {
           : 'neutral',
     },
   ]
-  const healthDot: Record<HealthTone, string> = { brand: 'bg-brand', warn: 'bg-warn-dot', neutral: 'bg-ink-soft/40' }
+  const healthDot: Record<HealthTone, string> = { brand: 'bg-brand', warn: 'bg-warn-dot', neutral: 'bg-ink-soft/60' }
 
   // 可拖拽排序的整行卡片；双栏卡（人物/伏笔/设定/最近/修订/排期）保持原配对布局，不进排序区
   const cards: SortableItem[] = [
@@ -745,14 +745,14 @@ function OverviewInner() {
               {reachedMilestones.map((m) => (
                 <span
                   key={m.key}
-                  className="inline-flex items-center rounded-full border border-brand/30 bg-brand/10 px-2.5 py-1 text-small font-medium text-brand"
+                  className="inline-flex items-center rounded-full border border-brand/25 bg-brand/8 px-2.5 py-1 text-small font-medium text-brand"
                 >
                   {m.label}
                 </span>
               ))}
             </div>
           ) : (
-            <Link to="/manuscript" className="block text-small text-ink-soft underline decoration-brand/30 hover:text-ink">
+            <Link to="/manuscript" className="block text-small text-ink-soft underline decoration-brand/25 hover:text-ink">
               还没有达成的里程碑，从今天的第一段正文开始积累。→
             </Link>
           )}
@@ -850,7 +850,7 @@ function OverviewInner() {
                     <div className="text-small font-medium">{s.label}</div>
                     <div className="mt-0.5 text-small leading-relaxed text-ink-soft">{s.desc}</div>
                   </div>
-                  <Link to={s.route} className="shrink-0 self-center text-small text-brand underline decoration-brand/30">
+                  <Link to={s.route} className="shrink-0 self-center text-small text-brand underline decoration-brand/25">
                     去处理 →
                   </Link>
                 </li>
@@ -863,7 +863,7 @@ function OverviewInner() {
             ) : (
               <>
                 <span>AI 辅助未开启，</span>
-                <Link to="/settings?tab=ai" className="text-brand underline decoration-brand/30">
+                <Link to="/settings?tab=ai" className="text-brand underline decoration-brand/25">
                   去配置 →
                 </Link>
               </>
@@ -1126,7 +1126,7 @@ function OverviewInner() {
               {project.dailyWords > 0 && view.todayWords >= project.dailyWords && (
                 <Badge tone="accent">今日达标</Badge>
               )}
-              <Link to="/ops" className="shrink-0 text-brand underline decoration-brand/30 hover:decoration-brand">
+              <Link to="/ops" className="shrink-0 text-brand underline decoration-brand/25 hover:decoration-brand">
                 记一笔
               </Link>
             </span>
@@ -1235,13 +1235,13 @@ function OverviewInner() {
                       s.done
                         ? 'border-brand/25 bg-brand/[0.05] text-ink'
                         : active
-                          ? 'border-brand/45 bg-surface ring-1 ring-brand/20 text-ink'
-                          : 'border-line/70 bg-paper/40 text-ink-soft/85 hover:border-ink-soft/40'
+                          ? 'border-brand/45 bg-surface ring-1 ring-brand/25 text-ink'
+                          : 'border-line/70 bg-paper/40 text-ink-soft/85 hover:border-ink-soft/60'
                     }`}
                   >
                     <span
                       className={`grid h-4 w-4 shrink-0 place-items-center rounded-full text-small ${
-                        s.done ? 'bg-brand text-surface' : active ? 'bg-brand/15 text-brand' : 'bg-line text-ink-soft/80'
+                        s.done ? 'bg-brand text-surface' : active ? 'bg-brand/25 text-brand' : 'bg-line text-ink-soft/85'
                       }`}
                       aria-hidden
                     >
@@ -1252,7 +1252,7 @@ function OverviewInner() {
                       <span className="block text-small text-ink-soft/85">{s.desc}</span>
                     </span>
                   </Link>
-                  {i < view.steps.length - 1 && <span aria-hidden className="text-ink-soft/50">→</span>}
+                  {i < view.steps.length - 1 && <span aria-hidden className="text-ink-soft/60">→</span>}
                 </li>
               )
             })}
@@ -1285,12 +1285,12 @@ function OverviewInner() {
                       ? 'border-brand bg-surface ring-1 ring-brand/25'
                       : s.done
                         ? 'border-brand/25 bg-brand/[0.055] hover:border-brand/45'
-                        : 'border-line/70 bg-paper/40 hover:border-ink-soft/35'
+                        : 'border-line/70 bg-paper/40 hover:border-ink-soft/60'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1">
                     <span className={`text-small ${s.done ? 'text-brand' : 'text-ink-soft/85'}`}>{s.n}</span>
-                    <span aria-hidden className={`text-small ${s.done ? 'text-brand' : active ? 'text-brand/70' : 'text-ink-soft/85'}`}>
+                    <span aria-hidden className={`text-small ${s.done ? 'text-brand' : active ? 'text-brand/100' : 'text-ink-soft/85'}`}>
                       {s.done ? '✓' : active ? '●' : '○'}
                     </span>
                   </div>
@@ -1513,7 +1513,7 @@ function OverviewInner() {
                     {d.words > 0 ? (
                       <div
                         className={`w-full rounded-sm transition-colors ${
-                          d.date === view.today ? 'bg-brand' : 'bg-brand/55 group-hover:bg-brand'
+                          d.date === view.today ? 'bg-brand' : 'bg-brand/45 group-hover:bg-brand'
                         }`}
                         style={{ height: `${d.h}%` }}
                         title={`${d.date} · ${d.words.toLocaleString()} 字`}
@@ -1578,14 +1578,14 @@ function OverviewInner() {
                   /* 第一条就是「现在该干的那一件事」：给它边框和箭头，别让人自己在一堆灰字里挑 */
                   className={`flex items-start gap-2 rounded-lg px-2 py-1.5 text-small leading-relaxed transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
                     i === 0
-                      ? 'border border-line/70 bg-paper/70 font-medium text-ink hover:border-brand/40'
+                      ? 'border border-line/70 bg-paper/70 font-medium text-ink hover:border-brand/45'
                       : 'hover-row'
                   }`}
                 >
                   <span
                     aria-hidden
                     className={`mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full ${
-                      t.tone === 'warn' ? 'bg-warn-dot' : t.tone === 'brand' ? 'bg-brand' : 'bg-ink-soft/40'
+                      t.tone === 'warn' ? 'bg-warn-dot' : t.tone === 'brand' ? 'bg-brand' : 'bg-ink-soft/60'
                     }`}
                   />
                   <span className={`min-w-0 flex-1 ${i === 0 ? 'text-ink' : 'text-ink-soft'}`}>{t.text}</span>
@@ -1677,7 +1677,7 @@ function OverviewInner() {
                 const late = f.planChapter != null && f.planChapter <= (view.withText.at(-1)?.index ?? 0)
                 return (
                   <li key={f.id} className="flex items-start gap-2 text-small leading-relaxed">
-                    <span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${late ? 'bg-danger-dot' : 'bg-brand/60'}`} />
+                    <span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${late ? 'bg-danger-dot' : 'bg-brand/45'}`} />
                     <span className="min-w-0 flex-1 text-ink-soft">{f.content || '未填写内容'}</span>
                     <span className={`shrink-0 text-small ${late ? 'text-danger-ink' : 'text-ink-soft/85'}`}>
                       {f.planChapter != null ? `第 ${f.planChapter} 章` : '未定'}
@@ -1718,8 +1718,8 @@ function OverviewInner() {
                 to={g.tab === '人物' ? '/characters' : `/setting?tab=${g.tab}`}
                 className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-small transition-colors ${
                   g.n
-                    ? 'border-line/80 bg-paper/50 text-ink hover:border-brand/40'
-                    : 'border-dashed border-line/80 text-ink-soft/85 hover:border-ink-soft/40'
+                    ? 'border-line/80 bg-paper/50 text-ink hover:border-brand/45'
+                    : 'border-dashed border-line/80 text-ink-soft/85 hover:border-ink-soft/60'
                 }`}
               >
                 <span className="min-w-0 truncate">{g.tab}</span>
@@ -1730,7 +1730,7 @@ function OverviewInner() {
             ))}
           </div>
           <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-line">
-            <div className="h-full rounded-full bg-brand/70" style={{ width: `${(view.settingFilled / 8) * 100}%` }} />
+            <div className="h-full rounded-full bg-brand/100" style={{ width: `${(view.settingFilled / 8) * 100}%` }} />
           </div>
         </Card>
         )}
@@ -1828,7 +1828,7 @@ function OverviewInner() {
                     <span
                       aria-hidden
                       className={`grid h-4 w-4 shrink-0 place-items-center rounded-md ${
-                        n ? 'bg-warn-bg-strong text-warn-ink-soft' : 'bg-brand/10 text-brand'
+                        n ? 'bg-warn-bg-strong text-warn-ink-soft' : 'bg-brand/8 text-brand'
                       } text-small`}
                     >
                       {n ? '!' : '✓'}
@@ -1856,7 +1856,7 @@ function OverviewInner() {
           className="flex flex-col lg:col-span-5"
           bodyClassName="flex flex-1 flex-col"
         >
-          <div className="rounded-xl bg-paper px-3.5 py-3">
+          <div className="rounded-xl bg-paper px-4 py-3">
             <div className="text-small text-ink-soft">下一章</div>
             <div className="mt-0.5 font-serif text-body font-semibold leading-snug">
               {view.nextChapter

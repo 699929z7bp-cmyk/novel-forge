@@ -131,7 +131,7 @@ export function ToolKitBoard({ projectId, readOnly }: { projectId: ID; readOnly:
           type="button"
           aria-pressed={!cat}
           onClick={() => { setCat(''); setMore(12) }}
-          className={`rounded-lg border px-2 py-0.5 text-small ${!cat ? 'border-brand/35 bg-brand/10 font-medium text-brand' : 'border-line text-ink-soft hover:text-ink'}`}
+          className={`rounded-lg border px-2 py-0.5 text-small ${!cat ? 'border-brand/45 bg-brand/8 font-medium text-brand' : 'border-line text-ink-soft hover:text-ink'}`}
         >
           全部 {tools.length}
         </button>
@@ -141,7 +141,7 @@ export function ToolKitBoard({ projectId, readOnly }: { projectId: ID; readOnly:
             type="button"
             aria-pressed={cat === c.cat}
             onClick={() => { setCat(cat === c.cat ? '' : c.cat); setMore(12) }}
-            className={`rounded-lg border px-2 py-0.5 text-small ${cat === c.cat ? 'border-brand/35 bg-brand/10 font-medium text-brand' : 'border-line text-ink-soft hover:text-ink'}`}
+            className={`rounded-lg border px-2 py-0.5 text-small ${cat === c.cat ? 'border-brand/45 bg-brand/8 font-medium text-brand' : 'border-line text-ink-soft hover:text-ink'}`}
           >
             {c.cat} {c.n}
           </button>
@@ -166,16 +166,16 @@ export function ToolKitBoard({ projectId, readOnly }: { projectId: ID; readOnly:
               aria-pressed={sel?.id === t.id}
               data-testid="tool-item"
               className={`block w-full rounded-lg border px-2.5 py-1.5 text-left transition-colors ${
-                sel?.id === t.id ? 'border-brand/40 bg-brand/8' : 'border-line/70 hover:border-ink-soft/30'
+                sel?.id === t.id ? 'border-brand/45 bg-brand/8' : 'border-line/70 hover:border-ink-soft/60'
               }`}
             >
               <div className="flex items-baseline justify-between gap-2">
                 <span className="min-w-0 truncate text-small font-medium text-ink" title={t.title}>
                   {t.title}
                 </span>
-                <span className="shrink-0 text-micro tabular-nums text-ink-soft/80">{t.holes.length} 空</span>
+                <span className="shrink-0 text-micro tabular-nums text-ink-soft/85">{t.holes.length} 空</span>
               </div>
-              <div className="mt-0.5 truncate text-micro text-ink-soft/70">
+              <div className="mt-0.5 truncate text-micro text-ink-soft/85">
                 {t.cat}
                 {t.fw ? ` · ${t.fw}` : ''} · {t.len} 字
               </div>
@@ -186,7 +186,7 @@ export function ToolKitBoard({ projectId, readOnly }: { projectId: ID; readOnly:
               type="button"
               onClick={() => setMore(more + 20)}
               data-testid="tool-more"
-              className="mt-1 w-full rounded-lg border border-dashed border-line px-2 py-1.5 text-small text-ink-soft transition-colors hover:border-ink-soft/30 hover:text-ink"
+              className="mt-1 w-full rounded-lg border border-dashed border-line px-2 py-1.5 text-small text-ink-soft transition-colors hover:border-ink-soft/60 hover:text-ink"
             >
               再显示 20 条 · 还有 {hits.length - shown.length} 条
             </button>
@@ -211,7 +211,7 @@ export function ToolKitBoard({ projectId, readOnly }: { projectId: ID; readOnly:
                     {sel.fw ? ` · ${sel.fw}` : ''} · {sel.len} 字 · {holes.length} 个空
                   </div>
                 </div>
-                {sel.desc && <span className="max-w-[60%] text-micro leading-relaxed text-ink-soft/80">{sel.desc}</span>}
+                {sel.desc && <span className="max-w-[60%] text-micro leading-relaxed text-ink-soft/85">{sel.desc}</span>}
               </div>
 
               {holes.length === 0 ? (
@@ -242,7 +242,7 @@ export function ToolKitBoard({ projectId, readOnly }: { projectId: ID; readOnly:
                   生成提示词
                 </Btn>
                 {missing.length > 0 && <span className="text-micro text-ink-soft">还有 {missing.length} 个空</span>}
-                {missing.length === 0 && holes.length > 0 && <span className="text-micro text-brand/90">空都填完了，可以生成</span>}
+                {missing.length === 0 && holes.length > 0 && <span className="text-micro text-brand/100">空都填完了，可以生成</span>}
               </div>
 
               {out && (

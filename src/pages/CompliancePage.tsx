@@ -52,7 +52,7 @@ export function CompliancePage() {
           rows={8}
           maxLength={4000}
           placeholder="例：《守夜人》——他能看见别人看不见的东西，直到那晚他看见了自己。"
-          className="w-full resize-y rounded-lg border border-line bg-surface px-3 py-2 text-sm leading-relaxed text-ink outline-none focus:border-brand/60"
+          className="w-full resize-y rounded-lg border border-line bg-surface px-3 py-2 text-sm leading-relaxed text-ink outline-none focus:border-brand/45"
         />
         <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-small text-ink-soft/85">
           <span>{text.length} / 4000 字</span>
@@ -91,7 +91,7 @@ export function CompliancePage() {
                       <button
                         type="button"
                         onClick={() => setIgnored((prev) => [...prev, h.term])}
-                        className="rounded-md border border-line/70 px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+                        className="rounded-md border border-line/70 px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
                       >
                         这是人物名 / 设定术语，忽略
                       </button>

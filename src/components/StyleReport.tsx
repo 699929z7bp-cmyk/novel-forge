@@ -78,7 +78,7 @@ export function StyleReport({ chapters }: { chapters: ChapterRow[] }) {
                   <Link
                     to={goChapter(p.chapterIndex, p.word)}
                     title={`第 ${p.chapterIndex} 章起反复出现，共 ${p.count} 次`}
-                    className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-1.5 py-0.5 text-small text-ink transition-[color,background-color,border-color] hover:border-brand/40 hover:text-brand"
+                    className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-1.5 py-0.5 text-small text-ink transition-[color,background-color,border-color] hover:border-brand/45 hover:text-brand"
                   >
                     {p.word}
                     <span className="tabular-nums text-small text-ink-soft">{p.per1000}</span>

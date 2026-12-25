@@ -347,7 +347,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                   it.pick()
                 }}
                 className={`flex w-full items-center gap-3 px-4 py-2 text-left text-h3 transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
-                  i === sel ? 'bg-brand/10 text-ink' : 'text-ink-soft hover-solid'
+                  i === sel ? 'bg-brand/8 text-ink' : 'text-ink-soft hover-solid'
                 }`}
               >
                 <span className="min-w-0 flex-1 truncate">{it.label}</span>

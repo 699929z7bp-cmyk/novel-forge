@@ -179,9 +179,11 @@ await page.keyboard.press(' ')
 await sleep(400)
 const pickedText = await page.getByTestId('nf-set-batch').innerText()
 ok('批量条说已选 2 条', /已选 2 条/.test(pickedText))
+// D-08：批量条上的「导 MD」已收进页头菜单，走「选中的几条 · Markdown」
+await page.getByRole('button', { name: '导出', exact: true }).click()
 const [download] = await Promise.all([
   page.waitForEvent('download', { timeout: 8000 }),
-  page.getByTestId('nf-set-batch-md').click(),
+  page.getByTestId('nf-export-picked-md').click(),
 ])
 const file = await download.path()
 check('文件名是中文栏名', download.suggestedFilename(), '名词表-选中 2 条.md')
