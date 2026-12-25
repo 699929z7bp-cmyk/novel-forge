@@ -13,6 +13,8 @@ import { EntityList } from '../components/EntityList'
 import { RequireProject } from '../components/RequireProject'
 import { Badge, Btn, EmptyHint, PageHeader, Section } from '../components/ui'
 import { VolumeMaterial } from '../components/VolumeMaterial'
+import { ThreeLane } from '../components/ThreeLane'
+import { writtenProgress } from '../lib/foreshadow'
 import { NextStepBar } from '../components/NextStepBar'
 import { useApp } from '../store/app'
 import {
@@ -296,6 +298,12 @@ function OutlineInner() {
   )
   const openFs = (fs ?? []).filter((f) => !f.resolved).length
 
+  /* 三线对照要年表节点：只在这里读一次，年表页仍是它自己的编辑主场 */
+  const timelineRows = useLiveQuery(
+    () => db.timeline.where('projectId').equals(projectId).toArray(),
+    [projectId],
+  )
+
   if (!project || !volumes || !chapters) return <div className="h-40 animate-pulse rounded-xl bg-paper-deep" />
 
   const sorted = [...volumes].sort((a, b) => volumeSortKey(a) - volumeSortKey(b))
@@ -578,6 +586,30 @@ function OutlineInner() {
             )}
           </div>
         )}
+      </Section>
+
+      {/* 三线对照（0.1.87）：卷 / 年表 / 伏笔一条轴。放这里是因为紧挨着分卷体检 —— 体检说「区间有问题」，这张图说「区间里的伏笔收没收」 */}
+      <Section
+        title="三线对照"
+        desc="卷是区间，年表节点是点，伏笔从埋设章画到回收章 —— 三条摆在同一条章号轴上，才看得出哪一卷埋得多、收得少。没标章号的不上轴，只在下面报数。"
+        actions={
+          <>
+            <Link to="/timeline" className="text-small text-brand hover:underline">
+              年表 →
+            </Link>
+            <Link to="/foreshadows" className="text-small text-brand hover:underline">
+              伏笔簿 →
+            </Link>
+          </>
+        }
+      >
+        <ThreeLane
+          volumes={sorted}
+          timeline={timelineRows ?? []}
+          foreshadows={fs ?? []}
+          chapters={chapters}
+          progress={writtenProgress(chapters)}
+        />
       </Section>
 
       <Section

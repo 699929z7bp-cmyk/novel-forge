@@ -1,0 +1,217 @@
+/**
+ * 三线同屏（0.1.87）：卷 / 年表 / 伏笔摆在同一条章号轴上。
+ *
+ * 为什么是「一条轴三条泳道」而不是三张卡片各说各的：
+ * 三份数据本来就在三页，谁也看不见谁；作者真正要横着看的是「这一卷里埋了几条、收了没有」。
+ *
+ * 排版上有两条硬规矩（都有 e2e 盯着）：
+ *   1. **没章号的不上轴**，只在下面报数。给未知编一个坐标，比承认不知道更糟。
+ *   2. **标签宁可省，不可叠**。年表节点挨得太近就只留圆点（悬停看名字），
+ *      伏笔条上不写字 —— 图上写字是为了指路，两个标签压在一起就谁也读不出。
+ */
+import type { ChapterRow, ForeshadowRow, TimelineRow, VolumeRow } from '../db/types'
+import {
+  axisMax,
+  clip,
+  foreshadowOffAxis,
+  foreshadowSpans,
+  laneHeadline,
+  pctOf,
+  timelineOffAxis,
+  timelinePins,
+  volLedger,
+  volumeBands,
+  volumesOffAxis,
+} from '../lib/threeLane'
+
+interface Props {
+  volumes: VolumeRow[]
+  timeline: TimelineRow[]
+  foreshadows: ForeshadowRow[]
+  chapters: ChapterRow[]
+  /** 当前写到的章号（有正文的最大章） */
+  progress: number
+}
+
+const LANE_H = 'h-7'
+
+export function ThreeLane({ volumes, timeline, foreshadows, chapters, progress }: Props) {
+  const input = { volumes, timeline, foreshadows, chapters }
+  const max = axisMax(input)
+  const bands = volumeBands(volumes, max)
+  const pins = timelinePins(timeline, max)
+  const spans = foreshadowSpans(foreshadows, progress, max)
+  const ledger = volLedger(input)
+  const offVol = volumesOffAxis(volumes)
+  const offPin = timelineOffAxis(timeline)
+  const offFs = foreshadowOffAxis(foreshadows)
+  const head = laneHeadline(ledger)
+
+  const empty = bands.length === 0 && pins.length === 0 && spans.length === 0
+  if (empty) {
+    return (
+      <div className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-small leading-relaxed text-ink-soft">
+        三条线一条都没标章号 —— 给卷填起始章 / 结束章，年表节点和伏笔挂上章号，这里就会出现一张横向对照图。
+      </div>
+    )
+  }
+
+  /** 刻度：两端 + 三等分。去重后按位置排，避免 max 很小时刻度挤成一坨 */
+  const ticks = [...new Set([1, Math.round(max / 4), Math.round(max / 2), Math.round((max * 3) / 4), max])]
+    .filter((n) => n >= 1 && n <= max)
+    .sort((a, b) => a - b)
+
+  /** 年表点：与前一个点的间距 ≥8% 才写字，否则只留点 —— 挤在一起的字等于没字 */
+  const pinLabels = pins.map((p, i) => {
+    const prev = i > 0 ? pins[i - 1].left : -100
+    return Math.abs(p.left - prev) >= 8
+  })
+
+  /** 伏笔最多画 8 行（一行 13px，再多这一节就要滚起来了）；多出来的明说还剩几条 */
+  const FS_ROWS = 8
+  const fsRows = spans.slice(0, FS_ROWS)
+  const fsRest = spans.length - fsRows.length
+
+  return (
+    <div className="space-y-2.5">
+      <p className="text-small leading-relaxed text-ink/85" data-testid="nf-lane-head">
+        {head}
+      </p>
+
+      <div className="rounded-xl border border-line/70 bg-paper/40 px-3 pb-2.5 pt-1.5">
+        {/* 刻度 */}
+        <div className="relative mb-1 h-4 text-small tabular-nums text-ink-soft/70" data-testid="nf-lane-axis">
+          {ticks.map((n, i) => (
+            <span
+              key={n}
+              className={`absolute ${i === 0 ? '' : i === ticks.length - 1 ? '-translate-x-full' : '-translate-x-1/2'}`}
+              style={{ left: `${pctOf(n, max)}%` }}
+            >
+              {n}
+            </span>
+          ))}
+        </div>
+
+        {/* 泳道 1 · 卷 */}
+        <div className="flex items-center gap-2">
+          <span className="w-11 shrink-0 text-small text-ink-soft">卷</span>
+          <div className={`relative ${LANE_H} min-w-0 flex-1`} data-testid="nf-lane-vol">
+            {bands.map((b) => (
+              <div
+                key={b.id}
+                className="absolute inset-y-0 flex items-center overflow-hidden rounded-md border border-brand/35 bg-brand/[0.12] px-1.5 text-small text-ink"
+                style={{ left: `${b.left}%`, width: `${b.width}%` }}
+                title={`${b.label} · 第 ${b.from}–${b.to} 章${b.hint ? ` · ${b.hint}` : ''}`}
+              >
+                <span className="truncate">{b.label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* 泳道 2 · 年表：标签排在点上方、但**留在泳道内**（上一版放到泳道外，压到卷带上去了） */}
+        <div className="mt-1 flex items-end gap-2">
+          <span className="w-11 shrink-0 pb-0.5 text-small text-ink-soft">年表</span>
+          <div className="relative h-10 min-w-0 flex-1" data-testid="nf-lane-pin">
+            {/* 基线画在点心上（9px），否则点悬在线外，看着像两行 */}
+            <span className="absolute inset-x-0 bottom-[9px] h-px bg-line" aria-hidden />
+            {pins.map((p, i) => (
+              <div
+                key={p.id}
+                className="absolute bottom-1"
+                style={{ left: `${p.left}%` }}
+                data-flashback={p.flashback ? '1' : '0'}
+              >
+                <span
+                  className={`block h-2.5 w-2.5 -translate-x-1/2 rounded-full ring-2 ring-paper ${
+                    p.flashback ? 'bg-warn-dot' : 'bg-brand'
+                  }`}
+                  title={`${p.label} · 第 ${p.ch} 章${p.hint ? ` · ${p.hint}` : ''}${p.flashback ? '（倒叙披露）' : ''}`}
+                />
+                {pinLabels[i] && (
+                  <span className="absolute bottom-full left-1/2 mb-0.5 -translate-x-1/2 whitespace-nowrap text-small leading-none text-ink-soft">
+                    {clip(p.label, 8)}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* 泳道 3 · 伏笔：一条一行。
+            挤在同一行时 8 条区间会糊成一条灰带，跨度全看不见 —— 分行是这张图唯一能读出跨度的办法 */}
+        {/* 里面全是 absolute，不显式给高度就会塌成 0 —— 伏笔会直接画到下面的账表上 */}
+        <div className="mt-2 flex items-start gap-2">
+          <span className="w-11 shrink-0 pt-0.5 text-small text-ink-soft">伏笔</span>
+          <div
+            className="relative min-w-0 flex-1"
+            data-testid="nf-lane-fs"
+            style={{ height: `${Math.max(16, fsRows.length * 13 + (fsRest > 0 ? 18 : 0))}px` }}
+          >
+            {fsRows.length === 0 ? (
+              <div className="h-3.5 text-small leading-none text-ink-soft/70">没有两头都标了章的伏笔</div>
+            ) : (
+              fsRows.map((s, i) => (
+                <div
+                  key={s.id}
+                  data-state={s.state}
+                  className={`absolute rounded-full ${
+                    s.state === 'late' ? 'bg-warn-dot' : s.state === 'resolved' ? 'bg-brand/45' : 'bg-ink-soft/30'
+                  }`}
+                  style={{ left: `${s.left}%`, width: `${s.width}%`, top: `${i * 13}px`, height: '7px' }}
+                  title={`${s.hint || s.label} · 第 ${s.from} 章埋 → 第 ${s.to} 章${s.toIsActual ? '实际回收' : '计划回收'}${
+                    s.state === 'late' ? '（已逾期）' : ''
+                  }`}
+                />
+              ))
+            )}
+            {fsRest > 0 && (
+              <div
+                className="absolute text-small leading-none text-ink-soft/70"
+                style={{ top: `${fsRows.length * 13 + 2}px` }}
+              >
+                另外 {fsRest} 条画不下（去伏笔簿看）
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* 每卷一笔账 */}
+      {ledger.length > 0 && (
+        <div className="space-y-1" data-testid="nf-lane-ledger">
+          {ledger.map((v) => (
+            <div key={v.id} className="flex flex-wrap items-baseline gap-x-2 text-small leading-relaxed">
+              <span className="font-medium text-ink">{v.label}</span>
+              <span className="tabular-nums text-ink-soft/80">
+                {v.from}–{v.to} 章
+              </span>
+              <span className="tabular-nums text-ink-soft/80">埋 {v.setups}</span>
+              <span className="tabular-nums text-ink-soft/80">本卷收 {v.echoes}</span>
+              {v.carried > 0 && (
+                <span className="rounded bg-warn-bg px-1 text-warn-ink tabular-nums">欠 {v.carried} 条到后面收</span>
+              )}
+              {v.pins > 0 && <span className="tabular-nums text-ink-soft/80">年表 {v.pins}</span>}
+            </div>
+          ))}
+        </div>
+      )}
+      {/* 轴外的：只报数，不猜位置 */}
+      {(offVol > 0 || offPin > 0 || offFs.noPlant > 0 || offFs.noEnd > 0) && (
+        <p className="text-small leading-relaxed text-ink-soft/85" data-testid="nf-lane-off">
+          摆不上轴（没章号就不编位置）·{' '}
+          {[
+            offVol > 0 ? `${offVol} 卷没标章范围` : '',
+            offPin > 0 ? `${offPin} 个年表节点没挂披露章` : '',
+            offFs.noPlant > 0 ? `${offFs.noPlant} 条伏笔没记埋设章` : '',
+            offFs.noEnd > 0 ? `${offFs.noEnd} 条伏笔没定回收章` : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      )}
+    </div>
+  )
+}
+
+
