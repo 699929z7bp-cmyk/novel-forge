@@ -1527,28 +1527,31 @@ body[data-down~='meta'] .kb[data-k='meta'] {
    用户手动选的明暗与配色调子依旧生效，节日是叠加上来的一层氛围。
    ============================================================ */
 
-/* —— 各节日品牌色与顶部光晕（浅色） —— */
-html[data-festival='spring']    { --color-brand: #c0392b; --color-brand-deep: #8d2418; --color-accent: #d9a441; --paper-glow: #fbe9e4; }
-html[data-festival='lantern']  { --color-brand: #d2691e; --color-brand-deep: #9a4a12; --color-accent: #e8b84b; --paper-glow: #fbf1e2; }
-html[data-festival='midautumn']{ --color-brand: #a8791f; --color-brand-deep: #7a5614; --color-accent: #e0b34e; --paper-glow: #f7efd9; }
-html[data-festival='dragon']   { --color-brand: #2f7d5b; --color-brand-deep: #1f573e; --color-accent: #6b9e3f; --paper-glow: #e9f2e8; }
-html[data-festival='qixi']     { --color-brand: #6a5acd; --color-brand-deep: #4a3a99; --color-accent: #e8c46a; --paper-glow: #eceaf6; }
-html[data-festival='national'] { --color-brand: #c8161d; --color-brand-deep: #8f0f14; --color-accent: #e8b84b; --paper-glow: #fbeaea; }
-html[data-festival='newyear']  { --color-brand: #3b5bdb; --color-brand-deep: #2c46ad; --color-accent: #e8b84b; --paper-glow: #eceffb; }
+/* —— 各节日品牌色、光晕与装饰三色（浅色） ——
+   --fest-a 主色 / --fest-b 副色 / --fest-c 光色：顶栏底线、侧栏徽记光环、徽标圆点、
+   装饰主体都从这三色取，加一个新节日只要多填一行。
+   （设置页「试看」色点用的是 src/lib/festival.ts 里同一组色，改色时两处一起改。） */
+html[data-festival='spring']    { --color-brand: #c0392b; --color-brand-deep: #8d2418; --color-accent: #d9a441; --paper-glow: #fbe9e4; --fest-a: #c0392b; --fest-b: #8d2418; --fest-c: #e8b84b; }
+html[data-festival='lantern']  { --color-brand: #d2691e; --color-brand-deep: #9a4a12; --color-accent: #e8b84b; --paper-glow: #fbf1e2; --fest-a: #d2691e; --fest-b: #a8480f; --fest-c: #f0c06a; }
+html[data-festival='midautumn']{ --color-brand: #a8791f; --color-brand-deep: #7a5614; --color-accent: #e0b34e; --paper-glow: #f7efd9; --fest-a: #a8791f; --fest-b: #7a5614; --fest-c: #e0b34e; }
+html[data-festival='dragon']   { --color-brand: #2f7d5b; --color-brand-deep: #1f573e; --color-accent: #6b9e3f; --paper-glow: #e9f2e8; --fest-a: #2f7d5b; --fest-b: #1f573e; --fest-c: #6b9e3f; }
+html[data-festival='qixi']     { --color-brand: #6a5acd; --color-brand-deep: #4a3a99; --color-accent: #e8c46a; --paper-glow: #eceaf6; --fest-a: #6a5acd; --fest-b: #4a3a99; --fest-c: #e8c46a; }
+html[data-festival='national'] { --color-brand: #c8161d; --color-brand-deep: #8f0f14; --color-accent: #e8b84b; --paper-glow: #fbeaea; --fest-a: #c8161d; --fest-b: #8f0f14; --fest-c: #e8b84b; }
+html[data-festival='newyear']  { --color-brand: #3b5bdb; --color-brand-deep: #2c46ad; --color-accent: #e8b84b; --paper-glow: #eceffb; --fest-a: #3b5bdb; --fest-b: #2c46ad; --fest-c: #e8b84b; }
 /* 圣诞不在这张表里：它在下面单独一档，配色与装饰都更浓（见「圣诞：比别的节日浓一档」） */
-html[data-festival='valentine']{ --color-brand: #d65a7a; --color-brand-deep: #9e3a55; --color-accent: #e8a7b8; --paper-glow: #fbeef1; }
+html[data-festival='valentine']{ --color-brand: #d65a7a; --color-brand-deep: #9e3a55; --color-accent: #e8a7b8; --paper-glow: #fbeef1; --fest-a: #d65a7a; --fest-b: #9e3a55; --fest-c: #e8a7b8; }
 
-/* 深色下只压暗光晕，品牌色沿用上面偏亮的值 */
-html.dark[data-festival='spring']    { --paper-glow: #2a1512; }
-html.dark[data-festival='lantern']  { --paper-glow: #2a1d10; }
-html.dark[data-festival='midautumn']{ --paper-glow: #241f10; }
-html.dark[data-festival='dragon']   { --paper-glow: #11201a; }
-html.dark[data-festival='qixi']     { --paper-glow: #181626; }
-html.dark[data-festival='national'] { --paper-glow: #261213; }
-html.dark[data-festival='newyear']  { --paper-glow: #131829; }
+/* 深色下压暗光晕，装饰色提亮一档：暗底上的深红等于没有 */
+html.dark[data-festival='spring']    { --paper-glow: #2a1512; --fest-c: #f0c96a; }
+html.dark[data-festival='lantern']  { --paper-glow: #2a1d10; --fest-c: #ffd98a; }
+html.dark[data-festival='midautumn']{ --paper-glow: #241f10; --fest-c: #f2cd72; }
+html.dark[data-festival='dragon']   { --paper-glow: #11201a; --fest-a: #3f9e73; --fest-c: #8fc070; }
+html.dark[data-festival='qixi']     { --paper-glow: #181626; --fest-a: #8b7ae8; --fest-c: #f2d78a; }
+html.dark[data-festival='national'] { --paper-glow: #261213; --fest-a: #e0363c; --fest-c: #f5cb6b; }
+html.dark[data-festival='newyear']  { --paper-glow: #131829; --fest-a: #5b78f0; --fest-c: #f5cb6b; }
 /* 圣诞的深色光晕同上，写在它自己的那一段 */
 
-html.dark[data-festival='valentine']{ --paper-glow: #25141a; }
+html.dark[data-festival='valentine']{ --paper-glow: #25141a; --fest-a: #e0748f; --fest-c: #f3c0cd; }
 
 /* 氛围容器：贴在背景层，任何装饰都不响应点击 */
 .fest-overlay {
@@ -1584,8 +1587,9 @@ html.dark[data-festival='valentine']{ --paper-glow: #25141a; }
   width: var(--size, 4px);
   height: var(--size, 4px);
   border-radius: 50%;
-  background: #fff;
-  opacity: 0.7;
+  background: var(--c, #fff);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--c, #fff) 70%, transparent);
+  opacity: 0.75;
   animation: fest-twinkle var(--dur, 3s) ease-in-out var(--delay, 0s) infinite;
 }
 
@@ -1594,84 +1598,39 @@ html.dark[data-festival='valentine']{ --paper-glow: #25141a; }
   50%      { opacity: 0.95; transform: scale(1.15); }
 }
 
-/* 灯笼（春节 / 元宵）：提绳 + 灯身 + 金箍 + 穗子，整体轻摇 */
-.fest-lantern {
-  position: absolute;
-  top: 16px;
-  width: 56px;
-  height: 64px;
-  transform-origin: top center;
-  animation: fest-sway 4.5s ease-in-out infinite;
-}
-.fest-lantern::before {
-  content: '';
-  position: absolute;
-  top: -16px;
-  left: 50%;
-  width: 1px;
-  height: 16px;
-  background: color-mix(in srgb, var(--color-accent) 70%, transparent);
-}
-.fest-lantern .fest-lantern-body {
-  position: absolute;
-  inset: 6px 4px;
-  border-radius: 50% / 46%;
-  background: radial-gradient(circle at 32% 28%, #ff8a75, #c0392b 70%);
-  box-shadow: 0 0 24px color-mix(in srgb, #c0392b 45%, transparent);
-}
-.fest-lantern .fest-lantern-cap {
-  position: absolute;
-  left: 50%;
-  width: 26px;
-  height: 6px;
-  transform: translateX(-50%);
-  border-radius: 3px;
-  background: var(--color-accent);
-}
-.fest-lantern .fest-lantern-cap.top { top: 0; }
-.fest-lantern .fest-lantern-cap.bottom { bottom: 0; }
-.fest-lantern .fest-lantern-tail {
-  position: absolute;
-  bottom: -12px;
-  left: 50%;
-  width: 2px;
-  height: 14px;
-  transform: translateX(-50%);
-  background: var(--color-accent);
-}
-
 @keyframes fest-sway {
   0%, 100% { transform: rotate(-4deg); }
   50%      { transform: rotate(4deg); }
 }
 
-/* 中秋圆月 + 月晕 */
+/* 中秋月：一团从右上角化开的柔光。
+   早先是一枚实心圆片——颜色一抬到正文之上，它就把顶栏右侧那几个按钮整块盖掉了；
+   改成边缘透明的径向渐变，月还在，按钮也还看得见。 */
 .fest-moon {
   position: absolute;
-  top: 30px;
-  right: 40px;
-  width: 86px;
-  height: 86px;
+  top: 48px;
+  right: -18px;
+  width: 200px;
+  height: 200px;
   border-radius: 50%;
-  background: radial-gradient(circle at 36% 32%, #fff7e2, #f0d98a 72%);
-  box-shadow: 0 0 60px 18px color-mix(in srgb, #e0b34e 30%, transparent);
-}
-.fest-moon::after {
-  content: '';
-  position: absolute;
-  inset: 18%;
-  border-radius: 50%;
-  background: radial-gradient(circle at 60% 60%, rgba(180,150,80,0.18), transparent 60%);
+  background: radial-gradient(
+    circle at 50% 50%,
+    color-mix(in srgb, #fff7e2 72%, transparent) 0%,
+    color-mix(in srgb, #f0d98a 55%, transparent) 26%,
+    color-mix(in srgb, #e0b34e 22%, transparent) 46%,
+    transparent 68%
+  );
+  opacity: 0.7;
 }
 
-/* 国庆顶部流光 */
+/* 国庆顶部流光：贴在顶栏下沿（56px），上面被不透明顶栏盖住就看不见了 */
 .fest-streamer {
   position: absolute;
-  top: 0;
+  top: 56px;
   left: 0;
   right: 0;
-  height: 4px;
-  background: linear-gradient(90deg, #c8161d, #e8b84b, #c8161d);
+  height: 3px;
+  background: linear-gradient(90deg, var(--fest-a), var(--fest-c), var(--fest-a));
   background-size: 200% 100%;
   animation: fest-slide 2.6s linear infinite;
 }
@@ -1682,7 +1641,7 @@ html.dark[data-festival='valentine']{ --paper-glow: #25141a; }
 }
 
 /* —— 圣诞：比别的节日浓一档 ——
-   别的节日只换品牌色 + 一层粒子。圣诞在岁末，是作者最想要「有点节日气」的几天：
+   别的节日是「配色 + 一层装饰」，圣诞在岁末，是作者最想要「有点节日气」的几天：
    松枝绿压深一档、红与金入场、页头挂一串灯、雪分三层往下落。
    仍然不动底色与文字色，只动品牌 / 点缀 / 光晕，保证正文可读。 */
 html[data-festival='christmas']{
@@ -1694,22 +1653,55 @@ html[data-festival='christmas']{
   --fest-gold: #c9a227;
   /* 浅色纸上的纯白雪花等于看不见，用一点冷蓝灰 */
   --fest-snow: #b8cfe2;
+  --fest-a: #0f5138;
+  --fest-b: #c31f2b;
+  --fest-c: #c9a227;
   --paper-glow: #e3f1e8;
 }
 html.dark[data-festival='christmas']{
   --paper-glow: #0c1a13;
   --fest-gold: #e0bd5c;
+  --fest-c: #e0bd5c;
   --fest-snow: #ffffff;
 }
 
-/* 装饰层抬到正文之上（仍低于顶栏 z-20、弹层 z-50、命令面板 z-60）：
-   压在内容底下的雪花等于没有，这一条是「浓烈」的前提。 */
-/* 抬到顶栏（z-20）之上，仍低于弹层（z-50）与命令面板（z-60）：
-   灯串要压在窗口上沿才像挂着的，压在顶栏底下只看得见左边一截。 */
+/* ============================================================
+   节日通用三条：装饰层高度、顶栏底线、侧栏徽记光环
+   加新节日不用再写一遍，只填上面那张色表。
+   ============================================================ */
+
+/* 装饰层抬到正文之上，仍低于顶栏（z-20）、弹层（z-50）、命令面板（z-60）。
+   压在内容底下的装饰等于没有，这一条是「浓烈」的前提；
+   装饰一律挂在顶栏下沿（56px）往下，所以不会盖住顶栏那几个按钮。
+   圣诞例外：它的灯串要横在窗口上沿，压在顶栏下面只看得见左边一截，单独抬到 24。 */
+html[data-festival] .fest-overlay { z-index: 15; }
 html[data-festival='christmas'] .fest-overlay { z-index: 24; }
 
-/* 顶栏底部一条红绿金细线：一眼知道今天是节日，又不占一像素高度 */
-html[data-festival='christmas'] .hdr-paper::after {
+/* 顶栏下沿的一层节日色雾：白纸上的浅色装饰本来几乎看不见，
+   用一层极淡的主色压下来（浅色 multiply / 深色 screen），页面顶部立刻有底色。
+   只在顶部 200px 内，越往下越透明，不干扰读正文。 */
+.fest-wash {
+  position: absolute;
+  top: 56px;
+  left: 0;
+  right: 0;
+  height: 200px;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--fest-a) 13%, transparent),
+    color-mix(in srgb, var(--fest-c) 7%, transparent) 46%,
+    transparent 84%
+  );
+  mix-blend-mode: multiply;
+}
+html.dark .fest-wash {
+  mix-blend-mode: screen;
+  opacity: 0.55;
+}
+
+/* 顶栏底部一条三色细线：一眼知道今天是节日，又不占一像素高度 */
+html[data-festival] .hdr-paper::after {
   content: '';
   position: absolute;
   left: 0;
@@ -1717,27 +1709,19 @@ html[data-festival='christmas'] .hdr-paper::after {
   bottom: 0;
   height: 2px;
   pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    var(--fest-red),
-    var(--fest-gold) 18%,
-    var(--fest-pine) 38%,
-    var(--fest-red) 58%,
-    var(--fest-gold) 78%,
-    var(--fest-pine)
-  );
+  background: linear-gradient(90deg, var(--fest-a), var(--fest-c) 22%, var(--fest-b) 46%, var(--fest-c) 72%, var(--fest-a));
   opacity: 0.85;
 }
 
-/* 侧栏那个「墨」标记：加一圈金环 + 一颗红果 */
-html[data-festival='christmas'] [data-fest='mark'] {
+/* 侧栏那个「墨」标记：一圈光色环 + 一颗副色小点 */
+html[data-festival] [data-fest='mark'] {
   position: relative;
   box-shadow:
-    0 0 0 3px color-mix(in srgb, var(--fest-gold) 52%, transparent),
-    0 0 0 5px color-mix(in srgb, var(--fest-pine) 16%, transparent),
+    0 0 0 3px color-mix(in srgb, var(--fest-c) 52%, transparent),
+    0 0 0 5px color-mix(in srgb, var(--fest-a) 18%, transparent),
     0 8px 18px -10px rgba(0, 0, 0, 0.55);
 }
-html[data-festival='christmas'] [data-fest='mark']::after {
+html[data-festival] [data-fest='mark']::after {
   content: '';
   position: absolute;
   top: -4px;
@@ -1745,11 +1729,11 @@ html[data-festival='christmas'] [data-fest='mark']::after {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: radial-gradient(circle at 32% 28%, #ff7a6e, var(--fest-red));
-  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--fest-pine) 26%, transparent);
+  background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--fest-b) 52%, #fff), var(--fest-b));
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--fest-a) 26%, transparent);
 }
 
-/* 顶部灯串：一条松枝线 + 一串错峰闪烁的灯泡 */
+/* 顶部灯串（圣诞）：一条松枝线 + 一串错峰闪烁的灯泡 */
 .fest-garland {
   position: absolute;
   top: 0;
@@ -1793,6 +1777,165 @@ html[data-festival='christmas'] [data-fest='mark']::after {
   box-shadow: 0 0 3px color-mix(in srgb, var(--fest-snow) 55%, transparent);
 }
 
+/* ============================================================
+   顶栏下沿的悬挂带（春节 / 元宵的小灯笼、国庆 / 跨年的彩旗）
+   挂在 56px 下沿，正好落在页面标题上方那条留白里；
+   用 margin-left 而不是 translateX 定位，因为摇摆动画要占用 transform。
+   ============================================================ */
+.fest-hang {
+  position: absolute;
+  top: 56px;
+  left: 0;
+  right: 0;
+  height: 52px;
+  pointer-events: none;
+}
+/* 一条极淡的彩绳：没有绳，灯笼就是几颗红点浮在空中 */
+.fest-hang::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: color-mix(in srgb, var(--fest-c) 34%, transparent);
+}
+.fest-hang-lantern {
+  position: absolute;
+  top: 0;
+  width: 20px;
+  height: 26px;
+  margin-left: -10px;
+  transform-origin: top center;
+  animation: fest-sway 5.2s ease-in-out var(--d, 0s) infinite;
+}
+.fest-hang-lantern::before {
+  content: '';
+  position: absolute;
+  top: calc(-1 * var(--drop, 8px));
+  left: 50%;
+  width: 1px;
+  height: var(--drop, 8px);
+  background: color-mix(in srgb, var(--fest-c) 70%, transparent);
+}
+.fest-hang-lantern > i {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50% / 44%;
+  background: radial-gradient(circle at 34% 30%, color-mix(in srgb, var(--pc, #c0392b) 45%, #fff), var(--pc, #c0392b) 74%);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--pc, #c0392b) 50%, transparent);
+}
+/* 上下两道金箍 + 一截穗子：二十像素的东西，只有这三笔能让人认出是灯笼 */
+.fest-hang-lantern > i::before,
+.fest-hang-lantern > i::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 12px;
+  height: 2.5px;
+  margin-left: -6px;
+  border-radius: 1.5px;
+  background: var(--fest-c);
+}
+.fest-hang-lantern > i::before { top: -1px; }
+.fest-hang-lantern > i::after {
+  width: 3px;
+  height: 8px;
+  margin-left: -1.5px;
+  bottom: -7px;
+  opacity: 0.85;
+}
+.fest-flag {
+  position: absolute;
+  top: 0;
+  width: 10px;
+  height: 13px;
+  margin-left: -5px;
+  background: var(--c, #c8161d);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  opacity: 0.92;
+  transform-origin: top center;
+  animation: fest-sway 6s ease-in-out var(--d, 0s) infinite;
+}
+
+/* 中秋的云：两层柔光椭圆，横着慢慢漂，月亮才不是一张贴纸 */
+.fest-cloud {
+  position: absolute;
+  width: var(--w, 160px);
+  height: calc(var(--w, 160px) * 0.34);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--fest-c) 62%, transparent), transparent 74%);
+  filter: blur(8px);
+  opacity: 0.5;
+  animation: fest-drift var(--dur, 46s) ease-in-out var(--delay, 0s) infinite alternate;
+}
+
+@keyframes fest-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(var(--dx, 60px), -8px, 0); }
+}
+
+/* 七夕星河：一条斜着的淡光带，缓缓呼吸 */
+.fest-milkyway {
+  position: absolute;
+  top: -16vh;
+  left: -18%;
+  width: 136%;
+  height: 54vh;
+  transform: rotate(-14deg);
+  background: linear-gradient(
+    180deg,
+    transparent,
+    color-mix(in srgb, var(--fest-a) 34%, transparent) 38%,
+    color-mix(in srgb, var(--fest-c) 40%, transparent) 58%,
+    transparent
+  );
+  filter: blur(18px);
+  opacity: 0.8;
+  mix-blend-mode: multiply;
+  animation: fest-breathe 9s ease-in-out infinite;
+}
+html.dark .fest-milkyway {
+  mix-blend-mode: screen;
+  opacity: 0.5;
+}
+
+@keyframes fest-breathe {
+  0%, 100% { opacity: 0.34; }
+  50%      { opacity: 0.58; }
+}
+
+/* 端午五彩绳：顶栏下沿一条五色细绳 */
+.fest-ribbon {
+  position: absolute;
+  top: 56px;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: repeating-linear-gradient(
+    90deg,
+    #c0392b 0 20px,
+    #e8b84b 20px 40px,
+    #2f7d5b 40px 60px,
+    #3b5bdb 60px 80px,
+    #d65a7a 80px 100px
+  );
+  opacity: 0.75;
+}
+
+/* 情人节的心：字形 ♥ 比 CSS 拼出来的形状稳，且能跟着字号缩放 */
+.fest-heart { background: none !important; }
+.fest-heart::before {
+  content: '♥';
+  display: block;
+  font-size: var(--size, 10px);
+  line-height: 1;
+  color: var(--pc, #d65a7a);
+  text-shadow: 0 0 6px color-mix(in srgb, var(--pc, #d65a7a) 45%, transparent);
+}
+
 /* 页头那枚节日徽标 */
 .fest-badge {
   border: 1px solid color-mix(in srgb, var(--color-accent) 32%, transparent);
@@ -1800,9 +1943,9 @@ html[data-festival='christmas'] [data-fest='mark']::after {
   color: color-mix(in srgb, var(--color-accent) 82%, var(--color-ink));
 }
 
-/* 写作专注模式下把节日装饰整层收掉：专注写作时不铺雪、不挂灯 */
+/* 写作专注模式下把节日装饰整层收掉，只留配色与那条顶栏细线 */
 html[data-mode='focus'] .fest-overlay { display: none; }
-html[data-mode='focus'][data-festival='christmas'] .hdr-paper::after { opacity: 0.35; }
+html[data-mode='focus'][data-festival] .hdr-paper::after { opacity: 0.35; }
 
 /* 减弱动效：节日装饰整层不铺，只保留变量覆写带来的配色 */
 @media (prefers-reduced-motion: reduce) {

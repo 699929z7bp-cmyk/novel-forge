@@ -40,6 +40,7 @@ export const SETTINGS: SettingDef[] = [
   { key: 'nf:autosnap-gap', fallback: '600000', scope: 'device', reset: true, note: '定时自动存档间隔（毫秒，默认 10 分钟）' },
   { key: 'nf:aside', fallback: '1', scope: 'device', reset: false, note: '正文右侧栏开合；不算偏好，重置不清' },
   { key: 'nf:festival', fallback: 'on', scope: 'device', reset: false, note: '节日氛围开关（on / off）' },
+  { key: 'nf:festival-preview', fallback: null, scope: 'device', reset: true, note: '节日氛围试看：节日 id，空 = 按真实日期' },
   { key: 'nf:ai-remember', fallback: null, scope: 'device', reset: true, note: "密钥保存策略：'1' 记住 / '0' 不保存 / 缺省仅本次会话" },
   { key: 'nf:ai-key', fallback: null, scope: 'session', reset: true, note: '仅本次会话时的密钥（sessionStorage）' },
   { key: 'nf:ai-key-remember', fallback: null, scope: 'device', reset: true, note: '记住时的密钥密文 enc:v1:…（降级时 plain:…）' },

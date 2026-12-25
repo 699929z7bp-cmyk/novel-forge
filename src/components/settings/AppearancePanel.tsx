@@ -19,7 +19,16 @@ import {
   type ThemePref,
   type ViewMode,
 } from '../../lib/theme'
-import { detectFestival, getFestivalMeta, readFestivalEnabled, saveFestivalEnabled } from '../../lib/festival'
+import {
+  detectFestival,
+  FESTIVALS,
+  getFestivalMeta,
+  readFestivalEnabled,
+  readFestivalPreview,
+  saveFestivalEnabled,
+  saveFestivalPreview,
+  type FestivalId,
+} from '../../lib/festival'
 import { readWritingPref, resetWritingPref, saveWritingPref, type WritingPref } from '../../lib/writingPref'
 
 const FONT_SIZES = [
@@ -65,8 +74,10 @@ export function AppearancePanel() {
     return 40
   })
   const [festOn, setFestOn] = useState(readFestivalEnabled)
+  const [preview, setPreview] = useState<FestivalId | null>(readFestivalPreview)
   const [wp, setWp] = useState<WritingPref>(readWritingPref)
-  const todayMeta = detectFestival() ? getFestivalMeta(detectFestival()!) : null
+  const todayId = detectFestival()
+  const todayMeta = todayId ? getFestivalMeta(todayId) : null
   const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)').matches)
   /** 深色下用深色那一套预览，否则白卡片在暗底上很刺眼 */
   const swatch = (p: (typeof PALETTES)[number]) => (isDark ? p.dark : p.light)
@@ -106,6 +117,18 @@ export function AppearancePanel() {
     // 通知顶层氛围层同标签内即时重算，不必刷新页面
     window.dispatchEvent(new Event('nf:festival'))
   }
+
+  /** 试看：不等节日也能把九套氛围逐一看过；传 null 回到按真实日期 */
+  const pickPreview = (id: FestivalId | null) => {
+    setPreview(id)
+    saveFestivalPreview(id)
+    window.dispatchEvent(new Event('nf:festival'))
+  }
+
+  const chipCls = (on: boolean) =>
+    `flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-small transition-[color,background-color,border-color] ${
+      on ? 'border-brand/45 bg-brand/8 text-ink' : 'border-line text-ink-soft hover:text-ink'
+    }`
 
   // 字数兜底：万字字段入库时 ×10000；空 / 非法不落库，保留旧值
   const onPrefNum = (field: keyof WritingPref, unit: 'word' | 'wan') => (e: ChangeEvent<HTMLInputElement>) => {
@@ -232,19 +255,55 @@ export function AppearancePanel() {
           <button
             type="button"
             onClick={toggleFest}
+            data-testid="nf-fest-toggle"
             className={`rounded-lg border px-3 py-2 text-small transition-[color,background-color,border-color] ${
               festOn ? 'border-brand/45 bg-brand/8 text-ink' : 'border-line text-ink-soft hover:text-ink'
             }`}
           >
             {festOn ? '氛围已开启' : '氛围已关闭'}
           </button>
+          <span className="text-small text-ink-soft/85">{festOn ? '今天按日期走' : '整层装饰与配色都不铺'}</span>
         </div>
+
+        {/* 试看：九个节日不必等到那天才看得到，也方便挑自己喜欢的浓度 */}
+        <div className="mt-3">
+          <div className="mb-1.5 text-small text-ink-soft/85">试看</div>
+          <div className="flex flex-wrap gap-1.5">
+            <button type="button" onClick={() => pickPreview(null)} data-testid="nf-fest-preview-auto" className={chipCls(preview === null)}>
+              按日期
+            </button>
+            {FESTIVALS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => pickPreview(f.id)}
+                data-testid={`nf-fest-preview-${f.id}`}
+                title={f.tagline}
+                className={chipCls(preview === f.id)}
+              >
+                <span
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ background: f.tone[0], boxShadow: `0 0 0 1.5px ${f.tone[1]}` }}
+                  aria-hidden
+                />
+                {f.name}
+                {f.id === todayId && <span className="text-ink-soft/70">今天</span>}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <p className="mt-2 text-small leading-relaxed text-ink-soft/85">
           {!festOn
             ? '氛围已关闭；重新开启后按日期自动换装。'
-            : todayMeta
-              ? `今日 · ${todayMeta.name}：${todayMeta.tagline}`
-              : '今日非节日；到跨年、春节、元宵、端午、七夕、中秋、国庆、圣诞等日子会自动换装。'}
+            : preview
+              ? `正在试看 · ${getFestivalMeta(preview).name}：${getFestivalMeta(preview).tagline}。看完点「按日期」回到今天。`
+              : todayMeta
+                ? `今日 · ${todayMeta.name}：${todayMeta.tagline}`
+                : '今日非节日；到跨年、春节、元宵、端午、七夕、中秋、国庆、圣诞等日子会自动换装。'}
+        </p>
+        <p className="mt-1.5 text-small leading-relaxed text-ink-soft/70">
+          配色与装饰会立刻换；写作专注模式下装饰整层收掉，只留配色。系统开了「减弱动效」时同样不铺装饰。
         </p>
       </Section>
       <Section title="正文排版" desc="字号、行高、每行字数宽度；改动保存到本机，下次进正文页生效。">
