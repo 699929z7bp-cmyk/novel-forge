@@ -173,21 +173,22 @@ try {
     check(`人物字段「${label}」在人物谱系可见`, charBody.includes(label), true)
   }
 
-  /* ---------- 3. 世界观只剩五维，势力维并入势力库 ---------- */
+  /* ---------- 3. 世界观空态建的是「地基四维」：建几条 = 体检判几条 ---------- */
   await page.goto(`${BASE}/#/setting?tab=世界观`, { waitUntil: 'domcontentloaded' })
-  const seedBtn = page.getByRole('button', { name: /按五个维度一次建好/ })
+  const seedBtn = page.getByRole('button', { name: /按地基四维一次建好/ })
   await seedBtn.waitFor({ timeout: 8000 })
-  check('世界观空态给的是「五个维度」', (await seedBtn.innerText()).includes('建五条'), true)
+  check('世界观空态给的是「四维」（与体检的 4 条口径一致）', (await seedBtn.innerText()).includes('建四条'), true)
   await seedBtn.click()
   await sleep(700)
   const worldRows = await rows.allInnerTexts()
-  check('一次建出 5 条世界观维度', worldRows.length, 5)
+  check('一次建出 4 条世界观维度', worldRows.length, 4)
   check('世界观里没有「势力」维（已并进势力库）', worldRows.some((t) => t.startsWith('势力')), false)
-  for (const d of ['地理', '历史', '规则', '经济', '日常质感']) {
+  for (const d of ['地理', '历史', '规则', '经济']) {
     check(`世界观含维度「${d}」`, worldRows.some((t) => t.includes(d)), true)
   }
+  check('体检判的 4 条与建出来的 4 条对得上（不再多建「日常质感」）', worldRows.some((t) => t.includes('日常质感')), false)
   const worldDb = await dbRows('worldDims')
-  check('世界观落库正好 5 条且无势力维', [worldDb.length, worldDb.some((w) => w.dimension === '势力')], [5, false])
+  check('世界观落库正好 4 条且无势力维', [worldDb.length, worldDb.some((w) => w.dimension === '势力')], [4, false])
 
   /* ---------- 4. 三栏：列表宽度 / 行数 / 点行展开详情 ---------- */
   await openTab('势力')
@@ -199,11 +200,12 @@ try {
   check('点行后右栏展开这条的名称', await field('name').inputValue(), '青云宗')
   check('详情里仍有势力正文的理念字段', await page.locator('[data-setting-field="ideology"]').count(), 1)
 
-  /* ---------- 5. 密度三档与本地记忆 ---------- */
+  /* ---------- 5. 密度两档与本地记忆（第三档「密集」已删：砍掉摘要就只剩名字，读不了） ---------- */
   const rowMetric = async () =>
     rows.first().evaluate((el) => ({
       minH: getComputedStyle(el).minHeight,
       h: Math.round(el.getBoundingClientRect().height),
+      hasSummary: el.innerText.trim().split('\n').length > 1,
     }))
   const mComfy = await rowMetric()
   check('宽松档最小行高 56px', mComfy.minH, '56px')
@@ -211,15 +213,12 @@ try {
   await sleep(250)
   const mCompact = await rowMetric()
   check('紧凑档最小行高 44px', mCompact.minH, '44px')
-  await densityBtn.click()
+  check('密度按钮文案跟着变', await densityBtn.innerText(), '紧凑')
+  check('紧凑档仍然显示摘要（两档都能读）', mCompact.hasSummary, true)
+  check('密度写进本机偏好', await page.evaluate(() => localStorage.getItem('nf:setting-density')), 'compact')
+  await densityBtn.click() // 只有两档，再点一轮回到宽松
   await sleep(250)
-  const mTight = await rowMetric()
-  check('密集档最小行高 32px', mTight.minH, '32px')
-  check('密集档实际行高明显矮于宽松档', mTight.h < mComfy.h, true)
-  check('密度按钮文案跟着变', await densityBtn.innerText(), '密集')
-  check('密度写进本机偏好', await page.evaluate(() => localStorage.getItem('nf:setting-density')), 'tight')
-  await densityBtn.click() // 转回宽松，后面按 56 的坐标算
-  await sleep(250)
+  check('两档循环：再点一次回到宽松', await densityBtn.innerText(), '宽松')
 
   /* ---------- 6. 栏内搜索 / 快筛 / 计数 / URL ---------- */
   const search = page.getByRole('textbox', { name: '搜索这一栏' })
@@ -251,10 +250,11 @@ try {
     await page.locator('[data-setting-field="type"] option').evaluateAll((els) => els.map((e) => e.textContent.trim()))
   ).filter((t) => t && t !== '未选')
   check(
-    '名词类型只剩六类：地名/组织/物品/概念/称谓/事件',
-    typeOptions.slice(0, 6),
-    ['地名', '组织', '物品', '概念', '称谓', '事件'],
+    '名词类型只剩五类：地名/物品/概念/称谓/事件',
+    typeOptions.slice(0, 5),
+    ['地名', '物品', '概念', '称谓', '事件'],
   )
+  check('「组织」不能再新建，只在势力栏建', typeOptions.slice(0, 5).includes('组织'), false)
   check('老数据的旧类型「势力」仍在下拉里，不会被清空', typeOptions.includes('势力'), true)
   check('旧类型不会被当成新选项（人物不在列表）', typeOptions.includes('人物'), false)
   const noteText = await page.locator('main').first().innerText()

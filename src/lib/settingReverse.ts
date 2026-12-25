@@ -21,6 +21,15 @@ export type ReverseType = '地名' | '组织' | '物品' | '概念' | '称谓' |
 
 export const REVERSE_TYPES: ReverseType[] = ['地名', '组织', '物品', '概念', '称谓', '事件']
 
+/**
+ * 对话框里能选的类型：不含「组织」。
+ *
+ * 反推仍然要认得出宗门 / 世家（否则「巡夜司」这种反复出现的专名永远捞不上来），
+ * 所以 REVERSE_TYPES 保留「组织」，用来标记「这条是组织类」；
+ * 但名词表不再收组织（去势力栏建），因此这一条只用来提示，不作为可选项。
+ */
+export const REVERSE_PICK_TYPES: ReverseType[] = REVERSE_TYPES.filter((t) => t !== '组织')
+
 /** 后缀 → 类型。长后缀优先（「宗门」不被「门」抢走） */
 const SUFFIX_PAIRS: [string, ReverseType][] = [
   ['宗门', '组织'],

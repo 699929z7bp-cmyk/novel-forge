@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Dialog } from './Dialog'
 import { Btn, Input } from './ui'
-import { applyFixes, suggestUnit, summarizeFixes, type FixKind } from '../lib/settingFix'
+import { applyFixes, summarizeFixes, type FixKind } from '../lib/settingFix'
 import type { ID } from '../db/types'
 import { toast } from '../lib/toast'
 
@@ -9,18 +9,19 @@ import { toast } from '../lib/toast'
  * 自检「一键修复」面板（U-4）。
  *
  * 为什么要有这一层而不是「点一下直接改完」：
- *   四类里有两类（单位、释放卷）机器不可能知道答案，硬猜等于替作者编设定。
+ *   释放卷是作者的决定，机器不可能知道，硬猜等于替作者编设定。
  *   所以面板把「要改哪几类 + 需要你给的那个值」摆在一起，勾选后一次落地。
  * 每条修复都写历史，并给一个「撤销」。
+ *
+ * 批次 B 起只剩两类：夹卷号、补释放卷。「自动起名」和「全书套一个单位」
+ * 因为会造出假数据被删掉了 —— 理由见 lib/settingFix.ts 顶部。
  */
 export function SettingFixDialog({
-  projectId,
   items,
   volumeCount,
   onClose,
   onDone,
 }: {
-  projectId: ID
   items: { kind: string; table: string; id?: ID }[]
   volumeCount: number
   onClose: () => void
@@ -28,37 +29,23 @@ export function SettingFixDialog({
 }) {
   const options = useMemo(() => summarizeFixes(items), [items])
   const [kinds, setKinds] = useState<FixKind[]>(() => options.map((o) => o.kind))
-  const [unit, setUnit] = useState('')
   const [volume, setVolume] = useState('1')
   const [busy, setBusy] = useState(false)
 
-  useEffect(() => {
-    let alive = true
-    suggestUnit(projectId)
-      .then((u) => {
-        if (alive && u) setUnit((cur) => cur || u)
-      })
-      .catch(() => {})
-    return () => {
-      alive = false
-    }
-  }, [projectId])
 
   const toggle = (k: FixKind) => {
     setKinds((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]))
   }
 
   const total = options.filter((o) => kinds.includes(o.kind)).reduce((n, o) => n + o.count, 0)
-  const needUnit = kinds.includes('unit') && !unit.trim()
   const needVolume = kinds.includes('volume') && !(Number(volume) >= 1)
-  const canRun = total > 0 && !needUnit && !needVolume && !busy
+  const canRun = total > 0 && !needVolume && !busy
 
   const run = async () => {
     setBusy(true)
     try {
       const res = await applyFixes(items, {
         kinds,
-        unit,
         volume: Number(volume),
         volumeCount: volumeCount || undefined,
       })
@@ -127,19 +114,7 @@ export function SettingFixDialog({
                       <span className="mt-0.5 block text-small leading-relaxed text-ink-soft">{o.how}</span>
                     </span>
                   </label>
-                  {on && o.needs === 'unit' && (
-                    <div className="mt-2 flex items-center gap-2 pl-6">
-                      <span className="text-small text-ink-soft">单位</span>
-                      <Input
-                        value={unit}
-                        onChange={(e) => setUnit(e.target.value)}
-                        placeholder="比如 里 / 个 / 天"
-                        aria-label="统一填写的单位"
-                        data-testid="nf-fix-unit"
-                        className="w-32"
-                      />
-                    </div>
-                  )}
+
                   {on && o.needs === 'volume' && (
                     <div className="mt-2 flex items-center gap-2 pl-6">
                       <span className="text-small text-ink-soft">算第几卷释放</span>
@@ -164,7 +139,7 @@ export function SettingFixDialog({
 
         <div className="mt-5 flex items-center justify-between gap-2">
           <span className="text-small text-ink-soft">
-            {needUnit ? '先填一个单位' : needVolume ? '先填第几卷' : `将改动 ${total} 条`}
+            {needVolume ? '先填第几卷' : `将改动 ${total} 条`}
           </span>
           <div className="flex gap-2">
             <Btn variant="ghost" onClick={onClose}>

@@ -16,6 +16,7 @@ import { PageSkeleton, Badge, Btn, Field, Input, PageHeader, ProgressBar, Sectio
 import { ConfirmButton } from '../components/ConfirmButton'
 import { useApp } from '../store/app'
 import { FACTION_TYPES, TERM_TYPES, WORLD_DIMENSIONS } from '../lib/options'
+import { CORE_DIMS } from '../lib/settingStatus'
 import { FactionGraph } from '../components/FactionGraph'
 import { clampVolume } from '../lib/volume'
 import { legacyTermHint, termTypeOptions } from '../lib/termTypes'
@@ -886,10 +887,19 @@ function SettingInner() {
       })
   }
 
+  /**
+   * 空态一键建维度。
+   *
+   * 建几条 = 体检判几条：地基体检只看 CORE_DIMS（地理 / 历史 / 规则 / 经济）。
+   * 以前这里按 WORLD_DIMENSIONS 建五条（多一条「日常质感」），于是作者点了
+   * 「按五个维度一次建好」，体检却报「0/4，缺：地理、历史、规则、经济」——
+   * 看起来像建错了，其实只是两处口径不一致。「日常质感」仍然能在维度下拉里选，
+   * 但它不是卷一的硬要求，不预建。
+   */
   const seedWorld = async () => {
     const t0 = now()
     await db.worldDims.bulkAdd(
-      WORLD_DIMENSIONS.map((d, i) => ({
+      CORE_DIMS.map((d, i) => ({
         projectId,
         dimension: d,
         content: '',
@@ -900,7 +910,7 @@ function SettingInner() {
         updatedAt: t0,
       })),
     )
-    toast('五个维度建好了，挑要写的填 —— 卷一至少放地理、规则、经济')
+    toast('地基四维建好了，逐条填内容 —— 体检按「填了内容的维度」算，建了空行不算')
   }
 
   /**
@@ -1784,7 +1794,6 @@ function SettingInner() {
 
       {fixOpen && (
         <SettingFixDialog
-          projectId={projectId}
           items={audit}
           volumeCount={lists?.vols ?? 0}
           onClose={() => setFixOpen(false)}
@@ -1857,12 +1866,12 @@ function SettingInner() {
               className="flex w-full items-center justify-between gap-3 rounded-xl border border-dashed border-line bg-surface px-3.5 py-2.5 text-left transition hover:border-brand/45"
             >
               <span className="min-w-0">
-                <span className="block text-h3 font-semibold text-ink">按五个维度一次建好</span>
+                <span className="block text-h3 font-semibold text-ink">按地基四维一次建好</span>
                 <span className="mt-0.5 block text-small text-ink-soft">
-                  地理 / 历史 / 规则 / 经济 / 日常质感，内容空着，挑要写的填
+                  地理 / 历史 / 规则 / 经济，内容空着，逐条填；建完体检才开始数
                 </span>
               </span>
-              <span className="shrink-0 text-small text-brand">建五条 →</span>
+              <span className="shrink-0 text-small text-brand">建四条 →</span>
             </button>
           )}
 

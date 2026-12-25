@@ -1,5 +1,5 @@
 /**
- * 设定页 · 第 5 批 U-4 回归：自检「一键修复」。
+ * 设定页 · 第 5 批 U-4 回归：自检「一键修复」（批次 B 收成两类）。
  *
  * 五件事：
  *   1. 自检有可修条目时，「一键修复」按钮在
@@ -139,24 +139,24 @@ await page.goto(`${BASE}/#/setting`, { waitUntil: 'domcontentloaded' })
 await page.getByTestId('nf-fix-open').waitFor({ timeout: 20000 })
 await sleep(800)
 
-/* 1. 面板结构 */
+/* 1. 面板结构：批次 B 起只剩两类（夹卷号 + 补释放卷） */
 await page.getByTestId('nf-fix-open').click()
 await page.getByTestId('nf-fix-panel').waitFor({ timeout: 10000 })
-for (const k of ['unnamed', 'range', 'volume', 'unit']) {
+for (const k of ['range', 'volume']) {
   ok(`面板里有「${k}」这一类`, (await page.getByTestId(`nf-fix-kind-${k}`).count()) === 1)
 }
+ok('「自动起名」不再提供（不编假名）', (await page.getByTestId('nf-fix-kind-unnamed').count()) === 0)
+ok('「全书套一个单位」不再提供（不把二十条一起写错）', (await page.getByTestId('nf-fix-kind-unit').count()) === 0)
+ok('没有单位输入框', (await page.getByTestId('nf-fix-unit').count()) === 0)
 const panel = await page.getByTestId('nf-fix-panel').innerText()
-ok('写明了每条会改成什么', /占位名/.test(panel) && /夹到/.test(panel) && /单位套到/.test(panel))
-ok('默认勾满四类', await page.getByTestId('nf-fix-kind-unit').isChecked())
+ok('写明了每条会改成什么', /夹到/.test(panel) && /套到/.test(panel))
+ok('不再宣传自动起名 / 统一单位', !/占位名/.test(panel) && !/单位套到/.test(panel))
 
-/* 2. 没填单位 → 不能修 */
-await page.getByTestId('nf-fix-unit').fill('')
-ok('没填单位时按钮不可点', await page.getByTestId('nf-fix-run').isDisabled())
-await page.getByTestId('nf-fix-unit').fill('里')
+/* 2. 填释放卷 → 才能修 */
 await page.getByTestId('nf-fix-volume').fill('2')
-ok('填完单位可以点', !(await page.getByTestId('nf-fix-run').isDisabled()))
+ok('填完卷号可以点', !(await page.getByTestId('nf-fix-run').isDisabled()))
 
-/* 3. 修 */
+/* 3. 修：只动卷号，不编名字、不套单位 */
 const before = await readDb()
 check('修前：第 1 条没名字、也没标卷', before.t1, { name: '', vol: null })
 await page.getByTestId('nf-fix-run').click()
@@ -164,10 +164,10 @@ await page.getByTestId('nf-fix-panel').waitFor({ state: 'detached', timeout: 100
 await sleep(1200)
 
 const after = await readDb()
-ok('补了占位名', /名词·未命名 \d+/.test(after.t1.name ?? ''))
 check('没标释放卷的填成第 2 卷', after.t1.vol, 2)
 check('标了第 9 卷的夹到第 3 卷', after.t2.vol, 3)
-check('数值补上单位', after.n1.unit, '里')
+check('没名字的那条仍然没名字（机器不编名字）', after.t1.name, '')
+check('数值没单位仍然没单位（不套统一单位）', after.n1.unit, '')
 const body = await page.evaluate(() => document.body.innerText)
 ok('给了撤销入口', /撤销/.test(body))
 
@@ -175,9 +175,8 @@ ok('给了撤销入口', /撤销/.test(body))
 await page.getByRole('button', { name: '撤销' }).first().click()
 await sleep(1200)
 const back = await readDb()
-check('撤销后第 1 条回到没名字', back.t1, { name: '', vol: null })
+check('撤销后第 1 条回到没标卷', back.t1.vol, null)
 check('撤销后第 9 卷回来', back.t2.vol, 9)
-check('撤销后单位清空', back.n1.unit, '')
 
 check('U-4：无页面异常', errors, [])
 await ctx.close()

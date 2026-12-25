@@ -7,7 +7,7 @@ import { aiChat, aiHealth } from '../lib/ai'
 import { toast } from '../lib/toast'
 import { useApp } from '../store/app'
 import {
-  REVERSE_TYPES,
+  REVERSE_PICK_TYPES,
   extractCandidates,
   parseReverseDrafts,
   reverseMessages,
@@ -71,7 +71,9 @@ export function SettingReverseDialog({ projectId, onClose }: { projectId: number
         { known, minCount: 3, limit: 20 },
       )
       if (!on) return
-      setRows(found.map((c) => ({ ...c, definition: '', picked: true })))
+      // 组织类（宗门 / 世家 / 商会…）默认不勾：它们在名词表里已经不能新建，
+      // 勾上再加进去只会立刻变成一条「旧类型」。这里只提示，让作者去势力栏建。
+      setRows(found.map((c) => ({ ...c, definition: '', picked: c.type !== '组织' })))
     }, 16)
     return () => {
       on = false
@@ -134,9 +136,15 @@ export function SettingReverseDialog({ projectId, onClose }: { projectId: number
     const t = now()
     // 落库前再撞一次：对话框开着的时候别人可能刚加过同名
     const exists = new Set((terms ?? []).map((x) => x.name.trim()))
-    const todo = list.filter((r) => !exists.has(r.name))
+    const orgs = list.filter((r) => r.type === '组织').length
+    const todo = list.filter((r) => r.type !== '组织' && !exists.has(r.name))
     if (!todo.length) {
-      toast('这些名字都已经在名词表里了', 'info')
+      toast(
+        orgs
+          ? `${orgs} 条是组织类：请到「势力」栏建，名词表不再收组织`
+          : '这些名字都已经在名词表里了',
+        'info',
+      )
       return
     }
     await db.transaction('rw', db.terms, async () => {
@@ -154,7 +162,11 @@ export function SettingReverseDialog({ projectId, onClose }: { projectId: number
         } as never)
       }
     })
-    toast(`已加入名词表 ${todo.length} 条，定义还是草案 —— 在名词表里补完再当已定`, 'ok')
+    toast(
+      `已加入名词表 ${todo.length} 条，定义还是草案 —— 在名词表里补完再当已定` +
+        (orgs ? `；另有 ${orgs} 条组织类请到「势力」栏建` : ''),
+      'ok',
+    )
     onClose()
   }
 
@@ -239,7 +251,9 @@ export function SettingReverseDialog({ projectId, onClose }: { projectId: number
                           type="checkbox"
                           data-testid="nf-reverse-pick"
                           checked={r.picked}
+                          disabled={r.type === '组织'}
                           aria-label={`选择 ${r.name}`}
+                          title={r.type === '组织' ? '组织类请到「势力」栏建' : undefined}
                           onChange={(e) => patch(r.name, { picked: e.target.checked })}
                         />
                       </td>
@@ -248,19 +262,29 @@ export function SettingReverseDialog({ projectId, onClose }: { projectId: number
                         {r.quote && <div className="mt-0.5 text-micro leading-relaxed text-ink-soft/80">「{r.quote}」</div>}
                       </td>
                       <td className="px-2 py-1.5">
-                        <Select
-                          value={r.type}
-                          aria-label={`${r.name} 的类型`}
-                          data-testid="nf-reverse-type"
-                          className="h-7 py-0 text-small"
-                          onChange={(e) => patch(r.name, { type: e.target.value as ReverseType })}
-                        >
-                          {REVERSE_TYPES.map((t) => (
-                            <option key={t} value={t}>
-                              {t}
-                            </option>
-                          ))}
-                        </Select>
+                        {r.type === '组织' ? (
+                          <span
+                            data-testid="nf-reverse-org"
+                            className="inline-block text-micro leading-relaxed text-ink-soft"
+                            title="名词表不再收组织：宗门、家族、官府只在「势力」栏建一条"
+                          >
+                            组织 · 去势力栏
+                          </span>
+                        ) : (
+                          <Select
+                            value={r.type}
+                            aria-label={`${r.name} 的类型`}
+                            data-testid="nf-reverse-type"
+                            className="h-7 py-0 text-small"
+                            onChange={(e) => patch(r.name, { type: e.target.value as ReverseType })}
+                          >
+                            {REVERSE_PICK_TYPES.map((t) => (
+                              <option key={t} value={t}>
+                                {t}
+                              </option>
+                            ))}
+                          </Select>
+                        )}
                       </td>
                       <td className="px-2 py-1.5 text-right tabular-nums text-ink-soft">{r.count}</td>
                       <td className="px-2 py-1.5 text-right tabular-nums text-ink-soft">第 {r.firstIndex} 章</td>
