@@ -222,7 +222,7 @@ export function SettingReverseDialog({ projectId, onClose }: { projectId: number
                   data-testid="nf-reverse-ai"
                   disabled={aiBusy || picked.length === 0}
                   onClick={() => void draftWithAi()}
-                  className="rounded border border-brand/40 px-2 py-0.5 text-small text-brand hover:bg-brand/8 disabled:opacity-50"
+                  className="rounded border border-brand/45 px-2 py-0.5 text-small text-brand hover:bg-brand/8 disabled:opacity-50"
                 >
                   {aiBusy ? 'AI 写着…' : `让 AI 写定义（${picked.length} 条）`}
                 </button>

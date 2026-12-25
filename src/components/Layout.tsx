@@ -141,7 +141,7 @@ function SidebarContent({
           onClick={onToggleCollapse}
           title={collapsed ? '展开侧栏' : '折叠侧栏（窄条只留图标）'}
           aria-label={collapsed ? '展开侧栏' : '折叠侧栏'}
-          className="shrink-0 rounded px-1 py-0.5 text-small leading-none text-ink-soft/70 hover:text-ink"
+          className="shrink-0 rounded px-1 py-0.5 text-small leading-none text-ink-soft/85 hover:text-ink"
         >
           {collapsed ? '›' : '‹'}
         </button>
@@ -265,7 +265,7 @@ function SidebarContent({
                 </span>
                 <span>{g.label}</span>
                 <span className="h-px flex-1 bg-line/70" />
-                <span className="text-micro font-normal tabular-nums text-ink-soft/70">
+                <span className="text-micro font-normal tabular-nums text-ink-soft/85">
                   {g.items.filter((to) => done.includes(to)).length}/{g.items.length}
                 </span>
               </button>
@@ -294,7 +294,7 @@ function SidebarContent({
                     className={`${link} ${collapsed ? 'justify-center px-2' : ''}`}
                   >
                     {!collapsed && isStage && (
-                      <span className="w-4 shrink-0 text-center text-small text-ink-soft/70">{s.n}</span>
+                      <span className="w-4 shrink-0 text-center text-small text-ink-soft/85">{s.n}</span>
                     )}
                     <NavIcon to={to} className="w-3.5 h-3.5 shrink-0 text-ink-soft/85" />
                     {!collapsed && <span>{s.label}</span>}
@@ -326,7 +326,7 @@ function SidebarContent({
       {/* 侧栏不再放「设置」：它是偶尔改一次的地方，入口移到右上角头像菜单 + Ctrl+, */}
 
       {backup && !collapsed && (
-        <div className="mx-2 mb-2 rounded-lg border border-brand/35 bg-brand/[0.06] px-2.5 py-2">
+        <div className="mx-2 mb-2 rounded-lg border border-brand/45 bg-brand/[0.06] px-2.5 py-2">
           <div className="text-small leading-relaxed text-ink">
             {backup.days === null ? '这本书还没整库导出过' : `上次整库导出在 ${backup.days} 天前`}
             <span className="text-ink-soft/85"> · 数据只在本机</span>
@@ -336,7 +336,7 @@ function SidebarContent({
               type="button"
               onClick={backup.go}
               disabled={backup.busy}
-              className="rounded border border-brand/45 px-1.5 py-0.5 text-small leading-none text-brand transition-colors hover:bg-brand/10 disabled:opacity-60"
+              className="rounded border border-brand/45 px-1.5 py-0.5 text-small leading-none text-brand transition-colors hover:bg-brand/8 disabled:opacity-60"
             >
               {backup.busy ? '导出中…' : '导出一份'}
             </button>
@@ -868,7 +868,7 @@ export function Layout() {
       {/* 键盘第一个 Tab 落在这里：一次跳过 15 项侧栏 + 9 项顶栏，直达正文 */}
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:border focus:border-line focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-ink focus:shadow-[var(--elev-3)] focus:outline-2 focus:outline-offset-2 focus:outline-brand/60"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:border focus:border-line focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-ink focus:shadow-[var(--elev-3)] focus:outline-2 focus:outline-offset-2 focus:outline-brand/45"
       >
         跳到主要内容
       </a>
@@ -883,7 +883,7 @@ export function Layout() {
                       <Link
                         to="/overview"
                         title={current.title || '未命名作品'}
-                        className="max-w-[130px] min-[1180px]:max-w-[170px] truncate rounded-md px-1 py-0.5 text-small leading-none text-ink-soft/85 transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 min-[1180px]:shrink-0"
+                        className="max-w-[130px] min-[1180px]:max-w-[170px] truncate rounded-md px-1 py-0.5 text-small leading-none text-ink-soft/85 transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45 min-[1180px]:shrink-0"
                       >
                         {current.title || '未命名作品'}
                       </Link>
@@ -893,7 +893,7 @@ export function Layout() {
                     <span className="truncate px-1 text-small text-ink-soft/85">未选择项目</span>
                   )}
                 </li>
-                <li aria-hidden className="select-none px-0.5 text-small text-ink-soft/55">
+                <li aria-hidden className="select-none px-0.5 text-small text-ink-soft/60">
                   /
                 </li>
                 <li className="min-w-0 shrink">
@@ -912,7 +912,7 @@ export function Layout() {
           <div className="flex shrink-0 items-center gap-2.5 text-small text-ink-soft/85">
             <button
               onClick={openPalette}
-              className="tap inline-flex h-7 items-center justify-center gap-1 rounded-md px-1.5 leading-none text-ink-soft/85 transition-[color,background-color] hover-solid hover:text-ink active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
+              className="tap inline-flex h-7 items-center justify-center gap-1 rounded-md px-1.5 leading-none text-ink-soft/85 transition-[color,background-color] hover-solid hover:text-ink active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
               title="跳转页面 / 章节 / 项目（Ctrl 或 ⌘ + K）"
             >
               <span className="sr-only">打开跳转面板</span>
@@ -942,7 +942,7 @@ export function Layout() {
               data-tone={cloud.tone}
               title={cloud.title}
               aria-label={`云端状态：${cloud.text}。${cloud.title}`}
-              className={`tap inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-1.5 leading-none transition-[color,background-color] hover-solid active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 ${CLOUD_TONE[cloud.tone].text}`}
+              className={`tap inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-1.5 leading-none transition-[color,background-color] hover-solid active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45 ${CLOUD_TONE[cloud.tone].text}`}
             >
               <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${CLOUD_TONE[cloud.tone].dot}`} aria-hidden />
               <span className="inline">{cloud.short}</span>
@@ -952,13 +952,13 @@ export function Layout() {
                 to="/ops?focus=today"
                 title={todayLabel}
                 aria-label={todayAria}
-                className="hidden items-baseline gap-1.5 rounded-md px-1.5 py-0.5 tabular-nums transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 min-[1024px]:inline-flex"
+                className="hidden items-baseline gap-1.5 rounded-md px-1.5 py-0.5 tabular-nums transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45 min-[1024px]:inline-flex"
               >
                 <span className="text-ink-soft/85">今日</span>
                 <span className="text-body font-medium leading-none text-ink">{todayWords.toLocaleString()}</span>
                 {dailyGoal > 0 && (
                   <span className="hidden min-[1280px]:inline">
-                    <span className="text-ink-soft/40">/</span>
+                    <span className="text-ink-soft/60">/</span>
                     {dailyGoal.toLocaleString()}
                   </span>
                 )}
@@ -994,7 +994,7 @@ export function Layout() {
                       ? 'bg-danger-dot'
                       : savePhase === 'saving'
                         ? 'animate-pulse bg-brand'
-                        : 'bg-brand/60'
+                        : 'bg-brand/45'
                   }`}
                 />
                 <span className="hidden min-[1280px]:inline">{saveLabel}</span>

@@ -58,7 +58,7 @@ export function AppearanceMenu({ theme, onTheme }: { theme: Theme; onTheme: (nex
             setPalette(readPalette())
             toggle()
           }}
-          className="tap inline-flex h-7 items-center gap-1.5 rounded-md px-1.5 text-small leading-none text-ink-soft transition-colors hover:text-ink hover-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
+          className="tap inline-flex h-7 items-center gap-1.5 rounded-md px-1.5 text-small leading-none text-ink-soft transition-colors hover:text-ink hover-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
           aria-haspopup="menu"
           aria-expanded={open}
           aria-label={`外观：${current.name}，${prefLabel}`}
@@ -90,8 +90,8 @@ export function AppearanceMenu({ theme, onTheme }: { theme: Theme; onTheme: (nex
                 role="menuitemradio"
                 aria-checked={pref === key}
                 onClick={() => pickPref(key)}
-                className={`rounded-md px-1 py-1.5 text-small transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60 ${
-                  pref === key ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover-solid hover:text-ink'
+                className={`rounded-md px-1 py-1.5 text-small transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45 ${
+                  pref === key ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover-solid hover:text-ink'
                 }`}
               >
                 {label}

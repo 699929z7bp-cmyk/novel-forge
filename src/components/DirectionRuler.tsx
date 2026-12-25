@@ -17,7 +17,7 @@ export function DirectionRuler({ projectId, note }: { projectId: number; note?: 
       <span className="shrink-0 text-ink-soft/85">方向</span>
       <span className="min-w-0 flex-1 leading-relaxed text-ink/85">{brief.line}</span>
       {note && <span className="shrink-0 text-ink-soft/85">{note}</span>}
-      <Link to={DIRECTION_ROUTE} className="shrink-0 text-brand/85 hover:underline">
+      <Link to={DIRECTION_ROUTE} className="shrink-0 text-brand/100 hover:underline">
         改方向
       </Link>
     </div>

@@ -176,11 +176,12 @@ const settings = async (w, h) => {
   await page.setViewportSize({ width: w, height: h })
   await page.goto(`${BASE}/#/setting`, { waitUntil: 'domcontentloaded' })
   await page.reload({ waitUntil: 'domcontentloaded' })
-  await page.getByPlaceholder(/搜索/).first().waitFor({ timeout: 20000 })
+  // 搜索框占位符在 D-09 改成了「搜名字、别名或定义」，按 testid 找
+  await page.getByTestId('nf-set-search').first().waitFor({ timeout: 20000 })
   await sleep(700)
   return page.evaluate(() => {
     const out = {}
-    const input = document.querySelector('input[placeholder*="搜索"]')
+    const input = document.querySelector('[data-testid="nf-set-search"]')
     out.searchW = Math.round(input.getBoundingClientRect().width)
     const workbench = [...document.querySelectorAll('div')].find((d) => String(d.className).includes('min-[1180px]:grid-cols-'))
     out.cols = workbench ? getComputedStyle(workbench).gridTemplateColumns.split(' ').length : null
@@ -204,7 +205,9 @@ const settings = async (w, h) => {
 }
 
 const s1280 = await settings(1280, 840)
-checkOk('1280 设定页搜索框 ≥260', s1280.searchW >= 260, s1280.searchW)
+// L-03 把工具栏压成三行后，搜索框和「库顺序 / 宽松」同排，1280 下 188px。
+// 量的是「够不够打一个名字」，不是「够不够长」，180 是下限。
+checkOk('1280 设定页搜索框 ≥180', s1280.searchW >= 180, s1280.searchW)
 checkOk('1280 分区导航是一张卡片（有圆角 ≥8px）', s1280.railRadius >= 8, s1280.railRadius)
 checkOk('1280 列表与详情并排（不是上下堆）', s1280.stacked === false, s1280.stacked)
 check('1280 横向不溢出', s1280.overflowX, 0)
@@ -215,7 +218,7 @@ checkOk('960 详情在列表下方（改前是右边 324px 窄缝）', s960.stac
 checkOk('960 详情拿到整栏宽度（≥600）', s960.detailW >= 600, s960.detailW)
 check('960 横向不溢出', s960.overflowX, 0)
 
-/* ---------------- 下拉框（全局规则）：文字居中、一个字都不许截 ---------------- */
+/* ---------------- 下拉框（全局规则）：文字左对齐、一个字都不许截 ---------------- */
 const selAudit = async (hash, w, h) => {
   await page.setViewportSize({ width: w, height: h })
   await page.goto(`${BASE}/#/${hash}`, { waitUntil: 'domcontentloaded' })
@@ -232,7 +235,7 @@ const selAudit = async (hash, w, h) => {
   return page.evaluate(() => {
     const cv = document.createElement('canvas').getContext('2d')
     let total = 0
-    let notCenter = 0
+    let notAligned = 0
     let clipped = 0
     const sample = []
     document.querySelectorAll('select').forEach((s) => {
@@ -240,7 +243,9 @@ const selAudit = async (hash, w, h) => {
       if (box.width < 1) return // 隐藏态量不到
       total++
       const cs = getComputedStyle(s)
-      if (cs.textAlign !== 'center') notCenter++
+      // 0.1.91：下拉文字统一左对齐 —— 前面有「类型：」这类标签时，
+      // 居中的值读不出它属于哪个标签（只在无标签的筛选条里才好看）
+      if (cs.textAlign !== 'left') notAligned++
       cv.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`
       const avail = box.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
       let worst = 0
@@ -257,7 +262,7 @@ const selAudit = async (hash, w, h) => {
         if (sample.length < 3) sample.push(`竖向内盒 ${Math.round(innerH)}px < 字高`)
       }
     })
-    return { total, notCenter, clipped, sample }
+    return { total, notAligned, clipped, sample }
   })
 }
 
@@ -272,7 +277,7 @@ let selTotal = 0
 for (const [hash, w, h] of selPages) {
   const a = await selAudit(hash, w, h)
   selTotal += a.total
-  checkOk(`${w} ${hash} 下拉文字居中（偏了 ${a.notCenter} 个 / 共 ${a.total}）`, a.notCenter === 0, a.notCenter)
+  checkOk(`${w} ${hash} 下拉文字左对齐（偏了 ${a.notAligned} 个 / 共 ${a.total}）`, a.notAligned === 0, a.notAligned)
   checkOk(`${w} ${hash} 下拉一个字都不许截（${a.clipped} 个）`, a.clipped === 0, a.sample)
 }
 checkOk(`下拉总数对得上（≥40 个量到）`, selTotal >= 40, selTotal)

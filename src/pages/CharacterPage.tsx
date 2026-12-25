@@ -71,7 +71,7 @@ function ChapterPeek({
   }, [open])
   if (chapters.length === 0) {
     return (
-      <span className="text-small text-ink-soft/70" title="章的「本章登场」里还没挂他（去细纲勾一下就有了）">
+      <span className="text-small text-ink-soft/85" title="章的「本章登场」里还没挂他（去细纲勾一下就有了）">
         未挂章
       </span>
     )
@@ -89,7 +89,7 @@ function ChapterPeek({
           setOpen((v) => !v)
         }}
         title={`点开看是哪 ${chapters.length} 章出场`}
-        className="rounded-md border border-line px-1.5 py-0.5 text-small tabular-nums text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+        className="rounded-md border border-line px-1.5 py-0.5 text-small tabular-nums text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
       >
         出场 {chapters.length} 章
       </button>
@@ -325,7 +325,7 @@ function CharacterInner() {
               onClick={() => {
                 void exportCard(personCard('', char as unknown as Record<string, unknown>)).catch(() => {})
               }}
-              className="rounded border border-line px-1.5 py-0.5 text-micro text-ink-soft hover:border-brand/40 hover:text-brand"
+              className="rounded border border-line px-1.5 py-0.5 text-micro text-ink-soft hover:border-brand/45 hover:text-brand"
             >
               导出卡
             </button>
@@ -572,7 +572,7 @@ function CharacterInner() {
       <div
         ref={rolesSpot}
         className={`rounded-2xl border bg-surface px-4 py-3 shadow-[var(--shadow-stat)] ${
-          wantRoles ? 'border-brand/45 ring-1 ring-brand/15' : 'border-line/80'
+          wantRoles ? 'border-brand/45 ring-1 ring-brand/25' : 'border-line/80'
         }`}
       >
         {wantRoles && (
@@ -603,7 +603,7 @@ function CharacterInner() {
             }
             className={`-mx-1 rounded px-1 text-small transition-colors ${
               idFilter
-                ? 'bg-brand/10 text-brand'
+                ? 'bg-brand/8 text-brand'
                 : stats.threeMissing.length
                   ? 'hover:bg-paper-deep'
                   : 'cursor-default'
@@ -627,7 +627,7 @@ function CharacterInner() {
             data-testid="nf-tiers"
             title="戏份档位决定每档要填几项：主角 6 / 配角 4 / 小配角 3（分子是这一档必填齐了的人数）"
           >
-            <span className="text-ink-soft/70">档位</span>
+            <span className="text-ink-soft/85">档位</span>
             {tierStats.map((x) => (
               <span
                 key={x.tier}
@@ -642,7 +642,7 @@ function CharacterInner() {
           </span>
           {stats.hubs.length > 0 && (
             <span className="flex flex-wrap items-center gap-1" data-testid="nf-hubs">
-              <span className="text-ink-soft/70">枢纽</span>
+              <span className="text-ink-soft/85">枢纽</span>
               {stats.hubs.map((h, i) => {
                 const on = focusId === h.id
                 return (
@@ -657,12 +657,12 @@ function CharacterInner() {
                         : `${h.count} 条关系（第 ${i + 1} 多）。点一下只看他的关系`
                     }
                     className={`-mx-0.5 rounded px-1 transition-colors ${
-                      on ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft/85 hover:bg-paper-deep'
+                      on ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft/85 hover:bg-paper-deep'
                     }`}
                   >
                     {h.name}
                     <b className="ml-0.5 font-semibold tabular-nums text-ink-soft">{h.count}</b>
-                    {i < stats.hubs.length - 1 && <span className="text-ink-soft/40">·</span>}
+                    {i < stats.hubs.length - 1 && <span className="text-ink-soft/60">·</span>}
                   </button>
                 )
               })}
@@ -722,9 +722,9 @@ function CharacterInner() {
                 title={`${r.role}：现有 ${r.count} 人，配额 ${r.label}${over ? '（超了）' : ''} · 点一下只看这个功能位`}
                 className={`rounded-lg border px-2 py-1.5 text-left transition-colors ${
                   roleFilter === r.role
-                    ? 'border-brand ring-1 ring-brand/20 bg-brand/5'
+                    ? 'border-brand ring-1 ring-brand/25 bg-brand/8'
                     : r.ok
-                      ? 'border-line bg-surface hover:border-brand/35'
+                      ? 'border-line bg-surface hover:border-brand/45'
                       : 'border-warn-line-strong bg-warn-bg hover:border-warn-line-strong'
                 }`}
               >
@@ -756,7 +756,7 @@ function CharacterInner() {
                 data-testid="nf-graph-png"
                 onClick={() => void doExportGraph('png')}
                 title="导出当前这张图（2 倍图、白底，贴进文档直接用）"
-                className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+                className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
               >
                 导出 PNG
               </button>
@@ -765,7 +765,7 @@ function CharacterInner() {
                 data-testid="nf-graph-svg"
                 onClick={() => void doExportGraph('svg')}
                 title="导出 SVG（矢量放大不糊；颜色按当前主题固化成真值）"
-                className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+                className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
               >
                 SVG
               </button>
@@ -785,7 +785,7 @@ function CharacterInner() {
             <a
               href="#nf-sec-archive"
               onClick={jumpTo('nf-sec-archive')}
-              className="shrink-0 rounded-md border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+              className="shrink-0 rounded-md border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
             >
               去加人
             </a>
@@ -815,7 +815,7 @@ function CharacterInner() {
               onClick={() => { setGraphTypes([]); setIsolatedOnly(false) }}
               className={`rounded-md border px-2 py-0.5 text-small transition-colors ${
                 graphTypes.length === 0 && !isolatedOnly
-                  ? 'border-brand/40 bg-brand/10 text-brand'
+                  ? 'border-brand/45 bg-brand/8 text-brand'
                   : 'border-line text-ink-soft hover:text-ink'
               }`}
             >
@@ -833,7 +833,7 @@ function CharacterInner() {
                     setGraphTypes((cur) => (on ? cur.filter((x) => x !== t) : [...cur, t]))
                   }}
                   className={`rounded-md border px-2 py-0.5 text-small transition-colors ${
-                    on ? 'border-brand/40 bg-brand/10 text-brand' : 'border-line text-ink-soft hover:text-ink'
+                    on ? 'border-brand/45 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
                   }`}
                 >
                   {t}
@@ -871,7 +871,7 @@ function CharacterInner() {
                   aria-pressed={on}
                   className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-small transition-[color,background-color,border-color] ${
                     on
-                      ? 'border-brand/40 bg-brand/10 font-medium text-brand'
+                      ? 'border-brand/45 bg-brand/8 font-medium text-brand'
                       : solo
                         ? 'border-dashed border-warn-line-strong text-warn-ink-soft hover:bg-warn-bg'
                         : 'border-line text-ink-soft hover:bg-surface hover:text-ink'
@@ -908,7 +908,7 @@ function CharacterInner() {
               aria-pressed={groupView === 'matrix'}
               onClick={() => setGroupView('matrix')}
               className={`rounded-md border px-2 py-0.5 text-small transition-colors ${
-                groupView === 'matrix' ? 'border-brand/40 bg-brand/10 text-brand' : 'border-line text-ink-soft hover:text-ink'
+                groupView === 'matrix' ? 'border-brand/45 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
               }`}
             >
               冲突矩阵
@@ -921,7 +921,7 @@ function CharacterInner() {
               aria-pressed={groupView === 'timeline'}
               onClick={() => setGroupView('timeline')}
               className={`rounded-md border px-2 py-0.5 text-small transition-colors ${
-                groupView === 'timeline' ? 'border-brand/40 bg-brand/10 text-brand' : 'border-line text-ink-soft hover:text-ink'
+                groupView === 'timeline' ? 'border-brand/45 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
               }`}
             >
               关系演进
@@ -932,7 +932,7 @@ function CharacterInner() {
               data-testid="nf-group-open"
               aria-expanded={groupOpen}
               onClick={() => setGroupOpen((v) => !v)}
-              className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+              className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
             >
               {groupOpen ? '收起' : '展开'}
             </button>
@@ -975,7 +975,7 @@ function CharacterInner() {
                 data-testid="nf-relations-csv"
                 onClick={doExportRelations}
                 title="列：从 / 到 / 关系类型 / 建立章 / 备注（Excel 双击开）"
-                className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+                className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
               >
                 导出关系表 CSV
               </button>
@@ -1076,8 +1076,8 @@ function CharacterInner() {
               onClick={() => setBulkOn((v) => !v)}
               className={`inline-flex items-center rounded-lg border px-2 py-1 text-small transition-colors ${
                 bulkOn
-                  ? 'border-brand/40 bg-brand/10 text-brand'
-                  : 'border-line text-ink-soft hover:border-ink-soft/35 hover:text-ink'
+                  ? 'border-brand/45 bg-brand/8 text-brand'
+                  : 'border-line text-ink-soft hover:border-ink-soft/60 hover:text-ink'
               }`}
             >
               批量选择
@@ -1087,7 +1087,7 @@ function CharacterInner() {
               data-testid="nf-char-reverse-open"
               onClick={() => setReverseOpen(true)}
               title="扫正文里出现的人名，把没建档的挑出来"
-              className="inline-flex items-center rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+              className="inline-flex items-center rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
             >
               从正文反推
             </button>
@@ -1096,7 +1096,7 @@ function CharacterInner() {
               data-testid="nf-chars-csv"
               onClick={doExportChars}
               title="14 个档案字段 + 正文首现 / 次数 / 出场章数"
-              className="inline-flex items-center rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+              className="inline-flex items-center rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
             >
               导出清单 CSV
             </button>
@@ -1152,7 +1152,7 @@ function CharacterInner() {
                 title={`${r.role}：${r.count} 人 / 要 ${r.label}`}
                 className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-small transition-colors ${
                   on
-                    ? 'border-brand/45 bg-brand/10 text-brand'
+                    ? 'border-brand/45 bg-brand/8 text-brand'
                     : r.ok
                       ? 'border-line text-ink-soft hover:text-ink'
                       : 'border-warn-line-strong bg-warn-bg text-warn-ink-soft'
@@ -1267,7 +1267,7 @@ function CharacterInner() {
                       toast(err instanceof Error ? err.message : '导出失败，再试一次', 'error')
                     })
                 }}
-                className="inline-flex h-11 items-center rounded-md border border-line px-3 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+                className="inline-flex h-11 items-center rounded-md border border-line px-3 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
               >
                 导出 {picked.length} 张卡（长图）
               </button>
@@ -1308,7 +1308,7 @@ function CharacterInner() {
                 (() => {
                   const n = relationsAll.filter((r) => r.fromId === d.id || r.toId === d.id).length
                   return n === 0 ? (
-                    <span className="text-small text-ink-soft/80" title="一条关系都没有：谱系图上他是灰点">
+                    <span className="text-small text-ink-soft/85" title="一条关系都没有：谱系图上他是灰点">
                       无关系
                     </span>
                   ) : (

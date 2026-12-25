@@ -638,7 +638,7 @@ export function ProjectsPage() {
 
       {/* 档案工具：跨书导入导出，不属于任何一本的正文流程，也不塞进左侧主列表 */}
       {/* 第30项：从纯文字链接改成带图标的按钮组，和普通文字区分开 */}
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface px-3.5 py-2 text-small">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-small">
         <span className="text-ink-soft/85">档案</span>
         {hasProjects && (
           <Btn size="toolbar" variant="ghost" onClick={() => downloadFile(buildTopicCsv(projects ?? []))}>
@@ -689,7 +689,7 @@ export function ProjectsPage() {
       )}
 
       {batchMode && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-brand/30 bg-brand/5 px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-brand/25 bg-brand/8 px-4 py-2.5">
           <span className="text-small text-ink-soft">
             已选 <span className="font-semibold text-ink tabular-nums">{selected.size}</span> 本
           </span>
@@ -1005,7 +1005,7 @@ export function ProjectsPage() {
             <div className="space-y-5">
               {genres.length > 1 && (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-line bg-surface px-4 py-3 text-small text-ink-soft/85">
-                  <span className="text-ink-soft/70">题材分布</span>
+                  <span className="text-ink-soft/85">题材分布</span>
                   {genres.map((g) => (
                     <span key={g.label} className="flex items-center gap-1">
                       <span className="font-medium text-ink-soft">{g.label}</span>
@@ -1061,7 +1061,7 @@ export function ProjectsPage() {
                   <article
                     key={p.id}
                     className={`relative overflow-hidden rounded-xl border bg-surface ${
-                      isCurrent ? 'border-brand/40' : 'border-line'
+                      isCurrent ? 'border-brand/45' : 'border-line'
                     }`}
                   >
                     <span aria-hidden className="absolute inset-y-0 left-0 w-[3px]" style={{ background: stripOf(p.id!) }} />
@@ -1334,7 +1334,7 @@ export function ProjectsPage() {
                         </div>
                         {((p.subGenres ?? []).length > 0 || (p.tags ?? []).length > 0 || p.verdict) && (
                           <div
-                            className="mt-1 truncate text-label text-ink-soft/70"
+                            className="mt-1 truncate text-label text-ink-soft/85"
                             title={[
                               p.verdict ? `历史决定：${p.verdict === 'doing' ? '决定做' : p.verdict === 'pivot' ? '换角度' : '不做'}` : '',
                               (p.subGenres ?? []).join(' / '),

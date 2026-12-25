@@ -38,7 +38,7 @@ export function DirectionPillars({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-line/70 bg-paper/40 px-3.5 py-3">
+      <div className="rounded-xl border border-line/70 bg-paper/40 px-4 py-3">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
           <div>
             <div className="text-label text-ink-soft/85">五支柱进度</div>
@@ -54,7 +54,7 @@ export function DirectionPillars({
           <div className="min-w-[220px] flex-1">
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-line/60" role="presentation">
               <div
-                className={`h-full rounded-full transition-[width] ${gate.ok ? 'bg-brand' : pct >= PILLAR_GATE_PCT ? 'bg-brand/60' : 'bg-warn-ink/60'}`}
+                className={`h-full rounded-full transition-[width] ${gate.ok ? 'bg-brand' : pct >= PILLAR_GATE_PCT ? 'bg-brand/45' : 'bg-warn-ink/60'}`}
                 style={{ width: `${Math.min(100, pct)}%` }}
               />
             </div>
@@ -76,22 +76,22 @@ export function DirectionPillars({
             <div
               key={p.key}
               data-testid={`pillar-${p.key}`}
-              className="rounded-xl border border-line/70 bg-surface px-3.5 py-3"
+              className="rounded-xl border border-line/70 bg-surface px-4 py-3"
             >
               <div className="flex items-baseline justify-between gap-2">
                 <span className="flex items-baseline gap-1.5">
-                  <span className="font-mono text-micro text-ink-soft/70">{p.no}</span>
+                  <span className="font-mono text-micro text-ink-soft/85">{p.no}</span>
                   <span className="text-small font-semibold text-ink">{p.label}</span>
-                  <span className="text-micro text-ink-soft/80">{p.hint}</span>
+                  <span className="text-micro text-ink-soft/85">{p.hint}</span>
                 </span>
                 <span className="flex items-center gap-1.5">
                   <span
                     data-testid={`pillar-${p.key}-pct`}
-                    className={`font-mono text-small tabular-nums ${p.pct === 100 ? 'text-brand' : p.pct >= 50 ? 'text-ink' : 'text-ink-soft/70'}`}
+                    className={`font-mono text-small tabular-nums ${p.pct === 100 ? 'text-brand' : p.pct >= 50 ? 'text-ink' : 'text-ink-soft/85'}`}
                   >
                     {p.pct}%
                   </span>
-                  <span className="text-micro text-ink-soft/70">
+                  <span className="text-micro text-ink-soft/85">
                     {p.filled}/{p.filledOf}
                   </span>
                 </span>
@@ -156,7 +156,7 @@ export function DirectionPillars({
         })}
       </div>
 
-      <p className="text-micro leading-relaxed text-ink-soft/70">
+      <p className="text-micro leading-relaxed text-ink-soft/85">
         百分比全部由字段推导，没有一项是手填的；带「来自」的 4 项与方向 10 字段共用同一份数据，改一处两边都变。
       </p>
     </div>

@@ -145,14 +145,15 @@ try {
   await page.goto(`${BASE}/#/setting`, { waitUntil: 'domcontentloaded' })
   await page.waitForTimeout(1200)
 
-  const trigger = page.getByRole('button', { name: '导出设定集' })
-  check('设定页页头有「导出设定集」', await trigger.count(), 1)
+  // D-08：页头只剩一个「导出」入口，里面再分「当前这一栏 / 整本设定集」
+  const trigger = page.getByRole('button', { name: '导出', exact: true })
+  check('设定页页头有「导出」', await trigger.count(), 1)
 
   /* ---------- Markdown ---------- */
   await trigger.click()
   await sleep(300)
   const dlPromise = page.waitForEvent('download', { timeout: 15000 })
-  await page.getByRole('menuitem', { name: /Markdown/ }).click()
+  await page.getByTestId('nf-export-bible-md').click()
   const dl = await dlPromise
   const mdPath = await dl.path()
   const md = readFileSync(mdPath, 'utf8')

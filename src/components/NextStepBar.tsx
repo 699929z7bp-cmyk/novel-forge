@@ -72,7 +72,7 @@ export function NextStepBar({
   return (
     <div
       className={`rounded-2xl border p-4 transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
-        complete ? 'border-brand/35 bg-brand/[0.05]' : 'border-line bg-surface'
+        complete ? 'border-brand/45 bg-brand/[0.05]' : 'border-line bg-surface'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -124,14 +124,14 @@ export function NextStepBar({
         ) : locked ? (
           <span
             aria-disabled="true"
-            className="inline-flex shrink-0 items-center justify-center gap-1 rounded-lg border border-line/60 px-3 py-1.5 text-small font-medium text-ink-soft/50 w-auto"
+            className="inline-flex shrink-0 items-center justify-center gap-1 rounded-lg border border-line/60 px-3 py-1.5 text-small font-medium text-ink-soft/60 w-auto"
           >
             {lockReason}
           </span>
         ) : (
           <Link
             to={to}
-            className="inline-flex shrink-0 items-center justify-center gap-1 rounded-lg border border-line text-ink-soft hover:border-ink-soft/40 hover:text-ink px-3 py-1.5 text-small font-medium transition-[color,background-color,border-color,box-shadow,transform,opacity] w-auto"
+            className="inline-flex shrink-0 items-center justify-center gap-1 rounded-lg border border-line text-ink-soft hover:border-ink-soft/60 hover:text-ink px-3 py-1.5 text-small font-medium transition-[color,background-color,border-color,box-shadow,transform,opacity] w-auto"
           >
             {override && !complete ? `已豁免 · 去${nextLabel}` : hasCount ? `先去${nextLabel}看看` : `下一步 · ${nextLabel}`}
             <span aria-hidden>→</span>

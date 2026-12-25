@@ -170,10 +170,10 @@ function ChoiceRow({
               aria-disabled={disabled || undefined}
               onClick={() => onChange(on ? '' : v)}
               title={disabled ? '方向已锁定，先解锁才能改' : desc}
-              className={`flex w-full items-start gap-2 rounded-lg border px-3 py-2 text-left text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-60 ${
+              className={`flex w-full items-start gap-2 rounded-lg border px-3 py-2 text-left text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/45 disabled:cursor-not-allowed disabled:opacity-60 ${
                 on
-                  ? 'border-brand bg-brand/8 text-brand ring-1 ring-brand/20'
-                  : 'border-line bg-surface text-ink-soft hover:border-ink-soft/40 hover:text-ink'
+                  ? 'border-brand bg-brand/8 text-brand ring-1 ring-brand/25'
+                  : 'border-line bg-surface text-ink-soft hover:border-ink-soft/60 hover:text-ink'
               }`}
             >
               <span className="min-w-0 flex-1">
@@ -183,7 +183,7 @@ function ChoiceRow({
               <span
                 aria-hidden
                 className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border ${
-                  on ? 'border-brand bg-brand/10' : 'border-line bg-surface'
+                  on ? 'border-brand bg-brand/8' : 'border-line bg-surface'
                 }`}
               >
                 {on && <span className="h-2 w-2 rounded-full bg-brand" />}
@@ -193,7 +193,7 @@ function ChoiceRow({
         })}
       </div>
       {means && value && means[value] && (
-        <p className="mt-2 border-l-2 border-brand/30 pl-2 text-small leading-relaxed text-ink-soft">
+        <p className="mt-2 border-l-2 border-brand/25 pl-2 text-small leading-relaxed text-ink-soft">
           选了它意味着：{means[value]}
         </p>
       )}
@@ -669,7 +669,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
   return (
     <div className="space-y-4">
       {compareTitle && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-brand/30 bg-brand/6 px-3.5 py-2.5 text-small leading-relaxed text-ink-soft">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-brand/25 bg-brand/8 px-4 py-2.5 text-small leading-relaxed text-ink-soft">
           <Badge tone="brand">对标对照</Badge>
           <span>
             你正在对照《{compareTitle}》定方向。把它的题材、爽点、基调填进下面六维，再自查能不能写出差别——对标只是参照，不是答案。
@@ -702,7 +702,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               onClick={() => setTplOpen(true)}
               disabled={locked}
               title={!canEdit ? `当前身份「${role}」不能改方向` : dir.lockedAt ? '方向已锁定：解锁后可套模板' : '按题材预填六维与纪律，只补空白，不覆盖已写内容'}
-              className="rounded-lg border border-line bg-surface px-3 py-1.5 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 "
+              className="rounded-lg border border-line bg-surface px-3 py-1.5 text-small text-ink-soft transition hover:border-ink-soft/60 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 "
             >
               用题材模板
             </button>
@@ -758,7 +758,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
       />
 
       {!canEdit && (
-        <div className="rounded-xl border border-warn-line-strong bg-warn-bg px-3.5 py-2.5 text-small leading-relaxed text-warn-ink" role="status">
+        <div className="rounded-xl border border-warn-line-strong bg-warn-bg px-4 py-2.5 text-small leading-relaxed text-warn-ink" role="status">
           当前身份是「{role}」：方向只读，六维、定位、纪律都不能改。要给意见请去正文页写批注；要改选题，在「协作与权限」切回作者。
         </div>
       )}
@@ -784,7 +784,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
           </div>
 
           {project?.verdict && (
-            <details className="order-9 rounded-xl border border-line/80 bg-surface px-3.5 py-2.5 text-small leading-relaxed shadow-[var(--shadow-card)]">
+            <details className="order-9 rounded-xl border border-line/80 bg-surface px-4 py-2.5 text-small leading-relaxed shadow-[var(--shadow-card)]">
               <summary className="flex cursor-pointer list-none items-center gap-2 font-semibold text-ink [&::-webkit-details-marker]:hidden">
                 曾经的判断（只读）
                 <Badge tone="muted">{verdictLabel}</Badge>
@@ -817,7 +817,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               </div>
             </details>
           )}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-line/80 bg-surface px-3.5 py-2.5 text-small shadow-[var(--shadow-card)] sticky top-2 z-10">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-line/80 bg-surface px-4 py-2.5 text-small shadow-[var(--shadow-card)] sticky top-2 z-10">
             <span className="text-small font-medium text-ink-soft/85">当前方向</span>
             {summary.map((s) => (
               <button
@@ -831,26 +831,26 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
             <span className="ml-auto flex items-center gap-1.5">
               <button
                 onClick={copyDirection}
-                className="inline-flex min-w-[4.5rem] items-center justify-center rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink "
+                className="inline-flex min-w-[4.5rem] items-center justify-center rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition hover:border-ink-soft/60 hover:text-ink "
               >
                 <span role="status" aria-live="polite">{copied || '复制'}</span>
               </button>
               <button
                 onClick={downloadMarkdown}
-                className="rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink "
+                className="rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition hover:border-ink-soft/60 hover:text-ink "
               >
                 Markdown
               </button>
               <button
                 onClick={printDirection}
-                className="rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink "
+                className="rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition hover:border-ink-soft/60 hover:text-ink "
               >
                 打印 / PDF
               </button>
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-line/80 bg-surface px-3.5 py-2.5 text-small">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-line/80 bg-surface px-4 py-2.5 text-small">
             <span className="font-medium text-ink-soft/85">方向版本</span>
             <span className="text-ink">v{dir.version ?? 1}</span>
             <span className="text-ink-soft/85">
@@ -876,7 +876,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                 <span className="text-ink-soft/85 inline">锁定后六维只读，防止写到一半换方向</span>
                 <button
                   onClick={doLock}
-                  className="rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink "
+                  className="rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition hover:border-ink-soft/60 hover:text-ink "
                 >
                   锁定方向
                 </button>
@@ -912,7 +912,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
             }
           >
             {progress.done === 0 ? (
-              <p className="text-small leading-relaxed text-ink-soft/80">方向还没开始填，填完后这里会自动对账。</p>
+              <p className="text-small leading-relaxed text-ink-soft/85">方向还没开始填，填完后这里会自动对账。</p>
             ) : sortedIssues.length === 0 ? (
               <p className="text-small leading-relaxed text-ink-soft">
                 没有发现矛盾：方向和你写下的细纲、人物、频道约束是一致的。
@@ -1171,12 +1171,12 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                       onClick={() => fillRule(t)}
                       disabled={used || full || locked}
                       title={title}
-                      className={`rounded-md border px-2 py-1 text-small transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 ${
+                      className={`rounded-md border px-2 py-1 text-small transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/45 ${
                         used
-                          ? 'border-brand/30 bg-brand/8 text-brand/70'
+                          ? 'border-brand/25 bg-brand/8 text-brand/100'
                           : full
                             ? 'cursor-not-allowed border-line text-ink-soft/85'
-                            : 'border-line text-ink-soft hover:border-ink-soft/40 hover:text-ink'
+                            : 'border-line text-ink-soft hover:border-ink-soft/60 hover:text-ink'
                       }`}
                     >
                       {t}
@@ -1298,7 +1298,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
         )}
         <button
           onClick={() => document.querySelector<HTMLElement>('main')?.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="ml-auto rounded-lg border border-line bg-surface px-3 py-1.5 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink "
+          className="ml-auto rounded-lg border border-line bg-surface px-3 py-1.5 text-small text-ink-soft transition hover:border-ink-soft/60 hover:text-ink "
         >
           回到顶部
         </button>
@@ -1325,7 +1325,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
 
             <div className="mt-3 space-y-2">
               {DIRECTION_TEMPLATES.map((tpl) => (
-                <div key={tpl.id} role="group" aria-label={`${tpl.name}模板`} className="rounded-xl border border-line bg-paper/50 px-3.5 py-3">
+                <div key={tpl.id} role="group" aria-label={`${tpl.name}模板`} className="rounded-xl border border-line bg-paper/50 px-4 py-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium text-ink">{tpl.name}</span>
                     <Badge tone="muted">{tpl.tag}</Badge>

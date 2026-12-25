@@ -19,7 +19,7 @@ import {
  */
 const FAMILY_CLS: Record<PairFamily, string> = {
   clash: 'bg-warn-bg text-warn-ink-soft',
-  bond: 'bg-brand/10 text-brand',
+  bond: 'bg-brand/8 text-brand',
   rank: 'bg-paper text-ink-soft',
   other: 'bg-line/25 text-ink-soft',
 }
@@ -65,14 +65,14 @@ export function ConflictMatrix({
             data-testid="nf-matrix-main-only"
             onClick={() => setOnlyMain((v) => !v)}
             className={`rounded-md border px-2 py-0.5 text-small transition-colors ${
-              onlyMain ? 'border-brand/40 bg-brand/10 text-brand' : 'border-line text-ink-soft hover:text-ink'
+              onlyMain ? 'border-brand/45 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
             }`}
             title="只留主角 / 对手 / 情感线，6 人以内看得清"
           >
             只含主线 {mainCount} 人
           </button>
         )}
-        <span className="flex items-center gap-2 text-micro text-ink-soft/80">
+        <span className="flex items-center gap-2 text-micro text-ink-soft/85">
           <span className="inline-flex items-center gap-0.5">
             <i className="inline-block h-2 w-2 rounded-sm bg-warn-bg" />
             冲突
@@ -124,7 +124,7 @@ export function ConflictMatrix({
                   if (row.id === col.id) {
                     return (
                       <td key={col.id} className="border-b border-line/60 bg-paper/60 p-0">
-                        <div className="grid h-6 w-[3.4rem] place-items-center text-ink-soft/20">·</div>
+                        <div className="grid h-6 w-[3.4rem] place-items-center text-ink-soft/60">·</div>
                       </td>
                     )
                   }
@@ -142,8 +142,8 @@ export function ConflictMatrix({
                           cell
                             ? `border-transparent ${FAMILY_CLS[cell.family]}`
                             : gap
-                              ? 'border-dashed border-warn-line-strong/70 text-warn-ink-soft/70'
-                              : 'border-transparent text-ink-soft/15'
+                              ? 'border-dashed border-warn-line-strong/70 text-warn-ink-soft/85'
+                              : 'border-transparent text-ink-soft/60'
                         }`}
                       >
                         {cell ? (
@@ -182,7 +182,7 @@ export function ConflictMatrix({
             ))}
             {m.gaps.length > 12 && <span className="text-micro text-ink-soft">…还有 {m.gaps.length - 12} 对</span>}
           </div>
-          <p className="mt-1 text-micro text-ink-soft/80">
+          <p className="mt-1 text-micro text-ink-soft/85">
             线可以后补：在上面的关系区加一条，或把其中一个人挪出主线（功能位不是永远不变）。
           </p>
         </div>
@@ -191,11 +191,11 @@ export function ConflictMatrix({
       {m.islands.length > 0 && (
         <p className="mt-2 text-small text-ink-soft" data-testid="nf-matrix-islands">
           一条关系都没有：{m.islands.map((p: MatrixPerson) => p.name || '未命名').join('、')}
-          {chapterTotal > 0 && <span className="text-ink-soft/70">（图上是灰虚线圆点）</span>}
+          {chapterTotal > 0 && <span className="text-ink-soft/85">（图上是灰虚线圆点）</span>}
         </p>
       )}
 
-      <p className="mt-1.5 text-micro leading-relaxed text-ink-soft/75">
+      <p className="mt-1.5 text-micro leading-relaxed text-ink-soft/85">
         读法：颜色分「冲突 / 亲近 / 从属」，格子里写关系类型（多于两种收成「主类型+N」）；虚线黄格 = 主线两人之间一条线都没有。
         一对人多条关系（先盟友后对立）在这张表里是同一格。
       </p>

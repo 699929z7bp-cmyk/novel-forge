@@ -62,6 +62,21 @@ export interface QuickExtra {
   test: (row: Record<string, unknown>) => boolean
 }
 
+/**
+ * 工作台对外暴露的「导出」能力（D-08）：页头那一个「导出」菜单要按当前栏的筛选结果
+ * 和选中条数办事，所以由工作台把数字和动作一起交上去，页头只负责画菜单。
+ */
+export interface SettingExportApi {
+  /** 当前筛选后还剩几条（菜单里写「当前这一栏 · 12 条」） */
+  visibleCount: number
+  /** 当前选中几条 */
+  pickedCount: number
+  exportVisibleCsv: () => void
+  exportVisibleMd: () => void
+  exportPickedCsv: () => void
+  exportPickedMd: () => void
+}
+
 export interface WorkbenchConfig<T extends RowLike> {
   table: Table<T, number>
   fields: FieldDef[]
@@ -135,7 +150,7 @@ const toneClass = (tone: 'muted' | 'ok' | 'warn' | 'busy'): string =>
   tone === 'warn'
     ? 'text-danger-ink'
     : tone === 'ok'
-      ? 'text-brand/80'
+      ? 'text-brand/100'
       : tone === 'busy'
         ? 'text-ink-soft'
         : 'text-ink-soft/85'
@@ -158,7 +173,7 @@ export function Highlight({ text, q }: { text: string; q: string }) {
   while (i >= 0) {
     if (i > at) parts.push(text.slice(at, i))
     parts.push(
-      <mark key={`${i}-${parts.length}`} className="rounded-sm bg-brand/15 px-0.5 text-ink">
+      <mark key={`${i}-${parts.length}`} className="rounded-sm bg-brand/25 px-0.5 text-ink">
         {text.slice(i, i + k.length)}
       </mark>,
     )
@@ -315,7 +330,7 @@ function renderField(
                   type="button"
                   disabled={readOnly}
                   onClick={() => onChange([...vals, n])}
-                  className="rounded border border-line px-1.5 py-0.5 text-small text-ink-soft transition-[border-color,color] hover:border-brand/40 hover:text-brand disabled:opacity-50"
+                  className="rounded border border-line px-1.5 py-0.5 text-small text-ink-soft transition-[border-color,color] hover:border-brand/45 hover:text-brand disabled:opacity-50"
                 >
                   + {n}
                 </button>
@@ -667,7 +682,7 @@ function DetailPane<T extends RowLike>({
               data-testid="nf-set-duplicate"
               onClick={onDuplicate}
               title="照着这条复制一条：名字后面加「（副本）」，改完就是另一条（同族功法、同门弟子这类最常用）"
-              className="inline-flex h-7 items-center rounded-md border border-line px-2 text-small text-ink-soft hover:border-brand/40 hover:text-brand"
+              className="inline-flex h-7 items-center rounded-md border border-line px-2 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
             >
               复制
             </button>
@@ -679,7 +694,7 @@ function DetailPane<T extends RowLike>({
             onClick={() => setOnlyFilled((v) => !v)}
             title="只看已经填过的字段；空字段收起来，随时能切回全部"
             className={`inline-flex h-7 items-center rounded-md border px-2 text-small ${
-              onlyFilled ? 'border-brand/40 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
+              onlyFilled ? 'border-brand/45 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
             }`}
           >
             {onlyFilled ? '只看已填' : '全部字段'}
@@ -727,7 +742,7 @@ function DetailPane<T extends RowLike>({
             type="button"
             data-testid="nf-set-show-empty"
             onClick={() => setOnlyFilled(false)}
-            className="w-full rounded-lg border border-dashed border-line px-2 py-1.5 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+            className="w-full rounded-lg border border-dashed border-line px-2 py-1.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
           >
             还有 {hiddenCount} 个空字段 · 点开填
           </button>
@@ -758,7 +773,7 @@ function DetailPane<T extends RowLike>({
           {snippets.length > 0 && (
           <div
             data-testid="nf-set-snippet"
-            className="rounded-lg border border-brand/20 bg-brand/5 px-2.5 py-1.5 text-small leading-relaxed text-ink-soft"
+            className="rounded-lg border border-brand/25 bg-brand/8 px-2.5 py-1.5 text-small leading-relaxed text-ink-soft"
           >
             {snippets.map((s) => (
               <div key={s.key} className="truncate">
@@ -793,7 +808,7 @@ function DetailPane<T extends RowLike>({
                     data-testid="nf-set-ref-chapter"
                     onClick={() => onOpenChapter?.(h.chapterIndex, title)}
                     title={`第 ${h.chapterIndex} 章出现 ${h.count} 次，点开回正文`}
-                    className="rounded border border-line px-1.5 py-0.5 text-small tabular-nums text-ink-soft hover:border-brand/40 hover:text-brand"
+                    className="rounded border border-line px-1.5 py-0.5 text-small tabular-nums text-ink-soft hover:border-brand/45 hover:text-brand"
                   >
                     {h.chapterIndex}
                   </button>
@@ -803,7 +818,7 @@ function DetailPane<T extends RowLike>({
                     type="button"
                     data-testid="nf-set-refs-all"
                     onClick={() => setAllRefs((v) => !v)}
-                    className="rounded border border-dashed border-line px-1.5 py-0.5 text-small text-ink-soft hover:border-brand/40 hover:text-brand"
+                    className="rounded border border-dashed border-line px-1.5 py-0.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
                   >
                     {allRefs ? '只看前 24 章' : `…还有 ${refs.hits.length - 24} 章 · 展开`}
                   </button>
@@ -828,7 +843,7 @@ function DetailPane<T extends RowLike>({
                   toast('导出失败：这台机器不让画布出图', 'error'),
                 )
               }}
-              className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft hover:border-brand/40 hover:text-brand"
+              className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
             >
               导出势力卡
             </button>
@@ -858,7 +873,7 @@ function DetailPane<T extends RowLike>({
                   aria-pressed={!histActor}
                   onClick={() => setHistActor('')}
                   className={`inline-flex h-6 items-center rounded-md border px-1.5 text-small ${
-                    !histActor ? 'border-brand/40 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
+                    !histActor ? 'border-brand/45 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
                   }`}
                 >
                   全部 <span className="ml-1 tabular-nums opacity-80">{hist.length}</span>
@@ -873,7 +888,7 @@ function DetailPane<T extends RowLike>({
                     onClick={() => setHistActor((cur) => (cur === a.actor ? '' : a.actor))}
                     className={`inline-flex h-6 items-center rounded-md border px-1.5 text-small ${
                       histActor === a.actor
-                        ? 'border-brand/40 bg-brand/8 text-brand'
+                        ? 'border-brand/45 bg-brand/8 text-brand'
                         : 'border-line text-ink-soft hover:text-ink'
                     }`}
                   >
@@ -901,7 +916,7 @@ function DetailPane<T extends RowLike>({
                         data-testid="nf-hist-diff-toggle"
                         aria-expanded={histDiff === h.id}
                         onClick={() => setHistDiff((cur) => (cur === h.id ? null : (h.id as number)))}
-                        className="shrink-0 rounded border border-line px-1.5 text-small text-ink-soft hover:border-brand/40 hover:text-brand"
+                        className="shrink-0 rounded border border-line px-1.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
                       >
                         {histDiff === h.id ? '收起' : '对比'}
                       </button>
@@ -1101,6 +1116,7 @@ export function SettingWorkbench<T extends RowLike>({
   refs,
   unused,
   onOpenChapter,
+  onExportApi,
 }: {
   config: WorkbenchConfig<T>
   readOnly: boolean
@@ -1117,6 +1133,8 @@ export function SettingWorkbench<T extends RowLike>({
   unused?: Set<ID>
   /** 点章号回正文（B3-4） */
   onOpenChapter?: (chapterIndex: number, term: string) => void
+  /** 把「当前这一栏能导出什么」交给页头（D-08：导出只留一个入口） */
+  onExportApi?: (api: SettingExportApi) => void
 }) {
   const { rows, fields, titleKey, table } = config
   const [query, setQuery] = useState(initialQuery ?? '')
@@ -1657,10 +1675,36 @@ export function SettingWorkbench<T extends RowLike>({
     saveFile(`${tabName()}-${name}.md`, lines.join('\n'), 'text/markdown;charset=utf-8')
   }
 
-  const batchExport = () => {
+  /**
+   * D-08：导出只留页头一个入口。
+   * 三种粒度在这里算好名字再交给 SettingBibleMenu —— 名字保持原样
+   * （「第 1 卷清单」「选中 2 条」），作者手上拿到的文件名不变。
+   */
+  const visibleLabel = () =>
+    hasVolume && volView ? volumeLabel(volView === 'none' ? null : Number(volView)) : tabName()
+
+  const exportVisibleCsv = () => exportRows(visible, `${visibleLabel()}清单`)
+  const exportVisibleMd = () => exportMarkdown(visible, `${visibleLabel()}设定`)
+  const exportPickedCsv = () => {
     const targets = pickedRows()
     exportRows(targets, `选中 ${targets.length} 条`)
   }
+  const exportPickedMd = () => {
+    const targets = pickedRows()
+    exportMarkdown(targets, `选中 ${targets.length} 条`)
+  }
+
+  // 页头菜单要显示「当前 12 条 / 选中 2 条」，所以每次筛选或勾选变化都上报一次
+  useEffect(() => {
+    onExportApi?.({
+      visibleCount: visible.length,
+      pickedCount: picked.size,
+      exportVisibleCsv,
+      exportVisibleMd,
+      exportPickedCsv,
+      exportPickedMd,
+    })
+  }, [onExportApi, visible.length, picked.size, volView, table.name]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** 导入模板（第 7 批 #5）：表头 + 一行示例，作者直接往里填 */
   const downloadTemplate = () => {
@@ -2062,7 +2106,7 @@ export function SettingWorkbench<T extends RowLike>({
               aria-pressed={quick === 'all'}
               onClick={() => setQuick('all')}
               className={`inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-md border px-2 text-small ${
-                quick === 'all' ? 'border-brand/40 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
+                quick === 'all' ? 'border-brand/45 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
               }`}
             >
               全部 {rows.length}
@@ -2103,13 +2147,13 @@ export function SettingWorkbench<T extends RowLike>({
         {sessionEdits.size > 0 && (
           <div
             data-testid="nf-set-session-bar"
-            className="flex flex-wrap items-center gap-1.5 border-b border-brand/20 bg-brand/5 px-2.5 py-1 text-small text-ink-soft"
+            className="flex flex-wrap items-center gap-1.5 border-b border-brand/25 bg-brand/8 px-2.5 py-1 text-small text-ink-soft"
           >
             <span className="tabular-nums">本次改了 {sessionEdits.size} 条</span>
             <button
               type="button"
               onClick={() => setQuick((v) => (v === 'session' ? 'all' : 'session'))}
-              className="rounded-md border border-brand/40 px-1.5 text-brand hover:bg-brand/10"
+              className="rounded-md border border-brand/45 px-1.5 text-brand hover:bg-brand/8"
             >
               {quick === 'session' ? '看全部' : '只看这些'}
             </button>
@@ -2137,24 +2181,7 @@ export function SettingWorkbench<T extends RowLike>({
             <span className="tabular-nums">
               {volumeLabel(volView === 'none' ? null : Number(volView))} · {visible.length} 条
             </span>
-            <button
-              type="button"
-              data-testid="nf-set-volume-export"
-              onClick={() => exportRows(visible, `${volumeLabel(volView === 'none' ? null : Number(volView))}清单`)}
-              className="rounded-md border border-line px-1.5 hover:border-brand/40 hover:text-brand"
-            >
-              导出清单
-            </button>
-            {/* 按卷导 MD（P1-8）：CSV 给表格，MD 这一卷直接发给人 / 喂给 AI */}
-            <button
-              type="button"
-              data-testid="nf-set-volume-md"
-              onClick={() => exportMarkdown(visible, `${volumeLabel(volView === 'none' ? null : Number(volView))}设定`)}
-              title="把这一卷的设定导成 Markdown：字段标题在前，空字段不占行"
-              className="rounded-md border border-line px-1.5 hover:border-brand/40 hover:text-brand"
-            >
-              导 MD
-            </button>
+
           </div>
         )}
         <div
@@ -2173,7 +2200,7 @@ export function SettingWorkbench<T extends RowLike>({
             if (box.scrollHeight - box.scrollTop - box.clientHeight > WINDOW_AHEAD_PX) return
             setCap((c) => Math.min(visible.length, c + WINDOW_STEP))
           }}
-          className="thin-scroll min-h-[240px] flex-1 overflow-y-auto p-1 outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
+          className="thin-scroll min-h-[240px] flex-1 overflow-y-auto p-1 outline-none focus-visible:ring-2 focus-visible:ring-brand/25"
         >
           {visible.length === 0 ? (
             // 列表卡片本身已经有边框，里面再套两个虚线大框就变成「三层面板」，
@@ -2191,7 +2218,7 @@ export function SettingWorkbench<T extends RowLike>({
                   type="button"
                   data-testid="nf-set-template"
                   onClick={downloadTemplate}
-                  className="rounded-md px-2 py-1 text-small text-brand/90 transition-colors hover:bg-brand/10 hover:text-brand"
+                  className="rounded-md px-2 py-1 text-small text-brand/100 transition-colors hover:bg-brand/8 hover:text-brand"
                 >
                   从 Excel 批量导入？先下载模板（表头 + 一行示例）
                 </button>
@@ -2300,7 +2327,7 @@ export function SettingWorkbench<T extends RowLike>({
                 type="button"
                 data-testid="nf-set-more"
                 onClick={() => setCap(visible.length)}
-                className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft hover:border-brand/40 hover:text-brand"
+                className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
               >
                 显示全部
               </button>
@@ -2451,22 +2478,7 @@ export function SettingWorkbench<T extends RowLike>({
                 删除
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => batchExport()}
-              className="inline-flex h-7 items-center rounded-md px-2 text-ink-soft hover:bg-paper-deep hover:text-ink"
-            >
-              导出选中
-            </button>
-            <button
-              type="button"
-              data-testid="nf-set-batch-md"
-              onClick={() => exportMarkdown(pickedRows(), `选中 ${selectedCount} 条`)}
-              title="导出成 Markdown：字段标题在前，空字段不占行，适合发给编辑或喂给 AI 查一致性"
-              className="inline-flex h-7 items-center rounded-md px-2 text-ink-soft hover:bg-paper-deep hover:text-ink"
-            >
-              导 MD
-            </button>
+
             <button
               type="button"
               onClick={() => setPicked(new Set())}

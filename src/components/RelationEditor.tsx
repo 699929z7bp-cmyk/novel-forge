@@ -281,7 +281,7 @@ function Row({
           onChange={(e) => patch('note', e.target.value)}
         />
         {/* 80 字上限（C-P1-2 / C-P2-10）：不写计数，作者永远不知道自己快到顶了 */}
-        <span className="shrink-0 text-small tabular-nums text-ink-soft/70" aria-hidden>
+        <span className="shrink-0 text-small tabular-nums text-ink-soft/85" aria-hidden>
           {draft.note.length}/80
         </span>
       </div>
@@ -296,7 +296,7 @@ function Row({
       {typeOpen && (
         <div
           data-testid="nf-rel-type-new"
-          className="col-span-12 flex flex-wrap items-center gap-2 rounded-lg border border-brand/30 bg-brand/5 px-2 py-1.5"
+          className="col-span-12 flex flex-wrap items-center gap-2 rounded-lg border border-brand/25 bg-brand/8 px-2 py-1.5"
         >
           <span className="text-small text-ink-soft">新类型</span>
           <Input
@@ -322,7 +322,7 @@ function Row({
             data-testid="nf-rel-type-save"
             disabled={typeBusy || !typeName.trim()}
             onClick={() => void commitType()}
-            className="rounded-md border border-brand/40 bg-surface px-2 py-0.5 text-small text-brand transition-colors hover:bg-brand/10 disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-md border border-brand/45 bg-surface px-2 py-0.5 text-small text-brand transition-colors hover:bg-brand/8 disabled:cursor-not-allowed disabled:opacity-40"
           >
             存成这本书的类型
           </button>
@@ -573,7 +573,7 @@ export function RelationEditor({
                 onClick={() => setCurFilter(f.key)}
                 className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 transition-colors ${
                   on
-                    ? 'border-brand/45 bg-brand/10 text-brand'
+                    ? 'border-brand/45 bg-brand/8 text-brand'
                     : n === 0
                       ? 'border-line/70 text-ink-soft/60 hover:text-ink-soft'
                       : 'border-line text-ink-soft hover:text-ink'
@@ -646,7 +646,7 @@ export function RelationEditor({
           <button
             type="button"
             onClick={clearFilters}
-            className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/35 hover:text-ink"
+            className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/60 hover:text-ink"
           >
             清除筛选
           </button>
@@ -670,11 +670,11 @@ export function RelationEditor({
                   }
                   className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-small transition-colors hover:bg-paper-deep/40"
                 >
-                  <span className="w-3 shrink-0 text-ink-soft/70">{open ? '▾' : '▸'}</span>
+                  <span className="w-3 shrink-0 text-ink-soft/85">{open ? '▾' : '▸'}</span>
                   <span className="font-medium text-ink">{g.type}</span>
                   <b className="tabular-nums font-medium text-ink-soft">{g.rows.length} 条</b>
                   {g.nochapter > 0 && <span className="text-warn-ink-soft">{g.nochapter} 条未标章</span>}
-                  <span className="ml-auto shrink-0 text-ink-soft/70" title={groupCaption(g)}>
+                  <span className="ml-auto shrink-0 text-ink-soft/85" title={groupCaption(g)}>
                     {open ? '收起' : '展开'}
                   </span>
                 </button>
@@ -698,7 +698,7 @@ export function RelationEditor({
             )
           })}
           <div
-            className="flex flex-wrap items-center gap-2 pb-1 text-small text-ink-soft/80"
+            className="flex flex-wrap items-center gap-2 pb-1 text-small text-ink-soft/85"
             data-testid="nf-rel-groups-foot"
           >
             <span>{groupsFoot(groups, shown.length)}</span>
@@ -708,7 +708,7 @@ export function RelationEditor({
               onClick={() =>
                 setOpenTypes(openTypes.length >= groups.length ? [] : groups.map((g) => g.type))
               }
-              className="ml-auto rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/35 hover:text-ink"
+              className="ml-auto rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/60 hover:text-ink"
             >
               {openTypes.length >= groups.length ? '收起全部' : '展开全部'}
             </button>

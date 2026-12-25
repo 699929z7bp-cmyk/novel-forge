@@ -205,12 +205,12 @@ function UniverseCard({
               <Link
                 key={`${e.kind}-${e.id}`}
                 to={e.kind === 'character' ? '/characters' : '/setting'}
-                className="flex items-center gap-2 rounded-lg border border-line/70 bg-paper/50 px-2.5 py-1.5 text-small transition-colors hover:border-brand/50"
+                className="flex items-center gap-2 rounded-lg border border-line/70 bg-paper/50 px-2.5 py-1.5 text-small transition-colors hover:border-brand/45"
               >
                 <Badge tone={e.kind === 'character' ? 'brand' : 'muted'}>{e.kind === 'character' ? '人物' : '设定'}</Badge>
                 <span className="font-medium text-ink">{e.name}</span>
                 <span className="text-ink-soft/85">{e.sub}</span>
-                <span className="ml-auto truncate text-ink-soft/70">《{e.book}》</span>
+                <span className="ml-auto truncate text-ink-soft/85">《{e.book}》</span>
               </Link>
             ))}
           </div>

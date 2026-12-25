@@ -101,7 +101,7 @@ export function ChapterSettingBrief({
                   data-testid="nf-chapter-brief-item"
                   data-brief-table={h.table}
                   title={`去设定页看「${h.name}」`}
-                  className="rounded-md border border-line bg-surface px-1.5 py-0.5 text-small text-ink hover:border-ink-soft/50"
+                  className="rounded-md border border-line bg-surface px-1.5 py-0.5 text-small text-ink hover:border-ink-soft/60"
                 >
                   {h.name}
                   <span className="ml-1 text-ink-soft">×{h.count}</span>

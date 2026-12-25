@@ -85,7 +85,7 @@ export function AiDirectionDraft({
         disabled={!canEdit || locked}
         aria-haspopup="dialog"
         title={title}
-        className="rounded-lg border border-line bg-surface px-3 py-1.5 text-small text-ink-soft transition hover:border-ink-soft/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 "
+        className="rounded-lg border border-line bg-surface px-3 py-1.5 text-small text-ink-soft transition hover:border-ink-soft/60 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 "
       >
         AI 起草方向
       </button>
@@ -126,7 +126,7 @@ export function AiDirectionDraft({
                 {project.tags.length ? ` · ${project.tags.join('、')}` : ''}
               </div>
               <div className="mt-1 line-clamp-2">{project.pitch || '还没写卖点'}</div>
-              <div className="mt-1 text-ink-soft/75">
+              <div className="mt-1 text-ink-soft/85">
                 已有方向：{FIELDS.filter((f) => dir[f.key].trim()).length}/8 项 · 纪律{' '}
                 {dir.discipline.filter((x) => x.trim()).length}/3 条。空着的地方 AI 会补，已有内容默认不动。
               </div>
@@ -163,7 +163,7 @@ export function AiDirectionDraft({
                       <div key={f.key} className="grid grid-cols-[88px_minmax(0,1fr)] gap-2 border-b border-line/70 px-3 py-2 text-small last:border-b-0">
                         <span className="text-ink-soft/85">{f.label}</span>
                         <div className="min-w-0">
-                          <div className={keep ? 'text-ink-soft/70' : 'font-medium text-ink'}>{plan[f.key]}</div>
+                          <div className={keep ? 'text-ink-soft/85' : 'font-medium text-ink'}>{plan[f.key]}</div>
                           {keep && (
                             <div className="mt-0.5 break-words text-ink-soft/60">
                               现有：{dir[f.key]}（默认保留，不替换）
@@ -187,7 +187,7 @@ export function AiDirectionDraft({
                 </div>
 
                 {plan.reason && (
-                  <p className="mt-2 border-l-2 border-brand/30 pl-2 text-small leading-relaxed text-ink-soft">
+                  <p className="mt-2 border-l-2 border-brand/25 pl-2 text-small leading-relaxed text-ink-soft">
                     为什么这样配：{plan.reason}
                   </p>
                 )}

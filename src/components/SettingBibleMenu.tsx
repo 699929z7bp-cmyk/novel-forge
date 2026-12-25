@@ -9,6 +9,7 @@ import { readSettings } from '../lib/sync'
 import { Badge, Btn } from './ui'
 import { Dialog } from './Dialog'
 import { Popover } from './Popover'
+import type { SettingExportApi } from './SettingWorkbench'
 
 /**
  * 设定集导出（D1）+ 只读分享（D2）入口。
@@ -30,7 +31,16 @@ const DESC: Record<BibleFormat, string> = {
   html: '单个网页文件，双击就看，不用装软件',
 }
 
-export function SettingBibleMenu({ projectId, disabled }: { projectId: number | null; disabled?: boolean }) {
+export function SettingBibleMenu({
+  projectId,
+  disabled,
+  current,
+}: {
+  projectId: number | null
+  disabled?: boolean
+  /** D-08：当前这一栏能导出什么，由 SettingWorkbench 上报（没有工作台时可空着） */
+  current?: SettingExportApi | null
+}) {
   const [busy, setBusy] = useState<BibleFormat | null>(null)
   const [shareOpen, setShareOpen] = useState(false)
 
@@ -56,8 +66,8 @@ export function SettingBibleMenu({ projectId, disabled }: { projectId: number | 
       <Popover
         align="right"
         panelRole="menu"
-        label="导出设定集"
-        panelClassName="w-64 p-1.5"
+        label="导出"
+        panelClassName="w-72 p-1.5"
         trigger={({ toggle, open }) => (
           <Btn
             size="sm"
@@ -66,17 +76,92 @@ export function SettingBibleMenu({ projectId, disabled }: { projectId: number | 
             aria-expanded={open}
             disabled={disabled || projectId == null || busy != null}
           >
-            {busy ? '导出中…' : '导出设定集'}
+            {busy ? '导出中…' : '导出'}
           </Btn>
         )}
       >
         {(close) => (
           <div className="space-y-0.5">
+            {/* D-08：导出只留这一个入口。上面是「当前这一栏」（跟着筛选和勾选走），
+                下面是「整本设定集」—— 两者粒度不同，但作者只需要记住一件事：导出在这里。 */}
+            {current && (
+              <div className="space-y-0.5 pb-1">
+                <p className="px-2 pb-0.5 text-small font-medium text-ink-soft/85">当前这一栏</p>
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="nf-export-visible"
+                  disabled={current.visibleCount === 0}
+                  className="menu-item w-full px-2 py-1.5 text-left disabled:opacity-45"
+                  onClick={() => {
+                    close()
+                    current.exportVisibleCsv()
+                  }}
+                >
+                  <span className="block text-small font-medium text-ink">导出清单 · CSV</span>
+                  <span className="block text-small text-ink-soft/85">
+                    {current.visibleCount} 条，按当前筛选与卷次
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="nf-export-visible-md"
+                  disabled={current.visibleCount === 0}
+                  className="menu-item w-full px-2 py-1.5 text-left disabled:opacity-45"
+                  onClick={() => {
+                    close()
+                    current.exportVisibleMd()
+                  }}
+                >
+                  <span className="block text-small font-medium text-ink">导出清单 · Markdown</span>
+                  <span className="block text-small text-ink-soft/85">
+                    {current.visibleCount} 条，字段标题在前，空字段不占行
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="nf-export-picked-csv"
+                  disabled={current.pickedCount === 0}
+                  className="menu-item w-full px-2 py-1.5 text-left disabled:opacity-45"
+                  onClick={() => {
+                    close()
+                    current.exportPickedCsv()
+                  }}
+                >
+                  <span className="block text-small font-medium text-ink">选中的几条 · CSV</span>
+                  <span className="block text-small text-ink-soft/85">
+                    {current.pickedCount === 0 ? '还没勾选（勾选后这里会变）' : `${current.pickedCount} 条`}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="nf-export-picked-md"
+                  disabled={current.pickedCount === 0}
+                  className="menu-item w-full px-2 py-1.5 text-left disabled:opacity-45"
+                  onClick={() => {
+                    close()
+                    current.exportPickedMd()
+                  }}
+                >
+                  <span className="block text-small font-medium text-ink">选中的几条 · Markdown</span>
+                  <span className="block text-small text-ink-soft/85">
+                    {current.pickedCount === 0 ? '发给编辑或喂给 AI 查一致性' : `${current.pickedCount} 条，字段标题在前`}
+                  </span>
+                </button>
+              </div>
+            )}
+            <p className="mt-1 border-t border-line px-2 pb-0.5 pt-1.5 text-small font-medium text-ink-soft/85">
+              整本设定集
+            </p>
             {(Object.keys(BIBLE_FORMAT_LABEL) as BibleFormat[]).map((f) => (
               <button
                 key={f}
                 type="button"
                 role="menuitem"
+                data-testid={`nf-export-bible-${f}`}
                 className="menu-item w-full px-2 py-1.5 text-left"
                 onClick={() => {
                   close()

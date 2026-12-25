@@ -266,14 +266,14 @@ export function AuthPage() {
         {/* 左：品牌（960px 起显示，桌面窗口不会再小下去） */}
         <div>
           <div className="flex items-center gap-3">
-            <span className="grid h-11 w-11 place-items-center rounded-[14px] border border-brand/25 bg-brand/10 text-[19px] font-semibold text-brand">
+            <span className="grid h-11 w-11 place-items-center rounded-[14px] border border-brand/25 bg-brand/8 text-[19px] font-semibold text-brand">
               墨
             </span>
-            <span className="text-small tracking-[0.32em] text-ink-soft/80">M O G A O</span>
+            <span className="text-small tracking-[0.32em] text-ink-soft/85">M O G A O</span>
           </div>
 
           <h1 className="mt-8 text-[38px] font-semibold leading-none tracking-[0.04em] lg:mt-12 lg:text-[46px]">墨稿</h1>
-          <div className="mt-5 h-px w-14 bg-brand/60 lg:mt-6" />
+          <div className="mt-5 h-px w-14 bg-brand/45 lg:mt-6" />
           <p className="mt-5 text-h3 leading-7 text-ink-soft lg:mt-6">
             长篇小说的写作台。
             <br />
@@ -287,9 +287,9 @@ export function AuthPage() {
           <div className="overflow-hidden rounded-[22px] border border-line bg-surface shadow-[0_18px_50px_-30px_rgba(31,29,26,0.45)]">
             {signed ? (
               <div className="p-7">
-                <div className="text-small tracking-[0.18em] text-ink-soft/80">已登录</div>
+                <div className="text-small tracking-[0.18em] text-ink-soft/85">已登录</div>
                 <div className="mt-4 flex items-center gap-3">
-                  <span className="grid h-11 w-11 place-items-center rounded-full bg-brand/12 text-h2 font-semibold text-brand">
+                  <span className="grid h-11 w-11 place-items-center rounded-full bg-brand/25 text-h2 font-semibold text-brand">
                     {(who || '墨').slice(0, 1)}
                   </span>
                   <div className="min-w-0">
@@ -310,7 +310,7 @@ export function AuthPage() {
                     type="button"
                     onClick={logout}
                     disabled={busy}
-                    className="h-11 w-full rounded-xl border border-line text-h3 text-ink-soft transition-colors hover:border-brand/40 hover:text-ink disabled:opacity-50"
+                    className="h-11 w-full rounded-xl border border-line text-h3 text-ink-soft transition-colors hover:border-brand/45 hover:text-ink disabled:opacity-50"
                   >
                     {busy ? '退出中…' : '退出登录'}
                   </button>
@@ -326,7 +326,7 @@ export function AuthPage() {
                   <div
                     role="alert"
                     aria-live="assertive"
-                    className="mb-5 rounded-xl border border-danger-line bg-danger-bg px-3.5 py-3 text-small leading-relaxed text-danger-ink"
+                    className="mb-5 rounded-xl border border-danger-line bg-danger-bg px-4 py-3 text-small leading-relaxed text-danger-ink"
                   >
                     <div className="mb-1 font-semibold">
                       {allErrors.length > 1 ? `请先看这几处（共 ${allErrors.length} 条）：` : '请先处理这一处：'}
@@ -372,7 +372,7 @@ export function AuthPage() {
                           type="button"
                           onClick={() => void sendCode()}
                           disabled={busy}
-                          className="h-11 shrink-0 rounded-xl border border-line px-3.5 text-h3 text-ink-soft transition-colors hover:border-brand/40 hover:text-ink disabled:opacity-50"
+                          className="h-11 shrink-0 rounded-xl border border-line px-4 text-h3 text-ink-soft transition-colors hover:border-brand/45 hover:text-ink disabled:opacity-50"
                         >
                           {sent ? '重新发送' : '发送验证码'}
                         </button>
@@ -380,7 +380,7 @@ export function AuthPage() {
                     </div>
 
                     {sent && channel === 'none' && (
-                      <div className="mt-3 rounded-xl border border-warn-line bg-warn-bg px-3.5 py-2.5 text-small leading-relaxed text-warn-ink">
+                      <div className="mt-3 rounded-xl border border-warn-line bg-warn-bg px-4 py-2.5 text-small leading-relaxed text-warn-ink">
                         验证码邮件暂时发不出去，请联系服务方开通邮件通知后再试。
                       </div>
                     )}
@@ -491,7 +491,7 @@ export function AuthPage() {
                     <button
                       type="button"
                       onClick={() => setShow((v) => !v)}
-                      className="text-small text-ink-soft/70 transition-colors hover:text-brand"
+                      className="text-small text-ink-soft/85 transition-colors hover:text-brand"
                     >
                       {show ? '隐藏' : '显示'}
                     </button>
@@ -541,7 +541,7 @@ export function AuthPage() {
                 {mode === 'signup' && (
                   <div className="mt-4">
                     <label className={label} htmlFor="nf-email">
-                      邮箱<span className="ml-1 font-normal text-ink-soft/70">（可选，忘了密码只能靠它）</span>
+                      邮箱<span className="ml-1 font-normal text-ink-soft/85">（可选，忘了密码只能靠它）</span>
                     </label>
                     <Input
                       id="nf-email"

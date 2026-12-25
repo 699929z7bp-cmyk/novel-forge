@@ -70,7 +70,7 @@ function Check({
   onClick?: () => void
 }) {
   const mark = state === 'ok' ? '✓' : state === 'bad' ? '✗' : '○'
-  const markColor = state === 'ok' ? 'text-brand' : state === 'bad' ? 'text-danger-ink' : 'text-ink-soft/45'
+  const markColor = state === 'ok' ? 'text-brand' : state === 'bad' ? 'text-danger-ink' : 'text-ink-soft/60'
   const textColor = state === 'ok' ? 'text-ink-soft' : state === 'bad' ? 'text-danger-ink' : 'text-ink-soft/85'
   const inner = (
     <>
@@ -84,7 +84,7 @@ function Check({
       type="button"
       onClick={onClick}
       title="跳到这一项"
-      className="flex w-full items-start gap-2 rounded-md text-left text-small leading-relaxed transition-colors hover:bg-brand/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/40"
+      className="flex w-full items-start gap-2 rounded-md text-left text-small leading-relaxed transition-colors hover:bg-brand/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
     >
       {inner}
     </button>
@@ -100,7 +100,7 @@ function Presets({ list, onPick, suffix }: { list: number[]; onPick: (v: number)
           key={v}
           type="button"
           onClick={() => onPick(v)}
-          className="tap rounded-md border border-line bg-paper/60 px-2 text-small tabular-nums text-ink-soft transition-[color,background-color,border-color] hover:border-brand/40 hover:text-brand py-0.5"
+          className="tap rounded-md border border-line bg-paper/60 px-2 text-small tabular-nums text-ink-soft transition-[color,background-color,border-color] hover:border-brand/45 hover:text-brand py-0.5"
         >
           {v >= 10000 ? `${v / 10000} 万` : v.toLocaleString()}
           {suffix}
@@ -719,7 +719,7 @@ function SetupInner() {
       />
 
       {readOnly && (
-        <div className="rounded-xl border border-warn-line-strong bg-warn-bg px-3.5 py-2.5 text-small leading-relaxed text-warn-ink" role="status">
+        <div className="rounded-xl border border-warn-line-strong bg-warn-bg px-4 py-2.5 text-small leading-relaxed text-warn-ink" role="status">
           当前身份是「只读」：本页改动不会保存。要给意见请用批注，要改稿请让这本书的所有者调整权限。
         </div>
       )}
@@ -727,7 +727,7 @@ function SetupInner() {
       {/* 保存状态单独一行：放在卡片外，才有固定位置、不会被徽标挤走，也不会在按钮里套按钮 */}
       <div className="flex min-h-5 items-center justify-end gap-2 text-small" aria-live="polite">
         {conflict && <span className="text-warn-ink-soft">已暂停自动保存</span>}
-        {saveState === 'saving' && <span className="text-ink-soft/70">保存中…</span>}
+        {saveState === 'saving' && <span className="text-ink-soft/85">保存中…</span>}
         {/* 成功态不在这儿重复：顶栏已经有「本机 / 待推 / 已上云」。这里只负责「还没落地」和「落地失败」 */}
         {saveState === 'error' && (
           <>
@@ -748,7 +748,7 @@ function SetupInner() {
           <div
             role="alert"
             data-testid="setup-conflict"
-            className="fixed left-1/2 top-[4.5rem] z-40 max-h-[70vh] w-[calc(100%-1.5rem)] max-w-[680px] -translate-x-1/2 overflow-auto rounded-xl border border-warn-line-strong bg-warn-bg px-3.5 py-3 text-small leading-relaxed text-warn-ink-strong shadow-[var(--elev-3)]"
+            className="fixed left-1/2 top-[4.5rem] z-40 max-h-[70vh] w-[calc(100%-1.5rem)] max-w-[680px] -translate-x-1/2 overflow-auto rounded-xl border border-warn-line-strong bg-warn-bg px-4 py-3 text-small leading-relaxed text-warn-ink-strong shadow-[var(--elev-3)]"
           >
           <div className="text-body font-medium">另一个窗口刚改过这本书，自动保存已暂停</div>
           <div className="mt-1">
@@ -860,7 +860,7 @@ function SetupInner() {
         <button
           type="button"
           onClick={() => void copyTopicCard()}
-          className="rounded-md border border-line bg-surface px-3 text-small font-medium text-ink transition-colors hover:border-brand/40 hover:text-brand py-1"
+          className="rounded-md border border-line bg-surface px-3 text-small font-medium text-ink transition-colors hover:border-brand/45 hover:text-brand py-1"
         >
           {copied ? '已复制' : '复制选题卡'}
         </button>
@@ -871,7 +871,7 @@ function SetupInner() {
         >
           看 5 个卖点示例
         </button>
-        <span className="text-small leading-relaxed text-ink-soft/70 w-auto">
+        <span className="text-small leading-relaxed text-ink-soft/85 w-auto">
           一段话讲清这本书，直接发给编辑或朋友
         </span>
       </div>
@@ -889,9 +889,9 @@ function SetupInner() {
                 key={s.n}
                 type="button"
                 onClick={s.go}
-                className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-left text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+                className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-left text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
               >
-                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-brand/10 text-micro font-semibold text-brand">
+                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-brand/8 text-micro font-semibold text-brand">
                   {s.n}
                 </span>
                 <span>{s.label}</span>
@@ -954,10 +954,10 @@ function SetupInner() {
                         onClick={() => toggleSub(s)}
                         className={`tap rounded-lg border px-2.5 py-1.5 text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
                           on
-                            ? 'border-brand bg-brand/10 font-medium text-brand'
+                            ? 'border-brand bg-brand/8 font-medium text-brand'
                             : disabled
                               ? 'cursor-not-allowed border-line/60 text-ink-soft/85'
-                              : 'border-line bg-surface text-ink-soft hover:border-ink-soft/40'
+                              : 'border-line bg-surface text-ink-soft hover:border-ink-soft/60'
                         }`}
                       >
                         {s}
@@ -1042,7 +1042,7 @@ function SetupInner() {
                     }),
                   )
                 }}
-                className="rounded-md border border-line bg-paper/60 px-2 py-1 text-small text-ink-soft transition-[color,background-color,border-color] hover:border-brand/40 hover:text-brand disabled:cursor-not-allowed disabled:border-line/60 disabled:text-ink-soft/45 disabled:hover:border-line/60 disabled:hover:text-ink-soft/45 "
+                className="rounded-md border border-line bg-paper/60 px-2 py-1 text-small text-ink-soft transition-[color,background-color,border-color] hover:border-brand/45 hover:text-brand disabled:cursor-not-allowed disabled:border-line/60 disabled:text-ink-soft/60 disabled:hover:border-line/60 disabled:hover:text-ink-soft/60 "
               >
                 {hasSkeleton ? '骨架已插入' : '插入四要素骨架'}
               </button>
@@ -1050,8 +1050,8 @@ function SetupInner() {
 
             <details className="mt-3 rounded-lg border border-line bg-paper/50 p-3 group">
               <summary className="flex cursor-pointer list-none items-center justify-between text-small font-medium">
-                <span>自查：三条验收线（可选，自己勾，软件不评分）<span className="ml-1.5 tabular-nums text-ink-soft/70">{pitchOk.length}/{PITCH_LINES.length}</span></span>
-                <span className="text-ink-soft/70 transition-transform group-open:rotate-90">▸</span>
+                <span>自查：三条验收线（可选，自己勾，软件不评分）<span className="ml-1.5 tabular-nums text-ink-soft/85">{pitchOk.length}/{PITCH_LINES.length}</span></span>
+                <span className="text-ink-soft/85 transition-transform group-open:rotate-90">▸</span>
               </summary>
               <div className="mt-1.5 space-y-1">
                 {PITCH_LINES.map((line) => {
@@ -1198,7 +1198,7 @@ function SetupInner() {
         <div className="space-y-4 lg:sticky lg:top-[4.5rem] lg:self-start">
           <div
             className={`rounded-xl border p-4 transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
-              passed === checks.length ? 'border-brand/40 bg-brand/[0.04]' : 'border-line bg-surface'
+              passed === checks.length ? 'border-brand/45 bg-brand/[0.04]' : 'border-line bg-surface'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
@@ -1273,7 +1273,7 @@ function SetupInner() {
           <div
             className={`rounded-xl border p-4 text-small leading-relaxed ${
               passed === checks.length
-                ? 'border-brand/30 bg-brand/[0.05] text-ink'
+                ? 'border-brand/25 bg-brand/[0.05] text-ink'
                 : 'border-warn-line bg-warn-bg/60 text-warn-ink'
             }`}
           >
@@ -1324,7 +1324,7 @@ function SetupInner() {
                   <div key={x.line} className="rounded-lg border border-line bg-paper/50 p-3">
                     <div className="flex items-baseline gap-2">
                       <Badge tone={x.genre === draft.genreGroup ? 'brand' : 'muted'}>{x.genre || '通用'}</Badge>
-                      <span className="text-small text-ink-soft/70">结构示例</span>
+                      <span className="text-small text-ink-soft/85">结构示例</span>
                     </div>
                     <p className="mt-1.5 text-small leading-relaxed text-ink">{x.line}</p>
                     <p className="mt-1 text-small leading-relaxed text-ink-soft/85">它为什么成立：{x.note}</p>
@@ -1336,7 +1336,7 @@ function SetupInner() {
                 <button
                   type="button"
                   onClick={() => setExamplesOpen(false)}
-                  className="shrink-0 rounded-md border border-line bg-surface px-3 py-1 text-small font-medium text-ink transition-colors hover:border-brand/40 hover:text-brand "
+                  className="shrink-0 rounded-md border border-line bg-surface px-3 py-1 text-small font-medium text-ink transition-colors hover:border-brand/45 hover:text-brand "
                 >
                   知道了
                 </button>

@@ -154,7 +154,7 @@ export function SettingsPage() {
               tabIndex={tab === t.key ? 0 : -1}
               onClick={() => goTab(t.key)}
               className={`group mb-0.5 w-full rounded-lg px-3 py-2 text-left text-body transition-[color,background-color,border-color,box-shadow] ${
-                tab === t.key ? 'bg-brand/10 text-ink' : 'text-ink-soft hover:bg-paper/70 hover:text-ink'
+                tab === t.key ? 'bg-brand/8 text-ink' : 'text-ink-soft hover:bg-paper/70 hover:text-ink'
               }`}
             >
               <div className="font-medium">{t.label}</div>

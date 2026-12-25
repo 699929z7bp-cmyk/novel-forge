@@ -257,7 +257,7 @@ export function Card({
   /** 锚点 id：长文档（法律页等）用它做目录跳转 */
   id?: string
 }) {
-  const bar = { brand: 'bg-brand', warn: 'bg-warn-dot', neutral: 'bg-ink-soft/30' }[accent ?? 'brand']
+  const bar = { brand: 'bg-brand', warn: 'bg-warn-dot', neutral: 'bg-ink-soft/60' }[accent ?? 'brand']
   const shell =
     level === 'primary'
       ? 'card-primary tex bg-surface'
@@ -412,13 +412,13 @@ export function StatCard({
     brand: 'bg-brand',
     warn: 'bg-warn-dot',
     danger: 'bg-danger-dot',
-    neutral: 'bg-ink-soft/40',
+    neutral: 'bg-ink-soft/60',
   }[tone]
   return (
     <div
       className={cls(
         'tex',
-        emphasis ? 'card-primary bg-surface px-5 py-4' : 'card-secondary px-4 py-3.5',
+        emphasis ? 'card-primary bg-surface px-5 py-4' : 'card-secondary px-4 py-4',
       )}
     >
       <div className="flex items-center gap-1.5 text-label tracking-[0.04em] text-ink-soft">
@@ -508,19 +508,19 @@ export function Badge({
 }) {
   const tones = {
     neutral: 'bg-paper-deep text-ink-soft',
-    brand: 'bg-brand/10 text-brand',
+    brand: 'bg-brand/8 text-brand',
     accent: 'bg-accent/12 text-accent',
     warn: 'bg-warn-bg-strong text-warn-ink-soft',
     danger: 'bg-danger-bg-strong text-danger-ink',
     muted: 'bg-transparent text-ink-soft/85 ring-1 ring-inset ring-line',
   }
   const dots = {
-    neutral: 'bg-ink-soft/50',
+    neutral: 'bg-ink-soft/60',
     brand: 'bg-brand',
     accent: 'bg-accent',
     warn: 'bg-warn-dot',
     danger: 'bg-danger-dot',
-    muted: 'bg-ink-soft/50',
+    muted: 'bg-ink-soft/60',
   }
   return (
     <span
@@ -543,7 +543,7 @@ export function EmptyHint({ children }: { children: ReactNode }) {
       <svg
         aria-hidden
         viewBox="0 0 40 44"
-        className="mx-auto mb-2 h-9 w-9 text-ink-soft/45"
+        className="mx-auto mb-2 h-9 w-9 text-ink-soft/60"
         fill="none"
         stroke="currentColor"
         strokeWidth="1.15"
@@ -849,7 +849,7 @@ export function Tr({
     <tr
       className={cls(
         'hover-row border-b border-line/50 transition-colors',
-        active && 'bg-brand/5',
+        active && 'bg-brand/8',
         className,
       )}
     >

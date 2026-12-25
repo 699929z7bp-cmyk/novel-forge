@@ -187,13 +187,13 @@ function ForeshadowItem({
         type="button"
         onClick={onToggle}
         aria-expanded={expanded}
-        className="flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-paper/60"
+        className="flex w-full items-start gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-paper/60"
       >
         <span className={`mt-[6px] h-2 w-2 shrink-0 rounded-full ${DOT[state]}`} />
         <span className="min-w-0 flex-1">
           <span
             className={`block text-h3 leading-relaxed ${
-              draft.resolved ? 'text-ink-soft line-through decoration-ink-soft/30' : 'text-ink'
+              draft.resolved ? 'text-ink-soft line-through decoration-ink-soft/60' : 'text-ink'
             } ${expanded ? '' : 'line-clamp-2'}`}
           >
             {draft.content || <span className="text-ink-soft/85">还没写这条伏笔是什么</span>}
@@ -213,14 +213,14 @@ function ForeshadowItem({
             {draft.plantChapter != null ? `第${draft.plantChapter}章埋` : '未标埋点'}
           </span>
           {draft.resolved && draft.resolvedChapter != null && (
-            <span className="block text-brand/80">实收第{draft.resolvedChapter}章</span>
+            <span className="block text-brand/100">实收第{draft.resolvedChapter}章</span>
           )}
-          {vol && <span className="block text-brand/80">{volumeLabel(vol)}</span>}
+          {vol && <span className="block text-brand/100">{volumeLabel(vol)}</span>}
         </span>
       </button>
 
       {expanded && (
-        <div className="grid gap-3 border-t border-line px-3.5 py-3 grid-cols-2">
+        <div className="grid gap-3 border-t border-line px-4 py-3 grid-cols-2">
           <label className="col-span-2" data-field="content">
             <span className="mb-1 flex items-baseline justify-between gap-2 text-small font-medium text-ink-soft">
               <span>这条伏笔是什么</span>
@@ -253,7 +253,7 @@ function ForeshadowItem({
                 <button
                   type="button"
                   onClick={() => patch('planChapter', nextFree)}
-                  className="rounded px-1 py-0.5 text-small font-normal text-brand/85 transition-colors hover:bg-brand/10 hover:text-brand"
+                  className="rounded px-1 py-0.5 text-small font-normal text-brand/100 transition-colors hover:bg-brand/8 hover:text-brand"
                   title={`排到第 ${nextFree} 章，马上开始算逾期`}
                 >
                   排到第 {nextFree} 章
@@ -451,18 +451,18 @@ function ForeshadowTimeline({
                   }
                 }}
                 className={`relative flex min-w-0 flex-1 flex-col items-center ${
-                  onJump && (pv > 0 || rv > 0) ? 'cursor-pointer rounded-sm hover:bg-brand/5 focus-visible:outline-2 focus-visible:outline-brand/60' : ''
+                  onJump && (pv > 0 || rv > 0) ? 'cursor-pointer rounded-sm hover:bg-brand/8 focus-visible:outline-2 focus-visible:outline-brand/45' : ''
                 }`}
                 title={`第 ${ch} 章 · 埋 ${pv} 条 · 收 ${rv} 条${overdue ? '（已过章）' : ''}${onJump && (pv > 0 || rv > 0) ? ' · 点开跳到这一章' : ''}`}
               >
                 {/* 第37项：当前章标记线 */}
                 {ch === progress && (
-                  <span className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[2px] bg-brand/70" aria-hidden />
+                  <span className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[2px] bg-brand/100" aria-hidden />
                 )}
                 <div className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-line/35" aria-hidden />
                 <div className="relative flex h-[40px] w-full flex-col items-center justify-end">
                   {showNum && pv > 0 && (
-                    <span className="mb-0.5 text-small leading-none tabular-nums text-brand/80">{pv}</span>
+                    <span className="mb-0.5 text-small leading-none tabular-nums text-brand/100">{pv}</span>
                   )}
                   <div className="w-[5px] rounded-t-sm bg-brand/45" style={{ height: `${h(pv)}px` }} />
                 </div>
@@ -495,11 +495,11 @@ function ForeshadowTimeline({
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink-soft/85">
-        <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-brand/40" />埋点</span>
+        <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-brand/45" />埋点</span>
         <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-warn-dot/75" />还没到章</span>
         <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-danger-dot/85" />过了章没收</span>
-        <span className="inline-flex items-center gap-1"><i className="h-3 w-[2px] bg-brand/70" />当前章 {progress}</span>
-        {onJump && <span className="text-ink-soft/70">点柱形跳到那一章</span>}
+        <span className="inline-flex items-center gap-1"><i className="h-3 w-[2px] bg-brand/100" />当前章 {progress}</span>
+        {onJump && <span className="text-ink-soft/85">点柱形跳到那一章</span>}
       </div>
     </div>
   )
@@ -735,7 +735,7 @@ function ForeshadowInner() {
                 }。`
               : '没有待收的伏笔，这一版埋的坑都填了。'}
           {crowded.size > 0 && (
-            <span className="text-warn-ink-soft/90">
+            <span className="text-warn-ink-soft/85">
               {' '}
               第 {[...crowded.keys()].sort((a, b) => a - b).join('、')} 章各要收 3 条以上，一章塞不下就往前挪。
             </span>
@@ -752,7 +752,7 @@ function ForeshadowInner() {
               onClick={() => setFilter(t.key)}
               className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-small transition-[color,background-color,border-color] ${
                 filter === t.key
-                  ? 'border-brand/35 bg-brand/10 font-medium text-brand'
+                  ? 'border-brand/45 bg-brand/8 font-medium text-brand'
                   : 'border-line text-ink-soft hover:bg-surface hover:text-ink'
               }`}
             >
@@ -820,12 +820,12 @@ function ForeshadowInner() {
           <button
             type="button"
             onClick={() => { setTagFilter(''); setVolumeFilter(''); setChapterFrom(''); setChapterTo('') }}
-            className="ml-auto text-brand/85 hover:text-brand"
+            className="ml-auto text-brand/100 hover:text-brand"
           >
             清空筛选
           </button>
         )}
-        <span className="tabular-nums text-ink-soft/70" aria-live="polite">命中 {shown.length} 条</span>
+        <span className="tabular-nums text-ink-soft/85" aria-live="polite">命中 {shown.length} 条</span>
       </div>
 
       {shown.length === 0 ? (

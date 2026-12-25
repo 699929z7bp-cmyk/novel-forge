@@ -187,7 +187,9 @@ await sleep(300)
 await page.getByTestId('nf-set-volume-view').selectOption('1')
 await sleep(500)
 const dl = page.waitForEvent('download', { timeout: 5000 }).catch(() => null)
-await page.getByTestId('nf-set-volume-md').click()
+// D-08：按卷导 MD 改走页头菜单的「当前这一栏 · Markdown」（卷次就是当前筛选）
+await page.getByRole('button', { name: '导出', exact: true }).click()
+await page.getByTestId('nf-export-visible-md').click()
 const download = await dl
 ok('选卷后能导出 Markdown', !!download)
 if (download) console.log('  文件名:', download.suggestedFilename())

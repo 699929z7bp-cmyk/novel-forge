@@ -2019,7 +2019,7 @@ function Editor({
                 <li key={f.id} className="flex items-start gap-1.5">
                   <span
                     className={`mt-[2px] shrink-0 rounded px-1 text-small leading-4 ${
-                      plant ? 'bg-brand/12 text-brand' : 'bg-warn-bg-strong text-warn-ink-soft'
+                      plant ? 'bg-brand/25 text-brand' : 'bg-warn-bg-strong text-warn-ink-soft'
                     }`}
                   >
                     {plant ? '埋' : '收'}
@@ -2226,9 +2226,9 @@ function Editor({
         onPointerMove={onAsideDragMove}
         onPointerUp={onAsideDragEnd}
         onPointerCancel={onAsideDragEnd}
-        className="absolute left-0 top-0 z-10 h-full w-1.5 cursor-col-resize transition-colors hover:bg-brand/40"
+        className="absolute left-0 top-0 z-10 h-full w-1.5 cursor-col-resize transition-colors hover:bg-brand/45"
       />
-      <div className="flex items-center justify-between border-b border-line px-3.5 py-3">
+      <div className="flex items-center justify-between border-b border-line px-4 py-3">
         <span className="text-small font-medium">随查</span>
         <div className="flex items-center gap-2">
           <span className="text-small text-ink-soft/85">跟着正文变</span>
@@ -2263,7 +2263,7 @@ function Editor({
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2">
               {!canEdit ? (
-                <span className="text-warn-ink-soft/80">当前身份不能处理冲突，请切到作者</span>
+                <span className="text-warn-ink-soft/85">当前身份不能处理冲突，请切到作者</span>
               ) : confirmOverwrite && confirmOverwrite !== 'rescue' ? (
                 <>
                   <span className="text-danger-ink/80">被覆盖的一版会存进历史，仍要继续？</span>
@@ -2297,7 +2297,7 @@ function Editor({
           <span className="flex shrink-0 flex-wrap gap-2">
             {canEdit && confirmOverwrite === 'rescue' ? (
               <>
-                <span className="text-warn-ink-soft/80">覆盖前会先给库里那版留底，仍要继续？</span>
+                <span className="text-warn-ink-soft/85">覆盖前会先给库里那版留底，仍要继续？</span>
                 <button
                   onClick={() => void doOverwrite('rescue')}
                   className="rounded-lg border border-warn-line-strong bg-surface px-2 py-1 font-medium text-warn-ink-soft hover:bg-warn-bg-strong"
@@ -2318,7 +2318,7 @@ function Editor({
             <Btn
               size="sm"
               variant="ghost"
-              className="text-warn-ink-soft/70 hover:text-warn-ink"
+              className="text-warn-ink-soft/85 hover:text-warn-ink"
               onClick={() => {
                 clearRescue(chapter.id!)
                 setRescue(null)
@@ -2403,8 +2403,8 @@ function Editor({
             }
             className={`flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-small tabular-nums transition-[color,border-color,background-color] ${
               plantHere || collectHere
-                ? 'border-brand/35 bg-brand/5 text-brand'
-                : 'border-line/70 text-ink-soft/85 hover:border-brand/35 hover:text-brand'
+                ? 'border-brand/45 bg-brand/8 text-brand'
+                : 'border-line/70 text-ink-soft/85 hover:border-brand/45 hover:text-brand'
             }`}
           >
             <span aria-hidden>✦</span>
@@ -2430,13 +2430,13 @@ function Editor({
             className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border px-2 text-small tabular-nums transition-colors disabled:opacity-50 ${
               chapterSaveLabel.tone === 'warn'
                 ? 'border-danger-line bg-danger-bg text-danger-ink'
-                : 'border-line/70 text-ink-soft/85 hover:border-brand/35 hover:text-brand'
+                : 'border-line/70 text-ink-soft/85 hover:border-brand/45 hover:text-brand'
             }`}
           >
             <span
               aria-hidden
               className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                saving ? 'animate-pulse bg-brand' : chapterSaveLabel.tone === 'warn' ? 'bg-danger-dot' : 'bg-brand/70'
+                saving ? 'animate-pulse bg-brand' : chapterSaveLabel.tone === 'warn' ? 'bg-danger-dot' : 'bg-brand/100'
               }`}
             />
             {saving ? '保存中…' : chapterSaveLabel.text ? `本章${chapterSaveLabel.text}` : '未改动 · 点此保存'}
@@ -2459,7 +2459,7 @@ function Editor({
                   onClick={toggle}
                   aria-expanded={open}
                   title="导出本章：Markdown 三档 + Word"
-                  className="inline-flex h-7 shrink-0 items-center rounded-md border border-line/70 px-2 text-small text-ink-soft/85 transition-colors hover:border-brand/35 hover:text-brand"
+                  className="inline-flex h-7 shrink-0 items-center rounded-md border border-line/70 px-2 text-small text-ink-soft/85 transition-colors hover:border-brand/45 hover:text-brand"
                 >
                   导出
                 </button>
@@ -2504,7 +2504,7 @@ function Editor({
                   onClick={toggle}
                   aria-expanded={open}
                   title="复制、导出、场景分隔"
-                  className="inline-flex h-7 shrink-0 items-center rounded-md border border-line/70 px-2 text-small text-ink-soft/85 transition-colors hover:border-brand/35 hover:text-brand"
+                  className="inline-flex h-7 shrink-0 items-center rounded-md border border-line/70 px-2 text-small text-ink-soft/85 transition-colors hover:border-brand/45 hover:text-brand"
                 >
                   更多
                 </button>
@@ -2553,7 +2553,7 @@ function Editor({
                 aria-expanded={open}
                 title="章节操作：从光标处拆章、与下一章合并、上移、下移"
                 data-testid="nf-chapter-ops"
-                className="inline-flex h-7 shrink-0 items-center rounded-md border border-line/70 px-2 text-small text-ink-soft/85 transition-colors hover:border-brand/35 hover:text-brand"
+                className="inline-flex h-7 shrink-0 items-center rounded-md border border-line/70 px-2 text-small text-ink-soft/85 transition-colors hover:border-brand/45 hover:text-brand"
               >
                 章
               </button>
@@ -2626,7 +2626,7 @@ function Editor({
                 >
                   本章下移一位
                 </button>
-                <p className="px-2 py-1 text-micro leading-[1.5] text-ink-soft/70">
+                <p className="px-2 py-1 text-micro leading-[1.5] text-ink-soft/85">
                   拆/合都会在历史里留底；合掉的那章在回收站放 7 天。
                 </p>
               </div>
@@ -2650,8 +2650,8 @@ function Editor({
             aria-expanded={typeOpen}
             className={`inline-flex h-7 shrink-0 items-center rounded-md border px-1.5 text-small transition-colors ${
               typeOpen
-                ? 'border-brand/40 bg-brand/5 text-brand'
-                : 'border-line/70 text-ink-soft/85 hover:border-brand/35 hover:text-brand'
+                ? 'border-brand/45 bg-brand/8 text-brand'
+                : 'border-line/70 text-ink-soft/85 hover:border-brand/45 hover:text-brand'
             }`}
           >
             Aa
@@ -2669,8 +2669,8 @@ function Editor({
             data-testid="tts-toggle"
             className={`inline-flex h-7 shrink-0 items-center rounded-md border px-1.5 text-small transition-colors ${
               ttsOpen
-                ? 'border-brand/40 bg-brand/5 text-brand'
-                : 'border-line/70 text-ink-soft/85 hover:border-brand/35 hover:text-brand'
+                ? 'border-brand/45 bg-brand/8 text-brand'
+                : 'border-line/70 text-ink-soft/85 hover:border-brand/45 hover:text-brand'
             }`}
           >
             朗读
@@ -2681,8 +2681,8 @@ function Editor({
             aria-pressed={!!zen}
             className={`inline-flex h-7 shrink-0 items-center rounded-md border px-1.5 text-small transition-colors ${
               zen
-                ? 'border-brand/40 bg-brand/5 text-brand'
-                : 'border-line/70 text-ink-soft/85 hover:border-brand/35 hover:text-brand'
+                ? 'border-brand/45 bg-brand/8 text-brand'
+                : 'border-line/70 text-ink-soft/85 hover:border-brand/45 hover:text-brand'
             }`}
           >
             {zen ? '退出专注' : '专注'}
@@ -2709,8 +2709,8 @@ function Editor({
               data-forced={asideNarrow ? 'narrow' : undefined}
               className={`relative inline-flex h-7 shrink-0 items-center rounded-md border px-1.5 text-small transition-colors ${
                 asideOn
-                  ? 'border-brand/40 bg-brand/5 text-brand'
-                  : 'border-line/70 text-ink-soft/85 hover:border-brand/35 hover:text-brand'
+                  ? 'border-brand/45 bg-brand/8 text-brand'
+                  : 'border-line/70 text-ink-soft/85 hover:border-brand/45 hover:text-brand'
               }`}
             >
               随查
@@ -2817,7 +2817,7 @@ function Editor({
               onClick={replaceOne}
               disabled={!canEdit || !findTerm || replScope !== 'chapter'}
               title={replScope === 'chapter' ? '替换这一处，然后跳到下一个（Ctrl+Enter）' : '一次一处只支持本章；本卷 / 全书请用右边的批量替换'}
-              className="tap rounded-md border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-ink disabled:opacity-40"
+              className="tap rounded-md border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-ink disabled:opacity-40"
             >
               替换
             </button>
@@ -2830,7 +2830,7 @@ function Editor({
                   ? '本章全部替换（一次撤销可整批退回）'
                   : `先扫一遍${replScope === 'book' ? '全书' : '本卷'}，报出要改多少章多少处，再动手`
               }
-              className="tap rounded-md border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-ink disabled:opacity-40"
+              className="tap rounded-md border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-ink disabled:opacity-40"
             >
               {replScope === 'chapter' ? '全部' : replScope === 'book' ? '替换全书' : '替换本卷'}
             </button>
@@ -2854,7 +2854,7 @@ function Editor({
       {batch && (
         <div
           data-testid="nf-batch"
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-brand/25 bg-brand/5 px-5 py-1.5 text-small text-ink"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-brand/25 bg-brand/8 px-5 py-1.5 text-small text-ink"
         >
           <span className="min-w-0">
             {batch.phase === 'scan' && `正在扫${batch.label}… ${batch.done}/${batch.total} 章 · 已找到 ${batch.hits} 处`}
@@ -3004,7 +3004,7 @@ function Editor({
                         : '不管什么身份都画底纹'
                   }
                   className={`px-1.5 py-0.5 transition-colors ${
-                    markPref === v ? 'bg-brand/10 text-brand' : 'text-ink-soft/85 hover:bg-surface hover:text-ink'
+                    markPref === v ? 'bg-brand/8 text-brand' : 'text-ink-soft/85 hover:bg-surface hover:text-ink'
                   }`}
                 >
                   {label}
@@ -3023,7 +3023,7 @@ function Editor({
             aria-pressed={typewriter}
             title="打字机模式：输入时把光标固定在视口三分之一处，不用手动往下拖"
             className={`rounded-md border px-2 py-0.5 transition-colors ${
-              typewriter ? 'border-brand/40 bg-brand/10 text-brand' : 'border-line/70 text-ink-soft hover:text-ink'
+              typewriter ? 'border-brand/45 bg-brand/8 text-brand' : 'border-line/70 text-ink-soft hover:text-ink'
             }`}
           >
             打字机 {typewriter ? '开' : '关'}
@@ -3079,7 +3079,7 @@ function Editor({
             onClick={() => (ttsPlaying ? ttsStop() : ttsRun(sentenceAt(ttsSentences, bodyEl()?.selectionStart ?? 0)))}
             disabled={!ttsSentences.length}
             title="从句首或光标所在句开始读（用的系统语音）"
-            className="rounded-md border border-line px-2 py-0.5 text-ink transition-colors hover:border-brand/40 hover:text-brand disabled:opacity-40"
+            className="rounded-md border border-line px-2 py-0.5 text-ink transition-colors hover:border-brand/45 hover:text-brand disabled:opacity-40"
           >
             {ttsPlaying ? '停下' : '读'}
           </button>
@@ -3087,7 +3087,7 @@ function Editor({
             type="button"
             onClick={() => ttsRun(0)}
             disabled={!ttsSentences.length}
-            className="rounded-md border border-line px-2 py-0.5 text-ink transition-colors hover:border-brand/40 hover:text-brand disabled:opacity-40"
+            className="rounded-md border border-line px-2 py-0.5 text-ink transition-colors hover:border-brand/45 hover:text-brand disabled:opacity-40"
           >
             从头读
           </button>
@@ -3096,7 +3096,7 @@ function Editor({
             onClick={() => ttsRun(Math.max(0, sentenceAt(ttsSentences, bodyEl()?.selectionStart ?? 0)))}
             disabled={!ttsSentences.length}
             title="从光标所在的这一句开始"
-            className="rounded-md border border-line px-2 py-0.5 text-ink transition-colors hover:border-brand/40 hover:text-brand disabled:opacity-40"
+            className="rounded-md border border-line px-2 py-0.5 text-ink transition-colors hover:border-brand/45 hover:text-brand disabled:opacity-40"
           >
             从光标处
           </button>
@@ -3135,7 +3135,7 @@ function Editor({
           </span>
           <button
             onClick={() => setLocateTerm('')}
-            className="shrink-0 rounded-md px-1.5 py-0.5 text-warn-ink-soft/80 hover:bg-warn-bg-strong hover:text-warn-ink"
+            className="shrink-0 rounded-md px-1.5 py-0.5 text-warn-ink-soft/85 hover:bg-warn-bg-strong hover:text-warn-ink"
           >
             知道了
           </button>
@@ -3163,7 +3163,7 @@ function Editor({
                       key={m}
                       onClick={() => doRevise(m)}
                       disabled={!!revising}
-                      className="tap rounded-md border border-line px-2 py-1 text-small text-ink transition-colors hover:border-brand/40 hover:text-brand disabled:opacity-40"
+                      className="tap rounded-md border border-line px-2 py-1 text-small text-ink transition-colors hover:border-brand/45 hover:text-brand disabled:opacity-40"
                     >
                       {revising === m ? '改写中…' : REVISE_LABEL[m]}
                     </button>
@@ -3173,7 +3173,7 @@ function Editor({
             )}
 
             {revised && (
-              <div className="space-y-2 rounded-xl border border-brand/30 bg-brand/5 px-3 py-2.5">
+              <div className="space-y-2 rounded-xl border border-brand/25 bg-brand/8 px-3 py-2.5">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-small text-ink-soft">
                   <span className="font-semibold text-ink">{REVISE_LABEL[revised.mode]}结果</span>
                   <span>
@@ -3183,7 +3183,7 @@ function Editor({
                     {revised.cands.length > 1 && (
                       <button
                         onClick={nextCand}
-                        className="tap rounded-md border border-line px-2 py-1 text-small text-ink transition-colors hover:border-brand/40 hover:text-brand"
+                        className="tap rounded-md border border-line px-2 py-1 text-small text-ink transition-colors hover:border-brand/45 hover:text-brand"
                       >
                         换一条
                       </button>
@@ -3232,9 +3232,9 @@ function Editor({
                       data-mark={sg.tone}
                       className={
                         sg.tone === 'find'
-                          ? 'rounded-[2px] bg-brand/15'
+                          ? 'rounded-[2px] bg-brand/25'
                           : sg.tone === 'speak'
-                            ? 'rounded-[2px] bg-brand/20 shadow-[inset_0_-2px_0_0_var(--color-brand)] [box-decoration-break:clone]'
+                            ? 'rounded-[2px] bg-brand/25 shadow-[inset_0_-2px_0_0_var(--color-brand)] [box-decoration-break:clone]'
                             : sg.tone === 'ann-drift'
                               ? 'bg-warn-bg/45 outline outline-1 outline-dashed outline-warn-ink/35 [box-decoration-break:clone]'
                               : 'bg-warn-bg/55 shadow-[inset_2px_0_0_0_var(--color-warn-ink)] [box-decoration-break:clone]'
@@ -3579,7 +3579,7 @@ function Editor({
                     <div className="mt-1.5 flex items-center justify-end gap-2">
                       <button
                         onClick={() => setCompareId(compareId === s.id ? null : s.id!)}
-                        className="rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+                        className="rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
                       >
                         {compareId === s.id ? '退出对照' : '对照'}
                       </button>
@@ -3592,7 +3592,7 @@ function Editor({
                           className={`rounded-md px-2 py-0.5 text-small transition-colors ${
                             confirmId === s.id
                               ? 'bg-danger-solid text-white'
-                              : 'border border-line/70 text-ink-soft hover:border-brand/40 hover:text-brand'
+                              : 'border border-line/70 text-ink-soft hover:border-brand/45 hover:text-brand'
                           }`}
                         >
                           {confirmId === s.id ? '确认恢复' : '恢复这一版'}
@@ -3625,7 +3625,7 @@ function Editor({
                     })()
                   }}
                   title="只清机器自动留的，手动存档和危险操作留底都不动"
-                  className={`rounded-md border px-2 py-0.5 transition-colors ${clearArmed ? 'border-danger-line-strong bg-danger-bg text-danger-ink-strong' : 'border-line/70 text-ink-soft hover:border-brand/40 hover:text-brand'}`}
+                  className={`rounded-md border px-2 py-0.5 transition-colors ${clearArmed ? 'border-danger-line-strong bg-danger-bg text-danger-ink-strong' : 'border-line/70 text-ink-soft hover:border-brand/45 hover:text-brand'}`}
                 >
                   {clearArmed ? '确认清理（30 天前的自动存档）' : '清理 30 天前的自动存档'}
                 </button>
@@ -3652,14 +3652,14 @@ function Editor({
                   <button
                     onClick={() => setAnnFilter('all')}
                     aria-pressed={annFilter === 'all'}
-                    className={`tap rounded px-2 py-0.5 ${annFilter === 'all' ? 'bg-brand/10 text-brand' : 'text-ink-soft hover:text-ink'}`}
+                    className={`tap rounded px-2 py-0.5 ${annFilter === 'all' ? 'bg-brand/8 text-brand' : 'text-ink-soft hover:text-ink'}`}
                   >
                     全部{(annotations?.length ?? 0) > 0 ? ` ${annotations!.length}` : ''}
                   </button>
                   <button
                     onClick={() => setAnnFilter('open')}
                     aria-pressed={annFilter === 'open'}
-                    className={`tap rounded px-2 py-0.5 ${annFilter === 'open' ? 'bg-brand/10 text-brand' : 'text-ink-soft hover:text-ink'}`}
+                    className={`tap rounded px-2 py-0.5 ${annFilter === 'open' ? 'bg-brand/8 text-brand' : 'text-ink-soft hover:text-ink'}`}
                   >
                     只看未处理{(annotations ?? []).filter(isOpen).length > 0 ? ` ${(annotations ?? []).filter(isOpen).length}` : ''}
                   </button>
@@ -3760,7 +3760,7 @@ function Editor({
                       <div className="mt-1.5 flex flex-wrap items-center justify-end gap-2">
                         <button
                           onClick={() => jumpToAnn(a)}
-                          className="rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft hover:border-brand/40 hover:text-brand"
+                          className="rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
                         >
                           定位
                         </button>
@@ -3769,13 +3769,13 @@ function Editor({
                             setReplyFor(replyFor === a.id ? null : a.id!)
                             setReplyBody(a.reply ?? '')
                           }}
-                          className="rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft hover:border-brand/40 hover:text-brand"
+                          className="rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
                         >
                           {a.reply ? '改回复' : '回复'}
                         </button>
                         <button
                           onClick={() => void toggleAnnStatus(a)}
-                          className="rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft hover:border-brand/40 hover:text-brand"
+                          className="rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
                         >
                           {open ? '标记已处理' : '重新打开'}
                         </button>
@@ -3789,7 +3789,7 @@ function Editor({
                         ) : (
                           <button
                             onClick={() => setAnnConfirmId(a.id!)}
-                            className="rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft hover:border-brand/40 hover:text-brand"
+                            className="rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
                           >
                             删除
                           </button>
@@ -3847,7 +3847,7 @@ function AsideCard({
             <path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
           </svg>
           <span className="truncate">{title}</span>
-          {count != null && <span className="shrink-0 tabular-nums text-ink-soft/70">{count}</span>}
+          {count != null && <span className="shrink-0 tabular-nums text-ink-soft/85">{count}</span>}
         </button>
         {link && (
           <Link to={link.to} className="shrink-0 text-small text-brand hover:underline">
@@ -3891,7 +3891,7 @@ function SegGroup<T extends string>({
               onClick={() => onPick(v)}
               aria-pressed={on}
               className={`px-1.5 py-0.5 transition-colors ${
-                on ? 'bg-brand/10 text-brand' : 'text-ink-soft/85 hover:bg-surface hover:text-ink'
+                on ? 'bg-brand/8 text-brand' : 'text-ink-soft/85 hover:bg-surface hover:text-ink'
               }`}
             >
               {t}
@@ -3928,7 +3928,7 @@ function TypeGroup({
               onClick={() => onPick(o)}
               aria-pressed={on}
               className={`px-1.5 py-0.5 tabular-nums transition-colors ${
-                on ? 'bg-brand/10 text-brand' : 'text-ink-soft/85 hover:bg-surface hover:text-ink'
+                on ? 'bg-brand/8 text-brand' : 'text-ink-soft/85 hover:bg-surface hover:text-ink'
               }`}
             >
               {o}
@@ -3986,9 +3986,9 @@ const ChapterListItem = memo(
         {done ? (
           <span aria-hidden className="h-4 w-[2px] shrink-0 rounded-full bg-brand" />
         ) : empty ? (
-          <span aria-hidden className="h-4 w-0 shrink-0 border-l-2 border-dashed border-ink-soft/45" />
+          <span aria-hidden className="h-4 w-0 shrink-0 border-l-2 border-dashed border-ink-soft/60" />
         ) : (
-          <span aria-hidden className="h-4 w-[2px] shrink-0 rounded-full bg-ink-soft/30" />
+          <span aria-hidden className="h-4 w-[2px] shrink-0 rounded-full bg-ink-soft/60" />
         )}
         <span className="w-6 shrink-0 text-small text-ink-soft/85">{c.index}</span>
         <span className="min-w-0 flex-1 truncate text-small">{c.title || '未命名'}</span>
@@ -4133,7 +4133,7 @@ function ChapterList({
         if (e.target === e.currentTarget)
           ref.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' })
       }}
-      className="min-h-0 flex-1 overflow-y-auto p-2 thin-scroll outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40"
+      className="min-h-0 flex-1 overflow-y-auto p-2 thin-scroll outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/45"
     >
       {topH > 0 && <div aria-hidden style={{ height: topH }} />}
       {slots.slice(ws, we).map((s) =>
@@ -4506,7 +4506,7 @@ function DiffLines({ rows }: { rows: DiffRow[] }) {
               ? 'rounded bg-danger-bg px-2 py-1 text-small leading-relaxed text-danger-ink-strong'
               : r.op === 'add'
                 ? 'rounded bg-success-bg px-2 py-1 text-small leading-relaxed text-success-ink'
-                : 'px-2 py-1 text-small leading-relaxed text-ink-soft/70'
+                : 'px-2 py-1 text-small leading-relaxed text-ink-soft/85'
           }
         >
           {r.text}

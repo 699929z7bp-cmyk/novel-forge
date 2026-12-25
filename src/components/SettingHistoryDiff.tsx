@@ -32,7 +32,7 @@ export function SettingHistoryDiff({ lines }: { lines: DiffLine[] }) {
         >
           <span className="text-ink-soft">
             {l.label}
-            <span className="ml-1 text-micro text-ink-soft/70">{KIND_NOTE[l.kind]}</span>
+            <span className="ml-1 text-micro text-ink-soft/85">{KIND_NOTE[l.kind]}</span>
           </span>
           <span
             title={l.before || '（空）'}

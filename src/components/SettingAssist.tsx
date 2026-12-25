@@ -17,7 +17,7 @@ function AiOff({ what }: { what: string }) {
   return (
     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-xl border border-dashed border-line/70 px-3 py-2 text-small leading-relaxed text-ink-soft/85">
       <span>{what}</span>
-      <Link to="/ai" className="text-brand underline decoration-brand/30">
+      <Link to="/ai" className="text-brand underline decoration-brand/25">
         AI 辅助未开启，去配置 →
       </Link>
     </div>

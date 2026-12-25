@@ -103,7 +103,7 @@ export function MaterialPicker({
         onChange={(e) => setQ(e.target.value)}
         onFocus={() => loadIndex()}
         placeholder={src === 'lib' ? '退婚 / 开篇 / 打脸…' : '标题或正文里的词'}
-        className="w-full rounded-md border border-line bg-surface px-2 py-1 text-small outline-none placeholder:text-ink-soft/50 focus:border-brand/50"
+        className="w-full rounded-md border border-line bg-surface px-2 py-1 text-small outline-none placeholder:text-ink-soft/60 focus:border-brand/45"
       />
 
       {src === 'lib' && !index && !err && (
@@ -135,7 +135,7 @@ export function MaterialPicker({
                     {busy === h.it.id ? '插入中' : '插入'}
                   </Btn>
                 </div>
-                <div className="mt-0.5 text-micro text-ink-soft/70">
+                <div className="mt-0.5 text-micro text-ink-soft/85">
                   {catName(index, h.it.key)} · {h.it.len} 字{h.it.framework ? ` · ${h.it.framework}` : ''}
                 </div>
                 {h.it.desc && (
@@ -156,7 +156,7 @@ export function MaterialPicker({
                     插入
                   </Btn>
                 </div>
-                <div className="mt-0.5 text-micro text-ink-soft/70">
+                <div className="mt-0.5 text-micro text-ink-soft/85">
                   {h.row.kind}
                   {(h.row.tags ?? []).includes(LIB_TAG) ? ' · 来自内置库' : ''}
                   {' · '}

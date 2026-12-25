@@ -78,7 +78,7 @@ export function UpdateBanner() {
   }
 
   return (
-    <div className="flex shrink-0 items-center gap-2 border-b border-brand/20 bg-brand/5 py-1.5 text-small leading-none text-ink px-5">
+    <div className="flex shrink-0 items-center gap-2 border-b border-brand/25 bg-brand/8 py-1.5 text-small leading-none text-ink px-5">
       <span className="min-w-0 flex-1 truncate">
         {status === 'updating' ? (
           total > 0 ? (
@@ -108,7 +108,7 @@ export function UpdateBanner() {
       ) : (
         <button
           onClick={onApply}
-          className="shrink-0 rounded-md border border-brand/30 bg-surface px-2 py-1 text-small font-medium text-brand hover:bg-brand/10"
+          className="shrink-0 rounded-md border border-brand/25 bg-surface px-2 py-1 text-small font-medium text-brand hover:bg-brand/8"
         >
           立即更新
         </button>

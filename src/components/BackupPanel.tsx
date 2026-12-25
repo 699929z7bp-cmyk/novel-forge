@@ -355,7 +355,7 @@ export function BackupPanel() {
                     title="会覆盖当前整库，系统会先自动留一份备份"
                     confirmText="确认恢复"
                     onConfirm={() => void runRestore(row.id!)}
-                    className="rounded-md border border-line bg-surface px-2 py-1 text-small text-ink hover:border-ink-soft/40"
+                    className="rounded-md border border-line bg-surface px-2 py-1 text-small text-ink hover:border-ink-soft/60"
                   >
                     恢复
                   </ConfirmButton>
@@ -464,7 +464,7 @@ export function BackupPanel() {
         </Btn>
 
         {enc && (
-          <div className="mt-3 space-y-2 rounded-lg border border-brand/35 bg-brand/[0.05] px-3 py-2 text-small leading-relaxed">
+          <div className="mt-3 space-y-2 rounded-lg border border-brand/45 bg-brand/[0.05] px-3 py-2 text-small leading-relaxed">
             <div className="font-medium text-ink">{enc.name}</div>
             <div className="text-ink-soft">
               这是一份加密备份

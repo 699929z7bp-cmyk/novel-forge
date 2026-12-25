@@ -296,7 +296,7 @@ export function CharacterDialog({
       label={editing ? '编辑人物档案' : '新建人物档案'}
       panelClassName="w-[min(92vw,880px)] max-h-[88vh] overflow-y-auto rounded-2xl border border-line bg-surface p-0 shadow-[var(--shadow-stat)]"
     >
-      <div className="sticky top-0 z-10 rounded-t-2xl border-b border-line bg-surface px-5 py-3.5">
+      <div className="sticky top-0 z-10 rounded-t-2xl border-b border-line bg-surface px-5 py-4">
         <div className="flex items-start gap-3">
           <div className="min-w-0">
             <h2 className="text-title font-semibold tracking-[0.01em] text-ink">
@@ -325,7 +325,7 @@ export function CharacterDialog({
                 aria-pressed={on}
                 onClick={() => pickTier(t)}
                 className={`rounded-xl border px-3 py-2.5 text-left transition-[color,background-color,border-color] ${
-                  on ? 'border-brand/50 bg-brand/8' : 'border-line bg-paper-deep/30 hover:border-ink-soft/35'
+                  on ? 'border-brand/45 bg-brand/8' : 'border-line bg-paper-deep/30 hover:border-ink-soft/60'
                 }`}
               >
                 <div className="flex items-baseline gap-2">
@@ -335,7 +335,7 @@ export function CharacterDialog({
                   </span>
                 </div>
                 <p className="mt-1 text-small leading-snug text-ink-soft">{d.words}</p>
-                <p className="mt-1 line-clamp-2 text-label leading-snug text-ink-soft/80">{d.who}</p>
+                <p className="mt-1 line-clamp-2 text-label leading-snug text-ink-soft/85">{d.who}</p>
               </button>
             )
           })}
@@ -358,7 +358,7 @@ export function CharacterDialog({
           )}
           {miss.length === 0 && missShould.length === 0 && <span className="text-brand">这一档的项都齐了</span>}
           {nudge && (
-            <span data-testid="nf-tier-nudge" className="basis-full leading-relaxed text-warn-ink-soft/90">
+            <span data-testid="nf-tier-nudge" className="basis-full leading-relaxed text-warn-ink-soft/85">
               {nudge}
             </span>
           )}
@@ -375,17 +375,17 @@ export function CharacterDialog({
             type="button"
             aria-expanded={more}
             onClick={() => setMore((v) => !v)}
-            className="flex w-full items-center gap-2 rounded-lg border border-dashed border-line px-3 py-2 text-left text-small text-ink-soft transition-colors hover:border-ink-soft/35 hover:text-ink"
+            className="flex w-full items-center gap-2 rounded-lg border border-dashed border-line px-3 py-2 text-left text-small text-ink-soft transition-colors hover:border-ink-soft/60 hover:text-ink"
           >
             <span className="font-medium">{more ? '收起' : '更多字段'}</span>
-            <span className="text-ink-soft/80">{def.may.length} 项 · 这一档可以不填</span>
+            <span className="text-ink-soft/85">{def.may.length} 项 · 这一档可以不填</span>
             <span className="ml-auto">{more ? '−' : '+'}</span>
           </button>
           {more && <div className="mt-3">{block(def.may, false)}</div>}
         </div>
 
         {/* 关系：新建时顺手挂，编辑时只报数 */}
-        <div className="mt-5 rounded-xl border border-line bg-paper-deep/25 px-3.5 py-3">
+        <div className="mt-5 rounded-xl border border-line bg-paper-deep/25 px-4 py-3">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-body font-semibold text-ink">和谁有关系</h3>
             <Badge>{editing ? `已有 ${existingLinkCount} 条` : '可跳过'}</Badge>
@@ -423,17 +423,17 @@ export function CharacterDialog({
                       </span>
                       <Badge>{x.type}</Badge>
                       {/* 有向的那半句自动补上：师徒 / 上下级 / 暗恋 才不会读反 */}
-                      <span data-testid="nf-link-dir" className="text-ink-soft/90">
+                      <span data-testid="nf-link-dir" className="text-ink-soft/85">
                         {dirLabel(x.type, x.dir, x.otherName)}
                       </span>
                       {x.sinceChapter != null && (
-                        <span className="tabular-nums text-ink-soft/80">第 {x.sinceChapter} 章起</span>
+                        <span className="tabular-nums text-ink-soft/85">第 {x.sinceChapter} 章起</span>
                       )}
                       {x.note && <span className="text-ink-soft/85">{clipNote(x.note)}</span>}
                     </li>
                   ))}
                   {digest.total > 6 && (
-                    <li className="text-small text-ink-soft/80">还有 {digest.total - 6} 条，关系区里看全部</li>
+                    <li className="text-small text-ink-soft/85">还有 {digest.total - 6} 条，关系区里看全部</li>
                   )}
                 </ul>
               </>

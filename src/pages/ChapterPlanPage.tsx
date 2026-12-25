@@ -1510,7 +1510,7 @@ function ChapterPlanInner() {
         : hasHook && hasPle
           ? 'bg-brand'
           : hasHook || hasPle
-            ? 'bg-brand/40'
+            ? 'bg-brand/45'
             : 'bg-amber-400/70',
     }
   }
@@ -1522,7 +1522,7 @@ function ChapterPlanInner() {
   for (let i = 0; i < sorted.length; i += overviewStep) {
     const chunk = sorted.slice(i, Math.min(sorted.length, i + overviewStep))
     // 桶内取“最满”的一格颜色：空白 < 两样都空 < 只有一样 < 钩爽都有
-    const rank = (s: string) => ({ 'bg-line': 0, 'bg-amber-400/70': 1, 'bg-brand/40': 2, 'bg-brand': 3 })[s] ?? 0
+    const rank = (s: string) => ({ 'bg-line': 0, 'bg-amber-400/70': 1, 'bg-brand/45': 2, 'bg-brand': 3 })[s] ?? 0
     const cls = chunk.reduce((best, c) => {
       const s = stripInfo(c).cls
       return rank(s) > rank(best) ? s : best
@@ -1626,18 +1626,18 @@ function ChapterPlanInner() {
           {/* 第21项：颜色配文字图例，首次使用高亮一次，不看文档也能读懂节奏带 */}
           <div
             className={`mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-1.5 text-small ${
-              legendSeen ? 'text-ink-soft/85' : 'bg-brand/5 text-ink ring-1 ring-brand/25'
+              legendSeen ? 'text-ink-soft/85' : 'bg-brand/8 text-ink ring-1 ring-brand/25'
             }`}
           >
             <span className="font-medium">图例</span>
             <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-[1px] bg-brand" />钩爽都有</span>
-            <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-[1px] bg-brand/40" />只有一样</span>
+            <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-[1px] bg-brand/45" />只有一样</span>
             <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-[1px] bg-amber-400/70" />两样都空</span>
             <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-[1px] bg-line" />空白章</span>
             <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-[1px] bg-ink" />顶部白条=定稿 · 红框/黄条=报警</span>
             {!legendSeen && (
               <button
-                className="ml-auto rounded-md px-1.5 py-0.5 text-brand hover:bg-brand/10"
+                className="ml-auto rounded-md px-1.5 py-0.5 text-brand hover:bg-brand/8"
                 onClick={() => { setLegendSeen(true); safeSet('nf:rhythm-legend', '1') }}
               >
                 知道了
@@ -1697,7 +1697,7 @@ function ChapterPlanInner() {
               钩 + 爽
             </span>
             <span className="flex items-center gap-1">
-              <i className="inline-block h-2 w-2 rounded-[1px] bg-brand/40" />
+              <i className="inline-block h-2 w-2 rounded-[1px] bg-brand/45" />
               只有一样
             </span>
             <span className="flex items-center gap-1">
@@ -1709,7 +1709,7 @@ function ChapterPlanInner() {
               空白行
             </span>
             <span className="flex items-center gap-1">
-              <i className="inline-block h-2 w-2 rounded-[1px] border-t-2 border-t-surface bg-brand/40" />
+              <i className="inline-block h-2 w-2 rounded-[1px] border-t-2 border-t-surface bg-brand/45" />
               顶部白条 = 定稿
             </span>
             <span className="flex items-center gap-1">
@@ -1717,11 +1717,11 @@ function ChapterPlanInner() {
               红框 = 红警
             </span>
             <span className="flex items-center gap-1">
-              <i className="inline-block h-2 w-2 rounded-[1px] border-b-2 border-b-warn-dot bg-brand/40" />
+              <i className="inline-block h-2 w-2 rounded-[1px] border-b-2 border-b-warn-dot bg-brand/45" />
               黄条 = 黄警
             </span>
             <span className="flex items-center gap-1">
-              <i className="inline-block h-2 w-2 rounded-[1px] bg-brand/40" />
+              <i className="inline-block h-2 w-2 rounded-[1px] bg-brand/45" />
               底部暗条 = 已写字数进度
             </span>
             {hasRanges && <span className="text-ink-soft/85">竖白缝 = 换卷</span>}
@@ -1776,7 +1776,7 @@ function ChapterPlanInner() {
                     )
                   }
                 />
-                <span className="mt-1 block text-micro text-ink-soft/75">{alarmSourceLabel(f.key)}</span>
+                <span className="mt-1 block text-micro text-ink-soft/85">{alarmSourceLabel(f.key)}</span>
               </label>
             ))}
           </div>
@@ -1854,7 +1854,7 @@ function ChapterPlanInner() {
                           {hasCh && (
                             <button
                               onClick={() => jumpTo(a.chapterIndex!)}
-                              className="tap inline-flex h-6 items-center rounded-md bg-brand/10 px-2 text-small font-medium text-brand transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-brand/15"
+                              className="tap inline-flex h-6 items-center rounded-md bg-brand/8 px-2 text-small font-medium text-brand transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-brand/25"
                             >
                               定位第 {a.chapterIndex} 章
                             </button>
@@ -2248,7 +2248,7 @@ function ChapterPlanInner() {
               onClick={() => setAdvancedOpen((v) => !v)}
               aria-expanded={advancedOpen}
               title="更多筛选：分组、支线、视角、报警级、钩子、爽点、正文"
-              className={advancedActive && !advancedOpen ? 'ring-1 ring-brand/40' : undefined}
+              className={advancedActive && !advancedOpen ? 'ring-1 ring-brand/45' : undefined}
             >
               高级筛选{advancedActive && !advancedOpen ? ' ·' : ''}
             </Btn>
@@ -2385,7 +2385,7 @@ function ChapterPlanInner() {
 
           {!readOnly && selectedVisible.length > 0 && (
             /* 第19项：批量条改底部悬浮，不再占用表格上方一行的高度 */
-            <div className="fixed bottom-4 left-1/2 z-30 flex max-w-[calc(100vw-3rem)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-brand/30 bg-surface px-3 py-2 shadow-[var(--elev-3)]">
+            <div className="fixed bottom-4 left-1/2 z-30 flex max-w-[calc(100vw-3rem)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-brand/25 bg-surface px-3 py-2 shadow-[var(--elev-3)]">
               <span className="text-small font-medium text-ink">已选 {selectedVisible.length} 章</span>
               <Select
                 value={bHook}
@@ -2536,7 +2536,7 @@ function ChapterPlanInner() {
                             onClick={toggle}
                             aria-expanded={open}
                             title="显示 / 隐藏列"
-                            className="ml-auto rounded-md border border-line/70 px-1.5 py-0.5 text-small text-ink-soft/85 hover:border-brand/35 hover:text-brand"
+                            className="ml-auto rounded-md border border-line/70 px-1.5 py-0.5 text-small text-ink-soft/85 hover:border-brand/45 hover:text-brand"
                           >
                             列
                           </button>
@@ -2689,7 +2689,7 @@ function ChapterPlanInner() {
                                   onClick={() => openEditor(row)}
                                   title="展开写目标"
                                   aria-label={`第 ${row.index} 章 展开写目标`}
-                                  className="shrink-0 rounded-md px-1 text-small text-ink-soft/70 hover:bg-paper-deep hover:text-ink"
+                                  className="shrink-0 rounded-md px-1 text-small text-ink-soft/85 hover:bg-paper-deep hover:text-ink"
                                 >
                                   ⤢
                                 </button>
@@ -2713,7 +2713,7 @@ function ChapterPlanInner() {
                                   onClick={() => openEditor(row)}
                                   title="展开写冲突"
                                   aria-label={`第 ${row.index} 章 展开写冲突`}
-                                  className="shrink-0 rounded-md px-1 text-small text-ink-soft/70 hover:bg-paper-deep hover:text-ink"
+                                  className="shrink-0 rounded-md px-1 text-small text-ink-soft/85 hover:bg-paper-deep hover:text-ink"
                                 >
                                   ⤢
                                 </button>
@@ -2895,7 +2895,7 @@ function ChapterPlanInner() {
           </ScrollFade>
           {rubber && (
             <div
-              className="pointer-events-none absolute z-40 border border-brand/60 bg-brand/10"
+              className="pointer-events-none absolute z-40 border border-brand/45 bg-brand/8"
               style={{
                 left: Math.min(rubber.anchorX, rubber.x),
                 top: Math.min(rubber.anchorY, rubber.y),
@@ -2919,7 +2919,7 @@ function ChapterPlanInner() {
       {readOnly && (
         <div
           role="status"
-          className="panel px-3.5 py-2.5 text-small leading-relaxed text-ink-soft"
+          className="panel px-4 py-2.5 text-small leading-relaxed text-ink-soft"
         >
           当前身份「{role}」只能查看细纲：目标 / 冲突 / 钩子 / 爽点 / 人物不能改，新增、删除、排序、批量粘贴都在写库前再拦一次。
           {ROLE_HINT[role]} 要改细纲，在「协作与权限」切回作者。

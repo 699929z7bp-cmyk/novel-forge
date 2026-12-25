@@ -58,7 +58,7 @@ export function NotificationBell({ items, go }: { items: NotifItem[]; go: (to: s
           aria-expanded={open}
           title={unread.length > 0 ? `${unread.length} 条待处理` : '没有待处理的事'}
           aria-label={unread.length > 0 ? `提醒：${unread.length} 条未读` : '提醒：没有未读'}
-          className="tap relative inline-flex h-7 items-center justify-center rounded-md px-1.5 text-ink-soft/85 transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
+          className="tap relative inline-flex h-7 items-center justify-center rounded-md px-1.5 text-ink-soft/85 transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
         >
           <svg aria-hidden width="15" height="15" viewBox="0 0 20 20" fill="none" className="shrink-0">
             <path

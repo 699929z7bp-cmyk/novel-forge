@@ -82,7 +82,7 @@ export function AiPage() {
               key={e.route}
               type="button"
               onClick={() => navigate(e.route)}
-              className="group flex flex-col rounded-xl border border-line bg-surface p-4 text-left transition-[border-color,box-shadow,transform] hover:-translate-y-px hover:border-brand/50 hover:shadow-[0_10px_28px_-20px_rgba(15,107,98,0.7)]"
+              className="group flex flex-col rounded-xl border border-line bg-surface p-4 text-left transition-[border-color,box-shadow,transform] hover:-translate-y-px hover:border-brand/45 hover:shadow-[0_10px_28px_-20px_rgba(15,107,98,0.7)]"
             >
               <div className="flex items-center gap-2">
                 <span className="grid h-6 min-w-6 place-items-center rounded-md bg-paper-deep px-1 text-small font-semibold text-accent">{e.step}</span>

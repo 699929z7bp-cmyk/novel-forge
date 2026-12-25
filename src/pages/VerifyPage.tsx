@@ -224,14 +224,14 @@ function RankingsInner() {
               <button
                 type="button"
                 onClick={() => setView('card')}
-                className={`h-7 rounded px-2 text-small transition-colors ${view === 'card' ? 'bg-brand/12 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
+                className={`h-7 rounded px-2 text-small transition-colors ${view === 'card' ? 'bg-brand/25 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
               >
                 卡片
               </button>
               <button
                 type="button"
                 onClick={() => setView('table')}
-                className={`h-7 rounded px-2 text-small transition-colors ${view === 'table' ? 'bg-brand/12 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
+                className={`h-7 rounded px-2 text-small transition-colors ${view === 'table' ? 'bg-brand/25 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
               >
                 表格
               </button>
@@ -372,7 +372,7 @@ function RankingsInner() {
                       {b.hot && <span className="text-accent">{b.hot}</span>}
                     </div>
                     {b.blurb && (
-                      <p className="mt-1 line-clamp-2 text-small leading-relaxed text-ink-soft/80">{b.blurb}</p>
+                      <p className="mt-1 line-clamp-2 text-small leading-relaxed text-ink-soft/85">{b.blurb}</p>
                     )}
                     {b.tags.length > 0 && (
                       <div className="mt-1 flex flex-wrap gap-1">

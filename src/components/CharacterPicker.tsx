@@ -63,7 +63,7 @@ export function CharacterPicker({
             selected.length
               ? 'border-line bg-surface text-ink'
               : 'border-dashed border-line bg-surface text-ink-soft/85'
-          } hover:border-ink-soft/40`}
+          } hover:border-ink-soft/60`}
         >
           {selected.length === 0 ? (
             <span>+ 选人物</span>

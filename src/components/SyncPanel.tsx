@@ -286,7 +286,7 @@ export function SyncPanel({ signed }: { signed: boolean }) {
       )}
 
       {signed && (projects ?? []).length === 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/30 bg-brand/5 px-4 py-3 text-small text-ink">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/25 bg-brand/8 px-4 py-3 text-small text-ink">
           <span>项目库里还没有书。这个账号云端的书可以一次载入，载完就能接着写。</span>
           <Btn variant="primary" onClick={pullMine} disabled={busy !== ''}>
             {busy === 'sync' ? '载入中…' : '从云端载入'}

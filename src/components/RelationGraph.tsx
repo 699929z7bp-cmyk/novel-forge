@@ -208,7 +208,7 @@ export function RelationGraph({
           disabled={!canZoomOut}
           aria-label="缩小关系图"
           title="缩小"
-          className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-line transition-colors hover:border-brand/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-line transition-colors hover:border-brand/45 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
         >
           −
         </button>
@@ -219,7 +219,7 @@ export function RelationGraph({
           disabled={!canZoomIn}
           aria-label="放大关系图"
           title="放大"
-          className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-line transition-colors hover:border-brand/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-line transition-colors hover:border-brand/45 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
         >
           +
         </button>
@@ -228,7 +228,7 @@ export function RelationGraph({
           onClick={resetView}
           aria-label="重置关系图视图"
           title="重置视图"
-          className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-brand/40 hover:text-ink"
+          className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-brand/45 hover:text-ink"
         >
           重置
         </button>

@@ -92,7 +92,7 @@ export function AboutPanel() {
               {state === 'error' && <span className="text-small text-danger-ink">{err || '检查失败，请稍后再试'}</span>}
             </div>
             {state === 'available' && info && (
-              <div className="mt-3 space-y-2 rounded-lg border border-brand/20 bg-brand/5 px-3 py-2">
+              <div className="mt-3 space-y-2 rounded-lg border border-brand/25 bg-brand/8 px-3 py-2">
                 <div className="text-small font-medium">发现新版本 {info.version}</div>
                 {info.notes && <div className="text-small leading-relaxed text-ink-soft">{info.notes}</div>}
                 {applying ? (

@@ -187,7 +187,7 @@ export function UniverseImportDialog({
                           <label
                             key={key}
                             className={`flex items-start gap-2 rounded-md px-1 py-0.5 text-small ${
-                              r.exists ? 'text-ink-soft/50' : 'text-ink hover:bg-paper-deep/60'
+                              r.exists ? 'text-ink-soft/60' : 'text-ink hover:bg-paper-deep/60'
                             }`}
                           >
                             <input
@@ -201,7 +201,7 @@ export function UniverseImportDialog({
                             />
                             <span className="min-w-0 flex-1">
                               <span className="font-medium">{r.name}</span>
-                              {r.exists && <span className="ml-1.5 text-ink-soft/70">已有</span>}
+                              {r.exists && <span className="ml-1.5 text-ink-soft/85">已有</span>}
                               {!!r.sub && <span className="ml-1.5 text-ink-soft">{r.sub}</span>}
                             </span>
                           </label>

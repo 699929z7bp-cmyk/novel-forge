@@ -230,7 +230,7 @@ export function ExportMenu({ project, brief }: { project: Project; brief: Chapte
             onClick={toggle}
             aria-haspopup="menu"
             aria-expanded={open}
-            className="tap active:bg-paper-deep inline-flex h-7 items-center justify-center rounded-md border border-line bg-surface px-2 text-small text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-ink-soft/50 hover:text-ink"
+            className="tap active:bg-paper-deep inline-flex h-7 items-center justify-center rounded-md border border-line bg-surface px-2 text-small text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-ink-soft/60 hover:text-ink"
           >
             导出
           </button>
@@ -243,7 +243,7 @@ export function ExportMenu({ project, brief }: { project: Project; brief: Chapte
               onClick={() => setOnlyDone((v) => !v)}
               aria-pressed={onlyDone}
               className={`mb-1 flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-small transition-[color,background-color] ${
-                onlyDone ? 'bg-brand/10 font-medium text-brand' : 'text-ink-soft hover:bg-paper'
+                onlyDone ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:bg-paper'
               }`}
             >
               <span>{onlyDone ? '只导定稿章' : '全部有正文的章'}</span>
@@ -268,7 +268,7 @@ export function ExportMenu({ project, brief }: { project: Project; brief: Chapte
               </button>
             ))}
             <div className="mt-1 border-t border-line pt-1">
-              <div className="px-2 pb-0.5 text-small text-ink-soft/70">细纲表（不依赖正文）</div>
+              <div className="px-2 pb-0.5 text-small text-ink-soft/85">细纲表（不依赖正文）</div>
               <button
                 type="button"
                 disabled={brief.length === 0 || busy}
@@ -313,7 +313,7 @@ export function ExportMenu({ project, brief }: { project: Project; brief: Chapte
               </div>
             )}
             <div className="mt-1 border-t border-line pt-1">
-              <div className="px-2 pb-0.5 text-small text-ink-soft/70">给别的工具</div>
+              <div className="px-2 pb-0.5 text-small text-ink-soft/85">给别的工具</div>
               <button
                 type="button"
                 disabled={!ready || busy}
@@ -385,14 +385,14 @@ export function ExportMenu({ project, brief }: { project: Project; brief: Chapte
             <button
               type="button"
               onClick={closeReview}
-              className="rounded-md border border-line/70 px-2.5 py-1.5 text-small text-ink-soft transition-colors hover:border-brand/40 hover:text-brand"
+              className="rounded-md border border-line/70 px-2.5 py-1.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
             >
               回去改
             </button>
             <button
               type="button"
               onClick={confirmExport}
-              className="rounded-md bg-brand px-2.5 py-1.5 text-small font-medium text-surface transition-colors hover:bg-brand/90"
+              className="rounded-md bg-brand px-2.5 py-1.5 text-small font-medium text-surface transition-colors hover:bg-brand/100"
             >
               仍要导出
             </button>

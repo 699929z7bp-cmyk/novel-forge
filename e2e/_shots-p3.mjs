@@ -90,7 +90,7 @@ await page.goto(`${BASE}/#/setting`, { waitUntil: 'domcontentloaded' })
 await page.waitForTimeout(1200)
 
 // 1) 导出菜单
-await page.getByRole('button', { name: '导出设定集' }).click()
+await page.getByRole('button', { name: '导出', exact: true }).click()
 await sleep(400)
 await page.screenshot({ path: path.join(OUT, 'p3-export-menu.png') })
 
@@ -126,7 +126,7 @@ const token = await page.evaluate(async () => {
 })
 await page.reload({ waitUntil: 'domcontentloaded' })
 await page.waitForTimeout(900)
-await page.getByRole('button', { name: '导出设定集' }).click()
+await page.getByRole('button', { name: '导出', exact: true }).click()
 await sleep(250)
 await page.getByRole('menuitem', { name: /分享只读链接/ }).click()
 await page.waitForTimeout(600)
