@@ -79,11 +79,11 @@ test('力量体系没有字段表，不能靠 fieldsOf 长出字段', () => {
 test('每一栏的字段顺序稳定：导出列顺序就是它', () => {
   assert.deepEqual(
     fieldsOf('数值表').map((f) => f.key),
-    ['name', 'value', 'unit', 'unitAliases', 'tolerance', 'note']
+    ['name', 'value', 'unit', 'unitAliases', 'tolerance', 'note', 'lifecycle']
   )
   assert.deepEqual(
     fieldsOf('约束词典').map((f) => f.key),
-    ['label', 'abilityKeyword', 'forbidKeyword', 'note', 'enabled']
+    ['label', 'abilityKeyword', 'forbidKeyword', 'note', 'enabled', 'lifecycle']
   )
 })
 

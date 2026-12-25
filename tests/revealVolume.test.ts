@@ -57,16 +57,15 @@ test('未标卷：标了卷的不算；0 不算「没标」（那是 range 的�
   assert.equal(s.unmarked, 1, '只有丙宗算没标')
 })
 
-test('从未引用：数值表也数', () => {
+test('从未引用：数值表不报（引用按名词匹配，数字按「值 + 单位」比对，交给正文对不上）', () => {
+  // v26 改了口径：正文写「七栋」不会命中登记名「楼栋数」，每条数字都会永远挂在未引用里，
+  // 清单失去可信度。数值是否被写错，由「正文对不上」的数值冲突扫描负责。
   const items = auditSettings({
     ...empty(),
     numerics: [{ id: 7, name: '楼栋数', value: 12, unit: '栋' }],
     refs: { numerics: new Map() },
   } as never)
-  const hit = items.find((i) => i.kind === 'unused')
-  assert.ok(hit, '数值表里一条没被正文用过的数字要报')
-  assert.equal(hit!.name, '楼栋数')
-  assert.equal(hit!.tab, '数值表')
+  assert.equal(items.filter((i) => i.kind === 'unused').length, 0)
 })
 
 test('从未引用：没建索引（refs 里没给 numerics）就不报，不误伤', () => {

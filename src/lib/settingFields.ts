@@ -15,6 +15,7 @@
  */
 
 import { FACTION_TYPES, WORLD_DIMENSIONS } from './options'
+import { lifecycleField } from './settingLifecycle'
 
 export type FieldType = 'text' | 'textarea' | 'tags' | 'select' | 'number' | 'chapter' | 'checkbox'
 
@@ -37,6 +38,16 @@ export interface FieldDef {
   suggestFrom?: string
   /** 这一栏必须有值：自检的「缺字段」、导入的必填列都读这一位 */
   required?: boolean
+  /**
+   * select 允许自由填一个新值（世界观维度用）：
+   * 固定五维锁不住架空世界 —— 但也不能把整栏变成自由文本，
+   * 所以仍是下拉，只是多一项「＋ 自定义…」。
+   */
+  custom?: boolean
+  /** 「＋ 自定义…」那一项的字面 */
+  customLabel?: string
+  /** 自定义输入框的占位示例 */
+  customPlaceholder?: string
 }
 
 /** 设定栏 id（与 settingTabs 的 id 一致，力量体系也有） */
@@ -60,28 +71,43 @@ export interface FieldContext {
   termTypes?: readonly string[]
   /** 势力盟友 / 敌对的候选名 */
   factionNames?: readonly string[]
+  /** 世界观维度候选：内置五维 + 本书已经建过的自定义维度（同一维度别建第二条） */
+  worldDims?: readonly string[]
 }
 
 /* ---------------- 世界观 ---------------- */
 
-export const worldFields: FieldDef[] = [
-  {
-    key: 'dimension',
-    label: '维度',
-    type: 'select',
-    options: WORLD_DIMENSIONS,
-    required: true,
-    hint: '一维只有一条：同一维度建两条，正文里不知道该按哪条写，体检和 AI 也会拿错那份。',
-  },
-  {
-    key: 'revealVolume',
-    label: '释放卷次（空 = 未释放）',
-    type: 'chapter',
-    placeholder: '第几卷',
-    hint: '第 1 卷起。超过全书卷数会被自检报「标了不存在的卷」。',
-  },
-  { key: 'content', label: '内容', type: 'textarea', wide: true, required: true },
-]
+export const worldFields = (extraDims: readonly string[] = []): FieldDef[] => {
+  // 内置五维在前，作者自建的维度跟在后面；同名只留一个（老数据可能有手打的同名列）
+  const dims: string[] = [...WORLD_DIMENSIONS]
+  for (const d of extraDims) {
+    const v = (d ?? '').trim()
+    if (v && !dims.includes(v)) dims.push(v)
+  }
+  return [
+    {
+      key: 'dimension',
+      label: '维度',
+      type: 'select',
+      options: dims,
+      required: true,
+      // 架空世界的维度不该被五个内置词锁死：选了「＋ 自定义…」才出现输入框
+      custom: true,
+      customLabel: '＋ 自定义维度…',
+      customPlaceholder: '如：灵脉分布 / 货币体系 / 宗门谱系',
+      hint: '一维只有一条：同一维度建两条，正文里不知道该按哪条写，体检和 AI 也会拿错那份。自定义维度与内置五维一样参与重复校验。',
+    },
+    {
+      key: 'revealVolume',
+      label: '释放卷次（空 = 未释放）',
+      type: 'chapter',
+      placeholder: '第几卷',
+      hint: '第 1 卷起。超过全书卷数会被自检报「标了不存在的卷」。',
+    },
+    { key: 'content', label: '内容', type: 'textarea', wide: true, required: true },
+    lifecycleField('世界观也有「不算数」的维度：推翻的旧设定标备查 / 废弃，就不会一直挂在未标卷里。'),
+  ]
+}
 
 /* ---------------- 金手指 ---------------- */
 
@@ -112,6 +138,7 @@ export const gfFields = (chapterCount = 0): FieldDef[] => [
   },
   { key: 'failCondition', label: '⑤ 限制：什么情况下失效', type: 'textarea', wide: true },
   { key: 'counter', label: '⑥ 反制：敌人怎么针对它', type: 'textarea', wide: true },
+  lifecycleField('一个金手指被推翻（换能力、加限制）时标备查，别直接删：旧章里还写着它。'),
 ]
 
 /* ---------------- 名词表 ---------------- */
@@ -136,6 +163,7 @@ export const termFields = (types: readonly string[]): FieldDef[] => [
     hint: '体检按这个口径算「未标释放卷」，所以它对名词也要填。',
   },
   { key: 'note', label: '备注', type: 'textarea', wide: true },
+  lifecycleField(),
 ]
 
 /* ---------------- 势力 ---------------- */
@@ -161,6 +189,7 @@ export const factionFields = (names: readonly string[]): FieldDef[] => [
   { key: 'enemies', label: '敌对', type: 'tags', suggest: names, suggestFrom: '势力表' },
   { key: 'note', label: '备注', type: 'textarea', wide: true },
   { key: 'revealVolume', label: '释放卷次', type: 'chapter', placeholder: '第几卷' },
+  lifecycleField('势力被吞并 / 改名后，旧条目标废弃：关系图与自检都不再拿它当活着的势力。'),
 ]
 
 /* ---------------- 约束词典 ---------------- */
@@ -177,6 +206,7 @@ export const constraintFields: FieldDef[] = [
   { key: 'forbidKeyword', label: '禁区词', type: 'text', placeholder: '白天|正午' },
   { key: 'note', label: '说明（会显示在问题详情里）', type: 'textarea', wide: true },
   { key: 'enabled', label: '参与校验', type: 'checkbox', placeholder: '启用' },
+  lifecycleField('规则改了（比如禁区从「白天」缩到「正午」）时，旧约束标废弃，别再让它报越界。'),
 ]
 
 /* ---------------- 数值表 ---------------- */
@@ -199,6 +229,7 @@ export const numericFields: FieldDef[] = [
     hint: '登记 300 人、允许 ±20，正文写「约三百人」「三百一十人」就不会误报。',
   },
   { key: 'note', label: '备注', type: 'textarea', wide: true },
+  lifecycleField(),
 ]
 
 /* ---------------- 取表 ---------------- */
@@ -207,7 +238,7 @@ export const numericFields: FieldDef[] = [
 export function fieldsOf(tab: SettingTabId, ctx: FieldContext = {}): FieldDef[] {
   switch (tab) {
     case '世界观':
-      return worldFields
+      return worldFields(ctx.worldDims ?? [])
     case '势力':
       return factionFields(ctx.factionNames ?? [])
     case '金手指':

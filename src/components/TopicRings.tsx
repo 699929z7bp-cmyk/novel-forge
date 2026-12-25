@@ -93,7 +93,7 @@ export function TopicRings({
       </div>
 
       {/* 四环：滑块 + 每环满分标准 */}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-3">
         {RING_DEFS.map((r) => {
           const v = board.rings[r.key]
           return (
@@ -133,7 +133,7 @@ export function TopicRings({
           <span className="text-small font-medium text-ink">准入判定</span>
           <span className="text-micro text-ink-soft/85">五项全过才解锁②定调；分数不是评分游戏，每项都要有证据</span>
         </div>
-        <ul className="grid gap-1 sm:grid-cols-2" aria-label="准入五项">
+        <ul className="grid grid-cols-2 gap-1" aria-label="准入五项">
           {gate.items.map((it) => (
             <li key={it.key} className="flex items-start gap-1.5 text-small leading-relaxed">
               <span aria-hidden="true" className={it.ok ? 'text-brand' : 'text-ink-soft/45'}>
@@ -176,14 +176,14 @@ export function TopicRings({
                 key={i}
                 className={`rounded-lg border px-2.5 py-2 ${scanFilled(s) ? 'border-line/70 bg-surface' : 'border-dashed border-line bg-transparent'}`}
               >
-                <div className="grid gap-1.5 sm:grid-cols-6">
+                <div className="grid grid-cols-6 gap-1.5">
                   <input
                     value={s.book}
                     readOnly={readOnly}
                     aria-label={`扫榜第 ${i + 1} 条 书名`}
                     placeholder="书名 *"
                     onChange={(e) => setScan(i, 'book', e.target.value)}
-                    className="h-7 rounded-md border border-line bg-paper/60 px-2 text-small text-ink outline-none focus:border-brand sm:col-span-2"
+                    className="h-7 rounded-md border border-line bg-paper/60 px-2 text-small text-ink outline-none focus:border-brand col-span-2"
                   />
                   <input
                     value={s.platform}

@@ -35,6 +35,7 @@ const DIFF_LABEL: Record<string, string> = {
   unitAliases: '单位同义',
   tolerance: '容差',
   order: '排序',
+  lifecycle: '设定状态',
 }
 
 export const diffLabel = (key: string): string => DIFF_LABEL[key] ?? key

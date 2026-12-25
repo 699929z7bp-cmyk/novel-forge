@@ -2,7 +2,7 @@
   "name": "novel-forge",
   "private": true,
   "license": "UNLICENSED",
-  "version": "0.1.87",
+  "version": "0.1.88",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -19,7 +19,7 @@
     "test:e2e:outline": "node e2e/outline-flow.mjs",
     "test:e2e:interactions": "node e2e/interactions.mjs",
     "test:e2e:j": "node e2e/j-batch.mjs",
-    "test:e2e:setting": "node e2e/preflight.mjs && node e2e/setting-b2.mjs && node e2e/setting-b3.mjs && node e2e/setting-b4.mjs && node e2e/setting-b5.mjs && node e2e/setting-b6.mjs && node e2e/setting-b7.mjs && node e2e/setting-b8.mjs && node e2e/setting-b9.mjs && node e2e/setting-b10.mjs && node e2e/setting-b11.mjs && node e2e/setting-b12.mjs && node e2e/setting-b13.mjs && node e2e/setting-b15.mjs && node e2e/setting-b16.mjs && node e2e/setting-b17.mjs && node e2e/setting-b18.mjs && node e2e/setting-b19.mjs && node e2e/setting-b20.mjs && node e2e/setting-b21.mjs && node e2e/setting-b22.mjs && node e2e/setting-b23.mjs && node e2e/setting-b24.mjs && node e2e/setting-b25.mjs",
+    "test:e2e:setting": "node e2e/preflight.mjs && node e2e/setting-b2.mjs && node e2e/setting-b3.mjs && node e2e/setting-b4.mjs && node e2e/setting-b5.mjs && node e2e/setting-b6.mjs && node e2e/setting-b7.mjs && node e2e/setting-b8.mjs && node e2e/setting-b9.mjs && node e2e/setting-b10.mjs && node e2e/setting-b11.mjs && node e2e/setting-b12.mjs && node e2e/setting-b13.mjs && node e2e/setting-b15.mjs && node e2e/setting-b16.mjs && node e2e/setting-b17.mjs && node e2e/setting-b18.mjs && node e2e/setting-b19.mjs && node e2e/setting-b20.mjs && node e2e/setting-b21.mjs && node e2e/setting-b22.mjs && node e2e/setting-b23.mjs && node e2e/setting-b24.mjs && node e2e/setting-b25.mjs && node e2e/setting-b26.mjs && node e2e/setting-b27.mjs",
     "test:e2e:setting:b2": "node e2e/setting-b2.mjs",
     "test:e2e:setting:b3": "node e2e/setting-b3.mjs",
     "test:e2e:setting:b4": "node e2e/setting-b4.mjs",
@@ -40,8 +40,8 @@
     "test:e2e:library": "node e2e/verify-library.mjs",
     "test:e2e:pillar": "node e2e/verify-pillar-checks.mjs",
     "test:e2e:material": "node e2e/verify-material-insert.mjs",
-  "test:e2e:plan-material": "node e2e/verify-plan-material.mjs",
-  "test:e2e:outline-material": "node e2e/verify-outline-material.mjs",
+    "test:e2e:plan-material": "node e2e/verify-plan-material.mjs",
+    "test:e2e:outline-material": "node e2e/verify-outline-material.mjs",
     "test:e2e:toolkit": "node e2e/verify-toolkit.mjs",
     "test:e2e:character-material": "node e2e/verify-character-material.mjs",
     "test:e2e:char-tier": "node e2e/verify-char-tier.mjs",
@@ -94,9 +94,11 @@
     "test:e2e:setting:b23": "node e2e/setting-b23.mjs",
     "test:e2e:setting:b24": "node e2e/setting-b24.mjs",
     "test:e2e:setting:b25": "node e2e/setting-b25.mjs",
+    "test:e2e:setting:b26": "node e2e/setting-b26.mjs",
     "test:e2e:character:b10": "node e2e/character-b10.mjs",
     "test:e2e:character:b11": "node e2e/character-b11.mjs",
-    "test:e2e:character:b13": "node e2e/character-b13.mjs"
+    "test:e2e:character:b13": "node e2e/character-b13.mjs",
+    "test:e2e:setting:b27": "node e2e/setting-b27.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
@@ -121,5 +123,3 @@
     "vite": "^6.0.7"
   }
 }
-
-
