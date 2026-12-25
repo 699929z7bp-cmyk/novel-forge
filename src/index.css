@@ -1769,10 +1769,10 @@ html[data-festival] [data-fest='mark']::after {
 
 /* 三层雪：远层细密发灰、中层正常、近层偏大带一点虚化，落下来才有纵深 */
 .fest-snow-layer { position: absolute; inset: 0; }
-.fest-snow-layer .fest-particle { opacity: 0.42; }
-.fest-snow-layer.mid .fest-particle { opacity: 0.62; }
+.fest-snow-layer .fest-particle { opacity: 0.55; }
+.fest-snow-layer.mid .fest-particle { opacity: 0.78; }
 .fest-snow-layer.near .fest-particle {
-  opacity: 0.8;
+  opacity: 0.95;
   filter: blur(0.6px);
   box-shadow: 0 0 3px color-mix(in srgb, var(--fest-snow) 55%, transparent);
 }
@@ -1950,6 +1950,311 @@ html[data-mode='focus'][data-festival] .hdr-paper::after { opacity: 0.35; }
 /* 减弱动效：节日装饰整层不铺，只保留变量覆写带来的配色 */
 @media (prefers-reduced-motion: reduce) {
   .fest-overlay { display: none; }
+}
+
+/* ============================================================
+   节日装饰细化（0.1.94）
+   0.1.93 的装饰基本是圆点和方块：远看有氛围，近看什么也不像。
+   这一段给每一类飘落物一个真正的形状，并给七夕、中秋、元宵、国庆与跨年
+   补上「主体装饰」——一片颜色不算装饰，得有个能认出来的东西。
+   ============================================================ */
+
+/* 雪花：六角星。放大后的圆形雪片就是白点，白点在浅色纸上像噪点 */
+.fest-flake {
+  border-radius: 0;
+  clip-path: polygon(
+    50% 2%, 58% 36.1%, 91.6% 26%, 66% 50%, 91.6% 74%, 58% 63.9%,
+    50% 98%, 42% 63.9%, 8.4% 74%, 34% 50%, 8.4% 26%, 42% 36.1%
+  );
+}
+
+/* 叶子（端午粽叶）：一头尖一头圆，中间一道叶脉 */
+.fest-leaf {
+  border-radius: 2px;
+  background:
+    linear-gradient(100deg, transparent 46%, color-mix(in srgb, var(--pc) 40%, #fff) 50%, transparent 54%),
+    var(--pc);
+  clip-path: polygon(50% 0%, 86% 32%, 100% 64%, 50% 100%, 0% 64%, 14% 32%);
+}
+
+/* 彩屑（跨年）：长条纸片，落下时翻面 */
+.fest-confetti {
+  width: calc(var(--size) * 0.52);
+  border-radius: 1px;
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, #000 8%, transparent);
+}
+
+/* 四点星：碎金与桂花。圆的叫光斑，四角才叫「碎金」 */
+.fest-spark4 {
+  border-radius: 0;
+  clip-path: polygon(50% 0%, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0% 50%, 40% 40%);
+}
+
+/* 散景（情人节）：不是花也不是心，只是一团虚光 */
+.fest-bokeh {
+  border-radius: 50%;
+  filter: blur(3px);
+  opacity: 0.42;
+}
+
+/* 心：字形比 CSS 拼的稳，但要有一层落影，浅底上才不糊 */
+.fest-heart::before {
+  text-shadow: 0 1px 3px color-mix(in srgb, var(--pc, #d65a7a) 42%, transparent);
+}
+
+/* —— 灯笼分三档：一串里大小交替，才有「挂上去」的节奏 —— */
+.fest-hang-lantern.lg { width: 24px; height: 31px; margin-left: -12px; }
+.fest-hang-lantern.md { width: 19px; height: 25px; margin-left: -9.5px; }
+.fest-hang-lantern.sm { width: 15px; height: 20px; margin-left: -7.5px; }
+.fest-hang-lantern.lg > i::before,
+.fest-hang-lantern.lg > i::after { width: 14px; margin-left: -7px; }
+.fest-hang-lantern.sm > i::before,
+.fest-hang-lantern.sm > i::after { width: 9px; margin-left: -4.5px; }
+
+/* 宫灯（元宵）：六角灯身 + 上下两道金箍 + 长穗，和春节的红灯笼分开认 */
+.fest-palace {
+  position: absolute;
+  top: 0;
+  width: 24px;
+  height: 38px;
+  margin-left: -12px;
+  transform-origin: top center;
+  animation: fest-sway 6.4s ease-in-out var(--d, 0s) infinite;
+}
+.fest-palace::before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 1px;
+  height: 9px;
+  background: color-mix(in srgb, var(--fest-c) 70%, transparent);
+}
+.fest-palace::after {
+  content: '';
+  position: absolute;
+  bottom: -16px;
+  left: 50%;
+  width: 3px;
+  height: 16px;
+  margin-left: -1.5px;
+  background: linear-gradient(180deg, var(--fest-c), color-mix(in srgb, var(--fest-c) 40%, transparent));
+  clip-path: polygon(0 0, 100% 0, 78% 100%, 22% 100%);
+  opacity: 0.9;
+}
+.fest-palace > i {
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--pc) 55%, #3a1a08) 0 1px,
+      transparent 1px 5px
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--pc) 34%, #fff6e6) 0%,
+      color-mix(in srgb, var(--pc) 92%, #ffd9a8) 50%,
+      color-mix(in srgb, var(--pc) 74%, #4a2208) 100%
+    );
+  clip-path: polygon(50% 0%, 92% 12%, 100% 50%, 92% 88%, 50% 100%, 8% 88%, 0% 50%, 8% 12%);
+  box-shadow: inset 0 0 9px color-mix(in srgb, #fff2cf 45%, transparent);
+  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--pc) 62%, transparent));
+}
+.fest-palace > i::before,
+.fest-palace > i::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--fest-c);
+  opacity: 0.9;
+}
+.fest-palace > i::before { top: 4px; height: 4px; }
+.fest-palace > i::after { bottom: 4px; height: 4px; }
+
+/* —— 中秋的月：一团柔光不够，要有一轮月该有的三层（本影、环山、月晕） —— */
+.fest-moon {
+  top: 40px;
+  right: -52px;
+  width: 134px;
+  height: 134px;
+  opacity: 0.9;
+  background:
+    radial-gradient(circle at 62% 64%, color-mix(in srgb, #c9973a 26%, transparent) 0 11%, transparent 12%),
+    radial-gradient(circle at 38% 70%, color-mix(in srgb, #c9973a 20%, transparent) 0 7%, transparent 8%),
+    radial-gradient(circle at 57% 41%, color-mix(in srgb, #c9973a 16%, transparent) 0 5.5%, transparent 6.5%),
+    radial-gradient(
+      circle at 50% 50%,
+      #fffaf0 0 17%,
+      #f7e8ba 27%,
+      #eccf86 38%,
+      color-mix(in srgb, #e0b34e 30%, transparent) 56%,
+      transparent 74%
+    );
+  opacity: 0.9;
+}
+.fest-moon::after {
+  content: '';
+  position: absolute;
+  inset: -16%;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--fest-c) 20%, transparent);
+  box-shadow: 0 0 46px 14px color-mix(in srgb, var(--fest-c) 12%, transparent);
+}
+
+/* —— 七夕星河：一条带子 + 一道内芯 + 星点 + 牛郎织女 + 鹊桥 ——
+   上一版只有一团模糊的紫，远看像页面脏了。这一版给结构。 */
+.fest-river {
+  position: absolute;
+  top: 52px;
+  left: -12%;
+  width: 124%;
+  height: 196px;
+  transform: rotate(-9deg);
+  pointer-events: none;
+}
+.fest-river-band {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    transparent 4%,
+    color-mix(in srgb, #6a5acd 26%, transparent) 32%,
+    color-mix(in srgb, #8b7ae8 30%, transparent) 50%,
+    color-mix(in srgb, #6a5acd 22%, transparent) 66%,
+    transparent 94%
+  );
+  filter: blur(12px);
+  mix-blend-mode: multiply;
+  opacity: 0.5;
+}
+.fest-river-core {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 36%;
+  height: 24%;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, #b9a6ff 42%, transparent), transparent);
+  filter: blur(9px);
+  mix-blend-mode: multiply;
+  opacity: 0.42;
+  animation: fest-breathe 11s ease-in-out infinite;
+}
+html.dark .fest-river-band,
+html.dark .fest-river-core {
+  mix-blend-mode: screen;
+  opacity: 0.5;
+}
+.fest-river-star {
+  position: absolute;
+  width: var(--size, 2px);
+  height: var(--size, 2px);
+  border-radius: 50%;
+  background: var(--c, #fff);
+  box-shadow: 0 0 5px color-mix(in srgb, var(--c, #fff) 65%, transparent);
+  animation: fest-twinkle var(--dur, 3s) ease-in-out var(--delay, 0s) infinite;
+}
+
+/* 牛郎、织女：两颗主星带十字光晕，星河才不是一盘散沙 */
+.fest-hero-star {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 10px 2px color-mix(in srgb, #fff 70%, transparent),
+    0 0 28px 9px color-mix(in srgb, #c9b8ff 42%, transparent);
+}
+.fest-hero-star::before,
+.fest-hero-star::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.fest-hero-star::before {
+  width: 36px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, #fff 78%, transparent), transparent);
+}
+.fest-hero-star::after {
+  width: 1px;
+  height: 36px;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, #fff 78%, transparent), transparent);
+}
+
+/* 鹊桥：一串小点拱成弧，点与点之间亮灭错开，像在往前一节节铺 */
+.fest-bridge {
+  position: absolute;
+  left: 30%;
+  width: 44%;
+  top: 34%;
+  height: 96px;
+}
+.fest-bridge i {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: color-mix(in srgb, #e8c46a 88%, #fff);
+  box-shadow: 0 0 8px color-mix(in srgb, #e8c46a 55%, transparent);
+  animation: fest-twinkle 2.8s ease-in-out var(--delay, 0s) infinite;
+}
+
+/* —— 烟花（国庆 / 跨年）：一颗亮点带十二道星芒，em 尺寸让整朵随字号缩放 —— */
+.fest-burst::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2.4em;
+  height: 2.4em;
+  margin: -1.2em 0 0 -1.2em;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--c) 55%, transparent) 0 12%, transparent 62%);
+  filter: blur(4px);
+  opacity: 0.8;
+}
+.fest-burst {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  margin: -1.5px 0 0 -1.5px;
+  border-radius: 50%;
+  background: var(--c);
+  color: var(--c);
+  font-size: var(--r, 26px);
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c) 70%, transparent));
+  box-shadow:
+    0 -1em 0 0.5px currentColor,
+    0.5em -0.87em 0 0.3px currentColor,
+    0.87em -0.5em 0 0.5px currentColor,
+    1em 0 0 0.3px currentColor,
+    0.87em 0.5em 0 0.5px currentColor,
+    0.5em 0.87em 0 0.3px currentColor,
+    0 1em 0 0.5px currentColor,
+    -0.5em 0.87em 0 0.3px currentColor,
+    -0.87em 0.5em 0 0.5px currentColor,
+    -1em 0 0 0.3px currentColor,
+    -0.87em -0.5em 0 0.5px currentColor,
+    -0.5em -0.87em 0 0.3px currentColor;
+  animation: fest-burst var(--dur, 7.5s) ease-out var(--delay, 0s) infinite;
+  opacity: 0;
+}
+
+@keyframes fest-burst {
+  0%   { transform: scale(0.15); opacity: 0; }
+  8%   { opacity: 1; }
+  34%  { transform: scale(0.92); opacity: 0.92; }
+  62%  { transform: scale(1.08); opacity: 0.55; }
+  84%  { opacity: 0.14; }
+  100% { transform: scale(1.34); opacity: 0; }
 }
 
 /* ---------- 校对主题与写作专注主题 ----------
