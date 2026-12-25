@@ -280,7 +280,7 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
         ) : (
           <div className="space-y-2">
             {/* 四列都填上值以后，placeholder 就看不见了 —— 没有表头，作者只能靠记忆认列 */}
-            <div className="hidden items-center gap-2 px-2 text-micro text-ink-soft/85 min-[1280px]:grid min-[1280px]:grid-cols-[28px_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_56px_auto]">
+            <div className="hidden items-center gap-2 px-2 text-small text-ink-soft/85 min-[1280px]:grid min-[1280px]:grid-cols-[28px_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_56px_auto]">
               <span className="text-center">#</span>
               <span>等级名</span>
               <span>标志性能力</span>
@@ -475,7 +475,7 @@ function HealthTile({
       type="button"
       onClick={onJump}
       className={`rounded-xl border px-3 py-2.5 text-left transition-[border-color,background-color] ${
-        ok ? 'border-brand/35 bg-brand/[0.04]' : 'border-line bg-surface hover:border-ink-soft/35'
+        ok ? 'border-brand/35 bg-brand/[0.04]' : 'border-line bg-surface hover:border-ink-soft/60'
       }`}
     >
       <div className="flex items-baseline justify-between gap-2">
@@ -515,7 +515,7 @@ function DiagRow({
   className?: string
 }) {
   return (
-    <section className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-1.5 ${className ?? ''}`}>
+    <section className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1.5 ${className ?? ''}`}>
       <h2 className="flex shrink-0 items-center gap-1.5 text-h3 font-semibold text-ink">
         <span aria-hidden className="h-3 w-[3px] shrink-0 rounded-full bg-brand" />
         {title}
@@ -1066,7 +1066,7 @@ function SettingInner() {
                       className="rounded border border-line px-1.5 py-0.5 text-ink-soft hover:border-brand/40 hover:text-brand"
                     >
                       {c.name}
-                      <span className="ml-1 text-ink-soft/70">{c.role || '未定功能位'}</span>
+                      <span className="ml-1 text-ink-soft/85">{c.role || '未定功能位'}</span>
                     </Link>
                   ))}
                 </div>
@@ -1109,10 +1109,28 @@ function SettingInner() {
         requiredKeys: requiredKeysOf('金手指'),
         summary: (r: Record<string, unknown>) => String(r.ability ?? '').replace(/\s+/g, ' ').slice(0, 80),
         badge: (r: Record<string, unknown>) => {
-          const filled = [r.ability, r.boundary, r.cost, r.growthPath, r.failCondition, r.counter].filter((x) =>
-            String(x ?? '').trim(),
-          ).length
-          return <Badge tone={filled === 6 ? 'brand' : 'warn'}>六问 {filled}/6</Badge>
+          // D-12：原来只数「非空」，于是「强」也算填了，一格一个字就能全绿——
+          // 全绿既不说明想清楚了，也不说明能拿去挡读者。少于 THIN 个非空白字的不计数，
+          // 并在 title 里点名是哪几问还太短（只给作者看，不当规则拦保存）。
+          const THIN = 4
+          const SIX: [string, unknown][] = [
+            ['能力', r.ability],
+            ['边界', r.boundary],
+            ['代价', r.cost],
+            ['成长', r.growthPath],
+            ['限制', r.failCondition],
+            ['反制', r.counter],
+          ]
+          const len = (v: unknown) => String(v ?? '').trim().length
+          const filled = SIX.filter(([, v]) => len(v) >= THIN).length
+          const thin = SIX.filter(([, v]) => len(v) > 0 && len(v) < THIN).map(([k]) => k)
+          return (
+            <Badge tone={filled === 6 ? 'brand' : 'warn'}>
+              <span title={thin.length ? `这几问写得太短，还没算填：${thin.join(' / ')}` : `六问各写满一句才算齐`}>
+                六问 {filled}/6
+              </span>
+            </Badge>
+          )
         },
         // 成长路径要和等级表对得上：把等级名列出来，别让人另写一套
         detailAside: () => {
@@ -1171,7 +1189,7 @@ function SettingInner() {
             data-testid="nf-reverse-open"
             onClick={() => setReverseOpen(true)}
             title="扫正文，把反复出现、但名词表里还没有的专名挑出来（出现 3 次以上才提，只出候选）"
-            className="inline-flex h-8 shrink-0 items-center rounded-md border border-line px-2 text-small text-ink-soft hover:border-ink-soft/35 hover:text-ink"
+            className="inline-flex h-8 shrink-0 items-center rounded-md border border-line px-2 text-small text-ink-soft hover:border-ink-soft/60 hover:text-ink"
           >
             从正文反推
           </button>
@@ -1322,7 +1340,11 @@ function SettingInner() {
     <div className="space-y-4">
       <PageHeader
         title="设定"
-        desc="设定库是全书的地基：人名、境界、名词写在这里，后面才查得动、校得出来。标了卷次才会进卷一释放清单；没标的会一直挂在未标里。"
+        desc={
+          <span title="设定库是全书的地基：人名、境界、名词写在这里，后面才查得动、校得出来。标了卷次才会进卷一释放清单；没标的会一直挂在未标里。">
+            人名、境界、名词写在这里；标了卷才进释放清单。
+          </span>
+        }
         actions={
           <div className="flex items-center gap-2.5">
             {readOnly && <Badge tone="warn">只读 · {role}</Badge>}
@@ -1355,7 +1377,7 @@ function SettingInner() {
       {readOnly && (
         <div
           role="status"
-          className="rounded-xl border border-line bg-surface px-3.5 py-2.5 text-small leading-relaxed text-ink-soft"
+          className="rounded-xl border border-line bg-surface px-4 py-2.5 text-small leading-relaxed text-ink-soft"
         >
           当前身份「{role}」只能查看：能看、能导出，不能改。输入框已锁定，新增 / 删除 / 保存都在写库前再拦一次。
           {ROLE_HINT[role]} 要改内容，去设置里把本机身份切回「作者」。
@@ -1378,7 +1400,7 @@ function SettingInner() {
             <button
               type="button"
               onClick={showUnmarkedAudit}
-              className="inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/35 hover:text-ink "
+              className="inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/60 hover:text-ink "
               title="看全部没标释放卷的条目（名词表 / 势力 / 金手指 / 世界观 / 等级表），在自检里筛出来"
             >
               未标释放卷 {status.unmarked} 条 →
@@ -1387,7 +1409,7 @@ function SettingInner() {
               <button
                 type="button"
                 onClick={() => pick('名词表', 'unused')}
-                className="inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/35 hover:text-ink "
+                className="inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/60 hover:text-ink "
                 title="正文里一次都没出现过的设定"
               >
                 从未引用 {auditN.unused} 条 →
@@ -1398,7 +1420,7 @@ function SettingInner() {
                 type="button"
                 onClick={toggleHealth}
                 aria-expanded={healthOpen}
-                className="inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/35 hover:text-ink "
+                className="inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/60 hover:text-ink "
               >
                 {healthOpen ? '收起' : '展开'}
               </button>
@@ -1448,7 +1470,7 @@ function SettingInner() {
                   className={`inline-flex items-center gap-1 rounded-md border px-2 text-small transition-[color,border-color,background-color] ${
                     g.filled
                       ? 'border-brand/30 bg-brand/[0.04] text-brand'
-                      : 'border-line text-ink-soft hover:border-ink-soft/35 hover:text-ink'
+                      : 'border-line text-ink-soft hover:border-ink-soft/60 hover:text-ink'
                   }`}
                 >
                   {g.label}
@@ -1526,7 +1548,7 @@ function SettingInner() {
             <span className="tabular-nums">
               {audit.length === 0 ? '没有发现对不上的地方' : `${audit.length} 处待确认`}
             </span>
-            {!refsReady && <span className="text-ink-soft/80">（索引建立中…）</span>}
+            {!refsReady && <span className="text-ink-soft/85">（索引建立中…）</span>}
             {audit.length > 0 && (
               <button
                 type="button"
@@ -1543,7 +1565,7 @@ function SettingInner() {
               type="button"
               onClick={toggleAudit}
               aria-expanded={auditOpen}
-              className="inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/35 hover:text-ink "
+              className="inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/60 hover:text-ink "
             >
               {auditOpen ? '收起' : '展开'}
             </button>
@@ -1575,7 +1597,7 @@ function SettingInner() {
                 disabled={n === 0}
                 className={`inline-flex items-center gap-1 rounded-md border px-2 text-small transition-[color,border-color,background-color] ${
                   n === 0
-                    ? 'border-line/60 text-ink-soft/40'
+                    ? 'border-line/60 text-ink-soft/60'
                     : on
                       ? 'border-brand/40 bg-brand/8 text-brand'
                       : k === 'unnamed'
@@ -1624,7 +1646,7 @@ function SettingInner() {
                         {group.length > 3 ? ` 等 ${group.length} 条` : ''}
                       </span>
                     </span>
-                    <span className="shrink-0 text-ink-soft/70">看这 {group.length} 条 →</span>
+                    <span className="shrink-0 text-ink-soft/85">看这 {group.length} 条 →</span>
                   </button>
                 </li>
               )
@@ -1636,7 +1658,7 @@ function SettingInner() {
             <button
               type="button"
               onClick={() => chooseAuditKind('all')}
-              className="mt-2 inline-flex items-center rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-[color,border-color] hover:border-ink-soft/35 hover:text-ink "
+              className="mt-2 inline-flex items-center rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-[color,border-color] hover:border-ink-soft/60 hover:text-ink "
             >
               ← 回到全部类型
             </button>
@@ -1662,7 +1684,7 @@ function SettingInner() {
                       <span className="ml-1.5 text-micro text-ink-soft/85">{LEVEL_TEXT[it.level] ?? '建议'}</span>
                       <span className="text-ink-soft"> · {it.detail}</span>
                     </span>
-                    <span className="shrink-0 text-ink-soft/70">{it.tab} →</span>
+                    <span className="shrink-0 text-ink-soft/85">{it.tab} →</span>
                   </button>
                 </li>
               ))}
@@ -1707,7 +1729,7 @@ function SettingInner() {
               {scanning ? '正在扫正文…' : scan ? `${scan.items.length} 处` : '还没扫过'}
             </span>
             {scan && (
-              <span className="text-ink-soft/70 tabular-nums">
+              <span className="text-ink-soft/85 tabular-nums">
                 扫于 {new Date(scan.at).toLocaleTimeString('zh-CN', { hour12: false })}
               </span>
             )}
@@ -1730,7 +1752,7 @@ function SettingInner() {
               data-testid="nf-scan-toggle"
               aria-expanded={scanOpen}
               onClick={() => setScanOpen((v) => !v)}
-              className="inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/35 hover:text-ink"
+              className="inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/60 hover:text-ink"
             >
               {scanOpen ? '收起明细' : '看明细'}
             </button>
@@ -1770,7 +1792,7 @@ function SettingInner() {
                     <span className="font-medium text-ink">{it.title}</span>
                     <span className="text-ink-soft"> · {it.detail}</span>
                   </span>
-                  <span className="shrink-0 text-ink-soft/70">第 {it.chapterIndex} 章 →</span>
+                  <span className="shrink-0 text-ink-soft/85">第 {it.chapterIndex} 章 →</span>
                 </button>
               </li>
             ))}
@@ -1801,10 +1823,11 @@ function SettingInner() {
         />
       )}
 
-      {/* 三栏只在 ≥1280 成立：左侧分区导航 + 工作台（列表 / 详情）
-          1280 以下把分区导航摊到上方横排，把 168px 还给详情 ——
-          否则 1024 窗口里详情只剩 208px（审查实测），字段标签全挤成两行。 */}
-      <div className="grid grid-cols-1 gap-3 min-[1280px]:grid-cols-[168px_minmax(0,1fr)]">
+      {/* 三栏只在 ≥1440 成立：左侧分区导航 + 工作台（列表 / 详情）
+          1440 以下把分区导航摊到上方横排，把 168px 还给详情 ——
+          1280 笔记本上详情原本只剩 482px（实测），字段标签换行、长文本域看不全整句。
+          判定按「详情能不能读完一条」而不是「窗口像不像桌面」。 */}
+      <div className="grid grid-cols-1 gap-3 min-[1440px]:grid-cols-[168px_minmax(0,1fr)]">
         <div
           ref={tabRef}
           role="tablist"
@@ -1823,7 +1846,7 @@ function SettingInner() {
               tabRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[to]?.focus()
             })
           }}
-          className="thin-scroll flex h-fit w-full flex-row flex-wrap gap-0.5 self-start rounded-xl border border-line bg-surface p-1.5 min-[1280px]:sticky min-[1280px]:top-2 min-[1280px]:w-[168px] min-[1280px]:flex-col min-[1280px]:flex-nowrap"
+          className="thin-scroll flex h-fit w-full flex-row flex-wrap gap-0.5 self-start rounded-xl border border-line bg-surface p-1.5 min-[1440px]:sticky min-[1440px]:top-2 min-[1440px]:w-[168px] min-[1440px]:flex-col min-[1440px]:flex-nowrap"
         >
           {TABS.map((x) => {
             const n = counts[x] ?? 0
@@ -1835,7 +1858,7 @@ function SettingInner() {
                 aria-selected={on}
                 tabIndex={on ? 0 : -1}
                 onClick={() => pick(x)}
-                className={`flex shrink-0 items-center gap-1.5 rounded-lg border-l-2 px-2 py-1.5 text-left text-small transition-colors min-[1280px]:w-full ${
+                className={`flex shrink-0 items-center gap-1.5 rounded-lg border-l-2 px-2 py-1.5 text-left text-small transition-colors min-[1440px]:w-full ${
                   on
                     ? 'border-brand bg-brand/10 font-medium text-ink'
                     : 'border-transparent text-ink-soft hover:bg-paper-deep/70 hover:text-ink'
@@ -1863,7 +1886,7 @@ function SettingInner() {
             <button
               type="button"
               onClick={seedWorld}
-              className="flex w-full items-center justify-between gap-3 rounded-xl border border-dashed border-line bg-surface px-3.5 py-2.5 text-left transition hover:border-brand/45"
+              className="flex w-full items-center justify-between gap-3 rounded-xl border border-dashed border-line bg-surface px-4 py-2.5 text-left transition hover:border-brand/45"
             >
               <span className="min-w-0">
                 <span className="block text-h3 font-semibold text-ink">按地基四维一次建好</span>
@@ -1871,7 +1894,7 @@ function SettingInner() {
                   地理 / 历史 / 规则 / 经济，内容空着，逐条填；建完体检才开始数
                 </span>
               </span>
-              <span className="shrink-0 text-small text-brand">建四条 →</span>
+              <span className="shrink-0 whitespace-nowrap text-small text-brand">建四条 →</span>
             </button>
           )}
 
@@ -1935,10 +1958,7 @@ function SettingInner() {
       {/* 「下一步」不在这页再喊一遍：体检总分里已经写了缺什么，这里只留出口 */}
       <div className="rounded-xl border border-line bg-surface px-4 py-3 text-small text-ink-soft">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span>
-            设定 {status.score}/{status.total}
-            {status.gaps > 0 ? ` · 还差 ${status.gaps} 项` : ' · 全填了'}
-          </span>
+
           <Link to="/characters" className="text-brand underline decoration-line underline-offset-2">
             人物谱系 →
           </Link>
@@ -1951,7 +1971,7 @@ function SettingInner() {
               data-testid="nf-change-log"
               onClick={openChangeLog}
               title="全书设定最近改了什么、谁改的、动了哪几格"
-              className="inline-flex items-center rounded-md border border-line px-2 text-small transition-[color,border-color] hover:border-ink-soft/35 hover:text-ink"
+              className="inline-flex items-center rounded-md border border-line px-2 text-small transition-[color,border-color] hover:border-ink-soft/60 hover:text-ink"
             >
               改动流水
             </button>
@@ -1959,16 +1979,18 @@ function SettingInner() {
               type="button"
               onClick={() => setTrashOpen((v) => !v)}
               aria-expanded={trashOpen}
-              className="inline-flex items-center rounded-md border border-line px-2 text-small transition-[color,border-color] hover:border-ink-soft/35 hover:text-ink "
+              className="inline-flex items-center rounded-md border border-line px-2 text-small transition-[color,border-color] hover:border-ink-soft/60 hover:text-ink "
             >
               回收站{trashRows?.length ? `（${trashRows.length}）` : ''}
             </button>
-            {recentErrors().length > 0 && (
+            {/* D-07：这是本机错误栈，属于开发诊断，不是写作功能。
+                生产构建里整块不渲染；作者页脚不该出现「页面异常（3）」。 */}
+            {import.meta.env.DEV && recentErrors().length > 0 && (
               <button
                 type="button"
                 onClick={() => setErrOpen((v) => !v)}
                 aria-expanded={errOpen}
-                className="inline-flex items-center rounded-md border border-line px-2 text-small transition-[color,border-color] hover:border-ink-soft/35 hover:text-ink "
+                className="inline-flex items-center rounded-md border border-line px-2 text-small transition-[color,border-color] hover:border-ink-soft/60 hover:text-ink "
               >
                 页面异常（{recentErrors().length}）
               </button>
@@ -2078,7 +2100,7 @@ function SettingInner() {
                         }}
                         className="flex w-full items-baseline gap-2 px-0.5 py-1.5 text-left text-small leading-relaxed hover:text-ink"
                       >
-                        <span className="shrink-0 tabular-nums text-ink-soft/70">
+                        <span className="shrink-0 tabular-nums text-ink-soft/85">
                           {new Date(r.at).toLocaleString('zh-CN', {
                             month: '2-digit',
                             day: '2-digit',
@@ -2095,7 +2117,7 @@ function SettingInner() {
                             {r.fields.length ? ` · ${r.fields.map(diffLabel).slice(0, 4).join('、')}${r.fields.length > 4 ? '…' : ''}` : ''}
                           </span>
                         </span>
-                        <span className="shrink-0 text-ink-soft/70">{r.actor}</span>
+                        <span className="shrink-0 text-ink-soft/85">{r.actor}</span>
                       </button>
                     </li>
                   )

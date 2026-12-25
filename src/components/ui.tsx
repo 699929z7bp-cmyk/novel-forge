@@ -382,7 +382,9 @@ export function PageHeader({
         </div>
         {desc && <p className="mt-1.5 max-w-3xl text-small leading-relaxed text-ink-soft">{desc}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>}
+      {/* ml-auto：窄窗口 flex-wrap 把按钮组挤到第二行时仍贴右边，
+          不会落在标题左下方（审查 L-07：960 下按钮掉到描述下面、左对齐）。 */}
+      {actions && <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{actions}</div>}
     </div>
   )
 }

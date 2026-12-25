@@ -138,7 +138,7 @@ const toneClass = (tone: 'muted' | 'ok' | 'warn' | 'busy'): string =>
       ? 'text-brand/80'
       : tone === 'busy'
         ? 'text-ink-soft'
-        : 'text-ink-soft/80'
+        : 'text-ink-soft/85'
 
 const sortKey = (r: RowLike): number => {
   const rec = r as unknown as Record<string, unknown>
@@ -644,7 +644,7 @@ function DetailPane<T extends RowLike>({
 
   return (
     <div ref={boxRef} className="rounded-xl border border-line bg-surface">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3.5 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2">
         <div className="flex min-w-0 items-center gap-2">
           <span className="truncate text-sm font-semibold text-ink">
             {title || <span className="font-normal text-ink-soft/85">未命名</span>}
@@ -655,7 +655,7 @@ function DetailPane<T extends RowLike>({
             </span>
           )}
           {!label.text && editedAt > 0 && (
-            <span className="text-small tabular-nums text-ink-soft/70" title={new Date(editedAt).toLocaleString('zh-CN', { hour12: false })}>
+            <span className="text-small tabular-nums text-ink-soft/85" title={new Date(editedAt).toLocaleString('zh-CN', { hour12: false })}>
               改于 {fmtWhen(editedAt)}
             </span>
           )}
@@ -688,7 +688,7 @@ function DetailPane<T extends RowLike>({
         </div>
       </div>
 
-      <div data-testid="nf-set-detail" className="space-y-3 p-3.5">
+      <div data-testid="nf-set-detail" className="space-y-3 p-4">
         {shownFields.map((f) => {
           const labelId = `${uid}-${f.key}`
           return (
@@ -706,14 +706,15 @@ function DetailPane<T extends RowLike>({
                 // 只有第一个字段是 text 才接管焦点
                 title,
               )}
+              {/* L-12：原来 hint 是 max-height 0→160px 的一段动画，点进某个字段，
+                  下面五个字段整体下移 160px，正在看的那一格直接跳出去。
+                  现在常驻两行（line-clamp-2）不再展开：不重排、不跳动，
+                  长句子的全文挂 title，鼠标停一下就看得见。 */}
               {f.hint && (
                 <p
                   data-testid="nf-set-hint"
-                  className={`overflow-hidden text-small leading-relaxed text-ink-soft/80 transition-[max-height,opacity,margin] duration-150 ${
-                    readOnly
-                      ? 'mt-1 max-h-40 opacity-100'
-                      : 'mt-0 max-h-0 opacity-0 group-focus-within:mt-1 group-focus-within:max-h-40 group-focus-within:opacity-100'
-                  }`}
+                  title={f.hint}
+                  className="mt-1 line-clamp-2 text-small leading-relaxed text-ink-soft/85"
                 >
                   {f.hint}
                 </p>
@@ -742,7 +743,7 @@ function DetailPane<T extends RowLike>({
             >
               ← 上一条
             </button>
-            <span className="text-micro text-ink-soft/70">↑ ↓ 也能翻</span>
+            <span className="text-small text-ink-soft/85">↑ ↓ 也能翻</span>
             <button
               type="button"
               onClick={() => onPickSibling(1)}
@@ -761,7 +762,7 @@ function DetailPane<T extends RowLike>({
           >
             {snippets.map((s) => (
               <div key={s.key} className="truncate">
-                <span className="text-ink-soft/80">{s.label}：</span>
+                <span className="text-ink-soft/85">{s.label}：</span>
                 <Highlight text={s.text} q={query ?? ''} />
               </div>
             ))}
@@ -777,11 +778,11 @@ function DetailPane<T extends RowLike>({
             <div className="mb-1 flex items-baseline justify-between gap-2">
               <span className="text-h3 font-semibold text-ink-soft">
                 正文引用
-                <span className="ml-1 tabular-nums text-ink-soft/80">
+                <span className="ml-1 tabular-nums text-ink-soft/85">
                   {refs.chapters ? `${refs.chapters} 章 · 共 ${refs.total} 次` : '还没出现过'}
                 </span>
               </span>
-              {refs.firstIndex != null && <span className="text-small tabular-nums text-ink-soft/80">首现第 {refs.firstIndex} 章</span>}
+              {refs.firstIndex != null && <span className="text-small tabular-nums text-ink-soft/85">首现第 {refs.firstIndex} 章</span>}
             </div>
             {refs.chapters ? (
               <div className="flex flex-wrap items-center gap-1">
@@ -844,9 +845,9 @@ function DetailPane<T extends RowLike>({
             }}
           >
             <summary className="cursor-pointer text-small text-ink-soft">
-              改动历史 <span className="tabular-nums text-ink-soft/80">{hist.length} 版</span>
+              改动历史 <span className="tabular-nums text-ink-soft/85">{hist.length} 版</span>
               {histActors.length > 1 && (
-                <span className="text-ink-soft/70"> · {histActors.length} 个人动过</span>
+                <span className="text-ink-soft/85"> · {histActors.length} 个人动过</span>
               )}
             </summary>
             {/* 只有一个人动过时不放筛条：一个「全部 / 全部」的两选一没有信息 */}
@@ -887,13 +888,13 @@ function DetailPane<T extends RowLike>({
                 return (
                   <li key={h.id} className="rounded-md px-0.5 py-0.5">
                     <div className="flex items-baseline gap-2 text-small leading-relaxed text-ink-soft">
-                      <span className="tabular-nums text-ink-soft/70">
+                      <span className="tabular-nums text-ink-soft/85">
                         {new Date(h.at).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}
                       </span>
                       <span className="min-w-0 flex-1 truncate" title={h.fields.map(diffLabel).join('、')}>
                         {h.action}
                         {h.fields.length ? ` · ${h.fields.map(diffLabel).slice(0, 3).join('、')}${h.fields.length > 3 ? '…' : ''}` : ''}
-                        <span className="text-ink-soft/70"> · {h.actor}</span>
+                        <span className="text-ink-soft/85"> · {h.actor}</span>
                       </span>
                       <button
                         type="button"
@@ -945,7 +946,7 @@ function DetailPane<T extends RowLike>({
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-2 border-t border-line px-3.5 py-2">
+      <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-2">
         <span className="text-small text-ink-soft">改动 350ms 后自动落库</span>
         {!readOnly && (
           <ConfirmButton
@@ -1135,6 +1136,8 @@ export function SettingWorkbench<T extends RowLike>({
   })
   const [focusSignal, setFocusSignal] = useState(0)
   const [picked, setPicked] = useState<Set<number>>(new Set())
+  /** D-10：批量清空是「误选一次清 12 条正文」的操作，先选字段再确认，不直接执行 */
+  const [clearPending, setClearPending] = useState('')
   const [anchor, setAnchor] = useState<number | null>(null)
   /** 最近一次删除（单条或一批）的回收站 id：Ctrl+Z 撤销用 */
   const lastTrash = useRef<ID[] | null>(null)
@@ -1962,7 +1965,8 @@ export function SettingWorkbench<T extends RowLike>({
               按钮文字在 h-8 的盒子里换行溢出，压到下一行的下拉上 */}
           <div className="flex flex-wrap items-center gap-1.5">
             <Input
-              placeholder="搜索…（空格=都要有，-词=排除）"
+              data-testid="nf-set-search"
+              placeholder="搜名字、别名或定义"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="h-8 w-full min-w-0 flex-1"
@@ -1991,7 +1995,7 @@ export function SettingWorkbench<T extends RowLike>({
               data-testid="nf-set-sort"
               onClick={cycleSort}
               title={`排序：${SORT_LABEL[sort]}（点一下换一种；只换看法，不改库里的次序）`}
-              className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-md border border-line px-2 text-small text-ink-soft hover:border-ink-soft/35 hover:text-ink"
+              className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-md border border-line px-2 text-small text-ink-soft hover:border-ink-soft/60 hover:text-ink"
             >
               {SORT_LABEL[sort]}
             </button>
@@ -1999,7 +2003,7 @@ export function SettingWorkbench<T extends RowLike>({
               type="button"
               onClick={cycleDensity}
               title={`密度：${DENSITY_LABEL[density]}（D 切换）`}
-              className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-md border border-line px-2 text-small text-ink-soft hover:border-ink-soft/35 hover:text-ink"
+              className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-md border border-line px-2 text-small text-ink-soft hover:border-ink-soft/60 hover:text-ink"
             >
               {DENSITY_LABEL[density]}
             </button>
@@ -2074,7 +2078,7 @@ export function SettingWorkbench<T extends RowLike>({
                 className={`inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-2 text-small ${
                   quick === c.key
                     ? 'border-warn-line-strong bg-warn-bg text-warn-ink'
-                    : 'border-line text-ink-soft hover:border-ink-soft/35 hover:text-ink'
+                    : 'border-line text-ink-soft hover:border-ink-soft/60 hover:text-ink'
                 }`}
               >
                 {c.label}
@@ -2088,7 +2092,7 @@ export function SettingWorkbench<T extends RowLike>({
                   type="button"
                   onClick={() => importRef.current?.click()}
                   title="导入 CSV / JSON：CSV 表头写字段名，JSON 写字段 key"
-                  className="inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-md border border-line px-2 text-small text-ink-soft hover:border-ink-soft/35 hover:text-ink"
+                  className="inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-md border border-line px-2 text-small text-ink-soft hover:border-ink-soft/60 hover:text-ink"
                 >
                   导入
                 </button>
@@ -2232,13 +2236,50 @@ export function SettingWorkbench<T extends RowLike>({
                       className="mt-1"
                     />
                   )}
+                  {/* L-04：引/首/卷 原来挂在行的最外层，于是它们把**两行**一起挤窄——
+                      摘要只剩 116px（≈7 个汉字），等于没有摘要。现在三个徽标收到第一行右侧，
+                      摘要独占整行宽度（320 栏里约 288px），行高不变。 */}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className={`truncate text-small ${name ? 'text-ink' : 'text-ink-soft/70'}`}>
+                      <span className={`truncate text-small ${name ? 'text-ink' : 'text-ink-soft/85'}`}>
                         <Highlight text={name || '未命名'} q={hl} />
                       </span>
                       {config.badge?.(r)}
                       {lifecycleOf(rec) !== '在用' && <Badge tone="muted">{lifecycleOf(rec)}</Badge>}
+                      <span className="ml-auto flex shrink-0 items-center gap-1">
+                        {refs && r.id != null && (
+                          <span
+                            title={
+                              refs.get(r.id)
+                                ? `正文里 ${refs.get(r.id)!.chapters} 章用到，共 ${refs.get(r.id)!.total} 次`
+                                : '正文里一次都没出现'
+                            }
+                            className={`rounded px-1 text-micro tabular-nums ${
+                              refs.get(r.id) ? 'text-ink-soft/85' : 'text-warn-ink-soft/85'
+                            }`}
+                          >
+                            {refs.get(r.id) ? `引${refs.get(r.id)!.total}` : '0引'}
+                          </span>
+                        )}
+                        {refs && r.id != null && refs.get(r.id)?.firstIndex != null && (
+                          <span
+                            title={`首现第 ${refs.get(r.id)!.firstIndex} 章`}
+                            className="rounded px-1 text-micro tabular-nums text-ink-soft/85"
+                          >
+                            首{refs.get(r.id)!.firstIndex}
+                          </span>
+                        )}
+                        {hasVolume && (
+                          <span
+                            title={rec.revealVolume == null ? '还没标释放卷' : `第 ${rec.revealVolume} 卷释放`}
+                            className={`rounded px-1 text-micro tabular-nums ${
+                              rec.revealVolume == null ? 'text-warn-ink-soft/85' : 'text-ink-soft'
+                            }`}
+                          >
+                            {rec.revealVolume == null ? '—' : `卷${rec.revealVolume}`}
+                          </span>
+                        )}
+                      </span>
                     </div>
                     {summary && (
                       <div className={`mt-0.5 truncate ${density === 'comfy' ? 'text-small' : 'text-micro'} text-ink-soft/85`}>
@@ -2246,38 +2287,6 @@ export function SettingWorkbench<T extends RowLike>({
                       </div>
                     )}
                   </div>
-                  {refs && r.id != null && (
-                    <span
-                      title={
-                        refs.get(r.id)
-                          ? `正文里 ${refs.get(r.id)!.chapters} 章用到，共 ${refs.get(r.id)!.total} 次`
-                          : '正文里一次都没出现'
-                      }
-                      className={`mt-1 shrink-0 rounded px-1 text-micro tabular-nums ${
-                        refs.get(r.id) ? 'text-ink-soft/85' : 'text-warn-ink-soft/80'
-                      }`}
-                    >
-                      {refs.get(r.id) ? `引${refs.get(r.id)!.total}` : '0引'}
-                    </span>
-                  )}
-                  {refs && r.id != null && refs.get(r.id)?.firstIndex != null && (
-                    <span
-                      title={`首现第 ${refs.get(r.id)!.firstIndex} 章`}
-                      className="mt-1 shrink-0 rounded px-1 text-micro tabular-nums text-ink-soft/70"
-                    >
-                      首{refs.get(r.id)!.firstIndex}
-                    </span>
-                  )}
-                  {hasVolume && (
-                    <span
-                      title={rec.revealVolume == null ? '还没标释放卷' : `第 ${rec.revealVolume} 卷释放`}
-                      className={`mt-1 shrink-0 rounded px-1 text-micro tabular-nums ${
-                        rec.revealVolume == null ? 'text-warn-ink-soft/80' : 'text-ink-soft'
-                      }`}
-                    >
-                      {rec.revealVolume == null ? '—' : `卷${rec.revealVolume}`}
-                    </span>
-                  )}
                 </div>
               )
             })
@@ -2373,7 +2382,9 @@ export function SettingWorkbench<T extends RowLike>({
                 ))}
               </Select>
             )}
-            {!readOnly && (
+            {/* D-10：选一格就立刻清空，误选一次就是 12 条正文没了（虽然有历史可撤，
+                但作者不知道要撤）。改成先选字段、再点「确认清空」，条数写在问句里。 */}
+            {!readOnly && !clearPending && (
               <Select
                 aria-label="批量清空某一格"
                 data-testid="nf-set-batch-clear"
@@ -2381,7 +2392,7 @@ export function SettingWorkbench<T extends RowLike>({
                 onChange={(e) => {
                   const k = e.target.value
                   e.currentTarget.value = ''
-                  if (k) void batchClearField(k)
+                  if (k) setClearPending(k)
                 }}
                 className="h-7 max-w-32 text-small"
               >
@@ -2394,6 +2405,32 @@ export function SettingWorkbench<T extends RowLike>({
                     </option>
                   ))}
               </Select>
+            )}
+            {!readOnly && clearPending && (
+              <span
+                data-testid="nf-set-batch-clear-confirm"
+                className="inline-flex h-7 items-center gap-1.5 rounded-md border border-warn-line bg-warn-bg px-2 text-small text-warn-ink"
+              >
+                清空 {selectedCount} 条的「{fields.find((f) => f.key === clearPending)?.label ?? clearPending}」？
+                <button
+                  type="button"
+                  onClick={() => {
+                    const k = clearPending
+                    setClearPending('')
+                    void batchClearField(k)
+                  }}
+                  className="rounded px-1 font-medium underline decoration-warn-ink/40 underline-offset-2 hover:bg-warn-bg-strong"
+                >
+                  清空
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setClearPending('')}
+                  className="rounded px-1 text-ink-soft hover:text-ink"
+                >
+                  取消
+                </button>
+              </span>
             )}
             {!readOnly && selectedCount === 2 && (
               <button
