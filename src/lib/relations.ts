@@ -1,5 +1,6 @@
 import type { CharacterRow, RelationRow } from '../db/types'
 import { nameUnits, nodeRadius, ringAngles, ringRadius } from './graphLabel'
+import { isDirected } from './relationSemantics'
 
 /** 关系类型固定一档，方便图例和筛选；自定义类型也允许（不在这张表里的照原样显示） */
 export const RELATION_TYPES = ['血缘', '婚姻', '盟友', '对立', '师徒', '上下级', '暗恋', '竞争'] as const
@@ -91,6 +92,8 @@ export interface GraphEdge {
   /** 二次贝塞尔控制点（bend 为 0 时不使用） */
   cx: number
   cy: number
+  /** 有向（师徒 / 上下级 / 暗恋）：图上要画箭头；对称的连箭头都不该有 */
+  directed: boolean
 }
 
 export interface GraphLayout {
@@ -198,6 +201,7 @@ export function layoutGraph(
         bend,
         cx: mx + nx * bend * 2,
         cy: my + ny * bend * 2,
+        directed: isDirected(r.type || ''),
       },
     ]
   })

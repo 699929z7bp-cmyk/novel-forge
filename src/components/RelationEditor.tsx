@@ -24,10 +24,11 @@ import { ConfirmButton } from './ConfirmButton'
 import { Btn, EmptyHint, Input, Select } from './ui'
 import { REL_FILTERS, emptyFilterText, filterCounts, filterRelations, type RelFilter } from '../lib/relationFilter'
 import { defaultOpenTypes, groupCaption, groupRelations, groupsFoot, shouldGroup } from '../lib/relationGroups'
+import { directionHint } from '../lib/relationSemantics'
 
 /**
  * 关系编辑：一条 = 两个人 + 关系类型 + 建立章 + 备注。
- * 无向边，所以只存一次；同一对人可以有多条（先盟友后对立）。
+ * 大多是对称边（血缘/婚姻/盟友/对立/竞争），存一次就行；师徒、上下级、暗恋有方向，按「谁对谁」存一行。同一对人可以有多条（先盟友后对立）。
  *
  * 保存链路与 EntityList 同构：350ms 防抖、失败回队、卸载 flush、只读双保险。
  * 关系说明输入框逐键写库既费同步又吞异常，这里不再裸调 `db.relations.update`。
@@ -166,6 +167,9 @@ function Row({
    */
   const overChapter = chapterCount > 0 && draft.sinceChapter != null && draft.sinceChapter > chapterCount
 
+  /** 有向类型才有的一句话：「方向：沈砚是周岚的师父」。挂反了当场看得见 */
+  const dirHint = directionHint(draft.type, nameOf(draft.fromId), nameOf(draft.toId))
+
   const options = characters.map((c) => (
     <option key={c.id} value={c.id}>
       {c.name || '未命名'}
@@ -281,6 +285,14 @@ function Row({
           {draft.note.length}/80
         </span>
       </div>
+      {dirHint && (
+        <div
+          data-testid="nf-rel-dir"
+          className="col-span-12 -mt-1 text-small leading-relaxed text-ink-soft/85"
+        >
+          {dirHint}
+        </div>
+      )}
       {typeOpen && (
         <div
           data-testid="nf-rel-type-new"
@@ -540,7 +552,7 @@ export function RelationEditor({
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="max-w-2xl text-small leading-relaxed text-ink-soft">
-          关系是无向的，存一次就行；「第几章」记这条关系在哪一章建立或揭开，画图时会标在连线上。
+          关系两边对等，存一次就够；师徒、上下级、暗恋有方向，按「谁对谁」填。「第几章」记它在哪章建立。
         </p>
         <Btn onClick={add} disabled={readOnly || characters.length < 2} className="px-2.5 py-1 text-small">
           + 连一条关系
@@ -738,3 +750,4 @@ export function RelationEditor({
     </div>
   )
 }
+

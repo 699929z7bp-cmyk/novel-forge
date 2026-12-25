@@ -747,7 +747,7 @@ function CharacterInner() {
         id="nf-sec-graph"
         className="scroll-mt-4"
         title="关系图"
-        desc="圆形布局是固定的：每次打开谁都在原位，才记得住。灰虚线的圆点是一条关系都没有的人。悬停或点人，只留他那一圈；虚线是对立 / 竞争，实线是其余。"
+        desc="圆形布局是固定的：每次打开谁都在原位，才记得住。灰虚线的圆点是一条关系都没有的人。悬停或点人，只留他那一圈；虚线是对立 / 竞争，实线是其余，箭头表示有方向。"
         actions={
           characters && characters.length > 0 && relationsAll.length > 0 ? (
             <div className="flex items-center gap-1.5">
@@ -958,7 +958,7 @@ function CharacterInner() {
           <>
             同两个人可以先盟友后对立，各记一条；连出来的边会立刻画进上面的图。
             {stats.noChapter > 0 && (
-              <span className="text-ink-soft/85"> 还有 {stats.noChapter} 条没记建立章，图上只标类型。</span>
+              <span className="text-ink-soft/85"> 还有 {stats.noChapter} 条没记建立章，图上只看得出类型。</span>
             )}
           </>
         }

@@ -9,6 +9,20 @@ import { CHARACTER_ROLES } from '../lib/options'
 const ZOOM_STEPS = [0.8, 1, 1.3, 1.6, 2] as const
 
 /**
+ * 箭头终点从圆心退到圆边外 7px。
+ * 不退的话箭头有一半压在圆点底下，看起来像线没画到头。
+ * 用弦方向近似切线：弯出去的边偏几度，肉眼看不出来。
+ */
+function trimToNode(e: { from: { x: number; y: number }; to: { x: number; y: number; r?: number } }) {
+  const dx = e.to.x - e.from.x
+  const dy = e.to.y - e.from.y
+  const len = Math.hypot(dx, dy) || 1
+  // 留 12px：箭头长 11，若只让 7px，箭头整根会躲进圆里，图上就看不见方向
+  const gap = (e.to.r ?? 16) + 12
+  return { x: e.to.x - (dx / len) * gap, y: e.to.y - (dy / len) * gap }
+}
+
+/**
  * 人物谱系图：纯 SVG，零依赖。
  * 不做交互拖拽（这张图是给人「一眼看清结构」的，不是编辑器），
  * 关系本身在下面「关系」里编辑。
@@ -259,13 +273,39 @@ export function RelationGraph({
             <marker id="rg-dot" markerWidth="6" markerHeight="6" refX="3" refY="3">
               <circle cx="3" cy="3" r="2" fill="var(--color-line)" />
             </marker>
+            {/* 只有有向关系（师徒 / 上下级 / 暗恋）才画箭头：对称的线画箭头等于谎称有方向 */}
+            <marker
+              id="rg-arrow"
+              markerWidth="11"
+              markerHeight="11"
+              refX="10"
+              refY="5.5"
+              orient="auto"
+              markerUnits="userSpaceOnUse"
+            >
+              <path d="M 0 0 L 11 5.5 L 0 11 z" fill="var(--color-ink-soft)" />
+            </marker>
+            <marker
+              id="rg-arrow-hot"
+              markerWidth="11"
+              markerHeight="11"
+              refX="10"
+              refY="5.5"
+              orient="auto"
+              markerUnits="userSpaceOnUse"
+            >
+              <path d="M 0 0 L 11 5.5 L 0 11 z" fill="var(--color-brand)" />
+            </marker>
           </defs>
 
           {shownEdges.map((e) => {
             const look = edgeLook(e.from.id, e.to.id)
             const dash = e.type === '对立' || e.type === '竞争' ? '5 4' : undefined
+            // 有向的才带箭头；箭头停在圆边外 7px，否则被圆点盖掉一半
+            const arrow = e.directed ? (look.hot ? 'url(#rg-arrow-hot)' : 'url(#rg-arrow)') : undefined
+            const tip = e.directed ? trimToNode(e) : { x: e.to.x, y: e.to.y }
             return (
-              <g key={e.id} opacity={look.opacity}>
+              <g key={e.id} opacity={look.opacity} data-dir={e.directed ? '1' : '0'}>
                 <title>
                   {`${e.from.name} — ${e.type} — ${e.to.name}${e.sinceChapter != null ? `（第 ${e.sinceChapter} 章）` : ''}${
                     e.note ? `：${e.note}` : ''
@@ -275,19 +315,21 @@ export function RelationGraph({
                   <line
                     x1={e.from.x}
                     y1={e.from.y}
-                    x2={e.to.x}
-                    y2={e.to.y}
+                    x2={tip.x}
+                    y2={tip.y}
                     stroke={look.hot ? 'var(--color-brand)' : 'var(--color-line)'}
                     strokeWidth={look.width}
                     strokeDasharray={dash}
+                    markerEnd={arrow}
                   />
                 ) : (
                   <path
-                    d={`M ${e.from.x} ${e.from.y} Q ${e.cx} ${e.cy} ${e.to.x} ${e.to.y}`}
+                    d={`M ${e.from.x} ${e.from.y} Q ${e.cx} ${e.cy} ${tip.x} ${tip.y}`}
                     fill="none"
                     stroke={look.hot ? 'var(--color-brand)' : 'var(--color-line)'}
                     strokeWidth={look.width}
                     strokeDasharray={dash}
+                    markerEnd={arrow}
                   />
                 )}
                 {edgeLabelIds.has(e.id) && (
@@ -434,3 +476,4 @@ export function RelationGraph({
     </div>
   )
 }
+
