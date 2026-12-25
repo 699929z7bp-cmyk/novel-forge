@@ -22,8 +22,8 @@ import {
 } from '../lib/saveStatus'
 import { ConfirmButton } from './ConfirmButton'
 import { Btn, EmptyHint, Input, Select } from './ui'
-import { REL_PAGE, nextShown, pageLabel, remaining } from '../lib/listWindow'
 import { REL_FILTERS, emptyFilterText, filterCounts, filterRelations, type RelFilter } from '../lib/relationFilter'
+import { defaultOpenTypes, groupCaption, groupRelations, groupsFoot, shouldGroup } from '../lib/relationGroups'
 
 /**
  * 关系编辑：一条 = 两个人 + 关系类型 + 建立章 + 备注。
@@ -420,18 +420,24 @@ export function RelationEditor({
     setTypeFilter('')
   }
 
-  /** 关系区分页（C-P0-6）：默认 10 条，够看完再往下翻 */
-  const [relShown, setRelShown] = useState(REL_PAGE)
-  useEffect(() => {
-    setRelShown(REL_PAGE)
-  }, [focusId, relations?.length, curFilter, typeFilter])
-
-  if (!relations) return <div className="h-20 animate-pulse rounded-xl bg-paper-deep" />
+  /** 超过一页就换成分组视图（0.1.85）：组头一行一类，点一下收放 */
+  const [openTypes, setOpenTypes] = useState<string[]>([])
 
   // 硬伤 id 来自体检（relationLint），chip 上的数字和「点了能剩几条」必须同源
   const issueIds = issues.map((i) => i.id)
+  const shown = filterRelations(relations ?? [], { focusId, filter: curFilter, type: typeFilter, issueIds })
+  const grouping = shouldGroup(shown.length)
+  const groups = grouping ? groupRelations(shown) : []
+  // 组头随筛选变，展开态跟着重算：默认只展开最大的那一组
+  const groupKey = groups.map((g) => `${g.type}:${g.rows.length}`).join('|')
+  useEffect(() => {
+    setOpenTypes(grouping ? defaultOpenTypes(groups) : [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groupKey, focusId, curFilter, typeFilter])
+
+  if (!relations) return <div className="h-20 animate-pulse rounded-xl bg-paper-deep" />
+
   const counts = filterCounts(relations, { focusId, type: typeFilter, issueIds })
-  const shown = filterRelations(relations, { focusId, filter: curFilter, type: typeFilter, issueIds })
   const filtering = curFilter !== 'all' || typeFilter !== ''
 
   /** 新建一种自定义关系类型：落库到项目行，然后这条关系直接用上 */
@@ -633,11 +639,74 @@ export function RelationEditor({
             清除筛选
           </button>
         </div>
+      ) : grouping ? (
+        // 线多到一页装不下时：按类型收成几组，组头写条数 + 未标章数，点一下收放。
+        // 组内按建立章升序 —— 一类关系按时间铺开，就是这条关系线的演变史。
+        <div className="max-h-[42vh] space-y-2 overflow-y-auto pr-0.5" data-testid="nf-rel-groups">
+          {groups.map((g) => {
+            const open = openTypes.includes(g.type)
+            return (
+              <div key={g.type} className="overflow-hidden rounded-xl border border-line bg-surface/60">
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  data-testid="nf-rel-group"
+                  onClick={() =>
+                    setOpenTypes((prev) =>
+                      prev.includes(g.type) ? prev.filter((t) => t !== g.type) : [...prev, g.type],
+                    )
+                  }
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-small transition-colors hover:bg-paper-deep/40"
+                >
+                  <span className="w-3 shrink-0 text-ink-soft/70">{open ? '▾' : '▸'}</span>
+                  <span className="font-medium text-ink">{g.type}</span>
+                  <b className="tabular-nums font-medium text-ink-soft">{g.rows.length} 条</b>
+                  {g.nochapter > 0 && <span className="text-warn-ink-soft">{g.nochapter} 条未标章</span>}
+                  <span className="ml-auto shrink-0 text-ink-soft/70" title={groupCaption(g)}>
+                    {open ? '收起' : '展开'}
+                  </span>
+                </button>
+                {open && (
+                  <div className="space-y-2 border-t border-line/70 px-2 py-2" data-testid="nf-rel-group-body">
+                    {g.rows.map((r) => (
+                      <Row
+                        key={r.id}
+                        row={r}
+                        characters={characters}
+                        readOnly={readOnly}
+                        chapterCount={chapterCount}
+                        types={types}
+                        onAddType={addType}
+                        onDelete={(row) => void trashRows([row], true)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+          <div
+            className="flex flex-wrap items-center gap-2 pb-1 text-small text-ink-soft/80"
+            data-testid="nf-rel-groups-foot"
+          >
+            <span>{groupsFoot(groups, shown.length)}</span>
+            {/* 分页撤了，但「一次全看完」的能力不能跟着没：一键全开 / 全收 */}
+            <button
+              type="button"
+              onClick={() =>
+                setOpenTypes(openTypes.length >= groups.length ? [] : groups.map((g) => g.type))
+              }
+              className="ml-auto rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/35 hover:text-ink"
+            >
+              {openTypes.length >= groups.length ? '收起全部' : '展开全部'}
+            </button>
+          </div>
+        </div>
       ) : (
         // 8 条长备注就能把这一节撑到 1000px，把「弧线速览」「人物档案」顶到三屏之外。
         // 列表本身给个视口上限、自己滚；上面「+ 连一条关系」和下面的失效清理始终露在外面。
         <div className="max-h-[42vh] space-y-2 overflow-y-auto pr-0.5">
-          {shown.slice(0, relShown).map((r) => (
+          {shown.map((r) => (
             <Row
               key={r.id}
               row={r}
@@ -649,29 +718,6 @@ export function RelationEditor({
               onDelete={(row) => void trashRows([row], true)}
             />
           ))}
-        </div>
-      )}
-
-      {shown.length > REL_PAGE && (
-        <div className="flex items-center gap-2 text-small text-ink-soft">
-          <span className="tabular-nums">{pageLabel(relShown, shown.length)}</span>
-          {relShown < shown.length ? (
-            <button
-              type="button"
-              onClick={() => setRelShown((n) => nextShown(n, shown.length, REL_PAGE))}
-              className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/35 hover:text-ink"
-            >
-              再显示 {remaining(relShown, shown.length)} 条
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setRelShown(REL_PAGE)}
-              className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/35 hover:text-ink"
-            >
-              收起到 {REL_PAGE} 条
-            </button>
-          )}
         </div>
       )}
 

@@ -219,18 +219,31 @@ await sleep(700)
 ok('点索引上的「主要对手」= 筛到主要对手', (await cards.count()) === 10, String(await cards.count()))
 ok('索引上的 chip 自己亮了', (await chip.getAttribute('aria-pressed')) === 'true')
 
-/* 8. 关系区分页 */
-const relRows = () => page.evaluate(() => document.querySelectorAll('div[class*="max-h-[42vh]"] > *').length)
-const rb = await bodyText()
-ok('关系区写「显示 10 / 共 20 条」', /显示\s*10\s*\/\s*共\s*20\s*条/.test(rb), rb.match(/显示\s*\d+\s*\/\s*共\s*\d+\s*条/)?.[0] ?? '')
-ok('列表里真的只排了 10 行', (await relRows()) === 10, String(await relRows()))
-await page.getByRole('button', { name: /再显示\s*10\s*条/ }).click()
+/* 8. 关系区按类型分组（0.1.85 起取代「再显示 10 条」翻页）
+   20 条线（盟友 13 / 对立 7）超过一页，就该分成两组：组头写条数，默认只展开最大的那组。 */
+const relRows = () =>
+  page.evaluate(() => document.querySelectorAll('[data-testid="nf-rel-group-body"] > *').length)
+const heads = page.locator('[data-testid="nf-rel-group"]')
+ok('线多到一页装不下：按类型分成 2 组', (await heads.count()) === 2, String(await heads.count()))
+const headTexts = (await heads.allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim())
+ok('组头写条数：盟友 13 条在前、对立 7 条在后', /盟友 13 条/.test(headTexts[0] ?? '') && /对立 7 条/.test(headTexts[1] ?? ''), JSON.stringify(headTexts))
+ok('条数多的那组默认展开', (await heads.nth(0).getAttribute('aria-expanded')) === 'true')
+ok('另一组默认收着', (await heads.nth(1).getAttribute('aria-expanded')) === 'false')
+ok('只排了展开那一组的 13 行', (await relRows()) === 13, String(await relRows()))
+await heads.nth(1).click()
 await sleep(600)
-ok('再显示 10 条：20 行都在', (await relRows()) === 20, String(await relRows()))
-ok('到底了给「收起到 10 条」', /收起到\s*10\s*条/.test(await bodyText()))
-await page.getByRole('button', { name: /收起到\s*10\s*条/ }).click()
+ok('点开「对立」：20 行都在', (await relRows()) === 20, String(await relRows()))
+ok('点开后那组的 aria-expanded 翻成 true', (await heads.nth(1).getAttribute('aria-expanded')) === 'true')
+const footBar = page.locator('[data-testid="nf-rel-groups-foot"]')
+await footBar.getByRole('button', { name: '收起全部' }).click()
 await sleep(500)
-ok('收起回 10 行', (await relRows()) === 10, String(await relRows()))
+ok('一键全收：一行不剩，只剩组头', (await relRows()) === 0, String(await relRows()))
+ok('收完后按钮变成「展开全部」', (await footBar.getByRole('button', { name: '展开全部' }).count()) === 1)
+await footBar.getByRole('button', { name: '展开全部' }).click()
+await sleep(600)
+ok('一键全开：20 行都在', (await relRows()) === 20, String(await relRows()))
+const footGroups = await footBar.innerText()
+ok('底部写清总数与类数', /共 20 条 · 2 类/.test(footGroups.replace(/\s+/g, ' ')), footGroups.replace(/\s+/g, ' '))
 
 /* 9. 收起态不挂一列红字「删除」 */
 const delOpacity = await page.evaluate(() => {
