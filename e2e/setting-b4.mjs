@@ -216,7 +216,7 @@ try {
   check('候选里不再重复列出已选的「天音阁」', /\+ 天音阁/.test(allyField), false)
   check('候选里也不会出现这条势力自己（青云宗）', /\+ 青云宗/.test(allyField), false)
   has('候选里有「魔教」', allyField, /\+ 魔教/)
-  has('「类型」提示与名词表组织共用一套', facDetail, /和名词表「组织」共用一套子类型/)
+  has('「类型」提示说明组织只在势力栏建一条', facDetail, /组织只在这里建一条/)
 
   await page.getByRole('button', { name: '+ 魔教' }).first().click()
   await sleep(700)

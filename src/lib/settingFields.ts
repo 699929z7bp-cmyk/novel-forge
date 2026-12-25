@@ -181,7 +181,7 @@ export const factionFields = (names: readonly string[]): FieldDef[] => [
     label: '类型',
     type: 'select',
     options: FACTION_TYPES,
-    hint: '和名词表「组织」共用一套子类型：同一个组织只在势力栏建一条。',
+    hint: '组织只在这里建一条：名词表不再收「组织」，同一个宗门别处不要再登记一遍。',
   },
   { key: 'ideology', label: '理念 / 目标', type: 'textarea', wide: true },
   { key: 'stance', label: '立场 / 势力范围', type: 'textarea', wide: true },

@@ -49,7 +49,11 @@ export interface RowLike {
 /** 字段定义在 lib/settingFields（单一真源）；这里再导出一次，老的 import 不用改。 */
 export type { FieldDef }
 
-export type Density = 'comfy' | 'compact' | 'tight'
+/**
+ * 两档，不是三档。「密集」那一档砍掉了摘要，只剩名字 —— 名字本身在正文里就能看到，
+ * 少了摘要，这一栏就不能读，只能在里面点来点去。留两档：能读的、更紧但仍能读的。
+ */
+export type Density = 'comfy' | 'compact'
 export type QuickKey = 'all' | 'no-volume' | 'unnamed' | 'missing'
 
 export interface QuickExtra {
@@ -87,9 +91,9 @@ export interface WorkbenchConfig<T extends RowLike> {
   requiredKeys?: string[]
 }
 
-const DENSITY_ORDER: Density[] = ['comfy', 'compact', 'tight']
-const DENSITY_LABEL: Record<Density, string> = { comfy: '宽松', compact: '紧凑', tight: '密集' }
-const DENSITY_H: Record<Density, string> = { comfy: 'min-h-14', compact: 'min-h-11', tight: 'min-h-8' }
+const DENSITY_ORDER: Density[] = ['comfy', 'compact']
+const DENSITY_LABEL: Record<Density, string> = { comfy: '宽松', compact: '紧凑' }
+const DENSITY_H: Record<Density, string> = { comfy: 'min-h-14', compact: 'min-h-11' }
 const DENSITY_KEY = 'nf:setting-density'
 
 /**
@@ -97,15 +101,13 @@ const DENSITY_KEY = 'nf:setting-density'
  * 其余五种是作家真的会问的问题——「这卷还差什么」「哪些写了却没用过」「先出场的是谁」。
  * 只换看法，不改库里的 order：排一下看看，不该把作者手排的次序冲掉。
  */
-export type SortKey = 'order' | 'recent' | 'name' | 'volume' | 'refs' | 'first'
-const SORT_ORDER: SortKey[] = ['order', 'recent', 'name', 'volume', 'refs', 'first']
+export type SortKey = 'order' | 'recent' | 'name' | 'volume'
+const SORT_ORDER: SortKey[] = ['order', 'recent', 'name', 'volume']
 const SORT_LABEL: Record<SortKey, string> = {
   order: '库顺序',
   recent: '最近改',
   name: '按名字',
   volume: '按卷次',
-  refs: '引用多',
-  first: '首现章',
 }
 const SORT_KEY = 'nf:setting-sort'
 
@@ -1123,7 +1125,8 @@ export function SettingWorkbench<T extends RowLike>({
   const [quick, setQuick] = useState<string>(initialQuick ?? 'all')
   const [density, setDensity] = useState<Density>(() => {
     const v = localStorage.getItem(DENSITY_KEY)
-    return v === 'compact' || v === 'tight' ? v : 'comfy'
+    // 老机器上可能还留着 'tight'（上一版的三档），读到时落回宽松，不报错
+    return v === 'compact' ? 'compact' : 'comfy'
   })
   const [selected, setSelected] = useState<number | null>(initialId ?? null)
   const [sort, setSort] = useState<SortKey>(() => {
@@ -1221,10 +1224,9 @@ export function SettingWorkbench<T extends RowLike>({
   )
   const hl = highlightOf(clauses)
   const visible = useMemo(() => {
-    const refOf = (r: T) => (r.id != null ? refs?.get(r.id) : undefined)
     /**
      * 排序只影响「看」，不动库里的 order：
-     * 「按卷次 / 引用 / 首现」是临时换个角度查漏，不能顺手把作者手排的次序重写一遍。
+     * 「按卷次」是临时换个角度查漏，不能顺手把作者手排的次序重写一遍。
      */
     const bySort = (a: T, b: T): number => {
       switch (sort) {
@@ -1243,13 +1245,6 @@ export function SettingWorkbench<T extends RowLike>({
           const nb = vb == null || vb === '' ? Number.MAX_SAFE_INTEGER : Number(vb)
           return na - nb || sortKey(a) - sortKey(b)
         }
-        case 'refs':
-          return (refOf(b)?.total ?? 0) - (refOf(a)?.total ?? 0) || sortKey(a) - sortKey(b)
-        case 'first':
-          return (
-            (refOf(a)?.firstIndex ?? Number.MAX_SAFE_INTEGER) -
-              (refOf(b)?.firstIndex ?? Number.MAX_SAFE_INTEGER) || sortKey(a) - sortKey(b)
-          )
         default:
           return sortKey(a) - sortKey(b)
       }
@@ -2245,7 +2240,7 @@ export function SettingWorkbench<T extends RowLike>({
                       {config.badge?.(r)}
                       {lifecycleOf(rec) !== '在用' && <Badge tone="muted">{lifecycleOf(rec)}</Badge>}
                     </div>
-                    {density !== 'tight' && summary && (
+                    {summary && (
                       <div className={`mt-0.5 truncate ${density === 'comfy' ? 'text-small' : 'text-micro'} text-ink-soft/85`}>
                         <Highlight text={summary} q={hl} />
                       </div>
