@@ -1892,6 +1892,62 @@ export function SettingWorkbench<T extends RowLike>({
     // 同一件事只留一个名字：名词表的 quickExtras 已有「未标卷」，通用快筛也有一条，会并排出现两个同字 chip
     .filter((c, i, arr) => arr.findIndex((x) => x.label === c.label) === i)
 
+  /**
+   * L-02：列表卡片的高度上限。
+   *
+   * 原来写的是 max-h-[calc(100vh-9rem)]：只减了顶栏 56px + 内边距，没减卡片上方那截
+   * （页面页头 + 诊断条 + 分区导航）。实测 1280/1440/1920 三档，卡片底边都落在视口下 358px，
+   * 列表自己的滚动条下半截也一起看不见。
+   *
+   * 现在按卡片的真实顶边算：没粘顶时按当前 y，粘顶后按 top-2 的 8px，于是「正好铺满一屏」。
+   * 监听 window resize + main 滚动 + 文档尺寸变化（诊断条展开、页头换行都会改顶边）。
+   */
+  const cardRef = useRef<HTMLDivElement>(null)
+  const [listMaxH, setListMaxH] = useState<number | null>(null)
+  useEffect(() => {
+    const el = cardRef.current
+    if (!el) return
+    let raf = 0
+    let last = 0
+    const measure = () => {
+      // 堆叠布局（<1180）里列表不是并排的那一栏，别按视口高度把它压扁
+      if (window.innerWidth < 1180) {
+        if (last !== -1) {
+          last = -1
+          setListMaxH(null)
+        }
+        return
+      }
+      const top = el.getBoundingClientRect().top
+      // 粘顶（top-2 = 8px）之后按 8 算，否则按卡片当前在视口里的位置算
+      const base = top <= 12 ? 8 : top
+      const next = Math.max(320, Math.round(window.innerHeight - base - 16))
+      if (Math.abs(next - last) < 4) return
+      last = next
+      setListMaxH(next)
+    }
+    const schedule = () => {
+      if (raf) return
+      raf = requestAnimationFrame(() => {
+        raf = 0
+        measure()
+      })
+    }
+    schedule()
+    window.addEventListener('resize', schedule)
+    const main = document.getElementById('main')
+    main?.addEventListener('scroll', schedule, { passive: true })
+    const ro = new ResizeObserver(schedule)
+    ro.observe(el)
+    ro.observe(document.documentElement)
+    return () => {
+      if (raf) cancelAnimationFrame(raf)
+      window.removeEventListener('resize', schedule)
+      main?.removeEventListener('scroll', schedule)
+      ro.disconnect()
+    }
+  }, [])
+
   // 960–1179 不再并排：左栏导航 + 列表已经把宽度吃光，详情只剩 320px，
   // 表单挤成竖条、工具条文字互相压。窄窗口改「列表在上、详情在下」，各自吃满整宽。
   return (
@@ -1901,7 +1957,11 @@ export function SettingWorkbench<T extends RowLike>({
           所以任何窗口都给它一个视口内的高度上限，列表自己在里面滚 ——
           高度上限以前挂在 lg:(1024) 上，960 最小窗口里列表按内容撑到 2500px，
           详情被顶到 4000px 之外（审查 P0-1）。粘顶与并排仍然只在 lg 生效。 */}
-      <div className="flex min-h-0 max-h-[calc(100vh-9rem)] flex-col rounded-xl border border-line bg-surface min-[1180px]:sticky min-[1180px]:top-2 min-[1180px]:self-start">
+      <div
+        ref={cardRef}
+        style={listMaxH ? { maxHeight: listMaxH } : undefined}
+        className="flex min-h-0 min-w-0 max-h-[calc(100vh-9rem)] flex-col rounded-xl border border-line bg-surface min-[1180px]:sticky min-[1180px]:top-2 min-[1180px]:self-start"
+      >
         <div className="space-y-2 border-b border-line px-2.5 py-2">
           {/* 搜索框至少 9rem、按钮不换行：以前四件挤在 318px 里，输入框被压到 134px，
               按钮文字在 h-8 的盒子里换行溢出，压到下一行的下拉上 */}
@@ -1910,7 +1970,7 @@ export function SettingWorkbench<T extends RowLike>({
               placeholder="搜索…（空格=都要有，-词=排除）"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="h-8 w-full min-w-0 flex-1 basis-full"
+              className="h-8 w-full min-w-0 flex-1"
               aria-label="搜索这一栏"
               aria-describedby="nf-set-q-hint"
               title={QUERY_HINT}
@@ -1929,15 +1989,6 @@ export function SettingWorkbench<T extends RowLike>({
                     if (f) void importFile(f)
                   }}
                 />
-                {config.toolbarExtra}
-                <button
-                  type="button"
-                  onClick={() => importRef.current?.click()}
-                  title="导入 CSV / JSON：CSV 表头写字段名，JSON 写字段 key"
-                  className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-md border border-line px-2 text-small text-ink-soft hover:border-ink-soft/35 hover:text-ink"
-                >
-                  导入
-                </button>
               </>
             )}
             <button
@@ -1958,19 +2009,23 @@ export function SettingWorkbench<T extends RowLike>({
               {DENSITY_LABEL[density]}
             </button>
           </div>
+
           {query.trim() && clauses.length > 1 && (
             <p id="nf-set-q-hint" className="px-0.5 text-micro leading-relaxed text-ink-soft/85">
               {clauses.map((c) => (c.neg ? '不含「' : '含「') + c.value + '」').join(' · ')}
               {hl ? `，高亮「${hl}」` : ''}
             </p>
           )}
-          <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-line/70 bg-paper-deep/25 px-1.5 py-1">
-            <span className="shrink-0 text-micro tracking-[0.02em] text-ink-soft/70">筛</span>
+          {/* L-03：筛选以前是带边框的一块，320px 宽的栏里换行成 3–4 行，工具栏固定吃掉 275px
+              （1280×840 实测：列表卡 696 高，内部只剩 421 看内容）。
+              现在拆成两行：类型 / 卷一行，快筛 chip 一行横向滚动不换行。
+              导入与各栏自己的按钮退到 chip 行末尾 —— 低频，也不该把快筛挤到看不见。 */}
+          <div className="flex items-center gap-1.5">
             {config.typeFilter && (
               <Select
                 value={typeVal}
                 onChange={(e) => setTypeVal(e.target.value)}
-                className="h-7 min-w-24 flex-1 text-small"
+                className="h-7 min-w-0 flex-1 text-small"
                 aria-label={`按${config.typeFilter.label}筛选`}
               >
                 <option value="">全部{config.typeFilter.label}</option>
@@ -1985,7 +2040,7 @@ export function SettingWorkbench<T extends RowLike>({
               <Select
                 value={volView}
                 onChange={(e) => setVolView(e.target.value)}
-                className="h-7 min-w-24 flex-1 text-small"
+                className="h-7 min-w-0 flex-1 text-small"
                 aria-label="按释放卷看"
                 data-testid="nf-set-volume-view"
               >
@@ -1998,6 +2053,11 @@ export function SettingWorkbench<T extends RowLike>({
                 ))}
               </Select>
             )}
+            <span className="ml-auto shrink-0 pl-1 text-small tabular-nums text-ink-soft">
+              {visible.length}/{rows.length}
+            </span>
+          </div>
+          <div className="thin-scroll flex items-center gap-1.5 overflow-x-auto">
             <button
               type="button"
               aria-pressed={quick === 'all'}
@@ -2026,16 +2086,20 @@ export function SettingWorkbench<T extends RowLike>({
                 <span className="tabular-nums opacity-80">{c.n}</span>
               </button>
             ))}
-            <span className="ml-auto text-small tabular-nums text-ink-soft">
-              {visible.length}/{rows.length}
-            </span>
-          </div>
-          {!readOnly && (
-            <Btn size="sm" onClick={() => void add()} className="w-full justify-center">
-              + {config.addLabel}
-            </Btn>
-          )}
-        </div>
+            {!readOnly && (
+              <>
+                {config.toolbarExtra}
+                <button
+                  type="button"
+                  onClick={() => importRef.current?.click()}
+                  title="导入 CSV / JSON：CSV 表头写字段名，JSON 写字段 key"
+                  className="inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-md border border-line px-2 text-small text-ink-soft hover:border-ink-soft/35 hover:text-ink"
+                >
+                  导入
+                </button>
+              </>
+            )}
+          </div>        </div>
 
         {sessionEdits.size > 0 && (
           <div
@@ -2240,7 +2304,9 @@ export function SettingWorkbench<T extends RowLike>({
           )}
         </div>
 
-        {!readOnly && visible.length > 4 && (
+        {/* 新增常驻：以前只在「列表里超过 4 条」时才出现，空栏（世界观 0 条、刚建的新栏）
+            连一个能点的「加一条」都没有（e2e b4 直接卡在这里）。这条同时是 b5 验的 sticky 入口。 */}
+        {!readOnly && (
           <div className="border-t border-line p-2">
             <Btn size="sm" onClick={() => void add()} className="w-full justify-center border-dashed">
               + {config.addLabel}
@@ -2402,14 +2468,6 @@ export function SettingWorkbench<T extends RowLike>({
         }}
       >
         {config.detailTop}
-        {selectedRow && (
-          <SettingMaterial
-            projectId={projectId}
-            readOnly={readOnly}
-            targetLabel={lastFieldLabel}
-            onInsert={(block) => insertMaterial(block)}
-          />
-        )}
         {selectedRow ? (
           <DetailPane
             key={selectedRow.id}
@@ -2436,6 +2494,17 @@ export function SettingWorkbench<T extends RowLike>({
           />
         ) : (
           <EmptyHint>在列表里点一条，这里才会展开字段 —— 列表负责找，详情负责改。</EmptyHint>
+        )}
+
+        {/* L-06：素材条原本压在详情上方，把右栏整体顶低 95px（列表卡 top=502、详情卡 top=597），
+            左右两栏永远对不齐。挪到详情底部 —— 和人物卡、大纲卷卡是同一个位置。 */}
+        {selectedRow && (
+          <SettingMaterial
+            projectId={projectId}
+            readOnly={readOnly}
+            targetLabel={lastFieldLabel}
+            onInsert={(block) => insertMaterial(block)}
+          />
         )}
 
         {/* 导入预览（P0-5）：先看清新增/重名/跳过各多少，再决定写不写 */}
