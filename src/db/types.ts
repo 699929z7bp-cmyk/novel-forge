@@ -633,7 +633,7 @@ export interface SettingTrashRow {
 /* ---------------- 人物关系（谱系图用） ---------------- */
 
 /**
- * 一条关系 = 两个人 + 关系类型。无向边：存一次即可，画图时按无向处理。
+ * 一条关系 = 两个人 + 关系类型。对称类型（血缘/婚姻/盟友/对立/竞争）存一次即可；师徒、上下级、暗恋有方向，fromId 是主动方。
  * sinceChapter 记「第几章建立/揭开」，用于在谱系图上标时间锚点。
  */
 export interface RelationRow extends BaseRow {
@@ -899,3 +899,4 @@ export interface ShareNoteRow {
   /** 作者处理完勾一下：批注留着，但不再算未读 */
   resolved?: boolean
 }
+

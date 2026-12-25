@@ -14,6 +14,7 @@ import {
 } from '../lib/charTiers'
 import { charFields } from '../lib/charFields'
 import { charLinkSummary, charLinks, clipNote } from '../lib/charLinks'
+import { dirLabel } from '../lib/relationSemantics'
 import { CHARACTER_ROLES } from '../lib/options'
 import { relationTypeOptions } from '../lib/relations'
 import { Dialog } from './Dialog'
@@ -421,6 +422,10 @@ export function CharacterDialog({
                         {x.dir === 'out' ? `他 → ${x.otherName}` : `${x.otherName} → 他`}
                       </span>
                       <Badge>{x.type}</Badge>
+                      {/* 有向的那半句自动补上：师徒 / 上下级 / 暗恋 才不会读反 */}
+                      <span data-testid="nf-link-dir" className="text-ink-soft/90">
+                        {dirLabel(x.type, x.dir, x.otherName)}
+                      </span>
                       {x.sinceChapter != null && (
                         <span className="tabular-nums text-ink-soft/80">第 {x.sinceChapter} 章起</span>
                       )}
