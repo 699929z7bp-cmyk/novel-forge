@@ -11,6 +11,7 @@ import { requestSave } from '../lib/save'
 import { toast } from '../lib/toast'
 import { GROUP_EXTRAS, NAV_GROUPS, SHORTCUTS, STAGES, TOOL_PAGES } from '../lib/stages'
 import { getStageStatuses } from '../lib/stageStatus'
+import { FestivalBadge } from './FestivalOverlay'
 import { settingStatus } from '../lib/settingStatus'
 import { cloudStatus, type CloudStatus, type CloudTone } from '../lib/syncStatus'
 import { syncActiveRole } from '../lib/sync'
@@ -126,7 +127,7 @@ function SidebarContent({
     <div className="flex h-full flex-col">
       <div className={`mx-2 mt-2 flex items-center gap-2 rounded-lg px-1.5 py-1.5 ${collapsed ? 'justify-center' : ''}`}>
         <Link to="/overview" title="回到总览" className="flex items-center gap-2.5">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-brand text-h2 font-semibold text-surface shadow-[0_8px_18px_-10px_rgba(0,0,0,.55)]">
+          <span data-fest="mark" className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-brand text-h2 font-semibold text-surface shadow-[0_8px_18px_-10px_rgba(0,0,0,.55)]">
             墨
           </span>
           {!collapsed && (
@@ -910,6 +911,7 @@ export function Layout() {
             )}
           </div>
           <div className="flex shrink-0 items-center gap-2.5 text-small text-ink-soft/85">
+            <FestivalBadge />
             <button
               onClick={openPalette}
               className="tap inline-flex h-7 items-center justify-center gap-1 rounded-md px-1.5 leading-none text-ink-soft/85 transition-[color,background-color] hover-solid hover:text-ink active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
