@@ -3,19 +3,19 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readDensity, saveDensity, nextDensity, rowHeight, DENSITY_ORDER } from '../src/lib/chapterDensity'
 
-test('未存密度回退宽松', () => {
+test('未存密度回退紧凑（默认 40px 一行）', () => {
   localStorage.clear()
-  assert.equal(readDensity(), 'comfortable')
+  assert.equal(readDensity(), 'compact')
 })
 
-test('保存紧凑 / 密集后读回，坏值回宽松', () => {
+test('保存宽松 / 密集后读回，坏值回紧凑', () => {
   localStorage.clear()
-  saveDensity('compact')
-  assert.equal(readDensity(), 'compact')
+  saveDensity('comfortable')
+  assert.equal(readDensity(), 'comfortable')
   saveDensity('tight')
   assert.equal(readDensity(), 'tight')
   localStorage.setItem('nf:chapter-density', 'bogus')
-  assert.equal(readDensity(), 'comfortable')
+  assert.equal(readDensity(), 'compact')
 })
 
 test('rowHeight：三档行高映射，未知值回宽松基线', () => {
