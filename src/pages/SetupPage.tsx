@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import type { Project } from '../db/types'
@@ -17,7 +18,7 @@ import { examplesFor } from '../lib/pitchExamples'
 import { useApp } from '../store/app'
 import { RequireProject } from '../components/RequireProject'
 import { TagInput } from '../components/TagInput'
-import { TopicRings } from '../components/TopicRings'
+import { TopicEvidence } from '../components/TopicEvidence'
 import { emptyBoard, normalizeBoard, topicGate, type TopicBoard } from '../lib/topicBoard'
 import { NextStepBar } from '../components/NextStepBar'
 import { PageSkeleton, Badge, Checkbox, Chip, Field, Input, PageHeader, ProgressRing, Section, Select, Textarea } from '../components/ui'
@@ -198,9 +199,10 @@ function ChannelGlossary({ def }: { def: ChannelDef }) {
 
 /** 常用词一次说清：这些词后面每一步都会反复出现，第一次遇到不该靠猜 */
 function SetupInner() {
+  const navigate = useNavigate()
   const id = useApp((s) => s.currentProjectId)!
   const project = useLiveQuery(() => db.projects.get(id), [id])
-  /** 四环 / 扫榜 / 避雷：单独一张表，一条项目一行 */
+  /** 市场证据（扫榜 / 避雷，外加不再展示的旧四环分数）：单独一张表，一条项目一行 */
   const boardRow = useLiveQuery(() => db.topicBoards.get(id), [id])
   /** 对标本数复用对标页的 benchmarks 表，不在这页重复录入 */
   const benchCount = useLiveQuery(() => db.benchmarks.where('projectId').equals(id).count(), [id]) ?? 0
@@ -508,13 +510,13 @@ function SetupInner() {
     if (readOnly) {
       if (!readonlyWarned.current) {
         readonlyWarned.current = true
-        toast('当前身份是只读，四环评分没有保存。', 'error')
+        toast('当前身份是只读，市场证据没有保存。', 'error')
       }
       return
     }
     void db.topicBoards
       .put({ ...next, projectId: id, updatedAt: Date.now() })
-      .catch(() => toast('四环评分没写进本地，请再试一次', 'error'))
+      .catch(() => toast('市场证据没写进本地，请再试一次', 'error'))
   }
   const genreDone = checkOk('genre') && checkOk('sub') && checkOk('tags') && checkOk('channel')
   const pitchDone = checkOk('pitch')
@@ -542,8 +544,8 @@ function SetupInner() {
       ...draft,
       passed,
       total: checks.length,
-      // 四环准入跟着选题卡一起发出去：编辑看的是「过没过」，不是「填了几项」
-      rings: { total: marketGate.counts.score, admitted: marketGate.ok, evidenceDone: marketGate.done, evidenceTotal: marketGate.total },
+      // 证据齐没齐跟着选题卡一起发出去：编辑看的是「做没做过功课」，不是「填了几个空」
+      evidence: { done: marketGate.done, total: marketGate.total },
     })
     const ok = await copyText(text)
     if (!ok) {
@@ -607,6 +609,17 @@ function SetupInner() {
     window.setTimeout(() => {
       box.querySelector<HTMLElement>('input:not([type="hidden"]), select, textarea, button')?.focus({ preventScroll: true })
     }, reduce ? 0 : 260)
+  }
+
+  /** 四条证据点一下就去补：卖点回表单，对标去市场调研，扫榜与避雷在本页 */
+  const jumpEvidence = (key: 'scans' | 'benchmarks' | 'selling' | 'risks') => {
+    if (key === 'selling') return focusCheck('pitch')
+    if (key === 'benchmarks') return navigate('/verify')
+    const el = document.getElementById(key === 'scans' ? 'scan' : 'risk')
+    if (!el) return
+    const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
+    window.setTimeout(() => el.querySelector<HTMLElement>('input, button')?.focus({ preventScroll: true }), reduce ? 0 : 260)
   }
 
   /** 只在「填了但不合格」时红，不把空表单一进来就染红 */
@@ -1020,17 +1033,18 @@ function SetupInner() {
 
           <div id="sec-market" className="scroll-mt-24">
           <Section
-            title="四环评分与市场证据"
-            desc="选题不是填表：题材、卖点、竞争、合规各 25 分，总分 80 才准入，且扫榜 / 对标 / 卖点 / 避雷都要有实据。"
+            title="市场证据"
+            desc="扫榜、对标、卖点、避雷，四件事都有据才算过这一关。"
             actions={
               marketGate.ok ? (
-                <Badge tone="brand">已准入</Badge>
+                <Badge tone="brand">证据齐</Badge>
               ) : (
-                <Badge tone="muted">证据差 {marketGate.total - marketGate.done} 项</Badge>
+                <Badge tone="muted">差 {marketGate.total - marketGate.done} 项</Badge>
               )
             }
           >
-            <TopicRings
+            <TopicEvidence
+              onJump={jumpEvidence}
               board={board}
               evidence={marketEvidence}
               readOnly={readOnly}

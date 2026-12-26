@@ -1,13 +1,17 @@
 /**
- * 选题的「市场证据」层：四环评分 + 扫榜表 + 准入判定。
+ * 选题的「市场证据」层：四条证据 + 扫榜表 + 避雷识别。
  *
  * 为什么和 topic.ts 分开：topic.ts 管的是「表单填全了没有」（题材/子类/标签/频道/卖点/篇幅），
- * 是项目行上字段的自检；这里管的是「这个选题能不能成」——四环打分、扫榜观察、避雷识别、
- * 对标解剖，都是项目行放不下的结构。两者不互相替代，选题页左右两栏分别展示。
+ * 是项目行上字段的自检；这里管的是「这个选题有没有实据」——扫榜观察、对标解剖、避雷识别，
+ * 都是项目行放不下的结构。两者不互相替代，选题页左右两栏分别展示。
+ *
+ * 口径（2026-12）：不再打分。早先那套「四环各 25 分、总分 80 准入」已经删掉——
+ * 让作者给自己打 20 分还是 22 分，得到的是一个看起来精确、实则拍脑袋的数字，
+ * 而且它把「有没有做过功课」这件事藏进了一个总分里。现在只认四件能数出来的事：
+ * 扫榜 ≥ 3 条、对标 ≥ 2 本、卖点 ≥ 15 字、避雷 ≥ 1 条。
+ * `rings` 字段继续读、继续写、继续同步（旧项目里还有值），只是不再参与判定，也不再展示。
  *
  * 本文件是纯函数 + 常量，不 import Dexie，可以直接单测。
- * 口径与墨稿桌面版（v1.1.76）保持一致，便于合并时对数：每环 25 分、准入 80 分、
- * 扫榜 ≥3 条、对标 ≥2 本、卖点 ≥15 字、避雷 ≥1 条。
  */
 
 export interface TopicRings {
@@ -27,30 +31,15 @@ export interface TopicScan {
   pace: string
 }
 
-/** 一本书一份：四环分数、扫榜观察、已识别的避雷 */
+/** 一本书一份：四环旧分数（仅兼容旧数据）、扫榜观察、已识别的避雷 */
 export interface TopicBoard {
   projectId: number
+  /** 旧的四环分数：不再展示、不再参与准入，只为旧数据与云端同步保留 */
   rings: TopicRings
   scans: TopicScan[]
   risks: string[]
   updatedAt: number
 }
-
-export interface RingDef {
-  key: keyof TopicRings
-  no: string
-  label: string
-  hint: string
-  /** 25 分是什么样 */
-  full: string
-}
-
-export const RING_DEFS: RingDef[] = [
-  { key: 'topic', no: '01', label: '题材', hint: '赛道在不在风口、天花板够不够', full: '近 30 天同题材 ≥ 3 本在榜且未饱和' },
-  { key: 'selling', no: '02', label: '卖点', hint: '一句话能不能让人点开', full: '有可复述的差异点，且能落到前 3 章' },
-  { key: 'competition', no: '03', label: '竞争', hint: '对标书强不强、缺口在哪', full: '≥ 2 本对标书解剖完，缺口明确' },
-  { key: 'compliance', no: '04', label: '合规', hint: '会不会一上线就被卡', full: '无底线风险、无平台禁区题材' },
-]
 
 /** 12 条避雷：勾选即视为「已识别」，不是「已解决」 */
 export const RISK_LIST: string[] = [
@@ -68,8 +57,7 @@ export const RISK_LIST: string[] = [
   '更新必崩',
 ]
 
-/** 与墨稿桌面版同一套准入线 */
-export const ADMIT_SCORE = 80
+/** 四条证据的线，与墨稿桌面版同一套口径 */
 export const TOPIC_RULE = { scans: 3, benchmarks: 2, selling: 15, risks: 1 }
 
 export function emptyBoard(projectId: number): TopicBoard {
@@ -82,18 +70,11 @@ export function emptyBoard(projectId: number): TopicBoard {
   }
 }
 
-/** 0–25 的整数：滑块拖动、手工输入、旧数据都能安全收敛 */
+/** 0–25 的整数：旧四环数据的收敛口，脏值不让它进库 */
 export function clamp25(v: unknown): number {
   const n = typeof v === 'number' ? v : Number(v)
   if (!Number.isFinite(n)) return 0
   return Math.min(25, Math.max(0, Math.round(n)))
-}
-
-const str = (v: unknown): string => (typeof v === 'string' ? v : '')
-
-export function ringTotal(r: TopicRings | undefined): number {
-  if (!r) return 0
-  return clamp25(r.topic) + clamp25(r.selling) + clamp25(r.competition) + clamp25(r.compliance)
 }
 
 export function emptyScan(): TopicScan {
@@ -139,6 +120,8 @@ export function normalizeBoard(raw: unknown, projectId: number): TopicBoard {
   }
 }
 
+const str = (v: unknown): string => (typeof v === 'string' ? v : '')
+
 export interface TopicEvidence {
   /** 对标书解剖完的本数（复用对标页的 benchmarks 表，不重复录入） */
   benchmarkCount: number
@@ -147,8 +130,13 @@ export interface TopicEvidence {
 }
 
 export interface GateItem {
-  key: 'score' | 'scans' | 'benchmarks' | 'selling' | 'risks'
+  key: 'scans' | 'benchmarks' | 'selling' | 'risks'
   ok: boolean
+  /** 「扫榜 ≥ 3 条」这种去掉当前值的一半，列表与总览都用它 */
+  name: string
+  has: number
+  need: number
+  /** 带当前值的一整句：扫榜 ≥ 3 条（当前 2） */
   label: string
 }
 
@@ -157,33 +145,34 @@ export interface TopicGate {
   done: number
   total: number
   items: GateItem[]
-  counts: { score: number; scans: number; benchmarks: number; selling: number; risks: number }
+  counts: { scans: number; benchmarks: number; selling: number; risks: number }
 }
 
 /**
- * 唯一准入判定。页面徽章、右栏体检、导出都吃这一份，不许再各写一套。
- * 五项全过才算准入：四环总分 ≥ 80、扫榜 ≥ 3、对标 ≥ 2、卖点 ≥ 15 字、避雷 ≥ 1。
+ * 唯一准入判定。页面徽章、右栏体检、导出、总览都吃这一份，不许再各写一套。
+ * 四件都有据才算过：扫榜 ≥ 3 条、对标 ≥ 2 本、卖点 ≥ 15 字、避雷 ≥ 1 条。
  */
 export function topicGate(board: TopicBoard, ev: TopicEvidence): TopicGate {
-  const score = ringTotal(board.rings)
   const scans = filledScans(board.scans)
   const benchmarks = Math.max(0, Math.round(ev.benchmarkCount))
   const selling = Math.max(0, Math.round(ev.pitchLen))
   const risks = board.risks.length
+  const row = (key: GateItem['key'], name: string, has: number, need: number): GateItem => ({
+    key,
+    ok: has >= need,
+    name,
+    has,
+    need,
+    label: `${name}（当前 ${has}）`,
+  })
   const items: GateItem[] = [
-    { key: 'score', ok: score >= ADMIT_SCORE, label: `四环总分 ≥ ${ADMIT_SCORE}（当前 ${score} 分）` },
-    { key: 'scans', ok: scans >= TOPIC_RULE.scans, label: `扫榜 ≥ ${TOPIC_RULE.scans} 条（当前 ${scans}）` },
-    { key: 'benchmarks', ok: benchmarks >= TOPIC_RULE.benchmarks, label: `对标书 ≥ ${TOPIC_RULE.benchmarks} 本（当前 ${benchmarks}）` },
-    { key: 'selling', ok: selling >= TOPIC_RULE.selling, label: `一句话卖点 ≥ ${TOPIC_RULE.selling} 字（当前 ${selling} 字）` },
-    { key: 'risks', ok: risks >= TOPIC_RULE.risks, label: `已识别避雷 ≥ ${TOPIC_RULE.risks} 条（当前 ${risks}）` },
+    row('scans', `扫榜 ≥ ${TOPIC_RULE.scans} 条`, scans, TOPIC_RULE.scans),
+    row('benchmarks', `对标书 ≥ ${TOPIC_RULE.benchmarks} 本`, benchmarks, TOPIC_RULE.benchmarks),
+    row('selling', `一句话卖点 ≥ ${TOPIC_RULE.selling} 字`, selling, TOPIC_RULE.selling),
+    row('risks', `已识别避雷 ≥ ${TOPIC_RULE.risks} 条`, risks, TOPIC_RULE.risks),
   ]
   const done = items.filter((i) => i.ok).length
-  return { ok: done === items.length, done, total: items.length, items, counts: { score, scans, benchmarks, selling, risks } }
-}
-
-/** 差多少分：给徽章一句话用 */
-export function gapToAdmit(score: number): number {
-  return Math.max(0, ADMIT_SCORE - Math.min(100, Math.max(0, Math.round(score))))
+  return { ok: done === items.length, done, total: items.length, items, counts: { scans, benchmarks, selling, risks } }
 }
 
 /** 扫榜聚类：按题材聚合，页内「风口」提示直接用 */
