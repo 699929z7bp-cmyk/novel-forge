@@ -82,7 +82,8 @@ export function computeAlarms(
         level: 'red',
         code: 'no-pleasure',
         title: `第 ${sorted[r.from].index}–${sorted[r.to].index} 章连续 ${len} 章无爽点`,
-        detail: '爽点是留存底线。补一个小爽点（打脸 / 升级 / 获得），或合并这几章。',
+        // 按这一段的具体章号给动作，别让每张卡片都说同一句话
+        detail: `这 ${len} 章连着没有爽点：第 ${sorted[r.to].index} 章加一次小翻盘（打脸 / 升级 / 获得），或把这 ${len} 章并成 ${Math.max(1, Math.ceil(len / 2))} 章。`,
         chapterIndex: sorted[r.from].index,
       })
     }
