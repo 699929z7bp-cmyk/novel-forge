@@ -49,7 +49,7 @@ import {
   type ChapterViewFilter,
 } from '../lib/chapterViews'
 import { readDensity, saveDensity, nextDensity, DENSITY_LABEL, rowHeight, type ChapterDensity } from '../lib/chapterDensity'
-import { groupChapters, fieldOptions, readGroupMode, saveGroupMode, type GroupMode } from '../lib/chapterGroup'
+import { groupChapters } from '../lib/chapterGroup'
 import { readCols, saveCols, clampCol, readHiddenCols, saveHiddenCols, COL_DEFAULTS, type ColKey } from '../lib/chapterCols'
 import { safeGet, safeSet } from '../lib/storage'
 import { othersIn } from '../lib/presence'
@@ -215,10 +215,6 @@ function ChapterPlanInner() {
   const [fBody, setFBody] = useState<'all' | 'has' | 'none'>('all')
   const [fAlarm, setFAlarm] = useState<'all' | 'red' | 'yellow'>('all')
   const [fVolume, setFVolume] = useState<string>('all')
-  /** 分组查看：按卷 / 按支线 / 按视角（本机记忆） */
-  const [groupMode, setGroupMode] = useState<GroupMode>(() => readGroupMode())
-  const [fSideLine, setFSideLine] = useState<string>('all')
-  const [fViewpoint, setFViewpoint] = useState<string>('all')
 
   /** 多选勾选：只对当前可见的章生效；批量改只改「可见 ∩ 已选」 */
   const [selected, setSelected] = useState<Set<ID>>(new Set())
@@ -331,7 +327,6 @@ function ChapterPlanInner() {
     saveDensity(next)
   }
   /** 第18项：筛选分两层。常用 3 个常驻，其余收进「高级筛选」；视图保存逻辑不动 */
-  const [advancedOpen, setAdvancedOpen] = useState(false)
   /** 第21项：节奏带图例首次看到时高亮一次，之后收进常规说明 */
   const [legendSeen, setLegendSeen] = useState(() => safeGet('nf:rhythm-legend') === '1')
   /** 图例第一次自动弹过一次就算看过：键名沿用 nf:rhythm-legend，老用户的「已看过」不丢 */
@@ -340,7 +335,7 @@ function ChapterPlanInner() {
     safeSet('nf:rhythm-legend', '1')
   }
   /** 高级筛选里是否有非默认值：给按钮一个小红点，避免收起后忘了还在生效 */
-  const advancedActive = fSideLine !== 'all' || fViewpoint !== 'all' || fAlarm !== 'all' || fHook !== 'all' || fPleasure !== 'all' || fBody !== 'all'
+  const advancedActive = fAlarm !== 'all' || fHook !== 'all' || fPleasure !== 'all' || fBody !== 'all'
 
   /** 第20项：列显隐。隐藏的列用 CSS nth-child 收起，不碰虚拟滚动的列宽合计（行高不受影响） */
   const [hiddenCols, setHiddenCols] = useState<ColKey[]>(() => readHiddenCols(projectId))
@@ -565,8 +560,6 @@ function ChapterPlanInner() {
         const vid = v ? String(v.id) : 'none'
         if (vid !== fVolume) return false
       }
-      if (fSideLine !== 'all' && (c.sideLine ?? '').trim() !== fSideLine) return false
-      if (fViewpoint !== 'all' && (c.viewpoint ?? '').trim() !== fViewpoint) return false
       if (!terms.length) return true
       // 检索覆盖：章号 / 标题 / 目标 / 冲突 / 钩子类型 / 爽点类型 / 状态 / 故事天 / 人物名
       const hay = [
@@ -586,13 +579,12 @@ function ChapterPlanInner() {
     })
   }, [
     sorted, kw, nameById, volumes, alarmLevelByIndex,
-    fStatus, fGap, fHook, fPleasure, fBody, fAlarm, fVolume, fSideLine, fViewpoint,
+    fStatus, fGap, fHook, fPleasure, fBody, fAlarm, fVolume,
   ])
 
   const filterActive =
     fStatus !== 'all' || fGap !== 'all' || fHook !== 'all' || fPleasure !== 'all' ||
-    fBody !== 'all' || fAlarm !== 'all' || fVolume !== 'all' ||
-    fSideLine !== 'all' || fViewpoint !== 'all' || kw !== ''
+    fBody !== 'all' || fAlarm !== 'all' || fVolume !== 'all' || kw !== ''
 
   const resetFilters = () => {
     setQ('')
@@ -603,8 +595,6 @@ function ChapterPlanInner() {
     setFBody('all')
     setFAlarm('all')
     setFVolume('all')
-    setFSideLine('all')
-    setFViewpoint('all')
     setActiveViewId(null)
   }
 
@@ -618,8 +608,6 @@ function ChapterPlanInner() {
     fPleasure,
     fBody,
     fAlarm,
-    fSideLine,
-    fViewpoint,
   })
 
   /** 套用已存视图：把筛选组合整套回填，并标记当前激活的视图 */
@@ -633,8 +621,6 @@ function ChapterPlanInner() {
     setFPleasure(f.fPleasure)
     setFBody(f.fBody)
     setFAlarm(f.fAlarm)
-    setFSideLine(f.fSideLine)
-    setFViewpoint(f.fViewpoint)
     setActiveViewId(v.id)
   }
 
@@ -717,14 +703,12 @@ function ChapterPlanInner() {
   }, [undoCount, readOnly])
 
 
-  const sideLineOptions = useMemo(() => fieldOptions(sorted, 'sideLine'), [sorted])
-  const viewpointOptions = useMemo(() => fieldOptions(sorted, 'viewpoint'), [sorted])
 
   const grouped = useMemo(
-    () => groupChapters(visible, volumes ?? [], groupMode),
-    [visible, volumes, groupMode],
+    () => groupChapters(visible, volumes ?? []),
+    [visible, volumes],
   )
-  const hasRanges = groupMode === 'volume' && (volumes ?? []).some((v) => v.fromChapter != null && v.toChapter != null)
+  const hasRanges = (volumes ?? []).some((v) => v.fromChapter != null && v.toChapter != null)
   // 搜的时候，一卷都没命中的不占地方
   const shownGroups = kw ? grouped.filter((g) => g.chapters.length > 0) : grouped
 
@@ -1557,25 +1541,32 @@ function ChapterPlanInner() {
             {readOnly && <Badge tone="warn">只读 · {role}</Badge>}
             {!readOnly && (
               <>
-                {/* 第17项：页头只留一个主按钮。次级操作收进「更多」，按使用频率从高到低排 */}
+                {/* 撤销是最高频的补救动作，提到页头常驻；其余低频操作收进「更多」，按「工具 / 数据」分组 */}
+                <Btn
+                  onClick={() => void doUndo()}
+                  disabled={undoCount === 0}
+                  title={undoCount > 0 ? `撤销上一步（还剩 ${undoCount} 步）· Ctrl+Z` : '没有可撤销的操作'}
+                >
+                  ↩ 撤销{undoCount > 0 ? ` (${undoCount})` : ''}
+                </Btn>
                 <Popover
                   align="right"
                   label="更多章节操作"
-                  panelClassName="w-44 p-1"
+                  panelClassName="w-48 p-1"
                   trigger={({ open, toggle }) => (
-                    <Btn onClick={toggle} aria-expanded={open} title="撤销、回收站、阈值、批量操作">
+                    <Btn onClick={toggle} aria-expanded={open} title="阈值、批量操作、回收站">
                       更多
                     </Btn>
                   )}
                 >
                   {(close) => (
                     <div className="flex flex-col">
-                      <button className="menu-item" disabled={undoCount === 0} onClick={() => { close(); void doUndo() }}>
-                        ↩ 撤销{undoCount > 0 ? ` (${undoCount})` : ''}
-                      </button>
+                      <div className="px-2 pb-0.5 pt-1 text-micro text-ink-soft/70">工具</div>
                       <button className="menu-item" onClick={() => { close(); setShowCfg((v) => !v) }}>报警阈值</button>
                       <button className="menu-item" onClick={() => { close(); setImporting(true) }}>批量粘贴细纲</button>
                       <button className="menu-item" onClick={() => { close(); setInsertNOpen(true) }}>批量插 N 章</button>
+                      <div className="my-1 border-t border-line/70" />
+                      <div className="px-2 pb-0.5 text-micro text-ink-soft/70">数据</div>
                       <button className="menu-item" onClick={() => { close(); setShowTrash((v) => !v) }}>
                         回收站{trash.length ? ` (${trash.length})` : ''}
                       </button>
@@ -2069,191 +2060,220 @@ function ChapterPlanInner() {
         />
       ) : (
         <>
-          {/* 检索 + 多维筛选：卷 / 状态 / 缺字段 / 报警级 / 钩子 / 爽点 / 有无正文，互相叠加 */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-small text-ink-soft">
+          {/* 工具条：一行。常用条件放外面（卷 / 状态 / 缺项），低频的收进「高级」 */}
+          <div data-toolbar="chapter-toolbar" className="flex items-center gap-2">
+            <span
+              className="max-w-[7rem] shrink-0 truncate text-small text-ink-soft"
+              title={`共 ${sorted.length} 章${filterActive ? `，筛出 ${visible.length} 章` : ''}${hasRanges ? '，已按卷分段' : ''}`}
+            >
               共 {sorted.length} 章
-              {(kw || filterActive) && ` · 筛出 ${visible.length} 章`}
-              {hasRanges && ' · 已按卷分段'}
-            </div>
-            <div className="w-64">
+              {filterActive && ` · 筛出 ${visible.length} 章`}
+            </span>
+            <div className="min-w-[7rem] flex-1">
               <Input
                 value={q}
                 onChange={(e) => { setQ(e.target.value); touchFilter() }}
                 placeholder="搜章号 / 标题 / 目标 / 冲突 / 钩子 / 爽点 / 状态 / 人物"
                 aria-label="检索章节"
+                className="h-7 px-2 py-0 text-small"
               />
             </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Select
-              value={activeViewId ?? ''}
-              onChange={(e) => {
-                const id = e.target.value
-                if (id === '') { touchFilter(); return }
-                const v = views.find((x) => x.id === id)
-                if (v) applyView(v)
-              }}
-              aria-label="常用视图"
-              className="h-7 max-w-[13rem] text-small"
+            <div className="w-[6.5rem] shrink-0">
+              <Select
+                value={fVolume}
+                onChange={(e) => { setFVolume(e.target.value); touchFilter() }}
+                aria-label="按卷筛选"
+                compact className="ctl-select-tight h-7 w-full text-small"
+              >
+                <option value="all">全部卷</option>
+                {(volumes ?? []).map((v) => (
+                  <option key={v.id} value={String(v.id)}>
+                    {volumeLabel(v)}
+                  </option>
+                ))}
+                <option value="none">未分卷</option>
+              </Select>
+            </div>
+            <div className="w-[6rem] shrink-0">
+              <Select
+                value={fStatus}
+                onChange={(e) => { setFStatus(e.target.value as typeof fStatus); touchFilter() }}
+                aria-label="按状态筛选"
+                compact className="ctl-select-tight h-7 w-full text-small"
+              >
+                <option value="all">全部状态</option>
+                <option value="draft">未完成</option>
+                <option value="done">已完成</option>
+              </Select>
+            </div>
+            <div className="w-[6rem] shrink-0">
+              <Select
+                value={fGap}
+                onChange={(e) => { setFGap(e.target.value as typeof fGap); touchFilter() }}
+                aria-label="按缺字段筛选"
+                compact className="ctl-select-tight h-7 w-full text-small"
+              >
+                <option value="all">不限缺项</option>
+                <option value="goal">缺目标</option>
+                <option value="conflict">缺冲突</option>
+                <option value="hook">缺钩子</option>
+                <option value="pleasure">缺爽点</option>
+                <option value="people">缺人物</option>
+              </Select>
+            </div>
+            {/* 低频条件：视图 / 报警级 / 钩子 / 爽点 / 正文。触发器带一个点，表示里面还有筛选在生效 */}
+            <Popover
+              align="right"
+              label="高级筛选"
+              panelClassName="w-72 p-2.5"
+              trigger={({ open, toggle }) => (
+                <button
+                  type="button"
+                  onClick={toggle}
+                  aria-expanded={open}
+                  aria-label="高级筛选"
+                  title="视图、报警级、钩子、爽点、正文"
+                  className={`flex h-7 shrink-0 items-center gap-1 rounded-md border border-line px-2 text-small hover:bg-surf-2 ${
+                    advancedActive ? 'border-brand/45 text-brand' : 'text-ink-soft'
+                  }`}
+                >
+                  高级
+                  {advancedActive && <span className="h-1.5 w-1.5 rounded-full bg-brand" />}
+                </button>
+              )}
             >
-              <option value="">当前筛选</option>
-              {views.map((v) => (
-                <option key={v.id} value={v.id}>{v.name}</option>
-              ))}
-            </Select>
-            {!readOnly && (
-              <>
-                <Btn size="xs" variant="ghost" onClick={() => setSaveOpen(true)}>
-                  存为视图
-                </Btn>
-                {activeViewId && (
-                  <Btn size="xs" variant="ghost" onClick={removeActiveView}>
-                    删除视图
-                  </Btn>
-                )}
-              </>
-            )}
-            {/* 第18项：高级筛选开关。收起时只是 hidden，筛选状态/视图保存逻辑一概不动 */}
-            <Btn
-              size="xs"
-              variant={advancedOpen ? undefined : 'ghost'}
-              onClick={() => setAdvancedOpen((v) => !v)}
-              aria-expanded={advancedOpen}
-              title="更多筛选：分组、支线、视角、报警级、钩子、爽点、正文"
-              className={advancedActive && !advancedOpen ? 'ring-1 ring-brand/45' : undefined}
-            >
-              高级筛选{advancedActive && !advancedOpen ? ' ·' : ''}
-            </Btn>
-            <Select
-              value={groupMode}
-              onChange={(e) => {
-                const m = e.target.value as GroupMode
-                setGroupMode(m)
-                saveGroupMode(m)
-              }}
-              aria-label="分组方式"
-              className={`h-7 max-w-[9rem] text-small ${advancedOpen ? '' : 'hidden'}`}
-            >
-              <option value="volume">按卷分组</option>
-              <option value="sideLine">按支线分组</option>
-              <option value="viewpoint">按视角分组</option>
-            </Select>
-            <Select
-              value={fVolume}
-              onChange={(e) => { setFVolume(e.target.value); touchFilter() }}
-              aria-label="按卷筛选"
-              className="h-7 max-w-[13rem] text-small"
-            >
-              <option value="all">全部卷</option>
-              {(volumes ?? []).map((v) => (
-                <option key={v.id} value={String(v.id)}>
-                  {volumeLabel(v)}
-                </option>
-              ))}
-              <option value="none">未分卷</option>
-            </Select>
-            <Select
-              value={fSideLine}
-              onChange={(e) => { setFSideLine(e.target.value); touchFilter() }}
-              aria-label="按支线筛选"
-              className={`h-7 max-w-[13rem] text-small ${advancedOpen ? '' : 'hidden'}`}
-            >
-              <option value="all">全部支线</option>
-              {sideLineOptions.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </Select>
-            <Select
-              value={fViewpoint}
-              onChange={(e) => { setFViewpoint(e.target.value); touchFilter() }}
-              aria-label="按视角筛选"
-              className={`h-7 max-w-[13rem] text-small ${advancedOpen ? '' : 'hidden'}`}
-            >
-              <option value="all">全部视角</option>
-              {viewpointOptions.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </Select>
-            <Select
-              value={fStatus}
-              onChange={(e) => { setFStatus(e.target.value as typeof fStatus); touchFilter() }}
-              aria-label="按状态筛选"
-              className="h-7 max-w-[13rem] text-small"
-            >
-              <option value="all">全部状态</option>
-              <option value="draft">未完成（待写/规划）</option>
-              <option value="done">已完成（定稿/发布）</option>
-            </Select>
-            <Select
-              value={fGap}
-              onChange={(e) => { setFGap(e.target.value as typeof fGap); touchFilter() }}
-              aria-label="按缺字段筛选"
-              className="h-7 max-w-[13rem] text-small"
-            >
-              <option value="all">不限缺项</option>
-              <option value="goal">缺目标</option>
-              <option value="conflict">缺冲突</option>
-              <option value="hook">缺钩子</option>
-              <option value="pleasure">缺爽点</option>
-              <option value="people">缺人物</option>
-            </Select>
-            <Select
-              value={fAlarm}
-              onChange={(e) => { setFAlarm(e.target.value as typeof fAlarm); touchFilter() }}
-              aria-label="按报警级筛选"
-              className={`h-7 max-w-[13rem] text-small ${advancedOpen ? '' : 'hidden'}`}
-            >
-              <option value="all">全部报警级</option>
-              <option value="red">仅红警</option>
-              <option value="yellow">仅黄警</option>
-            </Select>
-            <Select
-              value={fHook}
-              onChange={(e) => { setFHook(e.target.value); touchFilter() }}
-              aria-label="按钩子类型筛选"
-              className={`h-7 max-w-[13rem] text-small ${advancedOpen ? '' : 'hidden'}`}
-            >
-              <option value="all">全部钩子</option>
-              {HOOK_TYPES.map((h) => (
-                <option key={h} value={h}>{h}</option>
-              ))}
-            </Select>
-            <Select
-              value={fPleasure}
-              onChange={(e) => { setFPleasure(e.target.value); touchFilter() }}
-              aria-label="按爽点类型筛选"
-              className={`h-7 max-w-[13rem] text-small ${advancedOpen ? '' : 'hidden'}`}
-            >
-              <option value="all">全部爽点</option>
-              {PLEASURE_TYPES.map((p) => (
-                <option key={p} value={p}>{p}</option>
-              ))}
-            </Select>
-            <Select
-              value={fBody}
-              onChange={(e) => { setFBody(e.target.value as typeof fBody); touchFilter() }}
-              aria-label="按有无正文筛选"
-              className={`h-7 max-w-[13rem] text-small ${advancedOpen ? '' : 'hidden'}`}
-            >
-              <option value="all">不限正文</option>
-              <option value="has">已有正文</option>
-              <option value="none">还没正文</option>
-            </Select>
+              {(close) => (
+                <div className="space-y-2">
+                  <div className="space-y-1">
+                    <div className="text-micro text-ink-soft/85">常用视图</div>
+                    <Select
+                      value={activeViewId ?? ''}
+                      onChange={(e) => {
+                        const id = e.target.value
+                        if (id === '') { touchFilter(); return }
+                        const v = views.find((x) => x.id === id)
+                        if (v) applyView(v)
+                      }}
+                      aria-label="常用视图"
+                      className="h-7 w-full text-small"
+                    >
+                      <option value="">当前筛选</option>
+                      {views.map((v) => (
+                        <option key={v.id} value={v.id}>{v.name}</option>
+                      ))}
+                    </Select>
+                    {!readOnly && (
+                      <div className="flex items-center gap-1">
+                        <Btn size="xs" variant="ghost" onClick={() => { close(); setSaveOpen(true) }}>
+                          存为视图
+                        </Btn>
+                        {activeViewId && (
+                          <Btn size="xs" variant="ghost" onClick={() => { close(); removeActiveView() }}>
+                            删除视图
+                          </Btn>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <div className="space-y-1 border-t border-line/70 pt-2">
+                    <div className="text-micro text-ink-soft/85">只看某一类</div>
+                    <Select
+                      value={fAlarm}
+                      onChange={(e) => { setFAlarm(e.target.value as typeof fAlarm); touchFilter() }}
+                      aria-label="按报警级筛选"
+                      className="h-7 w-full text-small"
+                    >
+                      <option value="all">全部报警级</option>
+                      <option value="red">仅红警</option>
+                      <option value="yellow">仅黄警</option>
+                    </Select>
+                    <Select
+                      value={fHook}
+                      onChange={(e) => { setFHook(e.target.value); touchFilter() }}
+                      aria-label="按钩子类型筛选"
+                      className="h-7 w-full text-small"
+                    >
+                      <option value="all">全部钩子</option>
+                      {HOOK_TYPES.map((h) => (
+                        <option key={h} value={h}>{h}</option>
+                      ))}
+                    </Select>
+                    <Select
+                      value={fPleasure}
+                      onChange={(e) => { setFPleasure(e.target.value); touchFilter() }}
+                      aria-label="按爽点类型筛选"
+                      className="h-7 w-full text-small"
+                    >
+                      <option value="all">全部爽点</option>
+                      {PLEASURE_TYPES.map((p) => (
+                        <option key={p} value={p}>{p}</option>
+                      ))}
+                    </Select>
+                    <Select
+                      value={fBody}
+                      onChange={(e) => { setFBody(e.target.value as typeof fBody); touchFilter() }}
+                      aria-label="按有无正文筛选"
+                      className="h-7 w-full text-small"
+                    >
+                      <option value="all">不限正文</option>
+                      <option value="has">已有正文</option>
+                      <option value="none">还没正文</option>
+                    </Select>
+                  </div>
+                </div>
+              )}
+            </Popover>
             {filterActive && (
-              <Btn size="xs" variant="ghost" onClick={resetFilters}>
-                清空筛选
+              <Btn size="toolbar" variant="ghost" onClick={resetFilters} className="shrink-0">
+                清空
               </Btn>
             )}
             <Btn
-              size="xs"
+              size="toolbar"
               variant="ghost"
               onClick={cycleDensity}
               title="切换列表密度：宽松 / 紧凑 / 密集"
               aria-label="切换列表密度"
+              className="shrink-0"
             >
-              密度：{DENSITY_LABEL[density]}
+              <span className="hidden xl:inline">密度：</span>
+              {DENSITY_LABEL[density]}
             </Btn>
+            {/* 列显隐：从表头搬到这里，表格第一列不再挂一个配置按钮 */}
+            <Popover
+              align="right"
+              label="显示或隐藏列"
+              panelClassName="w-44 p-1.5"
+              trigger={({ open, toggle }) => (
+                <button
+                  type="button"
+                  onClick={toggle}
+                  aria-expanded={open}
+                  aria-label="显示或隐藏列"
+                  title="显示 / 隐藏列"
+                  className="h-7 shrink-0 rounded-md border border-line/70 px-2 text-small text-ink-soft/85 hover:border-brand/45 hover:text-brand"
+                >
+                  列
+                </button>
+              )}
+            >
+              {() => (
+                <div className="space-y-0.5">
+                  <div className="px-1 pb-1 text-small text-ink-soft/85">显示列</div>
+                  {(Object.keys(COL_DEFAULTS) as ColKey[]).map((k) => (
+                    <label key={k} className="flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-small hover:bg-paper-deep">
+                      <input
+                        type="checkbox"
+                        checked={!hiddenCols.includes(k)}
+                        onChange={() => toggleCol(k)}
+                        className="accent-brand"
+                      />
+                      {{ storyDay: '故事天', goal: '本章目标', conflict: '核心冲突', hook: '钩子', pleasure: '爽点', people: '出场人物', wordTarget: '目标字数', words: '实写', status: '状态' }[k]}
+                    </label>
+                  ))}
+                </div>
+              )}
+            </Popover>
           </div>
 
           {!readOnly && selectedVisible.length > 0 && (
@@ -2364,42 +2384,7 @@ function ChapterPlanInner() {
                   <th className={`${ths} relative`} style={{ width: cols.words }}>实写{colHandle('words')}</th>
                   <th className={`${ths} relative`} style={{ width: cols.status }}>状态{colHandle('status')}</th>
                   <th className={`${ths} w-32`}>
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="sr-only">操作</span>
-                      {/* 第20项：列显隐配置 */}
-                      <Popover
-                        align="right"
-                        label="显示或隐藏列"
-                        panelClassName="w-44 p-1.5"
-                        trigger={({ open, toggle }) => (
-                          <button
-                            onClick={toggle}
-                            aria-expanded={open}
-                            title="显示 / 隐藏列"
-                            className="ml-auto rounded-md border border-line/70 px-1.5 py-0.5 text-small text-ink-soft/85 hover:border-brand/45 hover:text-brand"
-                          >
-                            列
-                          </button>
-                        )}
-                      >
-                        {() => (
-                          <div className="space-y-0.5">
-                            <div className="px-1 pb-1 text-small text-ink-soft/85">显示列</div>
-                            {(Object.keys(COL_DEFAULTS) as ColKey[]).map((k) => (
-                              <label key={k} className="flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-small hover:bg-paper-deep">
-                                <input
-                                  type="checkbox"
-                                  checked={!hiddenCols.includes(k)}
-                                  onChange={() => toggleCol(k)}
-                                  className="accent-brand"
-                                />
-                                {{ storyDay: '故事天', goal: '本章目标', conflict: '核心冲突', hook: '钩子', pleasure: '爽点', people: '出场人物', wordTarget: '目标字数', words: '实写', status: '状态' }[k]}
-                              </label>
-                            ))}
-                          </div>
-                        )}
-                      </Popover>
-                    </div>
+                    <span className="sr-only">操作</span>
                   </th>
                 </tr>
               </thead>
@@ -2424,11 +2409,11 @@ function ChapterPlanInner() {
                         <td colSpan={12} className="px-2 py-2">
                           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-small text-ink-soft">
                             <span className="text-small font-medium text-ink">{g.label}</span>
-                            {groupMode === 'volume' && g.volume ? (
+                            {g.volume ? (
                               <span className="text-ink-soft/85">{volumeRange(g.volume)}</span>
-                            ) : groupMode === 'volume' ? (
+                            ) : (
                               <span className="text-ink-soft/85">不在任何卷的章范围里</span>
-                            ) : null}
+                            )}
                             <span>{g.chapters.length} 章</span>
                             {g.chapters.length > 0 && (
                               <span className="tabular-nums">
