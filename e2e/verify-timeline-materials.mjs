@@ -122,19 +122,31 @@ try {
   info('素材页初始文本', (await page.locator('body').innerText()).slice(0, 220))
   check('页面无运行时错误', errors, [])
 
-  // ---------- 1) 素材：类型用 <select>，不能写脏值 ----------
-  const kindSelects = await page.locator('select[aria-labelledby]').count()
-  check('素材类型用 select 渲染', kindSelects >= 2, true)
-  const kindOptions = await page.locator('select').first().evaluate((el) => Array.from(el.options).map((o) => o.value))
-  check('类型下拉只有 桥段/灵感/资料（无脏值入口）', kindOptions.filter(Boolean).sort(), ['桥段', '灵感', '资料'].sort())
+  // ---------- 1) 素材：类型是按钮组，没有手输入口 ----------
+  const kindBtns = page.locator('button[aria-pressed]')
+  const kindLabels = await kindBtns.evaluateAll((els) =>
+    els.map((e) => e.textContent.trim()).filter((t) => ['桥段', '灵感', '资料'].includes(t)),
+  )
+  check('类型只有 桥段/灵感/资料 三档', kindLabels.sort(), ['桥段', '灵感', '资料'].sort())
+  check('页面上没有 select（不给脏值入口）', await page.locator('select').count(), 0)
+  // 点「灵感」：只剩灵感的卡，且按钮被按下
+  await page.getByRole('button', { name: '灵感', exact: true }).first().click()
+  await sleep(400)
+  const kindPressed = await page.getByRole('button', { name: '灵感', exact: true }).first().getAttribute('aria-pressed')
+  check('点类型筛选后按钮为按下态', kindPressed, 'true')
+  await page.getByRole('button', { name: /^全部 \d+$/ }).first().click()
+  await sleep(300)
 
   // ---------- 2) 素材：删除进回收站，Ctrl+Z 撤销 ----------
+  // 卡片视图是浏览用的（只有批量打标签，没有删除）；删除在「列表」视图里，切过去再删
+  await page.getByRole('button', { name: '列表', exact: true }).first().click()
+  await sleep(600)
   const beforeDel = (await readTable(page, 'materials')).length
-  // 展开第一张卡（EntityList 默认展开），点它的删除按钮 → 二次确认
-  const delBtn = page.getByRole('button', { name: '删除' }).first()
+  // 卡片头的删除是一个 ✕，读屏名才是「删除「标题」」；二次确认的按钮文案是「确认」
+  const delBtn = page.locator('button[aria-label^="删除「"]').first()
   await delBtn.click()
   await sleep(150)
-  const confirmBtn = page.getByRole('button', { name: /再点一次|确认删除/ }).first()
+  const confirmBtn = page.locator('button[aria-label^="确认删除「"]').first()
   if (await confirmBtn.count()) await confirmBtn.click()
   await sleep(300)
   const afterDel = (await readTable(page, 'materials')).length
@@ -155,7 +167,7 @@ try {
   check('素材页只读徽章出现', /只读 · 只读/.test(roBanner), true)
   check('只读身份无「记一条素材」按钮', await page.getByRole('button', { name: /记一条素材/ }).count(), 0)
   // entities 卡片删除按钮不渲染；搜索框是只读下唯一该可编辑的输入（搜索不算改数据）
-  const roDeleteBtns = await page.getByRole('button', { name: '删除' }).evaluateAll((els) => els.map((e) => ({ text: e.textContent, title: e.getAttribute('title'), cls: e.className })))
+  const roDeleteBtns = await page.locator('button[aria-label^="删除「"]').evaluateAll((els) => els.map((e) => ({ text: e.textContent, title: e.getAttribute('title'), cls: e.className })))
   info('只读下删除按钮详情', roDeleteBtns)
   check('只读身份实体卡无删除按钮', roDeleteBtns.filter((b) => String(b.title || '').includes('回收站')).length, 0)
   const roInputs = await page.locator('input:not([disabled]),textarea:not([disabled])').evaluateAll((els) => els.map((e) => e.getAttribute('placeholder')))
@@ -163,8 +175,11 @@ try {
   check('只读身份仅搜索框可用', roInputs.filter((p) => p !== '搜索…').length, 0)
 
   // ---------- 4) 年表：仍只读 → 门控生效 ----------
+  // 年表默认是「时间轴」视图（一张横向图，没有搜索/排序按钮）；控件在「列表」视图里
   await page.goto(`${BASE}/#/timeline`)
-  await sleep(600)
+  await sleep(800)
+  await page.getByRole('button', { name: '列表', exact: true }).first().click()
+  await sleep(500)
   check('年表有搜索框', await page.getByPlaceholder('搜索…').count(), 1)
   check('只读身份年表无新增按钮', await page.getByRole('button', { name: /加一个历史节点/ }).count(), 0)
   const beforeTL = (await readTable(page, 'timeline')).find((t) => t.id === 1)?.name
@@ -175,7 +190,12 @@ try {
   // ---------- 5) 作者身份：折叠 / 排序按钮可用，排序改变 order ----------
   await setRole(page, '作者')
   await sleep(300)
-  check('年表有折叠按钮', await page.getByRole('button', { name: /折叠卡片/ }).count() >= 1, true)
+  const listTab = page.getByRole('button', { name: '列表', exact: true }).first()
+  if (await listTab.count()) {
+    await listTab.click()
+    await sleep(400)
+  }
+  check('年表有折叠按钮', (await page.locator('button[aria-label^="折叠「"], button[aria-label^="展开「"]').count()) >= 1, true)
   check('年表有上移下移按钮', await page.getByRole('button', { name: '上移' }).count() >= 1, true)
   const upBtn = page.getByRole('button', { name: '上移' })
   // 第二条才有上移可用
