@@ -696,12 +696,19 @@ function OutlineInner() {
                     aria-label={label}
                     style={{ flex: `${Math.max(n, 1)} 1 0%` }}
                     title={`第 ${v.index} 卷 · 第 ${v.fromChapter}–${v.toChapter} 章 · ${n} 章 · 已写 ${wrote} 章 · 已写 ${(prog?.written ?? 0).toLocaleString()} 字 / 规划 ${wan(prog?.planned ?? 0)} 字 · ${prog?.pct ?? 0}%`}
-                    className="flex min-w-0 flex-col items-center justify-center border-r border-line bg-brand/8 px-1 text-small leading-tight text-ink-soft last:border-r-0 hover:bg-brand/25 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand"
+                    className="relative flex min-w-0 flex-col items-center justify-center border-r border-line bg-brand/8 px-1 text-small leading-tight text-ink-soft last:border-r-0 hover:bg-brand/25 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand"
                   >
-                    <span className="w-full truncate text-center font-medium text-ink">
+                    {/* C2：底部实心段 = 这一卷已写的比例。只靠文字「57%」看不出各卷谁落后，
+                        一条横条扫过去就知道进度堆在哪几卷 */}
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute inset-y-0 left-0 bg-brand/40"
+                      style={{ width: `${Math.max(0, Math.min(100, prog?.pct ?? 0))}%` }}
+                    />
+                    <span className="relative w-full truncate text-center font-medium text-ink">
                       {dense ? `${v.index} 卷` : `第 ${v.index} 卷`}
                     </span>
-                    <span className="w-full truncate text-center">
+                    <span className="relative w-full truncate text-center">
                       {dense
                         ? `${prog?.pct ?? 0}%`
                         : `${n} 章${wrote > 0 ? ` · 写 ${wrote}` : ''}${prog && prog.planned > 0 ? ` · ${prog.pct}%` : ''}`}
@@ -713,6 +720,7 @@ function OutlineInner() {
             {/* 第48项：配比条图例配文字，不只靠颜色；Tab 可聚焦每段读到章数/进度 */}
             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink-soft/85">
               <span className="inline-flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm bg-brand/25" />每段宽度 = 章数</span>
+              <span className="inline-flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm bg-brand/40" />深色 = 已写</span>
               {ranged.length > 8 && <span>卷多时每段只写卷号与完成度，章数在悬停提示与卷卡里</span>}
             </div>
           </div>

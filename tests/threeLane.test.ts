@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import type { ChapterRow, ForeshadowRow, TimelineRow, VolumeRow } from '../src/db/types.ts'
 import {
   axisMax,
+  axisTicks,
   clip,
   foreshadowOffAxis,
   foreshadowSpans,
@@ -138,4 +139,14 @@ test('截断标签：压平空白、超长加省略号、空值给空串', () =>
   assert.equal(clip('一二三四五六七八九十', 4), '一二三四…')
   assert.equal(clip(null, 4), '')
   assert.equal(clip('   ', 4), '')
+})
+
+test('轴刻度只取 10 的整数倍，两端必在（C7）', () => {
+  assert.deepEqual(axisTicks(46), [1, 10, 20, 30, 40, 46], '46 章 → 1/10/20/30/40/46，不出现 12、35 这种数')
+  assert.deepEqual(axisTicks(120), [1, 30, 60, 90, 120])
+  assert.deepEqual(axisTicks(360), [1, 90, 180, 270, 360])
+  assert.deepEqual(axisTicks(9), [1, 9], '章数比步长还少时只留两端')
+  assert.deepEqual(axisTicks(1), [1])
+  assert.deepEqual(axisTicks(0), [], '没有章就不画刻度')
+  assert.ok(axisTicks(1000).length <= 6, '刻度数不该超过 6 个，否则数字会挤在一起')
 })
