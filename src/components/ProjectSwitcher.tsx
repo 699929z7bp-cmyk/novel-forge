@@ -7,8 +7,8 @@ import { Popover } from './Popover'
  * 顶栏书名旁的小三角：只做三件事——换一本、去项目库、新建一本。
  *
  * 不在顶栏里再查一次库：项目列表由 Layout 的 projectsByRecent 传进来，
- * 选完只改 currentProjectId，页面自己按新项目重查。切书后留在当前阶段页，
- * 和侧栏项目卡的「切换」保持同一套行为，别一个换书回总览、一个不回。
+ * 选完只改 currentProjectId，页面自己按新项目重查。切书后留在当前阶段页。
+ * 侧栏项目卡现在整张点开就是项目库（不再自带换书浮层），换书这件事只有这里和项目库两处。
  */
 export function ProjectSwitcher({ projects, currentId }: { projects: Project[]; currentId: number | null }) {
   const setCurrentProject = useApp((s) => s.setCurrentProject)

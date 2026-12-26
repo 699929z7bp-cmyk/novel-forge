@@ -58,7 +58,7 @@ export function AiCandidates({
     return (
       <div className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-small leading-relaxed text-ink-soft/85">
         <span>{label} —— AI 辅助未开启，</span>
-        <Link to="/ai" className="text-brand underline decoration-brand/25">
+        <Link to="/settings?tab=ai" className="text-brand underline decoration-brand/25">
           去配置 →
         </Link>
       </div>

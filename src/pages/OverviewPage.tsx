@@ -691,7 +691,7 @@ function OverviewInner() {
         : sync.error
           ? `云端同步失败：${sync.error}；改动仍在本机，没丢`
           : sync.truncated > 0
-            ? `还有 ${sync.truncated} 本没拉完，点一次「立即对齐云端」继续`
+            ? `还有 ${sync.truncated} 本没拉完，去设置 · 同步接着拉`
             : sync.merges.length > 0 || sync.blocked > 0
               ? `${sync.merges.length > 0 ? `${sync.merges.length} 处改动被云端新版本覆盖` : ''}${sync.merges.length > 0 && sync.blocked > 0 ? '；' : ''}${sync.blocked > 0 ? `${sync.blocked} 条旧稿作废` : ''}，原稿已留档`
               : sync.at

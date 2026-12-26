@@ -3,13 +3,13 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { projectsByRecent } from '../db/queries'
-import { getSyncState, subscribeSync, syncNow, type AutoSyncState } from '../lib/autosync'
+import { getSyncState, subscribeSync, type AutoSyncState } from '../lib/autosync'
 import { seedWordTally, useProjectWords } from '../lib/wordTally'
 import { applyTheme, readTheme, saveTheme, type Theme } from '../lib/theme'
 import { useApp } from '../store/app'
 import { requestSave } from '../lib/save'
 import { toast } from '../lib/toast'
-import { GROUP_EXTRAS, NAV_GROUPS, SHORTCUTS, STAGES, TOOL_PAGES } from '../lib/stages'
+import { GROUP_EXTRAS, NAV_GROUPS, SHORTCUTS, STAGES } from '../lib/stages'
 import { getStageStatuses } from '../lib/stageStatus'
 import { FestivalBadge } from './FestivalOverlay'
 import { settingStatus } from '../lib/settingStatus'
@@ -33,10 +33,8 @@ import { NotificationBell, type NotifItem } from './NotificationBell'
 import { useSaveStatus } from '../lib/saveStatus'
 import { ProjectSwitcher } from './ProjectSwitcher'
 import { ShortcutsHelp } from './ShortcutsHelp'
-import { Popover } from './Popover'
 import { Kbd } from './ui'
 import { KeyCaps } from './KeyCaps'
-import { NavIcon } from './icons'
 
 
 
@@ -45,9 +43,9 @@ function syncLabel(s: AutoSyncState): { text: string; tone: string } {
   if (s.phase === 'off') return { text: '未登录，登录后写下的每一笔都存到账号里', tone: 'bg-line' }
   if (s.phase === 'syncing') return { text: '正在存到云端…', tone: 'bg-brand animate-pulse' }
   if (s.phase === 'offline') return { text: '暂时离线，改动先攒着，联网后自动补上', tone: 'bg-warn-dot' }
-  if (s.error) return { text: '同步失败：改动仍在本机，没丢（点开同步页看明细）', tone: 'bg-warn-dot' }
+  if (s.error) return { text: '同步失败 · 改动仍在本机', tone: 'bg-warn-dot' }
   if (s.truncated > 0) {
-    return { text: `还有 ${s.truncated} 本没拉完，点一次「立即对齐云端」继续`, tone: 'bg-warn-dot' }
+    return { text: `还有 ${s.truncated} 本没拉完`, tone: 'bg-warn-dot' }
   }
   if (s.merges.length > 0 || s.blocked > 0) {
     const parts: string[] = []
@@ -75,13 +73,9 @@ function SidebarContent({
   targetWords,
   done,
   sync,
-  onOpenPalette,
   backup,
   collapsed,
   onToggleCollapse,
-  projectsList,
-  currentProjectId,
-  onSwitchProject,
   todos,
 }: {
   projectsCount: number
@@ -91,12 +85,8 @@ function SidebarContent({
   targetWords: number
   done: string[]
   sync: AutoSyncState
-  onOpenPalette?: () => void
   collapsed?: boolean
   onToggleCollapse?: () => void
-  projectsList?: { id: number; title: string }[]
-  currentProjectId?: number | null
-  onSwitchProject?: (id: number) => void
   todos?: { openForeshadows: number; openAnnotations: number }
   /** 该整库导出了：数据只在本机，浏览器清一次站点数据就全没 */
   backup?: { days: number | null; busy: boolean; go: () => void; later: () => void }
@@ -104,6 +94,10 @@ function SidebarContent({
   /** 选中态不在这里写：NavLink 会带 aria-current="page"，由 .nav-link 在 CSS 里画左侧竖条与底色 */
   const link =
     'nav-link flex items-center gap-2.5 rounded-lg py-[7px] pl-3 pr-2.5 text-body text-ink-soft transition-colors duration-150 hover:bg-surface/70 hover:text-ink'
+  /** 某一项压着几件待办：伏笔簿挂未回收数，修订页挂待处理批注数；组头那枚点跟它同一个口径 */
+  const todoOf = (to: string) =>
+    to === '/foreshadows' ? todos?.openForeshadows ?? 0 : to === '/revision' ? todos?.openAnnotations ?? 0 : 0
+
   const pct = targetWords > 0 ? Math.min(100, (words / targetWords) * 100) : 0
   const { text: syncText, tone: syncTone } = syncLabel(sync)
   // E5：分组可收起，记忆在本机；closedGroups 存被收起的组名
@@ -133,14 +127,14 @@ function SidebarContent({
           {!collapsed && (
             <span className="min-w-0">
               <span className="block truncate text-body font-semibold leading-tight tracking-tight">墨稿</span>
-              <span className="mt-0.5 block truncate text-small leading-none text-ink-soft/85">创作管理系统</span>
+              <span className="mt-0.5 block truncate text-small leading-none text-ink-soft">长篇写作台</span>
             </span>
           )}
         </Link>
         <button
           type="button"
           onClick={onToggleCollapse}
-          title={collapsed ? '展开侧栏' : '折叠侧栏（窄条只留图标）'}
+          title={collapsed ? '展开侧栏' : '折叠侧栏（窄条只留八步编号）'}
           aria-label={collapsed ? '展开侧栏' : '折叠侧栏'}
           className="shrink-0 rounded px-1 py-0.5 text-small leading-none text-ink-soft/85 hover:text-ink"
         >
@@ -149,106 +143,36 @@ function SidebarContent({
       </div>
 
       {projectTitle && !collapsed && (
-        <div className="mx-2.5 mb-2.5 rounded-xl border border-line/70 bg-surface/55 px-3 py-2.5 transition-colors duration-150 hover:border-line hover:bg-surface">
-          <div className="flex items-start gap-2">
-            <Link to="/overview" className="min-w-0 flex-1">
-              <div className="truncate text-body font-medium leading-snug text-ink">{projectTitle}</div>
-              {projectMeta && <div className="mt-0.5 truncate text-small text-ink-soft/85">{projectMeta}</div>}
-            </Link>
-            <Popover
-              align="right"
-              label="切换项目"
-              panelClassName="w-[200px] p-1.5"
-              trigger={({ toggle }) => (
-                <button
-                  type="button"
-                  onClick={toggle}
-                  className="shrink-0 rounded px-1.5 py-0.5 text-small leading-none text-ink-soft/85 hover:text-brand hover:underline underline-offset-2"
-                  title="切换到其他项目"
-                >
-                  切换
-                </button>
-              )}
-            >
-              {(close) => (
-                <div className="max-h-48 space-y-0.5 overflow-y-auto thin-scroll">
-                  {(projectsList ?? []).map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => {
-                        onSwitchProject?.(p.id)
-                        close()
-                      }}
-                      className={`menu-item flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left text-small ${
-                        p.id === currentProjectId ? 'text-brand' : 'text-ink-soft'
-                      }`}
-                    >
-                      <span className="truncate">{p.title}</span>
-                      {p.id === currentProjectId && <span aria-hidden>✓</span>}
-                    </button>
-                  ))}
-                  <Link
-                    to="/projects"
-                    className="menu-item flex w-full items-center px-2 py-1.5 text-left text-small text-ink-soft/85"
-                  >
-                    项目库…
-                  </Link>
-                </div>
-              )}
-            </Popover>
-          </div>
+        <Link
+          to="/projects"
+          title="打开项目库（换书、新建都在这里）"
+          className="mx-2.5 mb-2.5 block rounded-xl border border-line/70 bg-surface/55 px-3 py-2.5 transition-colors duration-150 hover:border-line hover:bg-surface"
+        >
+          <div className="truncate text-body font-medium leading-snug text-ink">{projectTitle}</div>
+          {projectMeta && <div className="mt-0.5 truncate text-small text-ink-soft">{projectMeta}</div>}
           <div className="mt-2 h-1 overflow-hidden rounded-full bg-line">
             <div
               className={`bar-grow h-full rounded-full bg-brand ${targetWords > 0 ? 'min-w-[2px]' : ''}`}
               style={{ width: `${targetWords > 0 ? Math.max(pct, 0.6) : 0}%` }}
             />
           </div>
-          <div className="mt-1 flex items-center justify-between text-small text-ink-soft/85">
+          <div className="mt-1 flex items-center justify-between text-small text-ink-soft">
             <span data-testid="sidebar-words">{words.toLocaleString()} 字</span>
             <span>{targetWords > 0 ? (pct < 0.1 && words > 0 ? '刚起头' : `${pct.toFixed(1)}%`) : '未设目标'}</span>
           </div>
-        </div>
+        </Link>
       )}
 
       <div className={`space-y-0.5 px-2 pb-2 ${collapsed ? 'hidden' : ''}`}>
         <NavLink to="/overview" className={link}>
-          <NavIcon to="/overview" className="w-3.5 h-3.5 shrink-0 text-ink-soft/85" />
           <span>总览</span>
         </NavLink>
         <NavLink to="/projects" className={`${link} justify-between`}>
           <span className="flex items-center gap-2">
-            <NavIcon to="/projects" className="w-3.5 h-3.5 shrink-0 text-ink-soft/85" />
             <span>项目库</span>
           </span>
           <span className="text-small text-ink-soft/85">{projectsCount}</span>
         </NavLink>
-        <button
-          type="button"
-          onClick={onOpenPalette}
-          className={`${link} justify-between`}
-          title="跳转页面 / 章节 / 项目（Ctrl 或 ⌘ + K）"
-        >
-          <span className="flex items-center gap-2">
-            <svg
-              aria-hidden
-              viewBox="0 0 16 16"
-              className="w-3.5 h-3.5 shrink-0"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-            >
-              <circle cx="7" cy="7" r="4.2" />
-              <path d="M10.2 10.2 13.5 13.5" />
-            </svg>
-            <span>搜索</span>
-          </span>
-          <span className="flex items-center gap-0.5">
-            <Kbd>Ctrl</Kbd>
-            <Kbd>K</Kbd>
-          </span>
-        </button>
       </div>
 
       <nav aria-label="主导航" className="flex-1 overflow-y-auto px-2 py-1 thin-scroll">
@@ -259,62 +183,53 @@ function SidebarContent({
                 type="button"
                 onClick={() => toggleGroup(g.label)}
                 aria-expanded={!closedGroups.has(g.label)}
-                className="flex w-full items-center gap-1.5 px-3 pb-1 pt-2.5 text-small font-semibold tracking-[0.14em] text-ink-soft/85 hover:text-ink"
+                className="flex w-full items-center gap-1.5 px-3 pb-1 pt-2.5 text-small font-semibold tracking-[0.14em] text-ink-soft hover:text-ink"
               >
                 <span aria-hidden="true" className="text-micro leading-none">
                   {closedGroups.has(g.label) ? '▸' : '▾'}
                 </span>
                 <span>{g.label}</span>
                 <span className="h-px flex-1 bg-line/70" />
-                <span className="text-micro font-normal tabular-nums text-ink-soft/85">
-                  {g.items.filter((to) => done.includes(to)).length}/{g.items.length}
-                </span>
+                {/* 组收起时，组里的待办也得留个记号：伏笔过了回收章而这一组正好收着，不能一声不响 */}
+                {closedGroups.has(g.label) && g.items.reduce((n, to) => n + todoOf(to), 0) > 0 && (
+                  <>
+                    <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-warn-dot" />
+                    <span className="sr-only">本组还有 {g.items.reduce((n, to) => n + todoOf(to), 0)} 件待办</span>
+                  </>
+                )}
+                {g.count ? (
+                  <span className="text-micro font-normal tabular-nums text-ink-soft">
+                    {g.items.filter((to) => done.includes(to)).length}/{g.items.length}
+                  </span>
+                ) : null}
               </button>
             )}
             <div className={`space-y-0.5 ${closedGroups.has(g.label) ? 'hidden' : ''}`}>
               {g.items.map((to) => {
                 const s = STAGES.find((x) => x.to === to) ?? GROUP_EXTRAS[to]
                 const isStage = STAGES.some((x) => x.to === to)
-                const filled = done.includes(to)
-                // E6 待办角标：伏笔簿挂未回收数，修订页挂待处理批注数
-                const todoCount =
-                  to === '/foreshadows'
-                    ? todos?.openForeshadows ?? 0
-                    : to === '/revision'
-                      ? todos?.openAnnotations ?? 0
-                      : 0
-                // 阶段页画空/满圆点（修订除外）；资料页有内容才点亮；工具/调研页不画点，免得灰点被读成「还空着」
-                const showDot = isStage
-                  ? to !== '/revision'
-                  : filled && !TOOL_PAGES.includes(to)
+                // 折叠态只留八步：52px 一列塞 13 个图标认不出来；资料页展开回来或用 Ctrl+K
+                if (collapsed && !isStage) return null
+                const todoCount = todoOf(to)
                 return (
                   <NavLink
                     key={to}
                     to={to}
                     title={s.label}
-                    className={`${link} ${collapsed ? 'justify-center px-2' : ''}`}
+                    aria-label={s.label}
+                    className={`${link} ${collapsed ? 'justify-center px-1.5' : ''}`}
                   >
-                    {!collapsed && isStage && (
-                      <span className="w-4 shrink-0 text-center text-small text-ink-soft/85">{s.n}</span>
+                    {isStage && (
+                      <span className={`shrink-0 text-center text-small text-ink-soft ${collapsed ? '' : 'w-4'}`}>{s.n}</span>
                     )}
-                    <NavIcon to={to} className="w-3.5 h-3.5 shrink-0 text-ink-soft/85" />
                     {!collapsed && <span>{s.label}</span>}
-                    {!collapsed && todoCount > 0 ? (
+                    {!collapsed && todoCount > 0 && (
                       <span
                         className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-warn-dot px-1 text-micro font-semibold leading-none text-white"
                         title={to === '/foreshadows' ? `还有 ${todoCount} 条伏笔待回收` : `还有 ${todoCount} 条批注待处理`}
                       >
                         {todoCount > 99 ? '99+' : todoCount}
                       </span>
-                    ) : (
-                      !collapsed &&
-                      showDot && (
-                        <span
-                          aria-hidden="true"
-                          className={`ml-auto h-1.5 w-1.5 rounded-full transition-[color,background-color,border-color,box-shadow,transform,opacity] ${filled ? 'bg-brand' : 'bg-line'}`}
-                          title={filled ? '已有内容' : '还是空的'}
-                        />
-                      )
                     )}
                   </NavLink>
                 )
@@ -326,55 +241,32 @@ function SidebarContent({
 
       {/* 侧栏不再放「设置」：它是偶尔改一次的地方，入口移到右上角头像菜单 + Ctrl+, */}
 
-      {backup && !collapsed && (
-        <div className="mx-2 mb-2 rounded-lg border border-brand/45 bg-brand/[0.06] px-2.5 py-2">
-          <div className="text-small leading-relaxed text-ink">
-            {backup.days === null ? '这本书还没整库导出过' : `上次整库导出在 ${backup.days} 天前`}
-            <span className="text-ink-soft/85"> · 数据只在本机</span>
-          </div>
-          <div className="mt-1.5 flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={backup.go}
-              disabled={backup.busy}
-              className="rounded border border-brand/45 px-1.5 py-0.5 text-small leading-none text-brand transition-colors hover:bg-brand/8 disabled:opacity-60"
-            >
-              {backup.busy ? '导出中…' : '导出一份'}
-            </button>
-            <button
-              type="button"
-              onClick={backup.later}
-              className="rounded px-1 py-0.5 text-small leading-none text-ink-soft/85 hover:text-ink"
-            >
-              七天后再说
-            </button>
-          </div>
-        </div>
-      )}
 
-      <div className={`space-y-2 border-t border-line p-3 ${collapsed ? 'hidden' : ''}`}>
-        <div className="flex items-start gap-1.5 text-small leading-relaxed text-ink-soft/85">
-          <span className={`mt-[3px] h-1.5 w-1.5 shrink-0 rounded-full ${syncTone}`} />
-          <span>{syncText}</span>
-        </div>
-        <div className="flex items-center justify-end gap-2">
+      <div className={`mt-auto flex items-center gap-2 border-t border-line px-3 py-2 text-small leading-none text-ink-soft ${collapsed ? 'hidden' : ''}`}>
+        <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${syncTone}`} />
+        <span className="min-w-0 flex-1 truncate" title={syncText}>
+          {syncText}
+        </span>
+        {backup && (
           <button
             type="button"
-            onClick={() => window.dispatchEvent(new Event('nf:help'))}
-            title="键盘快捷键（按 ? 也能打开）"
-            className="tap shrink-0 rounded border border-line px-1.5 py-0.5 text-small leading-none text-ink-soft/85 transition-[color,background-color,border-color] hover-row"
+            onClick={backup.go}
+            disabled={backup.busy}
+            className="shrink-0 rounded px-1 py-0.5 text-brand hover:underline disabled:opacity-60"
+            title={backup.days === null ? '还没整库导出过，存一份到本地' : `上次整库导出 ${backup.days} 天前，再存一份`}
           >
-            ?
+            {backup.busy ? '导出中…' : '导出一份'}
           </button>
-        </div>
-          <button
-            type="button"
-            onClick={() => syncNow()}
-            className="w-full rounded border border-line px-2 py-1.5 text-small leading-none text-ink-soft/85 transition-[color,background-color,border-color] hover-row"
-            title="不必等自动同步，立刻跟云端对一次"
-          >
-            立即对齐云端
-          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event('nf:help'))}
+          title="键盘快捷键（按 ? 也能打开）"
+          aria-label="键盘快捷键"
+          className="tap shrink-0 rounded px-1 py-0.5 text-ink-soft hover:text-ink"
+        >
+          ?
+        </button>
       </div>
     </div>
   )
@@ -667,7 +559,7 @@ export function Layout() {
       key: 'sync|truncated',
       tone: 'warn',
       text: `还有 ${sync.truncated} 本没拉完`,
-      hint: '大书一次拉不完，点「立即对齐云端」继续',
+      hint: '大书一次拉不完，去同步页可以接着拉',
       to: '/settings?tab=sync',
     })
   }
@@ -754,21 +646,15 @@ export function Layout() {
   const sidebarProps = {
     collapsed,
     onToggleCollapse: toggleCollapse,
-    projectsList: (projects ?? []).map((p) => ({ id: p.id!, title: p.title })),
-    currentProjectId,
-    onSwitchProject: (id: number) => {
-      setCurrentProject(id)
-      navigate('/overview')
-    },
     projectsCount: projects?.length ?? 0,
     projectTitle: current?.title,
-    projectMeta: current ? `${current.genreGroup} · ${current.channel}` : undefined,
+    // 题材/频道任一没填就别留一个孤零零的「·」
+    projectMeta: current ? [current.genreGroup, current.channel].filter(Boolean).join(' · ') || undefined : undefined,
     words,
     targetWords: current?.targetWords ?? 0,
     done,
     todos: stage?.todos ?? { openForeshadows: 0, openAnnotations: 0 },
     sync,
-    onOpenPalette: openPalette,
     backup: needBackup
       ? { days: backupDays, busy: backupBusy, go: () => void doBackup(), later: snoozeBackup }
       : undefined,
@@ -866,13 +752,18 @@ export function Layout() {
 
   return (
     <div className="flex h-full print:block print:h-auto">
-      {/* 键盘第一个 Tab 落在这里：一次跳过 15 项侧栏 + 9 项顶栏，直达正文 */}
+      {/* 键盘第一个 Tab 落在这里：侧栏在 DOM 里排最前，这一下直接跳进正文 */}
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:border focus:border-line focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-ink focus:shadow-[var(--elev-3)] focus:outline-2 focus:outline-offset-2 focus:outline-brand/45"
       >
         跳到主要内容
       </a>
+      <aside
+        className={`tex-panel ${collapsed ? 'w-[52px]' : 'w-[228px]'} shrink-0 flex-col bg-paper-deep print:hidden`}
+      >
+        <SidebarContent {...sidebarProps} collapsed={collapsed} onToggleCollapse={toggleCollapse} />
+      </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="hdr-paper sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 print:hidden px-7">
           <div className="flex min-w-0 items-center gap-2">
@@ -1030,11 +921,6 @@ export function Layout() {
         </main>
       </div>
 
-      <aside
-        className={`tex-panel order-first ${collapsed ? 'w-[52px]' : 'w-[228px]'} shrink-0 flex-col bg-paper-deep print:hidden`}
-      >
-        <SidebarContent {...sidebarProps} collapsed={collapsed} onToggleCollapse={toggleCollapse} />
-      </aside>
 
 
 

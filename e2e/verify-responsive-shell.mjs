@@ -72,7 +72,7 @@ await sleep(250)
 ok('折叠：侧栏 52px', (await widthOf()) === 52, String(await widthOf()))
 ok('折叠：偏好写入 nf:nav-collapsed', await page.evaluate(() => localStorage.getItem('nf:nav-collapsed') === '1'))
 ok('折叠：出现展开按钮', await page.getByRole('button', { name: '展开侧栏' }).isVisible())
-ok('折叠：品牌副标题收起', (await inlineSidebar.getByText('创作管理系统').count()) === 0)
+ok('折叠：品牌副标题收起', (await inlineSidebar.getByText('长篇写作台').count()) === 0)
 
 // 3. 跳页后偏好保持（桌面软件：折叠是本机偏好，不随视口变）
 await page.goto(`${BASE}/#/characters`, { waitUntil: 'domcontentloaded' })

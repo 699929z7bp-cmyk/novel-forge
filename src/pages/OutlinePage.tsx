@@ -697,7 +697,7 @@ function OutlineInner() {
             {!aiOk && (
               <span className="text-small text-ink-soft/85">
                 AI 未开启 ·{' '}
-                <Link to="/ai" className="text-brand hover:underline">
+                <Link to="/settings?tab=ai" className="text-brand hover:underline">
                   去配置
                 </Link>
               </span>

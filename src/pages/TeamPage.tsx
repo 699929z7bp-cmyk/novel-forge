@@ -114,7 +114,7 @@ export function TeamPage() {
     setBusy(true)
     try {
       const r = await linkProject(currentProjectId)
-      toast(r.created ? '已在云端建好书目，内容会自动推上去' : '云端已有这本书，点「立即对齐云端」即可', 'ok')
+      toast(r.created ? '已在云端建好书目，内容会自动推上去' : '云端已有这本书，去设置 · 同步对一次就好', 'ok')
     } catch (e) {
       fail(e)
     } finally {
@@ -320,7 +320,7 @@ export function TeamPage() {
             </p>
           ) : !project?.gid ? (
             <div className="space-y-2 text-small leading-relaxed text-ink-soft">
-              <p>这本书还没上云。先点顶栏「立即对齐云端」，或在这里把云端条目建好，再来生成邀请码。</p>
+              <p>这本书还没上云。先到设置 · 同步点一次「立即对齐」，或在这里把云端条目建好，再来生成邀请码。</p>
               <Btn onClick={() => void linkNow()} disabled={busy || !currentProjectId}>
                 {busy ? '处理中…' : '把这本书记到云端'}
               </Btn>

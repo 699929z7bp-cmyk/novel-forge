@@ -23,13 +23,13 @@ export const SHORTCUTS = [
  * 已从导航隐藏、但保留路由与面包屑名的页面（商业化 / 团队 / 合规，自用形态用不到）。
  * 侧栏与命令面板按这个清单过滤；老链接和手动输入网址仍能打开，不会 404。
  */
-export const HIDDEN_EXTRAS = ['/universe', '/contracts', '/team', '/license', '/compliance']
+export const HIDDEN_EXTRAS = ['/universe', '/contracts', '/team', '/license', '/compliance', '/ai']
 
 /**
  * 工具 / 调研页：不是「要被填满的阶段」，侧栏不给空/满圆点，
  * 免得灰点被读成「你这里还空着没做」。
  */
-export const TOOL_PAGES = ['/ai', '/verify']
+export const TOOL_PAGES = ['/verify']
 
 /** 不占主线编号的附加入口；HIDDEN_EXTRAS 里的几条只用于面包屑，不进导航 */
 export const GROUP_EXTRAS: Record<string, { n: string; label: string }> = {
@@ -55,11 +55,9 @@ export const GROUP_EXTRAS: Record<string, { n: string; label: string }> = {
  * items 里的 to 必须能在 STAGES / GROUP_EXTRAS 里解析出 n、label。
  * 新增入口：先在对应真源登记，再把 to 放进下面所属分组。
  */
-export const NAV_GROUPS: { label: string; items: string[] }[] = [
-  { label: '立项', items: ['/setup', '/direction'] },
-  // 主线 设定→大纲→细纲 连续排；人物/伏笔/年表/素材是资料项，沉到组后不穿插步骤
-  { label: '成书', items: ['/setting', '/outline', '/chapters', '/characters', '/foreshadows', '/timeline', '/materials'] },
-  { label: '成稿', items: ['/manuscript', '/ops', '/revision', '/ai'] },
-  // 对标榜单是可选调研，不占立项主流程，沉到末尾「可选」；平时从方向页或 Ctrl+K 进入
-  { label: '可选', items: ['/verify'] },
+export const NAV_GROUPS: { label: string; items: string[]; count?: boolean }[] = [
+  // 顺序就是写一本书的顺序：可选的市场验证站在八步前面，八步本身不改不拆
+  { label: '流程', count: true, items: ['/verify', '/setup', '/direction', '/setting', '/outline', '/chapters', '/manuscript', '/ops', '/revision'] },
+  // 写的时候随手翻的四本账；不穿插进主线，免得把「细纲 → 正文」这一步隔开
+  { label: '资料', items: ['/characters', '/foreshadows', '/timeline', '/materials'] },
 ]
