@@ -40,6 +40,11 @@ export interface FieldDef {
    * 不传 = 老行为（14 项平铺在 868px 的卡里）。
    */
   group?: string
+  /**
+   * 成对字段：left 与紧邻的 right 合成一行两格（起始章–结束章、故事天起–止）。
+   * grid-cols-2 的顺序流会把「必须一起读的两个数字」拆到两行两端，这里单独占一整行。
+   */
+  pair?: 'left' | 'right'
   /** 必填：空着时那一格出黄框 + 标「必填」（三件套用） */
   required?: boolean
   /** number / chapter 的最小值与步长；chapter 默认 1 / 1 */
@@ -101,6 +106,8 @@ function EntityCard<T extends RowLike>({
   derive,
   deleteNote,
   focus,
+  subtitle,
+  rowAsideOnHover,
 }: {
   row: T
   table: Table<T, number>
@@ -144,6 +151,10 @@ function EntityCard<T extends RowLike>({
   deleteNote?: string
   /** 从别的页面点进来定位到这一张：描一圈边 */
   focus?: boolean
+  /** 标题后的一行小字（如卷状态）：从徽章位挪出来，收起态也看得见 */
+  subtitle?: (draft: T) => ReactNode
+  /** 底部可写区只在鼠标停到这张卡上时露出来（低频入口不该常驻一行） */
+  rowAsideOnHover?: boolean
 }) {
   const [draft, setDraft] = useState<T>(row)
   // 「刚才碰过哪一格」：设定页那套 keep / set / clear 判定搬到卡片里，规则在 src/lib/fieldTarget.ts
@@ -208,6 +219,20 @@ function EntityCard<T extends RowLike>({
       </div>
     )
   }
+  /** 成对字段占一整行两格；单字段照旧（其余表不传 pair，不受影响） */
+  const renderCells = (list: FieldDef[]) =>
+    list.map((f, i) => {
+      if (f.pair === 'right' && i > 0 && list[i - 1].pair === 'left') return null
+      if (f.pair === 'left' && list[i + 1]?.pair === 'right') {
+        return (
+          <div key={`pair-${f.key}`} className="col-span-2 grid gap-3 grid-cols-2">
+            {renderOne(f)}
+            {renderOne(list[i + 1])}
+          </div>
+        )
+      }
+      return renderOne(f)
+    })
   const pending = useRef<Record<string, unknown>>({})
   const timer = useRef<number | undefined>(undefined)
   const dirty = useRef(false)
@@ -346,6 +371,7 @@ function EntityCard<T extends RowLike>({
           >
             {titleValue || (titleIndex != null ? `第 ${titleIndex} 卷` : <span className="font-normal text-ink-soft/85">未命名</span>)}
           </span>
+          {subtitle?.(draft)}
           {badge?.(draft)}
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2.5">
@@ -413,7 +439,7 @@ function EntityCard<T extends RowLike>({
               (f) => f.required && !hasValue((draft as unknown as Record<string, unknown>)[f.key]),
             ).length
             // 没分组的字段照老样子平铺（别的表还在用这个组件）
-            if (!g.key) return <div key="flat" className="grid gap-3 grid-cols-2">{g.fields.map(renderOne)}</div>
+            if (!g.key) return <div key="flat" className="grid gap-3 grid-cols-2">{renderCells(g.fields)}</div>
             const open = groupOpen(g.key)
             return (
               <div key={g.key} data-testid={`nf-group-${g.key}`} className="rounded-lg border border-line/80">
@@ -432,19 +458,24 @@ function EntityCard<T extends RowLike>({
                     <span className="text-small text-warn-ink-soft">缺 {missingRequired} 项必填</span>
                   )}
                 </button>
-                {open && <div className="grid gap-3 px-2.5 pb-2.5 pt-1 grid-cols-2">{g.fields.map(renderOne)}</div>}
+                {open && <div className="grid gap-3 px-2.5 pb-2.5 pt-1 grid-cols-2">{renderCells(g.fields)}</div>}
               </div>
             )
           })}
         </div>
       )}
       {open && rowExtra?.(draft)}
-      {open &&
-        rowAside?.(draft, patch, {
-          key: lastFieldKey,
-          label: lastFieldLabel ?? '',
-          insert: insertIntoLast,
-        })}
+      {open && rowAside && (
+        <div
+          className={
+            rowAsideOnHover
+              ? 'opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100'
+              : undefined
+          }
+        >
+          {rowAside(draft, patch, { key: lastFieldKey, label: lastFieldLabel ?? '', insert: insertIntoLast })}
+        </div>
+      )}
     </div>
   )
 }
@@ -619,6 +650,8 @@ export function EntityList<T extends RowLike>({
   characters,
   rowExtra,
   rowAside,
+  rowAsideOnHover,
+  subtitle,
   insertable,
   derive,
   deleteNote,
@@ -676,6 +709,10 @@ export function EntityList<T extends RowLike>({
   rowExtra?: (draft: T) => ReactNode
   /** 卡片底部可写区：拿到当前草稿和 patch，能改这张卡自己的字段（走同一条落盘通道） */
   rowAside?: (draft: T, patch: (key: string, value: unknown) => void, field?: RowFieldAside) => ReactNode
+  /** 底部可写区只在鼠标停到卡上时露出（见 EntityCard.rowAsideOnHover） */
+  rowAsideOnHover?: boolean
+  /** 标题后一行小字（见 EntityCard.subtitle） */
+  subtitle?: (draft: T) => ReactNode
   /** 哪些字段类型允许插素材（见 EntityCard.insertable） */
   insertable?: FieldType[]
   /** 字段写入时的附带列（见 EntityCard.derive） */
@@ -1006,6 +1043,8 @@ export function EntityList<T extends RowLike>({
               characters={characters}
               rowExtra={rowExtra}
               rowAside={rowAside}
+              rowAsideOnHover={rowAsideOnHover}
+              subtitle={subtitle}
               insertable={insertable}
               derive={derive}
               deleteNote={deleteNote?.(row) ?? undefined}
