@@ -14,6 +14,7 @@ import { useDraft } from '../hooks/useDraft'
 import { DirectionPillars } from '../components/DirectionPillars'
 import { overallPct, pillarGate, pillarValues, pillarsOf } from '../lib/directionPillars'
 import { useApp } from '../store/app'
+import { aiHealth } from '../lib/ai'
 import { toast } from '../lib/toast'
 import { HOOK_TYPES, PLEASURE_TYPES, POVS, STRUCTURES, STYLES, TONES, type ChoiceDef } from '../lib/options'
 import { composeOneLineState, disciplineSlots, getDirectionStatus, manuscriptStyleOf } from '../lib/direction'
@@ -203,6 +204,8 @@ function ChoiceRow({
 
 function DirectionInner() {
   const projectId = useApp((s) => s.currentProjectId)!
+  /** AI 没配置就不在页头摆一个点开只会劝你去配置的按钮 */
+  const aiReady = aiHealth(useApp((s) => s.ai)).ok
   /** 从对标页「与我的书对比」跳来时，带上书名做对照上下文 */
   const [searchParams] = useSearchParams()
   const compareTitle = searchParams.get('compare')?.trim() || ''
@@ -679,24 +682,19 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
       <PageHeader
         step="②"
         title="创作方向"
-        desc={
-          <>
-            <span className="lg:hidden">定六维、写定位、立纪律，并自查方向与细纲 / 人物是否对得上。</span>
-            <span className="hidden lg:inline">
-              这页做三件事：定六维（视角、结构、基调、文风、爽点、钩子），写一句能对编辑说清的定位，立三条写作纪律；再用一致性检查看方向和已有的细纲、人物是否对得上。方向不定，写到 30 章通常会漂。
-            </span>
-          </>
-        }
+        desc="定六维、写定位、立纪律，再查和细纲人物对不对得上。"
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2.5">
-            <AiDirectionDraft
-              dir={dir}
-              project={project}
-              canEdit={canEdit}
-              locked={locked}
-              role={role}
-              onApply={applyAiDraft}
-            />
+            {aiReady && (
+              <AiDirectionDraft
+                dir={dir}
+                project={project}
+                canEdit={canEdit}
+                locked={locked}
+                role={role}
+                onApply={applyAiDraft}
+              />
+            )}
             <button
               type="button"
               onClick={() => setTplOpen(true)}
@@ -710,6 +708,26 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               <Badge tone="brand" dot>
                 已锁定 · {new Date(dir.lockedAt).toLocaleDateString('zh-CN')}
               </Badge>
+            )}
+            {dir.lockedAt ? (
+              <ConfirmButton
+                onConfirm={doUnlock}
+                title="解锁后可以改视角 / 结构等"
+                confirmText="确认解锁"
+                className="rounded-lg border border-line px-2.5 py-1.5 text-small text-ink-soft transition hover:border-ink-soft/60 hover:text-ink"
+                confirmClassName="rounded-lg border border-danger/40 bg-danger/10 px-2.5 py-1.5 text-small text-danger"
+              >
+                解锁
+              </ConfirmButton>
+            ) : (
+              <button
+                type="button"
+                onClick={doLock}
+                title="锁定后六维只读，防止写到一半换方向"
+                className="rounded-lg border border-line bg-surface px-3 py-1.5 text-small text-ink-soft transition hover:border-ink-soft/60 hover:text-ink"
+              >
+                锁定方向
+              </button>
             )}
             <div className="flex min-h-5 items-center gap-1.5 text-small" aria-live="polite">
               {saveStatus === 'saving' && <span className="text-ink-soft">保存中…</span>}
@@ -763,10 +781,9 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
         </div>
       )}
 
-      <div className="grid grid-cols-[minmax(0,1fr)_280px] gap-4">
-        <div className="flex min-w-0 flex-col gap-3 lg:gap-4">
+      <div className="flex min-w-0 flex-col gap-4">
 
-          <div id="sec-pillars" className="order-2 scroll-mt-24 lg:order-none">
+          <div id="sec-pillars" className="scroll-mt-24">
             <Section
               title="五支柱（定调体检）"
               desc="17 个空位、5 根支柱：定调支柱必须齐，整体过 60% 才算这套定调能落地。带「来自」的 4 项与下面的六维共用一份数据，不用填两遍。"
@@ -784,7 +801,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
           </div>
 
           {project?.verdict && (
-            <details className="order-9 rounded-xl border border-line/80 bg-surface px-4 py-2.5 text-small leading-relaxed shadow-[var(--shadow-card)]">
+            <details className="rounded-xl border border-line/80 bg-surface px-4 py-2.5 text-small leading-relaxed shadow-[var(--shadow-card)]">
               <summary className="flex cursor-pointer list-none items-center gap-2 font-semibold text-ink [&::-webkit-details-marker]:hidden">
                 曾经的判断（只读）
                 <Badge tone="muted">{verdictLabel}</Badge>
@@ -817,7 +834,8 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               </div>
             </details>
           )}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-line/80 bg-surface px-4 py-2.5 text-small shadow-[var(--shadow-card)] sticky top-2 z-10">
+          <div className="sticky top-2 z-10 rounded-xl border border-line/80 bg-surface px-4 py-2.5 text-small shadow-[var(--shadow-card)]">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <span className="text-small font-medium text-ink-soft/85">当前方向</span>
             {summary.map((s) => (
               <button
@@ -848,41 +866,30 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                 打印 / PDF
               </button>
             </span>
+            </div>
+            <div
+              data-testid="sticky-gaps"
+              className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line/70 pt-1.5"
+            >
+              <span className={`font-medium ${openGaps.length ? 'text-ink' : 'text-brand'}`}>
+                {openGaps.length ? `缺口 ${openGaps.length} 格` : '十格齐'}
+              </span>
+              <span className="text-ink-soft/85">
+                {openGaps.length ? `下一格：${openGaps[0].label}` : progress.total + ' 格都填了'}
+              </span>
+              {reds.length > 0 && <Badge tone="danger">{reds.length} 处红线</Badge>}
+              {reds.length === 0 && yellows.length > 0 && <Badge tone="warn">{yellows.length} 处注意</Badge>}
+              {openGaps.length > 0 && (
+                <button
+                  onClick={() => jumpTo(openGaps[0].id)}
+                  className="ml-auto rounded-lg bg-brand px-2.5 py-1 text-small font-medium text-paper transition hover:opacity-90"
+                >
+                  去填 · {openGaps[0].label} →
+                </button>
+              )}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-line/80 bg-surface px-4 py-2.5 text-small">
-            <span className="font-medium text-ink-soft/85">方向版本</span>
-            <span className="text-ink">v{dir.version ?? 1}</span>
-            <span className="text-ink-soft/85">
-              {dir.history?.length
-                ? `最近改动：${new Date(dir.history[dir.history.length - 1].at).toLocaleDateString('zh-CN')} · ${dir.history[dir.history.length - 1].by} · ${dir.history[dir.history.length - 1].changed.join('、')}`
-                : '还没有改动记录'}
-            </span>
-            {dir.lockedAt ? (
-              <span className="ml-auto flex items-center gap-2">
-                <span className="text-brand">已锁定（{dir.lockedBy || '本机'}）</span>
-                <ConfirmButton
-                  onConfirm={doUnlock}
-                  title="解锁后可以改视角 / 结构等"
-                  confirmText="确认解锁"
-                  className="rounded-lg border border-line px-2 py-1 text-small text-ink-soft hover:text-ink "
-                  confirmClassName="rounded-lg border border-danger/40 bg-danger/10 px-2 py-1 text-small text-danger "
-                >
-                  解锁
-                </ConfirmButton>
-              </span>
-            ) : (
-              <span className="ml-auto flex items-center gap-2">
-                <span className="text-ink-soft/85 inline">锁定后六维只读，防止写到一半换方向</span>
-                <button
-                  onClick={doLock}
-                  className="rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition hover:border-ink-soft/60 hover:text-ink "
-                >
-                  锁定方向
-                </button>
-              </span>
-            )}
-          </div>
           {copyFallback && (
             <textarea
               readOnly
@@ -894,16 +901,11 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
             />
           )}
 
-          {progress.done > 0 && sortedIssues.length === 0 && (
-            <p className="order-8 rounded-xl border border-brand/25 bg-brand/[0.05] px-3 py-2 text-small leading-relaxed text-brand lg:order-none">
-              ✓ 没有发现矛盾：方向和你写下的细纲、人物、频道约束对得上。
-            </p>
-          )}
+
 
           <Section
             title="一致性检查"
             desc="机器能查的部分：方向和已经写下的东西对不上，或者几个选择之间互相打架。"
-            className={`order-8 lg:order-none ${progress.done === 0 || sortedIssues.length === 0 ? 'hidden' : ''}`}
             actions={
               <span className="text-small text-ink-soft" role="status" aria-live="polite" aria-label="一致性检查结果">
                 {reds.length} 红 · {yellows.length} 黄
@@ -915,7 +917,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               <p className="text-small leading-relaxed text-ink-soft/85">方向还没开始填，填完后这里会自动对账。</p>
             ) : sortedIssues.length === 0 ? (
               <p className="text-small leading-relaxed text-ink-soft">
-                没有发现矛盾：方向和你写下的细纲、人物、频道约束是一致的。
+                已对账：方向和已写的细纲、人物、频道约束一致，没有发现矛盾。
               </p>
             ) : (
               <div className="space-y-2">
@@ -938,8 +940,10 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                       {i.to && (
                         <a
                           href={i.to.startsWith('#') ? i.to : `#${i.to}`}
-                          title="会离开本页去处理；用浏览器「返回」可以回到方向页"
-                          aria-label={`${i.title}：离开本页去处理，返回可回到方向页`}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                          title="在新窗口打开去处理，本页不动"
+                          aria-label={`${i.title}：在新窗口打开去处理，本页不动`}
                           className="ml-auto px-1 py-1 underline decoration-current/30 underline-offset-2"
                         >
                           {i.level === 'info' ? '去补样本 ↗' : '去处理 ↗'}
@@ -954,7 +958,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
             )}
           </Section>
 
-          <div id="sec-pov" className="order-3 scroll-mt-24 lg:order-none">
+          <div id="sec-pov" className="scroll-mt-24">
             <Section
               title="视角与结构"
               desc="谁在讲、故事怎么铺。这两项定了就别中途换——换视角等于换一本书。"
@@ -980,7 +984,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
             </Section>
           </div>
 
-          <div id="sec-tone" className="order-4 scroll-mt-24 lg:order-none">
+          <div id="sec-tone" className="scroll-mt-24">
             <Section
               title="基调与文风"
               desc="读起来是什么味道、句子长什么样。基调影响读者情绪，文风影响阅读速度。"
@@ -1006,7 +1010,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
             </Section>
           </div>
 
-          <div id="sec-pleasure" className="order-5 scroll-mt-24 lg:order-none">
+          <div id="sec-pleasure" className="scroll-mt-24">
             <Section
               title="爽点与钩子"
               desc="读者为什么追、章末靠什么留人。这两项会在 ⑤ 细纲里逐章对账。"
@@ -1034,7 +1038,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
             </Section>
           </div>
 
-          <div id="sec-formula" className="order-6 scroll-mt-24 lg:order-none">
+          <div id="sec-formula" className="scroll-mt-24">
             <Section
               title="定位公式"
               desc="填两格，第三格自动拼。这一句是你以后跟编辑、跟读者解释这本书时唯一要说的话。"
@@ -1114,7 +1118,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
             </Section>
           </div>
 
-          <div id="sec-disc" className="order-7 scroll-mt-24 lg:order-none">
+          <div id="sec-disc" className="scroll-mt-24">
             <Section
               title="写作纪律"
               desc="写「我不写什么」。方向是油门，纪律是刹车；三条能覆盖节奏、人物、爽点三类，少于三条通常只治一个毛病。"
@@ -1199,7 +1203,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
             </Section>
           </div>
 
-          <details className="order-10 rounded-xl border border-line bg-surface px-4 py-3 text-small leading-relaxed text-ink-soft lg:order-none">
+          <details className="rounded-xl border border-line bg-surface px-4 py-3 text-small leading-relaxed text-ink-soft">
             <summary className="cursor-pointer list-none text-small font-semibold text-ink [&::-webkit-details-marker]:hidden">
               方向版本 · v{dir.version ?? 1} · {(dir.history ?? []).length} 次改动
               <span className="ml-2 font-normal text-ink-soft/85">点开看谁在什么时候改了什么</span>
@@ -1226,47 +1230,6 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
             )}
           </details>
         </div>
-
-        <div className="sticky top-4 flex flex-col space-y-4 self-start">
-
-          <Section
-            title="方向体检"
-            desc={`共 ${slots + 7} 格：六个维度 + 定位一句 + ${slots} 条纪律`}
-          >
-            <div className="space-y-1">
-              {gaps.map((g) => (
-                <button
-                  key={g.label}
-                  onClick={() => jumpTo(g.id)}
-                  className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-small hover:bg-paper-deep "
-                >
-                  <span className={g.ok ? 'text-brand' : 'text-ink-soft/85'}>{g.ok ? '✓' : '○'}</span>
-                  <span className={g.ok ? 'text-ink-soft' : 'text-ink'}>{g.label}</span>
-                  {!g.ok && <span className="ml-auto text-small text-ink-soft/85">去填 →</span>}
-                </button>
-              ))}
-            </div>
-            {progress.done === progress.total && reds.length > 0 && (
-              <p className="mt-2 rounded-lg border border-danger-line bg-danger-bg px-2 py-1.5 text-small leading-relaxed text-danger-ink-strong">
-                {progress.total} 格填满，但有 {reds.length} 处红线没改——还不算完成，去③也会带着矛盾走。
-              </p>
-            )}
-            {progress.done === progress.total && reds.length === 0 && yellows.length > 0 && (
-              <p className="mt-2 text-small leading-relaxed text-ink-soft/85">
-                填满了，另有 {yellows.length} 处要注意；黄线不挡你去③。
-              </p>
-            )}
-            {openGaps.length > 0 && (
-              <button
-                onClick={() => jumpTo(openGaps[0].id)}
-                className="mt-3 w-full rounded-lg bg-brand px-3 py-1.5 text-small font-medium text-paper transition hover:opacity-90 "
-              >
-                去填第一个缺口 · {openGaps[0].label}
-              </button>
-            )}
-          </Section>
-        </div>
-      </div>
 
       <NextStepBar
         step="② 方向"
@@ -1306,7 +1269,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
 
       {tplOpen && (
         <Dialog onClose={() => setTplOpen(false)} label="题材模板">
-          <div className="max-h-[86vh] w-[min(94vw,560px)] overflow-y-auto rounded-2xl border border-line bg-surface p-5 text-sm shadow-[var(--shadow-card)]">
+          <div className="max-h-[86vh] w-[560px] max-w-full overflow-y-auto rounded-2xl border border-line bg-surface p-5 text-sm shadow-[var(--shadow-card)]">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="text-base font-semibold text-ink">从题材模板开始</div>
@@ -1350,7 +1313,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               ))}
             </div>
 
-            <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-2 text-small text-ink-soft">
+            <label className="mt-3 flex cursor-pointer items-center gap-2 text-small text-ink-soft">
               <input
                 type="checkbox"
                 checked={tplOverwrite}
@@ -1365,7 +1328,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
 
       {pendingChange && (
         <Dialog onClose={() => setPendingChange(null)} label="改动影响面">
-          <div className="w-[min(92vw,440px)] rounded-2xl border border-line bg-surface p-5 text-sm shadow-[var(--shadow-card)]">
+          <div className="w-[440px] max-w-full rounded-2xl border border-line bg-surface p-5 text-sm shadow-[var(--shadow-card)]">
             <div className="text-base font-semibold text-ink">
               把「{pendingChange.label}」改成「{pendingChange.value}」？
             </div>
