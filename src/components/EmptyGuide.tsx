@@ -23,7 +23,7 @@ export function EmptyGuide({
       title="怎么填第一章细纲"
       desc="一章一行：先写这一章要做什么、卡在哪，再挂人物和钩子爽点。下面是一条填好的范例，只是填写粒度参照，不是必须照搬的剧情。"
     >
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4">
         <div className="rounded-xl border border-line bg-surface px-4 py-3">
           <div className="text-small text-ink-soft">范例 · {tpl.label}</div>
           <div className="mt-1.5 text-sm font-medium text-ink">{tpl.example.title}</div>

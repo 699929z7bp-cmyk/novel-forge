@@ -140,12 +140,13 @@ try {
   const geo2 = await page.evaluate(() => {
     const main = document.querySelector('#main')
     const box = (el) => { const r = el.getBoundingClientRect(); return { t: Math.round(r.top), m: Math.round(r.top + r.height / 2), w: Math.round(r.width), c: Math.round(r.left + r.width / 2) } }
-    const search = [...document.querySelectorAll('input')].find((i) => /搜索/.test(i.placeholder || ''))
-    const expandAll = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '全部展开')
-    const all = [...document.querySelectorAll('button')].find((b) => /^全选当前/.test(b.textContent.trim()))
-    const count = [...document.querySelectorAll('span')].find((x) => /^\d+\/\d+$/.test(x.textContent.trim()) && x.children.length === 0)
-    const addBtn = [...document.querySelectorAll('button')].find((b) => /^\+\s*加一卷/.test(b.textContent.trim()))
-    const renum = [...document.querySelectorAll('button')].find((b) => /卷号/.test(b.textContent))
+    // 全部限定在 #main 里找：侧栏改版后导航行也带「2/9」这类计数，全局选会抓到侧栏那一个
+    const search = [...document.querySelectorAll('#main input')].find((i) => /搜索/.test(i.placeholder || ''))
+    const expandAll = [...document.querySelectorAll('#main button')].find((b) => b.textContent.trim() === '全部展开')
+    const all = [...document.querySelectorAll('#main button')].find((b) => /^全选当前/.test(b.textContent.trim()))
+    const count = [...document.querySelectorAll('#main span')].find((x) => /^\d+\/\d+$/.test(x.textContent.trim()) && x.children.length === 0)
+    const addBtn = [...document.querySelectorAll('#main button')].find((b) => /^\+\s*加一卷/.test(b.textContent.trim()))
+    const renum = [...document.querySelectorAll('#main button')].find((b) => /卷号/.test(b.textContent))
     return {
       search: search && box(search), expandAll: expandAll && box(expandAll), all: all && box(all), count: count && box(count),
       add: addBtn && box(addBtn), mainC: (() => { const r = main.getBoundingClientRect(); return Math.round(r.left + r.width / 2) })(),

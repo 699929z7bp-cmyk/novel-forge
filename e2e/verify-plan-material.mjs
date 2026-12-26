@@ -20,6 +20,7 @@ import path from 'node:path'
 import os from 'node:os'
 import { existsSync, readdirSync } from 'node:fs'
 import { enterWorkbench } from './enter.mjs'
+import { chromiumLaunchOptions } from './chromium.mjs'
 
 const root = path.resolve(import.meta.dirname, '..')
 const PORT = Number(process.env.NF_PM_ST ?? 4385)
@@ -68,7 +69,7 @@ const exe =
         .find(existsSync)
     : null)
 
-const browser = await chromium.launch({ headless: true, ...(exe ? { executablePath: exe } : {}) })
+const browser = await chromium.launch({ headless: true, ...chromiumLaunchOptions() })
 const R = []
 const check = (n, a, e) => {
   const ok = JSON.stringify(a) === JSON.stringify(e)
