@@ -248,7 +248,8 @@ ok('底部写清总数与类数', /共 20 条 · 2 类/.test(footGroups.replace(
 /* 9. 收起态不挂一列红字「删除」 */
 const delOpacity = await page.evaluate(() => {
   const card = [...document.querySelectorAll('[id^="nf-char-"]')].find((c) => c.id !== 'nf-char-1')
-  const btn = [...(card?.querySelectorAll('button') ?? [])].find((b) => b.textContent?.trim() === '删除')
+  // 0.1.99 起删除按钮收成 28px 的 ✕（宽度固定，悬停显形不再挤动右侧），改按 aria-label 认
+  const btn = [...(card?.querySelectorAll('button') ?? [])].find((b) => (b.getAttribute('aria-label') ?? '').startsWith('删除「'))
   return btn ? getComputedStyle(btn).opacity : 'missing'
 })
 ok('收起态「删除」默认透明（悬停才露）', delOpacity === '0', delOpacity)

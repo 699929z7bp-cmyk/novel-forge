@@ -740,7 +740,7 @@ function OutlineInner() {
                 每一卷四件事都写了，进度也跟得上 —— 挑卷往下写就行。
               </div>
             ) : (
-              <div className="grid gap-2 grid-cols-2 xl:grid-cols-3">
+              <div className="grid gap-2 grid-cols-3">
                 {volumeTodo.slice(0, 3).map(({ v, pct, written, why }) => (
                   <a
                     key={v.id}
@@ -866,7 +866,7 @@ function OutlineInner() {
                     }
                   >
                     {picked.alive.length} 人物
-                    {picked.dangling.length > 0 ? `（${picked.dangling.length} 失效）` : ''}
+                    {picked.dangling.length > 0 ? ` · 失效 ${picked.dangling.length}` : ''}
                   </Badge>
                 )}
                 {prog && prog.planned > 0 && (

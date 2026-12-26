@@ -381,7 +381,7 @@ function EntityCard<T extends RowLike>({
               aria-label={isOpen ? `折叠「${titleValue || '未命名'}」` : `展开「${titleValue || '未命名'}」`}
               aria-expanded={isOpen}
               onClick={onToggleOpen}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-md text-small text-ink-soft/85 transition hover:bg-paper-deep hover:text-ink"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-small text-ink-soft/85 transition hover:bg-paper-deep hover:text-ink"
             >
               {isOpen ? '▾' : '▸'}
             </button>
@@ -398,7 +398,7 @@ function EntityCard<T extends RowLike>({
                 aria-label="上移"
                 disabled={!canUp}
                 onClick={() => onReorder(-1)}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-md text-small text-ink-soft/85 transition hover:bg-paper-deep hover:text-ink disabled:cursor-not-allowed disabled:opacity-35"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-small text-ink-soft/85 transition hover:bg-paper-deep hover:text-ink disabled:cursor-not-allowed disabled:opacity-35"
               >
                 ↑
               </button>
@@ -407,7 +407,7 @@ function EntityCard<T extends RowLike>({
                 aria-label="下移"
                 disabled={!canDown}
                 onClick={() => onReorder(1)}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-md text-small text-ink-soft/85 transition hover:bg-paper-deep hover:text-ink disabled:cursor-not-allowed disabled:opacity-35"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-small text-ink-soft/85 transition hover:bg-paper-deep hover:text-ink disabled:cursor-not-allowed disabled:opacity-35"
               >
                 ↓
               </button>
@@ -420,13 +420,15 @@ function EntityCard<T extends RowLike>({
               itemName={titleValue || '未命名'}
               detail={deleteNote}
               title="删除这一条？（可在回收站恢复 7 天）"
-              // 收起态 30 张卡各挂一个「删除」= 一列红字噪声；只在该卡被指到 / 键盘聚焦时露出来
-              className={`inline-flex h-11 shrink-0 items-center rounded-md px-3 text-small text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-danger-bg hover:text-danger-ink ${
+              // 收起态 30 张卡各挂一个「删除」= 一列红字噪声；只在该卡被指到 / 键盘聚焦时露出来。
+              // 宽度固定 28px：显形只是 opacity 变化，不会把右边的图标挤走（E2）
+              className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-small leading-none text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-danger-bg hover:text-danger-ink ${
                 collapsible && !isOpen ? 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100' : ''
               }`}
-              confirmClassName="inline-flex h-11 shrink-0 items-center rounded-md px-3 text-small font-medium text-danger-ink hover:bg-danger-bg-strong"
+              confirmClassName="inline-flex h-7 shrink-0 items-center justify-center rounded-md px-2 text-small font-medium text-danger-ink hover:bg-danger-bg-strong"
+              confirmText="确认"
             >
-              删除
+              ✕
             </ConfirmButton>
           )}
         </div>
