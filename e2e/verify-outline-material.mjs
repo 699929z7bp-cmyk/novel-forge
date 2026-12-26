@@ -150,6 +150,11 @@ try {
   await enterWorkbench(page)
 
   await page.goto(`${BASE}/#/outline`)
+  // 批次 A：卷卡默认收起（12 卷一进来全展开要 12 屏），先展开第 1 卷再找底部可写区
+  const expand = page.locator('#vol-1 button[aria-label^="展开"]').first()
+  await expand.waitFor({ timeout: 25000 })
+  await expand.click()
+  await sleep(300)
   const toggle = page.locator('[data-testid="vol-mat-toggle"]')
   await toggle.first().waitFor({ timeout: 25000 })
   check('卷卡底部有「取素材」', await toggle.count(), 1)
