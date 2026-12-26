@@ -12,6 +12,7 @@
 import type { ChapterRow, ForeshadowRow, TimelineRow, VolumeRow } from '../db/types'
 import {
   axisMax,
+  axisTicks,
   clip,
   foreshadowOffAxis,
   foreshadowSpans,
@@ -56,10 +57,8 @@ export function ThreeLane({ volumes, timeline, foreshadows, chapters, progress }
     )
   }
 
-  /** 刻度：两端 + 三等分。去重后按位置排，避免 max 很小时刻度挤成一坨 */
-  const ticks = [...new Set([1, Math.round(max / 4), Math.round(max / 2), Math.round((max * 3) / 4), max])]
-    .filter((n) => n >= 1 && n <= max)
-    .sort((a, b) => a - b)
+  /** 刻度：只取 10 的整数倍（C7），两端必在 */
+  const ticks = axisTicks(max)
 
   /** 年表点：与前一个点的间距 ≥8% 才写字，否则只留点 —— 挤在一起的字等于没字 */
   const pinLabels = pins.map((p, i) => {
@@ -102,8 +101,11 @@ export function ThreeLane({ volumes, timeline, foreshadows, chapters, progress }
                 className="absolute inset-y-0 flex items-center overflow-hidden rounded-md border border-brand/45 bg-brand/[0.12] px-1.5 text-small text-ink"
                 style={{ left: `${b.left}%`, width: `${b.width}%` }}
                 title={`${b.label} · 第 ${b.from}–${b.to} 章${b.hint ? ` · ${b.hint}` : ''}`}
+                data-testid="nf-lane-vol-band"
               >
-                <span className="truncate">{b.label}</span>
+                {/* 卷多时只写卷号：12 段每段 90px，「卷1·青蚨入局」一定被截成「卷1·青蚨…」，
+                    半个卷名比没有更难看；全名在 title 与下面的每卷账里 */}
+                <span className="truncate">{bands.length > 8 ? `卷 ${b.index}` : b.label}</span>
               </div>
             ))}
           </div>
@@ -177,24 +179,31 @@ export function ThreeLane({ volumes, timeline, foreshadows, chapters, progress }
         </div>
       </div>
 
-      {/* 每卷一笔账 */}
+      {/* 每卷一笔账（C6）：默认折叠 —— 12 卷一进来 12 行账，把「这张图想让你看什么」又冲淡一次。
+          删掉「1–30 章」区间列：位置就在上面的卷带上，文案里再写一遍是第三处编码。
+          改成定宽网格，埋 / 收 / 欠 / 年表四列上下对齐，才能一眼扫出哪一卷账不平。 */}
       {ledger.length > 0 && (
-        <div className="space-y-1" data-testid="nf-lane-ledger">
-          {ledger.map((v) => (
-            <div key={v.id} className="flex flex-wrap items-baseline gap-x-2 text-small leading-relaxed">
-              <span className="font-medium text-ink">{v.label}</span>
-              <span className="tabular-nums text-ink-soft/85">
-                {v.from}–{v.to} 章
-              </span>
-              <span className="tabular-nums text-ink-soft/85">埋 {v.setups}</span>
-              <span className="tabular-nums text-ink-soft/85">本卷收 {v.echoes}</span>
-              {v.carried > 0 && (
-                <span className="rounded bg-warn-bg px-1 text-warn-ink tabular-nums">欠 {v.carried} 条到后面收</span>
-              )}
-              {v.pins > 0 && <span className="tabular-nums text-ink-soft/85">年表 {v.pins}</span>}
-            </div>
-          ))}
-        </div>
+        <details data-testid="nf-lane-ledger">
+          <summary className="cursor-pointer text-small leading-relaxed text-ink-soft/85 hover:text-ink">
+            每卷一笔账 · {ledger.length} 卷（埋 {ledger.reduce((a, v) => a + v.setups, 0)} · 本卷收{' '}
+            {ledger.reduce((a, v) => a + v.echoes, 0)}）
+          </summary>
+          <div className="mt-1 inline-grid grid-cols-[7rem_3.5rem_4.5rem_7rem_3.5rem] items-baseline gap-x-2 pl-4 text-small leading-relaxed">
+            {ledger.map((v) => (
+              <div key={v.id} className="contents">
+                <span className="truncate font-medium text-ink">{v.label}</span>
+                <span className="text-right tabular-nums text-ink-soft/85">埋 {v.setups}</span>
+                <span className="text-right tabular-nums text-ink-soft/85">收 {v.echoes}</span>
+                <span className="tabular-nums">
+                  {v.carried > 0 ? (
+                    <span className="rounded bg-warn-bg px-1 text-warn-ink">欠 {v.carried} 到后面收</span>
+                  ) : null}
+                </span>
+                <span className="text-right tabular-nums text-ink-soft/85">{v.pins > 0 ? `年表 ${v.pins}` : ''}</span>
+              </div>
+            ))}
+          </div>
+        </details>
       )}
       {/* 轴外的：只报数，不猜位置 */}
       {(offVol > 0 || offPin > 0 || offFs.noPlant > 0 || offFs.noEnd > 0) && (

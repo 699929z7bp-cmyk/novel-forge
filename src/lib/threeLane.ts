@@ -63,6 +63,21 @@ export function pctOf(ch: number, max: number): number {
   return p < 0 ? 0 : p > 100 ? 100 : p
 }
 
+/**
+ * 轴刻度（C7）：只取 10 的整数倍，别出现 23 / 47 这种读不出整除感的数。
+ *
+ * 规矩：起点 1、终点 max 必在；中间按「max / 4 再抹到整十」取步长，
+ * 所以 46 章 → 1 / 10 / 20 / 30 / 40 / 46，120 章 → 1 / 30 / 60 / 90 / 120。
+ */
+export function axisTicks(max: number): number[] {
+  if (!(max > 1)) return max === 1 ? [1] : []
+  const step = Math.max(10, Math.round(max / 4 / 10) * 10)
+  const out = [1]
+  for (let n = step; n < max; n += step) out.push(n)
+  out.push(max)
+  return [...new Set(out)]
+}
+
 /** 一段的左右边与宽度（百分比）。宽度最小 0.8%，否则一条「同一章埋同一章收」的伏笔会细到看不见 */
 export function spanRect(from: number, to: number, max: number) {
   const a = pctOf(Math.min(from, to), max)

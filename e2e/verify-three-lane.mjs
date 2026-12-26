@@ -212,12 +212,16 @@ try {
     .evaluateAll((els) => els.filter((e) => e.className.includes('whitespace-nowrap')).length)
   check('年表只给 4 个点写名字（33/35 太近，只留点）', pinLabels, 4)
 
-  /* ⑥ 账表：4 卷，卷 1 带欠账标 */
-  const ledger = await page.locator('[data-testid="nf-lane-ledger"] > div').count()
+  /* ⑥ 账表：4 卷，卷 1 带欠账标（C6 起默认折叠，先点开） */
+  const ledgerOpen = page.locator('[data-testid="nf-lane-ledger"] > summary')
+  await ledgerOpen.click()
+  await sleep(300)
+  const ledger = await page.locator('[data-testid="nf-lane-ledger"] > div > div').count()
   check('账表 4 卷', ledger, 4)
   const ledgerText = (await page.locator('[data-testid="nf-lane-ledger"]').innerText()).replace(/\s+/g, ' ')
-  has('卷 1 标了欠账', ledgerText, '欠 2 条到后面收')
-  has('卷 3 埋 0 但收了 4 条（收的是前面埋的）', ledgerText, '卷 3 61–90 章 埋 0 本卷收 4')
+  has('卷 1 标了欠账', ledgerText, '欠 2 到后面收')
+  has('卷 3 埋 0 但收了 4 条（收的是前面埋的）', ledgerText, '卷 3 埋 0 收 4')
+  hasNot('账表不再重复章区间（区间只在卷带与配比条 tooltip）', ledgerText, '61–90 章')
 
   /* ⑦ 缺一头的伏笔只在「摆不上轴」报数，不画进线里 */
   const off = (await page.locator('[data-testid="nf-lane-off"]').innerText()).replace(/\s+/g, ' ').trim()
