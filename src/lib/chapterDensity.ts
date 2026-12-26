@@ -31,9 +31,11 @@ export function rowHeight(d: ChapterDensity): number {
 export function readDensity(): ChapterDensity {
   try {
     const v = localStorage.getItem(DENSITY_KEY)
-    return v === 'compact' || v === 'tight' ? v : 'comfortable'
+    // 默认紧凑（40px）：一章一行的细纲，宽松档 48px 一屏只看得到十几章，
+    // 老用户存过档就按存的来，只有没存过的人拿到新默认。
+    return v === 'comfortable' || v === 'tight' ? v : 'compact'
   } catch {
-    return 'comfortable'
+    return 'compact'
   }
 }
 
@@ -41,7 +43,7 @@ export function saveDensity(d: ChapterDensity): void {
   try {
     localStorage.setItem(DENSITY_KEY, d)
   } catch {
-    /* 隐私模式存不住就算了：下次打开回到宽松 */
+    /* 隐私模式存不住就算了：下次打开回到默认的紧凑 */
   }
 }
 

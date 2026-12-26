@@ -51,7 +51,7 @@ import {
 import { readDensity, saveDensity, nextDensity, DENSITY_LABEL, rowHeight, type ChapterDensity } from '../lib/chapterDensity'
 import { groupChapters } from '../lib/chapterGroup'
 import { readCols, saveCols, clampCol, readHiddenCols, saveHiddenCols, COL_DEFAULTS, type ColKey } from '../lib/chapterCols'
-import { safeGet, safeSet } from '../lib/storage'
+import { safeGet } from '../lib/storage'
 import { othersIn } from '../lib/presence'
 import {
   pushUndo,
@@ -327,18 +327,13 @@ function ChapterPlanInner() {
     saveDensity(next)
   }
   /** 第18项：筛选分两层。常用 3 个常驻，其余收进「高级筛选」；视图保存逻辑不动 */
-  /** 第21项：节奏带图例首次看到时高亮一次，之后收进常规说明 */
-  const [legendSeen, setLegendSeen] = useState(() => safeGet('nf:rhythm-legend') === '1')
-  /** 图例第一次自动弹过一次就算看过：键名沿用 nf:rhythm-legend，老用户的「已看过」不丢 */
-  const markLegendSeen = () => {
-    setLegendSeen(true)
-    safeSet('nf:rhythm-legend', '1')
-  }
   /** 高级筛选里是否有非默认值：给按钮一个小红点，避免收起后忘了还在生效 */
   const advancedActive = fAlarm !== 'all' || fHook !== 'all' || fPleasure !== 'all' || fBody !== 'all'
 
   /** 第20项：列显隐。隐藏的列用 CSS nth-child 收起，不碰虚拟滚动的列宽合计（行高不受影响） */
   const [hiddenCols, setHiddenCols] = useState<ColKey[]>(() => readHiddenCols(projectId))
+  /** 空的钩子 / 爽点格子默认只显示「＋」；点过之后记住这一格，长出下拉框 */
+  const [openCell, setOpenCell] = useState<string | null>(null)
   const toggleCol = (k: ColKey) => {
     const all = Object.keys(COL_DEFAULTS) as ColKey[]
     const next = hiddenCols.includes(k) ? hiddenCols.filter((x) => x !== k) : [...hiddenCols, k]
@@ -347,8 +342,8 @@ function ChapterPlanInner() {
     setHiddenCols(next)
     saveHiddenCols(projectId, next)
   }
-  /** 列 → 表格 nth-child 序号（勾选=1、标题=2、操作=12 固定，其余按表头顺序） */
-  const COL_NTH: Record<ColKey, number> = { storyDay: 3, goal: 4, conflict: 5, hook: 6, pleasure: 7, people: 8, wordTarget: 9, words: 10, status: 11 }
+  /** 列 → 表格 nth-child 序号（勾选=1、标题=2、操作=3 固定，其余按表头顺序，最后一列是「移到卷」） */
+  const COL_NTH: Record<ColKey, number> = { storyDay: 4, goal: 5, conflict: 6, hook: 7, pleasure: 8, people: 9, wordTarget: 10, words: 11, status: 12 }
   const hideRule = hiddenCols.map((k) => `n${COL_NTH[k]}`).join(' ')
 
   /** 宽表列宽：本机按项目隔离；拖表头右缘改宽，松手保存回 localStorage */
@@ -1601,13 +1596,11 @@ function ChapterPlanInner() {
           desc="一格一章，越土黄越缺东西；点一格跳过去。"
           actions={
             <>
-              {/* 图例收进「?」：默认不占版面，第一次进来自己弹一次，之后只在需要时点开 */}
+              {/* 图例收进「?」：不自动弹——它一弹就压住下面整条工具条 */}
               <Popover
                 align="right"
                 label="节奏带图例"
                 panelClassName="w-72 p-3"
-                defaultOpen={!legendSeen}
-                onClose={markLegendSeen}
                 trigger={({ open, toggle }) => (
                   <button
                     type="button"
@@ -2086,9 +2079,11 @@ function ChapterPlanInner() {
                 compact className="ctl-select-tight h-7 w-full text-small"
               >
                 <option value="all">全部卷</option>
+                {/* 只写卷号：卷名短则三五个字、长则十几个，塞进 104px 的筛选框必然被截。
+                    卷名在表头分组和「移到卷」里都能看到，这里给最短的可选项。 */}
                 {(volumes ?? []).map((v) => (
-                  <option key={v.id} value={String(v.id)}>
-                    {volumeLabel(v)}
+                  <option key={v.id} value={String(v.id)} title={volumeLabel(v)}>
+                    第 {v.index} 卷
                   </option>
                 ))}
                 <option value="none">未分卷</option>
@@ -2373,7 +2368,10 @@ function ChapterPlanInner() {
                       />
                     )}
                   </th>
-                  <th className={`${th} sticky top-0 left-10 z-30 w-40 border-r border-line bg-paper`}>标题</th>
+                  <th className={`${th} sticky top-0 left-10 z-30 w-40 bg-paper`}>标题</th>
+                  <th className={`${th} sticky top-0 left-[12.5rem] z-30 w-[9rem] border-r border-line bg-paper`}>
+                    <span className="text-small text-ink-soft/70">操作</span>
+                  </th>
                   <th className={`${ths} relative`} style={{ width: cols.storyDay }}>故事天{colHandle('storyDay')}</th>
                   <th className={`${ths} relative`} style={{ width: cols.goal }}>本章目标{colHandle('goal')}</th>
                   <th className={`${ths} relative`} style={{ width: cols.conflict }}>核心冲突{colHandle('conflict')}</th>
@@ -2383,15 +2381,13 @@ function ChapterPlanInner() {
                   <th className={`${ths} relative`} style={{ width: cols.wordTarget }}>目标字数{colHandle('wordTarget')}</th>
                   <th className={`${ths} relative`} style={{ width: cols.words }}>实写{colHandle('words')}</th>
                   <th className={`${ths} relative`} style={{ width: cols.status }}>状态{colHandle('status')}</th>
-                  <th className={`${ths} w-32`}>
-                    <span className="sr-only">操作</span>
-                  </th>
+                  <th className={`${ths} w-[7rem]`}>移到卷</th>
                 </tr>
               </thead>
               <tbody key={gridEpoch}>
                 {topH > 0 && (
                   <tr aria-hidden style={{ height: topH }}>
-                    <td colSpan={12} className="border-0 p-0" />
+                    <td colSpan={13} className="border-0 p-0" />
                   </tr>
                 )}
                 {shownGroups.map((g, gi) => {
@@ -2406,7 +2402,7 @@ function ChapterPlanInner() {
                   <Fragment key={g.volume?.id ?? `group-${gi}`}>
                     {headIn && (
                       <tr className="bg-paper-deep/45" style={{ height: HEAD_H }}>
-                        <td colSpan={12} className="px-2 py-2">
+                        <td colSpan={13} className="px-2 py-2">
                           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-small text-ink-soft">
                             <span className="text-small font-medium text-ink">{g.label}</span>
                             {g.volume ? (
@@ -2470,7 +2466,7 @@ function ChapterPlanInner() {
                               <span>{row.index}</span>
                             </div>
                           </td>
-                          <td className="sticky left-10 z-10 border-r border-line bg-surface px-1 group-hover-row">
+                          <td className="sticky left-10 z-10 bg-surface px-1 group-hover-row">
                             <input
                               className={cell}
                               aria-label={`第 ${row.index} 章 标题`}
@@ -2479,6 +2475,65 @@ function ChapterPlanInner() {
                               readOnly={readOnly}
                               onBlur={(e) => e.target.value !== row.title && save(row.id!, { title: e.target.value })}
                             />
+                          </td>
+                          <td
+                            className="sticky left-[12.5rem] z-10 border-r border-line bg-surface px-1 group-hover-row"
+                          >
+                            <div className="flex items-center">
+                              <button
+                                onClick={() => void openPlanHistory(row)}
+                                title="看这一章的细纲历史版本"
+                                aria-label={`第 ${row.index} 章 细纲历史`}
+                                className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep hover:text-brand opacity-70 group-hover:opacity-100 hover:opacity-100 focus-visible:opacity-100"
+                              >
+                                ◷
+                              </button>
+                              {!readOnly && (
+                                <>
+                                <button
+                                  onClick={() => moveBy(row.id!, -1)}
+                                  disabled={row.id! === sorted[0]?.id || kw !== ''}
+                                  title="上移一章"
+                                  aria-label={`第 ${row.index} 章 上移一章`}
+                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep disabled:opacity-20 focus-visible:opacity-100"
+                                >
+                                  ↑
+                                </button>
+                                <button
+                                  onClick={() => moveBy(row.id!, 1)}
+                                  disabled={row.id! === sorted[sorted.length - 1]?.id || kw !== ''}
+                                  title="下移一章"
+                                  aria-label={`第 ${row.index} 章 下移一章`}
+                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep disabled:opacity-20 focus-visible:opacity-100"
+                                >
+                                  ↓
+                                </button>
+                                <button
+                                  onClick={() => cloneChapter(row)}
+                                  title="克隆本章（细纲复制，正文留空，插到后面）"
+                                  aria-label={`第 ${row.index} 章 克隆本章`}
+                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep opacity-70 group-hover:opacity-100 hover:opacity-100 focus-visible:opacity-100"
+                                >
+                                  ⧉
+                                </button>
+                                <button
+                                  onClick={() => insertAfter(row.id!)}
+                                  title="在后面插入一章"
+                                  aria-label={`第 ${row.index} 章 在后面插入一章`}
+                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep opacity-70 group-hover:opacity-100 hover:opacity-100 focus-visible:opacity-100"
+                                >
+                                  ＋
+                                </button>
+                                <ConfirmButton
+                                  title={`删除第 ${row.index} 章（进回收站，7 天内可恢复）`}
+                                  onConfirm={() => { cancelPending(row.id!); return trashChapter(row.id!) }}
+                                  confirmText="移至回收站"
+                                  confirmClassName="inline-flex h-6 items-center whitespace-nowrap rounded-md border border-danger-line-strong bg-danger-bg px-2 text-small text-danger-ink hover:bg-danger-bg-strong"
+                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-danger-bg hover:text-danger-ink opacity-70 group-hover:opacity-100 hover:opacity-100 focus-visible:opacity-100"
+                                />
+                                </>
+                              )}
+                            </div>
                           </td>
                           <td className="px-1">
                             <input
@@ -2546,44 +2601,71 @@ function ChapterPlanInner() {
                             </div>
                           </td>
                           <td className="px-1">
-                            {(() => {
-                              const h = chapterDirectionHint(dir, row)
-                              return (
-                                <Select
-                                  className={`${cell} cursor-pointer ${row.hookType ? '' : 'bg-warn-bg'} ${
-                                    h && h.drift ? 'border-l-2 border-l-warn-dot' : ''
-                                  }`}
-                                  aria-label={`第 ${row.index} 章 钩子类型`}
-                                  title={h && h.drift ? `方向不一致：${h.text}` : undefined}
-                                  value={row.hookType}
-                                  disabled={readOnly}
-                                  onChange={(e) => save(row.id!, { hookType: e.target.value })}
-                                >
-                                  <option value="">无</option>
-                                  {HOOK_TYPES.map((h2) => (
-                                    <option key={h2} value={h2}>
-                                      {h2}
-                                    </option>
-                                  ))}
-                                </Select>
-                              )
-                            })()}
+                            {readOnly && !row.hookType ? (
+                              <span className="block px-1 text-small text-ink-soft/50">—</span>
+                            ) : row.hookType || openCell === `${row.id}:hook` ? (
+                              (() => {
+                                const h = chapterDirectionHint(dir, row)
+                                return (
+                                  <Select
+                                    className={`${cell} cursor-pointer ${
+                                      h && h.drift ? 'border-l-2 border-l-warn-dot' : ''
+                                    }`}
+                                    aria-label={`第 ${row.index} 章 钩子类型`}
+                                    title={h && h.drift ? `方向不一致：${h.text}` : undefined}
+                                    value={row.hookType}
+                                    disabled={readOnly}
+                                    autoFocus={!row.hookType}
+                                    onBlur={(e) => {
+                                      // 选完还是空（点了「—」清掉）就退回「＋」，不留一个空下拉占地方
+                                      if (!e.target.value) setOpenCell(null)
+                                    }}
+                                    onChange={(e) => save(row.id!, { hookType: e.target.value })}
+                                  >
+                                    <option value="">—</option>
+                                    {HOOK_TYPES.map((h2) => (
+                                      <option key={h2} value={h2}>
+                                        {h2}
+                                      </option>
+                                    ))}
+                                  </Select>
+                                )
+                              })()
+                            ) : (
+                              <EmptyPick
+                                label={`第 ${row.index} 章 添加钩子类型`}
+                                onClick={() => setOpenCell(`${row.id}:hook`)}
+                              />
+                            )}
                           </td>
                           <td className="px-1">
-                            <Select
-                              className={`${cell} cursor-pointer ${row.pleasureType ? '' : 'bg-warn-bg'}`}
-                              aria-label={`第 ${row.index} 章 爽点类型`}
-                              value={row.pleasureType}
-                              disabled={readOnly}
-                              onChange={(e) => save(row.id!, { pleasureType: e.target.value })}
-                            >
-                              <option value="">无</option>
-                              {PLEASURE_TYPES.map((h) => (
-                                <option key={h} value={h}>
-                                  {h}
-                                </option>
-                              ))}
-                            </Select>
+                            {readOnly && !row.pleasureType ? (
+                              <span className="block px-1 text-small text-ink-soft/50">—</span>
+                            ) : row.pleasureType || openCell === `${row.id}:pleasure` ? (
+                              <Select
+                                className={`${cell} cursor-pointer`}
+                                aria-label={`第 ${row.index} 章 爽点类型`}
+                                value={row.pleasureType}
+                                disabled={readOnly}
+                                autoFocus={!row.pleasureType}
+                                onBlur={(e) => {
+                                  if (!e.target.value) setOpenCell(null)
+                                }}
+                                onChange={(e) => save(row.id!, { pleasureType: e.target.value })}
+                              >
+                                <option value="">—</option>
+                                {PLEASURE_TYPES.map((h) => (
+                                  <option key={h} value={h}>
+                                    {h}
+                                  </option>
+                                ))}
+                              </Select>
+                            ) : (
+                              <EmptyPick
+                                label={`第 ${row.index} 章 添加爽点类型`}
+                                onClick={() => setOpenCell(`${row.id}:pleasure`)}
+                              />
+                            )}
                           </td>
                           <td className="px-1">
                             <CharacterPicker
@@ -2607,7 +2689,7 @@ function ChapterPlanInner() {
                             />
                           </td>
                           <td className="px-2 text-small text-ink-soft">{words || '—'}</td>
-                          <td className="px-1">
+                          <td className="pl-1 pr-2">
                             {readOnly ? (
                               <span className="w-full">
                                 <Badge tone={isDone(row.status) ? 'brand' : 'neutral'}>{statusLabel(row.status)}</Badge>
@@ -2618,91 +2700,36 @@ function ChapterPlanInner() {
                                 onChange={(e) => save(row.id!, { status: e.target.value as typeof row.status })}
                                 aria-label={`第 ${row.index} 章 状态`}
                                 title="章节状态"
-                                className="h-7 w-full text-small"
+                                className="ctl-select-tight h-7 w-full text-small"
                               >
                                 {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                               </Select>
                             )}
                           </td>
                           <td className="px-1">
-                            <div className="flex items-center gap-0.5">
-                              <button
-                                onClick={() => void openPlanHistory(row)}
-                                title="看这一章的细纲历史版本"
-                                aria-label={`第 ${row.index} 章 细纲历史`}
-                                className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep hover:text-brand opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                            {(volumes ?? []).length > 0 && !readOnly && (
+                              <Select
+                                value=""
+                                disabled={kw !== ''}
+                                onChange={(e) => {
+                                  const v = Number(e.target.value)
+                                  if (v) void moveToVolume(row.id!, v)
+                                }}
+                                aria-label={`第 ${row.index} 章 移到卷`}
+                                title="移到指定卷的卷尾"
+                                className="h-6 text-small opacity-70 group-hover:opacity-100 hover:opacity-100 focus-visible:opacity-100"
+                                // 悬停才出现的「移到卷…」：按内容宽度长（w-full 会把卷名截成两个字），
+                                // 上限 14rem 防止长卷名把整行顶歪
+                                style={{ width: 'auto', maxWidth: '14rem' }}
                               >
-                                ◷
-                              </button>
-                              {!readOnly && (
-                                <>
-                                <button
-                                  onClick={() => moveBy(row.id!, -1)}
-                                  disabled={row.id! === sorted[0]?.id || kw !== ''}
-                                  title="上移一章"
-                                  aria-label={`第 ${row.index} 章 上移一章`}
-                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep disabled:opacity-20 focus-visible:opacity-100"
-                                >
-                                  ↑
-                                </button>
-                                <button
-                                  onClick={() => moveBy(row.id!, 1)}
-                                  disabled={row.id! === sorted[sorted.length - 1]?.id || kw !== ''}
-                                  title="下移一章"
-                                  aria-label={`第 ${row.index} 章 下移一章`}
-                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep disabled:opacity-20 focus-visible:opacity-100"
-                                >
-                                  ↓
-                                </button>
-                                <button
-                                  onClick={() => cloneChapter(row)}
-                                  title="克隆本章（细纲复制，正文留空，插到后面）"
-                                  aria-label={`第 ${row.index} 章 克隆本章`}
-                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                                >
-                                  ⧉
-                                </button>
-                                <button
-                                  onClick={() => insertAfter(row.id!)}
-                                  title="在后面插入一章"
-                                  aria-label={`第 ${row.index} 章 在后面插入一章`}
-                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 hover:bg-paper-deep opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                                >
-                                  ＋
-                                </button>
-                                <ConfirmButton
-                                  title={`删除第 ${row.index} 章（进回收站，7 天内可恢复）`}
-                                  onConfirm={() => { cancelPending(row.id!); return trashChapter(row.id!) }}
-                                  confirmText="移至回收站"
-                                  confirmClassName="inline-flex h-6 items-center whitespace-nowrap rounded-md border border-danger-line-strong bg-danger-bg px-2 text-small text-danger-ink hover:bg-danger-bg-strong"
-                                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-small text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-danger-bg hover:text-danger-ink opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                                />
-                                {(volumes ?? []).length > 0 && (
-                                  <Select
-                                    value=""
-                                    disabled={kw !== ''}
-                                    onChange={(e) => {
-                                      const v = Number(e.target.value)
-                                      if (v) void moveToVolume(row.id!, v)
-                                    }}
-                                    aria-label={`第 ${row.index} 章 移到卷`}
-                                    title="移到指定卷的卷尾"
-                                    className="h-6 text-small opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                                    // 悬停才出现的「移到卷…」：按内容宽度长（w-full 会把卷名截成两个字），
-                                    // 上限 14rem 防止长卷名把整行顶歪
-                                    style={{ width: 'auto', maxWidth: '14rem' }}
-                                  >
-                                    <option value="" disabled>移到卷…</option>
-                                    {(volumes ?? []).map((v) => (
-                                      <option key={v.id} value={String(v.id)}>
-                                        {volumeLabel(v)}
-                                      </option>
-                                    ))}
-                                    </Select>
-                                  )}
-                                </>
-                              )}
-                            </div>
+                                <option value="" disabled>移到卷…</option>
+                                {(volumes ?? []).map((v) => (
+                                  <option key={v.id} value={String(v.id)}>
+                                    {volumeLabel(v)}
+                                  </option>
+                                ))}
+                              </Select>
+                            )}
                           </td>
                         </tr>
                       )
@@ -2712,7 +2739,7 @@ function ChapterPlanInner() {
                 })}
                 {botH > 0 && (
                   <tr aria-hidden style={{ height: botH }}>
-                    <td colSpan={12} className="border-0 p-0" />
+                    <td colSpan={13} className="border-0 p-0" />
                   </tr>
                 )}
               </tbody>
@@ -2868,6 +2895,21 @@ function ChapterPlanInner() {
         note="细纲要做到：每章都知道要干什么、有什么冲突，钩子和爽点不连续断，没有红报警。别在细纲里写正文。"
       />
     </div>
+  )
+}
+
+/** 空钩子 / 空爽点格子里的「＋」：没填就不摆一个下拉占地方，点一下才长出选择框 */
+function EmptyPick({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title="点一下选类型"
+      className="flex h-6 w-full items-center justify-center rounded-md border border-dashed border-line text-small leading-none text-ink-soft/60 hover:border-brand/50 hover:text-brand"
+    >
+      ＋
+    </button>
   )
 }
 

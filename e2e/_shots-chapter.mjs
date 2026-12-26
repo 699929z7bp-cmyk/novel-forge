@@ -102,6 +102,31 @@ const inspect = (page) => page.evaluate(() => {
       return tops.size
     })(),
     undoInHeader: Array.from(document.querySelectorAll('button')).some((b) => visible(b) && (b.textContent || '').includes('撤销')),
+    // 批次 D：表格本身的三条硬指标
+    rowH: (() => {
+      const tr = document.querySelector('tbody tr[data-ch]')
+      return tr ? Math.round(tr.getBoundingClientRect().height) : 0
+    })(),
+    opsFrozen: (() => {
+      const tr = document.querySelector('tbody tr[data-ch]')
+      const td = tr ? tr.children[2] : null
+      return td ? getComputedStyle(td).position : 'none'
+    })(),
+    permanentSelects: (() => {
+      // 每行「常驻」下拉只该有状态和移到卷；钩子 / 爽点有值才有下拉，空的是「＋」
+      const tr = document.querySelector('tbody tr[data-ch]')
+      if (!tr) return -1
+      return Array.from(tr.querySelectorAll('select')).filter((el) => /章 状态$/.test(el.getAttribute('aria-label') || '')).length
+    })(),
+    // 空钩子 / 空爽点格子里该是「＋」而不是一个空下拉：整表里至少要有这么一个
+    plusPicks: document.querySelectorAll('tbody button[aria-label*="添加"]').length,
+    delInView: (() => {
+      const tr = document.querySelector('tbody tr[data-ch]')
+      const d = tr ? tr.querySelector('[title^="删除第"]') : null
+      if (!d) return null
+      const r = d.getBoundingClientRect()
+      return r.left >= 0 && r.right <= window.innerWidth
+    })(),
     stripVisible: document.body.innerText.includes('节奏带'),
     visibleButtons,
     statsLabelFound: titles.length > 0,
@@ -143,6 +168,13 @@ for (const c of cases) {
   if (probe.toolbarRows !== 1) failures.push(`${c.name}: 工具条应为 1 行，实测 ${probe.toolbarRows} 行`)
   if (!probe.undoInHeader) failures.push(`${c.name}: 页头没看到「撤销」按钮`)
   if (probe.selectCount !== 3) failures.push(`${c.name}: 工具条常驻下拉=${probe.selectCount}，应为 3`)
+  // 批次 D：行高 40（默认紧凑）、操作列冻在标题右侧、删除按钮不用横向滚动就够得着、
+  // 每行常驻下拉只有状态和移到卷两个
+  if (probe.rowH !== 40) failures.push(`${c.name}: 行高=${probe.rowH}，应为 40`)
+  if (probe.opsFrozen !== 'sticky') failures.push(`${c.name}: 操作列没冻住（position=${probe.opsFrozen}）`)
+  if (probe.delInView !== true) failures.push(`${c.name}: 删除按钮不在视口内`)
+  if (probe.permanentSelects !== 1) failures.push(`${c.name}: 每行状态下拉=${probe.permanentSelects}，应为 1`)
+  if (probe.plusPicks < 1) failures.push(`${c.name}: 空钩子/爽点格没有「＋」（${probe.plusPicks} 个）`)
   if (!probe.stripVisible) failures.push(`${c.name}: 节奏带未显示`)
   if (!probe.statsLabelFound) failures.push(`${c.name}: 统计卡口径标签未找到`)
   if (!probe.chapterText) failures.push(`${c.name}: 章节内容未渲染`)
