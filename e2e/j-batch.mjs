@@ -108,7 +108,7 @@ try {
   const beforeLinks = await gateCard.locator('a[href*="/setting"]').count()
   check('豁免前收口条内无可点前进链接', beforeLinks, 0)
 
-  await page.getByRole('button', { name: '我知道没填全，仍要继续' }).click()
+  await page.getByRole('button', { name: /^仍然进入/ }).click()
   await sleep(300)
   const afterLinks = await page.locator('a[href*="/setting"]').count()
   check('豁免后出现可点的前进链接', afterLinks > 0, true)

@@ -63,11 +63,12 @@ export function NextStepBar({
   const locked = ((blockedByIssues || (hard && !filled) || belowRatio) && !override)
   // 文案别喊「不能前进」（P1-A4）：门禁该锁就锁，但话要说成「建议先补」——
   // 作者看到「不能」只会去找绕过按钮，看到「建议」才会想想是不是真该补。
+  // 左侧已经写了「还差：xxx」，右侧不再重复「还差 N 项」，只留一句门禁状态
   const lockReason = blockedByIssues
     ? `先处理 ${blockingCount} 处红线 · 也可以先写着`
     : belowRatio
       ? `完成度 ${Math.round(ratio * 100)}% · 还没到 ${Math.round((minRatio ?? 0) * 100)}% 门槛`
-      : `还差 ${all - passed} 项 · 建议先补，也可以直接去写`
+      : `建议先补`
 
   return (
     <div
@@ -103,7 +104,7 @@ export function NextStepBar({
               onClick={() => setOverride(true)}
               className="mt-1.5 inline-flex min-h-11 items-center text-small text-ink-soft underline decoration-line underline-offset-2 hover:text-ink"
             >
-              {blockedByIssues ? '我知道有红线，仍要继续' : '我知道没填全，仍要继续'}
+              {blockedByIssues ? '我知道有红线，仍要继续' : `仍然进入 ${nextLabel}`}
             </button>
           )}
           {!locked && override && !complete && (
