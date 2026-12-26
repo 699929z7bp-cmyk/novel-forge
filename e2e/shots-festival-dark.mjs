@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
-const root = 'H:\\新 小说工作台'
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const PORT = 4298
 const BASE = `http://127.0.0.1:${PORT}`
 const out = 'C:\\Users\\Administrator\\Doubao\\chats\\2026-12-25\\new-chat-1'

@@ -1963,8 +1963,12 @@ html[data-mode='focus'][data-festival] .hdr-paper::after { opacity: 0.35; }
 .fest-flake {
   border-radius: 0;
   clip-path: polygon(
-    50% 2%, 58% 36.1%, 91.6% 26%, 66% 50%, 91.6% 74%, 58% 63.9%,
-    50% 98%, 42% 63.9%, 8.4% 74%, 34% 50%, 8.4% 26%, 42% 36.1%
+    43.9% 36.3%, 44.2% 22.6%, 50% 0%, 55.8% 22.6%, 56.1% 36.3%,
+    58.8% 37.9%, 70.8% 31.3%, 93.3% 25%, 76.6% 41.3%, 64.9% 48.4%,
+    64.9% 51.6%, 76.6% 58.7%, 93.3% 75%, 70.8% 68.7%, 58.8% 62.1%,
+    56.1% 63.7%, 55.8% 77.4%, 50% 100%, 44.2% 77.4%, 43.9% 63.7%,
+    41.2% 62.1%, 29.2% 68.7%, 6.7% 75%, 23.4% 58.7%, 35.1% 51.6%,
+    35.1% 48.4%, 23.4% 41.3%, 6.7% 25%, 29.2% 31.3%, 41.2% 37.9%
   );
 }
 
@@ -2121,14 +2125,14 @@ html[data-mode='focus'][data-festival] .hdr-paper::after { opacity: 0.35; }
   background: linear-gradient(
     180deg,
     transparent 4%,
-    color-mix(in srgb, #6a5acd 26%, transparent) 32%,
-    color-mix(in srgb, #8b7ae8 30%, transparent) 50%,
-    color-mix(in srgb, #6a5acd 22%, transparent) 66%,
+    color-mix(in srgb, #6a5acd 17%, transparent) 32%,
+    color-mix(in srgb, #8b7ae8 20%, transparent) 50%,
+    color-mix(in srgb, #6a5acd 14%, transparent) 66%,
     transparent 94%
   );
   filter: blur(12px);
   mix-blend-mode: multiply;
-  opacity: 0.5;
+  opacity: 0.42;
 }
 .fest-river-core {
   position: absolute;
@@ -2255,6 +2259,115 @@ html.dark .fest-river-core {
   62%  { transform: scale(1.08); opacity: 0.55; }
   84%  { opacity: 0.14; }
   100% { transform: scale(1.34); opacity: 0; }
+}
+
+/* ===== 0.1.95 再细一层：从「认得出是什么」到「近看还有细节」 ===== */
+
+/* 圣诞灯泡：加灯座与高光。原来是一颗发光圆点，近看和别处的圆点没区别。 */
+.fest-light::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  width: 4px;
+  height: 3px;
+  margin-left: -2px;
+  border-radius: 1px 1px 2px 2px;
+  background: linear-gradient(180deg, #7a6748, #3b2f1e);
+  opacity: 0.92;
+}
+.fest-light::after {
+  content: '';
+  position: absolute;
+  left: 1.5px;
+  top: 1.8px;
+  width: 2.2px;
+  height: 2.8px;
+  border-radius: 50%;
+  background: #fffdf7;
+  opacity: 0.78;
+}
+
+/* 春节灯笼：灯身竖骨 + 烛光呼吸（原来是一块均匀红色） */
+.fest-hang-lantern > i {
+  background:
+    repeating-linear-gradient(90deg, rgba(70, 22, 8, 0.14) 0 1px, transparent 1px 4.5px),
+    radial-gradient(circle at 34% 30%, color-mix(in srgb, var(--pc, #c0392b) 44%, #fff), var(--pc, #c0392b) 74%);
+  animation: fest-candle 5.4s ease-in-out var(--d, 0s) infinite;
+}
+@keyframes fest-candle {
+  0%, 100% { filter: brightness(1); }
+  34%      { filter: brightness(1.1); }
+  52%      { filter: brightness(1.02); }
+  78%      { filter: brightness(1.07); }
+}
+
+/* 元宵宫灯：灯芯也在呼吸，只是幅度更小（宫灯罩着纸，光不该跳） */
+.fest-palace > i {
+  animation: fest-glow 6.6s ease-in-out var(--d, 0s) infinite;
+}
+@keyframes fest-glow {
+  0%, 100% { opacity: 0.92; }
+  40%      { opacity: 1; }
+  70%      { opacity: 0.96; }
+}
+
+/* 烟花冲击波：星芒散开后还有一圈气浪，没有这一圈就只是「一堆点炸开」 */
+.fest-burst::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2.1em;
+  height: 2.1em;
+  margin: -1.05em 0 0 -1.05em;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--c) 60%, transparent);
+  opacity: 0;
+  animation: fest-shock var(--dur, 7.5s) ease-out var(--delay, 0s) infinite;
+}
+@keyframes fest-shock {
+  0%, 8%   { transform: scale(0.12); opacity: 0; }
+  14%      { opacity: 0.5; }
+  42%      { transform: scale(1.18); opacity: 0; }
+  100%     { transform: scale(1.18); opacity: 0; }
+}
+
+/* 七夕星云：星带下面垫几团极淡的色，星河才不像「一条紫线」 */
+.fest-nebula {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(38px);
+  mix-blend-mode: multiply;
+  opacity: 0.15;
+  pointer-events: none;
+}
+html.dark .fest-nebula {
+  mix-blend-mode: screen;
+  opacity: 0.13;
+}
+
+/* 节日里那层纸光原本压在左上角，被侧栏一刀切出硬边，看着像纸上洇了一块。
+   节日期间挪到顶部居中，左右对称，不再有切割线。 */
+html[data-festival] [data-canvas] {
+  background-image: radial-gradient(circle at 50% -16%, color-mix(in srgb, var(--paper-glow) 66%, transparent) 0%, transparent 62%) !important;
+}
+
+/* 浅色纸上白星子看不见：纸上的星空要按「墨点」画，不是按屏幕上的星空画。
+   深色主题仍用白光，那是夜景。 */
+html:not(.dark) .fest-river-star {
+  background: color-mix(in srgb, #4a3a99 74%, #ffffff);
+  box-shadow: 0 0 3px color-mix(in srgb, #4a3a99 30%, transparent);
+}
+/* 花瓣：圆的叫「点」，不叫花瓣。一个角尖、一个角圆，斜着落 */
+.fest-petal {
+  border-radius: 64% 8% 64% 8%;
+  opacity: 0.9;
+}
+
+html:not(.dark) .fest-river-star.is-gold {
+  background: color-mix(in srgb, #b8901f 78%, #ffffff);
+  box-shadow: 0 0 3px color-mix(in srgb, #b8901f 34%, transparent);
 }
 
 /* ---------- 校对主题与写作专注主题 ----------

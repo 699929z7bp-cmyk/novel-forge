@@ -1022,6 +1022,7 @@ export function Layout() {
           id="main"
           tabIndex={-1}
           ref={mainRef}
+          data-canvas
           className="thin-scroll min-h-0 flex-1 overflow-y-auto outline-none bg-[radial-gradient(circle_at_16%_-12%,var(--paper-glow)_0%,transparent_58%)] px-[var(--main-pad)] pb-6 print:h-auto print:overflow-visible print:bg-white print:p-0 pt-6">
           <div key={location.pathname} className="page-enter mx-auto max-w-[1320px]">
             <Outlet />

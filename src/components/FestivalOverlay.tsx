@@ -208,7 +208,7 @@ function StarRiver() {
     return (
       <span
         key={i}
-        className="fest-river-star"
+        className={i % 9 === 0 ? 'fest-river-star is-gold' : 'fest-river-star'}
         style={
           {
             left: `${x.toFixed(2)}%`,
@@ -225,12 +225,25 @@ function StarRiver() {
 
   return (
     <div className="fest-river" aria-hidden>
+      {/* 三团极淡的星云：紫、粉、蓝，压在星带下面。没有它们，星河就是一条色带 */}
+      <span
+        className="fest-nebula"
+        style={{ left: '36%', top: '6%', width: '200px', height: '130px', background: 'radial-gradient(circle, color-mix(in srgb, #b9a6ff 46%, transparent), transparent 66%)' }}
+      />
+      <span
+        className="fest-nebula"
+        style={{ left: '56%', top: '36%', width: '158px', height: '104px', background: 'radial-gradient(circle, color-mix(in srgb, #ffb3d1 34%, transparent), transparent 68%)' }}
+      />
+      <span
+        className="fest-nebula"
+        style={{ left: '80%', top: '4%', width: '150px', height: '100px', background: 'radial-gradient(circle, color-mix(in srgb, #9fd6ff 36%, transparent), transparent 68%)' }}
+      />
       <div className="fest-river-band" />
       <div className="fest-river-core" />
       {stars}
       {/* 织女在左、牛郎在右，隔河相望 */}
-      <span className="fest-hero-star" style={{ left: '24%', top: '52%' }} />
-      <span className="fest-hero-star" style={{ left: '74%', top: '34%' }} />
+      <span className="fest-hero-star" style={{ left: '34%', top: '54%' }} />
+      <span className="fest-hero-star" style={{ left: '80%', top: '32%' }} />
       <div className="fest-bridge">
         {Array.from({ length: 11 }, (_, i) => {
           const t = i / 10
@@ -323,7 +336,7 @@ function Decor({ meta }: { meta: FestivalMeta }) {
       return (
         <>
           <StarRiver />
-          <Particles count={10} palette={['#e8a7b8', '#d65a7a', '#f3c6d1']} size={[7, 10]} dur={[11, 16]} sway={22} radius="50% 40%" salt={7} />
+          <Particles count={10} palette={['#e8a7b8', '#d65a7a', '#f3c6d1']} size={[7, 10]} dur={[11, 16]} sway={22} radius="50% 40%" salt={7} extra="fest-petal" />
         </>
       )
     case 'national':
