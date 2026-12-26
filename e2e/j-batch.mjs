@@ -83,7 +83,7 @@ try {
         status: 'draft', hookType: '', pleasureType: '', characterIds: [], wordTarget: 2000, goal: '', conflict: '',
         createdAt: now, updatedAt: now,
       })
-      tx.objectStore('chapters').put(chapter(1, 1, '这是第一段正文，用来测试批注锚点定位是否准确无误。'))
+      tx.objectStore('chapters').put(chapter(1, 1, '这是第一段正文，用来测试批注锚点定位是否准确无误。先出场推门进来。'))
       tx.objectStore('chapters').put(chapter(2, 2, ''))
       const C = tx.objectStore('characters')
       C.put({ id: 1, gid: crypto.randomUUID(), projectId: 1, name: '先出场', aliases: [], role: '主角', want: '', obstacle: '', relationCurve: '', firstChapter: 2, createdAt: now, updatedAt: now })
@@ -117,17 +117,24 @@ try {
   await page.goto(`${BASE}/#/characters`, { waitUntil: 'domcontentloaded' })
   await page.locator('section:has-text("弧线速览")').waitFor({ timeout: 10000 })
   const arcSection = page.locator('section:has-text("弧线速览")')
-  const names = await arcSection.locator('.rounded-xl').evaluateAll((els) =>
+  // 只取弧线卡本身：分区标题容器也是 .rounded-xl，按容器取会把「规划中」这类标题混进名单
+  const cards = arcSection.locator('[data-testid="nf-arc-card"]')
+  const names = await cards.evaluateAll((els) =>
     els.map((e) => {
-      const s = [...e.querySelectorAll('span.font-medium')].find((x) => !x.classList.contains('inline-flex'))
+      const s = e.querySelector('span.font-medium.text-ink')
       return s ? s.textContent.trim() : ''
     }),
   )
-  check('弧线按出场章升序、未出场置后', names, ['先出场', '未出场'])
-  const badges = await arcSection.locator('.rounded-xl').evaluateAll((els) =>
+  check('弧线按首现升序、未出场置后', names, ['先出场', '未出场'])
+  const badges = await cards.evaluateAll((els) =>
     els.map((e) => e.querySelector('span.inline-flex')?.textContent.trim() ?? ''),
   )
-  check('两张卡片徽章分别是出场章 / 未出场', badges, ['第 2 章出场', '未出场'])
+  check('徽章写「正文首现 第 1 章」/「正文未出现 · 未规划」', badges, ['正文首现 第 1 章', '正文未出现 · 未规划'])
+  // 分区：正文露过面的进「已登场」，只填了计划章的进「规划中」
+  const groupTitles = await arcSection
+    .locator('[data-testid^="nf-arc-group-"] button span.font-medium')
+    .evaluateAll((els) => els.map((e) => e.textContent.trim()))
+  check('弧线按来源分区', groupTitles, ['已登场', '还没进正文也没规划'])
 
   // ── 3. 正文内联批注 ───────────────────────────────────────────────
   await page.goto(`${BASE}/#/manuscript?index=1`, { waitUntil: 'domcontentloaded' })

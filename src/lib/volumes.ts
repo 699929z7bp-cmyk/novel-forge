@@ -178,6 +178,33 @@ export function renumberVolumes(
 }
 
 /**
+ * 归一前的旧卷号 → 新卷号。只装真变了的那些。
+ *
+ * 为什么需要它：设定（世界观维度 / 力量体系与层级 / 名词）上的 revealVolume 写的是
+ * 「第几卷才揭示」，直接用卷号当身份。归一如果只改 volumes.index，那些「第 4 卷解锁」
+ * 就会指向另一卷 —— 作者看到的是「设定突然提前泄露了」。
+ */
+export function renumberMap(volumes: VolumeRow[]): Map<number, number> {
+  const map = new Map<number, number>()
+  ;[...volumes]
+    .sort((a, b) => volumeSortKey(a) - volumeSortKey(b))
+    .forEach((v, i) => {
+      const from = Number(v.index)
+      if (Number.isFinite(from) && from > 0 && from !== i + 1) map.set(from, i + 1)
+    })
+  return map
+}
+
+/** 按映射表改一个卷号引用：null / undefined 原样返回，不在表里的也原样返回 */
+export function remapVolumeRef(
+  n: number | null | undefined,
+  map: Map<number, number>,
+): number | null | undefined {
+  if (n == null) return n
+  return map.get(Number(n)) ?? n
+}
+
+/**
  * 章属于哪一卷：按卷上填的 [起始章, 结束章] 区间判断，含两端。
  * 没填区间、或区间不合法的卷不认领任何章 —— 宁可不分卷，也不猜。
  */
