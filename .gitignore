@@ -14,6 +14,7 @@ docs/墨稿对照-可搬清单.md
 
 # 桌面端构建产物
 dist-installer
+dist-*/
 src-tauri/target
 src-tauri/gen
 
