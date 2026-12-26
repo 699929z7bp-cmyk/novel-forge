@@ -88,6 +88,20 @@ const inspect = (page) => page.evaluate(() => {
     tableVisible,
     wideWrapVisible: visible(wideWrap),
     selectCount: selects.length,
+    // 批次 C：工具条必须是一行。按「元素中线」去重算行数——计数文本只有 19px，
+    // 下拉是 28px，按 top 去重会把同一行算成两行。
+    toolbarRows: (() => {
+      const bar = document.querySelector('[data-toolbar="chapter-toolbar"]')
+      if (!bar) return 0
+      const tops = new Set()
+      for (const el of bar.children) {
+        if (!visible(el)) continue
+        const r = el.getBoundingClientRect()
+        tops.add(Math.round((r.top + r.bottom) / 2))
+      }
+      return tops.size
+    })(),
+    undoInHeader: Array.from(document.querySelectorAll('button')).some((b) => visible(b) && (b.textContent || '').includes('撤销')),
     stripVisible: document.body.innerText.includes('节奏带'),
     visibleButtons,
     statsLabelFound: titles.length > 0,
@@ -124,7 +138,11 @@ for (const c of cases) {
   if (probe.overflow) failures.push(`${c.name}: 页面横向溢出 scrollWidth=${probe.scrollWidth} inner=${probe.innerWidth}`)
   if (!probe.tableVisible) failures.push(`${c.name}: 桌面宽表未显示`)
   if (!probe.wideWrapVisible) failures.push(`${c.name}: 桌面宽表容器未显示`)
-  if (probe.selectCount !== 9) failures.push(`${c.name}: 筛选器数量=${probe.selectCount}，应为 9`)
+  // 批次 C 起工具条只剩「卷 / 状态 / 缺项」三个下拉：支线、视角、分组方式已删，
+  // 报警/钩子/爽点/正文收进「高级」浮层，不计入常驻下拉。
+  if (probe.toolbarRows !== 1) failures.push(`${c.name}: 工具条应为 1 行，实测 ${probe.toolbarRows} 行`)
+  if (!probe.undoInHeader) failures.push(`${c.name}: 页头没看到「撤销」按钮`)
+  if (probe.selectCount !== 3) failures.push(`${c.name}: 工具条常驻下拉=${probe.selectCount}，应为 3`)
   if (!probe.stripVisible) failures.push(`${c.name}: 节奏带未显示`)
   if (!probe.statsLabelFound) failures.push(`${c.name}: 统计卡口径标签未找到`)
   if (!probe.chapterText) failures.push(`${c.name}: 章节内容未渲染`)

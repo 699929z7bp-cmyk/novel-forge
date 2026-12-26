@@ -21,8 +21,6 @@ export interface ChapterViewFilter {
   fPleasure: string
   fBody: ViewBody
   fAlarm: ViewAlarm
-  fSideLine: string
-  fViewpoint: string
 }
 
 export interface ChapterView {
@@ -42,8 +40,6 @@ export const EMPTY_VIEW_FILTER: ChapterViewFilter = {
   fPleasure: 'all',
   fBody: 'all',
   fAlarm: 'all',
-  fSideLine: 'all',
-  fViewpoint: 'all',
 }
 
 const STATUS = new Set<ViewStatus>(['all', 'draft', 'done'])
@@ -67,8 +63,6 @@ export function sanitizeFilter(raw: unknown): ChapterViewFilter {
     fPleasure: str(o.fPleasure) || 'all',
     fBody: BODY.has(o.fBody as ViewBody) ? (o.fBody as ViewBody) : 'all',
     fAlarm: ALARM.has(o.fAlarm as ViewAlarm) ? (o.fAlarm as ViewAlarm) : 'all',
-    fSideLine: str(o.fSideLine) || 'all',
-    fViewpoint: str(o.fViewpoint) || 'all',
   }
 }
 
@@ -82,9 +76,7 @@ export function filtersEqual(a: ChapterViewFilter, b: ChapterViewFilter): boolea
     a.fHook === b.fHook &&
     a.fPleasure === b.fPleasure &&
     a.fBody === b.fBody &&
-    a.fAlarm === b.fAlarm &&
-    a.fSideLine === b.fSideLine &&
-    a.fViewpoint === b.fViewpoint
+    a.fAlarm === b.fAlarm
   )
 }
 
