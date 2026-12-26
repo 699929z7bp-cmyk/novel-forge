@@ -108,6 +108,70 @@ async function openSetup(filled) {
   return page
 }
 
+/** 建一个方向已经填满且零问题的项目，返回停在方向页的 page（批次 D） */
+async function openDirection() {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+  const page = await ctx.newPage()
+  const errors = []
+  page.on('pageerror', (e) => errors.push(String(e)))
+  page.__errors = errors
+  await page.goto(BASE)
+  await page.evaluate(async () => {
+    localStorage.setItem('nf:sync-token', 'e2e')
+    localStorage.setItem('novel-forge-app', JSON.stringify({ state: { currentProjectId: 1 }, version: 0 }))
+    await new Promise((resolve) => {
+      const r = indexedDB.open('novel-forge')
+      r.onsuccess = () => {
+        const db = r.result
+        const now = Date.now()
+        const tx = db.transaction(['projects', 'direction'], 'readwrite')
+        tx.objectStore('projects').put({
+          id: 1,
+          gid: crypto.randomUUID(),
+          title: '方向布局',
+          genreGroup: '都市',
+          subGenres: ['都市异能'],
+          tags: ['规则怪谈', '无女主'],
+          pitch: '一个被规则怪谈卷进夜班的便利店店员，只能靠卖货换线索',
+          channel: '男频免费',
+          targetWords: 2000000,
+          chapterWords: 2000,
+          dailyWords: 6000,
+          createdAt: now,
+          updatedAt: now,
+        })
+        tx.objectStore('direction').put({
+          projectId: 1,
+          pov: '第三人称限知',
+          structure: '单线推进',
+          tone: '冷幽默',
+          style: '口语短句',
+          mainPleasure: '规则破解',
+          mainHook: '悬念钩',
+          likeWhat: '《我在便利店收规则怪谈的租》',
+          different: '爽点落在账本和库存上，不靠战斗力',
+          oneLine: '一个只能靠卖货换线索的夜班店员，在规则怪谈里做账。',
+          discipline: ['不写超过 300 字的设定说明文', '不让主角连续两章被动挨打', '不为了让读者爽而让反派降智'],
+          note: '',
+          updatedAt: now,
+          version: 3,
+          history: [],
+        })
+        tx.oncomplete = () => resolve(true)
+        tx.onerror = () => resolve(false)
+      }
+      r.onerror = () => resolve(false)
+    })
+  })
+  await sleep(500)
+  await page.reload()
+  await enterWorkbench(page)
+  await page.goto(`${BASE}/#/direction`)
+  await page.waitForSelector('#sec-pov', { timeout: 20000 })
+  await sleep(500)
+  return page
+}
+
 const REMOVED = ['这些词什么意思', '从这三步开始', '顺序点一遍', '直是', '直好', '直先去', '只作参考', '换设备也在']
 
 try {
@@ -213,6 +277,46 @@ try {
   ok('点证据行会滚到对应输入区', inView, inView)
   await page2.setViewportSize({ width: 1440, height: 1000 })
   await sleep(300)
+
+  /* ---------- 批次 D：方向页单栏 + 常驻一致性 + 缺口并入 sticky ---------- */
+  const page3 = await openDirection()
+  const main3 = page3.locator('#main')
+  const dText = await main3.innerText()
+  ok('方向页没有「方向体检」卡', !dText.includes('方向体检'), dText.includes('方向体检'))
+  ok('方向页 desc 只出现 1 次', (dText.split('定六维、写定位、立纪律').length - 1) === 1, dText.split('定六维、写定位、立纪律').length - 1)
+  ok('旧版长 desc 已删', !dText.includes('这页做三件事'), dText.includes('这页做三件事'))
+  ok('页头有锁定按钮', (await page3.locator('#main button', { hasText: '锁定方向' }).count()) >= 1, await page3.locator('#main button', { hasText: '锁定方向' }).count())
+  ok('sticky 有缺口行', (await page3.locator('[data-testid="sticky-gaps"]').count()) === 1, await page3.locator('[data-testid="sticky-gaps"]').count())
+  ok('sticky 缺口行显示十格齐', (await page3.locator('[data-testid="sticky-gaps"]').innerText()).includes('十格齐'), await page3.locator('[data-testid="sticky-gaps"]').innerText())
+  ok('一致性检查零问题也可见', dText.includes('一致性检查'), dText.includes('一致性检查'))
+  ok('一致性检查零问题写「已对账」', dText.includes('已对账'), dText.includes('已对账'))
+  ok('方向页已无 order-* 布局类', (await main3.evaluate((el) => [...el.querySelectorAll('*')].filter((n) => /(^|\s)order-\d/.test(n.className || '')).length)) === 0, await main3.evaluate((el) => [...el.querySelectorAll('*')].filter((n) => /(^|\s)order-\d/.test(n.className || '')).length))
+  ok('方向页已无 min-h-11', (await main3.evaluate((el) => el.querySelectorAll('.min-h-11').length)) === 0, await main3.evaluate((el) => el.querySelectorAll('.min-h-11').length))
+  const domOrder = await page3.evaluate(() => {
+    const pov = document.getElementById('sec-pov')
+    const formula = document.getElementById('sec-formula')
+    if (!pov || !formula) return { ok: false }
+    const pos = pov.compareDocumentPosition(formula)
+    return {
+      ok: !!(pos & Node.DOCUMENT_POSITION_FOLLOWING),
+      povTop: Math.round(pov.getBoundingClientRect().top),
+      formulaTop: Math.round(formula.getBoundingClientRect().top),
+    }
+  })
+  ok('六维 DOM 顺序 = 视觉顺序（视角在公式前）', domOrder.ok && domOrder.povTop < domOrder.formulaTop, domOrder)
+  for (const w of [1440, 960]) {
+    await page3.setViewportSize({ width: w, height: 1000 })
+    await sleep(350)
+    const g = await page3.evaluate(() => {
+      const el = document.getElementById('main')
+      return { sh: el ? el.scrollHeight : 0, ox: document.documentElement.scrollWidth - document.documentElement.clientWidth }
+    })
+    console.log(`  方向页 ${w}: scrollHeight=${g.sh} 横向溢出=${g.ox}`)
+    ok(`方向页 ${w} 横向不溢出`, g.ox <= 0, g.ox)
+    if (w === 1440) ok('方向页 1440 高度 ≤ 3800（批次 D）', g.sh <= 3800, g.sh)
+    if (w === 960) ok('方向页 960 高度 ≤ 4600（批次 D）', g.sh <= 4600, g.sh)
+  }
+  ok('方向页无未捕获异常', page3.__errors.length === 0, page3.__errors.slice(0, 2))
 
   ok('空态无未捕获异常', page.__errors.length === 0, page.__errors.slice(0, 2))
   ok('满态无未捕获异常', page2.__errors.length === 0, page2.__errors.slice(0, 2))
