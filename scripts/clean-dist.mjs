@@ -19,6 +19,15 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const TRASH = path.join(ROOT, '.trash')
 const TARGETS = ['dist']
 
+/* 这台机器上还留着历史构建的空壳（内容早清空了，目录名还在）：一并挪走。
+   安装包目录（dist-installer）是产物，不动。 */
+const KEEP = new Set(['dist-installer'])
+for (const n of fs.readdirSync(ROOT)) {
+  if (KEEP.has(n)) continue
+  if (!/^dist-(stuck-|broken)/.test(n)) continue
+  TARGETS.push(n)
+}
+
 const wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 
 /** 反复试一个可能瞬时失败的操作（ENOTEMPTY / EBUSY / EPERM 都是「再等一下就好」） */

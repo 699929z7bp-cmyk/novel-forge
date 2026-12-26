@@ -233,33 +233,3 @@ export function IconCompliance(props: P) {
   )
 }
 
-const ICONS: Record<string, (props: P) => React.ReactElement> = {
-  '/overview': IconOverview,
-  '/projects': IconProjects,
-  '/setup': IconSetup,
-  '/verify': IconVerify,
-  '/direction': IconDirection,
-  '/setting': IconSetting,
-  '/characters': IconCharacter,
-  '/outline': IconOutline,
-  '/foreshadows': IconForeshadow,
-  '/timeline': IconTimeline,
-  '/materials': IconMaterial,
-  '/chapters': IconChapters,
-  '/manuscript': IconManuscript,
-  '/ops': IconOps,
-  '/revision': IconRevision,
-  '/ai': IconAi,
-  '/settings': IconSettings,
-  '/universe': IconUniverse,
-  '/contracts': IconContracts,
-  '/team': IconTeam,
-  '/license': IconLicense,
-  '/compliance': IconCompliance,
-}
-
-/** 按路由取导航图标；未收录的回落总览图标，避免渲染空壳 */
-export function NavIcon({ to, className }: { to: string; className?: string }) {
-  const Cmp = ICONS[to] ?? IconOverview
-  return <Cmp className={className} />
-}

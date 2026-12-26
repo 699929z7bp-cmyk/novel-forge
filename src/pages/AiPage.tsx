@@ -53,7 +53,7 @@ export function AiPage() {
     <div className="space-y-4">
       <PageHeader
         title="AI 辅助"
-        desc="可选功能，默认关闭。这里汇总所有能用 AI 的位置，点卡片直接去那一页；不开启时软件完全离线，写作功能不受影响。"
+        desc="AI 能用的三处入口与边界；模型、密钥、温度在「设置 · AI 辅助」，不开启时软件完全离线。"
         actions={
           <div className="flex items-center gap-2">
             <Badge tone={configured ? 'brand' : ai.enabled ? 'warn' : 'muted'}>{stateLabel}</Badge>

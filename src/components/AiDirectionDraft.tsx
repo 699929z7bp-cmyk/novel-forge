@@ -113,7 +113,7 @@ export function AiDirectionDraft({
             {!health.ok && (
               <div className="mt-4 rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-small leading-relaxed text-warn-ink">
                 {health.why}。开启后才能生成草稿。
-                <Link to="/ai" className="ml-1 underline decoration-amber-700/30 underline-offset-2">
+                <Link to="/settings?tab=ai" className="ml-1 underline decoration-amber-700/30 underline-offset-2">
                   去配置 API →
                 </Link>
               </div>
