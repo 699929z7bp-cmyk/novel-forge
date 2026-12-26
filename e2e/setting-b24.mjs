@@ -136,8 +136,9 @@ ok('「九号院」正名照常命中（引1）', nine.includes('引1'), nine)
 /* 3. 细纲清单里的人物条目 → 人物页 ?id= */
 await page.goto(`${BASE}/#/chapters`, { waitUntil: 'domcontentloaded' })
 await page.reload({ waitUntil: 'domcontentloaded' })
-await page.getByRole('button', { name: '第 1 章 展开写目标' }).first().waitFor({ timeout: 20000 })
-await page.getByRole('button', { name: '第 1 章 展开写目标' }).first().click()
+// ⤢ 按钮已撤（批次 F）：双击目标格打开弹窗
+await page.getByLabel('第 1 章 本章目标').first().waitFor({ timeout: 20000 })
+await page.getByLabel('第 1 章 本章目标').first().dblclick()
 const brief = page.locator('[data-testid="nf-chapter-brief"]')
 await brief.waitFor({ timeout: 15000 })
 await page.waitForFunction(

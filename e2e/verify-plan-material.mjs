@@ -139,8 +139,10 @@ try {
 
   /* ---------- 打开细纲页 → 第一行的「展开写目标」 ---------- */
   await page.goto(`${BASE}/#/chapters`)
-  await page.getByRole('button', { name: '展开写目标' }).first().waitFor({ timeout: 25000 })
-  await page.getByRole('button', { name: '展开写目标' }).first().click()
+  // ⤢ 按钮已撤（批次 F）：双击第一行的目标格
+  const goalCell = page.getByLabel('第 1 章 本章目标').first()
+  await goalCell.waitFor({ timeout: 25000 })
+  await goalCell.dblclick()
   await sleep(500)
 
   const dlg = page.locator('[role="dialog"]')
@@ -226,7 +228,7 @@ try {
   check('保存后弹窗关闭', await page.locator('[role="dialog"]').count(), 0)
 
   /* 表格里 goal 是输入框，innerText 读不到值；重开一次弹窗读回来，证明真的落了库 */
-  await page.getByRole('button', { name: '展开写目标' }).first().click()
+  await page.getByLabel('第 1 章 本章目标').first().dblclick()
   await sleep(600)
   const reopened = await page.locator('textarea[aria-label="本章目标"]').inputValue()
   check('保存后重开弹窗，目标里还是插进去的正文（落库了）', reopened.includes('退婚'), true)
