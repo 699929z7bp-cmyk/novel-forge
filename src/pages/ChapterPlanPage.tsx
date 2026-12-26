@@ -6,7 +6,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import { chaptersOf, projectById } from '../db/queries'
 import type { ChapterRow, ID, TrashRow } from '../db/types'
-import { can, ROLE_HINT } from '../lib/permission'
+import { can } from '../lib/permission'
 import { useRole } from '../lib/useRole'
 import { RequireProject } from '../components/RequireProject'
 import { CharacterPicker } from '../components/CharacterPicker'
@@ -1530,10 +1530,10 @@ function ChapterPlanInner() {
       <PageHeader
         step="⑤"
         title="细纲"
-        desc="一章一行。这一页是全系统价值最高的一页：节奏断了、人物丢了，这里先亮灯。表比屏幕宽，可以横向滑看右边的列。"
+        desc="一章一行。哪一章缺东西，这一行就是黄的。"
         actions={
           <>
-            {readOnly && <Badge tone="warn">只读 · {role}</Badge>}
+            {readOnly && <Badge tone="warn">只读{role === '只读' ? '' : ` · ${role}`}</Badge>}
             {!readOnly && (
               <>
                 {/* 撤销是最高频的补救动作，提到页头常驻；其余低频操作收进「更多」，按「工具 / 数据」分组 */}
@@ -1746,7 +1746,7 @@ function ChapterPlanInner() {
       {importing && (
         <Section
           title="批量粘贴细纲"
-          desc="每行一章，用 |、｜、丨 或 Tab 分隔：标题 | 本章目标 | 核心冲突 | 钩子类型 | 爽点类型 | 出场人物（逗号 / 顿号分隔）| 目标字数。列可留空。"
+          desc="每行一章，列可留空。列序：标题 | 目标 | 冲突 | 钩子 | 爽点 | 人物 | 字数。"
           actions={
             <div className="flex gap-2">
               <Btn variant="ghost" onClick={() => { setImporting(false); setArmReplace(false) }}>
@@ -2066,7 +2066,8 @@ function ChapterPlanInner() {
               <Input
                 value={q}
                 onChange={(e) => { setQ(e.target.value); touchFilter() }}
-                placeholder="搜章号 / 标题 / 目标 / 冲突 / 钩子 / 爽点 / 状态 / 人物"
+                placeholder="搜索章节…"
+                title="可搜：章号 / 标题 / 目标 / 冲突 / 钩子 / 爽点 / 状态 / 人物"
                 aria-label="检索章节"
                 className="h-7 px-2 py-0 text-small"
               />
@@ -2419,7 +2420,7 @@ function ChapterPlanInner() {
                             )}
                             {g.volume && (
                               <span>
-                                四件 {[g.volume.goal, g.volume.conflict, g.volume.climax, g.volume.hook].filter((x) => (x ?? '').trim()).length}/4
+                                卷目标 {[g.volume.goal, g.volume.conflict, g.volume.climax, g.volume.hook].filter((x) => (x ?? '').trim()).length}/4 项已填
                               </span>
                             )}
                             {g.chapters.length === 0 && <span className="text-warn-ink-soft">这一组还没有细纲</span>}
@@ -2874,8 +2875,7 @@ function ChapterPlanInner() {
           role="status"
           className="panel px-4 py-2.5 text-small leading-relaxed text-ink-soft"
         >
-          当前身份「{role}」只能查看细纲：目标 / 冲突 / 钩子 / 爽点 / 人物不能改，新增、删除、排序、批量粘贴都在写库前再拦一次。
-          {ROLE_HINT[role]} 要改细纲，在「协作与权限」切回作者。
+          当前只读（身份「{role}」）。要改，在「协作与权限」切回作者。
         </div>
       )}
 
@@ -2892,7 +2892,7 @@ function ChapterPlanInner() {
           { label: '没有红报警', ok: chapter.blocking === 0 },
         ]}
         blocking={chapter.blocking}
-        note="细纲要做到：每章都知道要干什么、有什么冲突，钩子和爽点不连续断，没有红报警。别在细纲里写正文。"
+        note="细纲只写要做什么，不写怎么做。"
       />
     </div>
   )

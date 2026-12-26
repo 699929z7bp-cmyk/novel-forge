@@ -58,7 +58,7 @@ export function EmptyGuide({
           <Btn variant="primary" onClick={onAdd} disabled={adding}>
             + 新增一章
           </Btn>
-          <Btn onClick={onBatchImport}>批量粘贴 Excel 细纲表</Btn>
+          <Btn onClick={onBatchImport}>批量粘贴（每行一章）</Btn>
         </div>
       )}
     </Section>
