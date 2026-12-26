@@ -25,7 +25,7 @@ import { EmptyGuide } from '../components/EmptyGuide'
 import { ScrollFade } from '../components/ScrollFade'
 import { useApp } from '../store/app'
 import { HOOK_TYPES, PLEASURE_TYPES } from '../lib/options'
-import { countWords, computeAlarms, DEFAULT_ALARMS, type AlarmConfig, type Alarm } from '../lib/rules'
+import { countWords, computeAlarms, DEFAULT_ALARMS, type AlarmConfig, type Alarm, type AlarmCode } from '../lib/rules'
 import { listTrash, purgeTrash, restoreChapter, trashChapter } from '../lib/trash'
 import { volumeLabel, volumeRange, chapterVolume, chapterRange, volumeSortKey, chapterWordsFallback } from '../lib/volumes'
 import { sanitizeChapterRow, safeStoryDay, safeWordTarget } from '../lib/chapterSanitize'
@@ -76,6 +76,38 @@ const WIN = 80
 
 /** 节奏带一段最多画这么多章：再密一格不到 2px，看着像条脏线。超出的分段翻页看 */
 const STRIP_MAX = 240
+
+/**
+ * 报警分类：同一类合并成一行。
+ * 作者是按类型改的（爽点断了 / 钩子断了 / 人物丢了 / 字数偏了），不是按卷改的 ——
+ * 按卷分组会把同类问题拆到十几张几乎同文的卡片里。
+ */
+const ALARM_KIND: Record<AlarmCode, { label: string; hint: string; unit: string }> = {
+  'no-pleasure': { label: '连续无爽点', hint: '整段没有爽点，读者就是在这里掉的', unit: '段' },
+  'no-hook': { label: '连续无钩子', hint: '章末不给钩子，下一章就没人点开', unit: '段' },
+  'char-gap': { label: '人物', hint: '有功能位却没戏份', unit: '人' },
+  'word-dev': { label: '字数偏离', hint: '离目标字数太远的章', unit: '章' },
+}
+const ALARM_KIND_ORDER: AlarmCode[] = ['no-pleasure', 'no-hook', 'char-gap', 'word-dev']
+
+/** 一条报警在摘要里的短标签：能跳的写章号，人物的写人名 */
+function alarmChip(a: Alarm): string {
+  if (a.code === 'no-pleasure' || a.code === 'no-hook') {
+    const m = /^第 ([\d–-]+) 章/.exec(a.title)
+    return m ? `第 ${m[1]} 章` : a.title
+  }
+  if (a.code === 'char-gap') {
+    const m = /人物「(.+?)」/.exec(a.title)
+    const who = m ? m[1] : a.title
+    return a.id.endsWith('-never') ? `${who} · 未出场` : `${who} · 中段消失`
+  }
+  if (a.code === 'word-dev') {
+    const m = /^第 (\d+) 章字数偏离目标：(.+)$/.exec(a.title)
+    return m ? `第 ${m[1]} 章 · ${m[2]}` : a.title
+  }
+  return a.title
+}
+
 
 function ChapterPlanInner() {
   const projectId = useApp((s) => s.currentProjectId)!
@@ -174,6 +206,8 @@ function ChapterPlanInner() {
   const [showCfg, setShowCfg] = useState(false)
   const [showTrash, setShowTrash] = useState(false)
   const [alarmFilter, setAlarmFilter] = useState<'all' | 'red' | 'yellow'>('all')
+  /** 报警摘要默认每类最多列 8 条，多的收在「还有 N 段」里 */
+  const [showAllAlarms, setShowAllAlarms] = useState(false)
   const [fStatus, setFStatus] = useState<'all' | 'draft' | 'done'>('all')
   const [fGap, setFGap] = useState<'all' | 'goal' | 'conflict' | 'hook' | 'pleasure' | 'people'>('all')
   const [fHook, setFHook] = useState<'all' | string>('all')
@@ -438,8 +472,12 @@ function ChapterPlanInner() {
     () => [...(chapters ?? [])].sort((a, b) => a.index - b.index),
     [chapters],
   )
+  /**
+   * 0 章不算报警：没有章节时谁都没出场，computeAlarms 会给每个人物报一条
+   * 「尚未在任何章节出场」，那是算法的必然输出，不是问题。空态不该被假报警占满。
+   */
   const alarms = useMemo(
-    () => computeAlarms(sorted, characters ?? [], alarmsCfg),
+    () => (sorted.length ? computeAlarms(sorted, characters ?? [], alarmsCfg) : []),
     [sorted, characters, alarmsCfg],
   )
   const reds = alarms.filter((a) => a.level === 'red').length
@@ -450,20 +488,7 @@ function ChapterPlanInner() {
   const targetAvg = sorted.length ? Math.round(targetSum / sorted.length) : 0
   const coverPct = targetSum > 0 ? Math.min(100, Math.round((totalWords / targetSum) * 100)) : null
 
-  /** 细纲五件事各自写到第几章了 —— 分母是「已建的章」，不是目标章数 */
-  const n = sorted.length
-  const cover = useMemo(
-    () => ({
-      goal: sorted.filter((c) => !!(c.goal ?? '').trim()).length,
-      conflict: sorted.filter((c) => !!(c.conflict ?? '').trim()).length,
-      hook: sorted.filter((c) => !!c.hookType).length,
-      pleasure: sorted.filter((c) => !!c.pleasureType).length,
-      people: sorted.filter((c) => hasLive(c.characterIds, aliveChars)).length,
-    }),
-    [sorted, aliveChars],
-  )
-
-  /** 细纲完成口径：收口条、侧栏、总览、项目库主按钮同一个纯函数 */
+  /** 细纲完成口径：收口条、侧栏、总览、项目库主按钮同一个纯函数 */  /** 细纲完成口径：收口条、侧栏、总览、项目库主按钮同一个纯函数 */
   const chapter = chapterStatus(sorted, reds)
 
   /** 章号 → 报警级（红优先于黄），给章节列表按报警级过滤用 */
@@ -748,20 +773,16 @@ function ChapterPlanInner() {
 
   const shownAlarms = alarms.filter((a) => alarmFilter === 'all' || a.level === alarmFilter)
 
-  /** 报警按卷分组：落在某卷区间的归该卷，其余（未分卷 / 无具体章号）归全局组 */
-  const alarmGroups = useMemo(() => {
-    const vols = volumes ?? []
-    const groups: { label: string; alarms: Alarm[] }[] = vols.map((v) => ({
-      label: `${volumeLabel(v)} · ${volumeRange(v)}`,
-      alarms: shownAlarms.filter(
-        (a) => a.chapterIndex != null && chapterVolume(vols, a.chapterIndex)?.id === v.id,
-      ),
-    }))
-    const claimed = new Set(groups.flatMap((g) => g.alarms.map((a) => a.id)))
-    const rest = shownAlarms.filter((a) => !claimed.has(a.id))
-    if (rest.length) groups.push({ label: '未分卷 / 全局', alarms: rest })
-    return groups.filter((g) => g.alarms.length > 0)
-  }, [shownAlarms, volumes])
+  /** 报警按类型归组；同类合成一行，展开才看每一条 */
+  const alarmKinds = useMemo(
+    () =>
+      ALARM_KIND_ORDER.map((code) => ({
+        code,
+        ...ALARM_KIND[code],
+        items: shownAlarms.filter((a) => a.code === code),
+      })).filter((g) => g.items.length > 0),
+    [shownAlarms],
+  )
 
   // 关页 / 切后台兜底：把还在防抖窗口里的改动立刻写进去
   useEffect(() => {
@@ -1684,13 +1705,6 @@ function ChapterPlanInner() {
               ))}
             </div>
           )}
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink-soft">
-            <span>目标 {cover.goal}/{n}</span>
-            <span>冲突 {cover.conflict}/{n}</span>
-            <span>钩子 {cover.hook}/{n}</span>
-            <span>爽点 {cover.pleasure}/{n}</span>
-            <span>人物 {cover.people}/{n}</span>
-          </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-ink-soft/85">
             <span className="flex items-center gap-1">
               <i className="inline-block h-2 w-2 rounded-[1px] bg-brand" />
@@ -1782,109 +1796,6 @@ function ChapterPlanInner() {
           </div>
         </Section>
       )}
-
-      <Section
-        title="报警"
-        desc="红 = 结构性风险，必须改；黄 = 需要看一眼。"
-        actions={
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-0.5 rounded-lg border border-line p-0.5">
-              {(
-                [
-                  ['all', `全部 ${alarms.length}`],
-                  ['red', `红 ${reds}`],
-                  ['yellow', `黄 ${alarms.length - reds}`],
-                ] as const
-              ).map(([k, label]) => (
-                <button
-                  key={k}
-                  onClick={() => setAlarmFilter(k)}
-                  className={`rounded-md px-2 py-0.5 text-small transition-colors ${
-                    alarmFilter === k ? 'bg-paper-deep text-ink' : 'text-ink-soft hover:text-ink'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <span className="text-small text-ink-soft">
-              {alarms.length ? `${shownAlarms.length} 条` : '全部通过'}
-            </span>
-          </div>
-        }
-      >
-        {alarms.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-line px-4 py-6 text-center text-small text-ink-soft">
-            没有报警。节奏干净。
-          </div>
-        ) : shownAlarms.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-line px-4 py-6 text-center text-small text-ink-soft">
-            这个筛选下没有条目。
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {alarmGroups.map((g) => (
-              <div key={g.label} className="space-y-2">
-                <div className="flex items-center gap-2 text-small text-ink-soft">
-                  <span className="font-medium text-ink">{g.label}</span>
-                  <span className="tabular-nums">{g.alarms.length} 条</span>
-                </div>
-                {g.alarms.map((a) => {
-                  const hasCh = a.chapterIndex != null
-                  const goto = !hasCh ? (a.goto ?? null) : null
-                  return (
-                    <div
-                      key={a.id}
-                      className={`rounded-lg border px-3 py-2 ${
-                        a.level === 'red' ? 'border-danger-line bg-danger-bg/70' : 'border-warn-line bg-warn-bg/70'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div
-                            className={`text-small font-medium ${
-                              a.level === 'red' ? 'text-danger-ink-strong' : 'text-warn-ink-soft'
-                            }`}
-                          >
-                            {a.title}
-                          </div>
-                          <div className="mt-0.5 text-small leading-relaxed text-ink-soft">{a.detail}</div>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          {hasCh && (
-                            <button
-                              onClick={() => jumpTo(a.chapterIndex!)}
-                              className="tap inline-flex h-6 items-center rounded-md bg-brand/8 px-2 text-small font-medium text-brand transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-brand/25"
-                            >
-                              定位第 {a.chapterIndex} 章
-                            </button>
-                          )}
-                          {hasCh && (
-                            <button
-                              onClick={() => navigate(`/manuscript?index=${a.chapterIndex}`)}
-                              className="tap active:bg-paper-deep inline-flex h-6 items-center rounded-md px-2 text-small text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-surface hover:text-ink"
-                            >
-                              去正文 →
-                            </button>
-                          )}
-                          {goto && (
-                            <button
-                              onClick={() => navigate(goto.to)}
-                              className="tap active:bg-paper-deep inline-flex h-6 items-center rounded-md px-2 text-small text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-surface hover:text-ink"
-                            >
-                              {goto.label} →
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            ))}
-          </div>
-        )}
-      </Section>
 
       {importing && (
         <Section
@@ -2906,6 +2817,107 @@ function ChapterPlanInner() {
           )}
           </div>
           </>
+          )}
+
+          {alarms.length > 0 && (
+            <details className="panel px-4 py-2.5">
+              <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-2 gap-y-1 text-small">
+                <span className="font-medium text-ink">报警 {alarms.length} 条</span>
+                <span className="text-ink-soft">
+                  {alarmKinds.map((g) => `${g.label} ${g.items.length}`).join(' · ')}
+                </span>
+                <span className="ml-auto text-small text-ink-soft/70">点开看每一条</span>
+              </summary>
+              <div className="mt-3 space-y-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-0.5 rounded-lg border border-line p-0.5">
+                    {(
+                      [
+                        ['all', `全部 ${alarms.length}`],
+                        ['red', `红 ${reds}`],
+                        ['yellow', `黄 ${alarms.length - reds}`],
+                      ] as const
+                    ).map(([k, label]) => (
+                      <button
+                        key={k}
+                        onClick={() => setAlarmFilter(k)}
+                        className={`rounded-md px-2 py-0.5 text-small transition-colors ${
+                          alarmFilter === k ? 'bg-paper-deep text-ink' : 'text-ink-soft hover:text-ink'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="text-small text-ink-soft">{shownAlarms.length} 条</span>
+                </div>
+                {shownAlarms.length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-line px-3 py-3 text-center text-small text-ink-soft">
+                    这个筛选下没有条目。
+                  </div>
+                ) : (
+                  alarmKinds.map((g) => {
+                    const shown = showAllAlarms ? g.items : g.items.slice(0, 8)
+                    return (
+                      <div key={g.code}>
+                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-small">
+                          <span className={g.code === 'no-pleasure' || g.code === 'no-hook' ? 'text-danger-ink' : 'text-warn-ink'}>
+                            {g.label}
+                          </span>
+                          <span className="tabular-nums text-ink-soft">
+                            {g.items.length} {g.unit}
+                          </span>
+                          <span className="text-small text-ink-soft/75">{g.hint}</span>
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          {shown.map((a) => (
+                            <span
+                              key={a.id}
+                              className="inline-flex h-6 items-center overflow-hidden rounded-md border border-line/70 bg-surface text-small"
+                            >
+                              <button
+                                type="button"
+                                title={`${a.title}\n${a.detail}`}
+                                onClick={() => {
+                                  if (a.chapterIndex != null) jumpTo(a.chapterIndex)
+                                  else if (a.goto) navigate(a.goto.to)
+                                }}
+                                className="px-2 text-ink-soft transition-colors hover:text-brand"
+                              >
+                                {alarmChip(a)}
+                              </button>
+                              {(a.chapterIndex != null || a.goto) && (
+                                <button
+                                  type="button"
+                                  title={a.chapterIndex != null ? '去正文写这一章' : (a.goto?.label ?? '去处理')}
+                                  onClick={() =>
+                                    a.chapterIndex != null
+                                      ? navigate(`/manuscript?index=${a.chapterIndex}`)
+                                      : navigate(a.goto!.to)
+                                  }
+                                  className="h-6 border-l border-line/70 px-1.5 text-ink-soft/70 transition-colors hover:bg-paper-deep hover:text-brand"
+                                >
+                                  ↗
+                                </button>
+                              )}
+                            </span>
+                          ))}
+                          {!showAllAlarms && g.items.length > shown.length && (
+                            <button
+                              type="button"
+                              onClick={() => setShowAllAlarms(true)}
+                              className="inline-flex h-6 items-center px-1 text-small text-brand hover:underline"
+                            >
+                              还有 {g.items.length - shown.length} {g.unit}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })
+                )}
+              </div>
+            </details>
           )}
 
           {kw && (

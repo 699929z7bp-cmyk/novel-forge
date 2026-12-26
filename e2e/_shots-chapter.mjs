@@ -73,7 +73,7 @@ const inspect = (page) => page.evaluate(() => {
   const tableRect = table ? table.getBoundingClientRect() : null
   const tableVisible = !!tableRect && tableRect.width > 1
   const visible = (el) => !!el && el.offsetParent !== null && el.getBoundingClientRect().width > 1
-  const wideWrap = Array.from(document.querySelectorAll('div')).find((d) => String(d.className).includes('md:block'))
+  const wideWrap = document.querySelector('table.chapter-grid')
   const selects = Array.from(document.querySelectorAll('select[aria-label^="按"]'))
   const buttons = Array.from(document.querySelectorAll('button'))
   const visibleButtons = buttons.filter((b) => visible(b)).length

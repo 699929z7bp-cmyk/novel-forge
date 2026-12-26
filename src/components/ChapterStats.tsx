@@ -1,7 +1,13 @@
 /**
- * 细纲页统计卡组（5 张：章节数 / 目标字数 / 已写字数 / 红警 / 黄警）。
- * 从 ChapterPlanPage 拆出（P3-2）：只收标量，纯展示，页面算好口径传进来。
+ * 细纲页关键数字条（原 5 张卡片压成一行 4 组）。
+ *
+ * 为什么压：五张卡占 108px，四个数字里有两个是同一个百分比（覆盖率 / 达成目标），
+ * 而它们把这一页最该在第一屏露脸的表格推到了 1.5 屏以下。压成一行后只保留
+ * 「多少章 / 写了多少 / 该改几条」三件事，报警的明细在表格下方的折叠摘要里。
  */
+
+const wan = (n: number) => (n >= 10000 ? `${(n / 10000).toFixed(1)} 万` : n.toLocaleString())
+
 export function ChapterStats({
   count,
   doneCount,
@@ -21,49 +27,36 @@ export function ChapterStats({
   reds: number
   yellowCount: number
 }) {
-  const cards = [
-    {
-      label: '章节数',
-      value: count,
-      hint: doneCount ? `定稿 ${doneCount}/${count}` : '还没定稿',
-      tone: 'text-ink',
-    },
-    {
-      label: '目标字数合计',
-      value: targetSum.toLocaleString(),
-      hint: targetSum
-        ? `章均 ${targetAvg.toLocaleString()} 字${coverPct != null ? ` · 覆盖率 ${coverPct}%` : ''}`
-        : '目标字数未填',
-      tone: 'text-ink',
-    },
-    {
-      label: '已写字数',
-      value: totalWords.toLocaleString(),
-      hint: `来自正文${coverPct != null ? ` · 达成目标 ${coverPct}%` : ''}`,
-      tone: 'text-ink',
-    },
-    {
-      label: '红色报警',
-      value: reds,
-      hint: reds ? '结构性风险，先改这里' : '没有硬伤',
-      tone: reds ? 'text-danger-ink' : 'text-ink',
-    },
-    {
-      label: '黄色提醒',
-      value: yellowCount,
-      hint: '看一眼就好，不必逐条改',
-      tone: 'text-warn-ink-soft',
-    },
-  ]
   return (
-    <div className="grid gap-3 grid-cols-3 lg:grid-cols-5">
-      {cards.map((s) => (
-        <div key={s.label} className="rounded-xl border border-line bg-surface px-4 py-3">
-          <div className="text-small text-ink-soft">{s.label}</div>
-          <div className={`mt-0.5 text-stat font-semibold tabular-nums ${s.tone}`}>{s.value}</div>
-          <div className="mt-0.5 text-small text-ink-soft/85">{s.hint}</div>
-        </div>
-      ))}
+    <div className="panel flex flex-wrap items-baseline gap-x-7 gap-y-1.5 px-4 py-2.5 text-small">
+      <span className="flex items-baseline gap-1.5">
+        <span className="text-ink-soft">章节数</span>
+        <span className="text-stat font-semibold tabular-nums text-ink">{count}</span>
+        <span className="text-ink-soft/85">{doneCount ? `定稿 ${doneCount}` : '还没定稿'}</span>
+      </span>
+
+      <span className="flex items-baseline gap-1.5 border-l border-line/60 pl-7">
+        <span className="text-ink-soft">目标字数</span>
+        <span className="text-stat font-semibold tabular-nums text-ink">{targetSum ? wan(targetSum) : '—'}</span>
+        <span className="text-ink-soft/85">{targetSum ? `章均 ${targetAvg.toLocaleString()} 字` : '还没填'}</span>
+      </span>
+
+      <span className="flex items-baseline gap-1.5 border-l border-line/60 pl-7">
+        <span className="text-ink-soft">已写字数</span>
+        <span className="text-stat font-semibold tabular-nums text-ink">{totalWords ? wan(totalWords) : '—'}</span>
+        <span className="text-ink-soft/85">{coverPct != null ? `目标的 ${coverPct}%` : '目标未填'}</span>
+      </span>
+
+      <span className="flex items-baseline gap-1.5 border-l border-line/60 pl-7">
+        <span className="text-ink-soft">报警</span>
+        <span className={`text-stat font-semibold tabular-nums ${reds ? 'text-danger-ink' : 'text-ink-soft/60'}`}>{reds}</span>
+        <span className="text-ink-soft/85">红</span>
+        <span className={`text-stat font-semibold tabular-nums ${yellowCount ? 'text-warn-ink' : 'text-ink-soft/60'}`}>
+          {yellowCount}
+        </span>
+        <span className="text-ink-soft/85">黄</span>
+        {count === 0 && <span className="text-ink-soft/85">· 先建第一章</span>}
+      </span>
     </div>
   )
 }
