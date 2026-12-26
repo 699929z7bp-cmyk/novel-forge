@@ -57,7 +57,7 @@ type SetupConflict = {
 /**
  * 体检项有三种状态，不是两种：
  * 没填（○ 中性）、填了但不合格（✗ 红）、合格（✓ 绿）。
- * 以前空表和填错都标红叉，新书一进来直是五个红叉，像被骂了一顿。
+ * 以前空表和填错都标红叉，新书一进来就是五个红叉，像被骂了一顿。
  */
 function Check({
   state,
@@ -91,7 +91,7 @@ function Check({
   )
 }
 
-/** 字数这类数字没人愿意一个个敲：给几档常见的，点一下直行 */
+/** 字数这类数字没人愿意一个个敲：给几档常见的，点一下就行 */
 function Presets({ list, onPick, suffix }: { list: number[]; onPick: (v: number) => void; suffix?: string }) {
   return (
     <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -145,7 +145,7 @@ function legacyPitchChecks(projectId: number): string[] {
 }
 
 
-/** 数字输入的硬边界：不夹住直会出现「2848 年写完」和 NaN-NaN */
+/** 数字输入的硬边界：不夹住就会出现「2848 年写完」和 NaN-NaN */
 const MAX_TARGET_WORDS = 20_000_000
 const MAX_CHAPTER_WORDS = 10_000
 const MAX_DAILY_WORDS = 50_000
@@ -197,30 +197,6 @@ function ChannelGlossary({ def }: { def: ChannelDef }) {
 }
 
 /** 常用词一次说清：这些词后面每一步都会反复出现，第一次遇到不该靠猜 */
-const TERMS = [
-  { term: '频道', note: '书发在哪个分区，决定指标和节奏；同一题材在不同频道写法不一样' },
-  { term: '金手指', note: '主角比别人多出来的那一点优势，必须能持续制造麻烦和机会' },
-  { term: '爽点', note: '读者明知会发生、仍然愿意等着看的那一下兑现' },
-  { term: '钩子', note: '一章结尾让人非点下一章不可的东西：悬念、危机、新信息都算' },
-  { term: '对标', note: '同题材里已经跑通的作品，用来校准节奏和读者预期，不是照着抄' },
-]
-
-function TermBook() {
-  return (
-    <details className="rounded-xl border border-line bg-surface p-4">
-      <summary className="cursor-pointer text-small font-semibold text-ink">这些词什么意思？</summary>
-      <dl className="mt-2 space-y-1.5">
-        {TERMS.map((t) => (
-          <div key={t.term} className="text-small leading-relaxed">
-            <dt className="inline font-medium text-ink">{t.term}</dt>
-            <dd className="inline text-ink-soft">：{t.note}</dd>
-          </div>
-        ))}
-      </dl>
-    </details>
-  )
-}
-
 function SetupInner() {
   const id = useApp((s) => s.currentProjectId)!
   const project = useLiveQuery(() => db.projects.get(id), [id])
@@ -262,7 +238,7 @@ function SetupInner() {
   /**
    * 另一个窗口 / 另一台设备改了同一本书。
    *
-   * 不能像以前那样「正在打字直整个忽略」：对方改的是另一个字段时，应该悄悄并进来；
+   * 不能像以前那样「正在打字就整个忽略」：对方改的是另一个字段时，应该悄悄并进来；
    * 改的是同一个字段时，停下来让人选，而不是等 350ms 后互相覆盖。
    */
   useEffect(() => {
@@ -291,7 +267,7 @@ function SetupInner() {
     if (ownStamps.current.has(at)) {
       // liveQuery 可能合并多次写，只留最新一条会攒下旧记号；顺手清掉 <= 这一版的
       for (const s of ownStamps.current) if (s <= at) ownStamps.current.delete(s)
-      // 自己的写回来了：没新改动直跟上（normalize 会补默认值），还在打直保持手里的稿
+      // 自己的写回来了：没新改动就跟上（normalize 会补默认值），还在打就保持手里的稿
       if (!dirty.current && !Object.keys(pending.current).length) setDraft(normalizeProject(project))
       return
     }
@@ -433,7 +409,7 @@ function SetupInner() {
     }
   }, [examplesOpen])
 
-  /** 只读身份：一行都不许写。拦在写入口，不靠在每个控件上撒 disabled —— 漏一个直是静默丢稿 */
+  /** 只读身份：一行都不许写。拦在写入口，不靠在每个控件上撒 disabled —— 漏一个就是静默丢稿 */
   const readOnly = isReadOnly(useRole())
   const patch = (p: Partial<Project>) => {
     if (readOnly) {
@@ -448,7 +424,7 @@ function SetupInner() {
     dirty.current = true
     setSaveState('saving')
     window.clearTimeout(timer.current)
-    // 冲突未解决时只改手里的稿，不再排自动保存；人一选直立刻写
+    // 冲突未解决时只改手里的稿，不再排自动保存；人一选就立刻写
     if (conflictRef.current) {
       setSaveState('idle')
       return
@@ -460,7 +436,7 @@ function SetupInner() {
   /**
    * 撤销：只对「结构性变更」生效（换大类丢子类、插骨架动卖点）。
    * 快照整份表单，撤销时原样 patch 回去 —— 走同一条防抖与保存链路，不另开写入口。
-   * 期限由 toast 决定（6 秒），过期直没得撤，避免撤到几步之前。
+   * 期限由 toast 决定（6 秒），过期就没得撤，避免撤到几步之前。
    */
   const undoRef = useRef<{ snapshot: Project; label: string } | null>(null)
   const restoreRef = useRef<() => void>(() => {})
@@ -543,13 +519,13 @@ function SetupInner() {
   const genreDone = checkOk('genre') && checkOk('sub') && checkOk('tags') && checkOk('channel')
   const pitchDone = checkOk('pitch')
   const lengthDone = checkOk('target') && checkOk('length')
-  /** 三步引导只在「一个字都还没填」时出现；选了大类或写了卖点直自动收起 */
+  /** 三步引导只在「一个字都还没填」时出现；选了大类或写了卖点就自动收起 */
   const blank = !draft.genreGroup && !draft.pitch.trim() && draft.tags.length === 0
 
   /** 目标字数：按频道给量级参考，不设门禁 —— 写超长是作者的选择，软件只负责让人知道常见量级 */
   const wan = (n: number) => (Number.isInteger(n / 10000) ? String(n / 10000) : (n / 10000).toFixed(1))
   const targetRangeHint = channelDef?.targetRange
-    ? '本频道常见 ' + wan(channelDef.targetRange[0]) + '–' + wan(channelDef.targetRange[1]) + ' 万字，只作参考。'
+    ? '本频道常见 ' + wan(channelDef.targetRange[0]) + '–' + wan(channelDef.targetRange[1]) + ' 万字'
     : '选频道后给参考区间。'
   const targetOutside =
     channelDef?.targetRange && draft.targetWords > 0
@@ -597,7 +573,7 @@ function SetupInner() {
   const writeDays = cap?.workDays ?? 0
   const stockDays = cap?.stockDays ?? 0
   const chaptersTooMany = chapters > 1200
-  /** 右栏提醒不再写死：按当前缺哪几项给下一步，全过了直指向方向 */
+  /** 右栏提醒不再写死：按当前缺哪几项给下一步，全过了就指向方向 */
   const openChecks = checks.filter((x) => !x.ok)
   const openLabels = openChecks
     .slice(0, 2)
@@ -633,7 +609,7 @@ function SetupInner() {
     }, reduce ? 0 : 260)
   }
 
-  /** 只在「填了但不合格」时红，不把空表单一进来直染红 */
+  /** 只在「填了但不合格」时红，不把空表单一进来就染红 */
   const failed = (key: string) => checks.find((c) => c.key === key && !c.ok && !c.empty)
   const subError = draft.genreGroup && subs.length === 0 ? '至少选 1 个子类' : undefined
   const tagsError =
@@ -664,14 +640,14 @@ function SetupInner() {
     pitchLen === 0
       ? ''
       : pitchLen < PITCH_MIN
-        ? `还差 ${PITCH_MIN - pitchLen} 字到最低线 —— 把困境和手段写出来`
+        ? `还差 ${PITCH_MIN - pitchLen} 字`
         : pitchLen < PITCH_GOOD
           ? `达标 —— 最低线过了；写到 ${PITCH_GOOD} 字更容易反推冲突`
           : pitchLen > PITCH_MAX
             ? '偏长 —— 一句话念不完，砍掉形容词'
             : '长度合适'
 
-  /** Hero 不能空着：没写一句话题材，直先摘卖点第一句顶上 */
+  /** Hero 不能空着：没写一句话题材，就先摘卖点第一句顶上 */
   /** 四要素骨架只该插一次：再点一次会叠成两份「谁：」，反而要手工删 */
   const hasSkeleton = ['谁：', '困境：', '手段：', '回报：'].every((k) => draft.pitch.includes(k))
   const heroLine = draft.topicLine?.trim() ?? ''
@@ -715,7 +691,7 @@ function SetupInner() {
       <PageHeader
         step="①"
         title="选题"
-        desc="软件把选择结构化、卡住明显不成立的选择、把篇幅倒推进度，也把你自己的判断记下来。卖点、差异化不生成 —— 生成出来的几乎都是套路合集。"
+        desc="题材、卖点、篇幅，三件事一次定完。"
       />
 
       {readOnly && (
@@ -755,7 +731,7 @@ function SetupInner() {
             对方改了：<b>{fieldNames(conflict.fields)}</b>。其中「{fieldNames(conflict.overlap)}」你这边也在改，两边保存会互相覆盖。
           </div>
           <div className="mt-1 text-warn-ink/75">
-            「用我这版」会立刻把你这边的改动写进去；「改用对方的」会丢掉你这边未保存的改动。直接离开本页会按你这边保存。
+            「用我这版」写进你这边；「改用对方的」丢掉你未保存的改动。
           </div>
           <div className="mt-2 flex flex-wrap gap-2">
             <button
@@ -778,7 +754,7 @@ function SetupInner() {
         )}
 
       {/* 选题卡：四段表单填完，得有个地方能一眼看到「这本书现在是什么样」 */}
-      <section className="relative overflow-hidden rounded-2xl border border-line/70 bg-surface">
+      <section data-testid="setup-hero" className="relative overflow-hidden rounded-2xl border border-line/70 bg-surface">
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_0%_-60%,var(--paper-glow)_0%,transparent_65%)]"
@@ -805,7 +781,7 @@ function SetupInner() {
                       {pitchFirstLine}
                     </>
                   ) : (
-                    '还没写一句话题材 —— 下面填完，这里直是这本书的门面'
+                    '还没写一句话题材'
                   )}
                 </span>
               )}
@@ -823,6 +799,7 @@ function SetupInner() {
             </div>
           </button>
 
+          {!blank && (
           <div className="flex shrink-0 items-center gap-6">
             <div className="flex items-center divide-x divide-line/70 rounded-lg bg-paper/70 px-1 py-2 text-center">
               <div className="px-3 first:pl-0">
@@ -850,6 +827,7 @@ function SetupInner() {
               </span>
             </ProgressRing>
           </div>
+          )}
         </div>
 
 
@@ -869,40 +847,9 @@ function SetupInner() {
           onClick={() => setExamplesOpen(true)}
           className="rounded-md px-3 text-small text-ink-soft transition-colors hover:bg-brand/[0.05] hover:text-brand py-1"
         >
-          看 5 个卖点示例
+          卖点示例
         </button>
-        <span className="text-small leading-relaxed text-ink-soft/85 w-auto">
-          一段话讲清这本书，直接发给编辑或朋友
-        </span>
       </div>
-
-      {blank && (
-        <div className="rounded-xl border border-brand/25 bg-brand/[0.04] px-3 py-2.5">
-          <div className="text-small font-medium text-ink">从这三步开始，不用一次填完</div>
-          <div className="mt-2 grid gap-2 grid-cols-3">
-            {[
-              { n: '1', label: '选大类 + 频道', go: () => focusCheck('genre') },
-              { n: '2', label: '写一句卖点', go: () => focusCheck('pitch') },
-              { n: '3', label: '补标签和字数', go: () => focusCheck('tags') },
-            ].map((s) => (
-              <button
-                key={s.n}
-                type="button"
-                onClick={s.go}
-                className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-left text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
-              >
-                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-brand/8 text-micro font-semibold text-brand">
-                  {s.n}
-                </span>
-                <span>{s.label}</span>
-              </button>
-            ))}
-          </div>
-          <p className="mt-1.5 text-small leading-relaxed text-ink-soft/85">
-            顺序点一遍直好：左边填，右边体检会实时告诉你还差哪几项。
-          </p>
-        </div>
-      )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
 
@@ -1065,7 +1012,7 @@ function SetupInner() {
                 })}
               </div>
               <p className="mt-2 text-small leading-relaxed text-ink-soft/85">
-                这三条只能人来判。填完自己念一遍 —— 勾上是给自己留个记号，不参与评分。勾选跟着这本书走，换设备也在。
+                这三条只能人来判：勾上是给自己留记号，不参与评分。
               </p>
             </details>
           </Section>
@@ -1115,7 +1062,7 @@ function SetupInner() {
                 id="field-chapter"
                 label="单章字数"
                 error={chapterError}
-                hint={channelDef ? `当前频道常见：${channelDef.chapterHint}，只作参考。` : '选频道后给参考区间。'}
+                hint={channelDef ? `本频道常见 ${channelDef.chapterHint}` : '选频道后给参考区间。'}
               >
                 <Input
                   type="number"
@@ -1210,11 +1157,6 @@ function SetupInner() {
                 </span>
               </span>
             </div>
-            {checks.length > 7 && (
-              <p className="mt-1 text-small leading-relaxed text-ink-soft/85">
-                通用 7 项 + 本频道 {checks.length - 7} 项硬口径，所以总数是 {checks.length} 项。
-              </p>
-            )}
             <div className="mt-2 flex items-center gap-2">
               <div className="h-1 flex-1 overflow-hidden rounded-full bg-line">
                 <div
@@ -1241,16 +1183,14 @@ function SetupInner() {
               )}
             </div>
             <div className="mt-3 border-t border-line pt-3">
-              <p className="text-small leading-relaxed text-ink-soft/85">
+              <p className={`text-small leading-relaxed ${passed === checks.length ? 'text-ink-soft/85' : 'text-warn-ink'}`}>
                 {passed === checks.length
-                  ? `${checks.length} 项都过了。这只是最低门槛，不等于选题好 —— 往下走之前，自己把卖点念一遍。`
-                  : '这里只检查「有没有想清楚」，不检查「好不好」。○ 是还没填，✗ 才是填了但不成立。'}
+                  ? `${checks.length} 项都过了。门槛而已，念一遍卖点再走。`
+                  : nextTip}
               </p>
-
             </div>
           </div>
 
-          <TermBook />
 
           {channelDef && (
             <div className="rounded-xl border border-line bg-surface p-4">
@@ -1269,17 +1209,6 @@ function SetupInner() {
               <ChannelGlossary def={channelDef} />
             </div>
           )}
-
-          <div
-            className={`rounded-xl border p-4 text-small leading-relaxed ${
-              passed === checks.length
-                ? 'border-brand/25 bg-brand/[0.05] text-ink'
-                : 'border-warn-line bg-warn-bg/60 text-warn-ink'
-            }`}
-          >
-            <div className="font-semibold">下一步建议</div>
-            <p className="mt-1.5">{nextTip}</p>
-          </div>
 
 
         </div>
@@ -1350,7 +1279,7 @@ function SetupInner() {
         items={checks.map(({ label, ok }) => ({ label, ok }))}
         to="/direction"
         nextLabel="② 方向"
-        note="选题能往下走了。想看同类热度榜可随时打开「市场调研（可选）」；不急，直先去②把视角、爽点、主线定下来。"
+        note="下一步：② 方向，把视角、爽点和主线定下来。"
       />
     </div>
   )
