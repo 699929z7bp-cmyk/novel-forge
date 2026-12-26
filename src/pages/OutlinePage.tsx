@@ -432,7 +432,7 @@ function OutlineInner() {
           updatedAt: t0,
         })),
       )
-      toast(`建了 ${suggest} 卷，按每卷 ${wan(VOLUME_WORDS.wordsPerVolume)} 万字估的；章范围等细纲拆完再标`)
+      toast(`建了 ${suggest} 卷，按每卷 ${wan(VOLUME_WORDS.wordsPerVolume)}字估的；章范围等细纲拆完再标`)
     } catch (err) {
       // 写库失败要留痕并明确提示，不能静默；成功反馈只在写进去之后给
       noteError(err, 'outline-seed')
@@ -531,12 +531,16 @@ function OutlineInner() {
       <PageHeader
         step="④"
         title="大纲"
-        desc="长篇按分卷写，每卷四件事：卷目标 / 卷内冲突 / 卷末高潮 / 卷末钩子。伏笔有自己的簿子 —— 只写在脑子里的伏笔，60 万字时自己都会忘。"
+        desc="长篇按分卷写，每卷四件事：卷目标 / 卷内冲突 / 卷末高潮 / 卷末钩子。"
         actions={
           <div className="flex items-center gap-1.5">
             {readOnly && <Badge tone="warn">只读 · {role}</Badge>}
             <Badge>{sorted.length} 卷</Badge>
-            {plannedChapters > 0 && <Badge tone="muted">{plannedChapters} 章 · 约 {wan(plannedWords)}字</Badge>}
+            {plannedChapters > 0 && (
+              <Badge tone="muted">
+                规划 {plannedChapters} 章 · 约 {wan(plannedWords)}字
+              </Badge>
+            )}
           </div>
         }
       />
@@ -567,7 +571,7 @@ function OutlineInner() {
                 ))}
               </ul>
               <p className="mt-1.5 text-small text-ink-soft/85">
-                现在 {sorted.length} 卷 · 单卷 {wan(VOLUME_WORDS.idealMin)}–{wan(VOLUME_WORDS.idealMax)} 万字 · 四件事（目标 / 冲突 / 高潮 / 钩子）缺一件，分卷体检会报
+                现在 {sorted.length} 卷 · 单卷 {wan(VOLUME_WORDS.idealMin)}–{wan(VOLUME_WORDS.idealMax)}字 · 四件事（目标 / 冲突 / 高潮 / 钩子）缺一件，分卷体检会报
               </p>
             </details>
           )}
@@ -584,18 +588,15 @@ function OutlineInner() {
             </div>
           ) : (
             <div className="space-y-2">
-              {noRange && (
-                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line/70 bg-paper-deep/35 px-3 py-1.5 text-small leading-relaxed text-ink-soft">
-                  <Badge tone="muted">待检查</Badge>
-                  <span className="min-w-0">还没标章范围 —— 区间与配比检查暂不生效。</span>
+              {liveIssues.length === 0 && (
+                <div className="rounded-lg border border-line/70 bg-paper-deep/35 px-3 py-1.5 text-small leading-relaxed text-ink-soft">
+                  <Badge tone="muted">待检查</Badge> 还没标章范围 —— 区间与配比检查暂不生效。
                 </div>
-              )}
-              {liveIssues.length === 0 && noRange && (
-                <div className="text-small text-ink-soft">四件事都写了；标完章范围再查区间与字量。</div>
               )}
               {liveIssues.length > 0 && (
                 <details className="rounded-lg border border-line/70 bg-paper/40 px-3 py-1.5">
                   <summary className="flex cursor-pointer select-none flex-wrap items-center gap-x-2 gap-y-1 text-small leading-relaxed">
+                    {noRange && <Badge tone="muted">待检查</Badge>}
                     {redIssues.length > 0 && <Badge tone="danger">矛盾 {redIssues.length}</Badge>}
                     {yellowIssues.length > 0 && <Badge tone="warn">注意 {yellowIssues.length}</Badge>}
                     {leadIssue && <span className="min-w-0 text-ink/85">先修：{leadIssue.title}</span>}
@@ -650,7 +651,7 @@ function OutlineInner() {
 
       <Section
         title="分卷大纲"
-        desc={`每卷 ${wan(VOLUME_WORDS.idealMin)}–${wan(VOLUME_WORDS.idealMax)} 万字，卷末必须有大高潮。填了「起始章 / 结束章」之后，导出就能按卷拆文件。`}
+        desc={`每卷 ${wan(VOLUME_WORDS.idealMin)}–${wan(VOLUME_WORDS.idealMax)}字，卷末必须有大高潮。填了「起始章 / 结束章」之后，导出就能按卷拆文件。`}
         actions={
           <>
             <Link to="/characters" className="text-small text-brand hover:underline">
@@ -769,7 +770,7 @@ function OutlineInner() {
             <span className="min-w-0">
               <span className="block text-small font-medium text-ink">按目标字数先建 {suggest} 卷</span>
               <span className="mt-0.5 block text-small text-ink-soft">
-                目标 {wan(project.targetWords)}字，按每卷 {wan(VOLUME_WORDS.wordsPerVolume)} 万字估；四件事和章范围都空着，慢慢填
+                目标 {wan(project.targetWords)}字，按每卷 {wan(VOLUME_WORDS.wordsPerVolume)}字估；四件事和章范围都空着，慢慢填
               </span>
               <span className="mt-0.5 block text-small text-ink-soft/85">
                 目标字数 / 单章字数留空时，按 {wan(pref.targetWords)} 字、{pref.chapterWords} 字/章兜底估算；可在设置 · 写作偏好里改。
@@ -876,7 +877,7 @@ function OutlineInner() {
               </>
             )
           }}
-          empty="先定卷数与每卷目标。三幕式只适合短篇，长篇用分卷。"
+          empty="先定卷数与每卷目标。"
         />
       </Section>
 
@@ -921,8 +922,7 @@ function OutlineInner() {
           role="status"
           className="panel px-4 py-2.5 text-small leading-relaxed text-ink-soft"
         >
-          当前身份「{role}」只能查看大纲：卷目标 / 冲突 / 高潮 / 钩子不能改，新增、删除、建卷都在写库前再拦一次。
-          {ROLE_HINT[role]} 要改卷纲，在「协作与权限」切回作者。
+          当前身份「{role}」只读 · {ROLE_HINT[role]}改卷纲在「协作与权限」切回作者。
         </div>
       )}
 
