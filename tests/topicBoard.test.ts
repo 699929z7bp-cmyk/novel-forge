@@ -2,22 +2,18 @@ import './support'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  ADMIT_SCORE,
   RISK_LIST,
   clamp25,
   clusterScans,
   emptyBoard,
   emptyScan,
   filledScans,
-  gapToAdmit,
   normalizeBoard,
-  ringTotal,
   topicGate,
 } from '../src/lib/topicBoard'
 
-const board = (rings: [number, number, number, number], scans = 0, risks = 0) => ({
+const board = (scans = 0, risks = 0) => ({
   ...emptyBoard(1),
-  rings: { topic: rings[0], selling: rings[1], competition: rings[2], compliance: rings[3] },
   scans: Array.from({ length: scans }, (_, i) => ({ ...emptyScan(), book: `书${i}` })),
   risks: RISK_LIST.slice(0, risks),
 })
@@ -31,12 +27,6 @@ test('clamp25：越界收敛、小数取整、非数字归 0', () => {
   assert.equal(clamp25('abc'), 0)
 })
 
-test('ringTotal：四环相加，缺字段按 0 算', () => {
-  assert.equal(ringTotal({ topic: 20, selling: 20, competition: 20, compliance: 20 }), 80)
-  assert.equal(ringTotal(undefined), 0)
-  assert.equal(ringTotal({ topic: 25, selling: 0, competition: 0, compliance: 0 }), 25)
-})
-
 test('normalizeBoard：脏数据不崩，未知避雷与超长扫榜被裁掉', () => {
   const raw = {
     rings: { topic: 99, selling: -3, competition: 'x', compliance: 7.6 },
@@ -45,6 +35,7 @@ test('normalizeBoard：脏数据不崩，未知避雷与超长扫榜被裁掉', 
     updatedAt: 123,
   }
   const b = normalizeBoard(raw, 9)
+  // 旧四环分数只做收敛，不再参与判定
   assert.deepEqual(b.rings, { topic: 25, selling: 0, competition: 0, compliance: 8 })
   assert.equal(b.scans.length, 60)
   assert.deepEqual(b.risks, ['题材已过时'])
@@ -59,37 +50,36 @@ test('扫榜计数：只有书名算填了', () => {
   assert.equal(filledScans(list), 1)
 })
 
-test('准入：79 分差 1 分不准入，80 分且证据齐才准入', () => {
-  const ev = { benchmarkCount: 2, pitchLen: 20 }
-  const low = topicGate(board([20, 20, 20, 19], 3, 1), ev)
-  assert.equal(low.counts.score, 79)
-  assert.equal(low.ok, false)
-  assert.equal(low.items.find((i) => i.key === 'score')!.ok, false)
-
-  const ok = topicGate(board([20, 20, 20, 20], 3, 1), ev)
-  assert.equal(ok.counts.score, 80)
-  assert.equal(ok.ok, true)
-  assert.equal(ok.done, ok.total)
+test('准入：四条证据，缺一条就不准入', () => {
+  const ev = { benchmarkCount: 2, pitchLen: 15 }
+  assert.equal(topicGate(board(3, 1), ev).ok, true)
+  assert.equal(topicGate(board(3, 1), { benchmarkCount: 2, pitchLen: 14 }).ok, false, '卖点 14 字不够')
+  assert.equal(topicGate(board(3, 1), { benchmarkCount: 1, pitchLen: 15 }).ok, false, '对标 1 本不够')
+  assert.equal(topicGate(board(2, 1), ev).ok, false, '扫榜 2 条不够')
+  assert.equal(topicGate(board(3, 0), ev).ok, false, '避雷 0 条不够')
 })
 
-test('准入：五项逐一卡，缺一项就不准入', () => {
-  const full = board([25, 25, 25, 25], 3, 1)
-  assert.equal(topicGate(full, { benchmarkCount: 2, pitchLen: 15 }).ok, true)
-  assert.equal(topicGate(full, { benchmarkCount: 2, pitchLen: 14 }).ok, false, '卖点 14 字不够')
-  assert.equal(topicGate(full, { benchmarkCount: 1, pitchLen: 15 }).ok, false, '对标 1 本不够')
-  assert.equal(topicGate(board([25, 25, 25, 25], 2, 1), { benchmarkCount: 2, pitchLen: 15 }).ok, false, '扫榜 2 条不够')
-  assert.equal(topicGate(board([25, 25, 25, 25], 3, 0), { benchmarkCount: 2, pitchLen: 15 }).ok, false, '避雷 0 条不够')
-  const g = topicGate(board([25, 25, 25, 25], 2, 1), { benchmarkCount: 2, pitchLen: 15 })
-  assert.equal(g.done, 4)
-  assert.equal(g.total, 5)
-  assert.match(g.items.find((i) => i.key === 'scans')!.label, /当前 2/)
+test('准入：四条都是可数的证据，不再有分数项', () => {
+  const g = topicGate(board(2, 1), { benchmarkCount: 2, pitchLen: 15 })
+  assert.equal(g.total, 4)
+  assert.equal(g.done, 3)
+  assert.deepEqual(
+    g.items.map((i) => i.key),
+    ['scans', 'benchmarks', 'selling', 'risks'],
+  )
+  assert.equal(g.items.find((i) => i.key === 'scans')!.label, '扫榜 ≥ 3 条（当前 2）')
+  assert.equal(g.items.find((i) => i.key === 'scans')!.has, 2)
+  assert.equal(g.items.find((i) => i.key === 'scans')!.need, 3)
+  // 任何一条都不许再出现「分」
+  assert.ok(g.items.every((i) => !i.label.includes('分')), '证据文案不该出现分数')
+  assert.deepEqual(g.counts, { scans: 2, benchmarks: 2, selling: 15, risks: 1 })
 })
 
-test('差多少分：封顶 0，不低于准入线外溢', () => {
-  assert.equal(gapToAdmit(0), ADMIT_SCORE)
-  assert.equal(gapToAdmit(79), 1)
-  assert.equal(gapToAdmit(80), 0)
-  assert.equal(gapToAdmit(120), 0)
+test('准入：旧数据里的四环分数不影响判定', () => {
+  const full = { ...board(3, 1), rings: { topic: 0, selling: 0, competition: 0, compliance: 0 } }
+  assert.equal(topicGate(full, { benchmarkCount: 2, pitchLen: 15 }).ok, true, '四环归零也不该拦住证据齐的项目')
+  const high = { ...board(0, 0), rings: { topic: 25, selling: 25, competition: 25, compliance: 25 } }
+  assert.equal(topicGate(high, { benchmarkCount: 0, pitchLen: 0 }).ok, false, '四环满分也不能顶替证据')
 })
 
 test('扫榜聚类：按题材计数降序，空题材与未填书名的跳过', () => {

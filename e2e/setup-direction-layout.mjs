@@ -189,8 +189,30 @@ try {
     })
     console.log(`  满态 ${w}: scrollHeight=${m.sh} 横向溢出=${m.ox}`)
     ok(`满态 ${w} 横向不溢出`, m.ox <= 0, m.ox)
-    if (w === 1440) ok('满态 1440 高度 ≤ 2520', m.sh <= 2520, m.sh)
+    if (w === 1440) ok('满态 1440 高度 ≤ 2350（批次 C 后收紧）', m.sh <= 2350, m.sh)
   }
+
+  /* ---------- 批次 C：四环分数改成四条证据 ---------- */
+  const market = page2.locator('#sec-market')
+  const mText = await market.innerText()
+  for (const gone of ['四环总分', '准入线 80 分', '25 分 =', '/100', '还差 ']) {
+    ok(`满态不含「${gone}」`, !mText.includes(gone), mText.includes(gone))
+  }
+  const ev = (await page2.locator('[data-testid="topic-total"]').innerText()).replace(/\s+/g, '')
+  ok('证据计数是 N/4', /^\d\/4$/.test(ev), ev)
+  for (const k of ['scans', 'benchmarks', 'selling', 'risks']) {
+    ok(`四条证据里有 ${k}`, (await page2.locator(`[data-testid="ev-${k}"]`).count()) === 1, k)
+  }
+  ok('证据行文案不含「分」', !(await page2.locator('ul[aria-label="四条证据"]').innerText()).includes('分'), '')
+  await page2.locator('[data-testid="ev-risks"]').click()
+  await sleep(600)
+  const inView = await page2.locator('#risk').evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    return r.top < innerHeight && r.bottom > 0
+  })
+  ok('点证据行会滚到对应输入区', inView, inView)
+  await page2.setViewportSize({ width: 1440, height: 1000 })
+  await sleep(300)
 
   ok('空态无未捕获异常', page.__errors.length === 0, page.__errors.slice(0, 2))
   ok('满态无未捕获异常', page2.__errors.length === 0, page2.__errors.slice(0, 2))

@@ -59,21 +59,21 @@ test('卖点示例：任何大类都给满 5 条，同大类排前面', () => {
   assert.equal(xianxia.length, 5)
   assert.ok(xianxia.every((x) => x.line && x.note))
 })
-test('选题卡：有立项结论时单列一行，准入与否都说清楚', () => {
-  const admitted = topicCardText({
+test('选题卡：立项一行只说四条证据，不再报四环分数', () => {
+  const full = topicCardText({
     title: '修剑人',
     passed: 8,
     total: 8,
-    rings: { total: 83, admitted: true, evidenceDone: 5, evidenceTotal: 5 },
+    evidence: { done: 4, total: 4 },
   })
-  assert.match(admitted, /立项：四环 83\/100 · 已准入/)
+  assert.match(full, /立项：四条证据 4\/4/)
 
-  const rejected = topicCardText({
-    title: '修剑人',
-    rings: { total: 62, admitted: false, evidenceDone: 3, evidenceTotal: 5 },
-  })
-  assert.match(rejected, /立项：四环 62\/100 · 未准入（门槛 80 · 证据 3\/5）/)
+  const partial = topicCardText({ title: '修剑人', evidence: { done: 3, total: 4 } })
+  assert.match(partial, /立项：四条证据 3\/4（还差 1 项）/)
+  assert.ok(!partial.includes('四环'), '旧的四环说法不该再出现')
+  assert.ok(!partial.includes('/100'), '不再输出百分制')
 
-  // 没有四环记录的老书：整行不出现，不输出「四环 0/100」
+  // 没有市场证据记录的老书：整行不出现，不输出「四条证据 0/0」
   assert.ok(!topicCardText({ title: '老书' }).includes('立项：'))
 })
+

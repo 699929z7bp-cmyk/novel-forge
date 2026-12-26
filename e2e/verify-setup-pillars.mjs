@@ -136,28 +136,18 @@ try {
   /* ---------- 选题页：四环 ---------- */
   await page.goto(`${BASE}/#/setup`)
   await page.waitForSelector('#sec-market', { timeout: 20000 })
-  const total = page.locator('[data-testid="topic-total"]')
+  const evCount = page.locator('[data-testid="topic-total"]')
   const verdict = page.locator('[data-testid="topic-verdict"]')
-  near('空态四环总分 0', await total.innerText(), '0')
-  check('空态徽章提示还差 80 分', (await verdict.innerText()).includes('还差 80 分'), true)
+  const evText = async () => (await page.locator('ul[aria-label="四条证据"]').innerText()).replace(/\s+/g, '')
 
-  const ring = (label) => page.locator(`input[aria-label="${label} 评分"]`)
-  await ring('题材').fill('20')
-  await ring('卖点').fill('20')
-  await ring('竞争').fill('20')
-  await sleep(200)
-  near('三环 60 分', await total.innerText(), '60')
-  check('60 分仍提示差 20 分', (await verdict.innerText()).includes('还差 20 分'), true)
+  // 种子：卖点已写、对标 2 本 → 空态 2/4
+  near('空态证据 2/4', (await evCount.innerText()).replace(/\s+/g, ''), '2/4')
+  check('空态徽章提示差 2 项', (await verdict.innerText()).includes('差 2 项'), true)
 
-  await ring('合规').fill('19')
-  await sleep(200)
-  near('79 分（差 1 分）', await total.innerText(), '79')
-  check('79 分不准入且提示差 1 分', (await verdict.innerText()).includes('还差 1 分'), true)
-
-  await ring('合规').fill('20')
-  await sleep(250)
-  near('80 分', await total.innerText(), '80')
-  check('80 分但证据未齐：不再提示差多少分', (await verdict.innerText()).includes('分数够了'), true)
+  const marketText = await page.locator('#sec-market').innerText()
+  for (const gone of ['四环总分', '准入线 80 分', '25 分 =', '还差 ', '/100']) {
+    check(`不再出现「${gone}」`, marketText.includes(gone), false)
+  }
 
   /* ---------- 扫榜 / 避雷 ---------- */
   const addScan = page.getByRole('button', { name: '加一条' })
@@ -166,22 +156,21 @@ try {
     await page.locator(`input[aria-label="扫榜第 ${i + 1} 条 书名"]`).fill(`榜单书${i + 1}`)
   }
   await sleep(250)
-  const gateText = await page.locator('ul[aria-label="准入五项"]').innerText()
-  check('扫榜 3 条已满足', /扫榜 ≥ 3 条（当前 3）/.test(gateText), true)
-  check('对标 2 本（复用对标表）已满足', /对标书 ≥ 2 本（当前 2）/.test(gateText), true)
-  check('卖点字数已满足', /一句话卖点 ≥ 15 字/.test(gateText), true)
-  check('避雷未勾时判定未满足', /已识别避雷 ≥ 1 条（当前 0）/.test(gateText), true)
+  near('扫榜 3 条后证据 3/4', (await evCount.innerText()).replace(/\s+/g, ''), '3/4')
+  const ev3 = await evText()
+  check('证据行标出扫榜 3/3', /扫榜≥3条3\/3/.test(ev3), true)
+  check('证据行标出卖点字数', /一句话卖点≥15字\d+\/15/.test(ev3), true)
+  check('避雷未勾时是 0/1', (await page.locator('[data-testid="ev-risks"]').innerText()).replace(/\s+/g, '').includes('0/1'), true)
 
   await page.getByRole('button', { name: '开局拖沓', exact: true }).click()
   await sleep(300)
-  const gateText2 = await page.locator('ul[aria-label="准入五项"]').innerText()
-  check('勾一条避雷后五项齐', /已识别避雷 ≥ 1 条（当前 1）/.test(gateText2), true)
-  check('准入徽章出现', (await verdict.innerText()).includes('准入'), true)
+  near('勾一条避雷后 4/4', (await evCount.innerText()).replace(/\s+/g, ''), '4/4')
+  check('徽章改成证据齐', (await verdict.innerText()).includes('证据齐'), true)
 
   /* ---------- 刷新持久化 ---------- */
   await page.reload()
   await page.waitForSelector('#sec-market', { timeout: 20000 })
-  near('刷新后四环仍是 80', await page.locator('[data-testid="topic-total"]').innerText(), '80')
+  near('刷新后仍是 4/4', (await page.locator('[data-testid="topic-total"]').innerText()).replace(/\s+/g, ''), '4/4')
   near('刷新后扫榜仍是 3 条', await page.locator('input[aria-label="扫榜第 3 条 书名"]').inputValue(), '榜单书3')
   check('刷新后避雷仍是 1 条', await page.getByRole('button', { name: '开局拖沓', exact: true }).getAttribute('aria-pressed'), 'true')
 
@@ -231,22 +220,22 @@ try {
   await openWriting()
   await page.waitForSelector('[data-testid="ov-topic-score"]', { timeout: 25000 })
   const scoreTile = await page.locator('[data-testid="ov-topic-score"]').innerText()
-  check('总览四环总分 80', scoreTile.includes('80'), true)
-  check('总览显示已准入', scoreTile.includes('已准入'), true)
+  check('总览四条证据 4/4', scoreTile.includes('4/4'), true)
+  check('总览显示证据齐', scoreTile.includes('证据齐'), true)
   const pillarTile = await page.locator('[data-testid="ov-pillars"]').innerText()
   check('总览五支柱 35%', pillarTile.includes('35'), true)
   check('① 完成时阶段值仍是题材 · 频道', (await page.getByText('玄幻 · 男频免费').count()) > 0, true)
 
-  // 把题材环拉回 0：四环 60 分，准入立刻失效，总览与 ① 一起改口
+  // 删掉一条扫榜：证据掉回 3/4，准入立刻失效，总览与 ① 一起改口
   await page.goto(`${BASE}/#/setup`)
   await page.waitForSelector('#sec-market', { timeout: 20000 })
-  await page.locator('input[aria-label="题材 评分"]').fill('0')
+  await page.getByRole('button', { name: '删除第 1 条扫榜记录' }).click()
   await sleep(700)
   await page.goto(`${BASE}/#/overview`)
   await openWriting()
   await page.waitForSelector('[data-testid="ov-topic-score"]', { timeout: 25000 })
-  check('四环掉回 60 后总览改说未准入', (await page.locator('[data-testid="ov-topic-score"]').innerText()).includes('未准入'), true)
-  check('① 的阶段值改说证据缺口 4/5', (await page.getByText('证据 4/5').count()) > 0, true)
+  check('少一条扫榜后总览改说还差', (await page.locator('[data-testid="ov-topic-score"]').innerText()).includes('还差'), true)
+  check('① 的阶段值改说证据缺口 3/4', (await page.getByText('证据 3/4').count()) > 0, true)
 
   check('全程无页面异常', errors, [])
   await ctx.close()

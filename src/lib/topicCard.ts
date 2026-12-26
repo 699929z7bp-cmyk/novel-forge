@@ -20,8 +20,8 @@ export interface TopicCardInput {
   /** 体检通过项 / 总项；不知道就不传，不硬凑一个 7/7 */
   passed?: number
   total?: number
-  /** 市场准入（四环总分 + 五项证据）；没有四环记录就不传，整行不出现 */
-  rings?: { total: number; admitted: boolean; evidenceDone: number; evidenceTotal: number }
+  /** 四条证据（扫榜 / 对标 / 卖点 / 避雷）；没有市场证据就不传，整行不出现 */
+  evidence?: { done: number; total: number }
 }
 
 /** 字数换成人话：1500000 → 150 万；15000 → 1.5 万；800 → 800 字 */
@@ -64,15 +64,11 @@ export function topicCardText(p: TopicCardInput): string {
 
   if (p.total && p.total > 0) lines.push('体检：' + (p.passed ?? 0) + '/' + p.total)
 
-  /* 立项一行：编辑最关心的不是「填了几个空」，是「这个选题过没过市场准入」 */
-  if (p.rings) {
-    const r = p.rings
-    lines.push(
-      '立项：四环 ' +
-        r.total +
-        '/100 · ' +
-        (r.admitted ? '已准入' : '未准入（门槛 80 · 证据 ' + r.evidenceDone + '/' + r.evidenceTotal + '）'),
-    )
+  /* 立项一行：编辑最关心的不是「填了几个空」，是「这个选题作者做过功课没有」 */
+  if (p.evidence && p.evidence.total > 0) {
+    const e = p.evidence
+    const rest = e.total - e.done
+    lines.push('立项：四条证据 ' + e.done + '/' + e.total + (rest > 0 ? '（还差 ' + rest + ' 项）' : ''))
   }
 
   return lines.join('\n')

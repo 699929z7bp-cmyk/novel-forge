@@ -42,7 +42,7 @@ export interface StageStatusInput {
   /** 大纲红线数：填满也拦住「细纲」这一步，和大纲页收口条同一个完成定义 */
   volumeBlocking?: number
   /**
-   * 市场准入（四环 80 分 + 五项证据）：这里只收结论，算式在 lib/topicBoard.topicGate。
+   * 市场准入（四条证据：扫榜 / 对标 / 卖点 / 避雷）：这里只收结论，算式在 lib/topicBoard.topicGate。
    * 不传 = 这一层不参与判定（侧栏圆点等调用不为难）；总览显式传，于是
    * 「体检 8/8、四环 40 分」不会再被标成完成。
    */

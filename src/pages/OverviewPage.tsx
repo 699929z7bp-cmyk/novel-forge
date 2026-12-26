@@ -395,7 +395,7 @@ function OverviewInner() {
       withText.length === sorted.length ? undefined : sorted.find((c) => countWords(c.content) === 0)
 
     const dirStatus = getDirectionStatus(data.direction, project, sorted, characters, styleOfContent(sorted))
-    /** 立项体检：四环准入（分数 + 证据）与五支柱定调门槛——都属于「填满不等于成立」的判断 */
+    /** 立项体检：四条证据与五支柱定调门槛——都属于「填满不等于成立」的判断 */
     const board = normalizeBoard(data.topicBoards ?? emptyBoard(projectId), projectId)
     const gate = topicGate(board, { benchmarkCount: data.benchmarkCount, pitchLen: (project.pitch ?? '').trim().length })
     const pillarList = pillarsOf(pillarValues(data.direction, project))
@@ -476,7 +476,7 @@ function OverviewInner() {
       retentionCount: data.retention.length,
       foreshadowCount: foreshadows.length,
       settingFilled,
-      // 选题这一步的完成口径加上市场准入：体检 8/8 但四环 40 分，总览不再标完成
+      // 选题这一步的完成口径加上市场准入：体检 8/8 但四条证据没齐，总览不再标完成
       topicGate: gate,
     })
     const stageList = statuses.map((s) => {
@@ -1306,53 +1306,35 @@ function OverviewInner() {
       </Card>
       )}
 
-      {/* 立项体检：填满只是入场券。四环分数＋证据、五支柱是否成调，才算这一步真的立住了 */}
+      {/* 立项体检：填满只是入场券。四条证据做没做过、五支柱是否成调，才算这一步真的立住了 */}
       {view && (
         <Card
           title="立项体检"
-          desc="选题看四环分数与证据，方向看五支柱是否成调。这两项决定 ① 和 ② 在流水线上能不能标完成。"
+          desc="选题看四条证据，方向看五支柱是否成调。这两项决定 ① 和 ② 在流水线上能不能标完成。"
           actions={
             <span className="text-small tabular-nums text-ink-soft">
-              {view.gate.counts.score}/100 · 五支柱 {view.pillarG.pct}%
+              证据 {view.gate.done}/{view.gate.total} · 五支柱 {view.pillarG.pct}%
             </span>
           }
         >
-          <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 xl:grid-cols-3">
             <Link
               to="/setup#sec-market"
               data-testid="ov-topic-score"
               className="min-w-0 rounded-xl border border-line/70 bg-paper/40 px-3 py-2.5 transition-colors hover:border-brand/45"
             >
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-small text-ink-soft">四环总分</span>
-                <Badge tone={view.gate.ok ? 'brand' : 'muted'}>{view.gate.ok ? '已准入' : '未准入'}</Badge>
-              </div>
-              <div className="mt-1 text-lg font-semibold tabular-nums text-ink">
-                {view.gate.counts.score}
-                <span className="ml-0.5 text-small font-normal text-ink-soft">/100</span>
-              </div>
-              <div className="mt-0.5 text-small text-ink-soft">
-                门槛 80 · 扫榜 {view.gate.counts.scans} 条 · 对标 {view.gate.counts.benchmarks} 本
-              </div>
-            </Link>
-
-            <Link
-              to="/setup#sec-market"
-              data-testid="ov-topic-evidence"
-              className="min-w-0 rounded-xl border border-line/70 bg-paper/40 px-3 py-2.5 transition-colors hover:border-brand/45"
-            >
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-small text-ink-soft">准入证据</span>
-                <span className="text-small tabular-nums text-ink-soft">{view.gate.done}/{view.gate.total}</span>
+                <span className="text-small text-ink-soft">选题证据</span>
+                <Badge tone={view.gate.ok ? 'brand' : 'muted'}>{view.gate.ok ? '证据齐' : '还差'}</Badge>
               </div>
               <div className="mt-1 text-lg font-semibold tabular-nums text-ink">
                 {view.gate.done}
-                <span className="ml-0.5 text-small font-normal text-ink-soft">/5 项</span>
+                <span className="ml-0.5 text-small font-normal text-ink-soft">/{view.gate.total} 项</span>
               </div>
               <div className="mt-0.5 truncate text-small text-ink-soft">
                 {view.gate.ok
-                  ? '分数、扫榜、对标、卖点、避雷都齐了'
-                  : view.gate.items.filter((i) => !i.ok).map((i) => i.label.split('（')[0]).slice(0, 2).join(' · ')}
+                  ? '扫榜、对标、卖点、避雷都有据'
+                  : view.gate.items.filter((i) => !i.ok).map((i) => i.name).slice(0, 2).join(' · ')}
               </div>
             </Link>
 
