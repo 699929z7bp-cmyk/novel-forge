@@ -136,6 +136,51 @@ try {
   const saved = await page.locator('#vol-1 [data-field="goal"] textarea').first().inputValue()
   check('折叠态下改的字段刷新后还在', saved, '改过的卷目标：下元节前必须拿到真账册。')
 
+  /* F1 / F3：加一卷与列表分离；筛选、展开、全选、计数在一条线上 */
+  const geo2 = await page.evaluate(() => {
+    const main = document.querySelector('#main')
+    const box = (el) => { const r = el.getBoundingClientRect(); return { t: Math.round(r.top), m: Math.round(r.top + r.height / 2), w: Math.round(r.width), c: Math.round(r.left + r.width / 2) } }
+    const search = [...document.querySelectorAll('input')].find((i) => /搜索/.test(i.placeholder || ''))
+    const expandAll = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '全部展开')
+    const all = [...document.querySelectorAll('button')].find((b) => /^全选当前/.test(b.textContent.trim()))
+    const count = [...document.querySelectorAll('span')].find((x) => /^\d+\/\d+$/.test(x.textContent.trim()) && x.children.length === 0)
+    const addBtn = [...document.querySelectorAll('button')].find((b) => /^\+\s*加一卷/.test(b.textContent.trim()))
+    const renum = [...document.querySelectorAll('button')].find((b) => /卷号/.test(b.textContent))
+    return {
+      search: search && box(search), expandAll: expandAll && box(expandAll), all: all && box(all), count: count && box(count),
+      add: addBtn && box(addBtn), mainC: (() => { const r = main.getBoundingClientRect(); return Math.round(r.left + r.width / 2) })(),
+      renum: renum ? renum.textContent.trim() : null,
+    }
+  })
+  const tops = [geo2.search, geo2.expandAll, geo2.all, geo2.count].filter(Boolean).map((x) => x.t)
+  const mids = [geo2.search, geo2.expandAll, geo2.all, geo2.count].filter(Boolean).map((x) => x.m)
+  check('工具条四项同一行', tops.length === 4 && Math.max(...mids) - Math.min(...mids) <= 6, true)
+  check('加一卷不再占整行', geo2.add.w < 260, true)
+  check('加一卷居中', Math.abs(geo2.add.c - geo2.mainC) < 60, true)
+  hasNot('卷号连续时不提示跳号', (await page.locator('#main').innerText()), '卷号有跳号')
+
+  /* F5：造一个跳号 → 工具条出现提示 → 两次点击归一 → 提示消失、卷号回到 1..N */
+  await page.evaluate(async () => {
+    const db = await new Promise((res) => { const r = indexedDB.open('novel-forge'); r.onsuccess = () => res(r.result) })
+    await new Promise((res) => { const tx = db.transaction(['volumes'], 'readwrite'); tx.objectStore('volumes').delete(3); tx.oncomplete = res })
+  })
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await sleep(2400)
+  const gapBtn = page.getByRole('button', { name: /卷号有跳号|再点一次确认/ })
+  check('卷号跳号时工具条给提示', await gapBtn.count(), 1)
+  await gapBtn.click()
+  await sleep(300)
+  check('第一下只是瞄准', (await gapBtn.innerText()).trim(), '再点一次确认')
+  await gapBtn.click()
+  await sleep(1800)
+  check('归一后提示消失', await page.getByRole('button', { name: /卷号有跳号|再点一次确认/ }).count(), 0)
+  const idxAfter = await page.evaluate(async () => {
+    const db = await new Promise((res) => { const r = indexedDB.open('novel-forge'); r.onsuccess = () => res(r.result) })
+    const rows = await new Promise((res) => { const r = db.transaction(['volumes']).objectStore('volumes').getAll(); r.onsuccess = () => res(r.result) })
+    return rows.map((v) => v.index).sort((a, b) => a - b).join(',')
+  })
+  check('归一后卷号是 1..N', idxAfter, '1,2,3,4,5,6,7,8,9,10,11')
+
   /* 0 卷空态 */
   await page.evaluate(async () => {
     const db = await new Promise((res) => {
