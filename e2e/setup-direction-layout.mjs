@@ -143,6 +143,33 @@ try {
     if (w === 960) ok('空态 960 高度 ≤ 3050', m.sh <= limit, m.sh)
   }
 
+  /* ---------- 批次 B：断点（两栏常驻，宽度单调） ---------- */
+  const geom = []
+  for (const w of [960, 1024, 1440]) {
+    await page.setViewportSize({ width: w, height: 1000 })
+    await sleep(350)
+    const g = await page.evaluate(() => {
+      const main = document.getElementById('main')
+      const left = document.getElementById('sec-genre')?.closest('div.space-y-5')
+      const card = [...main.querySelectorAll('span')].find((s) => s.textContent?.trim() === '选题体检')
+      return {
+        w: innerWidth,
+        left: left ? Math.round(left.getBoundingClientRect().width) : 0,
+        checkTop: card ? Math.round(card.getBoundingClientRect().top) : -1,
+        ox: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      }
+    })
+    geom.push(g)
+    console.log(`  ${w}: 左栏 ${g.left} / 体检 top ${g.checkTop} / 溢出 ${g.ox}`)
+  }
+  ok('960 体检卡与题材同屏（top < 900）', geom[0].checkTop >= 0 && geom[0].checkTop < 900, geom[0].checkTop)
+  ok('1024 体检卡与题材同屏（top < 900）', geom[1].checkTop >= 0 && geom[1].checkTop < 900, geom[1].checkTop)
+  ok('960 左栏 ≥ 390', geom[0].left >= 390, geom[0].left)
+  ok('1024 左栏 ≥ 450', geom[1].left >= 450, geom[1].left)
+  ok('1440 左栏 ≥ 860', geom[2].left >= 860, geom[2].left)
+  ok('左栏宽随窗宽单调增长', geom[0].left < geom[1].left && geom[1].left < geom[2].left, geom.map((g) => g.left))
+  ok('三档无横向溢出', geom.every((g) => g.ox <= 0), geom.map((g) => g.ox))
+
   /* ---------- 满态 ---------- */
   const page2 = await openSetup(true)
   const main2 = page2.locator('#main')

@@ -851,7 +851,7 @@ function SetupInner() {
         </button>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
+      <div className="grid grid-cols-[minmax(0,1fr)_260px] gap-4">
 
 
         <div className="space-y-5">
@@ -1142,7 +1142,7 @@ function SetupInner() {
           </div>
         </div>
 
-        <div className="space-y-4 lg:sticky lg:top-[4.5rem] lg:self-start">
+        <div className="sticky top-[4.5rem] max-h-[calc(100vh-6rem)] space-y-4 self-start overflow-y-auto pb-4">
           <div
             className={`rounded-xl border p-4 transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
               passed === checks.length ? 'border-brand/45 bg-brand/[0.04]' : 'border-line bg-surface'
