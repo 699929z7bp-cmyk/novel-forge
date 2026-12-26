@@ -142,14 +142,8 @@ function OutlineAiPanel({ project, dir, volumes, canEdit }: {
     }
   }
 
-  if (!health.ok) {
-    return (
-      <div className="mb-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-small leading-relaxed text-ink-soft/85">
-        <span>AI 补卷纲 / 评审 —— AI 辅助未开启，</span>
-        <Link to="/ai" className="text-brand underline decoration-brand/25">去配置 →</Link>
-      </div>
-    )
-  }
+  // F4：AI 没开不再在正文里占一行，提示挂在「分卷大纲」的 Section 头上
+  if (!health.ok) return null
 
   const reviewFields: Array<[string, keyof Pick<AiVolumeDraft, 'goal' | 'conflict' | 'climax' | 'hook'>]> = [
     ['目标', 'goal'],
@@ -249,6 +243,9 @@ function OutlineInner() {
   const readOnly = !canEdit
   /** 卷号归一的二次确认：第一下 arm，第二下执行 */
   const [armRenumber, setArmRenumber] = useState(false)
+  /** F4：AI 没开时，提示挪到「分卷大纲」的 Section 头上，不占正文一行 */
+  const ai = useApp((s) => s.ai)
+  const aiOk = aiHealth(ai).ok
   /** 范例卷模板选中项；空字符串表示按题材自动匹配 */
   const [tplKey, setTplKey] = useState('')
   /** 第49项：被忽略的体检项 key（项目维度持久化，忽略后不再重复提出） */
@@ -312,6 +309,9 @@ function OutlineInner() {
   if (!project || !volumes || !chapters) return <div className="h-40 animate-pulse rounded-xl bg-paper-deep" />
 
   const sorted = [...volumes].sort((a, b) => volumeSortKey(a) - volumeSortKey(b))
+  /* F5：卷号是不是 1..N。跳号时工具条上给一个带后果的提示，不跳号就不出声 */
+  const volIndexes = sorted.map((v) => Number(v.index) || 0)
+  const renumberNeeded = sorted.length > 1 && volIndexes.some((n, i) => n !== i + 1)
   const pref = readWritingPref()
   const chapterWords = chapterWordsFallback(project.chapterWords, pref.chapterWords)
   const issues = volumeLint(sorted, chapters, {
@@ -653,23 +653,19 @@ function OutlineInner() {
         title="分卷大纲"
         desc={`每卷 ${wan(VOLUME_WORDS.idealMin)}–${wan(VOLUME_WORDS.idealMax)}字，卷末必须有大高潮。填了「起始章 / 结束章」之后，导出就能按卷拆文件。`}
         actions={
-          <>
+          <span className="flex items-center gap-3">
+            {!aiOk && (
+              <span className="text-small text-ink-soft/85">
+                AI 未开启 ·{' '}
+                <Link to="/ai" className="text-brand hover:underline">
+                  去配置
+                </Link>
+              </span>
+            )}
             <Link to="/characters" className="text-small text-brand hover:underline">
               人物谱 →
             </Link>
-            {!readOnly && sorted.length > 1 ? (
-              <button
-                type="button"
-                onClick={onRenumberClick}
-                title="按当前上下顺序，把卷号重置为 1、2、3…，消除中间空洞"
-                className={`text-small underline decoration-line underline-offset-2 hover:text-ink ${
-                  armRenumber ? 'text-danger-ink' : 'text-ink-soft'
-                }`}
-              >
-                {armRenumber ? '再点一次确认归一' : '卷号重排归一'}
-              </button>
-            ) : null}
-          </>
+          </span>
         }
       >
         {ranged.length > 0 && (
@@ -821,6 +817,22 @@ function OutlineInner() {
           addLabel="加一卷"
           onReorder={moveVolume}
           onAdd={addVolume}
+          toolbarActions={
+            !readOnly && sorted.length > 1 && renumberNeeded ? (
+              <button
+                type="button"
+                onClick={onRenumberClick}
+                title={`现在是第 ${volIndexes.join('、')} 卷；归一后按当前上下顺序重排成 1–${sorted.length}，导出按卷拆文件时文件名才连得上`}
+                className={`inline-flex h-7 shrink-0 items-center rounded-md border px-2 transition-colors ${
+                  armRenumber
+                    ? 'border-danger-line-strong bg-danger-bg text-danger-ink'
+                    : 'border-warn-line bg-warn-bg text-warn-ink hover:border-warn-line-strong'
+                }`}
+              >
+                {armRenumber ? '再点一次确认' : '卷号有跳号 · 归一'}
+              </button>
+            ) : null
+          }
           cardId={(v) => `vol-${v.id}`}
           rowAside={
             readOnly

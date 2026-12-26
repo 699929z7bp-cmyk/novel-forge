@@ -392,7 +392,7 @@ function EntityCard<T extends RowLike>({
             </span>
           )}
           {onReorder && !readOnly && (
-            <span className="flex items-center gap-1">
+            <span className="flex items-center gap-2.5">
               <button
                 type="button"
                 aria-label="上移"
@@ -660,6 +660,7 @@ export function EntityList<T extends RowLike>({
   afterDelete,
   focusId,
   bulkExtra,
+  toolbarActions,
 }: {
   table: Table<T, number>
   projectId: ID
@@ -677,6 +678,8 @@ export function EntityList<T extends RowLike>({
   /** 受控筛选值：配额卡点一下，这里跟着变（不传就是组件自己管） */
   filterValue?: string
   onFilterChange?: (v: string) => void
+  /** 工具条最右侧的额外动作（如大纲页的「卷号归一」）：和筛选、搜索、展开状态同一行 */
+  toolbarActions?: ReactNode
   /** 只读身份：输入禁用、无新增删除；写库前还有一道拦截 */
   readOnly?: boolean
   /** 卡片上移 / 下移回调；不传则不显示排序按钮 */
@@ -905,7 +908,7 @@ export function EntityList<T extends RowLike>({
     })
   }
 
-  const showBar = searchable || filter || hasVolume
+  const showBar = searchable || filter || hasVolume || collapsible || !!toolbarActions
 
   /** 批量删除：逐条进回收站；撤销只兜底最近一条（与单删同一路径） */
   const bulkRemove = async () => {
@@ -970,46 +973,48 @@ export function EntityList<T extends RowLike>({
               只看未标卷
             </button>
           )}
-          <span className="ml-auto text-small tabular-nums text-ink-soft">
-            {visible.length}/{rows.length}
+          {collapsible && visible.length > 0 && (
+            <span className="flex items-center gap-2 text-small text-ink-soft">
+              <span className="tabular-nums" role="status" aria-live="polite">
+                当前展开 {openCount(visible)} 张
+              </span>
+              <button
+                type="button"
+                onClick={collapseAll}
+                disabled={openCount(visible) === 0}
+                className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/60 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                全部收起
+              </button>
+              <button
+                type="button"
+                onClick={expandAll}
+                disabled={openCount(visible) === visible.length}
+                className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/60 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                全部展开
+              </button>
+            </span>
+          )}
+          {bulk && !readOnly && visible.length > 0 && (
+            <span className="flex items-center gap-2 text-small text-ink-soft">
+              <button
+                type="button"
+                onClick={() => setSelected(new Set(visible.map((r) => r.id!).filter((x) => x != null)))}
+                disabled={selected.size >= visible.length}
+                className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/60 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                全选当前 {visible.length} 张
+              </button>
+              {selected.size > 0 && <span className="tabular-nums">已选 {selected.size}</span>}
+            </span>
+          )}
+          <span className="flex items-center gap-2 text-small text-ink-soft min-[1100px]:ml-auto">
+            <span className="tabular-nums">
+              {visible.length}/{rows.length}
+            </span>
+            {toolbarActions}
           </span>
-        </div>
-      )}
-      {collapsible && visible.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 text-small text-ink-soft">
-          <span className="tabular-nums" role="status" aria-live="polite">
-            当前展开 {openCount(visible)} 张
-          </span>
-          <button
-            type="button"
-            onClick={collapseAll}
-            disabled={openCount(visible) === 0}
-            className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/60 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            全部收起
-          </button>
-          <button
-            type="button"
-            onClick={expandAll}
-            disabled={openCount(visible) === visible.length}
-            className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/60 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            全部展开
-          </button>
-        </div>
-      )}
-      {bulk && !readOnly && visible.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 text-small text-ink-soft">
-          {/* 一次删 5 个人不该点 5 下勾：先把当前筛选出来的全勾上，再单个取消 */}
-          <button
-            type="button"
-            onClick={() => setSelected(new Set(visible.map((r) => r.id!).filter((x) => x != null)))}
-            disabled={selected.size >= visible.length}
-            className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/60 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            全选当前 {visible.length} 张
-          </button>
-          <span className="tabular-nums">已选 {selected.size}</span>
         </div>
       )}
       {hint && <p className="text-small leading-relaxed text-ink-soft">{hint}</p>}
@@ -1090,9 +1095,14 @@ export function EntityList<T extends RowLike>({
         </div>
       )}
       {!readOnly && (
-        <Btn onClick={onAddClick ?? add} className="w-full border-dashed">
-          + {addLabel}
-        </Btn>
+        <div className="flex justify-center pt-1">
+          <Btn
+            onClick={onAddClick ?? add}
+            className="h-9 rounded-full border border-dashed border-line bg-transparent px-5 text-small text-ink-soft shadow-none hover:border-brand/45 hover:text-brand"
+          >
+            + {addLabel}
+          </Btn>
+        </div>
       )}
     </div>
   )
