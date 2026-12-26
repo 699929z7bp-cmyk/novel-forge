@@ -163,6 +163,12 @@ try {
   await page.evaluate(async () => {
     const db = await new Promise((res) => { const r = indexedDB.open('novel-forge'); r.onsuccess = () => res(r.result) })
     await new Promise((res) => { const tx = db.transaction(['volumes'], 'readwrite'); tx.objectStore('volumes').delete(3); tx.oncomplete = res })
+    // 一条「第 4 卷才揭露」的设定：删掉第 3 卷之后它应该跟着变成第 3 卷
+    await new Promise((res) => {
+      const tx = db.transaction(['worldDims'], 'readwrite')
+      tx.objectStore('worldDims').put({ projectId: 1, dimension: '历史', content: '下元大火', revealVolume: 4, order: 1, createdAt: Date.now(), updatedAt: Date.now() })
+      tx.oncomplete = res
+    })
   })
   await page.reload({ waitUntil: 'domcontentloaded' })
   await sleep(2400)
@@ -180,6 +186,12 @@ try {
     return rows.map((v) => v.index).sort((a, b) => a - b).join(',')
   })
   check('归一后卷号是 1..N', idxAfter, '1,2,3,4,5,6,7,8,9,10,11')
+  const revealAfter = await page.evaluate(async () => {
+    const db = await new Promise((res) => { const r = indexedDB.open('novel-forge'); r.onsuccess = () => res(r.result) })
+    const rows = await new Promise((res) => { const r = db.transaction(['worldDims']).objectStore('worldDims').getAll(); r.onsuccess = () => res(r.result) })
+    return rows.map((r) => r.revealVolume)
+  })
+  check('设定里的「第几卷解锁」跟着归一', revealAfter, [3])
 
   /* 0 卷空态 */
   await page.evaluate(async () => {

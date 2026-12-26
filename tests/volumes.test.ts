@@ -14,6 +14,8 @@ import {
   danglingRanges,
   volumeSortKey,
   renumberVolumes,
+  renumberMap,
+  remapVolumeRef,
   plannedVolumeWords,
   volumeWrittenWords,
   volumeProgress,
@@ -229,6 +231,30 @@ test('renumberVolumes：按展示序重置 index / order 为 1..n，消除空洞
     { id: 3, index: 2, order: 2 },
     { id: 1, index: 3, order: 3 },
   ])
+})
+
+test('renumberMap：只收真变了卷号，已对位的不进表', () => {
+  const map = renumberMap([
+    makeVolume(1, { id: 1, index: 1, order: 1 }),
+    makeVolume(1, { id: 2, index: 3, order: 3 }),
+    makeVolume(1, { id: 3, index: 5, order: 5 }),
+  ])
+  assert.deepEqual(
+    [...map.entries()].sort((a, b) => a[0] - b[0]),
+    [
+      [3, 2],
+      [5, 3],
+    ],
+  )
+  assert.equal(renumberMap([makeVolume(1, { id: 1, index: 1, order: 1 })]).size, 0)
+})
+
+test('remapVolumeRef：空值原样，表里没有的也原样', () => {
+  const map = new Map([[3, 2]])
+  assert.equal(remapVolumeRef(null, map), null)
+  assert.equal(remapVolumeRef(undefined, map), undefined)
+  assert.equal(remapVolumeRef(3, map), 2)
+  assert.equal(remapVolumeRef(9, map), 9)
 })
 
 test('plannedVolumeWords：区间章数 × 章均字数，章均 0 走兜底，无区间为 0', () => {

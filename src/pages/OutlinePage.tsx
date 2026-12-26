@@ -26,6 +26,8 @@ import {
   chapterRange,
   volumeSortKey,
   renumberVolumes,
+  renumberMap,
+  remapVolumeRef,
   sanitizeVolumeRow,
 } from '../lib/volumes'
 import { outlineStatus } from '../lib/outlineStatus'
@@ -466,13 +468,51 @@ function OutlineInner() {
   const renumber = async () => {
     if (readOnly) return
     const plan = renumberVolumes(sorted)
+    const map = renumberMap(sorted)
     try {
-      await db.transaction('rw', db.volumes, async () => {
-        for (const p of plan) {
-          await db.volumes.update(p.id, { index: p.index, order: p.order, updatedAt: now() })
-        }
-      })
-      toast(`卷号已按当前顺序归一为 1–${plan.length}`)
+      // 卷号是身份：五张设定表里的 revealVolume 写的就是「第几卷解锁」。
+      // 只改 volumes.index 不改它们，等于把设定挪到别的卷上 —— 作者看到的是「设定提前泄露了」。
+      const touched = await db.transaction(
+        'rw',
+        [db.volumes, db.worldDims, db.goldenFingers, db.factions, db.terms, db.powerSystems],
+        async () => {
+          const stamp = now()
+          for (const p of plan) {
+            await db.volumes.update(p.id, { index: p.index, order: p.order, updatedAt: stamp })
+          }
+          if (map.size === 0) return 0
+          let n = 0
+          for (const table of [db.worldDims, db.goldenFingers, db.factions, db.terms] as const) {
+            const rows = await table.where('projectId').equals(projectId).toArray()
+            for (const row of rows) {
+              const next = remapVolumeRef(row.revealVolume, map)
+              if (next !== row.revealVolume) {
+                await table.update(row.id!, { revealVolume: next ?? null, updatedAt: stamp })
+                n++
+              }
+            }
+          }
+          // 力量体系没有自己的 revealVolume：卷号写在每一级上（tiers[].revealVolume）
+          await db.powerSystems
+            .where('projectId')
+            .equals(projectId)
+            .modify((row) => {
+              if (!Array.isArray(row.tiers)) return
+              const tiers = row.tiers.map((t) => ({ ...t, revealVolume: remapVolumeRef(t.revealVolume, map) ?? null }))
+              if (tiers.some((t, i) => t.revealVolume !== row.tiers[i].revealVolume)) {
+                row.tiers = tiers
+                row.updatedAt = stamp
+                n++
+              }
+            })
+          return n
+        },
+      )
+      toast(
+        touched > 0
+          ? `卷号已归一为 1–${plan.length}；${touched} 处按卷解锁的设定跟着改了卷号`
+          : `卷号已按当前顺序归一为 1–${plan.length}`,
+      )
     } catch (err) {
       noteError(err, 'outline-renumber')
       toast('卷号归一失败，没写进本机；再试一次', 'error')
@@ -822,7 +862,7 @@ function OutlineInner() {
               <button
                 type="button"
                 onClick={onRenumberClick}
-                title={`现在是第 ${volIndexes.join('、')} 卷；归一后按当前上下顺序重排成 1–${sorted.length}，导出按卷拆文件时文件名才连得上`}
+                title={`现在是第 ${volIndexes.join('、')} 卷；归一后按当前上下顺序重排成 1–${sorted.length}。导出按卷拆文件时文件名才连得上；设定里写的「第几卷解锁」会一起改，不会指错卷`}
                 className={`inline-flex h-7 shrink-0 items-center rounded-md border px-2 transition-colors ${
                   armRenumber
                     ? 'border-danger-line-strong bg-danger-bg text-danger-ink'
