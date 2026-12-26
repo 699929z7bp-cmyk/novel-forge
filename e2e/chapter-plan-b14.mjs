@@ -113,8 +113,10 @@ const openBrief = async (index) => {
   await page.goto(`${BASE}/#/chapters`, { waitUntil: 'domcontentloaded' })
   // 整页重载：上一段的弹层/焦点不留到这一段（同文档 hash 跳转不会清掉浮层状态）
   await page.reload({ waitUntil: 'domcontentloaded' })
-  await page.getByRole('button', { name: `第 ${index} 章 展开写目标` }).first().waitFor({ timeout: 15000 })
-  await page.getByRole('button', { name: `第 ${index} 章 展开写目标` }).first().click()
+  // ⤢ 按钮已撤（批次 F）：双击目标格打开同一个弹窗
+  const goalCell = page.getByLabel(`第 ${index} 章 本章目标`).first()
+  await goalCell.waitFor({ timeout: 15000 })
+  await goalCell.dblclick()
   const brief = page.locator('[data-testid="nf-chapter-brief"]')
   await brief.waitFor({ timeout: 10000 })
   // 等索引算完（会先渲染「正在对索引…」）

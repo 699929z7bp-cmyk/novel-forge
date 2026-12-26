@@ -301,6 +301,11 @@ function ChapterPlanInner() {
   const [editorId, setEditorId] = useState<ID | null>(null)
   const [draftGoal, setDraftGoal] = useState('')
   const [draftConflict, setDraftConflict] = useState('')
+  // 弹窗里一次填完六项：不再逼作者「弹窗写目标、回表格点钩子、再回弹窗」
+  const [draftHook, setDraftHook] = useState('')
+  const [draftPleasure, setDraftPleasure] = useState('')
+  const [draftChars, setDraftChars] = useState<ID[]>([])
+  const [draftWords, setDraftWords] = useState(0)
   /** 细纲弹窗里的「取素材」：插到最近编辑的那个字段的光标处，不用切到素材页复制粘贴 */
   const [matOpen, setMatOpen] = useState(false)
   const [matField, setMatField] = useState<'goal' | 'conflict'>('goal')
@@ -1244,17 +1249,30 @@ function ChapterPlanInner() {
 
   /** 大编辑弹层：长目标/冲突在表格行内只占一行，点开在弹层里完整写 */
   const editorChapter = editorId == null ? undefined : chapters.find((c) => c.id === editorId)
+  // 标题里常自带「第 12 章」，和弹窗抬头拼起来会重复成「第 12 章 · 第12章 雪夜」
+  const editorTitle = (editorChapter?.title ?? '').replace(/^第\s*\d+\s*章[\s·、:：-]*/, '').trim()
 
   const openEditor = (row: ChapterRow) => {
     setEditorId(row.id!)
     setDraftGoal(row.goal ?? '')
     setDraftConflict(row.conflict ?? '')
+    setDraftHook(row.hookType ?? '')
+    setDraftPleasure(row.pleasureType ?? '')
+    setDraftChars([...(row.characterIds ?? [])])
+    setDraftWords(row.wordTarget || 0)
     setMatOpen(false)
   }
 
   const saveEditor = () => {
     if (editorId == null) return
-    save(editorId, { goal: draftGoal, conflict: draftConflict })
+    save(editorId, {
+      goal: draftGoal,
+      conflict: draftConflict,
+      hookType: draftHook,
+      pleasureType: draftPleasure,
+      characterIds: draftChars,
+      wordTarget: draftWords,
+    })
     setEditorId(null)
   }
 
@@ -1577,18 +1595,21 @@ function ChapterPlanInner() {
         }
       />
 
-      <DirectionRuler projectId={projectId} note="每章的钩子/爽点尽量贴着这条主线" />
-
-      <ChapterStats
-        count={sorted.length}
+      {sorted.length > 0 && (
+        <>
+          <DirectionRuler projectId={projectId} note="每章的钩子/爽点尽量贴着这条主线" />
+          <ChapterStats
+            count={sorted.length}
         doneCount={doneCount}
         targetSum={targetSum}
         targetAvg={targetAvg}
         coverPct={coverPct}
         totalWords={totalWords}
         reds={reds}
-        yellowCount={alarms.length - reds}
-      />
+          yellowCount={alarms.length - reds}
+          />
+        </>
+      )}
 
       {sorted.length > 0 && (
         <Section
@@ -1943,9 +1964,9 @@ function ChapterPlanInner() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="text-base font-semibold text-ink">
-                  第 {editorChapter.index} 章 · {editorChapter.title || '未命名'}
+                  第 {editorChapter.index} 章 · {editorTitle || '未命名'}
                 </div>
-                <p className="mt-1 text-small leading-relaxed text-ink-soft">目标和冲突在这里完整写；改完保存回到表格。</p>
+                <p className="mt-1 text-small leading-relaxed text-ink-soft">这一章的六项在这里一次填完；改完保存回到表格。</p>
               </div>
               <button
                 onClick={() => setEditorId(null)}
@@ -1956,7 +1977,7 @@ function ChapterPlanInner() {
               </button>
             </div>
             <div className="mt-4 space-y-4">
-              <div>
+              <div data-field="goal">
                 <div className="mb-1.5 text-small font-medium text-ink-soft">本章目标</div>
                 <Textarea
                   grow
@@ -1970,7 +1991,7 @@ function ChapterPlanInner() {
                   onFocus={(e) => { goalEl.current = e.currentTarget; setMatField('goal') }}
                 />
               </div>
-              <div>
+              <div data-field="conflict">
                 <div className="mb-1.5 text-small font-medium text-ink-soft">核心冲突</div>
                 <Textarea
                   grow
@@ -1982,6 +2003,57 @@ function ChapterPlanInner() {
                   placeholder="谁和谁、卡在哪"
                   aria-label="核心冲突"
                   onFocus={(e) => { confEl.current = e.currentTarget; setMatField('conflict') }}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div data-field="hook">
+                  <div className="mb-1.5 text-small font-medium text-ink-soft">钩子</div>
+                  <Select
+                    value={draftHook}
+                    onChange={(e) => setDraftHook(e.target.value)}
+                    aria-label="编辑弹窗 钩子"
+                    className="h-9 text-small"
+                  >
+                    <option value="">—</option>
+                    {HOOK_TYPES.map((h) => (
+                      <option key={h} value={h}>{h}</option>
+                    ))}
+                  </Select>
+                </div>
+                <div data-field="pleasure">
+                  <div className="mb-1.5 text-small font-medium text-ink-soft">爽点</div>
+                  <Select
+                    value={draftPleasure}
+                    onChange={(e) => setDraftPleasure(e.target.value)}
+                    aria-label="编辑弹窗 爽点"
+                    className="h-9 text-small"
+                  >
+                    <option value="">—</option>
+                    {PLEASURE_TYPES.map((h) => (
+                      <option key={h} value={h}>{h}</option>
+                    ))}
+                  </Select>
+                </div>
+              </div>
+              <div data-field="people">
+                <div className="mb-1.5 text-small font-medium text-ink-soft">出场人物</div>
+                <CharacterPicker
+                  characters={characters}
+                  value={draftChars}
+                  onChange={setDraftChars}
+                  readOnly={readOnly}
+                />
+              </div>
+              <div data-field="wordTarget">
+                <div className="mb-1.5 text-small font-medium text-ink-soft">目标字数</div>
+                <Input
+                  type="number"
+                  min={0}
+                  step={100}
+                  value={String(draftWords || '')}
+                  onChange={(e) => setDraftWords(Number(e.target.value) || 0)}
+                  aria-label="编辑弹窗 目标字数"
+                  className="h-9 text-small"
                 />
               </div>
             </div>
@@ -2554,52 +2626,29 @@ function ChapterPlanInner() {
                             />
                           </td>
                           <td className="px-1">
-                            <div className="flex items-center gap-1">
-                              <input
-                                className={cell}
-                                aria-label={`第 ${row.index} 章 本章目标`}
-                                defaultValue={row.goal ?? ''}
-                                placeholder="这一章要做什么"
-                                readOnly={readOnly}
-                                title={row.goal ?? ''}
-                                onDoubleClick={() => !readOnly && openEditor(row)}
-                                onBlur={(e) => e.target.value !== row.goal && save(row.id!, { goal: e.target.value })}
-                              />
-                              {!readOnly && (
-                                <button
-                                  onClick={() => openEditor(row)}
-                                  title="展开写目标"
-                                  aria-label={`第 ${row.index} 章 展开写目标`}
-                                  className="shrink-0 rounded-md px-1 text-small text-ink-soft/85 hover:bg-paper-deep hover:text-ink"
-                                >
-                                  ⤢
-                                </button>
-                              )}
-                            </div>
+                            {/* 双击格子就开弹窗；不再放一个 ⤢ 按钮占掉半个格子 */}
+                            <input
+                              className={cell}
+                              aria-label={`第 ${row.index} 章 本章目标`}
+                              defaultValue={row.goal ?? ''}
+                              placeholder="这一章要做什么"
+                              readOnly={readOnly}
+                              title={row.goal ?? ''}
+                              onDoubleClick={() => !readOnly && openEditor(row)}
+                              onBlur={(e) => e.target.value !== row.goal && save(row.id!, { goal: e.target.value })}
+                            />
                           </td>
                           <td className="px-1">
-                            <div className="flex items-center gap-1">
-                              <input
-                                className={cell}
-                                aria-label={`第 ${row.index} 章 核心冲突`}
-                                defaultValue={row.conflict ?? ''}
-                                placeholder="谁和谁冲突"
-                                readOnly={readOnly}
-                                title={row.conflict ?? ''}
-                                onDoubleClick={() => !readOnly && openEditor(row)}
-                                onBlur={(e) => e.target.value !== row.conflict && save(row.id!, { conflict: e.target.value })}
-                              />
-                              {!readOnly && (
-                                <button
-                                  onClick={() => openEditor(row)}
-                                  title="展开写冲突"
-                                  aria-label={`第 ${row.index} 章 展开写冲突`}
-                                  className="shrink-0 rounded-md px-1 text-small text-ink-soft/85 hover:bg-paper-deep hover:text-ink"
-                                >
-                                  ⤢
-                                </button>
-                              )}
-                            </div>
+                            <input
+                              className={cell}
+                              aria-label={`第 ${row.index} 章 核心冲突`}
+                              defaultValue={row.conflict ?? ''}
+                              placeholder="谁和谁冲突"
+                              readOnly={readOnly}
+                              title={row.conflict ?? ''}
+                              onDoubleClick={() => !readOnly && openEditor(row)}
+                              onBlur={(e) => e.target.value !== row.conflict && save(row.id!, { conflict: e.target.value })}
+                            />
                           </td>
                           <td className="px-1">
                             {readOnly && !row.hookType ? (
@@ -2868,15 +2917,6 @@ function ChapterPlanInner() {
             </div>
           )}
         </>
-      )}
-
-      {readOnly && (
-        <div
-          role="status"
-          className="panel px-4 py-2.5 text-small leading-relaxed text-ink-soft"
-        >
-          当前只读（身份「{role}」）。要改，在「协作与权限」切回作者。
-        </div>
       )}
 
       <NextStepBar
