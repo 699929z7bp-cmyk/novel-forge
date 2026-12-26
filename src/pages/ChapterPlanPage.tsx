@@ -334,6 +334,11 @@ function ChapterPlanInner() {
   const [advancedOpen, setAdvancedOpen] = useState(false)
   /** 第21项：节奏带图例首次看到时高亮一次，之后收进常规说明 */
   const [legendSeen, setLegendSeen] = useState(() => safeGet('nf:rhythm-legend') === '1')
+  /** 图例第一次自动弹过一次就算看过：键名沿用 nf:rhythm-legend，老用户的「已看过」不丢 */
+  const markLegendSeen = () => {
+    setLegendSeen(true)
+    safeSet('nf:rhythm-legend', '1')
+  }
   /** 高级筛选里是否有非默认值：给按钮一个小红点，避免收起后忘了还在生效 */
   const advancedActive = fSideLine !== 'all' || fViewpoint !== 'all' || fAlarm !== 'all' || fHook !== 'all' || fPleasure !== 'all' || fBody !== 'all'
 
@@ -801,24 +806,6 @@ function ChapterPlanInner() {
 
   const ws = Math.min(win.s, layout.total)
   const we = Math.min(Math.max(win.e, ws), layout.total)
-
-  /** 缩略对照条：当前窗口落在哪些章号上（含组头占位，按扁平行号折算） */
-  const visibleRange = useMemo(() => {
-    let acc = 0
-    let first: number | null = null
-    let last: number | null = null
-    for (const g of shownGroups) {
-      acc++
-      for (const c of g.chapters) {
-        if (acc >= ws && acc < we) {
-          if (first == null) first = c.index
-          last = c.index
-        }
-        acc++
-      }
-    }
-    return { first, last }
-  }, [shownGroups, ws, we])
 
   /** 卷分段刻度：按卷区间把全量章切成段，段宽按章数比例，与色块行对齐。
    *  必须在早退之前算——否则首屏 chapters 还是 undefined 时少这一个 hook，数据就绪后多出来，React #310 整页崩。 */
@@ -1536,21 +1523,6 @@ function ChapterPlanInner() {
     }
   }
 
-  /** 全局缩略条分桶：主表已窗口化，这里也别为万章建一万个按钮 */
-  const OVERVIEW_MAX = 600
-  const overviewStep = Math.max(1, Math.ceil(sorted.length / OVERVIEW_MAX))
-  const overviewBuckets: Array<{ first: ChapterRow; last: ChapterRow; count: number; cls: string }> = []
-  for (let i = 0; i < sorted.length; i += overviewStep) {
-    const chunk = sorted.slice(i, Math.min(sorted.length, i + overviewStep))
-    // 桶内取“最满”的一格颜色：空白 < 两样都空 < 只有一样 < 钩爽都有
-    const rank = (s: string) => ({ 'bg-line': 0, 'bg-amber-400/70': 1, 'bg-brand/45': 2, 'bg-brand': 3 })[s] ?? 0
-    const cls = chunk.reduce((best, c) => {
-      const s = stripInfo(c).cls
-      return rank(s) > rank(best) ? s : best
-    }, 'bg-line')
-    overviewBuckets.push({ first: chunk[0], last: chunk[chunk.length - 1], count: chunk.length, cls })
-  }
-
   const stripPages = Math.max(1, Math.ceil(sorted.length / STRIP_MAX))
   const sp = Math.min(stripPage, stripPages - 1)
   const strip = sorted.slice(sp * STRIP_MAX, (sp + 1) * STRIP_MAX).map((c) => {
@@ -1635,37 +1607,61 @@ function ChapterPlanInner() {
       {sorted.length > 0 && (
         <Section
           title="节奏带"
-          desc="一格一章。实色 = 钩爽都有；浅色 = 只有一样；土黄 = 两样都空；灰 = 空白。顶部白条 = 定稿，红框 / 黄条 = 报警，底部暗条 = 已写字数进度。点一格跳过去。"
+          desc="一格一章，越土黄越缺东西；点一格跳过去。"
           actions={
-            nextDraft ? (
-              <Btn variant="outline" onClick={() => navigate(`/manuscript?index=${nextDraft.index}`)}>
-                写第 {nextDraft.index} 章 →
-              </Btn>
-            ) : undefined
+            <>
+              {/* 图例收进「?」：默认不占版面，第一次进来自己弹一次，之后只在需要时点开 */}
+              <Popover
+                align="right"
+                label="节奏带图例"
+                panelClassName="w-72 p-3"
+                defaultOpen={!legendSeen}
+                onClose={markLegendSeen}
+                trigger={({ open, toggle }) => (
+                  <button
+                    type="button"
+                    aria-label="节奏带图例"
+                    aria-expanded={open}
+                    title="这条带怎么读"
+                    onClick={toggle}
+                    className="grid h-7 w-7 place-items-center rounded-md border border-line text-small text-ink-soft hover:bg-surf-2"
+                  >
+                    ?
+                  </button>
+                )}
+              >
+                {(close) => (
+                  <div className="space-y-1 text-small text-ink-soft">
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <span className="font-medium text-ink">怎么读这条带</span>
+                      <button type="button" className="rounded px-1 text-brand hover:bg-brand/8" onClick={close}>
+                        知道了
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+                      <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-[1px] bg-brand" />钩 + 爽</span>
+                      <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-[1px] bg-brand/45" />只有一样</span>
+                      <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-[1px] bg-amber-400/70" />两样都空</span>
+                      <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-[1px] bg-line" />空白章</span>
+                      <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-[1px] bg-ink" />顶部白条 = 定稿</span>
+                      <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-[1px] ring-1 ring-inset ring-danger-dot" />红框 = 红警</span>
+                      <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-[1px] border-b-2 border-b-warn-dot bg-brand/45" />黄条 = 黄警</span>
+                      <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-[1px] bg-ink/15" />底部暗条 = 已写进度</span>
+                      {hasRanges && <span>竖白缝 = 换卷</span>}
+                    </div>
+                    <p className="pt-1 text-micro text-ink-soft/80">点任意一格，跳到那一章。</p>
+                  </div>
+                )}
+              </Popover>
+              {nextDraft && (
+                <Btn variant="outline" onClick={() => navigate(`/manuscript?index=${nextDraft.index}`)}>
+                  写第 {nextDraft.index} 章 →
+                </Btn>
+              )}
+            </>
           }
         >
-          {/* 第21项：颜色配文字图例，首次使用高亮一次，不看文档也能读懂节奏带 */}
-          <div
-            className={`mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-1.5 text-small ${
-              legendSeen ? 'text-ink-soft/85' : 'bg-brand/8 text-ink ring-1 ring-brand/25'
-            }`}
-          >
-            <span className="font-medium">图例</span>
-            <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-[1px] bg-brand" />钩爽都有</span>
-            <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-[1px] bg-brand/45" />只有一样</span>
-            <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-[1px] bg-amber-400/70" />两样都空</span>
-            <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-[1px] bg-line" />空白章</span>
-            <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-[1px] bg-ink" />顶部白条=定稿 · 红框/黄条=报警</span>
-            {!legendSeen && (
-              <button
-                className="ml-auto rounded-md px-1.5 py-0.5 text-brand hover:bg-brand/8"
-                onClick={() => { setLegendSeen(true); safeSet('nf:rhythm-legend', '1') }}
-              >
-                知道了
-              </button>
-            )}
-          </div>
-          <div className="flex h-7 items-stretch justify-start gap-[2px]">
+          <div className="flex h-7 items-stretch justify-start gap-px">
             {strip.map((s) => (
               <button
                 key={s.id}
@@ -1673,7 +1669,7 @@ function ChapterPlanInner() {
                 onClick={() => jumpTo(s.index)}
                 title={s.title}
                 aria-label={s.title}
-                className={`relative min-w-[3px] flex-1 overflow-hidden rounded-[1px] ${sorted.length > 12 ? 'max-w-[32px] ' : ''}${s.cls} ${
+                className={`relative min-w-0 flex-1 overflow-hidden rounded-[1px] ${sorted.length > 12 ? 'max-w-[32px] ' : ''}${s.cls} ${
                   s.start ? 'border-l-2 border-surface' : ''
                 } ${s.level === 'red' ? 'ring-1 ring-inset ring-danger-dot' : ''} ${
                   s.level === 'yellow' ? 'border-b-2 border-b-warn-dot' : ''
@@ -1692,11 +1688,11 @@ function ChapterPlanInner() {
             ))}
           </div>
           {volumeSegments.length > 0 && (
-            <div className="mt-1 flex h-4 items-stretch gap-[2px] text-micro text-ink-soft">
+            <div className="mt-1 flex h-4 items-stretch gap-px border-t border-line/60 text-micro text-ink-soft">
               {volumeSegments.map((seg, i) => (
                 <div
                   key={i}
-                  className="flex min-w-0 items-center truncate border-l border-line/60 px-1"
+                  className="flex min-w-0 items-center truncate px-1 first:pl-0"
                   style={{ flexGrow: seg.count, flexBasis: 0 }}
                   title={`${seg.label} · 第 ${seg.from}–${seg.to} 章（${seg.count} 章）`}
                 >
@@ -1705,54 +1701,20 @@ function ChapterPlanInner() {
               ))}
             </div>
           )}
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-ink-soft/85">
-            <span className="flex items-center gap-1">
-              <i className="inline-block h-2 w-2 rounded-[1px] bg-brand" />
-              钩 + 爽
-            </span>
-            <span className="flex items-center gap-1">
-              <i className="inline-block h-2 w-2 rounded-[1px] bg-brand/45" />
-              只有一样
-            </span>
-            <span className="flex items-center gap-1">
-              <i className="inline-block h-2 w-2 rounded-[1px] bg-amber-400/70" />
-              两样都空
-            </span>
-            <span className="flex items-center gap-1">
-              <i className="inline-block h-2 w-2 rounded-[1px] bg-line" />
-              空白行
-            </span>
-            <span className="flex items-center gap-1">
-              <i className="inline-block h-2 w-2 rounded-[1px] border-t-2 border-t-surface bg-brand/45" />
-              顶部白条 = 定稿
-            </span>
-            <span className="flex items-center gap-1">
-              <i className="inline-block h-2 w-2 rounded-[1px] ring-1 ring-inset ring-danger-dot" />
-              红框 = 红警
-            </span>
-            <span className="flex items-center gap-1">
-              <i className="inline-block h-2 w-2 rounded-[1px] border-b-2 border-b-warn-dot bg-brand/45" />
-              黄条 = 黄警
-            </span>
-            <span className="flex items-center gap-1">
-              <i className="inline-block h-2 w-2 rounded-[1px] bg-brand/45" />
-              底部暗条 = 已写字数进度
-            </span>
-            {hasRanges && <span className="text-ink-soft/85">竖白缝 = 换卷</span>}
-            {sorted.length > STRIP_MAX && (
-              <span className="flex items-center gap-2 text-warn-ink-soft">
-                <button type="button" onClick={() => setStripPage(Math.max(0, sp - 1))} disabled={sp === 0} className="underline-offset-2 hover:underline disabled:opacity-40">
-                  往前一段
-                </button>
-                <span className="tabular-nums text-ink-soft">
-                  第 {sorted[sp * STRIP_MAX].index}–{sorted[Math.min(sorted.length, (sp + 1) * STRIP_MAX) - 1].index} 章 / 共 {sorted.length} 章
-                </span>
-                <button type="button" onClick={() => setStripPage(sp + 1)} disabled={sp >= stripPages - 1} className="underline-offset-2 hover:underline disabled:opacity-40">
-                  往后一段
-                </button>
+
+          {sorted.length > STRIP_MAX && (
+            <div className="mt-1.5 flex flex-wrap items-center justify-end gap-2 text-micro text-ink-soft">
+              <button type="button" onClick={() => setStripPage(Math.max(0, sp - 1))} disabled={sp === 0} className="rounded px-1 hover:bg-surf-2 disabled:opacity-40">
+                往前一段
+              </button>
+              <span className="tabular-nums">
+                第 {sorted[sp * STRIP_MAX].index}–{sorted[Math.min(sorted.length, (sp + 1) * STRIP_MAX) - 1].index} 章 / 共 {sorted.length} 章
               </span>
-            )}
-          </div>
+              <button type="button" onClick={() => setStripPage(sp + 1)} disabled={sp >= stripPages - 1} className="rounded px-1 hover:bg-surf-2 disabled:opacity-40">
+                往后一段
+              </button>
+            </div>
+          )}
         </Section>
       )}
 
@@ -2351,39 +2313,6 @@ function ChapterPlanInner() {
               没有符合{kw ? `「${q}」` : '当前筛选'}的章。换个词，或点「清空筛选」。
             </EmptyHint>
           ) : null}
-
-          {/* 全局缩略对照条：按章数分桶，万章也只建 ~600 个按钮；点桶跳到首章 */}
-          {sorted.length > 0 && (
-            <div className="mb-2 rounded-xl border border-line bg-surface px-3 py-2">
-              <div className="flex h-3 items-stretch gap-[1px]">
-                {overviewBuckets.map((b, i) => {
-                  const inView =
-                    visibleRange.first != null &&
-                    b.last.index >= visibleRange.first &&
-                    b.first.index <= (visibleRange.last ?? b.first.index)
-                  return (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => jumpTo(b.first.index)}
-                      title={`第 ${b.first.index}–${b.last.index} 章（${b.count} 章）· 点此跳到首章`}
-                      aria-label={`第 ${b.first.index}–${b.last.index} 章`}
-                      style={{ flexGrow: b.count, flexBasis: 0 }}
-                      className={`rounded-[1px] ${b.cls} ${inView ? 'ring-1 ring-inset ring-ink/50' : 'opacity-55'}`}
-                    />
-                  )
-                })}
-              </div>
-              <div className="mt-1 flex items-center justify-between text-micro text-ink-soft">
-                <span>第 {sorted[0].index} 章</span>
-                <span>
-                  全局概览 · 共 {sorted.length} 章
-                  {visibleRange.first != null ? ` · 可视 ${visibleRange.first}–${visibleRange.last}` : ''}
-                </span>
-                <span>第 {sorted[sorted.length - 1].index} 章</span>
-              </div>
-            </div>
-          )}
 
           {/* 细纲表：行高固定，长表按视口窗口化渲染 */}
           {visible.length > 0 && (

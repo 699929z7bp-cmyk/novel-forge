@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useFocusTrap } from '../lib/useFocusTrap'
 
@@ -21,6 +21,8 @@ export function Popover({
   panelRole = 'dialog',
   label,
   offset = 'mt-1',
+  defaultOpen = false,
+  onClose,
 }: {
   trigger: (state: { open: boolean; toggle: () => void }) => ReactNode
   children: (close: () => void) => ReactNode
@@ -30,8 +32,18 @@ export function Popover({
   panelRole?: 'menu' | 'dialog' | 'group' | 'listbox'
   label?: string
   offset?: string
+  /** 首次挂载就展开（用于「第一次进来自动弹一次」的引导态） */
+  defaultOpen?: boolean
+  /** 每次关掉时回调：不管是点外面、按 Esc 还是点触发器 */
+  onClose?: () => void
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+  const close = useCallback(() => {
+    setOpen(false)
+    closeRef.current?.()
+  }, [])
   const root = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   /** 打开时记下触发器的位置，Esc 关掉后把焦点还回去 */
@@ -43,11 +55,11 @@ export function Popover({
     if (!open) return
     opener.current = document.activeElement as HTMLElement | null
     const onDown = (e: PointerEvent) => {
-      if (root.current && !root.current.contains(e.target as Node)) setOpen(false)
+      if (root.current && !root.current.contains(e.target as Node)) close()
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      setOpen(false)
+      close()
       // 只在这一种关闭路径回焦：点外面关说明用户已经在别的地方了
       const el = opener.current
       if (el && document.contains(el)) el.focus?.()
@@ -58,11 +70,11 @@ export function Popover({
       document.removeEventListener('pointerdown', onDown)
       document.removeEventListener('keydown', onKey)
     }
-  }, [open])
+  }, [open, close])
 
   return (
     <div ref={root} className="relative">
-      {trigger({ open, toggle: () => setOpen((o) => !o) })}
+      {trigger({ open, toggle: () => (open ? close() : setOpen(true)) })}
       {open && (
         <div
           ref={panel}
@@ -77,7 +89,7 @@ export function Popover({
             panelClassName,
           )}
         >
-          {children(() => setOpen(false))}
+          {children(close)}
         </div>
       )}
     </div>
