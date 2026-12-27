@@ -24,6 +24,10 @@ export function MaterialAside({
       projectId={projectId}
       note={`插到第 ${chapterIndex} 章光标处`}
       onInsert={(block) => onInsert(block, 'caret')}
+      /* 正文页默认只看本病素材：内置库 6083 条 AI 提示词骨架不是写正文时该翻的东西，
+         但也不能断掉这条路，所以留一条外链去素材库（批次 C） */
+      mineOnly
+      libraryHref="/materials"
     />
   )
 }
