@@ -4,6 +4,8 @@
  *     「复制正文 / 插入场景分隔」都在菜单里，「更多」不复存在；伏笔 chip 已删。
  * B · 底栏收口：三宽都只有一行、高 ≤56；不再出现区间带 / 今日 / 字每分；字数与保存状态仍在；
  *     960 正文高 ≥360。
+ * C · 随查收口：卡只剩 4–5 张（terms/facts/rules/disc/check 全下线）；素材只给本项目，
+ *     不再有「素材来源」下拉与「内置库 6083」。
  */
 import { spawn } from 'node:child_process'
 import path from 'node:path'
@@ -173,6 +175,37 @@ for (const [w, h] of [[1440, 900], [1280, 840], [960, 620]]) {
   if (w === 960) check('960 正文高 ≥360', p.editorH >= 360, true)
 
   if (w === 1440) {
+    /* 批次 C：随查卡与素材来源。素材卡默认收起，先把它点开再验 */
+    await page.evaluate(() => {
+      const card = document.querySelector('aside[aria-label="随查"] section[data-card="mat"]')
+      if (card && !card.querySelector('[data-testid="mat-mine-count"]')) card.querySelector('button')?.click()
+    })
+    await sleep(350)
+    const aside = await page.evaluate(() => {
+      const el = document.querySelector('aside[aria-label="随查"]')
+      if (!el) return null
+      const cards = [...el.querySelectorAll('section[data-card]')].map((c) => c.dataset.card)
+      return {
+        cards,
+        count: cards.length,
+        libWord: /内置库|6,083|6083/.test(el.innerText),
+        libSelect: !!el.querySelector('[aria-label="素材来源"]'),
+        mineCount: !!el.querySelector('[data-testid="mat-mine-count"]'),
+        libLink: !!el.querySelector('a[href="#/materials"], a[href="/materials"]'),
+      }
+    })
+    check('1440 随查开着', !!aside, true)
+    if (aside) {
+      const gone = ['terms', 'facts', 'rules', 'disc', 'check'].filter((id) => aside.cards.includes(id))
+      check('随查已删的 5 张卡不在', gone, [])
+      check('随查卡数 ≤5', aside.count <= 5, true)
+      check('随查保留 mat/goal/people/fores', ['mat', 'goal', 'people', 'fores'].every((id) => aside.cards.includes(id)), true)
+      check('随查不出现「内置库」字样', aside.libWord, false)
+      check('素材不再有来源下拉', aside.libSelect, false)
+      check('素材头显示「本项目 N 条」', aside.mineCount, true)
+      check('素材有「去素材库找」外链', aside.libLink, true)
+    }
+
     const exportMenu = await openMenu(page, '导出本章')
     check('导出本章菜单含复制正文', exportMenu.includes('复制正文'), true)
     check('导出本章菜单含 Markdown', exportMenu.includes('导出 Markdown'), true)
@@ -195,5 +228,5 @@ if (fails.length) {
   console.error('\n正文页门禁失败：' + fails.join(' / '))
   process.exit(1)
 }
-console.log('\n正文页批次 A+B 门禁通过')
+console.log('\n正文页批次 A+B+C 门禁通过')
 process.exit(0)

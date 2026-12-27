@@ -27,14 +27,12 @@ import { nextHit, replaceAllIn, replaceAt } from '../lib/replaceText'
 import { applyReplace, revertReplace, scanReplace, type BatchEntry } from '../lib/batchReplace'
 import { chapterQuery } from '../lib/chapterSearch'
 import { splitSentences, sentenceAt, TTS_RATES, normalizeRate, type TtsRate } from '../lib/tts'
-import { chapterSelfCheck, warnCount } from '../lib/selfCheck'
-import { hasNumericValue } from '../lib/numericValue'
 import { applyInsert } from '../lib/insertMaterial'
 import { voiceSamples } from '../lib/voiceSamples'
 import { presenceKey, beat, othersHere, leave, PRESENCE_BEAT } from '../lib/presence'
 import { bookDocx, chapterDocx } from '../lib/docx'
 import { isDone, normalizeStatus, STATUS_OPTIONS, statusAfterWrite } from '../lib/chapterStatusValue'
-import { directionBrief, disciplineChecks, type DisciplineResult } from '../lib/directionBrief'
+import { directionBrief } from '../lib/directionBrief'
 import { flushAllWrites, registerFlusher } from '../lib/flush'
 import { clearRescue, readRescue, writeRescue, type Rescue } from '../lib/rescue'
 import {
@@ -156,19 +154,8 @@ function Editor({
   /** 定位提示：跳过来把命中词选上，省掉自己在正文里翻 */
   const [locateTerm, setLocateTerm] = useState('')
 
-  /* ── 写作纪律：方向页记的纪律在这里能一键对照本章，只查机器真能查的三类 ── */
+  /* 方向数据只给 AI 改写当上下文；「按纪律检查本章」已下线（批次 C） */
   const dir = useLiveQuery(() => db.direction.get(chapter.projectId), [chapter.projectId])
-  const [ruleResults, setRuleResults] = useState<DisciplineResult[] | null>(null)
-  const runDiscipline = async () => {
-    const list = (dir?.discipline ?? []).filter((x) => x.trim())
-    if (!list.length) return
-    let prevText = ''
-    if (chapter.index > 1) {
-      const rows = await db.chapters.where('projectId').equals(chapter.projectId).toArray()
-      prevText = rows.find((r) => r.index === chapter.index - 1)?.content ?? ''
-    }
-    setRuleResults(disciplineChecks(text, list, prevText))
-  }
 
   /** 排版三件套：字号、行距、栏宽。一天写几千字，字小行挤是真的会累 */
   const [typeOpen, setTypeOpen] = useState(false)
@@ -1427,10 +1414,6 @@ function Editor({
     }, 8000)
     return () => clearTimeout(t)
   }, [chapter.projectId, chapter.index, lastSeen])
-  const terms = useLiveQuery(
-    () => db.terms.where('projectId').equals(chapter.projectId).toArray(),
-    [chapter.projectId],
-  )
   /* 第13项：随查是可停靠的右侧窄栏。窄窗口默认收起，避免一进来正文只剩一条；
      显式偏好优先——用户手动开过之后，切章/重进都保持他的选择。 */
   /* 阈值从 1280 提到 1440：1280 就是 Tauri 默认窗口，开着随查纸面只剩 508px（34 字/行）；
@@ -1668,19 +1651,6 @@ function Editor({
     }
   }, [chapter.projectId, chapter.index])
 
-  /* ── 第 10 批 E-4：章末自检 5 项 ── */
-  const selfChecks = useMemo(
-    () =>
-      chapterSelfCheck({
-        content: scanText,
-        hookType: chapter.hookType,
-        pleasureType: chapter.pleasureType,
-        prevContent: prevPeek?.content,
-      }),
-    [scanText, chapter.hookType, chapter.pleasureType, prevPeek],
-  )
-  const warnChecks = warnCount(selfChecks)
-
   /* ── 第 10 批 E-3：语气样本按名字缓存，正文变了才重扫 ── */
   const voiceCache = useMemo(() => new Map<string, string[]>(), [scanText])
   const voiceOf = (name: string): string[] => {
@@ -1714,16 +1684,6 @@ function Editor({
     }
   }, [chapter.id, chapter.projectId, me])
 
-  /** 自检里点一条：把光标挪过去并滚到那一行 */
-  const gotoOffset = (at: number) => {
-    const el = bodyEl()
-    if (!el) return
-    const len = el.value.length
-    const start = Math.max(0, Math.min(at, len))
-    el.focus()
-    el.setSelectionRange(start, Math.min(len, start + 1))
-    scrollTextareaTo(el, start)
-  }
   const roleName = useRole()
   /* 底纹层宽度必须等于 textarea 的**内容宽**（clientWidth，不含滚动条）：
      差一个滚动条的宽度，换行点就挪一个字，底纹会整段错位。 */
@@ -1788,14 +1748,6 @@ function Editor({
       ),
     [people, scanText],
   )
-  // 别名也算「这一章提到了它」：正文里常写绰号、简称，只认正名会漏掉一半
-  const hitTerms = useMemo(
-    () =>
-      (terms ?? []).filter(
-        (t) => t.name && (scanText.includes(t.name) || (t.aliases ?? []).some((x) => x && scanText.includes(x))),
-      ),
-    [terms, scanText],
-  )
   const chapterFores = useMemo(
     () => (fores ?? []).filter((f) => f.plantChapter === chapter.index || f.planChapter === chapter.index),
     [fores, chapter.index],
@@ -1804,18 +1756,6 @@ function Editor({
      收完的条目也不再占位置——那是「待办」，不是「日志」。 */
   const openFores = useMemo(() => chapterFores.filter((f) => !f.resolved), [chapterFores])
 
-  /** 数值登记：正文里写到「灵石」时，旁边直接给出登记的数是 100 枚 */
-  const facts = useLiveQuery(
-    () => db.numericFacts.where('projectId').equals(chapter.projectId).toArray(),
-    [chapter.projectId],
-  )
-  const hitFacts = useMemo(() => (facts ?? []).filter((f) => f.name && scanText.includes(f.name)), [facts, scanText])
-  /** 能力约束：这条规则是「出现 A 就不许出现 B」，写到 A 的时候最容易踩 B */
-  const rules = useLiveQuery(
-    () => db.constraints.where('projectId').equals(chapter.projectId).toArray(),
-    [chapter.projectId],
-  )
-  const liveRules = (rules ?? []).filter((r) => r.enabled)
 
   /* 折叠态（9-4）：记「哪些卡收起来了」。第一次进正文页默认收起「写作纪律」——
      那是核对时才看的东西，常驻会把「写到的人」和「本章伏笔」挤出第一屏。
@@ -1837,10 +1777,11 @@ function Editor({
   }
 
   /**
-   * 随查的内容本体（9-4 重排）：细纲 → 写到的人 → 本章伏笔 → 用到的词 / 数值 → 约束 → 纪律。
+   * 随查只放「写这一章时真要抬头看」的五张：上一章收在哪 → 素材 → 这章要干什么 → 谁在场 → 埋了什么。
    *
-   * 旧顺序把「写作纪律」摆在第二卡，一进正文页先看到一堆规则，真要用的人名和伏笔反而要往下滚。
-   * 顺序按「写这一章时抬眼看几次」排：这章要干什么 → 谁在场 → 埋了什么 → 用了什么词 → 不许写什么 → 自查。
+   * 用到的词 / 写到的数值 / 能力约束 / 写作纪律 / 章末自检 五张已下线（批次 C）：
+   * 词与数值在设定页有完整表，约束与纪律是「检查时才看」的东西，自检是写完章才做的事——
+   * 它们摆在正文旁边，只是把四张真正常用的卡挤到第二屏。
    */
   const asideCards = (
     <>
@@ -1998,176 +1939,6 @@ function Editor({
         )}
       </AsideCard>
 
-      <AsideCard
-        id="terms"
-        title="用到的词"
-        count={hitTerms.length}
-        link={{ to: '/setting?tab=名词表', text: '名词表' }}
-        collapsed={closedCards.includes('terms')}
-        onToggle={() => toggleCard('terms')}
-      >
-        {hitTerms.length === 0 ? (
-          <p className="text-small leading-[1.65] text-ink-soft/85">正文里还没有登记过的名词。</p>
-        ) : (
-          <ul className="space-y-2">
-            {hitTerms.slice(0, 6).map((t) => (
-              <li key={t.id} className="text-small leading-[1.65]">
-                <span className="font-medium text-ink">{t.name}</span>
-                {t.id != null && (
-                  <Link
-                    to={`/setting?tab=${encodeURIComponent('名词表')}&q=${encodeURIComponent(t.name)}&id=${t.id}`}
-                    className="ml-1 text-brand hover:underline"
-                    title="去设定看这一条的完整定义"
-                  >
-                    设定 →
-                  </Link>
-                )}
-                {t.definition && (
-                  <div className="line-clamp-2 text-small text-ink-soft/85">{t.definition}</div>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </AsideCard>
-
-      {(facts ?? []).length > 0 && (
-        <AsideCard
-          id="facts"
-          title="写到的数值"
-          count={hitFacts.length}
-          link={{ to: '/setting?tab=数值表', text: '登记表' }}
-          collapsed={closedCards.includes('facts')}
-          onToggle={() => toggleCard('facts')}
-        >
-          {hitFacts.length === 0 ? (
-            <p className="text-small leading-[1.65] text-ink-soft/85">正文里还没出现登记过的数值名词。</p>
-          ) : (
-            <ul className="space-y-1.5">
-              {hitFacts.slice(0, 6).map((f) => (
-                <li key={f.id} className="flex items-baseline gap-1.5 text-small leading-[1.65]">
-                  <span className="min-w-0 flex-1 truncate text-ink/85">{f.name}</span>
-                  <span className="shrink-0 tabular-nums font-medium text-ink">
-                    {hasNumericValue(f.value) ? f.value : '未填'}
-                    {f.unit && <span className="ml-0.5 text-small text-ink-soft/85">{f.unit}</span>}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </AsideCard>
-      )}
-
-      {liveRules.length > 0 && (
-        <AsideCard
-          id="rules"
-          title="能力约束"
-          count={liveRules.length}
-          link={{ to: '/setting?tab=约束词典', text: '设置' }}
-          collapsed={closedCards.includes('rules')}
-          onToggle={() => toggleCard('rules')}
-        >
-          <ul className="space-y-1.5">
-            {liveRules.slice(0, 4).map((r) => (
-              <li key={r.id} className="text-small leading-[1.6] text-ink-soft/85">
-                <span className="text-ink/85">{r.label || '未命名规则'}</span>
-                <span className="text-ink-soft/85">
-                  {r.abilityKeyword ? `：写「${r.abilityKeyword}」时不能同时出现「${r.forbidKeyword || '…'}」` : ''}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </AsideCard>
-      )}
-
-      {/* 写作纪律：从前是常驻一栏规则，现在折成「点开才看的结果区」 */}
-      {dir && (dir.discipline ?? []).some((x) => x.trim()) && (
-        <AsideCard
-          id="disc"
-          title="写作纪律"
-          link={{ to: '/direction', text: '方向' }}
-          collapsed={closedCards.includes('disc')}
-          onToggle={() => toggleCard('disc')}
-        >
-          {ruleResults ? (
-            <ul className="space-y-1.5 text-small leading-[1.65]">
-              {ruleResults.map((r) => (
-                <li key={r.rule} className="flex items-start gap-1.5">
-                  <span
-                    className={`mt-[1px] shrink-0 ${
-                      r.status === 'hit' ? 'text-warn-ink-soft' : r.status === 'ok' ? 'text-success-ink' : 'text-ink-soft/85'
-                    }`}
-                    aria-hidden
-                  >
-                    {r.status === 'hit' ? '!' : r.status === 'ok' ? '✓' : '·'}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="text-ink/85">{r.rule}</span>
-                    <span className="ml-1 text-ink-soft/85">{r.text}</span>
-                    {r.evidence && <span className="block text-micro text-ink-soft/85">{r.evidence}</span>}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <ul className="space-y-1.5 text-small leading-[1.65]">
-              {(dir.discipline ?? [])
-                .filter((x) => x.trim())
-                .map((rule) => (
-                  <li key={rule} className="flex gap-1.5">
-                    <span className="shrink-0 text-ink-soft/85">·</span>
-                    <span className="min-w-0 text-ink/85">{rule}</span>
-                  </li>
-                ))}
-            </ul>
-          )}
-          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Btn className="px-2 py-0.5 text-small" onClick={runDiscipline}>
-              {ruleResults ? '再查一次' : '检查本章'}
-            </Btn>
-            <span className="text-micro text-ink-soft/85">只查说明文长度、连续被动、章末套话；其余自己对照</span>
-          </div>
-        </AsideCard>
-      )}
-
-      {/* E-4：章末自检 5 项。机器只报它真能算的（段长、句式、引号占比、结尾字符），
-          点一条就跳回正文里那一处，不让人自己找。 */}
-      <AsideCard
-        id="check"
-        title="章末自检"
-        count={warnChecks || undefined}
-        collapsed={closedCards.includes('check')}
-        onToggle={() => toggleCard('check')}
-      >
-        <ul className="space-y-1.5 text-small leading-[1.6]">
-          {selfChecks.map((it) => (
-            <li key={it.key} className="flex items-start gap-1.5">
-              <span
-                aria-hidden
-                className={`mt-[1px] shrink-0 ${
-                  it.status === 'warn' ? 'text-warn-ink-soft' : it.status === 'ok' ? 'text-success-ink' : 'text-ink-soft/85'
-                }`}
-              >
-                {it.status === 'warn' ? '!' : it.status === 'ok' ? '✓' : '·'}
-              </span>
-              <button
-                type="button"
-                onClick={() => it.at != null && gotoOffset(it.at)}
-                disabled={it.at == null}
-                title={it.at != null ? '跳到正文里这一处' : '这一项没有具体位置'}
-                className="min-w-0 flex-1 text-left disabled:cursor-default"
-              >
-                <span className="text-ink/85">{it.label}</span>
-                <span className="ml-1 text-ink-soft/85">{it.text}</span>
-                {it.evidence && <span className="block text-micro text-ink-soft/60">{it.evidence}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-2 text-micro text-ink-soft/60">
-          只算机器算得准的五项；钩子兑现得好不好，工具不猜。
-        </p>
-      </AsideCard>
     </>
   )
 
