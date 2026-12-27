@@ -127,10 +127,11 @@ export async function directionImpact(projectId: ID): Promise<{ settings: number
 
 /** 对比上一版用：把一条历史读成人话，不渲染 JSON */
 export function describeEntry(e: DirectionHistoryEntry): string[] {
-  return e.changed.map((label) => {
+  // 老库 / 早期云端行可能只有 changed、没有 before/after（P0-3）：一律按空处理，不许整页崩
+  return (e.changed ?? []).map((label) => {
     const key = Object.keys(FIELD_LABEL).find((k) => FIELD_LABEL[k] === label) ?? label
-    const from = e.before[key]
-    const to = e.after[key]
+    const from = e.before?.[key]
+    const to = e.after?.[key]
     const fmt = (v: unknown) => (Array.isArray(v) ? v.filter(Boolean).join(' / ') || '空' : String(v ?? '').trim() || '空')
     return `${label}：${fmt(from)} → ${fmt(to)}`
   })

@@ -256,6 +256,15 @@ try {
     if (w === 1440) ok('满态 1440 高度 ≤ 2350（批次 C 后收紧）', m.sh <= 2350, m.sh)
   }
 
+  /* ---------- 批次 F：大数字按「万」填 ---------- */
+  const targetBox = page2.locator('input[aria-label="目标总字数（万）"]')
+  ok('目标总字数按万显示（2000000 → 200）', (await targetBox.inputValue()) === '200', await targetBox.inputValue())
+  await targetBox.fill('12.5')
+  await sleep(500)
+  ok('填 12.5 万后仍以万显示', (await targetBox.inputValue()) === '12.5', await targetBox.inputValue())
+  await targetBox.fill('200')
+  await sleep(400)
+
   /* ---------- 批次 C：四环分数改成四条证据 ---------- */
   const market = page2.locator('#sec-market')
   const mText = await market.innerText()

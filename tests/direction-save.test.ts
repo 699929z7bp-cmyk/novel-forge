@@ -2,7 +2,7 @@ import './support'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { db } from '../src/db/db'
-import { directionImpact, lockDirection, saveDirection, unlockDirection } from '../src/lib/directionSave'
+import { describeEntry, directionImpact, lockDirection, saveDirection, unlockDirection } from '../src/lib/directionSave'
 import { makeChapter, makeProject, makeVolume } from './support'
 import type { DirectionProfile } from '../src/db/types'
 
@@ -26,6 +26,14 @@ async function seed() {
   await db.direction.put(base)
   return projectId
 }
+
+test('老历史条目缺 before/after 也不炸（P0-3）', () => {
+  // 早期云端行只有 changed：读页面时不能因为读不到 before/after 把整页带崩
+  const legacy = { at: 1, by: '本机', changed: ['视角'] } as unknown as Parameters<typeof describeEntry>[0]
+  assert.deepEqual(describeEntry(legacy), ['视角：空 → 空'])
+  const noChanged = { at: 2, by: '本机', changed: undefined } as unknown as Parameters<typeof describeEntry>[0]
+  assert.deepEqual(describeEntry(noChanged), [])
+})
 
 test('保存一条改动：版本 +1，历史记 before/after，by 可读', async () => {
   const id = await seed()
