@@ -1,0 +1,162 @@
+/**
+ * 正文页布局门禁：批次 A 起累积。
+ * A · 工具条收口：三宽都只有一行；常驻控件 8 个；「导出本章」与「全书」各只有一个；
+ *     「复制正文 / 插入场景分隔」都在菜单里，「更多」不复存在；伏笔 chip 已删。
+ */
+import { spawn } from 'node:child_process'
+import path from 'node:path'
+import { enterWorkbench } from './enter.mjs'
+import { chromiumLaunchOptions } from './chromium.mjs'
+
+const root = path.resolve(import.meta.dirname, '..')
+const PORT = Number(process.env.NF_MS_PORT ?? 4360)
+const BASE = `http://127.0.0.1:${PORT}`
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const viteBin = path.join(root, 'node_modules', 'vite', 'bin', 'vite.js')
+const server = spawn(process.execPath, [viteBin, 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { cwd: root, stdio: 'ignore' })
+process.on('exit', () => { if (!server.killed) server.kill() })
+for (let i = 0; i < 160; i++) { try { if ((await fetch(BASE)).ok) break } catch { await sleep(250) } }
+
+const seed = (page) => page.evaluate(() => new Promise((res) => {
+  localStorage.setItem('nf:sync-token', 'e2e-fake-token')
+  localStorage.setItem('nf:sync-user', 'e2e')
+  localStorage.setItem('nf:theme', 'light')
+  localStorage.setItem('novel-forge-app', JSON.stringify({ state: { currentProjectId: 1 }, version: 0 }))
+  const r = indexedDB.open('novel-forge')
+  r.onsuccess = () => {
+    const db = r.result
+    const now = Date.now()
+    const g = () => crypto.randomUUID()
+    const tx = db.transaction(['projects', 'chapters', 'characters', 'volumes', 'foreshadows'], 'readwrite')
+    tx.objectStore('projects').put({
+      id: 1, gid: g(), title: '寒江雪', genreGroup: '玄幻', subGenres: ['东方玄幻'],
+      tags: ['升级'], pitch: '断刀少年查清师门旧案。', channel: '男频免费', targetWords: 1200000,
+      chapterWords: 3000, dailyWords: 6000, stockWords: 42000, startDate: '2026-01-01', createdAt: now, updatedAt: now,
+    })
+    tx.objectStore('volumes').put({ id: 1, gid: g(), projectId: 1, index: 1, title: '第一卷 雪落北境', fromChapter: 1, toChapter: 10, createdAt: now, updatedAt: now })
+    const para = '雪落在刀鞘上，一层一层地积。他把刀横在膝上，指腹顺着那道缺口往下摸，摸到最后停住了——三年前断在这里，也断在那个人手里。'
+    const long = Array.from({ length: 26 }, (_, i) => `${i + 1}　` + para).join('\n\n')
+    const ch = (id, index, title, goal, conflict, hookType, pleasureType, characterIds, content, status) => ({
+      id, gid: g(), projectId: 1, index, title, goal, conflict, hookType, pleasureType,
+      characterIds, wordTarget: 3000, content, status, storyDay: index, writtenAt: content ? now : null, createdAt: now, updatedAt: now,
+    })
+    const cs = [
+      ch(1, 1, '雪夜入门', '查清师门灭门旧案的第一条线索', '师兄处处阻挠，密信被人先一步取走', '悬念', '打脸', [1, 2], long, 'done'),
+      ch(2, 2, '断刀重铸', '借玄铁令重铸断刀，第一战立威', '铸器铺老板不肯接活，仇家找上门', '反转', '升级', [1], long, 'done'),
+      ch(3, 3, '夜探藏经阁', '摸到被藏起的那卷旧档', '阁中机关暗藏，退路被封', '', '揭秘', [1], long, 'draft'),
+      ch(4, 4, '旧友重逢', '与多年未见的旧友对上暗号', '', '', '', [], '', 'draft'),
+      ch(5, 5, '假账本', '从账册里查出内鬼经手的那一笔', '账本被掉包，对不上数目', '新信息', '获得', [1], '', 'draft'),
+      ch(6, 6, '雪夜归途', '追查路线折回北境', '风雪封路，随行两人各有心思', '承诺', '情感', [2], '', 'draft'),
+      ch(7, 7, '空章', '', '', '', '', [], '', 'draft'),
+      ch(8, 8, '天台对峙', '与内鬼当面对质，牵出师门旧事', '对方握有沈砚身世把柄', '悬念', '复仇', [1, 2], '', 'draft'),
+      ch(9, 9, '江湖传闻', '收集外界对当年惨案的说法', '传闻互相矛盾，真伪难辨', '反转', '经营', [], '', 'draft'),
+      ch(10, 10, '山门议事', '在门派大会上提出重查旧案', '长老会施压，要求封口', '危机', '反转', [2], '', 'draft'),
+    ]
+    for (const c of cs) tx.objectStore('chapters').put(c)
+    const chars = tx.objectStore('characters')
+    chars.put({ id: 1, gid: g(), projectId: 1, name: '沈砚', aliases: ['阿砚'], role: '主角', appearance: '旧青衫', personality: '克制', want: '查清师门旧案', obstacle: '身世', characterIds: [], firstChapter: 1, createdAt: now, updatedAt: now })
+    chars.put({ id: 2, gid: g(), projectId: 1, name: '苏晚', aliases: [], role: '女主', appearance: '素衣', personality: '机敏', want: '护住药铺', obstacle: '家族恩怨', firstChapter: 1, createdAt: now, updatedAt: now })
+    const fs = tx.objectStore('foreshadows')
+    fs.put({ id: 1, gid: g(), projectId: 1, title: '断刀上的缺口', plantChapter: 1, planChapter: 8, status: 'planted', createdAt: now, updatedAt: now })
+    fs.put({ id: 2, gid: g(), projectId: 1, title: '阿砚这个称呼', plantChapter: 2, planChapter: 10, status: 'planted', createdAt: now, updatedAt: now })
+    tx.oncomplete = res
+  }
+}), undefined)
+
+const probe = (page) => page.evaluate(() => {
+  const vis = (el) => {
+    const r = el.getBoundingClientRect()
+    const cs = getComputedStyle(el)
+    return r.width > 1 && r.height > 1 && cs.visibility !== 'hidden' && cs.display !== 'none'
+  }
+  const text = (el) => (el.textContent || '').replace(/\s+/g, ' ').trim()
+  const bar = document.querySelector('[data-testid="ms-toolbar"]')
+  let rows = 0
+  let controls = []
+  if (bar) {
+    const tops = new Set()
+    for (const el of bar.querySelectorAll(':scope > button, :scope > select, :scope > a, :scope > div > button')) {
+      if (!vis(el)) continue
+      const r = el.getBoundingClientRect()
+      tops.add(Math.round((r.top + r.bottom) / 2))
+      controls.push(text(el).slice(0, 12))
+    }
+    rows = tops.size
+  }
+  const bodyText = document.body.innerText
+  const btn = (t) => Array.from(document.querySelectorAll('button')).filter((b) => vis(b) && text(b) === t).length
+  return {
+    rows,
+    controls,
+    count: controls.length,
+    more: btn('更多'),
+    copyChapter: btn('复制本章'),
+    exportChapter: btn('导出本章'),
+    book: btn('全书'),
+    breakBtn: btn('场景分隔'),
+    chip: /埋\s*\d+\s*·\s*收\s*\d+|未回收\s*\d+/.test(bodyText),
+    toolbarH: bar ? Math.round(bar.getBoundingClientRect().height) : 0,
+  }
+})
+
+const openMenu = async (page, name) => {
+  await page.locator(`[data-testid="ms-toolbar"] button`, { hasText: name }).first().click()
+  await sleep(250)
+  return page.evaluate(() => document.body.innerText)
+}
+
+const { chromium } = await import('playwright')
+const browser = await chromium.launch({ headless: true, ...chromiumLaunchOptions() })
+const fails = []
+const check = (name, actual, expected) => {
+  const ok = JSON.stringify(actual) === JSON.stringify(expected)
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name} = ${JSON.stringify(actual)}${ok ? '' : ` (期望 ${JSON.stringify(expected)})`}`)
+  if (!ok) fails.push(name)
+}
+
+for (const [w, h] of [[1440, 900], [1280, 840], [960, 620]]) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h } })
+  await ctx.route('**/*tcloudbasegateway.com/**', (r) => r.abort())
+  const page = await ctx.newPage()
+  await page.goto(`${BASE}/#/projects`, { waitUntil: 'domcontentloaded' })
+  await seed(page)
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await enterWorkbench(page)
+  await page.goto(`${BASE}/#/manuscript`, { waitUntil: 'domcontentloaded' })
+  await sleep(1200)
+  /* 1440 默认开随查，正好测最挤的那种情形 */
+  const p = await probe(page)
+  check(`${w} 工具条行数`, p.rows, 1)
+  check(`${w} 常驻控件数`, p.count, 8)
+  check(`${w} 「更多」按钮`, p.more, 0)
+  check(`${w} 「复制本章」直出按钮`, p.copyChapter, 0)
+  check(`${w} 「导出本章」个数`, p.exportChapter, 1)
+  check(`${w} 「全书」个数`, p.book, 1)
+  check(`${w} 「场景分隔」直出按钮`, p.breakBtn, 0)
+  check(`${w} 伏笔 chip`, p.chip, false)
+
+  if (w === 1440) {
+    const exportMenu = await openMenu(page, '导出本章')
+    check('导出本章菜单含复制正文', exportMenu.includes('复制正文'), true)
+    check('导出本章菜单含 Markdown', exportMenu.includes('导出 Markdown'), true)
+    check('导出本章菜单含 Word', exportMenu.includes('导出 Word'), true)
+    check('导出本章菜单含全书 Word', exportMenu.includes('导出全书 Word'), true)
+    await page.keyboard.press('Escape')
+    await sleep(200)
+    await page.locator('[data-testid="nf-chapter-ops"]').click()
+    await sleep(250)
+    const chapterMenu = await page.evaluate(() => document.body.innerText)
+    check('章菜单含插入场景分隔', chapterMenu.includes('插入场景分隔'), true)
+    check('章菜单含拆章', chapterMenu.includes('从光标处拆章'), true)
+    await page.keyboard.press('Escape')
+  }
+  await ctx.close()
+}
+
+await browser.close()
+if (fails.length) {
+  console.error('\n批次 A 门禁失败：' + fails.join(' / '))
+  process.exit(1)
+}
+console.log('\n正文页批次 A 门禁通过')
+process.exit(0)
