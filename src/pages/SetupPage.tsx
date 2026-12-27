@@ -112,6 +112,52 @@ function Presets({ list, onPick, suffix }: { list: number[]; onPick: (v: number)
 }
 
 /**
+ * 大数字按「万」填：库里仍存字数（2000000），输入框只认 200。
+ * 本地文本状态是为了让「12.」这种中间态不被立刻改写成「12」。
+ */
+function WanInput({
+  value,
+  max,
+  label,
+  onCommit,
+}: {
+  value: number
+  max: number
+  label: string
+  onCommit: (n: number) => void
+}) {
+  const fmt = (n: number) => (n > 0 ? String(Math.round((n / 10000) * 100) / 100) : '')
+  const [text, setText] = useState(fmt(value))
+  useEffect(() => {
+    // 外部改了值（套模板 / 撤销 / 预设）才回写文本；自己敲的不打断
+    const parsed = Number(text)
+    const asWords = Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed * 10000) : 0
+    if (asWords !== value) setText(fmt(value))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value])
+  return (
+    <div className="relative">
+      <Input
+        type="number"
+        min={0}
+        step={0.5}
+        inputMode="decimal"
+        aria-label={label}
+        value={text}
+        onChange={(e) => {
+          const raw = e.target.value
+          setText(raw)
+          const n = Number(raw)
+          onCommit(Number.isFinite(n) && n > 0 ? Math.min(max, Math.round(n * 10000)) : 0)
+        }}
+        className="pr-9"
+      />
+      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-small text-ink-soft/85">万</span>
+    </div>
+  )
+}
+
+/**
  * 卖点三条验收线：软件判不了好坏，但可以记住你勾过哪几条。
  * 存 key 不存文案：以后改措辞，老勾选不会因为对不上字而全丢。
  */
@@ -1056,13 +1102,11 @@ function SetupInner() {
           <Section title="篇幅与更新（倒推产能）" desc="先把字数与节奏定死，再决定日更能不能撑住。" actions={lengthDone ? <Badge tone="brand">已成形</Badge> : <Badge tone="muted">待补</Badge>}>
             <div className="grid gap-4 grid-cols-2">
               <Field id="field-target" label="目标总字数" error={targetError} hint={targetRangeHint}>
-                <Input
-                  type="number"
-                  min={0}
+                <WanInput
+                  label="目标总字数（万）"
+                  value={draft.targetWords}
                   max={MAX_TARGET_WORDS}
-                  inputMode="numeric"
-                  value={draft.targetWords || ''}
-                  onChange={(e) => patch({ targetWords: toInt(e.target.value, MAX_TARGET_WORDS) })}
+                  onCommit={(n) => patch({ targetWords: n })}
                 />
                 <Presets
                   list={channelDef?.targetPresets ?? [300000, 600000, 1000000, 2000000]}
@@ -1103,13 +1147,11 @@ function SetupInner() {
                 )}
               </Field>
               <Field label="现有存稿字数">
-                <Input
-                  type="number"
-                  min={0}
+                <WanInput
+                  label="现有存稿字数（万）"
+                  value={draft.stockWords}
                   max={MAX_TARGET_WORDS}
-                  inputMode="numeric"
-                  value={draft.stockWords || ''}
-                  onChange={(e) => patch({ stockWords: toInt(e.target.value, MAX_TARGET_WORDS) })}
+                  onCommit={(n) => patch({ stockWords: n })}
                 />
               </Field>
             </div>
