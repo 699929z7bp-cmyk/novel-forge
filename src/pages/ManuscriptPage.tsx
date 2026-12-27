@@ -32,9 +32,7 @@ import { hasNumericValue } from '../lib/numericValue'
 import { applyInsert } from '../lib/insertMaterial'
 import { voiceSamples } from '../lib/voiceSamples'
 import { presenceKey, beat, othersHere, leave, PRESENCE_BEAT } from '../lib/presence'
-import { wordBand } from '../lib/wordBand'
 import { bookDocx, chapterDocx } from '../lib/docx'
-import { useDayKey } from '../lib/useDayKey'
 import { isDone, normalizeStatus, STATUS_OPTIONS, statusAfterWrite } from '../lib/chapterStatusValue'
 import { directionBrief, disciplineChecks, type DisciplineResult } from '../lib/directionBrief'
 import { flushAllWrites, registerFlusher } from '../lib/flush'
@@ -51,7 +49,6 @@ import { copyText } from '../lib/topicCard'
 import { downloadFile } from '../lib/export'
 import { chapterPlainText, chapterMd, normalizeBody, type GapMode, type IndentMode } from '../lib/singleChapter'
 import { characterBrief } from '../lib/characterBrief'
-import { formatDuration, charsPerMinute } from '../lib/sessionStats'
 import { insertSceneBreak } from '../lib/sceneBreak'
 import { useSaveStatus, saveLabel, markChapterSaved, markChapterSaving, markChapterError, type SaveEntry } from '../lib/saveStatus'
 import { groupByVolume, volumeLabel, chapterWordsFallback, type VolumeGroup } from '../lib/volumes'
@@ -1381,17 +1378,8 @@ function Editor({
   const words = useMemo(() => countWords(text), [text])
   /** 「这次坐下来写了多少」：进这一章时的字数为基线，切章由 key 重置。不算到全书，也不落库 */
   const [baseline] = useState(() => countWords(chapter.content))
-  /** 会话起点：进这一章那一刻。切章由 key 重置，和 baseline 同一条时间线 */
-  const [sessionStart] = useState(() => Date.now())
-  const [sessionNow, setSessionNow] = useState(() => Date.now())
-  // 每 30 秒跳一次就够，别跟着每个字重渲染；只在有会话时跑
-  useEffect(() => {
-    const t = window.setInterval(() => setSessionNow(Date.now()), 30_000)
-    return () => window.clearInterval(t)
-  }, [])
+  /* 本轮 +N 只留增量：时长与字/分是「写完之后回看」的指标，正文底栏不摆它们（批次 B） */
   const sessionDelta = words - baseline
-  const sessionElapsed = Math.max(0, sessionNow - sessionStart)
-  const sessionSpeed = charsPerMinute(Math.max(0, sessionDelta), sessionElapsed)
   /** 原始百分比用于判断超标；显示/进度条的宽度才 clamp 到 100 */
   // 「本次已存」可能是 null（刚打开这一章、这一轮还没写过），但库里有 updatedAt。
   // 底栏显示「未改动」会让作者以为没保存过；这里只影响显示，不动 savedAt 的语义
@@ -1495,9 +1483,6 @@ function Editor({
   const canOpen = room >= ASIDE_MIN
   const asideNarrow = !!asideOn && !canOpen
   const asideShown = !!asideOn && !zen && !asideNarrow
-  /** 底栏实际可用宽：开着随查时要把栏宽减掉，不能只看窗口（R2-2） */
-  const footW = (workW || window.innerWidth) - (asideShown ? asideFit : 0)
-  const footTight = workW > 0 && footW < 620
   /* 窄窗点「随查」的诚实反馈（3-1 遗留）：
      原来点了只会亮灯、栏不出现，作者以为坏了。现在这种「开了也看不见」的点击
      不改偏好、不亮灯，只在工具条下给一条 1.8 秒提示，说清怎么才能用上。
@@ -1682,24 +1667,6 @@ function Editor({
       content: row.content,
     }
   }, [chapter.projectId, chapter.index])
-
-  /* ── 第 10 批 E-8：今日字数，与顶栏同一个数（opsDaily + 日更目标） ── */
-  /* 跨零点要自己归零：这台机器可能开着正文页熬夜写。定时器已抽到 lib/useDayKey，与顶栏共用一份口径。 */
-  const dayKey = useDayKey(60_000)
-  const todayRow = useLiveQuery(async () => {
-    const rows = await db.opsDaily.where('projectId').equals(chapter.projectId).toArray()
-    const words = rows.filter((r) => r.date === dayKey).reduce((n, r) => n + (r.words || 0), 0)
-    const p = await db.projects.get(chapter.projectId)
-    return { words, goal: p?.dailyWords ?? 0 }
-  }, [chapter.projectId, dayKey])
-  const today = todayRow ?? { words: 0, goal: 0 }
-
-  /* ── 第 10 批 E-5：区间带 ──
-     区间读「本章目标」的 0.8–1.6 倍，不再写死 2000–4000：
-     单章目标设成 6000 的书，写 4000 字不该被判「偏短」，写 6000 也不该被判「偏长」。
-     目标条回答「离我的目标多远」，区间带回答「这本书的一章算不算写完」，两件事仍然分开。 */
-  const bandTarget = chapterWordsFallback(chapter.wordTarget ?? 0)
-  const band = wordBand(words, Math.round(bandTarget * 0.8), Math.round(bandTarget * 1.6))
 
   /* ── 第 10 批 E-4：章末自检 5 项 ── */
   const selfChecks = useMemo(
@@ -3261,8 +3228,10 @@ function Editor({
         </div>
       </div>
 
-      {/* 底栏分三组，别把五段数字排成一条：翻章 / 进度（百分比跟着条走）/ 字数（数字比单位重） / 保存状态 */}
-      <div data-testid="ms-footer" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line bg-surface px-5 py-2.5">
+      {/* 底栏只回答两句：这一章写到哪、存没存上。
+          区间带（平台口径）、今日（顶栏已有同一个数）、字/分与时长（写完才回看）在批次 B 里全部下线，
+          960 最小窗也放得下一行（2026-12-27） */}
+      <div data-testid="ms-footer" className="flex flex-nowrap items-center gap-x-2.5 border-t border-line bg-surface px-5 py-2.5">
         <div className="flex shrink-0 items-center gap-1">
           <Btn
             size="sm"
@@ -3290,7 +3259,7 @@ function Editor({
 
         {pos && (
           <span
-            className="shrink-0 text-small tabular-nums text-ink-soft/85 inline"
+            className="shrink-0 text-small tabular-nums text-ink-soft/85"
             title={`第 ${pos.at} 章 / 共 ${pos.total} 章`}
           >
             {pos.at}/{pos.total}
@@ -3298,10 +3267,10 @@ function Editor({
         )}
 
         {/* 进度条这一段原来能被压到 1px：里面的条（min 24）和百分比（32）就溢出到字数上，
-            「44%」直接压在「1,120」上（R2-4 实测量到重叠 36–51px）。给这一段一个 64px 的底线，
-            宽度不够就让底栏换行，绝不重叠 */}
-        <div className="flex min-w-[64px] flex-1 items-center gap-2">
-          <div className="h-1.5 min-w-6 flex-1 overflow-hidden rounded-full bg-line">
+            「44%」直接压在「1,120」上（R2-4 实测量到重叠 36–51px）。给这一段 64px 的底线，
+            窄的时候先把这条压到最短，底栏仍是一行（批次 B 起底栏不换行） */}
+        <div className="flex min-w-[40px] flex-1 items-center gap-2">
+          <div className="h-1.5 min-w-4 flex-1 overflow-hidden rounded-full bg-line">
             <div
               className={`h-full min-w-[2px] rounded-full ${rawPct > 100 ? 'bg-danger-dot' : 'bg-brand'}`}
               style={{ width: `${Math.min(100, pct)}%` }}
@@ -3327,61 +3296,20 @@ function Editor({
           <span className="mx-0.5 text-ink-soft/85">/</span>
           {chapter.wordTarget ? chapter.wordTarget.toLocaleString() : '未设目标'}
           <span className="ml-0.5">字</span>
-          <span
-            className="ml-2 text-brand inline"
-            title={`本轮 ${formatDuration(sessionElapsed)} · 平均 ${sessionSpeed} 字/分（只在本机内存里算，不落库）`}
-          >
-            {/* 「本轮」两个字不藏：藏了只剩一个 +0，作者看不出这是什么；挤的时候只去掉空格 */}
-            <span className={footTight ? '' : 'mr-1'}>本轮</span>
-            {sessionDelta < 0 ? '−' : '+'}{Math.abs(sessionDelta).toLocaleString()}
-            {/* 底栏按「实际能用的宽度」降级，不看窗口宽：1280 开着随查只剩 556px，
-                底栏会挤成三行（99px）。本轮时长与速度是写完之后回看的，不是写作时盯的，
-                挤的时候收进 title；宽的时候照常显示 */}
-            <span className={`ml-1 text-ink-soft/60 ${footTight ? 'hidden' : 'inline'}`}>· {formatDuration(sessionElapsed)} · {sessionSpeed} 字/分</span>
-          </span>
-          {/* E-5 区间带：目标条回答「离我自己定的目标多远」，区间带回答「在平台眼里算不算一章」 */}
-          <span
-            data-testid="word-band"
-            data-state={band.state}
-            title={`本书区间 ${band.lo.toLocaleString()}–${band.hi.toLocaleString()} 字/章（单章目标 ${bandTarget.toLocaleString()} 的 0.8–1.6 倍）；本章 ${words.toLocaleString()} 字，${band.label}`}
-            className="ml-2 inline-flex shrink-0 items-center gap-1"
-          >
+          {sessionDelta !== 0 && (
             <span
-              className={`text-micro ${
-                band.state === 'short' ? 'text-warn-ink-soft' : band.state === 'long' ? 'text-warn-ink-soft' : 'text-success-ink'
-              }`}
+              className="ml-2 text-brand"
+              title={`这一轮写了 ${sessionDelta < 0 ? '−' : '+'}${Math.abs(sessionDelta).toLocaleString()} 字（进这一章时的字数为基线，不落库）`}
             >
-              {band.label}
+              <span className="mr-1">本轮</span>
+              {sessionDelta < 0 ? '−' : '+'}{Math.abs(sessionDelta).toLocaleString()}
             </span>
-            <span aria-hidden className="relative h-1 w-12 overflow-hidden rounded-full bg-line">
-              <span
-                className="absolute inset-y-0 bg-success-dot/30"
-                style={{ left: `${band.loPct * 100}%`, width: `${(band.hiPct - band.loPct) * 100}%` }}
-              />
-              <span
-                className="absolute inset-y-0 w-[2px] rounded-full bg-ink"
-                style={{ left: `calc(${band.pct * 100}% - 1px)` }}
-              />
-            </span>
-          </span>
-          {/* E-8 今日：与顶栏、运营台账同一个数（都读 opsDaily + 日更目标），不再多一个计数器 */}
-          <span
-            data-testid="today-words"
-            title={
-              today.goal > 0
-                ? `今天已写 ${today.words.toLocaleString()} 字，日更目标 ${today.goal.toLocaleString()} 字（与顶栏同一个数）`
-                : `今天已写 ${today.words.toLocaleString()} 字；还没设日更目标`
-            }
-            className="ml-2 shrink-0 whitespace-nowrap text-small tabular-nums text-ink-soft/85"
-          >
-            今日 {today.words.toLocaleString()}
-            {today.goal > 0 && <span className="text-ink-soft/60"> / {today.goal.toLocaleString()}</span>}
-          </span>
+          )}
         </div>
 
         <button
           onClick={() => void openHist()}
-          title="看这一章的历史版本"
+          title={shownSavedAt ? `这一章已存 ${new Date(shownSavedAt).toLocaleTimeString('zh-CN', { hour12: false })} · 点开看历史版本` : '点开看这一章的历史版本'}
           className="shrink-0 whitespace-nowrap text-right text-small tabular-nums text-ink-soft/85 transition-colors hover:text-brand"
         >
           <span
@@ -3392,7 +3320,13 @@ function Editor({
               saving ? 'animate-pulse bg-warn-dot' : saveFailed ? 'bg-danger-dot' : shownSavedAt ? 'bg-success-dot' : 'bg-line'
             }`}
           />
-          {saving ? '保存中…' : saveFailed ? '没存上 · 点此重试' : shownSavedAt ? `已存 ${new Date(shownSavedAt).toLocaleTimeString('zh-CN', { hour12: false })}` : '未改动'}
+          {saving
+            ? '保存中…'
+            : saveFailed
+              ? '没存上 · 重试'
+              : shownSavedAt
+                ? `已存 ${new Date(shownSavedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })}`
+                : '未改动'}
           <span className="ml-1 text-ink-soft/85">· 历史</span>
         </button>
         <button
