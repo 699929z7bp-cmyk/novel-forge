@@ -24,7 +24,7 @@ export const FIELD_LABEL: Record<string, string> = {
   oneLine: '一句话定位',
   discipline: '写作纪律',
   note: '备注',
-  pillars: '五支柱',
+  pillars: '补充信息',
 }
 
 /** 改了这些，说明「怎么写」变了，要算影响面 */

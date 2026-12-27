@@ -174,36 +174,32 @@ try {
   near('刷新后扫榜仍是 3 条', await page.locator('input[aria-label="扫榜第 3 条 书名"]').inputValue(), '榜单书3')
   check('刷新后避雷仍是 1 条', await page.getByRole('button', { name: '开局拖沓', exact: true }).getAttribute('aria-pressed'), 'true')
 
-  /* ---------- 方向页：五支柱 ---------- */
+  /* ---------- 方向页：五支柱整节已删，补充区默认收起 ---------- */
   await page.goto(`${BASE}/#/direction`)
-  await page.waitForSelector('#sec-pillars', { timeout: 20000 })
-  const overall = page.locator('[data-testid="pillar-overall"]')
-  const corePct = page.locator('[data-testid="pillar-core-pct"]')
-  // 作品类型由项目行派生，空书也算 1 项：定调 25% / 5 根 = 5%
-  near('空五支柱整体 5%（类型派生自项目）', await overall.innerText(), '5%')
-  check('定调支柱缺 4 项', (await page.locator('[data-testid="pillar-core"]').innerText()).includes('定调一句话'), true)
-
-  // 只填核心的三项（一句话定位是派生项，本次不填，留 25% 缺口）
-  await page.locator('input[aria-label="五支柱 定调 主题母题"]').fill('不肯认命')
-  await page.locator('textarea[aria-label="五支柱 定调 一句话简介"]').fill('一个废柴替人修剑，修出自己的剑心。')
-  await sleep(700)
-  near('定调 2 新填 + 类型派生 = 75%', await corePct.innerText(), '75%')
-
-  await page.locator('input[aria-label="五支柱 受众 目标年龄"]').fill('18-24')
-  await page.locator('input[aria-label="五支柱 受众 读者偏好"]').fill('爽感 + 打脸')
-  await page.locator('input[aria-label="五支柱 受众 付费意愿"]').fill('愿意订阅')
-  await page.locator('input[aria-label="五支柱 受众 主阵地平台"]').fill('番茄')
+  await page.waitForSelector('#sec-pov', { timeout: 20000 })
+  const dirText = await page.locator('#main').innerText()
+  check('方向页不再有五支柱', dirText.includes('五支柱'), false)
+  check('方向页不再有「17 个空位」', dirText.includes('17 个空位'), false)
+  check('方向页不再有「门槛 60%」', dirText.includes('门槛 60%'), false)
+  check('方向页不再有百分比进度条', await page.locator('[data-testid="pillar-overall"]').count(), 0)
+  const extra = page.locator('[data-testid="sec-extra"]')
+  check('补充区存在', await extra.count(), 1)
+  check('补充区默认收起', await extra.getAttribute('open'), null)
+  check('补充区收起时字段不可见', await page.locator('input[aria-label="补充 主题母题"]').isVisible().catch(() => false), false)
+  await extra.locator('summary').click()
+  await sleep(400)
+  await page.locator('input[aria-label="补充 主题母题"]').fill('不肯认命')
+  await page.locator('input[aria-label="补充 主阵地平台"]').fill('番茄')
   await sleep(800)
-  near('受众 100%', await page.locator('[data-testid="pillar-audience-pct"]').innerText(), '100%')
-  near('整体 (75+100)/5 = 35%', await overall.innerText(), '35%')
-  check('门槛句点出定调还缺什么', (await page.locator('[data-testid="pillar-gate"]').innerText()).includes('定调还缺'), true)
+  check('补充区计数变 2/7', (await extra.locator('summary').innerText()).includes('2/7'), true)
 
-  /* ---------- 刷新后五支柱不丢 ---------- */
+  /* ---------- 刷新后补充区不丢 ---------- */
   await page.reload()
-  await page.goto(`${BASE}/#/direction`)
-  await page.waitForSelector('#sec-pillars', { timeout: 20000 })
-  near('刷新后整体仍 35%', await page.locator('[data-testid="pillar-overall"]').innerText(), '35%')
-  near('刷新后主题母题仍在', await page.locator('input[aria-label="五支柱 定调 主题母题"]').inputValue(), '不肯认命')
+  await page.waitForSelector('[data-testid="sec-extra"]', { timeout: 20000 })
+  await page.locator('[data-testid="sec-extra"] summary').click()
+  await sleep(400)
+  near('刷新后主题母题仍在', await page.locator('input[aria-label="补充 主题母题"]').inputValue(), '不肯认命')
+  near('刷新后主阵地平台仍在', await page.locator('input[aria-label="补充 主阵地平台"]').inputValue(), '番茄')
 
   /** 总览的「写作」区默认收起：点开标题才渲染卡片；展开状态会存进 pref，第二次进来就已展开 */
   const openWriting = async () => {
@@ -222,8 +218,8 @@ try {
   const scoreTile = await page.locator('[data-testid="ov-topic-score"]').innerText()
   check('总览四条证据 4/4', scoreTile.includes('4/4'), true)
   check('总览显示证据齐', scoreTile.includes('证据齐'), true)
-  const pillarTile = await page.locator('[data-testid="ov-pillars"]').innerText()
-  check('总览五支柱 35%', pillarTile.includes('35'), true)
+  check('总览不再有五支柱 tile', await page.locator('[data-testid="ov-pillars"]').count(), 0)
+  check('总览不再说五支柱', (await page.locator('#main').innerText()).includes('五支柱'), false)
   check('① 完成时阶段值仍是题材 · 频道', (await page.getByText('玄幻 · 男频免费').count()) > 0, true)
 
   // 删掉一条扫榜：证据掉回 3/4，准入立刻失效，总览与 ① 一起改口

@@ -30,7 +30,7 @@ export const DEFAULT_CHECKS: CheckConfig = { aliasForms: 3 }
  * 新增一个校验类型时，标签/描述/统计卡在这里一处登记即可（检测分支仍在 runChecks 内）。
  */
 export const ISSUE_TYPES = [
-  { key: 'pillar', label: '定调', card: true, desc: '方向页五支柱定下的口径，正文没兑现：人称口径、情绪内核、主题母题、黄金三章卖点。判不了的规则不跑，只报词表能确认的' },
+  { key: 'pillar', label: '定调', card: true, desc: '方向页定下的口径，正文没兑现：人称口径、情绪内核、主题母题、黄金三章卖点。判不了的规则不跑，只报词表能确认的' },
   { key: 'setting', label: '设定', card: true, desc: '金手指约束：同一段里既出现了能力词，又出现了禁区条件 → 疑似越界，交人确认' },
   { key: 'alias', label: '称谓', card: true, desc: '同一章里同一个人用了多种称呼 → 读者容易认错人' },
   { key: 'timeline', label: '时间线', card: true, desc: '故事天数倒序 → 昨天刚入门，今天说入门三年' },
