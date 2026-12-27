@@ -376,7 +376,7 @@ function RevisionInner() {
       <PageHeader
         step="⑧"
         title="修订 · 一致性校验"
-        desc="五类规则化校验：设定越界、称谓混用、时间线倒序、数值冲突，外加一类「定调落地」——方向页五支柱定的口径，正文有没有兑现。机器只负责「找出来并定位到章」，是不是错由你判断 —— 判断完可以标忽略，不会再反复冒出来。"
+        desc="五类规则化校验：设定越界、称谓混用、时间线倒序、数值冲突，外加一类「定调落地」——方向页定的口径，正文有没有兑现。机器只负责「找出来并定位到章」，是不是错由你判断 —— 判断完可以标忽略，不会再反复冒出来。"
         actions={
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-small text-ink-soft">
             <span>

@@ -134,7 +134,7 @@ function povIssues(chapters: PillarChapter[], pov: string): PillarIssue[] {
           type: 'pillar',
           level: 'yellow',
           title: `第 ${ch.index} 章按第一人称写，整章却没出现「我」`,
-          detail: `方向页的人称口径是「${pov}」。这一章通篇没有「我」，读者会以为是别人的视角。要么改回第一人称叙述，要么把口径改成第三人称（方向页 · 五支柱 · 叙事）。`,
+          detail: `方向页的人称口径是「${pov}」。这一章通篇没有「我」，读者会以为是别人的视角。要么改回第一人称叙述，要么把口径改成第三人称（方向页 · 叙事）。`,
           chapterIndex: ch.index,
           chapterId: ch.id ?? -1,
           snippet: clip(text, 0, 40),

@@ -313,9 +313,25 @@ try {
     })
     console.log(`  方向页 ${w}: scrollHeight=${g.sh} 横向溢出=${g.ox}`)
     ok(`方向页 ${w} 横向不溢出`, g.ox <= 0, g.ox)
-    if (w === 1440) ok('方向页 1440 高度 ≤ 3800（批次 D）', g.sh <= 3800, g.sh)
-    if (w === 960) ok('方向页 960 高度 ≤ 4600（批次 D）', g.sh <= 4600, g.sh)
+    if (w === 1440) ok('方向页 1440 高度 ≤ 3100（批次 E 后收紧）', g.sh <= 3100, g.sh)
+    if (w === 960) ok('方向页 960 高度 ≤ 3300（批次 E 后收紧）', g.sh <= 3300, g.sh)
   }
+  /* ---------- 批次 E：五支柱整节删除，补充区默认收起 ---------- */
+  for (const gone of ['五支柱', '17 个空位', '门槛 60%', '五支柱达标']) {
+    ok(`方向页不含「${gone}」`, !dText.includes(gone), dText.includes(gone))
+  }
+  ok('方向页没有 pillar-* 测试点', (await page3.locator('[data-testid^="pillar-"]').count()) === 0, await page3.locator('[data-testid^="pillar-"]').count())
+  await page3.setViewportSize({ width: 1440, height: 1000 })
+  await sleep(300)
+  const extra = page3.locator('[data-testid="sec-extra"]')
+  ok('补充区存在', (await extra.count()) === 1, await extra.count())
+  ok('补充区默认收起', (await extra.getAttribute('open')) === null, await extra.getAttribute('open'))
+  ok('补充区字段默认不可见', !(await page3.locator('input[aria-label="补充 主题母题"]').isVisible().catch(() => false)), 'visible')
+  await extra.locator('summary').click()
+  await sleep(400)
+  const extraFields = await page3.locator('[data-testid="sec-extra"] input, [data-testid="sec-extra"] textarea').count()
+  ok('展开后有 7 个补充字段', extraFields === 7, extraFields)
+  ok('补充区不影响十格进度', (await page3.locator('[data-testid="sticky-gaps"]').innerText()).includes('十格齐'), await page3.locator('[data-testid="sticky-gaps"]').innerText())
   ok('方向页无未捕获异常', page3.__errors.length === 0, page3.__errors.slice(0, 2))
 
   ok('空态无未捕获异常', page.__errors.length === 0, page.__errors.slice(0, 2))

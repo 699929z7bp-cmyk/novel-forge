@@ -17,7 +17,7 @@ import { getDirectionStatus } from '../lib/direction'
 import { styleOfContent } from '../lib/textSignals'
 import { getStageStatuses } from '../lib/stageStatus'
 import { emptyBoard, normalizeBoard, topicGate } from '../lib/topicBoard'
-import { pillarGate, pillarValues, pillarsOf } from '../lib/directionPillars'
+import { pillarValues } from '../lib/directionPillars'
 import { settingStatus } from '../lib/settingStatus'
 import { relationCoverage } from '../lib/relations'
 import { chapterVolume, volumeLint } from '../lib/volumes'
@@ -395,12 +395,9 @@ function OverviewInner() {
       withText.length === sorted.length ? undefined : sorted.find((c) => countWords(c.content) === 0)
 
     const dirStatus = getDirectionStatus(data.direction, project, sorted, characters, styleOfContent(sorted))
-    /** 立项体检：四条证据与五支柱定调门槛——都属于「填满不等于成立」的判断 */
+    /** 立项体检：四条证据 + 定调落地——都属于「填满不等于成立」的判断 */
     const board = normalizeBoard(data.topicBoards ?? emptyBoard(projectId), projectId)
     const gate = topicGate(board, { benchmarkCount: data.benchmarkCount, pitchLen: (project.pitch ?? '').trim().length })
-    const pillarList = pillarsOf(pillarValues(data.direction, project))
-    const pillarG = pillarGate(pillarList)
-    const corePillar = pillarList.find((x) => x.key === 'core')
     // 只有红线算「没做完」；黄线和样本提示只提醒，不卡步骤
     const dirBlocking = dirStatus.blocking
     const cov = relationCoverage(characters, relations)
@@ -619,8 +616,6 @@ function OverviewInner() {
       stageDone,
       currentStage,
       gate,
-      pillarG,
-      corePillar,
       missingChars,
       shortChaps,
       steps,
@@ -1306,18 +1301,18 @@ function OverviewInner() {
       </Card>
       )}
 
-      {/* 立项体检：填满只是入场券。四条证据做没做过、五支柱是否成调，才算这一步真的立住了 */}
+      {/* 立项体检：填满只是入场券。四条证据做没做过、定调在正文里兑现没有，才算这一步真的立住了 */}
       {view && (
         <Card
           title="立项体检"
-          desc="选题看四条证据，方向看五支柱是否成调。这两项决定 ① 和 ② 在流水线上能不能标完成。"
+          desc="选题看四条证据，方向看定的口径在正文里有没有兑现。这两项决定 ① 和 ② 在流水线上能不能标完成。"
           actions={
             <span className="text-small tabular-nums text-ink-soft">
-              证据 {view.gate.done}/{view.gate.total} · 五支柱 {view.pillarG.pct}%
+              证据 {view.gate.done}/{view.gate.total}
             </span>
           }
         >
-          <div className="grid grid-cols-2 gap-2 xl:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2">
             <Link
               to="/setup#sec-market"
               data-testid="ov-topic-score"
@@ -1338,27 +1333,6 @@ function OverviewInner() {
               </div>
             </Link>
 
-            <Link
-              to="/direction#sec-pillars"
-              data-testid="ov-pillars"
-              className="min-w-0 rounded-xl border border-line/70 bg-paper/40 px-3 py-2.5 transition-colors hover:border-brand/45"
-            >
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-small text-ink-soft">五支柱</span>
-                <Badge tone={view.pillarG.ok ? 'brand' : 'muted'}>{view.pillarG.ok ? '成调' : '还差'}</Badge>
-              </div>
-              <div className="mt-1 text-lg font-semibold tabular-nums text-ink">
-                {view.pillarG.pct}
-                <span className="ml-0.5 text-small font-normal text-ink-soft">%</span>
-              </div>
-              <div className="mt-0.5 truncate text-small text-ink-soft">
-                {view.pillarG.ok
-                  ? '定调齐、整体过 60%'
-                  : view.corePillar && view.corePillar.pct < 100
-                    ? `定调 ${view.corePillar.filled}/${view.corePillar.filledOf} · 缺 ${view.corePillar.missing[0] ?? ''}`
-                    : '整体还没到 60%'}
-              </div>
-            </Link>
             <Link
               to="/revision?type=pillar"
               data-testid="ov-pillar-landing"

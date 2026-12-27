@@ -11,8 +11,7 @@ import { AiCandidates } from '../components/AiCandidates'
 import { AiDirectionDraft } from '../components/AiDirectionDraft'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { useDraft } from '../hooks/useDraft'
-import { DirectionPillars } from '../components/DirectionPillars'
-import { overallPct, pillarGate, pillarValues, pillarsOf } from '../lib/directionPillars'
+import { PILLAR_EXTRA_FIELDS } from '../lib/directionPillars'
 import { useApp } from '../store/app'
 import { aiHealth } from '../lib/ai'
 import { toast } from '../lib/toast'
@@ -311,10 +310,9 @@ function DirectionInner() {
   if (!status) return <PageSkeleton main="h-64" rows={2} />
 
   const oneLineState = composeOneLineState(dir)
-  /** 五支柱：17 项里 4 项派生、13 项新填，百分比全自动 */
-  const pillarList = pillarsOf(pillarValues(dir, project))
-  const pillarPct = overallPct(pillarList)
-  const pillarOk = pillarGate(pillarList).ok
+  /** 补充区的已填数：只报数，不打分、不进 NextStepBar */
+  const extraVals = (dir.pillars ?? {}) as Record<string, string>
+  const extraFilled = PILLAR_EXTRA_FIELDS.filter((f) => (extraVals[f.key] ?? '').trim()).length
   const oneLine = oneLineState.text
   const progress = status.completion
   const gaps = status.gaps.map((g) => ({ label: g.label, id: g.section, ok: g.ok }))
@@ -783,23 +781,6 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
 
       <div className="flex min-w-0 flex-col gap-4">
 
-          <div id="sec-pillars" className="scroll-mt-24">
-            <Section
-              title="五支柱（定调体检）"
-              desc="17 个空位、5 根支柱：定调支柱必须齐，整体过 60% 才算这套定调能落地。带「来自」的 4 项与下面的六维共用一份数据，不用填两遍。"
-              actions={
-                pillarOk ? <Badge tone="brand">五支柱达标</Badge> : <Badge tone="muted">五支柱 {pillarPct}%</Badge>
-              }
-            >
-              <DirectionPillars
-                dir={dir}
-                project={project}
-                readOnly={locked}
-                onPatch={(pillars) => patch({ pillars })}
-              />
-            </Section>
-          </div>
-
           {project?.verdict && (
             <details className="rounded-xl border border-line/80 bg-surface px-4 py-2.5 text-small leading-relaxed shadow-[var(--shadow-card)]">
               <summary className="flex cursor-pointer list-none items-center gap-2 font-semibold text-ink [&::-webkit-details-marker]:hidden">
@@ -1202,6 +1183,48 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               </div>
             </Section>
           </div>
+
+          <details
+            data-testid="sec-extra"
+            className="rounded-xl border border-line bg-surface px-4 py-3 text-small leading-relaxed text-ink-soft"
+          >
+            <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 text-small font-semibold text-ink [&::-webkit-details-marker]:hidden">
+              补充（可选）
+              <span className="font-normal text-ink-soft/85">受众、母题、平台这些写下来更好用，不写也不卡进度</span>
+              <span className="ml-auto font-normal tabular-nums text-ink-soft/85">{extraFilled}/7</span>
+            </summary>
+            <div className="mt-3 grid grid-cols-1 gap-3 min-[1120px]:grid-cols-2">
+              {PILLAR_EXTRA_FIELDS.map((f) =>
+                f.long ? (
+                  <Field key={f.key} label={f.label} className="col-span-1 min-[1120px]:col-span-2">
+                    <textarea
+                      rows={2}
+                      value={extraVals[f.key] ?? ''}
+                      disabled={locked}
+                      aria-label={`补充 ${f.label}`}
+                      placeholder={f.hint}
+                      onChange={(e) => patch({ pillars: { ...extraVals, [f.key]: e.target.value } })}
+                      className="w-full rounded-lg border border-line bg-paper/60 px-2.5 py-1.5 text-small leading-relaxed text-ink outline-none focus:border-brand disabled:opacity-60"
+                    />
+                  </Field>
+                ) : (
+                  <Field key={f.key} label={f.label}>
+                    <input
+                      value={extraVals[f.key] ?? ''}
+                      disabled={locked}
+                      aria-label={`补充 ${f.label}`}
+                      placeholder={f.hint}
+                      onChange={(e) => patch({ pillars: { ...extraVals, [f.key]: e.target.value } })}
+                      className="h-8 w-full rounded-lg border border-line bg-paper/60 px-2.5 text-small text-ink outline-none focus:border-brand disabled:opacity-60"
+                    />
+                  </Field>
+                ),
+              )}
+            </div>
+            <p className="mt-2 text-micro leading-relaxed text-ink-soft/85">
+              这几项不进任何百分比，也不挡你去③；写了，修订页的「定调落地」才有东西可对。
+            </p>
+          </details>
 
           <details className="rounded-xl border border-line bg-surface px-4 py-3 text-small leading-relaxed text-ink-soft">
             <summary className="cursor-pointer list-none text-small font-semibold text-ink [&::-webkit-details-marker]:hidden">

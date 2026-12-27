@@ -95,6 +95,16 @@ export const PILLAR_DEFS: PillarDef[] = [
 /** 所有需要用户新填的键（写回 direction.pillars 时只认这些） */
 export const PILLAR_NEW_KEYS: string[] = PILLAR_DEFS.flatMap((p) => p.items.filter((i) => !i.from).map((i) => i.key))
 
+/**
+ * 「补充（可选）」：17 个空位里不属于六维、也不参与任何打分的那 7 项。
+ * 五支柱那张表已经不显示了，但这几项（母题、受众、平台、节奏）写下来对定调有用，
+ * 所以留成一个默认收起的补充区；数据仍然写回 direction.pillars，定调落地检查照旧读它。
+ */
+const EXTRA_KEYS = ['core.theme', 'core.blurb', 'aud.pref', 'aud.pay', 'aud.platform', 'narr.rule', 'narr.rhythm']
+export const PILLAR_EXTRA_FIELDS: { key: string; label: string; hint: string; long?: boolean }[] = PILLAR_DEFS.flatMap((p) =>
+  p.items.filter((i) => EXTRA_KEYS.includes(i.key)).map((i) => ({ key: i.key, label: i.label, hint: i.hint, long: i.kind === 'textarea' })),
+)
+
 const nonEmpty = (v: string | undefined): boolean => (v ?? '').trim().length > 0
 
 const lineCount = (v: string | undefined): number =>
