@@ -1,5 +1,7 @@
 /**
- * 正文底纹回归（第 5 批）：批注底纹、命中高亮、行对齐、开关、滚动跟随
+ * 正文底纹回归：批注底纹、命中高亮、行对齐、身份口径、滚动跟随
+ * 批次 D 起没有「标记」三档开关：批注底纹按身份（作者不铺、编辑/审阅铺），
+ * 查找命中与朗读位置任何时候都画。
  * 用法：node e2e/verify-manuscript-marks.mjs   （需先 npm run build）
  */
 import { spawn } from 'node:child_process'
@@ -87,8 +89,8 @@ const probe = (page) => page.evaluate(() => {
   }
 })
 
-const openPage = async (page, mark) => {
-  await page.evaluate((m) => localStorage.setItem('nf:marks', m), mark)
+const openPage = async (page, role) => {
+  await page.evaluate((r) => localStorage.setItem('nf:active-role', r), role)
   await page.goto(BASE + '/#/manuscript?index=1&t=' + Date.now())
   await page.waitForSelector('#manuscript-body', { timeout: 20000 })
   await sleep(900)
@@ -102,10 +104,10 @@ const openPage = async (page, mark) => {
   page.on('pageerror', (e) => errs.push(String(e)))
   await page.goto(BASE)
   await seed(page)
-  await openPage(page, 'on')
+  await openPage(page, '编辑')
 
   const a = await probe(page)
-  console.log('INFO  常开:', JSON.stringify({ ...a, marks: a.marks.map((m) => [m.tone, m.text]) }))
+  console.log('INFO  编辑身份:', JSON.stringify({ ...a, marks: a.marks.map((m) => [m.tone, m.text]) }))
   check('底纹层渲染出来了', a.layerLen > 0, a.layerLen)
   check('底纹层文本与正文完全一致', a.same === true, { taLen: a.taLen, layerLen: a.layerLen })
   check('底纹层高度与正文一致（行对齐）', Math.abs(a.layerH - a.taH) < 6, { taH: a.taH, layerH: a.layerH })
@@ -149,25 +151,32 @@ const openPage = async (page, mark) => {
   await ctx.close()
 }
 
-// ── 场景 2：作者身份 + 仅审阅 → 不画；关 → 不画 ──
+// ── 场景 2：作者身份 → 批注底纹不铺，查找命中照样画 ──
 {
-  for (const [mode, label] of [['review', '仅审阅（作者身份）'], ['off', '关']]) {
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 840 } })
-    const page = await ctx.newPage()
-    await page.goto(BASE)
-    await seed(page)
-    await openPage(page, mode)
-    const a = await probe(page)
-    check(`${label}：正文不画底纹`, a.layerLen === 0 && a.marks.length === 0, { layerLen: a.layerLen, marks: a.marks.length })
-    await ctx.close()
-  }
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 840 } })
+  const page = await ctx.newPage()
+  await page.goto(BASE)
+  await seed(page)
+  await openPage(page, '作者')
+  const a = await probe(page)
+  check('作者身份：两条批注不铺底纹（自己写的时候纸面要干净）', a.layerLen === 0 && a.marks.length === 0, { layerLen: a.layerLen, marks: a.marks.length })
+
+  /* 批次 D 修的老毛病：原来三档开关把查找命中一起关掉，默认「仅审阅」下作者按 Ctrl+F 看不到命中 */
+  await page.locator('#manuscript-body').click()
+  await page.keyboard.press('Control+f')
+  await sleep(200)
+  await page.locator('#nf-find').fill('风铃')
+  await sleep(500)
+  const b = await probe(page)
+  check('作者身份：查找命中仍然画出来', b.marks.filter((m) => m.tone === 'find').length === 1, b.marks.map((m) => m.tone))
+  await ctx.close()
 }
 
 /* ── 场景 3：30 条批注压身，打字不能因为底纹层慢下来 ──
    底纹用防抖后的文本重渲（300ms 一次），滚动用 transform 不走 state；
    这里量「有底纹 vs 无底纹」打 30 个字的总耗时差，差值失控就说明渲染路径写错了。 */
 {
-  const run = async (mark) => {
+  const run = async (role) => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
     const page = await ctx.newPage()
     await page.goto(BASE)
@@ -188,7 +197,7 @@ const openPage = async (page, mark) => {
         tx.onerror = () => res(false)
       }
     }))
-    await openPage(page, mark)
+    await openPage(page, role)
     const n = await page.evaluate(() => document.querySelectorAll('[data-mark]').length)
     await page.locator('#manuscript-body').click()
     await page.keyboard.press('Control+End')
@@ -199,8 +208,8 @@ const openPage = async (page, mark) => {
     await ctx.close()
     return { ms, n }
   }
-  const off = await run('off')
-  const on = await run('on')
+  const off = await run('作者')
+  const on = await run('编辑')
   console.log('INFO  打字 30 字: 无底纹 ' + JSON.stringify(off) + ' / 30 条批注 ' + JSON.stringify(on))
   check('30 条批注都画出来了', on.n >= 28, on.n)
   check('有底纹不比无底纹慢 1.5 秒以上', on.ms - off.ms < 1500, { off: off.ms, on: on.ms })
