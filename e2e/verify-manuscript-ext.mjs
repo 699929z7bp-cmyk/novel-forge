@@ -161,7 +161,7 @@ async function fresh({ w = 1440, h = 900, prefs = {}, tts = false, index = 2 } =
     }
   })
   check('E-2 随查里有「上一章结尾」卡', !!prev, prev && prev.text?.slice(0, 20))
-  check('E-2 卡排在第一张（细纲之前）', prev?.beforeGoal === 'goal', prev?.beforeGoal)
+  check('E-2 卡排在第一张（素材、细纲之前）', prev?.beforeGoal === 'mat', prev?.beforeGoal)
   check('E-2 显示章号与最后三段', !!prev && prev.text.includes('第 1 章') && prev.text.includes('门外没有声音'), prev?.text?.slice(0, 60))
   check('E-2 默认展开', prev?.expanded === 'true', prev?.expanded)
   await ctx.close()
@@ -178,84 +178,20 @@ async function fresh({ w = 1440, h = 900, prefs = {}, tts = false, index = 2 } =
   await ctx.close()
 }
 
-/* ── E-4 章末自检 ── */
+/* ── E-4 章末自检：批次 C 起下线（机械指标不评判文笔，且该在修订阶段做） ── */
 {
   const { ctx, page } = await fresh()
-  const closed = await page.evaluate(() => {
+  const gone = await page.evaluate(() => {
     const s = document.querySelector('[aria-label="随查"] section[data-card="check"]')
     return {
       exists: !!s,
-      expanded: s?.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded'),
       hasBody: !!document.querySelector('#aside-body-check'),
       cards: [...document.querySelectorAll('[aria-label="随查"] section[data-card]')].map((x) => x.dataset.card),
     }
   })
-  check('E-4 有「章末自检」卡且默认收起', closed.exists && closed.expanded === 'false' && closed.hasBody === false, closed)
-  check('E-4 卡片顺序末两位是纪律 → 自检', JSON.stringify(closed.cards.slice(-2)) === JSON.stringify(['disc', 'check']), closed.cards)
-
-  await page.click('[aria-label="随查"] section[data-card="check"] button[aria-expanded]')
-  await sleep(250)
-  const opened = await page.evaluate(() => {
-    const s = document.querySelector('#aside-body-check')
-    const lis = [...(s?.querySelectorAll('li') ?? [])]
-    const head = document.querySelector('[aria-label="随查"] section[data-card="check"] button[aria-expanded]')
-    const badge = document.querySelector('[aria-label="随查"] section[data-card="check"]')?.textContent ?? ''
-    return {
-      count: lis.length,
-      labels: lis.map((li) => (li.querySelector('button span')?.textContent ?? '').trim()),
-      warns: lis.filter((li) => (li.querySelector('span')?.textContent ?? '').trim() === '!').length,
-      badge,
-      expanded: head?.getAttribute('aria-expanded'),
-      clickable: lis.map((li) => {
-        const b = li.querySelector('button')
-        return b ? !b.disabled : false
-      }),
-    }
-  })
-  check('E-4 展开后正好 5 项', opened.count === 5, opened.labels)
-  check('E-4 5 项覆盖 说明 / 被动 / 对话 / 钩子 / 结尾，且没有空标题',
-    opened.labels.length === 5 && opened.labels.every((x) => x && x.length > 0) && new Set(opened.labels).size === 5,
-    opened.labels)
-
-  /* 点第一项（说明文比例）：光标要落在正文里那一处 */
-  await page.click('#aside-body-check li:first-child button')
-  await sleep(300)
-  const sel = await page.evaluate(() => {
-    const el = document.querySelector('textarea[aria-label="正文编辑区"]')
-    return { start: el.selectionStart, focused: document.activeElement === el }
-  })
-  check('E-4 点条目把光标挪到正文那一处', sel.focused && sel.start >= 0, sel)
-  await ctx.close()
-}
-
-/* ── 批次 B：区间带与今日已从底栏下线 ── */
-{
-  const { ctx, page } = await fresh()
-  const f = await page.evaluate(() => {
-    const foot = document.querySelector('[data-testid="ms-footer"]')
-    return {
-      band: !!document.querySelector('[data-testid="word-band"]'),
-      today: !!document.querySelector('[data-testid="today-words"]'),
-      rows: foot ? (() => {
-        const iv = [...foot.children]
-          .filter((c) => c.getBoundingClientRect().height > 0)
-          .map((c) => { const b = c.getBoundingClientRect(); return [b.top, b.bottom] })
-          .sort((a, b) => a[0] - b[0])
-        let rows = 0
-        let curEnd = -1e9
-        for (const [t, b] of iv) { if (t >= curEnd) { rows += 1; curEnd = b } else curEnd = Math.max(curEnd, b) }
-        return rows
-      })() : 0,
-      h: foot ? Math.round(foot.getBoundingClientRect().height) : 0,
-      text: foot ? foot.textContent.replace(/\s+/g, ' ').trim() : '',
-      words: document.querySelector('[data-testid="manuscript-words"]')?.textContent?.trim(),
-    }
-  })
-  check('B 底栏不再有区间带', !f.band, f.band)
-  check('B 底栏不再有今日', !f.today, f.today)
-  check('B 底栏一行放得下（高 ≤56）', f.rows === 1 && f.h <= 56, f.h)
-  check('B 底栏不再出现 区间 / 今日 / 字每分', !/区间|今日|字\/分/.test(f.text), f.text)
-  check('B 底栏仍显示本章字数', !!f.words && f.words !== '0', f.words)
+  check('E-4 「章末自检」卡已下线', gone.exists === false && gone.hasBody === false, gone)
+  check('E-4 随查只剩五张卡（prev / mat / goal / people / fores）',
+    JSON.stringify(gone.cards) === JSON.stringify(['prev', 'mat', 'goal', 'people', 'fores']), gone.cards)
   await ctx.close()
 }
 
@@ -282,11 +218,15 @@ async function fresh({ w = 1440, h = 900, prefs = {}, tts = false, index = 2 } =
   check('E-1 读到哪句就在正文里标哪句', !!playing.mark && playing.mark.length > 0, playing)
   check('E-1 朗读条同步显示「第 1 / N 句」', /第 1 \/ \d+ 句/.test(playing.label), playing.label)
 
-  /* 关掉底纹也要能看见朗读位置 */
-  await page.keyboard.press('Escape')
-  await sleep(200)
-  const stillHas = await page.evaluate(() => !!document.querySelector('[data-mark="speak"]'))
-  check('E-1 朗读带不受「标记」开关影响（关掉仍在）', stillHas === true)
+  /* 朗读位置不依赖任何底纹开关：批次 D 删掉三档开关后，作者身份也照样看得见读到哪儿。
+     原来这里按的是 Escape，顺手把朗读条也关了，后面「语速」就点不到 —— 改成点一下正文。 */
+  await page.locator('#manuscript-body').click({ position: { x: 24, y: 24 } })
+  await sleep(300)
+  const stillHas = await page.evaluate(() => ({
+    mark: !!document.querySelector('[data-mark="speak"]'),
+    bar: !!document.querySelector('[data-testid="tts-bar"]'),
+  }))
+  check('E-1 朗读带不依赖底纹开关（点正文后仍在）', stillHas.mark === true && stillHas.bar === true, stillHas)
 
   const rate = await page.evaluate(async () => {
     const btns = [...document.querySelectorAll('[data-testid="tts-bar"] button')]

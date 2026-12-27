@@ -5,7 +5,7 @@
  * 覆盖：
  *  - 9-1 字体：浅色默认宋、深色默认黑、深色下选宋真的变宋、楷体可选、选择落盘
  *  - 9-2 纸色：只改正文这一列，全站与别的页不动
- *  - 9-3 段距：预览就是导出后长什么样（三档逐字比对），选择落盘
+ *  - 9-3 段落口径：段距控件已下线（缩进交给导出菜单三档），音效/音色也不在面板里
  *  - 9-4 随查：卡片顺序、默认收起「写作纪律」、展开后 body 出现、折叠态落盘、
  *             900px 高一屏能看到细纲+写到的人+本章伏笔
  *  - 9-5 统计一屏可见：1440×900 与 1366×768 两种窗口下，章标题/字数/目标/保存状态都在视口内
@@ -47,7 +47,8 @@ const seed = (page, text, theme, prefs) => page.evaluate(([t, th, pr]) => new Pr
   localStorage.removeItem('nf:aside-w')
   localStorage.removeItem('nf:typeface')
   localStorage.removeItem('nf:sheet')
-  localStorage.removeItem('nf:paragap')
+  localStorage.removeItem('nf:type-sound')
+  localStorage.removeItem('nf:type-voice')
   localStorage.removeItem('nf:aside-cards')
   localStorage.setItem('novel-forge-app', JSON.stringify({ state: { currentProjectId: 1 }, version: 0 }))
   for (const [k, v] of Object.entries(pr ?? {})) localStorage.setItem(k, v)
@@ -90,7 +91,7 @@ async function fresh({ w = 1440, h = 900, theme = 'light', prefs = {} } = {}) {
 }
 /** 面板要开着才能点档位；已经开着就别再点一下把它关掉 */
 const openType = async (page) => {
-  const open = await page.evaluate(() => !!document.querySelector('[data-testid="nf-gap-preview"]'))
+  const open = await page.evaluate(() => !!document.querySelector('[data-testid="nf-type-panel"]'))
   if (!open) {
     await page.locator('button', { hasText: 'Aa' }).first().click()
     await sleep(250)
@@ -112,7 +113,7 @@ const TA = 'textarea[aria-label="正文编辑区"]'
 }
 {
   /* 底纹层只在真有标记时才存在：用查找命中一条让它出现，再比字体 —— 两层不一致就会整体错位 */
-  const { ctx, page } = await fresh({ prefs: { 'nf:marks': 'on' } })
+  const { ctx, page } = await fresh()
   await page.keyboard.press('Control+f')
   await sleep(250)
   await page.fill('#nf-find', '雪落')
@@ -177,67 +178,69 @@ const TA = 'textarea[aria-label="正文编辑区"]'
   await ctx.close()
 }
 
-/* ── 9-3 段距 ── */
+/* ── 9-3 段落口径：段距下线，缩进交给导出菜单 ── */
 {
   const { ctx, page } = await fresh()
-  const read = () => page.evaluate(() => document.querySelector('[data-testid="nf-gap-preview"]')?.textContent ?? '')
   await openType(page)
-  const p0 = await read()
-  check('9-3 默认「空一行」：预览段间是空行', p0 === '他把门推开。\n\n风灌进来。\n\n没人应声。', p0)
-  await page.getByRole('button', { name: '只换行', exact: true }).click()
-  await sleep(200)
-  const p1 = await read()
-  check('9-3 「只换行」：段间不空行', p1 === '他把门推开。\n风灌进来。\n没人应声。', p1)
-  await page.getByRole('button', { name: '缩两字', exact: true }).click()
-  await sleep(200)
-  const p2 = await read()
-  check('9-3 「缩两字」：每段两个全角空格、段间不空行',
-    p2 === '\u3000\u3000他把门推开。\n\u3000\u3000风灌进来。\n\u3000\u3000没人应声。', p2)
-  check('9-3 选择落盘 nf:paragap=indent', (await page.evaluate(() => localStorage.getItem('nf:paragap'))) === 'indent')
-  /* 编辑器里的正文一个字都不许被段距改掉：这档只管导出 */
-  const body = await page.evaluate(() => document.querySelector('textarea[aria-label="正文编辑区"]').value)
-  check('9-3 段距不动正文本身（只管导出与复制）', !body.includes('\u3000'), body.slice(0, 20))
+  const panel = await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="nf-type-panel"]')
+    const btns = [...(el?.querySelectorAll('button') ?? [])].map((b) => (b.textContent || '').trim())
+    return {
+      gap: btns.filter((t) => ['空一行', '只换行', '缩两字'].includes(t)),
+      sound: btns.filter((t) => ['静音', '机械', '老式', '轻点'].includes(t)),
+      preview: !!document.querySelector('[data-testid="nf-gap-preview"]'),
+      stored: localStorage.getItem('nf:paragap'),
+    }
+  })
+  check('9-3 排版面板不再有段距三档', panel.gap, [])
+  check('9-3 段距预览块已删', panel.preview === false)
+  check('9-3 面板不再有音效 / 音色档位', panel.sound, [])
+  check('9-3 不再写 nf:paragap', panel.stored === null)
+
+  /* 段首缩进这件事没丢：导出菜单里还是三档 */
+  await page.locator('[data-testid="nf-export-chapter"]').click()
+  await sleep(250)
+  const menu = await page.evaluate(() => document.body.innerText)
+  check('9-3 段首缩进三档在导出菜单里',
+    ['导出 Markdown', '保留段首缩进', '段首补两字符'].every((x) => menu.includes(x)), true)
+  await page.keyboard.press('Escape')
   await ctx.close()
 }
 
-/* ── 9-4 随查重排与折叠 ── */
+/* ── 9-4 随查重排与折叠（批次 C 的五张卡 + 批次 D 的默认折叠） ── */
 {
   const { ctx, page } = await fresh()
   const cards = await page.evaluate(() => [...document.querySelectorAll('[aria-label="随查"] section[data-card]')].map((s) => s.dataset.card))
-  check('9-4 卡片顺序：细纲 → 写到的人 → 本章伏笔 → 词/数值 → 约束 → 纪律',
-    JSON.stringify(cards.filter((x) => ['goal', 'people', 'fores', 'terms'].includes(x))) === JSON.stringify(['goal', 'people', 'fores', 'terms']), cards)
-  /* 第 10 批 E-4 加了「章末自检」卡，它排在写作纪律之后，成为最后一卡 */
-  check('9-4 「写作纪律」在「章末自检」之前、自检是最后一卡',
-    cards.indexOf('disc') >= 0 && cards[cards.length - 1] === 'check' && cards.indexOf('disc') < cards.indexOf('check'), cards)
+  check('9-4 卡片顺序：素材 / 细纲 / 写到的人 / 本章伏笔（上一章结尾在最前）',
+    JSON.stringify(cards.filter((x) => ['mat', 'goal', 'people', 'fores'].includes(x))) === JSON.stringify(['mat', 'goal', 'people', 'fores']), cards)
+  check('9-4 已下线的五张卡都不在', cards.filter((x) => ['terms', 'facts', 'rules', 'disc', 'check'].includes(x)), [])
 
-  const discClosed = await page.evaluate(() => {
-    const s = document.querySelector('[aria-label="随查"] section[data-card="disc"]')
+  const matClosed = await page.evaluate(() => {
+    const s = document.querySelector('[aria-label="随查"] section[data-card="mat"]')
     const btn = s?.querySelector('button[aria-expanded]')
-    return { expanded: btn?.getAttribute('aria-expanded'), hasBody: !!document.querySelector('#aside-body-disc') }
+    return { expanded: btn?.getAttribute('aria-expanded'), hasBody: !!document.querySelector('#aside-body-mat') }
   })
-  check('9-4 「写作纪律」默认收起（aria-expanded=false 且 body 不在 DOM）',
-    discClosed.expanded === 'false' && discClosed.hasBody === false, discClosed)
+  check('9-4 「素材」默认收起（aria-expanded=false 且 body 不在 DOM）',
+    matClosed.expanded === 'false' && matClosed.hasBody === false, matClosed)
 
-  await page.click('[aria-label="随查"] section[data-card="disc"] button[aria-expanded]')
+  await page.click('[aria-label="随查"] section[data-card="mat"] button[aria-expanded]')
   await sleep(250)
   const opened = await page.evaluate(() => ({
-    expanded: document.querySelector('[aria-label="随查"] section[data-card="disc"] button[aria-expanded]')?.getAttribute('aria-expanded'),
-    hasBody: !!document.querySelector('#aside-body-disc'),
+    expanded: document.querySelector('[aria-label="随查"] section[data-card="mat"] button[aria-expanded]')?.getAttribute('aria-expanded'),
+    hasBody: !!document.querySelector('#aside-body-mat'),
     stored: localStorage.getItem('nf:aside-cards'),
   }))
-  /* 默认折叠是 ['disc','check']，展开 disc 后只剩 check 还折着 */
-  check('9-4 点开展开：body 出现并落盘',
-    opened.expanded === 'true' && opened.hasBody && (() => {
-      try {
-        const a = JSON.parse(opened.stored ?? '[]')
-        return Array.isArray(a) && !a.includes('disc') && a.includes('check')
-      } catch { return false }
-    })(), opened)
+  check('9-4 点开展开：body 出现并落盘', opened.expanded === 'true' && opened.hasBody && (() => {
+    try {
+      const a = JSON.parse(opened.stored ?? '[]')
+      return Array.isArray(a) && !a.includes('mat')
+    } catch { return false }
+  })(), opened)
 
   await page.reload()
   await page.waitForSelector(TA, { timeout: 20000 })
   await sleep(800)
-  const afterReload = await page.evaluate(() => !!document.querySelector('#aside-body-disc'))
+  const afterReload = await page.evaluate(() => !!document.querySelector('#aside-body-mat'))
   check('9-4 重开保持展开（折叠态按本机记）', afterReload === true)
 
   /* 一屏：900 高下细纲 / 写到的人 / 本章伏笔 三卡都在随查栏可视范围内 */

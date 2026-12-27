@@ -45,13 +45,12 @@ import { registerSaveHandler, type SaveOutcome } from '../lib/save'
 import { changedByOther } from '../lib/writeGuard'
 import { copyText } from '../lib/topicCard'
 import { downloadFile } from '../lib/export'
-import { chapterPlainText, chapterMd, normalizeBody, type GapMode, type IndentMode } from '../lib/singleChapter'
+import { chapterPlainText, chapterMd, normalizeBody, type IndentMode } from '../lib/singleChapter'
 import { characterBrief } from '../lib/characterBrief'
 import { insertSceneBreak } from '../lib/sceneBreak'
 import { useSaveStatus, saveLabel, markChapterSaved, markChapterSaving, markChapterError, type SaveEntry } from '../lib/saveStatus'
 import { groupByVolume, volumeLabel, chapterWordsFallback, type VolumeGroup } from '../lib/volumes'
 import { needsArm, armLabel } from '../lib/batchArm'
-import { normalizeTypeVolume, normalizeTypeVoice, playClicks, previewType, type TypeVoice } from '../lib/typeSound'
 import { mergeWithNext, moveChapter, splitChapter, type ChapterOpResult } from '../lib/chapterOps'
 import { lastSeenMap } from '../lib/lastSeen'
 import { ensureSettingRefs } from '../lib/settingIndex'
@@ -208,18 +207,8 @@ function Editor({
      清单原本想画全部命中，但一章里「他」能命中几百处，满屏黄斑反而看不清正文，
      所以只标当前这一条 —— 查找的正事是「知道刚才跳到哪」。 */
   const [findRange, setFindRange] = useState<{ start: number; end: number; term: string } | null>(null)
-  const [fs, setFs] = useState(() => safeNum('nf:fs', 15))
+  const [fs, setFs] = useState(() => safeNum('nf:fs', 16))
   const [lh, setLh] = useState(() => safeNum('nf:lh', 1.95))
-  /* 正文底纹开关：all 常开 / review 仅审阅 / off 关。默认仅审阅 ——
-     作者自己写的时候纸面要干净，编辑进来审稿时该一眼看到意见落在哪一句。 */
-  const [markPref, setMarkPref] = useState<'off' | 'review' | 'on'>(() => {
-    const v = safeGet('nf:marks')
-    return v === 'off' || v === 'on' ? v : 'review'
-  })
-  const pickMark = (v: 'off' | 'review' | 'on') => {
-    setMarkPref(v)
-    safeSet('nf:marks', v)
-  }
   /* 栏宽的单位是「字」，旧版存的是 rem（42/50），这里一次性归一到新三档，老偏好别停在档外 */
   const [cw, setCw] = useState(() => {
     const v = Math.round(safeNum('nf:cw', 40))
@@ -229,10 +218,6 @@ function Editor({
   })
   /** 打字机滚动：输入时把光标固定在视口 1/3，不用手动往下拖 */
   const [typewriter, setTypewriter] = useState(() => safeGet('nf:typewriter') === '1')
-  /* 打字机音效音量：0 = 静音。默认有声（开打字机的人就是想听那种手感），
-     但只在打字机开着时才响，平时写稿一声都没有 —— 见 lib/typeSound.ts */
-  const [typeVol, setTypeVol] = useState(() => normalizeTypeVolume(safeGet('nf:type-sound')))
-  const [typeVoice, setTypeVoice] = useState<TypeVoice>(() => normalizeTypeVoice(safeGet('nf:type-voice')))
   const pickType = (k: 'fs' | 'lh' | 'cw', v: number) => {
     safeSet(`nf:${k}`, String(v))
     if (k === 'fs') setFs(v)
@@ -259,17 +244,6 @@ function Editor({
   const pickSheet = (v: 'plain' | 'cream' | 'olive') => {
     setSheet(v)
     safeSet('nf:sheet', v)
-  }
-  /* 段距（9-3）：纯文本只有「空一行 / 不空行」两种物理状态，第三个真实存在的格式是
-     「段间不空行 + 段首缩进两字」。三档都只作用于导出与复制 —— textarea 里每个换行
-     都占满一整行，做不出半行段距，写成「编辑器里也能看到」就是骗人。 */
-  const [paragap, setParagap] = useState<GapMode>(() => {
-    const v = safeGet('nf:paragap')
-    return v === 'flat' || v === 'indent' ? v : 'blank'
-  })
-  const pickGap = (v: GapMode) => {
-    setParagap(v)
-    safeSet('nf:paragap', v)
   }
   /** 纸面宽度按「目标字数 × 字号」算。原来栏宽写死 rem（42rem），字号一改行长就失真：
    *  15px 配 42rem 是 45 字/行，已经超过「中文 40 来字要回行」的舒适线。
@@ -823,7 +797,7 @@ function Editor({
       toast('这一章有冲突，先处理再复制', 'error')
       return
     }
-    const text = chapterPlainText({ content: latest.current }, { gap: paragap })
+    const text = chapterPlainText({ content: latest.current })
     if (!text) {
       toast('这一章还没有正文', 'error')
       return
@@ -840,7 +814,7 @@ function Editor({
     }
     const body = chapterMd(
       { index: chapter.index, title: chapter.title, content: latest.current },
-      { indent, tally: true, gap: paragap },
+      { indent, tally: true },
     )
     if (!normalizeBody(latest.current)) {
       toast('这一章还没有正文', 'error')
@@ -1689,7 +1663,10 @@ function Editor({
      差一个滚动条的宽度，换行点就挪一个字，底纹会整段错位。 */
   const hlRef = useRef<HTMLDivElement | null>(null)
   const [hlW, setHlW] = useState(0)
-  const markOn = markPref === 'on' || (markPref === 'review' && roleName !== '作者')
+  /* 批注底纹按身份算：作者自己写的时候纸面要干净，编辑/审阅进来才铺。
+     查找命中与朗读位置不归它管 —— 什么时候都该看得见（原来三档开关把这两样
+     也一起关掉了：默认「仅审阅」下作者按 Ctrl+F，命中的字根本没有底纹）。 */
+  const markAnn = roleName !== '作者'
   /** 滚动跟随：直接改 transform，不进 state —— 每帧 setState 会把打字拖慢 */
   const hlScroll = () => {
     const el = bodyEl()
@@ -1698,7 +1675,7 @@ function Editor({
   }
   const bands = useMemo<Band[]>(() => {
     const out: Band[] = []
-    if (markOn) {
+    if (markAnn) {
       for (const a of annotations ?? []) {
         if (!a.id) continue
         // 锚点漂了就别装作对得上：虚线画出来，作者自己判断这句话还对不对
@@ -1709,14 +1686,13 @@ function Editor({
           key: String(a.id),
         })
       }
-      if (findRange) out.push({ start: findRange.start, end: findRange.end, tone: 'find', key: 'find' })
     }
-    /* 朗读那一句不归「标记」开关管：那是正在读的位置，不是批注。
-       关掉标记也照样要看见读到哪儿。 */
+    if (findRange) out.push({ start: findRange.start, end: findRange.end, tone: 'find', key: 'find' })
+    /* 朗读那一句不归批注底纹管：那是正在读的位置，不是意见 —— 任何时候都画。 */
     const ttsCur = ttsAt >= 0 ? ttsSentences[ttsAt] : null
     if (ttsCur) out.push({ start: ttsCur.start, end: ttsCur.end, tone: 'speak', key: 'speak' })
     return out
-  }, [annotations, findRange, markOn, ttsAt, ttsSentences])
+  }, [annotations, findRange, markAnn, ttsAt, ttsSentences])
   /* 用防抖后的 scanText 而不是 text：底纹慢半拍（300ms）没关系，
      每个键都重渲几千个字符的镜像层才是真的卡。 */
   const segs = useMemo(() => (bands.length ? segmentText(scanText, bands) : []), [scanText, bands])
@@ -1762,12 +1738,12 @@ function Editor({
      素材卡也默认收起：1.1MB 索引，展开才拉，不让每个打开正文页的人先付这笔。 */
   const [closedCards, setClosedCards] = useState<string[]>(() => {
     const v = safeGet('nf:aside-cards')
-    if (v == null) return ['disc', 'check', 'mat']
+    if (v == null) return ['mat']
     try {
       const a = JSON.parse(v)
-      return Array.isArray(a) ? a.filter((x): x is string => typeof x === 'string') : ['disc', 'check', 'mat']
+      return Array.isArray(a) ? a.filter((x): x is string => typeof x === 'string') : ['mat']
     } catch {
-      return ['disc', 'check', 'mat']
+      return ['mat']
     }
   })
   const toggleCard = (id: string) => {
@@ -2618,7 +2594,10 @@ function Editor({
       )}
 
       {typeOpen && (
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line bg-paper/60 px-5 py-2 text-small text-ink-soft">
+        <div
+          data-testid="nf-type-panel"
+          className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line bg-paper/60 px-5 py-2 text-small text-ink-soft"
+        >
           <TypeGroup label="字号" value={fs} opts={[14, 15, 16, 17, 18]} unit="px" onPick={(v) => pickType('fs', v)} />
           <TypeGroup label="行距" value={lh} opts={[1.7, 1.95, 2.2]} onPick={(v) => pickType('lh', v)} />
           <TypeGroup label="栏宽" value={cw} opts={[34, 40, 46]} unit="字" onPick={(v) => pickType('cw', v)} />
@@ -2643,67 +2622,11 @@ function Editor({
             ]}
             onPick={pickSheet}
           />
-          <SegGroup
-            label="段距"
-            value={paragap}
-            opts={[
-              ['blank', '空一行'],
-              ['flat', '只换行'],
-              ['indent', '缩两字'],
-            ]}
-            onPick={pickGap}
-          />
-          {/* 段距是导出口径，编辑器里看不到变化 —— 那就把导出后长什么样直接摆出来，
-              别让作者点完发现正文没动、以为坏了 */}
-          <span
-            className="flex items-center gap-1.5 text-small text-ink-soft/85"
-            title="段距只管导出与复制：纯文本里没有半行，编辑器里每行都是满行"
-          >
-            <span className="shrink-0 opacity-70">导出后</span>
-            <span
-              data-testid="nf-gap-preview"
-              className="max-w-[188px] whitespace-pre-wrap rounded border border-line/60 bg-surface/60 px-1.5 py-0.5 text-micro leading-[1.45] text-ink/85"
-            >
-              {normalizeBody(GAP_SAMPLE, 'strip', paragap)}
-            </span>
-          </span>
-          <div className="flex items-center gap-1.5">
-            <span>标记</span>
-            <div className="flex overflow-hidden rounded-md border border-line/70">
-              {(
-                [
-                  ['off', '关'],
-                  ['review', '仅审阅'],
-                  ['on', '常开'],
-                ] as const
-              ).map(([v, label]) => (
-                <button
-                  key={v}
-                  onClick={() => pickMark(v)}
-                  aria-pressed={markPref === v}
-                  title={
-                    v === 'off'
-                      ? '正文不画任何底纹'
-                      : v === 'review'
-                        ? '编辑 / 审稿身份打开时画底纹，作者自己写时不画'
-                        : '不管什么身份都画底纹'
-                  }
-                  className={`px-1.5 py-0.5 transition-colors ${
-                    markPref === v ? 'bg-brand/8 text-brand' : 'text-ink-soft/85 hover:bg-surface hover:text-ink'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
           <button
             onClick={() => {
               const next = !typewriter
               setTypewriter(next)
               safeSet('nf:typewriter', next ? '1' : '0')
-              /* 开的时候立刻响一声：静音/没声都要当场知道，别等敲了半页才发现 */
-              if (next) previewType(typeVol || 0.5, typeVoice)
             }}
             aria-pressed={typewriter}
             title="打字机模式：输入时把光标固定在视口三分之一处，不用手动往下拖"
@@ -2713,37 +2636,6 @@ function Editor({
           >
             打字机 {typewriter ? '开' : '关'}
           </button>
-          <SegGroup
-            label="音效"
-            value={typeVol === 0 ? '0' : typeVol < 0.75 ? '0.5' : '1'}
-            opts={[
-              ['0', '静音'],
-              ['0.5', '轻'],
-              ['1', '响'],
-            ]}
-            onPick={(v) => {
-              const next = Number(v)
-              setTypeVol(next)
-              safeSet('nf:type-sound', String(next))
-              /* 点了就响一声。原来切档没有反馈，用户没法判断到底有没有生效 */
-              if (next > 0) previewType(next, typeVoice)
-            }}
-          />
-          <SegGroup
-            label="音色"
-            value={typeVoice}
-            opts={[
-              ['mech', '机械'],
-              ['type', '老式'],
-              ['soft', '轻点'],
-            ]}
-            onPick={(v) => {
-              const next = normalizeTypeVoice(String(v))
-              setTypeVoice(next)
-              safeSet('nf:type-voice', next)
-              previewType(typeVol || 0.5, next)
-            }}
-          />
         </div>
       )}
 
@@ -2945,10 +2837,6 @@ function Editor({
             const composing = (e.nativeEvent as InputEvent).isComposing
             if (typewriter && !composing) {
               scrollTextareaTo(e.currentTarget, e.currentTarget.selectionStart ?? 0)
-              /* 只按净增字数响：删字不响；粘贴一大段最多三声（见 lib/typeSound.ts 的 clicksFor） */
-              const grew = e.target.value.length - text.length
-              /* 朗读在播时不敲键声：两路声音叠在一起，听校对稿就变成噪音 */
-              if (grew > 0 && !ttsPlaying) playClicks(grew, typeVol, typeVoice)
             }
           }}
           onKeyDown={(e) => {
@@ -3516,10 +3404,8 @@ function AsideCard({
   )
 }
 
-/** 段距预览用的样例：三段短句，一看就知道段间有没有空行 */
-export const GAP_SAMPLE = '他把门推开。\n风灌进来。\n没人应声。'
 
-/** 一组互斥的字符串档位（字体 / 纸色 / 段距），和 TypeGroup 一个模子，只是值是字符串 */
+/** 一组互斥的字符串档位（字体 / 纸色），和 TypeGroup 一个模子，只是值是字符串 */
 function SegGroup<T extends string>({
   label,
   value,

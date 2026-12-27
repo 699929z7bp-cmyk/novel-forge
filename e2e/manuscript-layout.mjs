@@ -6,6 +6,8 @@
  *     960 正文高 ≥360。
  * C · 随查收口：卡只剩 4–5 张（terms/facts/rules/disc/check 全下线）；素材只给本项目，
  *     不再有「素材来源」下拉与「内置库 6083」。
+ * D · 排版收口：面板 6 块（字号/行距/栏宽/字体/纸色/打字机）；段距、导出后预览、标记、
+ *     音效、音色全下线；新用户字号 16px（老用户存过的 15 不动）。
  */
 import { spawn } from 'node:child_process'
 import path from 'node:path'
@@ -206,6 +208,31 @@ for (const [w, h] of [[1440, 900], [1280, 840], [960, 620]]) {
       check('素材有「去素材库找」外链', aside.libLink, true)
     }
 
+    /* 批次 D：排版面板 6 块 + 新用户字号 16 */
+    await page.locator('[data-testid="ms-toolbar"] button', { hasText: 'Aa' }).first().click()
+    await sleep(300)
+    const type = await page.evaluate(() => {
+      const panel = document.querySelector('[data-testid="nf-type-panel"]')
+      const ta = document.querySelector('textarea[aria-label="正文编辑区"]')
+      const txt = panel ? (panel.textContent || '').replace(/\s+/g, ' ') : ''
+      return {
+        open: !!panel,
+        keep: ['字号', '行距', '栏宽', '字体', '纸色', '打字机'].filter((x) => txt.includes(x)),
+        gone: ['段距', '导出后', '音效', '音色', '标记'].filter((x) => txt.includes(x)),
+        fs: ta ? getComputedStyle(ta).fontSize : '',
+        stored: localStorage.getItem('nf:fs'),
+        gap: !!document.querySelector('[data-testid="nf-gap-preview"]'),
+      }
+    })
+    check('1440 排版面板打开了', type.open, true)
+    check('1440 排版 6 块都在', type.keep, ['字号', '行距', '栏宽', '字体', '纸色', '打字机'])
+    check('1440 段距/导出后/音效/音色/标记都不在', type.gone, [])
+    check('1440 段距预览块已删', type.gap, false)
+    check('1440 新用户字号 16px', type.fs, '16px')
+    check('1440 新用户不落盘 nf:fs', type.stored, null)
+    await page.locator('[data-testid="ms-toolbar"] button', { hasText: 'Aa' }).first().click()
+    await sleep(200)
+
     const exportMenu = await openMenu(page, '导出本章')
     check('导出本章菜单含复制正文', exportMenu.includes('复制正文'), true)
     check('导出本章菜单含 Markdown', exportMenu.includes('导出 Markdown'), true)
@@ -228,5 +255,5 @@ if (fails.length) {
   console.error('\n正文页门禁失败：' + fails.join(' / '))
   process.exit(1)
 }
-console.log('\n正文页批次 A+B+C 门禁通过')
+console.log('\n正文页批次 A+B+C+D 门禁通过')
 process.exit(0)
