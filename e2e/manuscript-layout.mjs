@@ -2,6 +2,8 @@
  * 正文页布局门禁：批次 A 起累积。
  * A · 工具条收口：三宽都只有一行；常驻控件 8 个；「导出本章」与「全书」各只有一个；
  *     「复制正文 / 插入场景分隔」都在菜单里，「更多」不复存在；伏笔 chip 已删。
+ * B · 底栏收口：三宽都只有一行、高 ≤56；不再出现区间带 / 今日 / 字每分；字数与保存状态仍在；
+ *     960 正文高 ≥360。
  */
 import { spawn } from 'node:child_process'
 import path from 'node:path'
@@ -83,6 +85,25 @@ const probe = (page) => page.evaluate(() => {
     }
     rows = tops.size
   }
+  const foot = document.querySelector('[data-testid="ms-footer"]')
+  let footerRows = 0
+  let footerH = 0
+  let footerText = ''
+  if (foot) {
+    const r = foot.getBoundingClientRect()
+    footerH = Math.round(r.height)
+    footerText = text(foot)
+    /* 行数 = 子项垂直区间聚成几簇：用中线判断会被 flex 基线对齐骗到 */
+    const iv = [...foot.children].filter(vis).map((el) => {
+      const b = el.getBoundingClientRect()
+      return [b.top, b.bottom]
+    }).sort((a, b) => a[0] - b[0])
+    let curEnd = -1e9
+    for (const [t, b] of iv) {
+      if (t >= curEnd) { footerRows += 1; curEnd = b } else curEnd = Math.max(curEnd, b)
+    }
+  }
+  const ta = document.querySelector('textarea')
   const bodyText = document.body.innerText
   const btn = (t) => Array.from(document.querySelectorAll('button')).filter((b) => vis(b) && text(b) === t).length
   return {
@@ -96,6 +117,14 @@ const probe = (page) => page.evaluate(() => {
     breakBtn: btn('场景分隔'),
     chip: /埋\s*\d+\s*·\s*收\s*\d+|未回收\s*\d+/.test(bodyText),
     toolbarH: bar ? Math.round(bar.getBoundingClientRect().height) : 0,
+    footerRows,
+    footerH,
+    footerText,
+    band: !!document.querySelector('[data-testid="word-band"]'),
+    todayChip: !!document.querySelector('[data-testid="today-words"]'),
+    words: document.querySelector('[data-testid="manuscript-words"]')?.textContent?.trim() ?? null,
+    saveText: /已存|未改动|保存中|没存上/.test(footerText),
+    editorH: ta ? Math.round(ta.getBoundingClientRect().height) : 0,
   }
 })
 
@@ -134,6 +163,14 @@ for (const [w, h] of [[1440, 900], [1280, 840], [960, 620]]) {
   check(`${w} 「全书」个数`, p.book, 1)
   check(`${w} 「场景分隔」直出按钮`, p.breakBtn, 0)
   check(`${w} 伏笔 chip`, p.chip, false)
+  check(`${w} 底栏行数`, p.footerRows, 1)
+  check(`${w} 底栏高度 ≤56`, p.footerH <= 56, true)
+  check(`${w} 底栏有区间带`, p.band, false)
+  check(`${w} 底栏有今日`, p.todayChip, false)
+  check(`${w} 底栏文案不含 区间/今日/字每分`, /区间|今日|字\/分/.test(p.footerText), false)
+  check(`${w} 底栏仍有字数`, !!p.words, true)
+  check(`${w} 底栏仍有保存状态`, p.saveText, true)
+  if (w === 960) check('960 正文高 ≥360', p.editorH >= 360, true)
 
   if (w === 1440) {
     const exportMenu = await openMenu(page, '导出本章')
@@ -155,8 +192,8 @@ for (const [w, h] of [[1440, 900], [1280, 840], [960, 620]]) {
 
 await browser.close()
 if (fails.length) {
-  console.error('\n批次 A 门禁失败：' + fails.join(' / '))
+  console.error('\n正文页门禁失败：' + fails.join(' / '))
   process.exit(1)
 }
-console.log('\n正文页批次 A 门禁通过')
+console.log('\n正文页批次 A+B 门禁通过')
 process.exit(0)

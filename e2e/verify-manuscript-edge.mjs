@@ -134,12 +134,12 @@ const FULL_DIR = {
   await openPage(page, 2)
   const empty = await page.evaluate(() => ({
     words: document.querySelector('[data-testid="manuscript-words"]')?.textContent?.trim(),
-    band: document.querySelector('[data-testid="word-band"]')?.dataset.state,
+    band: !!document.querySelector('[data-testid="word-band"]'),
     ta: document.querySelector('textarea[aria-label="正文编辑区"]')?.value,
     body: document.body.innerText.includes('这一章还没有正文'),
   }))
   check('空章：页面能打开、正文为空、字数 0', empty.ta === '' && empty.words === '0', empty)
-  check('空章：区间带标「偏短」而不是报错', empty.band === 'short', empty.band)
+  check('空章：底栏没有区间带、字数 0 也不报错', empty.band === false, empty.band)
   /* 空章导出 Word：只提示，不该抛异常也不该下载 */
   let downloaded = false
   page.on('download', () => { downloaded = true })

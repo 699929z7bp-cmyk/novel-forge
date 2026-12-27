@@ -7,10 +7,9 @@
  *  - E-2 上一章结尾卡：只读上一章一行，显示最后三段与章号
  *  - E-3 语气样本：正文里这个人最近说的两句进「写到的人」卡
  *  - E-4 章末自检：固定 5 项、默认收起、徽标数与 warn 条数一致、点条目把光标挪过去
- *  - E-5 区间带：2000–4000 区间外显「偏短」，data-state 与文案一致
  *  - E-6 导出 Word：点下去真拿到 .docx（PK 头 + 含 word/document.xml）
  *  - E-7 同章占用：别的窗口也在这章时出提示条，说清是谁
- *  - E-8 今日字数：与顶栏同一个数（opsDaily 当日合计 / 日更目标）
+ *  - B 底栏：区间带与今日已下线，底栏一行、仍显示本章字数
  */
 import { spawn } from 'node:child_process'
 import path from 'node:path'
@@ -229,39 +228,34 @@ async function fresh({ w = 1440, h = 900, prefs = {}, tts = false, index = 2 } =
   await ctx.close()
 }
 
-/* ── E-5 区间带 + E-8 今日 ── */
+/* ── 批次 B：区间带与今日已从底栏下线 ── */
 {
   const { ctx, page } = await fresh()
-  const bar = await page.evaluate(() => {
-    const b = document.querySelector('[data-testid="word-band"]')
-    const t = document.querySelector('[data-testid="today-words"]')
+  const f = await page.evaluate(() => {
+    const foot = document.querySelector('[data-testid="ms-footer"]')
     return {
-      state: b?.dataset.state,
-      text: b?.textContent?.trim(),
-      today: t?.textContent?.trim(),
+      band: !!document.querySelector('[data-testid="word-band"]'),
+      today: !!document.querySelector('[data-testid="today-words"]'),
+      rows: foot ? (() => {
+        const iv = [...foot.children]
+          .filter((c) => c.getBoundingClientRect().height > 0)
+          .map((c) => { const b = c.getBoundingClientRect(); return [b.top, b.bottom] })
+          .sort((a, b) => a[0] - b[0])
+        let rows = 0
+        let curEnd = -1e9
+        for (const [t, b] of iv) { if (t >= curEnd) { rows += 1; curEnd = b } else curEnd = Math.max(curEnd, b) }
+        return rows
+      })() : 0,
+      h: foot ? Math.round(foot.getBoundingClientRect().height) : 0,
+      text: foot ? foot.textContent.replace(/\s+/g, ' ').trim() : '',
       words: document.querySelector('[data-testid="manuscript-words"]')?.textContent?.trim(),
     }
   })
-  check('E-5 短章标「偏短」，状态与文案一致', bar.state === 'short' && bar.text === '偏短', bar)
-  check('E-8 今日字数与台账同一个数、带日更目标', bar.today === '今日 1,234/ 3,000' || bar.today === '今日 1,234 / 3,000', bar.today)
-  await ctx.close()
-}
-{
-  /* 长篇：塞满 2300 字应该落进区间 */
-  const long = Array.from({ length: 80 }, () => '他把门推开，风灌进来，火盆是冷的，屋里没人应声，窗纸被风扯得哗哗响。').join('\n\n')
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
-  const page = await ctx.newPage()
-  await page.goto(BASE)
-  await page.evaluate((t) => { window.__C1 = t; window.__C2 = t }, long)
-  await seed(page)
-  await page.goto(BASE + '/#/manuscript?index=2')
-  await page.waitForSelector(TA, { timeout: 20000 })
-  await sleep(900)
-  const b = await page.evaluate(() => {
-    const el = document.querySelector('[data-testid="word-band"]')
-    return { state: el?.dataset.state, text: el?.textContent?.trim(), words: document.querySelector('[data-testid="manuscript-words"]')?.textContent?.trim() }
-  })
-  check('E-5 长章落进 2000–4000 区间（标「区间内」）', b.state === 'ok' && b.text === '区间内', b)
+  check('B 底栏不再有区间带', !f.band, f.band)
+  check('B 底栏不再有今日', !f.today, f.today)
+  check('B 底栏一行放得下（高 ≤56）', f.rows === 1 && f.h <= 56, f.h)
+  check('B 底栏不再出现 区间 / 今日 / 字每分', !/区间|今日|字\/分/.test(f.text), f.text)
+  check('B 底栏仍显示本章字数', !!f.words && f.words !== '0', f.words)
   await ctx.close()
 }
 
