@@ -1208,6 +1208,7 @@ html.dark .ctl-select {
 }
 .menu-item {
   border-radius: 8px;
+  text-align: left;
   transition: background-color 0.14s var(--ease-paper);
 }
 .menu-item:hover {

@@ -40,7 +40,16 @@ function exportFailure(e: unknown, step: string): string {
   return why ? `${step}：${why}` : `${step}，请重试`
 }
 
-export function ExportMenu({ project, brief }: { project: Project; brief: ChapterBrief[] }) {
+export function ExportMenu({
+  project,
+  brief,
+  label = '导出',
+}: {
+  project: Project
+  brief: ChapterBrief[]
+  /** 触发按钮文案。正文页里有「导出本章」，这里要能写明这是全书 */
+  label?: string
+}) {
   const navigate = useNavigate()
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   /** 导出要先等正文页把最后一句刷进库，这期间按钮禁用，免得连点两份 */
@@ -222,7 +231,7 @@ export function ExportMenu({ project, brief }: { project: Project; brief: Chapte
   return (
     <>
       <Popover
-        label="导出"
+        label={label}
         panelClassName="w-60 p-1.5"
         trigger={({ open, toggle }) => (
           <button
@@ -232,7 +241,7 @@ export function ExportMenu({ project, brief }: { project: Project; brief: Chapte
             aria-expanded={open}
             className="tap active:bg-paper-deep inline-flex h-7 items-center justify-center rounded-md border border-line bg-surface px-2 text-small text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-ink-soft/60 hover:text-ink"
           >
-            导出
+            {label}
           </button>
         )}
       >

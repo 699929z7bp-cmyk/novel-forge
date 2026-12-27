@@ -1415,9 +1415,6 @@ function Editor({
     () => db.foreshadows.where('projectId').equals(chapter.projectId).toArray(),
     [chapter.projectId, chapter.index],
   )
-  const plantHere = (fores ?? []).filter((f) => f.plantChapter === chapter.index).length
-  const collectHere = (fores ?? []).filter((f) => f.planChapter === chapter.index && !f.resolved).length
-  const openAll = (fores ?? []).filter((f) => !f.resolved).length
 
   /**
    * 右侧随查栏：写到一半想确认「这人叫什么来着」「这词第一次怎么解释的」，
@@ -2392,24 +2389,9 @@ function Editor({
             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           />
         </div>
-        {/* 1280 默认窗口下这一组会溢出到随查栏底下，「专注/随查」点不动，所以允许换行 */}
-        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-          <Link
-            to="/foreshadows"
-            title={
-              plantHere || collectHere
-                ? `本章要埋 ${plantHere} 条、要收 ${collectHere} 条`
-                : `全书还有 ${openAll} 条没回收`
-            }
-            className={`flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-small tabular-nums transition-[color,border-color,background-color] ${
-              plantHere || collectHere
-                ? 'border-brand/45 bg-brand/8 text-brand'
-                : 'border-line/70 text-ink-soft/85 hover:border-brand/45 hover:text-brand'
-            }`}
-          >
-            <span aria-hidden>✦</span>
-            {plantHere || collectHere ? `埋 ${plantHere} · 收 ${collectHere}` : `未回收 ${openAll}`}
-          </Link>
+        {/* 工具条只留一行：控件收进菜单后，1440 开随查、960 最小窗都放得下；
+            flex-wrap 留着只当兜底，不该真的换行（e2e 断言 toolbarRows === 1） */}
+        <div data-testid="ms-toolbar" className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
           <Select
             compact
             aria-label="本章状态"
@@ -2426,7 +2408,7 @@ function Editor({
           <button
             onClick={() => void saveNow()}
             disabled={!canEdit}
-            title={saving ? '正在写入本机数据库' : '本章落盘状态；点这里立即保存（Ctrl S）'}
+            title={saving ? '正在写入本机数据库' : `${chapterSaveLabel.text || '本章还没改过'}；点这里立即保存（Ctrl S）`}
             className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border px-2 text-small tabular-nums transition-colors disabled:opacity-50 ${
               chapterSaveLabel.tone === 'warn'
                 ? 'border-danger-line bg-danger-bg text-danger-ink'
@@ -2439,108 +2421,63 @@ function Editor({
                 saving ? 'animate-pulse bg-brand' : chapterSaveLabel.tone === 'warn' ? 'bg-danger-dot' : 'bg-brand/100'
               }`}
             />
-            {saving ? '保存中…' : chapterSaveLabel.text ? `本章${chapterSaveLabel.text}` : '未改动 · 点此保存'}
+            {saving ? '保存中…' : chapterSaveLabel.tone === 'warn' ? '没存上 · 重试' : chapterSaveLabel.text ? '已保存' : '未改动'}
           </button>
 
           {/* 组分隔线只在 1280 以上出现：960 工具条会折成两行，
               分隔线单挂在行尾像一根多余的竖线（实测 960 行尾「章」后面就吊着一根） */}
-          <span aria-hidden data-testid="nf-tb-sep" className="mx-0.5 hidden h-4 w-px shrink-0 bg-line min-[1280px]:block" />
+          <span aria-hidden data-testid="nf-tb-sep" className="mx-0.5 h-4 w-px shrink-0 bg-line" />
 
-          {/* 组 2 · 导出 / 复制：宽屏一个「导出」入口收四档（原来只有 Markdown 一档，
-              想投带缩进的稿子得把窗口缩到 1279 以下才找得到；现在宽窄两套都能摸到 Word） */}
-          <div className="hidden items-center gap-1 min-[1280px]:flex">
-            <Btn size="toolbar" variant="ghost" title="复制本章正文（不带标题，直接贴投稿框）" onClick={() => void copyChapter()}>复制本章</Btn>
-            <Popover
-              align="right"
-              label="导出本章"
-              panelClassName="w-56 p-1"
-              trigger={({ open, toggle }) => (
-                <button
-                  onClick={toggle}
-                  aria-expanded={open}
-                  title="导出本章：Markdown 三档 + Word"
-                  className="inline-flex h-7 shrink-0 items-center rounded-md border border-line/70 px-2 text-small text-ink-soft/85 transition-colors hover:border-brand/45 hover:text-brand"
-                >
-                  导出
+          {/* 组 2 · 导出：一个入口收「复制正文 / Markdown 三档 / Word / 全书 Word」。
+              原来是三个常驻按钮（复制本章 / 导出 / 场景分隔）＋ 窄窗另摆一个「更多」，
+              同一批动作两套入口还占一整行；「场景分隔」本质是插入，已移进「章」菜单。 */}
+          <Popover
+            align="right"
+            label="导出本章"
+            panelClassName="w-56 p-1"
+            trigger={({ open, toggle }) => (
+              <button
+                onClick={toggle}
+                aria-expanded={open}
+                title="导出本章：复制正文、Markdown 三档、Word、全书 Word"
+                data-testid="nf-export-chapter"
+                className="inline-flex h-7 shrink-0 items-center rounded-md border border-line/70 px-2 text-small text-ink-soft/85 transition-colors hover:border-brand/45 hover:text-brand"
+              >
+                导出本章
+              </button>
+            )}
+          >
+            {(close) => (
+              <div className="flex flex-col">
+                <button className="menu-item" onClick={() => { close(); void copyChapter() }} title="不带标题，直接贴投稿框">
+                  复制正文
                 </button>
-              )}
-            >
-              {(close) => (
-                <div className="flex flex-col">
-                  <button className="menu-item" onClick={() => { close(); void exportChapter() }}>导出 Markdown</button>
-                  <button className="menu-item" onClick={() => { close(); void exportChapter('keep') }} title="手打的全角空格原样保留">
-                    导出（保留段首缩进）
-                  </button>
-                  <button className="menu-item" onClick={() => { close(); void exportChapter('pad2') }} title="每段统一补两个全角空格">
-                    导出（段首补两字符）
-                  </button>
-                  <button
-                    className="menu-item"
-                    onClick={() => { close(); void exportWord() }}
-                    title="宋体小四、1.5 倍行距、段首缩进两字，直接能交"
-                  >
-                    导出 Word（.docx）
-                  </button>
-                  <button
-                    className="menu-item"
-                    onClick={() => { close(); void exportBook() }}
-                    title="整本一个 .docx：章间分页、空章跳过，排版口径与「导出 Word」一致"
-                    data-testid="export-book-docx"
-                  >
-                    导出全书 Word（.docx）
-                  </button>
-                </div>
-              )}
-            </Popover>
-            <Btn size="toolbar" variant="ghost" title="在光标处插入场景分隔（Ctrl+Shift+Enter）" disabled={!canEdit} onClick={insertBreak}>场景分隔</Btn>
-          </div>
-          <div className="min-[1280px]:hidden">
-            <Popover
-              align="right"
-              label="更多章节操作"
-              panelClassName="w-52 p-1"
-              trigger={({ open, toggle }) => (
-                <button
-                  onClick={toggle}
-                  aria-expanded={open}
-                  title="复制、导出、场景分隔"
-                  className="inline-flex h-7 shrink-0 items-center rounded-md border border-line/70 px-2 text-small text-ink-soft/85 transition-colors hover:border-brand/45 hover:text-brand"
-                >
-                  更多
+                <span aria-hidden className="my-1 h-px bg-line/70" />
+                <button className="menu-item" onClick={() => { close(); void exportChapter() }}>导出 Markdown</button>
+                <button className="menu-item" onClick={() => { close(); void exportChapter('keep') }} title="手打的全角空格原样保留">
+                  导出（保留段首缩进）
                 </button>
-              )}
-            >
-              {(close) => (
-                <div className="flex flex-col">
-                  <button className="menu-item" onClick={() => { close(); void copyChapter() }}>复制本章</button>
-                  <button className="menu-item" onClick={() => { close(); void exportChapter() }}>导出本章</button>
-                  <button className="menu-item" onClick={() => { close(); void exportChapter('keep') }} title="手打的全角空格原样保留">
-                    导出（保留段首缩进）
-                  </button>
-                  <button className="menu-item" onClick={() => { close(); void exportChapter('pad2') }} title="每段统一补两个全角空格">
-                    导出（段首补两字符）
-                  </button>
-                  <button
-                    className="menu-item"
-                    onClick={() => { close(); void exportWord() }}
-                    title="宋体小四、1.5 倍行距、段首缩进两字，直接能交"
-                  >
-                    导出 Word（.docx）
-                  </button>
-                  <button
-                    className="menu-item"
-                    onClick={() => { close(); void exportBook() }}
-                    title="整本一个 .docx：章间分页、空章跳过，排版口径与「导出 Word」一致"
-                    data-testid="export-book-docx"
-                  >
-                    导出全书 Word（.docx）
-                  </button>
-                  <button className="menu-item" onClick={() => { close(); insertBreak() }} disabled={!canEdit}>场景分隔</button>
-                </div>
-              )}
-            </Popover>
-          </div>
-
+                <button className="menu-item" onClick={() => { close(); void exportChapter('pad2') }} title="每段统一补两个全角空格">
+                  导出（段首补两字符）
+                </button>
+                <button
+                  className="menu-item"
+                  onClick={() => { close(); void exportWord() }}
+                  title="宋体小四、1.5 倍行距、段首缩进两字，直接能交"
+                >
+                  导出 Word（.docx）
+                </button>
+                <button
+                  className="menu-item"
+                  onClick={() => { close(); void exportBook() }}
+                  title="整本一个 .docx：章间分页、空章跳过，排版口径与「导出 Word」一致"
+                  data-testid="export-book-docx"
+                >
+                  导出全书 Word（.docx）
+                </button>
+              </div>
+            )}
+          </Popover>
           {/* 章级操作：拆章 / 合章 / 上移下移。三个都走 reorderChapters，
               章号一动，伏笔、追读、卷区间、人物首现、年表会一起搬 —— 不会只剩目录变了。 */}
           <Popover
@@ -2551,7 +2488,7 @@ function Editor({
               <button
                 onClick={toggle}
                 aria-expanded={open}
-                title="章节操作：从光标处拆章、与下一章合并、上移、下移"
+                title="章节操作：插入场景分隔、从光标处拆章、与下一章合并、上移、下移"
                 data-testid="nf-chapter-ops"
                 className="inline-flex h-7 shrink-0 items-center rounded-md border border-line/70 px-2 text-small text-ink-soft/85 transition-colors hover:border-brand/45 hover:text-brand"
               >
@@ -2561,6 +2498,16 @@ function Editor({
           >
             {(close) => (
               <div className="flex flex-col">
+                <button
+                  className="menu-item"
+                  data-testid="nf-insert-break"
+                  disabled={!canEdit}
+                  title="在光标处插入场景分隔（Ctrl+Shift+Enter）"
+                  onClick={() => { close(); insertBreak() }}
+                >
+                  插入场景分隔
+                </button>
+                <span aria-hidden className="my-1 h-px bg-line/70" />
                 <button
                   className="menu-item"
                   data-testid="nf-split"
@@ -2627,13 +2574,13 @@ function Editor({
                   本章下移一位
                 </button>
                 <p className="px-2 py-1 text-micro leading-[1.5] text-ink-soft/85">
-                  拆/合都会在历史里留底；合掉的那章在回收站放 7 天。
+                  拆合都留历史；合掉的章回收站放 7 天。
                 </p>
               </div>
             )}
           </Popover>
 
-          <span aria-hidden data-testid="nf-tb-sep" className="mx-0.5 hidden h-4 w-px shrink-0 bg-line min-[1280px]:block" />
+          <span aria-hidden data-testid="nf-tb-sep" className="mx-0.5 h-4 w-px shrink-0 bg-line" />
 
           {/* 组 3 · 排版 / 专注 / 随查 */}
           <button
@@ -4397,7 +4344,8 @@ function ManuscriptInner() {
               {sorted.length} 章 · {total.toLocaleString()} 字
             </div>
           </div>
-          {project && <ExportMenu project={project} brief={sorted} />}
+          {/* 这里的「导出」是全书，工具条那个是本章：两个都叫「导出」时作者分不清 */}
+          {project && <ExportMenu project={project} brief={sorted} label="全书" />}
         </div>
         <div className="flex flex-wrap items-center gap-1 border-b border-line px-2.5 py-1.5">
           {(
