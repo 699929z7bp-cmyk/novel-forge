@@ -344,8 +344,8 @@ function OverviewInner() {
     const d = dataRef.current
     if (!d?.project || !checksKey) return
     setIssues(null)
-    // 进页面先让画面出来；结构真变了也压 5 秒再算，离开页面会清掉这个定时器
-    const id = window.setTimeout(() => {
+    // 进页面先让画面出来，再用浏览器空闲时间算：压 5 秒作者会以为「根本没检查」
+    const run = () =>
       setIssues(
         runChecks({
           chapters: [...d.chapters].sort((a, b) => a.index - b.index),
@@ -358,8 +358,12 @@ function OverviewInner() {
           config: checksCfg,
         }).filter((i) => !d.dismissed.some((x) => x.key === i.key)),
       )
-    }, 5000)
-    return () => window.clearTimeout(id)
+    if (typeof window.requestIdleCallback === 'function') {
+      const idle = window.requestIdleCallback(run, { timeout: 1200 })
+      return () => window.cancelIdleCallback(idle)
+    }
+    const timer = window.setTimeout(run, 300)
+    return () => window.clearTimeout(timer)
   }, [checksKey, checksCfg])
 
   /** 定调落地：五支柱口径在正文里没兑现的条数（null = 还没算完） */
@@ -1073,7 +1077,7 @@ function OverviewInner() {
             {project.pitch || project.topicLine || '还没写卖点。① 选题里那句「谁 + 困境 + 手段 + 回报」值得先写出来。'}
           </p>
           <div className="mt-3 flex flex-wrap gap-1.5">
-            {[project.genreGroup, ...(project.subGenres ?? []), project.channel, ...(project.tags ?? [])].filter(Boolean).map((t) => (
+            {Array.from(new Set([project.genreGroup, ...(project.subGenres ?? []), project.channel, ...(project.tags ?? [])].filter(Boolean))).map((t) => (
               <span
                 key={t}
                 className="chip"
@@ -1298,106 +1302,55 @@ function OverviewInner() {
             )
           })}
         </ol>
+        {/* 立项体检：填满只是入场券 —— 四条证据做没做过、定调在正文里兑现没有，才决定 ①② 能不能标完成 */}
+        {view && (
+          <div className="mt-3 border-t border-line pt-3">
+            <div className="mb-2 flex items-baseline justify-between gap-2 text-small">
+              <span className="font-medium text-ink">立项体检</span>
+              <span className="tabular-nums text-ink-soft">证据 {view.gate.done}/{view.gate.total}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                to="/setup#sec-market"
+                data-testid="ov-topic-score"
+                className="min-w-0 rounded-xl border border-line/70 bg-paper/40 px-3 py-2.5 transition-colors hover:border-brand/45"
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-small text-ink-soft">选题证据</span>
+                  <Badge tone={view.gate.ok ? 'brand' : 'muted'}>{view.gate.ok ? '证据齐' : '还差'}</Badge>
+                </div>
+                <div className="mt-1 text-lg font-semibold tabular-nums text-ink">
+                  {view.gate.done}
+                  <span className="ml-0.5 text-small font-normal text-ink-soft">/{view.gate.total} 项</span>
+                </div>
+                <div className="mt-0.5 truncate text-small text-ink-soft">
+                  {view.gate.ok
+                    ? '扫榜、对标、卖点、避雷都有据'
+                    : view.gate.items.filter((i) => !i.ok).map((i) => i.name).slice(0, 2).join(' · ')}
+                </div>
+              </Link>
+              <Link
+                to="/revision?type=pillar"
+                data-testid="ov-pillar-landing"
+                className="min-w-0 rounded-xl border border-line/70 bg-paper/40 px-3 py-2.5 transition-colors hover:border-brand/45"
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-small text-ink-soft">定调落地</span>
+                  <Badge tone={pillarIssueN ? 'warn' : 'muted'}>
+                    {pillarIssueN == null ? '计算中' : pillarIssueN === 0 ? '干净' : '待确认'}
+                  </Badge>
+                </div>
+                <div className="mt-1 text-lg font-semibold tabular-nums text-ink">
+                  {pillarIssueN == null ? '—' : pillarIssueN}
+                  <span className="ml-0.5 text-small font-normal text-ink-soft">条</span>
+                </div>
+                <div className="mt-0.5 truncate text-small text-ink-soft">人称 · 情绪 · 母题 · 卖点 查正文</div>
+              </Link>
+            </div>
+          </div>
+        )}
       </Card>
       )}
-
-      {/* 立项体检：填满只是入场券。四条证据做没做过、定调在正文里兑现没有，才算这一步真的立住了 */}
-      {view && (
-        <Card
-          title="立项体检"
-          desc="选题看四条证据，方向看定的口径在正文里有没有兑现。这两项决定 ① 和 ② 在流水线上能不能标完成。"
-          actions={
-            <span className="text-small tabular-nums text-ink-soft">
-              证据 {view.gate.done}/{view.gate.total}
-            </span>
-          }
-        >
-          <div className="grid grid-cols-2 gap-2">
-            <Link
-              to="/setup#sec-market"
-              data-testid="ov-topic-score"
-              className="min-w-0 rounded-xl border border-line/70 bg-paper/40 px-3 py-2.5 transition-colors hover:border-brand/45"
-            >
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-small text-ink-soft">选题证据</span>
-                <Badge tone={view.gate.ok ? 'brand' : 'muted'}>{view.gate.ok ? '证据齐' : '还差'}</Badge>
-              </div>
-              <div className="mt-1 text-lg font-semibold tabular-nums text-ink">
-                {view.gate.done}
-                <span className="ml-0.5 text-small font-normal text-ink-soft">/{view.gate.total} 项</span>
-              </div>
-              <div className="mt-0.5 truncate text-small text-ink-soft">
-                {view.gate.ok
-                  ? '扫榜、对标、卖点、避雷都有据'
-                  : view.gate.items.filter((i) => !i.ok).map((i) => i.name).slice(0, 2).join(' · ')}
-              </div>
-            </Link>
-
-            <Link
-              to="/revision?type=pillar"
-              data-testid="ov-pillar-landing"
-              className="min-w-0 rounded-xl border border-line/70 bg-paper/40 px-3 py-2.5 transition-colors hover:border-brand/45"
-            >
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-small text-ink-soft">定调落地</span>
-                <Badge tone={pillarIssueN ? 'warn' : 'muted'}>
-                  {pillarIssueN == null ? '计算中' : pillarIssueN === 0 ? '干净' : '待确认'}
-                </Badge>
-              </div>
-              <div className="mt-1 text-lg font-semibold tabular-nums text-ink">
-                {pillarIssueN == null ? '—' : pillarIssueN}
-                <span className="ml-0.5 text-small font-normal text-ink-soft">条</span>
-              </div>
-              <div className="mt-0.5 truncate text-small text-ink-soft">人称 · 情绪 · 母题 · 卖点 查正文</div>
-            </Link>
-          </div>
-        </Card>
-      )}
-
-      {/* 四个数：一个主数字撑场面，其余三个只做佐证 */}
-      <div className="grid grid-cols-5 gap-3">
-        <div className="col-span-2">
-          <StatCard
-            emphasis
-            label="累计正文"
-            value={view.written.toLocaleString()}
-            unit="字"
-            hint={
-              <>
-                {project.targetWords > 0 ? `目标 ${project.targetWords.toLocaleString()} 字 · 已完成 ${((view.cap?.progress ?? 0) * 100).toFixed(2)}%` : '还没设目标字数'}
-                {view.ops.last7AvgWords > 0 && view.weekGapPct != null && (
-                  <span className="ml-1.5 tabular-nums">· 较上周 {view.weekGapPct > 0 ? '+' : ''}{view.weekGapPct}%</span>
-                )}
-              </>
-            }
-          />
-        </div>
-        <StatCard
-          label="定稿 / 正文"
-          value={`${view.done.length} / ${view.withText.length}`}
-          unit="章"
-          hint={
-            view.withText.length === view.sorted.length
-              ? `${view.sorted.length} 章细纲都有正文了`
-              : `还有 ${view.sorted.length - view.withText.length} 章没正文`
-          }
-          tone={view.done.length ? 'brand' : 'neutral'}
-        />
-        <StatCard
-          label="伏笔待回收"
-          value={view.openForeshadows.length}
-          unit="条"
-          hint={view.overdue.length ? `${view.overdue.length} 条已过回收章` : '没有逾期'}
-          tone={view.overdue.length ? 'danger' : 'brand'}
-        />
-        <StatCard
-          label="连续更新"
-          value={view.ops.streak}
-          unit="天"
-          hint={view.todayWords ? `今天已记 ${view.todayWords.toLocaleString()} 字` : `今天还没记 · 近 7 日均 ${Math.round(view.ops.last7AvgWords).toLocaleString()} 字`}
-          tone={view.ops.streak >= 3 ? 'brand' : 'neutral'}
-        />
-      </div>
 
       </FoldSection>
 
@@ -1412,8 +1365,8 @@ function OverviewInner() {
       <SortableCards items={visibleCards} onReorder={moveCard} />
 
       {/* 进度 + 下一步 */}
-      <div className="grid gap-3 grid-cols-12">
-        <Card title="创作总览" desc="环是章节完成率（有正文章数 / 细纲章数），条是字数完成率（累计字数 / 目标字数）；下面 14 根柱是台账里每天记的字数。" className="col-span-7">
+      <div className="grid gap-3 grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <Card title="创作总览" desc="环是章节完成率（有正文章数 / 细纲章数），条是字数完成率（累计字数 / 目标字数）；下面 14 根柱是台账里每天记的字数。" className="min-w-0">
           <div className="flex items-center gap-5">
             <ProgressRing pct={ringPct} ariaLabel="章节完成进度环：有正文章数占细纲章数的百分比">
               <div className="text-center">
@@ -1490,14 +1443,18 @@ function OverviewInner() {
             </div>
           </div>
 
-          <div className="mt-3 grid grid-cols-3 gap-2 border-t border-line pt-3 text-center">
+          <div className="mt-3 grid grid-cols-4 gap-2 border-t border-line pt-3 text-center">
             <div>
               <div className="font-serif text-stat">{Math.round(view.ops.last7AvgWords).toLocaleString()}</div>
-              <div className="text-small text-ink-soft">近 7 日日均字</div>
+              <div className="text-small text-ink-soft">近 7 日均字</div>
+            </div>
+            <div>
+              <div className="font-serif text-stat">{view.ops.streak}</div>
+              <div className="text-small text-ink-soft">连续更新天数</div>
             </div>
             <div>
               <div className="font-serif text-stat">{view.cap ? view.cap.stockDays : '—'}</div>
-              <div className="text-small text-ink-soft">存稿能撑天数</div>
+              <div className="text-small text-ink-soft">存稿可撑天数</div>
             </div>
             <div>
               <div
@@ -1514,7 +1471,7 @@ function OverviewInner() {
           level="secondary"
           title="下一步"
           desc="按红灯优先排的，不用自己想起来。"
-          className="col-span-5"
+          className="min-w-0"
           accent="warn"
           actions={
             view.nextChapter ? (
@@ -1578,13 +1535,13 @@ function OverviewInner() {
       </div>
 
       {/* 谱系 + 伏笔 */}
-      <div className="grid gap-3 grid-cols-12">
+      <div className="grid gap-3 grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         {!isHidden(pref.hidden, 'characters') && (
         <Card
           level="secondary"
           title="人物谱系"
           desc="谁和谁是什么关系，按关系类型连线；连不上的那个人就是后期会丢的人。"
-          className="col-span-7"
+          className="min-w-0"
           actions={
             <Link to="/characters">
               <Btn className="px-2.5 py-1 text-small">打开人物谱系</Btn>
@@ -1617,7 +1574,7 @@ function OverviewInner() {
         <Card
           title={`伏笔待回收${view.openForeshadows.length ? ` · ${view.openForeshadows.length} 条` : ''}`}
           desc="按计划回收章排序，过了当前章号的标红。"
-          className="col-span-5"
+          className="min-w-0"
           accent={view.overdue.length ? 'warn' : 'brand'}
           actions={
             <Link to="/foreshadows">
@@ -1653,13 +1610,13 @@ function OverviewInner() {
 
 
       {/* 设定完备度 + 最近动过的章：一个看「还缺什么」，一个看「刚才写到哪」 */}
-      <div className="grid gap-3 grid-cols-12">
+      <div className="grid gap-3 grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         {!isHidden(pref.hidden, 'settings') && (
         <Card
           level="secondary"
           title="设定完备度"
-          desc={`地基八项填了 ${view.settingFilled}/8（含人物）。空着的不代表必须写，但写了的才不会在后期打架。`}
-          className="col-span-5"
+          desc={`地基 ${view.settingGroups.length} 组，填了 ${view.settingFilled}/${view.settingGroups.length} 组（含人物）。空着的不代表必须写，但写了的才不会在后期打架。`}
+          className="min-w-0"
           accent={view.settingFilled >= 6 ? 'brand' : 'neutral'}
           actions={
             <Link to="/setting">
@@ -1686,7 +1643,7 @@ function OverviewInner() {
             ))}
           </div>
           <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-line">
-            <div className="h-full rounded-full bg-brand/100" style={{ width: `${(view.settingFilled / 8) * 100}%` }} />
+            <div className="h-full rounded-full bg-brand/100" style={{ width: `${(view.settingFilled / Math.max(1, view.settingGroups.length)) * 100}%` }} />
           </div>
         </Card>
         )}
@@ -1696,7 +1653,7 @@ function OverviewInner() {
           level="secondary"
           title="最近动过"
           desc="按最后修改时间排，点一行直接进那一章的正文。"
-          className="col-span-7"
+          className="min-w-0"
           actions={
             <Link to="/manuscript">
               <Btn className="px-2.5 py-1 text-small">打开正文</Btn>
@@ -1704,7 +1661,7 @@ function OverviewInner() {
           }
         >
           {view.sorted.length === 0 ? (
-            <EmptyHint>还没有章节。  细纲里先排十章，正文才有地方落。</EmptyHint>
+            <EmptyHint>还没有章节。先在细纲里排十章，正文才有地方落。</EmptyHint>
           ) : (
             <ol className="divide-y divide-line/60">
               {(() => {
@@ -1758,13 +1715,13 @@ function OverviewInner() {
         onToggle={() => setPref({ collapsed: toggleSection(pref.collapsed, 'ops') })}
       >
       {/* 校验 + 排期 */}
-      <div className="grid gap-3 grid-cols-12">
+      <div className="grid gap-3 grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         {!isHidden(pref.hidden, 'revision') && (
         <Card
           level="secondary"
           title="修订清单"
           desc="四类规则化校验，命中项按章列在这里。"
-          className="col-span-7"
+          className="min-w-0"
           actions={
             <Link to="/revision">
               <Btn className="px-2.5 py-1 text-small">打开校验</Btn>
@@ -1807,47 +1764,20 @@ function OverviewInner() {
         {!isHidden(pref.hidden, 'schedule') && (
         <Card
           level="secondary"
-          title="连载排期"
-          desc="按现在的日更产能，下一章和完本日期。"
-          className="flex flex-col col-span-5"
-          bodyClassName="flex flex-1 flex-col"
+          title="连载"
+          desc="完本日期与存稿都在运营页算，这里只报一行。"
+          className="min-w-0 self-start"
         >
-          <div className="rounded-xl bg-paper px-4 py-3">
-            <div className="text-small text-ink-soft">下一章</div>
-            <div className="mt-0.5 font-serif text-body font-semibold leading-snug">
-              {view.nextChapter
-                ? `第 ${view.nextChapter.index} 章 · ${view.nextChapter.title || '未命名'}`
-                : '细纲里的章都写完了'}
-            </div>
-            {view.nextChapter?.goal ? (
-              <p className="mt-1 line-clamp-2 text-small leading-relaxed text-ink-soft">{view.nextChapter.goal}</p>
-            ) : null}
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-small">
+            <span className="text-ink-soft">预计完本</span>
+            <b className="font-medium tabular-nums">{view.cap?.finishDate ?? '未设日更'}</b>
+            <span className="text-ink-soft">·</span>
+            <span className="text-ink-soft">存稿</span>
+            <b className="font-medium tabular-nums">{view.cap ? `${view.cap.stockDays} 天` : '—'}</b>
+            <Link to="/ops" className="ml-auto shrink-0 text-brand underline decoration-brand/25">
+              去运营 →
+            </Link>
           </div>
-          <dl className="mt-3 space-y-1.5 text-small">
-            <div className="flex justify-between">
-              <dt className="text-ink-soft">预计完本</dt>
-              <dd className="font-medium">{view.cap?.finishDate ?? '未设置'}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-ink-soft">还需写作日</dt>
-              <dd className="font-medium">{view.cap ? `${view.cap.workDays.toLocaleString()} 天` : '—'}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-ink-soft">存稿风险</dt>
-              <dd>
-                {view.cap ? (
-                  <Badge tone={view.cap.risk === 'ok' ? 'brand' : view.cap.risk === 'warn' ? 'warn' : 'danger'}>
-                    {view.cap.risk === 'ok' ? '有缓冲' : view.cap.risk === 'warn' ? '缓冲不足' : '写一章更一章'}
-                  </Badge>
-                ) : (
-                  <span className="text-ink-soft">未设置日更</span>
-                )}
-              </dd>
-            </div>
-          </dl>
-          <Link to="/ops" className="mt-auto block pt-3">
-            <Btn className="w-full px-2 py-1.5 text-small">去运营页看曲线和台账</Btn>
-          </Link>
         </Card>
         )}
       </div>
