@@ -294,7 +294,7 @@ export function CharacterDialog({
     <Dialog
       onClose={onClose}
       label={editing ? '编辑人物档案' : '新建人物档案'}
-      panelClassName="w-[min(92vw,880px)] max-h-[88vh] overflow-y-auto rounded-2xl border border-line bg-surface p-0 shadow-[var(--shadow-stat)]"
+      panelClassName="w-[880px] max-h-[720px] overflow-y-auto rounded-2xl border border-line bg-surface p-0 shadow-[var(--shadow-stat)]"
     >
       <div className="sticky top-0 z-10 rounded-t-2xl border-b border-line bg-surface px-5 py-4">
         <div className="flex items-start gap-3">
@@ -507,9 +507,10 @@ export function CharacterDialog({
       <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-b-2xl border-t border-line bg-surface px-5 py-3">
         <div className="min-w-40 flex-1">
           <ProgressBar value={prog.total === 0 ? 100 : (prog.done / prog.total) * 100} />
-          <p className="mt-1 text-label tabular-nums text-ink-soft">
-            必填 {prog.done}/{prog.total}
-            {prog.done < prog.total && ' · 缺项也能先存，卡片上会一直提醒'}
+          <p className="mt-1 text-label text-ink-soft">
+            {/* 0.5.4（批次 E · D9）：数字在上面「这一档必填 N/N」已经写过一次，
+                这里只留「能不能先存」这件事 */}
+            {prog.done < prog.total ? `还差 ${prog.total - prog.done} 项也能先存，卡片上会一直提醒` : '这一档必填都齐了'}
           </p>
         </div>
         {ro ? (

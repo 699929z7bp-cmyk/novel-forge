@@ -36,7 +36,28 @@ export function ConflictMatrix({
   roleColor: (role: string) => string
 }) {
   const [onlyMain, setOnlyMain] = useState(false)
-  const m = useMemo(() => buildMatrix(characters, relations, { onlyMain }), [characters, relations, onlyMain])
+  /**
+   * 0.5.3（批次 D · F6）：默认只排「以主角为中心的关系圈」。
+   * 18 人全量矩阵在 1440 下比容器宽 32px、960 下宽 512px，一进来就横滚；
+   * 8 人的圈子在 960 也装得下，且回答的是同一个问题：他身边谁跟谁不对付。
+   */
+  const [scope, setScope] = useState<'circle' | 'all'>('circle')
+  const all = useMemo(() => buildMatrix(characters, relations, { onlyMain }), [characters, relations, onlyMain])
+  const center = useMemo(() => all.people.find((p) => p.main) ?? all.people[0], [all])
+  const circleChars = useMemo(() => {
+    if (!center) return []
+    const ids = new Set<number | undefined>([center.id])
+    for (const r of relations) {
+      if (r.fromId === center.id) ids.add(r.toId)
+      if (r.toId === center.id) ids.add(r.fromId)
+    }
+    return characters.filter((c) => ids.has(c.id))
+  }, [characters, relations, center])
+  const circling = scope === 'circle' && circleChars.length >= 2 && circleChars.length < all.people.length
+  const m = useMemo(
+    () => (circling ? buildMatrix(circleChars, relations, { onlyMain }) : all),
+    [circling, circleChars, relations, onlyMain, all],
+  )
 
   if (m.people.length < 2) {
     return (
@@ -52,6 +73,27 @@ export function ConflictMatrix({
   return (
     <div data-testid="nf-matrix">
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-small text-ink-soft">
+        {circling && (
+          <button
+            type="button"
+            data-testid="nf-matrix-scope"
+            onClick={() => setScope('all')}
+            className="rounded-md border border-brand/45 bg-brand/8 px-2 py-0.5 text-small text-brand"
+            title={`现在只排 ${center?.name || '主角'} 的关系圈；点一下看全部 ${all.people.length} 人（人多时这张表要横滚）`}
+          >
+            {center?.name || '主角'}的关系圈 {circleChars.length} 人 · 看全量 {all.people.length} 人
+          </button>
+        )}
+        {scope === 'all' && circleChars.length >= 2 && circleChars.length < all.people.length && (
+          <button
+            type="button"
+            data-testid="nf-matrix-scope-back"
+            onClick={() => setScope('circle')}
+            className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft hover:text-ink"
+          >
+            只看 {center?.name || '主角'} 的关系圈
+          </button>
+        )}
         <span data-testid="nf-matrix-stat">
           <b className="font-medium text-ink">{m.people.length}</b> 人 ·{' '}
           <b className="font-medium text-ink">{m.pairs}</b> 对可能 · 相连{' '}
@@ -92,7 +134,7 @@ export function ConflictMatrix({
         </span>
       </div>
 
-      <div className="mt-2 overflow-auto rounded-lg border border-line" style={{ maxHeight: '52vh' }}>
+      <div className="mt-2 overflow-auto rounded-lg border border-line" style={{ maxHeight: 520 }}>
         <table className="border-collapse text-micro" data-testid="nf-matrix-table">
           <thead>
             <tr>

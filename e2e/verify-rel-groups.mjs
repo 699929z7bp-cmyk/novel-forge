@@ -166,7 +166,7 @@ try {
   const bodyRows = () => page.evaluate(() => document.querySelectorAll('[data-testid="nf-rel-group-body"] > *').length)
   const flatRows = () =>
     page.evaluate(() => {
-      const box = document.querySelector('#nf-sec-relations div[class*="max-h-[42vh]"]')
+      const box = document.querySelector('#nf-sec-relations [data-rel-rows]')
       return box ? box.children.length : -1
     })
 

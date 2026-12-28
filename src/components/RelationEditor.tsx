@@ -671,7 +671,7 @@ export function RelationEditor({
       ) : grouping ? (
         // 线多到一页装不下时：按类型收成几组，组头写条数 + 未标章数，点一下收放。
         // 组内按建立章升序 —— 一类关系按时间铺开，就是这条关系线的演变史。
-        <div className="max-h-[42vh] space-y-2 overflow-y-auto pr-0.5" data-testid="nf-rel-groups">
+        <div className="max-h-[300px] space-y-2 overflow-y-auto pr-0.5" data-testid="nf-rel-groups" data-rel-rows="1">
           {groups.map((g) => {
             const open = openTypes.includes(g.type)
             return (
@@ -734,7 +734,7 @@ export function RelationEditor({
       ) : (
         // 8 条长备注就能把这一节撑到 1000px，把「弧线速览」「人物档案」顶到三屏之外。
         // 列表本身给个视口上限、自己滚；上面「+ 连一条关系」和下面的失效清理始终露在外面。
-        <div className="max-h-[42vh] space-y-2 overflow-y-auto pr-0.5">
+        <div className="max-h-[300px] space-y-2 overflow-y-auto pr-0.5" data-testid="nf-rel-rows" data-rel-rows="1">
           {shown.map((r) => (
             <Row
               key={r.id}

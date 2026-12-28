@@ -541,8 +541,9 @@ function RevisionInner() {
               </span>
               <span className="truncate">种称呼报警</span>
             </div>
-            <Link to="/setting" className="shrink-0 text-small font-medium text-brand underline">
-              去③设定 → 人物
+            {/* 0.5.5（批次 F · X1）：设定页早已没有人物 tab，这条链原来落在 404 边缘 */}
+            <Link to="/characters" className="shrink-0 text-small font-medium text-brand underline">
+              去人物谱系 →
             </Link>
           </div>
 

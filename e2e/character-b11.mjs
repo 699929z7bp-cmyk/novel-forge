@@ -134,6 +134,15 @@ ok('展开后有两个看法按钮', (await matrixChip.count()) === 1 && (await 
 ok('默认是冲突矩阵', (await matrixChip.getAttribute('aria-pressed')) === 'true')
 ok('矩阵容器在', (await page.locator('[data-testid="nf-matrix"]').count()) === 1)
 
+/* 批次 D（0.5.3 · F6）：默认只排主角的关系圈，点「看全量」才铺 8 人 */
+const scopeBtn = page.locator('[data-testid="nf-matrix-scope"]')
+ok('默认切成「关系圈」小矩阵', (await scopeBtn.count()) === 1 && /关系圈/.test(await scopeBtn.innerText()), await scopeBtn.innerText().catch(() => ''))
+const circleRows = await page.locator('[data-testid="nf-matrix-table"] tbody tr').count()
+ok('关系圈里只排 4 人（默认装得下）', circleRows === 4, String(circleRows))
+await scopeBtn.click()
+await sleep(600)
+ok('点「看全量」铺开到 8 人', (await page.locator('[data-testid="nf-matrix-table"] tbody tr').count()) === 8, String(await page.locator('[data-testid="nf-matrix-table"] tbody tr').count()))
+
 /* ---------- 2 统计 ---------- */
 const stat = (await page.locator('[data-testid="nf-matrix-stat"]').innerText()).replace(/\s+/g, ' ')
 ok('统计：8 人 · 28 对可能', /8\s*人/.test(stat) && /28\s*对可能/.test(stat), stat)
