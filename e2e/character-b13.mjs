@@ -127,6 +127,12 @@ await sleep(900)
 const skip = page.locator('[data-testid="nf-skip"]')
 ok('分区跳转条有 3 个入口', (await skip.locator('a').count()) === 3, String(await skip.locator('a').count()))
 ok('三个目标都在 DOM 里', (await page.locator('#nf-sec-graph').count()) === 1 && (await page.locator('#nf-sec-archive').count()) === 1 && (await page.locator('#nf-sec-relations').count()) === 1)
+const skipHrefs = await skip.locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''))
+ok(
+  '顺序跟页面一致：图 → 关系 → 档案',
+  skipHrefs.join(',') === '#nf-sec-graph,#nf-sec-relations,#nf-sec-archive',
+  skipHrefs.join(','),
+)
 const skipBoxIdle = await skip.boundingBox()
 ok('不聚焦时不占版面（sr-only，960 才保得住弧线门槛）', skipBoxIdle == null || skipBoxIdle.width <= 1, JSON.stringify(skipBoxIdle))
 await page.locator('[data-testid="nf-skip-archive"]').focus()
