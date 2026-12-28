@@ -251,20 +251,19 @@ try {
   const afterRollback = (await dbAll('settingHistory')).filter((h) => h.table === 'terms' && h.rowId === 2)
   check('回滚本身也留了一版（可以再回滚回去）', afterRollback.some((h) => h.action === '回滚'), true)
 
-  /* ---------- 7. 别名：正文里写「阿剑」也算用到了李剑 ---------- */
+  /* ---------- 7. 别名：正文里写「阿剑」也算用到了李剑 ----------
+     注：正文随查的「词」卡在 0.3.4（批次 C，十张卡收到五张）下线，「设定 →」入口随之取消。
+     同一个不变式改从引用索引验证：别名出现过，就该算在这条词条头上。 */
   await page.goto(`${BASE}/#/manuscript?index=2`, { waitUntil: 'domcontentloaded' })
   await sleep(1200)
   const manuscriptText = await page.locator('main').first().innerText()
-  check('正文页随查里出现「设定 →」入口', /设定 →/.test(manuscriptText), true)
+  check('随查只留五张卡：不再有「设定 →」入口', !/设定 →/.test(manuscriptText), true)
 
-  const settingBtn = page.getByRole('link', { name: '设定 →' }).first()
-  if (await settingBtn.count()) {
-    await settingBtn.click()
-    await sleep(700)
-    check('「设定 →」跳到名词表并带上条目 id', /#\/setting\?tab=/.test(page.url()) && /id=\d+/.test(page.url()), true)
-  } else {
-    check('「设定 →」跳到名词表并带上条目 id', '没有入口', true)
-  }
+  await page.goto(`${BASE}/#/setting?tab=名词表&id=2`, { waitUntil: 'domcontentloaded' })
+  await sleep(1600)
+  const refs = (await dbAll('settingRefs')).filter((r) => r.sourceName === '李剑')
+  check('别名算在这条词条头上：第 2 章有引用', refs.some((r) => r.chapterIndex === 2), true)
+  check('引用计数按正名 + 别名合计', refs.some((r) => r.chapterIndex === 2 && r.count >= 1), true)
 
   /* ---------- 8. 控制台无异常 ---------- */
   check('页面无未捕获异常', errors.length, 0)

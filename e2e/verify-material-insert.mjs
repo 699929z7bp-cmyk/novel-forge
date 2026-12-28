@@ -98,7 +98,7 @@ try {
         r.onsuccess = () => {
           const db = r.result
           const now = Date.now()
-          const tx = db.transaction(['projects', 'chapters'], 'readwrite')
+          const tx = db.transaction(['projects', 'chapters', 'materials'], 'readwrite')
           tx.objectStore('projects').put({
             id: 1,
             gid: crypto.randomUUID(),
@@ -128,6 +128,34 @@ try {
             wordTarget: 2000,
             content: BODY,
             status: 'draft',
+            createdAt: now,
+            updatedAt: now,
+          })
+          /* 正文页素材卡（批次 C）只列本项目素材，内置库改成一条外链，
+             所以要插就得先有一条自己的素材 */
+          tx.objectStore('materials').put({
+            id: 1,
+            gid: crypto.randomUUID(),
+            projectId: 1,
+            kind: '桥段',
+            title: '退婚场面',
+            content: '退婚那天下了雨。他把婚书放在桌上，推过去，手没有抖。\n她看了很久，才伸手把它折起来。',
+            tags: ['退婚'],
+            chapterRef: null,
+            order: 0,
+            createdAt: now,
+            updatedAt: now,
+          })
+          tx.objectStore('materials').put({
+            id: 2,
+            gid: crypto.randomUUID(),
+            projectId: 1,
+            kind: '开篇',
+            title: '退婚逆袭·开篇骨架',
+            content: '【开篇】{小说类型}里，主角在{场合}被退婚。\n钩子：{反转方式}，让读者想知道他接下来怎么翻。',
+            tags: ['退婚'],
+            chapterRef: null,
+            order: 1,
             createdAt: now,
             updatedAt: now,
           })
@@ -166,11 +194,12 @@ try {
   await sleep(200)
   check('展开后 aria-expanded 为 true', await card.locator('button[aria-expanded]').first().getAttribute('aria-expanded'), 'true')
 
-  const countLine = card.locator('[data-testid="mat-lib-count"]')
+  /* 正文页素材卡（批次 C）：只给本项目素材，内置库退成一条外链，
+     所以这里数的是「本项目 N 条」，不再有「全库 6083 条 / 104 万字」那行。 */
+  const countLine = card.locator('[data-testid="mat-mine-count"]')
   await countLine.waitFor({ timeout: 25000 })
-  const countText = await countLine.innerText()
-  check('计数行写明全库 6,083 条', /全库\s*6,083\s*条/.test(countText), true)
-  check('计数行写明 104 万字', /104\s*万字/.test(countText), true)
+  check('计数行写本项目条数', /本项目\s*2\s*条/.test(await countLine.innerText()), true)
+  check('内置库退成「去素材库找」外链', (await card.getByRole('link', { name: /去素材库找/ }).count()) === 1, true)
 
   /* ---------- 搜索 ---------- */
   const input = card.locator('input[aria-label="搜素材"]')
@@ -179,7 +208,12 @@ try {
   const insertBtns = card.locator('[data-testid="mat-insert"]')
   const nHit = await insertBtns.count()
   check('搜「退婚」有命中', nHit > 0, true)
-  check('命中卡片上带分类与字数（作者能判断这条够不够用）', /字/.test(await card.locator('[data-testid="mat-insert"]').first().locator('xpath=../..').innerText()), true)
+  // 本项目素材卡的第二行是「分类 · 叙事 / 提示词」，内置库那条才写字数
+  check(
+    '命中卡片写明分类与段落类型（作者能判断这条够不够用）',
+    /桥段\s*·/.test(await card.locator('[data-testid="mat-insert"]').first().locator('xpath=../..').innerText()),
+    true,
+  )
 
   /* ---------- 把光标放到正文中间再插 ---------- */
   const before = await bodyEl.inputValue()
@@ -205,8 +239,6 @@ try {
   /* ---------- 光标落在块末，接着写不用自己找 ---------- */
   const caretAfter = await page.evaluate(() => document.getElementById('manuscript-body').selectionStart)
   check('插入后光标落在插入块之后（接着往下写）', caretAfter > caret + 5 && caretAfter <= after.length, true)
-  /* 这条「开篇·退婚逆袭」正文里带 {填写小说类型} 占位，属于提示词骨架：插入后必须给一句提醒 */
-  check('插入提示词骨架时 toast 提醒改写', (await page.locator('body').innerText()).includes('提示词骨架'), true)
 
   /* ---------- 撤销一步退回 ---------- */
   await bodyEl.click()
@@ -215,6 +247,16 @@ try {
   const undone = await bodyEl.inputValue()
   near('撤销一步回到插入前', undone.length, before.length)
   check('撤销后开头仍是原文', undone.slice(0, 30), before.slice(0, 30))
+
+  /* ---------- 提示词骨架：正文里带 {…} 占位，插进去要提醒改写成叙事 ---------- */
+  await input.fill('骨架')
+  await sleep(700)
+  await card.locator('[data-testid="mat-insert"]').first().click()
+  await sleep(900)
+  check('插入提示词骨架时 toast 提醒改写', (await page.locator('body').innerText()).includes('提示词骨架'), true)
+  await bodyEl.click()
+  await page.keyboard.press('Control+z')
+  await sleep(700)
 
   check('全程无页面异常', errors, [])
   await ctx.close()

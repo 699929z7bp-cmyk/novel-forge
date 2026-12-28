@@ -185,10 +185,9 @@ const rowInside = (page, id) =>
   }))
   check('960：没有横向溢出', overflow.doc <= 1 && overflow.body <= 1, true)
 
-  /* 布局批（v0.1.57）：并排断点从 1024 提到 1180。
-     960 里并排会把详情压到 324px、工具条四件在 318px 里换行压字，所以 960 现在是
-     「列表在上、详情在下」，各自吃满整宽；为了不回到「选完要往下翻 541px」，
-     选行时会把详情顶进视口（scrollIntoView）。 */
+  /* 0.4.0 去掉断点后，设定工作台在 960 也是并排两栏（SettingWorkbench 注释：
+     960 里详情约 390px，够放单列表单）。钉住「并排、列表 280–340、详情 ≥340」，
+     至于选行后详情要进视口，下面那条继续管。 */
   const cols = await page.evaluate(() => {
     const list = document.querySelector('[role="listbox"]')
     const listCard = list?.closest('div[class*="rounded"]')
@@ -202,14 +201,14 @@ const rowInside = (page, id) =>
     const tabs = document.querySelector('[role="tablist"]')
     return { list: box(listCard), detail: box(detail), tabs: box(tabs) }
   })
-  note('960 堆叠', cols)
-  check('960：详情在列表下方（上下堆叠，不再挤成右边一条窄缝）', !!cols.list && !!cols.detail && cols.detail.y >= cols.list.y + 200, true)
-  check('960：详情拿到整栏宽（≥600，改前 324）', !!cols.detail && cols.detail.w >= 600, true)
-  check('960：列表吃满整栏（≥600，改前 340）', !!cols.list && cols.list.w >= 600, true)
+  note('960 两栏', cols)
+  check('960：列表与详情并排', !!cols.list && !!cols.detail && cols.detail.x > cols.list.x, true)
+  check('960：列表列宽 280–340', !!cols.list && cols.list.w >= 280 && cols.list.w <= 340, true)
+  check('960：详情列宽 ≥340（单列表单够用）', !!cols.detail && cols.detail.w >= 340, true)
   check('960：分区导航是一张横排卡片，把 168px 让给内容', !!cols.tabs && cols.tabs.w > 400, true)
   check('960：分区导航在首屏内（< 600px）', !!cols.tabs && cols.tabs.y < 600, true)
 
-  /* 选完一行，详情要自己滚进视口 —— 否则「上下堆叠」就退回老毛病 */
+  /* 选完一行，详情要自己在视线里 —— 并排时也不许选完还要手动找 */
   await rows(page).first().click()
   await sleep(700)
   const after = await page.evaluate(() => {

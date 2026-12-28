@@ -230,11 +230,12 @@ const listbox = (page) => page.locator('[role="listbox"]')
       detailW: detail ? Math.round(detail.width) : null,
     }
   })
-  // 布局批（v0.1.57）：并排断点从 1024 提到 1180 —— 1024 里并排会把详情压到 324px、
-  // 工具条四件在 318px 里换行压字。1024 现在是「列表在上、详情在下」，各自吃满整宽。
-  check('1024：列表吃满整栏（≥600，不再被并排挤成 340）', box.w != null && box.w >= 600, true)
-  check('1024：详情在列表下方（上下堆叠）', box.stacked === true, true)
-  check('1024：详情也吃满整栏（≥600，以前只剩 324）', box.detailW != null && box.detailW >= 600, true)
+  // 0.4.0 全站去掉断点后，设定工作台改成「任何窗口都并排」：960 里列表 280–320、
+  // 详情约 390，单列表单够用（见 SettingWorkbench 里那段注释）。v0.1.57 的「1024 上下堆叠」
+  // 已经不成立，这里钉住的是并排两栏的宽度区间。
+  check('1024：列表与详情并排', box.stacked === false, true)
+  check('1024：列表列宽 280–340', box.w != null && box.w >= 280 && box.w <= 340, true)
+  check('1024：详情列宽 ≥340（单列表单够用）', box.detailW != null && box.detailW >= 340, true)
   note('1024 列表列宽', box.w)
   note('1024 详情列宽', box.detailW)
   check('1024：无页面异常', errors, [])

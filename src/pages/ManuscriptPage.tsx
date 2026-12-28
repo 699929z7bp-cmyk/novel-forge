@@ -2141,7 +2141,9 @@ function Editor({
       )}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
         {/* 标题这一组吃剩余宽度：原来 input 只有默认 20 字宽（186px），1440 屏也照样 12 字截断 —— 宽屏白瞎半行 */}
-        <div className="flex min-w-0 flex-1 basis-[220px] items-center gap-2">
+        {/* basis 从 220px 抬到 35rem（约 40 字）：标题组吃不下这份宽度时，工具条整体折到下一行，
+            标题不再被挤成 18 字。960 窄列靠 min-w-0 收住，不会顶出横向滚动。 */}
+        <div className="flex min-w-0 flex-1 basis-[35rem] items-center gap-2">
           <span className="shrink-0 text-small text-ink-soft/85">第 {chapter.index} 章</span>
           <input
             aria-label="章节标题"
@@ -2161,7 +2163,7 @@ function Editor({
         </div>
         {/* 工具条只留一行：控件收进菜单后，1440 开随查、960 最小窗都放得下；
             flex-wrap 留着只当兜底，不该真的换行（e2e 断言 toolbarRows === 1） */}
-        <div data-testid="ms-toolbar" className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+        <div data-testid="ms-toolbar" className="flex min-w-0 shrink-0 flex-wrap items-center justify-end gap-1.5">
           {/* 列表收起后唯一看得见的复开入口。列表开着时这里不占位：
               960 窗宽下这一行只有 508px，八个控件已占 457px，第九个必然换行。 */}
           {listCollapsed && (
