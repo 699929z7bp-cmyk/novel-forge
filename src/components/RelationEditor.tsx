@@ -451,6 +451,14 @@ export function RelationEditor({
 
   const counts = filterCounts(relations, { focusId, type: typeFilter, issueIds })
   const filtering = curFilter !== 'all' || typeFilter !== ''
+  /**
+   * 0.5.2（批次 C）：这里以前用 counts.all === 0 判「真没有」，
+   * 但 counts.all 本身已经被类型筛过 —— 选了「血缘」而这个人只有盟友时，
+   * 页面会说「这个人还没有关系」。实际上他有，只是被这类筛掉了。
+   * 现在只有「这个人一条边都没有」或「一本书都没有关系」才走真没有那条。 */
+  const noneForFocus =
+    focusId != null && !(relations ?? []).some((r) => r.fromId === focusId || r.toId === focusId)
+  const trulyEmpty = (relations ?? []).length === 0 || (curFilter === 'all' && !typeFilter && noneForFocus)
 
   /** 新建一种自定义关系类型：落库到项目行，然后这条关系直接用上 */
   const addType = async (raw: string): Promise<string | null> => {
@@ -565,17 +573,24 @@ export function RelationEditor({
           {REL_FILTERS.map((f) => {
             const n = f.key === 'all' ? counts.all : f.key === 'issue' ? counts.issue : counts.nochapter
             const on = curFilter === f.key
+            // 0.5.2（批次 C · F1）：0 条的那枚不许点。
+            // 以前只给灰样式，点下去还是切过去 → 列表清空 + 冒出「清除筛选」，
+            // 等于让人点一个"把页面弄空"的按钮。当前已经选中时留着可点，否则退不出来。
+            const dead = n === 0 && !on && f.key !== 'all'
             return (
               <button
                 key={f.key}
                 type="button"
                 aria-pressed={on}
+                disabled={dead}
+                aria-disabled={dead || undefined}
+                title={dead ? `${f.label}：现在一条也没有` : undefined}
                 onClick={() => setCurFilter(f.key)}
                 className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 transition-colors ${
                   on
                     ? 'border-brand/45 bg-brand/8 text-brand'
-                    : n === 0
-                      ? 'border-line/70 text-ink-soft/60 hover:text-ink-soft'
+                    : dead
+                      ? 'cursor-not-allowed border-line/70 text-ink-soft/45'
                       : 'border-line text-ink-soft hover:text-ink'
                 }`}
               >
@@ -597,7 +612,9 @@ export function RelationEditor({
               </option>
             ))}
           </Select>
-          {filtering && (
+          {/* 0.5.2（批次 C · D10）：筛空了就把「清除筛选」交给下面空态那一条，
+              同一个动作不再一行里一条、空态里一条 */}
+          {filtering && shown.length > 0 && (
             <button
               type="button"
               onClick={clearFilters}
@@ -633,7 +650,7 @@ export function RelationEditor({
 
       {characters.length < 2 ? (
         <EmptyHint>至少要有两个人物才能连关系。先在上面加人。</EmptyHint>
-      ) : shown.length === 0 && counts.all === 0 ? (
+      ) : shown.length === 0 && trulyEmpty ? (
         <EmptyHint>
           {focusId == null
             ? '还没有关系。主角和对手之间连一条「对立」，谱系图就有骨架了。'
