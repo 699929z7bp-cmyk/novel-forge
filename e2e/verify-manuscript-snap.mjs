@@ -105,7 +105,9 @@ snaps = await readSnaps(page)
 check('两分钟内不重复留版（去抖生效）', snaps.length === 1, snaps.length)
 
 // 历史浮层：分组 + 桶说明 + 清理入口
-await page.getByTitle('看这一章的历史版本').click()
+/* 底栏那颗「历史」的 title 会随存档状态变（「点开看这一章的历史版本」/「这一章已存 15:01 · 点开看历史版本」），
+   按整串匹配会随状态假红，这里只认「历史版本」四个字。 */
+await page.getByTitle(/历史版本/).click()
 await sleep(600)
 const dlg = await page.evaluate(() => {
   const d = document.querySelector('[role="dialog"][aria-label="历史版本"]')
