@@ -11,7 +11,7 @@ import { RelationGraph } from '../components/RelationGraph'
 import { RequireProject } from '../components/RequireProject'
 import { NextStepBar } from '../components/NextStepBar'
 import { Badge, Btn, PageHeader, Section, Select } from '../components/ui'
-import { exportCard, exportCardSheet, personCard } from '../lib/export/card'
+import { exportCardSheet, personCard } from '../lib/export/card'
 import { useApp } from '../store/app'
 import { charFields } from '../lib/charFields'
 import { CharacterDialog } from '../components/CharacterDialog'
@@ -286,71 +286,48 @@ function CharacterInner() {
     const lastCh = char.id != null ? lastRelChapter.get(char.id) : undefined
     const hit = char.id != null ? seen.get(char.id) : undefined
     const drift = firstSeen != null && plannedFirst != null && plannedFirst !== firstSeen
+    const range =
+      firstChapter == null
+        ? '未规划章号'
+        : lastCh != null && lastCh > firstChapter
+          ? `第 ${firstChapter}–${lastCh} 章`
+          : `第 ${firstChapter} 章起`
+    const rangeHint =
+      firstChapter == null
+        ? '既没在正文里露面，也没填计划首出场章'
+        : lastCh != null && lastCh > firstChapter
+          ? `关系最晚推进到第 ${lastCh} 章`
+          : '关系还没往后推进'
     return (
-      <div key={char.id ?? `n${firstChapter ?? 'x'}`} data-testid="nf-arc-card" className="rounded-xl border border-line bg-paper/40 p-3">
-        {/* C-P1-4：头部顺序固定 徽章 → 名字 → 功能位 → 三件套 → 区间 → 导出卡。
-            以前导出按钮自己在最前面带 ml-auto、区间也带 ml-auto，两个抢边距，结果导出贴在最左 */}
-        <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-          <Badge tone={source === 'text' ? 'brand' : 'warn'}>
-            {source === 'text' ? `正文首现 第 ${firstSeen} 章` : source === 'plan' ? '正文未出现' : '正文未出现 · 未规划'}
-          </Badge>
-          {drift && (
-            <span className="text-small text-warn-ink-soft" title="手填的计划章和正文实测不一致；排序按正文算">
-              手填第 {plannedFirst} 章
-            </span>
-          )}
-          {source === 'plan' && <span className="text-small text-ink-soft/85">计划第 {plannedFirst} 章</span>}
-          {hit && (
-            <span className="text-small tabular-nums text-ink-soft/85" title={hit.evidence || undefined}>
-              正文 {hit.hitCount} 次
-            </span>
-          )}
-          <span className="font-medium text-ink">{char.name || '未命名'}</span>
-          <Badge>{char.role || '未定功能位'}</Badge>
-          {three.filled < 3 && <span className="text-small text-warn-ink-soft">三件套缺 {3 - three.filled}</span>}
-          <div className="ml-auto flex items-center gap-1.5">
-            {firstChapter != null && (
-              <span className="text-small tabular-nums text-ink-soft/85">
-                {lastCh != null && lastCh > (firstChapter ?? 0)
-                  ? `第 ${firstChapter}–${lastCh} 章 · 关系最晚推进到第 ${lastCh} 章`
-                  : `第 ${firstChapter} 章起 · 关系尚未推进`}
-              </span>
-            )}
-            <button
-              type="button"
-              data-testid="nf-card-person"
-              title="导出这张人物卡（PNG，宣发可直接用）"
-              onClick={() => {
-                void exportCard(personCard('', char as unknown as Record<string, unknown>)).catch(() => {})
-              }}
-              className="rounded border border-line px-1.5 py-0.5 text-micro text-ink-soft hover:border-brand/45 hover:text-brand"
-            >
-              导出卡
-            </button>
-          </div>
-        </div>
-        <div className="grid gap-2 text-small grid-cols-3">
-          <div>
-            <div className="text-small text-ink-soft">目标</div>
-            {/* C-P2-3：三列在 960 下每列只剩 ~280px，长句会被 GBK 硬切成半行。
-                title 给全量、line-clamp-2 给眼睛（两行之后省略），点开展开仍然能读全文 */}
-            <div className="text-ink-soft line-clamp-2 break-words" title={char.want || '还没写'}>
-              {char.want || '—'}
-            </div>
-          </div>
-          <div>
-            <div className="text-small text-ink-soft">障碍</div>
-            <div className="text-ink-soft line-clamp-2 break-words" title={char.obstacle || '还没写'}>
-              {char.obstacle || '—'}
-            </div>
-          </div>
-          <div>
-            <div className="text-small text-ink-soft">弧线走向</div>
-            <div className="text-ink-soft line-clamp-2 break-words" title={char.relationCurve || '还没写'}>
-              {char.relationCurve || '—'}
-            </div>
-          </div>
-        </div>
+      <div
+        key={char.id ?? `n${firstChapter ?? 'x'}`}
+        data-testid="nf-arc-card"
+        className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-line bg-paper/40 px-2.5 py-1.5"
+        title={hit ? `${char.name || '未命名'}：正文出现 ${hit.hitCount} 次${firstSeen ? `，首现在第 ${firstSeen} 章` : ''}` : undefined}
+      >
+        {/* C-P1-4 的头部顺序照旧：徽章先说来源，再说名字。
+            0.5.1（批次 B · D1）拿掉了下面那三列「目标 / 障碍 / 弧线走向」——
+            那是档案卡三件套的复印件，不可编辑、两行就截断，一个人还要占 124px。
+            弧线速览只回答一件事：谁、在哪一章、三件套缺不缺。 */}
+        <Badge tone={source === 'text' ? 'brand' : 'warn'}>
+          {source === 'text' ? `正文首现 第 ${firstSeen} 章` : source === 'plan' ? '正文未出现' : '正文未出现 · 未规划'}
+        </Badge>
+        {drift && (
+          <span className="text-small text-warn-ink-soft" title="手填的计划章和正文实测不一致；排序按正文算">
+            手填第 {plannedFirst} 章
+          </span>
+        )}
+        {source === 'plan' && <span className="text-small text-ink-soft/85">计划第 {plannedFirst} 章</span>}
+        <span className="truncate font-medium text-ink">{char.name || '未命名'}</span>
+        <Badge>{char.role || '未定功能位'}</Badge>
+        {three.filled < 3 && <span className="text-small text-warn-ink-soft">三件套缺 {3 - three.filled}</span>}
+        <span
+          data-testid="nf-arc-range"
+          className="ml-auto shrink-0 text-small tabular-nums text-ink-soft/85"
+          title={rangeHint}
+        >
+          {range}
+        </span>
       </div>
     )
   }
@@ -983,6 +960,25 @@ function CharacterInner() {
                   </option>
                 ))}
               </Select>
+              {/* 0.5.1（D8）：原来 18 张卡各挂一个「导出卡」，18 个按钮抢注意力、还占 18 个 Tab 位。
+                  改成区里一个入口，一次导出全部人物卡，拼成一张长图（和档案区批量导出同一套实现） */}
+              <button
+                type="button"
+                data-testid="nf-arc-cards"
+                title="把这些人的人物卡拼成一张竖长图（2 倍图），发美工 / 贴文档都是一张"
+                onClick={() => {
+                  const cards = arcs.map((e) => personCard(projectTitle, e.char as unknown as Record<string, unknown>))
+                  void exportCardSheet(cards)
+                    .then(() => toast(`已导出 ${cards.length} 张人物卡，拼成一张长图`, 'ok'))
+                    .catch((err) => {
+                      noteError(err, 'card-sheet')
+                      toast(err instanceof Error ? err.message : '导出失败，再试一次', 'error')
+                    })
+                }}
+                className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
+              >
+                导出人物卡（{arcs.length} 张长图）
+              </button>
             </div>
           ) : undefined
         }

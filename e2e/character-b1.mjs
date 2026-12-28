@@ -153,7 +153,13 @@ ok('沈砚档案卡写「正文 2 次」', (await card(1).innerText()).includes(
 ok('顾长风档案卡写「正文未出现」', (await card(3).innerText()).includes('正文未出现'))
 
 /* 5. 关系区间文案改名 */
-ok('「推进到第 9 章」改为「关系最晚推进到第 9 章」', /关系最晚推进到第 9 章/.test(body), body.match(/第 1–9 章[^·]{0,20}/)?.[0] ?? '')
+// 0.5.1（批次 B · D1）弧线卡改成一人一行：区间只留「第 1–9 章」，整句挪进 title
+const arcRange = page.locator('[data-testid="nf-arc-range"]').first()
+ok(
+  '区间写「第 1–9 章」，悬停才是「关系最晚推进到第 9 章」',
+  /第 1–9 章/.test(await arcRange.innerText()) && /关系最晚推进到第 9 章/.test((await arcRange.getAttribute('title')) ?? ''),
+  `${await arcRange.innerText()} / ${await arcRange.getAttribute('title')}`,
+)
 
 /* 6. 手填字段标签改了名 */
 await page.getByRole('button', { name: /沈砚/ }).first().click().catch(() => {})
