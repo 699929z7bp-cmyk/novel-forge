@@ -15,11 +15,12 @@ export interface OverviewPref {
   hidden: string[]
   /** 卡片自定义顺序（注册表 key 列表）；空数组表示按默认顺序 */
   order: string[]
-  /** 第22项：折叠起来的区（'today' 恒展开，不存）；默认全收起 */
+  /** 第22项：折叠起来的区（'writing' 默认展开，structure / ops 默认收起） */
   collapsed: OverviewSection[]
 }
 
-export const DEFAULT_PREF: OverviewPref = { density: 'comfortable', hidden: [], order: [], collapsed: ['writing', 'structure', 'ops'] }
+// 写作区默认展开：打开就要看见「今天该干什么」；结构 / 运营区仍默认收起
+export const DEFAULT_PREF: OverviewPref = { density: 'comfortable', hidden: [], order: [], collapsed: ['structure', 'ops'] }
 
 export function toggleSection(collapsed: OverviewSection[], key: OverviewSection): OverviewSection[] {
   return collapsed.includes(key) ? collapsed.filter((k) => k !== key) : [...collapsed, key]
