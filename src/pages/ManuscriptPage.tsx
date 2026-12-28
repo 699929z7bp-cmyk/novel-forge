@@ -2001,7 +2001,7 @@ function Editor({
               safeSet('nf:aside', '0')
             }}
             title="收起随查栏，正文占满宽度"
-            className="tap rounded-md px-1.5 py-0.5 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
+            className="rounded-md px-1.5 py-0.5 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
           >
             收起
           </button>
@@ -2554,14 +2554,14 @@ function Editor({
             <button
               onClick={() => findStep(findTerm, -1)}
               title="上一处（Shift+Enter）"
-              className="tap rounded-md px-1.5 py-1 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
+              className="rounded-md px-1.5 py-1 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
             >
               ‹
             </button>
             <button
               onClick={() => findStep(findTerm, 1)}
               title="下一处（Enter）"
-              className="tap rounded-md px-1.5 py-1 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
+              className="rounded-md px-1.5 py-1 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
             >
               ›
             </button>
@@ -2570,7 +2570,7 @@ function Editor({
               onClick={replaceOne}
               disabled={!canEdit || !findTerm || replScope !== 'chapter'}
               title={replScope === 'chapter' ? '替换这一处，然后跳到下一个（Ctrl+Enter）' : '一次一处只支持本章；本卷 / 全书请用右边的批量替换'}
-              className="tap rounded-md border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-ink disabled:opacity-40"
+              className="rounded-md border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-ink disabled:opacity-40"
             >
               替换
             </button>
@@ -2583,7 +2583,7 @@ function Editor({
                   ? '本章全部替换（一次撤销可整批退回）'
                   : `先扫一遍${replScope === 'book' ? '全书' : '本卷'}，报出要改多少章多少处，再动手`
               }
-              className="tap rounded-md border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-ink disabled:opacity-40"
+              className="rounded-md border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-ink disabled:opacity-40"
             >
               {replScope === 'chapter' ? '全部' : replScope === 'book' ? '替换全书' : '替换本卷'}
             </button>
@@ -2596,7 +2596,7 @@ function Editor({
                 setBatch(null)
               }}
               title="关闭（Esc）"
-              className="tap rounded-md px-1.5 py-1 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
+              className="rounded-md px-1.5 py-1 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
             >
               ✕
             </button>
@@ -2823,7 +2823,7 @@ function Editor({
                       key={m}
                       onClick={() => doRevise(m)}
                       disabled={!!revising}
-                      className="tap rounded-md border border-line px-2 py-1 text-small text-ink transition-colors hover:border-brand/45 hover:text-brand disabled:opacity-40"
+                      className="rounded-md border border-line px-2 py-1 text-small text-ink transition-colors hover:border-brand/45 hover:text-brand disabled:opacity-40"
                     >
                       {revising === m ? '改写中…' : REVISE_LABEL[m]}
                     </button>
@@ -2843,20 +2843,20 @@ function Editor({
                     {revised.cands.length > 1 && (
                       <button
                         onClick={nextCand}
-                        className="tap rounded-md border border-line px-2 py-1 text-small text-ink transition-colors hover:border-brand/45 hover:text-brand"
+                        className="rounded-md border border-line px-2 py-1 text-small text-ink transition-colors hover:border-brand/45 hover:text-brand"
                       >
                         换一条
                       </button>
                     )}
                     <button
                       onClick={applyRevise}
-                      className="tap rounded-md bg-brand px-2.5 py-1 text-small text-white transition-opacity hover:opacity-90"
+                      className="rounded-md bg-brand px-2.5 py-1 text-small text-white transition-opacity hover:opacity-90"
                     >
                       替换这一段
                     </button>
                     <button
                       onClick={() => setRevised(null)}
-                      className="tap rounded-md px-2 py-1 text-small text-ink-soft hover:text-ink"
+                      className="rounded-md px-2 py-1 text-small text-ink-soft hover:text-ink"
                     >
                       丢弃
                     </button>
@@ -3109,7 +3109,7 @@ function Editor({
               <span className="text-body font-medium">第 {chapter.index} 章 · 历史版本</span>
               <button
                 onClick={() => setHistOpen(false)}
-                className="tap rounded-md px-2 py-1 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
+                className="rounded-md px-2 py-1 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
               >
                 收起
               </button>
@@ -3284,21 +3284,21 @@ function Editor({
                   <button
                     onClick={() => setAnnFilter('all')}
                     aria-pressed={annFilter === 'all'}
-                    className={`tap rounded px-2 py-0.5 ${annFilter === 'all' ? 'bg-brand/8 text-brand' : 'text-ink-soft hover:text-ink'}`}
+                    className={`rounded px-2 py-0.5 ${annFilter === 'all' ? 'bg-brand/8 text-brand' : 'text-ink-soft hover:text-ink'}`}
                   >
                     全部{(annotations?.length ?? 0) > 0 ? ` ${annotations!.length}` : ''}
                   </button>
                   <button
                     onClick={() => setAnnFilter('open')}
                     aria-pressed={annFilter === 'open'}
-                    className={`tap rounded px-2 py-0.5 ${annFilter === 'open' ? 'bg-brand/8 text-brand' : 'text-ink-soft hover:text-ink'}`}
+                    className={`rounded px-2 py-0.5 ${annFilter === 'open' ? 'bg-brand/8 text-brand' : 'text-ink-soft hover:text-ink'}`}
                   >
                     只看未处理{(annotations ?? []).filter(isOpen).length > 0 ? ` ${(annotations ?? []).filter(isOpen).length}` : ''}
                   </button>
                 </div>
                 <button
                   onClick={() => setAnnOpen(false)}
-                  className="tap rounded-md px-2 py-1 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
+                  className="rounded-md px-2 py-1 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
                 >
                   收起
                 </button>

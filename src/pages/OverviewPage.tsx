@@ -786,9 +786,8 @@ function OverviewInner() {
           ) : (
             <>
               <div
-                className="flex gap-[3px] overflow-x-auto pb-1"
+                className="flex gap-[3px] pb-1"
                 role="group"
-                tabIndex={0}
                 aria-label={`最近 12 周打卡：活跃 ${checkin.activeDays} 天，最长连更 ${checkin.bestStreak} 天`}
               >
                 {Array.from({ length: Math.ceil(checkin.days.length / 7) }, (_, w) => (
@@ -889,13 +888,7 @@ function OverviewInner() {
             <EmptyHint>还没有历史节点。二十年前那场变故、上一任管事怎么死的，都该在这里有日子。</EmptyHint>
           ) : (
             <div className="relative">
-              {view.timeline.length > 3 && (
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-surface to-transparent"
-                />
-              )}
-              <ol className="flex gap-2.5 overflow-x-auto pb-1 thin-scroll">
+              <ol className="flex flex-wrap gap-2.5 pb-1">
                 {view.timeline.slice(0, 8).map((t) => (
                   <li
                     key={t.id}

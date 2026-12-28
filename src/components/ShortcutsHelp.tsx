@@ -61,7 +61,7 @@ export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
       >
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <span id="shortcuts-help-title" className="text-small font-semibold">键盘速查</span>
-          <button onClick={onClose} className="tap text-small text-ink-soft/85 hover:text-ink" aria-label="关闭">
+          <button onClick={onClose} className="text-small text-ink-soft/85 hover:text-ink" aria-label="关闭">
             Esc
           </button>
         </div>

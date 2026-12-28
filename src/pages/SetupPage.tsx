@@ -101,7 +101,7 @@ function Presets({ list, onPick, suffix }: { list: number[]; onPick: (v: number)
           key={v}
           type="button"
           onClick={() => onPick(v)}
-          className="tap rounded-md border border-line bg-paper/60 px-2 text-small tabular-nums text-ink-soft transition-[color,background-color,border-color] hover:border-brand/45 hover:text-brand py-0.5"
+          className="rounded-md border border-line bg-paper/60 px-2 text-small tabular-nums text-ink-soft transition-[color,background-color,border-color] hover:border-brand/45 hover:text-brand py-0.5"
         >
           {v >= 10000 ? `${v / 10000} 万` : v.toLocaleString()}
           {suffix}
@@ -958,7 +958,7 @@ function SetupInner() {
                         type="button"
                         disabled={disabled}
                         onClick={() => toggleSub(s)}
-                        className={`tap rounded-lg border px-2.5 py-1.5 text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
+                        className={`rounded-lg border px-2.5 py-1.5 text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
                           on
                             ? 'border-brand bg-brand/8 font-medium text-brand'
                             : disabled
@@ -1299,7 +1299,7 @@ function SetupInner() {
                   type="button"
                   onClick={() => setExamplesOpen(false)}
                   aria-label="关闭示例"
-                  className="tap -mr-1 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-soft transition-colors hover:bg-paper-deep hover:text-ink"
+                  className="-mr-1 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-soft transition-colors hover:bg-paper-deep hover:text-ink"
                 >
                   ×
                 </button>
