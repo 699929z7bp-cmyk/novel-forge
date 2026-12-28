@@ -161,7 +161,7 @@ const chars = async (w, h) => {
 const c1280 = await chars(1280, 840)
 check('1280 关系图文字不重叠（0 处相交）', c1280.overlaps, 0)
 checkOk('1280 关系图确实画了字（≥20 条）', c1280.texts >= 20, c1280.texts)
-check('1280 功能位配额一行 4 张', c1280.chipsInRow1, 4)
+check('1280 功能位配额一行 3 张（3+3 排平，不留空位）', c1280.chipsInRow1, 3)
 check('1280 横向不溢出', c1280.overflowX, 0)
 
 const c960 = await chars(960, 620)

@@ -62,7 +62,9 @@ export function RelationTimeline({
       </div>
 
       {/* 横轴：柱子高度 = 该章新连几条 */}
-      <div className="mt-2 flex items-end gap-1 rounded-lg border border-line bg-surface px-2 pb-1 pt-2">
+      {/* 0.5.6：60 章时 gap-1（4px）本身就要吃掉 236px，珠子只能挤到 6px。
+          间距压到 1px、珠子随宽度真自适应，960 下 60 章每柱约 9px，仍能点中。 */}
+      <div className="mt-2 flex items-end gap-px rounded-lg border border-line bg-surface px-2 pb-1 pt-2">
         {axis.map((ch) => {
           const n = t.counts.get(ch) ?? 0
           const on = pick === ch
@@ -76,7 +78,7 @@ export function RelationTimeline({
               aria-label={`第 ${ch} 章：${n} 条新关系`}
               title={`第 ${ch} 章：${n} 条${n ? '' : '（这一章没有新关系）'}`}
               onClick={() => setPick(on ? 'all' : ch)}
-              className="group flex min-w-[10px] max-w-[28px] flex-1 flex-col items-center justify-end gap-0.5"
+              className="group flex min-w-0 max-w-[28px] flex-1 flex-col items-center justify-end gap-0.5"
             >
               <span
                 className={`w-2.5 rounded-sm transition-colors ${
