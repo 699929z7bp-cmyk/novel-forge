@@ -250,7 +250,7 @@ export function AuthPage() {
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-paper text-ink">
-      {/* 背景那一笔「墨」，只在宽屏出现，压得很淡 */}
+      {/* 背景那一笔「墨」，压得很淡 */}
       <div
         aria-hidden
         className="pointer-events-none absolute -bottom-40 -left-24 select-none text-[340px] font-semibold leading-none text-ink/[0.035]"
@@ -262,8 +262,8 @@ export function AuthPage() {
         className="pointer-events-none absolute -right-32 -bottom-24 h-[420px] w-[420px] rounded-full bg-brand/[0.06] blur-3xl"
       />
 
-      <div className="relative mx-auto grid min-h-screen w-full max-w-[1120px] items-center gap-8 px-5 py-10 grid-cols-[1fr_420px] gap-10 px-8 lg:gap-16 lg:px-10">
-        {/* 左：品牌（960px 起显示，桌面窗口不会再小下去） */}
+      <div className="relative mx-auto grid min-h-screen w-full max-w-[1120px] grid-cols-[1fr_420px] items-center gap-16 px-10 py-10">
+        {/* 左：品牌 */}
         <div>
           <div className="flex items-center gap-3">
             <span className="grid h-11 w-11 place-items-center rounded-[14px] border border-brand/25 bg-brand/8 text-[19px] font-semibold text-brand">
@@ -272,9 +272,9 @@ export function AuthPage() {
             <span className="text-small tracking-[0.32em] text-ink-soft/85">M O G A O</span>
           </div>
 
-          <h1 className="mt-8 text-[38px] font-semibold leading-none tracking-[0.04em] lg:mt-12 lg:text-[46px]">墨稿</h1>
-          <div className="mt-5 h-px w-14 bg-brand/45 lg:mt-6" />
-          <p className="mt-5 text-h3 leading-7 text-ink-soft lg:mt-6">
+          <h1 className="mt-12 text-[46px] font-semibold leading-none tracking-[0.04em]">墨稿</h1>
+          <div className="mt-6 h-px w-14 bg-brand/45" />
+          <p className="mt-6 text-h3 leading-7 text-ink-soft">
             长篇小说的写作台。
             <br />
             从选题、设定到成稿，九个阶段在同一张桌上。
@@ -282,7 +282,7 @@ export function AuthPage() {
         </div>
 
         {/* 右：表单 */}
-        <div className="mx-auto w-full max-w-[420px] lg:mx-0">
+        <div className="w-full max-w-[420px]">
 
           <div className="overflow-hidden rounded-[22px] border border-line bg-surface shadow-[0_18px_50px_-30px_rgba(31,29,26,0.45)]">
             {signed ? (

@@ -1201,10 +1201,10 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
               <span className="font-normal text-ink-soft/85">受众、母题、平台这些写下来更好用，不写也不卡进度</span>
               <span className="ml-auto font-normal tabular-nums text-ink-soft/85">{extraFilled}/7</span>
             </summary>
-            <div className="mt-3 grid grid-cols-1 gap-3 min-[1120px]:grid-cols-2">
+            <div className="mt-3 grid grid-cols-2 gap-3">
               {PILLAR_EXTRA_FIELDS.map((f) =>
                 f.long ? (
-                  <Field key={f.key} label={f.label} className="col-span-1 min-[1120px]:col-span-2">
+                  <Field key={f.key} label={f.label} className="col-span-2">
                     <textarea
                       rows={2}
                       value={extraVals[f.key] ?? ''}

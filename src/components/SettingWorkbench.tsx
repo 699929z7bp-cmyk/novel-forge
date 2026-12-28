@@ -127,12 +127,6 @@ const SORT_LABEL: Record<SortKey, string> = {
 const SORT_KEY = 'nf:setting-sort'
 
 /**
- * 960–1179：列表在上、详情在下（与 CSS 的 min-[1180px] 同一档）。
- * JS 里也得判一次：选完一行要把详情顶进视口，否则点了像没反应。
- */
-const STACK_BREAKPOINT = 1180
-
-/**
  * 列表窗口（U-7）。
  *
  * 300 条以上一次性铺开，DOM 会堆到 17k px、切栏时明显顿一下；而设定库到后期
@@ -1450,12 +1444,6 @@ export function SettingWorkbench<T extends RowLike>({
     }
   }
 
-  /** 窄窗口（<1180）详情在列表下面：选完一行顺手把它顶进视口，省一次手工滚动 */
-  const revealDetail = () => {
-    if (window.innerWidth >= STACK_BREAKPOINT) return
-    requestAnimationFrame(() => detailRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
-  }
-
   /** Shift 连选：批量标卷前先选一段，不用点二十次 */
   const clickRow = (id: number, shift: boolean) => {
     if (shift && anchor != null) {
@@ -1471,7 +1459,6 @@ export function SettingWorkbench<T extends RowLike>({
     }
     setSelected(id)
     setAnchor(id)
-    revealDetail()
   }
 
   const selectedRow = visible.find((r) => r.id === selected) ?? null
@@ -1990,19 +1977,18 @@ export function SettingWorkbench<T extends RowLike>({
     }
   }, [])
 
-  // 960–1179 不再并排：左栏导航 + 列表已经把宽度吃光，详情只剩 320px，
-  // 表单挤成竖条、工具条文字互相压。窄窗口改「列表在上、详情在下」，各自吃满整宽。
+  // 列表与详情始终并排：960 最小窗口里详情约 390px，够放下单列表单；
+  // 再窄才会挤成竖条，而窗口到不了那儿。
   return (
-    <div className="grid gap-3 min-[1180px]:grid-cols-[minmax(260px,320px)_minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(280px,320px)_minmax(0,1fr)] gap-3">
       {/* 中栏：列表
           P2-E8：61 条名词时这张卡片会长到 3400px，把「＋加一个」顶到第二屏去。
           所以任何窗口都给它一个视口内的高度上限，列表自己在里面滚 ——
-          高度上限以前挂在 lg:(1024) 上，960 最小窗口里列表按内容撑到 2500px，
-          详情被顶到 4000px 之外（审查 P0-1）。粘顶与并排仍然只在 lg 生效。 */}
+          高度上限任何时候都生效，否则列表按内容撑到 2500px、详情被顶到 4000px 之外（审查 P0-1）。 */}
       <div
         ref={cardRef}
         style={listMaxH ? { maxHeight: listMaxH } : undefined}
-        className="flex min-h-0 min-w-0 max-h-[calc(100vh-9rem)] flex-col rounded-xl border border-line bg-surface min-[1180px]:sticky min-[1180px]:top-2 min-[1180px]:self-start"
+        className="flex min-h-0 min-w-0 max-h-[calc(100vh-9rem)] flex-col rounded-xl border border-line bg-surface sticky top-2 self-start"
       >
         <div className="space-y-2 border-b border-line px-2.5 py-2">
           {/* 搜索框至少 9rem、按钮不换行：以前四件挤在 318px 里，输入框被压到 134px，

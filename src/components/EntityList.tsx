@@ -1009,7 +1009,7 @@ export function EntityList<T extends RowLike>({
               {selected.size > 0 && <span className="tabular-nums">已选 {selected.size}</span>}
             </span>
           )}
-          <span className="flex items-center gap-2 text-small text-ink-soft min-[1100px]:ml-auto">
+          <span className="flex items-center gap-2 text-small text-ink-soft ml-auto">
             <span className="tabular-nums">
               {visible.length}/{rows.length}
             </span>

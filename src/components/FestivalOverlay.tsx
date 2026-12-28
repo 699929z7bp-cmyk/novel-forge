@@ -448,7 +448,7 @@ export function FestivalBadge() {
   const previewing = readFestivalPreview() === meta.id
   return (
     <span
-      className="fest-badge hidden h-6 shrink-0 items-center gap-1.5 rounded-full px-2 text-small leading-none min-[1180px]:inline-flex"
+      className="fest-badge inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2 text-small leading-none"
       title={`${meta.name} · ${meta.tagline}${previewing ? '（试看中）' : ''}`}
     >
       <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--fest-c, var(--color-accent))' }} />

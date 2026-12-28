@@ -11,7 +11,7 @@ export interface LegalTocItem {
  * 隐私政策 / 用户协议共用版式（#/privacy、#/terms）。
  *
  * - 统一标题、更新时间与正文行宽：正文限约 40 汉字/行，宽屏阅读不疲劳；
- * - 条款有稳定 id，配可跳转目录（窄屏横排、宽屏 sticky 竖排），长政策可引用到条；
+ * - 条款有稳定 id，配左侧 sticky 目录，长政策可引用到条；
  * - 隐私与条款互链：页头两侧与正文都能跳到对方；
  * - 打印时沿用壳层的 print 样式，无侧栏干扰。
  */
@@ -32,7 +32,7 @@ export function LegalPage({
 }) {
   const links = crossLinks ?? []
   const anchorList = (
-    <ol className="flex flex-wrap gap-x-4 gap-y-1 text-small lg:block lg:space-y-1 lg:gap-x-0">
+    <ol className="space-y-1 text-small">
       {toc.map((t) => (
         <li key={t.id}>
           <a
@@ -60,16 +60,9 @@ export function LegalPage({
     <div className="space-y-4">
       <PageHeader title={title} desc={`${desc} 最近更新：${updated}。`} />
 
-      {/* 窄屏：目录横排常驻，点条款直接跳 */}
-      <nav aria-label="条款目录" className="rounded-lg border border-line bg-surface/60 px-3 py-2.5 lg:hidden">
-        <div className="mb-1.5 text-small font-semibold text-ink">本页条款</div>
-        {anchorList}
-        {related && <div className="mt-2 border-t border-line pt-2">{related}</div>}
-      </nav>
-
-      <div className="grid gap-6 lg:grid-cols-[168px_minmax(0,1fr)]">
-        {/* 宽屏：sticky 竖排目录 + 互链 */}
-        <nav aria-label="条款目录" className="hidden lg:block">
+      <div className="grid grid-cols-[168px_minmax(0,1fr)] gap-6">
+        {/* 左侧 sticky 目录 + 互链 */}
+        <nav aria-label="条款目录">
           <div className="sticky top-4 rounded-lg border border-line bg-surface/60 p-3">
             <div className="mb-2 text-small font-semibold text-ink">本页条款</div>
             {anchorList}

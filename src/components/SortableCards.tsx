@@ -2,7 +2,7 @@ import { useState, type DragEvent, type ReactNode } from 'react'
 
 export interface SortableItem {
   key: string
-  /** 网格跨度类，如 lg:col-span-12 / lg:col-span-7 */
+  /** 网格跨度类，如 col-span-12 / col-span-7 */
   span: string
   node: ReactNode
 }
@@ -36,7 +36,7 @@ export function SortableCards({
   const handleDragEnd = () => setDragKey(null)
 
   return (
-    <div className="grid gap-3 lg:grid-cols-12">
+    <div className="grid grid-cols-12 gap-3">
       {items.map((item) => (
         <div
           key={item.key}
