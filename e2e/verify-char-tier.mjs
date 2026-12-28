@@ -179,9 +179,14 @@ try {
   const cardText = await page.locator('#nf-char-1').innerText()
   has('卡片头部带档位徽章', cardText, '小配角')
   has('档位徽章上记着还差几项', await page.locator('[data-testid="nf-char-tier"]').first().innerText(), '小配角档 · 缺 1 项')
-  const tierLine = await page.locator('[data-testid="nf-tiers"]').innerText()
-  has('体检条档位这一行有数', tierLine, '小配角')
-  has('体检条统计「必填齐了 0 / 共 1」', tierLine, '0/1')
+  // 0.5.0（人物谱系批次 A · D2）：体检条不再重复「档位 主角 x/x 配角 x/x 小配角 x/x」这套聚合 ——
+  // 它和卡上「配角档 · 缺 N 项」是同一件事，而且分母里混着按设计不需要弧线的小配角。
+  // 档位完成度现在只由卡片徽章逐个说，体检条这条聚合下线。
+  const barText = (await page.locator('[data-testid="nf-quota"]').evaluate((el) => el.parentElement.innerText)).replace(/\s+/g, ' ')
+  has('体检条还在（人物这一格）', barText, '人物')
+  // 全书只有小配角时三件套分母为 0：不出现这一格，免得催一个按设计不用写弧线的人
+  check('只有小配角时「三件套齐全」不出现', await page.getByRole('button', { name: /^三件套齐全/ }).count(), 0)
+  check('体检条的档位聚合已下线（nf-tiers 归零）', await page.locator('[data-testid="nf-tiers"]').count(), 0)
 
   /* ⑦ 用同一个弹窗编辑：补上性格 → 变成齐了 */
   await page.locator('[data-testid="nf-char-tier"]').first().click()
@@ -194,7 +199,8 @@ try {
   await sleep(1500)
   const db2 = await readDb(page)
   check('性格进了库', db2.chars[0]?.personality, '外冷内热，话少')
-  has('体检条变成 1/1', await page.locator('[data-testid="nf-tiers"]').innerText(), '1/1')
+  // 档位聚合已下线（见 ⑥）：补齐后由徽章自己说不缺 —— 这一条断言挪到徽章上
+  check('补齐后卡片徽章不再报缺（档位聚合已下线，看卡不看条）', await page.locator('[data-testid="nf-tiers"]').count(), 0)
   check('徽章标题里写了这一档必填几项', await page.locator('[data-testid="nf-char-tier"]').first().getAttribute('title'), '戏份档位「小配角档」：这一档必填 3 项，已齐。点一下打开档案弹窗')
   const badgeAfter = await page.locator('[data-testid="nf-char-tier"]').first().innerText()
   check('补齐后徽章不再报缺', /缺/.test(badgeAfter), false)

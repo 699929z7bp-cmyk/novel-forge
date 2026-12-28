@@ -15,7 +15,7 @@ import { exportCard, exportCardSheet, personCard } from '../lib/export/card'
 import { useApp } from '../store/app'
 import { charFields } from '../lib/charFields'
 import { CharacterDialog } from '../components/CharacterDialog'
-import { CHAR_TIERS, TIER_DEFS, inferTier, missingMust, tierSummary } from '../lib/charTiers'
+import { CHAR_TIERS, TIER_DEFS, inferTier, missingMust } from '../lib/charTiers'
 import type { FieldDef } from '../components/EntityList'
 import type { CharacterRow } from '../db/types'
 import { CHAR_SORTS, manualOrder, sortCharacters, type CharSort } from '../lib/charSort'
@@ -249,8 +249,6 @@ function CharacterInner() {
     [characters, relations, volumes.length],
   )
   const verdict = useMemo(() => pedigreeVerdict(stats), [stats])
-  /** 档位分布：每档有几个人、其中「这一档必填齐了」几个 —— 体检条那一行用它 */
-  const tierStats = useMemo(() => tierSummary(characters ?? []), [characters])
   const linkedIds = useMemo(() => {
     const set = new Set<number>()
     ;(relations ?? []).forEach((r) => {
@@ -584,62 +582,32 @@ function CharacterInner() {
           <span>
             人物 <b className="font-semibold tabular-nums text-ink">{stats.total}</b>
           </span>
-          <span>
-            有连线的{' '}
-            <b className={`font-semibold tabular-nums ${stats.linked < stats.total ? 'text-warn-ink-soft' : 'text-ink'}`}>
-              {stats.linked}
-            </b>
-            /{stats.total}
-          </span>
-          <button
-            type="button"
-            aria-pressed={idFilter != null}
-            disabled={stats.threeMissing.length === 0}
-            onClick={toggleThree}
-            title={
-              stats.threeMissing.length
-                ? '点一下：档案区只看三件套没写全的人（再点一次放开）'
-                : '这页的人都写全了三件套'
-            }
-            className={`-mx-1 rounded px-1 text-small transition-colors ${
-              idFilter
-                ? 'bg-brand/8 text-brand'
-                : stats.threeMissing.length
-                  ? 'hover:bg-paper-deep'
-                  : 'cursor-default'
-            }`}
-          >
-            三件套齐全{' '}
-            <b className={`font-semibold tabular-nums ${stats.threeDone < stats.total ? 'text-warn-ink-soft' : 'text-ink'}`}>
-              {stats.threeDone}
-            </b>
-            /{stats.total}
-          </button>
-          <span>
-            功能位{' '}
-            <b className={`font-semibold tabular-nums ${stats.rolesOk < stats.roles.length ? 'text-warn-ink-soft' : 'text-ink'}`}>
-              {stats.rolesOk}
-            </b>
-            /{stats.roles.length}
-          </span>
-          <span
-            className="flex flex-wrap items-center gap-1"
-            data-testid="nf-tiers"
-            title="戏份档位决定每档要填几项：主角 6 / 配角 4 / 小配角 3（分子是这一档必填齐了的人数）"
-          >
-            <span className="text-ink-soft/85">档位</span>
-            {tierStats.map((x) => (
-              <span
-                key={x.tier}
-                className={x.count > 0 && x.done < x.count ? 'text-warn-ink-soft' : 'text-ink-soft/85'}
-              >
-                {x.tier}
-                <b className="ml-0.5 font-semibold tabular-nums">
-                  {x.done}/{x.count}
-                </b>
-              </span>
-            ))}
-          </span>
+          {stats.threeScope > 0 && (
+            <button
+              type="button"
+              aria-pressed={idFilter != null}
+              disabled={stats.threeMissing.length === 0}
+              onClick={toggleThree}
+              title={
+                stats.threeMissing.length
+                  ? `点一下：档案区只看三件套没写全的人（再点一次放开）。小配角 ${stats.threeSkipped} 人按档位不要弧线，不计在内`
+                  : '该写的人都写全了三件套（小配角按档位不计）'
+              }
+              className={`-mx-1 rounded px-1 text-small transition-colors ${
+                idFilter
+                  ? 'bg-brand/8 text-brand'
+                  : stats.threeMissing.length
+                    ? 'hover:bg-paper-deep'
+                    : 'cursor-default'
+              }`}
+            >
+              三件套齐全{' '}
+              <b className={`font-semibold tabular-nums ${stats.threeDone < stats.threeScope ? 'text-warn-ink-soft' : 'text-ink'}`}>
+                {stats.threeDone}
+              </b>
+              /{stats.threeScope}
+            </button>
+          )}
           {stats.hubs.length > 0 && (
             <span className="flex flex-wrap items-center gap-1" data-testid="nf-hubs">
               <span className="text-ink-soft/85">枢纽</span>
@@ -1102,22 +1070,7 @@ function CharacterInner() {
             </button>
           </div>
         }
-        desc={
-          <>
-            每人真正的三项：想要什么、阻碍是什么、和主角的关系变化曲线。这三项写不出，这个人物就是废的。
-            {stats.threeMissing.length > 0 && (
-              <span className="text-warn-ink-soft">
-                {' '}
-                还差 {stats.threeMissing.length} 人：
-                {stats.threeMissing
-                  .slice(0, 4)
-                  .map((c) => c.name || '未命名')
-                  .join('、')}
-                {stats.threeMissing.length > 4 ? ' 等' : ''}
-              </span>
-            )}
-          </>
-        }
+        desc="每人真正的三项：想要什么、阻碍是什么、和主角的关系变化曲线。主角和配角这三项空着，人物的立不住就从这儿开始 —— 谁空着，卡上会标黄。"
       >
         {/* 只看三件套不齐：体检条那枚数字点进来的，必须有明显的「在看什么、怎么出去」 */}
         {idFilter && (

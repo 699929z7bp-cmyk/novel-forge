@@ -88,6 +88,45 @@ test('配额按 trim 过的功能位算 —— 筛选也得这么算，否则数
   assert.equal(roles.find((r) => r.role === '主角')!.count, 2)
 })
 
+const withTier = (id: number, tier: string, role = '助力者'): CharacterRow => ({
+  ...mk(id, 1),
+  role,
+  tier,
+})
+
+test('三件套分母只算主角 + 配角：小配角按档位不要弧线，不该被催', () => {
+  // 1 个配角（三件套空着，要催）+ 2 个小配角（按 TIER_DEFS 只要 name/role/personality，不该催）
+  const chars = [withTier(1, '配角', '主要对手'), withTier(2, '小配角'), withTier(3, '小配角')]
+  const s = pedigreeStats(chars, [])
+  assert.equal(s.total, 3)
+  assert.equal(s.threeScope, 1)
+  assert.equal(s.threeSkipped, 2)
+  assert.deepEqual(s.threeMissing.map((c) => c.id), [1])
+  assert.equal(s.threeDone, 0)
+})
+
+test('小配角写全了三件套也不进分母 —— 分子分母必须同一批人', () => {
+  const full = { want: '想要', obstacle: '阻碍', relationCurve: '曲线' }
+  const s = pedigreeStats(
+    [
+      { ...withTier(1, '配角', '主要对手'), ...full },
+      { ...withTier(2, '小配角'), ...full },
+    ],
+    [],
+  )
+  assert.equal(s.threeScope, 1)
+  assert.equal(s.threeDone, 1)
+  assert.equal(s.threeSkipped, 1)
+})
+
+test('verdict 不复述配额数字：说清缺谁超谁，不再抄一遍「要 每卷 1 个 · 2 卷」', () => {
+  const chars = [withRole(1, '主角'), withRole(2, '主要对手'), withRole(3, '主要对手'), withRole(4, '主要对手')]
+  const v = pedigreeVerdict(pedigreeStats(chars, [], 2))
+  assert.match(v, /功能位没对齐/)
+  assert.match(v, /超配 主要对手/)
+  assert.ok(!/要 每卷|现有 \d+ 个/.test(v), v)
+})
+
 test('主要对手配额跟卷数走：无卷至少 1 个，4 卷要 4 个', () => {
   const two = roleCoverage([withRole(1, '主要对手'), withRole(2, '主要对手')], 4)
   const foe = two.find((r) => r.role === '主要对手')!

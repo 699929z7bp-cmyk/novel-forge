@@ -1,6 +1,7 @@
 import type { CharacterRow, RelationRow } from '../db/types'
 import { CHARACTER_ROLES } from './options'
 import { relationHubs } from './relations'
+import { inferTier } from './charTiers'
 
 /**
  * 人物谱系的体检口径：功能位配额、三件套完成度、关系脏数据。
@@ -96,6 +97,14 @@ export interface PedigreeStats {
   isolated: CharacterRow[]
   threeDone: number
   threeMissing: CharacterRow[]
+  /**
+   * 三件套的分母：只算「主角 / 配角」。
+   * 小配角按 TIER_DEFS 只需要 name/role/personality，want·obstacle·relationCurve 全在 may 里 ——
+   * 把它算进分母等于天天催一个按设计不该写弧线的人（18 人样本里会虚报 12 个）。
+   */
+  threeScope: number
+  /** 因为是「小配角」而不计入三件套的人数，文案里要写出来 */
+  threeSkipped: number
   roles: RoleNeed[]
   rolesOk: number
   issues: RelationIssue[]
@@ -124,7 +133,9 @@ export function pedigreeStats(
   })
 
   const isolated = characters.filter((c) => c.id == null || !deg.has(c.id))
-  const missing = characters.filter((c) => charThree(c).filled < 3)
+  // 三件套只对「主角 / 配角」提要求：小配角的必填是 name/role/personality
+  const scope = characters.filter((c) => inferTier(c) !== '小配角')
+  const missing = scope.filter((c) => charThree(c).filled < 3)
   const roles = roleCoverage(characters, volumeCount)
 
   const hubs = relationHubs(characters, relations, 3)
@@ -134,8 +145,10 @@ export function pedigreeStats(
     total: characters.length,
     linked: characters.length - isolated.length,
     isolated,
-    threeDone: characters.length - missing.length,
+    threeDone: scope.length - missing.length,
     threeMissing: missing,
+    threeScope: scope.length,
+    threeSkipped: characters.length - scope.length,
     roles,
     rolesOk: roles.filter((r) => r.ok).length,
     issues: relationLint(characters, relations),
@@ -155,22 +168,22 @@ export function pedigreeVerdict(s: PedigreeStats): string {
     const over = miss.filter((r) => r.count > r.max)
     const short = miss.filter((r) => r.count < r.min)
     const parts: string[] = []
-    if (short.length) parts.push(`缺 ${short.map((r) => `${r.role}（要 ${r.label}）`).join('、')}`)
-    if (over.length) parts.push(`超配 ${over.map((r) => `${r.role}（要 ${r.label}，现有 ${r.count} 个）`).join('、')}`)
-    return `功能位没对齐：${parts.join('；')}。缺的那一档写到中期只能拿别人硬顶，超配的那一档读者记不住谁是谁。`
+    if (short.length) parts.push(`缺 ${short.map((r) => r.role).join('、')}`)
+    if (over.length) parts.push(`超配 ${over.map((r) => r.role).join('、')}`)
+    return `功能位没对齐：${parts.join('，')}。功能位重了戏份就散，缺的那一档到中期只能拿别人硬顶。`
   }
   if (s.threeMissing.length) {
     const names = s.threeMissing.slice(0, 3).map((c) => c.name || '未命名').join('、')
-    return `${s.threeMissing.length} 个人的三件套没写全：${names}${s.threeMissing.length > 3 ? ' 等' : ''}。想要 / 阻碍 / 关系曲线空着的人物，就是最容易写丢的那几个。`
+    return `${names}${s.threeMissing.length > 3 ? ' 等' : ''} 的三件套还空着。想要 / 阻碍 / 关系曲线空着的人，就是最容易写丢的那几个。`
   }
   if (s.isolated.length) {
-    return `有 ${s.isolated.length} 个人一条关系都没有：${s.isolated
+    return `${s.isolated
       .slice(0, 3)
       .map((c) => c.name || '未命名')
-      .join('、')}。孤岛人物要么补一条边，要么删掉 —— 留着只会拖慢出场表。`
+      .join('、')} 一条关系都没有。孤岛人物要么补一条边，要么删掉 —— 留着只会拖慢出场表。`
   }
   if (s.issues.length) {
-    return `关系里有 ${s.issues.length} 处硬伤：${s.issues
+    return `关系里有硬伤：${s.issues
       .slice(0, 2)
       .map((i) => i.text)
       .join('、')}。图上看不出来，但导出人物关系表时会多出幽灵边。`
