@@ -65,6 +65,45 @@ export function nodeBoxes(nodes: NodeObstacle[], fontSize = 12): LabelBox[] {
 }
 
 /**
+ * 两遍贪心：先按「盟友 · 第7章」试，放不下的再用「盟友」试一次。
+ *
+ * 为什么要这样：全文标签在 18 人 25 条的图上只放得下 7 个（实测），其余 18 条线
+ * 一个字的类型都看不到，等于白画。第二遍只求把「这条线是什么关系」写出来 ——
+ * 章号是次要信息，悬停 title 里还有。实测同样一张图能写到 21 个。
+ */
+export function pickEdgeLabelsTiered(
+  edges: (EdgeLabelInput & { short: string })[],
+  nodes: NodeObstacle[],
+  fontSize = 12,
+  padding = 2,
+): Map<number, 'full' | 'short'> {
+  const obstacles = nodeBoxes(nodes, fontSize)
+  const placed: LabelBox[] = []
+  const out = new Map<number, 'full' | 'short'>()
+
+  const tryBox = (text: string, x: number, y: number): boolean => {
+    const w = estimateTextWidth(text, fontSize) + padding * 2
+    const h = fontSize + 4 + padding
+    const box = boxOf(x, y, w, h)
+    if (obstacles.some((o) => hit(box, o))) return false
+    if (placed.some((o) => hit(box, o))) return false
+    placed.push(box)
+    return true
+  }
+
+  for (const e of edges) {
+    const full = (e.text ?? '').trim()
+    if (full && tryBox(full, e.x, e.y)) out.set(e.id, 'full')
+  }
+  for (const e of edges) {
+    if (out.has(e.id)) continue
+    const short = (e.short ?? '').trim()
+    if (short && tryBox(short, e.x, e.y)) out.set(e.id, 'short')
+  }
+  return out
+}
+
+/**
  * 返回可以画字的边 id 集合。
  * edges 顺序即优先级（调用方按「对立先于盟友」之类排好也行，这里照传入顺序）。
  */

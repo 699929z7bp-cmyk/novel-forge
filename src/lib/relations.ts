@@ -195,8 +195,11 @@ export function layoutGraph(
         to,
         type: r.type || '关系',
         sinceChapter: r.sinceChapter ?? null,
-        lx: mx + nx * (bend + (bend === 0 ? 0 : Math.sign(bend) * 6)),
-        ly: my + ny * (bend + (bend === 0 ? 0 : Math.sign(bend) * 6)),
+        // P2（0.5.7）：直线边（bend 0）原来把字放正中点 —— 圆环布局下所有直径都过圆心，
+        // 18 人时中部那几条标签必然叠一起。往 from 挪 38%，标签散到各条弦上，
+        // 再由 pickEdgeLabels 做避让（撞节点 / 撞别的标签就不画字，title 仍在）。
+        lx: bend === 0 ? from.x + (to.x - from.x) * 0.38 : mx + nx * (bend + Math.sign(bend) * 6),
+        ly: bend === 0 ? from.y + (to.y - from.y) * 0.38 : my + ny * (bend + Math.sign(bend) * 6),
         note: r.note,
         bend,
         cx: mx + nx * bend * 2,
