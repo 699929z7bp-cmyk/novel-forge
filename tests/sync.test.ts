@@ -2,7 +2,7 @@ import './support'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { db } from '../src/db/db'
-import { installOutboxHooks } from '../src/lib/outbox'
+import { flushOutbox, installOutboxHooks } from '../src/lib/outbox'
 import { acceptInvite, clearSettings, createInvite, linkProject, listRemoteProjects, pullProject, pushProject, readSettings, register, restoreAll, signin, writeSettings } from '../src/lib/sync'
 import { makeChapter, makeProject } from './support'
 
@@ -294,7 +294,10 @@ test('注册/登录：路径对、token 落地、用户名记住', async () => {
 })
 
 test('登录后把账号里的书全搬回本机：云端多的那本要落地', async () => {
-  await db.outbox.clear() // 测试隔离：清掉跨用例残留，本用例只认自己产生的队列
+  // 测试隔离：outbox 的写入先在内存里攒着（FLUSH_MS 后才落表），只清表等于漏掉缓冲。
+  // 之前这条用例偶发失败（搬回来的书「入队」1 条），就是上一条用例的缓冲到这一步才 flush。
+  await flushOutbox()
+  await db.outbox.clear()
   const orphanGid = '99999999-8888-7777-6666-555555555555'
   server.projects.set(orphanGid, '只在云端的书')
   server.rev += 1

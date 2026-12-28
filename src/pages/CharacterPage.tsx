@@ -521,6 +521,13 @@ function CharacterInner() {
           跳到关系图
         </a>
         <a
+          href="#nf-sec-relations"
+          onClick={jumpTo('nf-sec-relations')}
+          className="-mx-1 rounded px-1 text-ink-soft underline decoration-line underline-offset-2 transition-colors hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        >
+          跳到关系区
+        </a>
+        <a
           href="#nf-sec-archive"
           data-testid="nf-skip-archive"
           onClick={jumpTo('nf-sec-archive')}
@@ -528,18 +535,16 @@ function CharacterInner() {
         >
           跳到人物档案（{stats.total} 人）
         </a>
-        <a
-          href="#nf-sec-relations"
-          onClick={jumpTo('nf-sec-relations')}
-          className="-mx-1 rounded px-1 text-ink-soft underline decoration-line underline-offset-2 transition-colors hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-        >
-          跳到关系区
-        </a>
       </nav>
 
-      {readOnly && (        <div role="status" className="rounded-xl border border-warn-line bg-warn-bg px-4 py-2.5 text-small leading-relaxed text-warn-ink">
-          当前身份「{role}」只能查看：能看、能导出，不能改人物和关系。输入框已锁定，新增 / 删除 / 保存都在写库前再拦一次。
-          {ROLE_HINT[role]} 要改内容，去设置里把本机身份切回「作者」。
+      {readOnly && (
+        <div role="status" className="space-y-1 rounded-xl border border-warn-line bg-warn-bg px-4 py-2.5 text-small leading-relaxed text-warn-ink">
+          <p>当前身份「{role}」只能查看：能看、能导出，不能改人物和关系。输入框已锁定，新增 / 删除 / 保存都在写库前再拦一次。</p>
+          {/* P3（0.5.8）：ROLE_HINT 原来接在主句后面，读起来是一整段没换气的长句。
+              拆成第二行小字：先说「这身份能干什么」，再说「怎么改回来」。 */}
+          <p className="text-micro text-warn-ink/85">
+            {ROLE_HINT[role]} 要改内容，去设置里把本机身份切回「作者」。
+          </p>
         </div>
       )}
 
