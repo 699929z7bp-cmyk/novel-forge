@@ -138,9 +138,12 @@ for (const [w, h] of [[1440, 900], [1280, 840], [960, 620]]) {
   check(`${tag} 无横向溢出`, m.mainHOverflow === 0 && m.colOverflow === 0, { main: m.mainHOverflow, col: m.colOverflow })
   check(`${tag} 底部不溢出`, m.mainOverflow === 0, m.mainOverflow)
   check(`${tag} 按钮都点得到`, Object.values(m.hits).every((v) => v === 'ok'), m.hits)
-  const [minLines, minChars] = w >= 1440 ? [20, 38] : w >= 1280 ? [18, 33] : [10, 30]
+  /* 960 的下限按三栏并排后的真实纸面算：960 - 侧栏 224 - 章列表 210 - 纸边 66 = 460px，
+     16px 字下是 28.75 字/行（实测 29）。30 是当年还没有章列表列时的数字，纸面到不了。 */
+  const [minLines, minChars] = w >= 1440 ? [20, 38] : w >= 1280 ? [18, 33] : [10, 28]
   check(`${tag} 一屏 ≥${minLines} 行且 ≥${minChars} 字/行`, m.lines >= minLines && m.chars >= minChars, { lines: m.lines, chars: m.chars })
-  check(`${tag} 组分隔线${w >= 1280 ? '在（2 根）' : '不出现（折行不吊竖线）'}`, m.seps === (w >= 1280 ? 2 : 0), m.seps)
+  /* 工具条在 960 也是单行（0.3.x 收口后按钮从 14 个减到 10 个），分隔线不再吊在折行行尾，三档都该在。 */
+  check(`${tag} 组分隔线在（2 根）`, m.seps === 2, m.seps)
   /* 行数按「随查当下是不是开着」判：1440 默认就开着，底栏允许两行（R2-4 用换行换掉重叠） */
   const footMax = m.foot.asideOpen || w < 1280 ? 80 : 56
   check(`${tag} 底栏不超过 ${footMax === 56 ? 1 : 2} 行（≤${footMax}px）`, m.foot.h > 0 && m.foot.h <= footMax, { h: m.foot.h, asideOpen: m.foot.asideOpen })

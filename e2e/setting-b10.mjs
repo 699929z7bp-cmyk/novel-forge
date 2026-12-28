@@ -153,7 +153,9 @@ const readTiers = (page) =>
       }),
   )
 
-/* ---------------- 1. 1280：六列一行 + 上下移 + 落库 ---------------- */
+/* ---------------- 1. 1280：等级表 + 上下移 + 落库 ----------------
+   0.4.0 去断点后，等级表在任何窗口都是「名称一行，能力 / 条件第二行并排」，
+   不再有 1280 六列一行 —— 六列在详情列里挤不开，这个决定写进了 SettingPage 的注释。 */
 {
   const { ctx, page, errors } = await open({ seed: 'tiers' })
   await page.goto(`${BASE}/#/setting?tab=${encodeURIComponent('力量体系')}`, { waitUntil: 'domcontentloaded' })
@@ -163,18 +165,24 @@ const readTiers = (page) =>
   const geo = await page.evaluate(() => {
     const rows = [...document.querySelectorAll('[data-tier-row]')]
     const r0 = rows[0]
-    const y = (sel) => Math.round(r0.querySelector(sel).getBoundingClientRect().top)
+    const box = (sel) => {
+      const el = r0.querySelector(sel)
+      if (!el) return null
+      const b = el.getBoundingClientRect()
+      return { y: Math.round(b.top), x: Math.round(b.left) }
+    }
     return {
       rows: rows.length,
-      nameY: y('input[aria-label*="级名称"]'),
-      markY: y('input[placeholder="标志性能力"]'),
-      condY: y('input[placeholder="晋级条件"]'),
+      name: box('input[aria-label*="级名称"]'),
+      mark: box('input[aria-label*="标志性能力"]'),
+      cond: box('input[aria-label*="晋级条件"]'),
       overflowX: document.documentElement.scrollWidth - window.innerWidth,
     }
   })
   note('1280 几何', geo)
   check('1280：三级都在', geo.rows, 3)
-  check('1280：六列同一行（名称 / 能力 / 条件 同一 y）', geo.nameY === geo.markY && geo.markY === geo.condY, true)
+  check('1280：名称在第一行', !!(geo.name && geo.mark && geo.cond) && geo.mark.y > geo.name.y, true)
+  check('1280：能力与条件在第二行并排', !!geo.mark && !!geo.cond && geo.mark.y === geo.cond.y && geo.cond.x > geo.mark.x, true)
   check('1280：无横向溢出', geo.overflowX <= 0, true)
 
   const order0 = await page.evaluate(() =>
@@ -226,8 +234,8 @@ const readTiers = (page) =>
       rows: rows.length,
       rowH: Math.round(r0.getBoundingClientRect().height),
       name: box('input[aria-label*="级名称"]'),
-      mark: box('input[placeholder="标志性能力"]'),
-      cond: box('input[placeholder="晋级条件"]'),
+      mark: box('input[aria-label*="标志性能力"]'),
+      cond: box('input[aria-label*="晋级条件"]'),
       vol: box('input[aria-label*="解锁卷"]'),
       up: box('button[aria-label*="上移"]'),
       overflowX: document.documentElement.scrollWidth - window.innerWidth,

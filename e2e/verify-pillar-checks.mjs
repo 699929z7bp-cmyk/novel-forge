@@ -215,7 +215,8 @@ try {
     .first()
     .innerText()
   check('chip 定调 = 4', chip.replace(/\s+/g, ''), '定调4')
-  check('类型 chip 共 5 个', await page.locator('div.grid.grid-cols-5 > button').count(), 5)
+  // 0.4.4 起五类计数零值是灰格（div，不可点）、非零才是按钮；数格子不数 button
+  check('类型 chip 共 5 个', await page.locator('div.grid.grid-cols-5 > *').count(), 5)
 
   /* ---------- 刷新不丢 ---------- */
   await page.reload()
