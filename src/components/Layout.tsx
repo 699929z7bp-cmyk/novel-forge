@@ -775,7 +775,7 @@ export function Layout() {
                       <Link
                         to="/overview"
                         title={current.title || '未命名作品'}
-                        className="max-w-[130px] min-[1180px]:max-w-[170px] truncate rounded-md px-1 py-0.5 text-small leading-none text-ink-soft/85 transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45 min-[1180px]:shrink-0"
+                        className="max-w-[170px] shrink-0 truncate rounded-md px-1 py-0.5 text-small leading-none text-ink-soft/85 transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
                       >
                         {current.title || '未命名作品'}
                       </Link>
@@ -795,11 +795,6 @@ export function Layout() {
                 </li>
               </ol>
             </nav>
-            {current && (
-              <span className="hidden max-w-[230px] shrink-0 truncate border-l border-line pl-2.5 text-small text-ink-soft/85 min-[1180px]:inline">
-                {[current.genreGroup, (current.subGenres ?? []).join(' / '), current.channel].filter(Boolean).join(' · ')}
-              </span>
-            )}
           </div>
           <div className="flex shrink-0 items-center gap-2.5 text-small text-ink-soft/85">
             <FestivalBadge />
@@ -845,12 +840,12 @@ export function Layout() {
                 to="/ops?focus=today"
                 title={todayLabel}
                 aria-label={todayAria}
-                className="hidden items-baseline gap-1.5 rounded-md px-1.5 py-0.5 tabular-nums transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45 min-[1024px]:inline-flex"
+                className="inline-flex items-baseline gap-1.5 rounded-md px-1.5 py-0.5 tabular-nums transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
               >
                 <span className="text-ink-soft/85">今日</span>
                 <span className="text-body font-medium leading-none text-ink">{todayWords.toLocaleString()}</span>
                 {dailyGoal > 0 && (
-                  <span className="hidden min-[1280px]:inline">
+                  <span>
                     <span className="text-ink-soft/60">/</span>
                     {dailyGoal.toLocaleString()}
                   </span>
@@ -869,7 +864,7 @@ export function Layout() {
                 role="status"
                 aria-live={savePhase === 'failed' ? 'assertive' : 'off'}
                 aria-label={`保存状态：${saveLabel}`}
-                className={`hidden items-center gap-1.5 tabular-nums min-[1024px]:inline-flex ${
+                className={`inline-flex items-center gap-1.5 tabular-nums ${
                   savePhase === 'failed' ? 'text-accent' : 'text-ink-soft/85'
                 }`}
                 title={
@@ -890,7 +885,7 @@ export function Layout() {
                         : 'bg-brand/45'
                   }`}
                 />
-                <span className="hidden min-[1280px]:inline">{saveLabel}</span>
+                <span>{saveLabel}</span>
               </span>
             )}
             <AppearanceMenu

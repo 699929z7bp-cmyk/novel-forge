@@ -264,7 +264,7 @@ export function CharacterDialog({
   /** 必填 + 建议：按定义里的顺序摆，不按字段声明顺序 */
   function block(keys: string[], required: boolean) {
     return (
-      <div className="grid gap-3 min-[720px]:grid-cols-2">
+      <div className="grid grid-cols-2 gap-3">
         {keys.map((key) => {
           const f = byKey.get(key)
           if (!f) return null
@@ -273,7 +273,7 @@ export function CharacterDialog({
             <div
               key={key}
               data-field={key}
-              className={f.wide || f.type === 'textarea' ? 'min-[720px]:col-span-2' : ''}
+              className={f.wide || f.type === 'textarea' ? 'col-span-2' : ''}
             >
               <Field
                 id={key === 'name' ? 'nf-char-dialog-name' : undefined}
@@ -314,7 +314,7 @@ export function CharacterDialog({
 
       <div className="px-5 py-4">
         {/* 档位三卡：把「要填多少」写在选之前 */}
-        <div data-testid="nf-tier-pick" className="grid gap-2 min-[720px]:grid-cols-3">
+        <div data-testid="nf-tier-pick" className="grid grid-cols-3 gap-2">
           {CHAR_TIERS.map((t) => {
             const d = TIER_DEFS[t]
             const on = tier === t
@@ -449,7 +449,7 @@ export function CharacterDialog({
               </p>
               <div className="mt-2 space-y-2">
                 {links.map((l, i) => (
-                  <div key={i} className="grid gap-2 min-[720px]:grid-cols-[1.1fr_0.8fr_1.6fr_auto]">
+                  <div key={i} className="grid grid-cols-[1.1fr_0.8fr_1.6fr_auto] gap-2">
                     <Select
                       aria-label={`第 ${i + 1} 条关系的对象`}
                       value={l.toId === '' ? '' : String(l.toId)}

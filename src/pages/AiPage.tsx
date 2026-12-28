@@ -76,7 +76,7 @@ export function AiPage() {
       </div>
 
       <Section title="现在能在哪用" desc="三个入口。共同点：AI 只出草稿或候选，套用与动笔都是你；没配好 AI 时这些页照样能用。">
-        <div className="grid gap-2.5 lg:grid-cols-3">
+        <div className="grid grid-cols-3 gap-2.5">
           {entries.map((e) => (
             <button
               key={e.route}

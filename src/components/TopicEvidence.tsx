@@ -52,7 +52,7 @@ export function TopicEvidence({
             </span>
           </span>
         </div>
-        <ul aria-label="四条证据" className="mt-2 grid grid-cols-1 gap-1.5 min-[1120px]:grid-cols-2">
+        <ul aria-label="四条证据" className="mt-2 grid grid-cols-2 gap-1.5">
           {gate.items.map((it) => (
             <li key={it.key} className="min-w-0">
               <button
@@ -111,14 +111,14 @@ export function TopicEvidence({
                 key={i}
                 className={`rounded-lg border px-2.5 py-2 ${scanFilled(s) ? 'border-line/70 bg-surface' : 'border-dashed border-line bg-transparent'}`}
               >
-                <div className="grid grid-cols-2 gap-1.5 min-[1120px]:grid-cols-4">
+                <div className="grid grid-cols-4 gap-1.5">
                   <input
                     value={s.book}
                     readOnly={readOnly}
                     aria-label={`扫榜第 ${i + 1} 条 书名`}
                     placeholder="书名 *"
                     onChange={(e) => setScan(i, 'book', e.target.value)}
-                    className="col-span-2 h-7 rounded-md border border-line bg-paper/60 px-2 text-small text-ink outline-none focus:border-brand min-[1120px]:col-span-4"
+                    className="col-span-4 h-7 rounded-md border border-line bg-paper/60 px-2 text-small text-ink outline-none focus:border-brand"
                   />
                   <input
                     value={s.platform}
@@ -158,7 +158,7 @@ export function TopicEvidence({
                     aria-label={`扫榜第 ${i + 1} 条 开篇钩子`}
                     placeholder="开篇钩子：第一段靠什么留住人"
                     onChange={(e) => setScan(i, 'hook', e.target.value)}
-                    className="col-span-2 h-7 rounded-md border border-line bg-paper/60 px-2 text-small text-ink outline-none focus:border-brand min-[1120px]:col-span-4"
+                    className="col-span-4 h-7 rounded-md border border-line bg-paper/60 px-2 text-small text-ink outline-none focus:border-brand"
                   />
                 </div>
                 {!readOnly && (

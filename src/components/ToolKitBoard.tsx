@@ -151,7 +151,7 @@ export function ToolKitBoard({ projectId, readOnly }: { projectId: ID; readOnly:
         )}
       </div>
 
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,340px)_minmax(0,1fr)] gap-3">
         <div className="space-y-1.5 rounded-xl border border-line bg-surface p-2">
           {shown.length === 0 && (
             <p className="rounded-lg border border-dashed border-line px-2 py-6 text-center text-small text-ink-soft">

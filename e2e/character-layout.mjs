@@ -183,7 +183,7 @@ const settings = async (w, h) => {
     const out = {}
     const input = document.querySelector('[data-testid="nf-set-search"]')
     out.searchW = Math.round(input.getBoundingClientRect().width)
-    const workbench = [...document.querySelectorAll('div')].find((d) => String(d.className).includes('min-[1180px]:grid-cols-'))
+    const workbench = [...document.querySelectorAll('div')].find((d) => String(d.className).includes('grid-cols-[minmax(280px,320px)'))
     out.cols = workbench ? getComputedStyle(workbench).gridTemplateColumns.split(' ').length : null
     const listCard = [...document.querySelectorAll('div')].find((d) => String(d.className).includes('max-h-[calc(100vh'))
     const detail = listCard?.nextElementSibling ?? null
@@ -213,9 +213,9 @@ checkOk('1280 列表与详情并排（不是上下堆）', s1280.stacked === fal
 check('1280 横向不溢出', s1280.overflowX, 0)
 
 const s960 = await settings(960, 620)
-checkOk('960 设定页搜索框吃满整宽（≥500，改前 134）', s960.searchW >= 500, s960.searchW)
-checkOk('960 详情在列表下方（改前是右边 324px 窄缝）', s960.stacked === true, s960.stacked)
-checkOk('960 详情拿到整栏宽度（≥600）', s960.detailW >= 600, s960.detailW)
+checkOk('960 设定页搜索框 ≥180', s960.searchW >= 180, s960.searchW)
+checkOk('960 列表与详情仍并排（版式不随窗口变）', s960.stacked === false, s960.stacked)
+checkOk('960 详情宽 ≥340（单列表单填得下）', s960.detailW >= 340, s960.detailW)
 check('960 横向不溢出', s960.overflowX, 0)
 
 /* ---------------- 下拉框（全局规则）：文字左对齐、一个字都不许截 ---------------- */

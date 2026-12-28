@@ -279,59 +279,55 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
           </div>
         ) : (
           <div className="space-y-2">
-            {/* 四列都填上值以后，placeholder 就看不见了 —— 没有表头，作者只能靠记忆认列 */}
-            <div className="hidden items-center gap-2 px-2 text-small text-ink-soft/85 min-[1280px]:grid min-[1280px]:grid-cols-[28px_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_56px_auto]">
-              <span className="text-center">#</span>
-              <span>等级名</span>
-              <span>标志性能力</span>
-              <span>晋级条件</span>
-              <span className="text-center">解锁卷</span>
-              <span className="w-8" />
-            </div>
             {tiers.map((t, i) => (
               <div
                 key={t.uid ?? i}
                 data-tier-row
-                className="grid grid-cols-[28px_minmax(0,1fr)_56px_auto] items-center gap-2 rounded-lg border border-line p-2 min-[1280px]:grid-cols-[28px_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_56px_auto]"
+                className="grid grid-cols-[28px_minmax(0,1fr)_56px_auto] items-start gap-2 rounded-lg border border-line p-2"
               >
                 <div className="col-start-1 row-start-1 text-center text-small tabular-nums text-ink-soft/85">{i + 1}</div>
                 <Input
                   placeholder="等级名，如：值守人"
                   value={t.name}
                   aria-label={`第 ${i + 1} 级名称`}
-                  className="col-start-2 row-start-1 min-[1280px]:col-start-auto min-[1280px]:row-start-auto"
+                  className="col-start-2 row-start-1"
                   onChange={(e) => {
                     const next = tiers.map((x, j) => (j === i ? { ...x, name: e.target.value } : x))
                     patch({ tiers: next })
                   }}
                   {...ro}
                 />
-                {/* <1280：能力和条件掉到第二行两列（960 时详情只有 324px，六列挤不开）；
-                    ≥1280：contents 展平，回到六列一行 */}
-                <div className="col-span-4 col-start-1 row-start-2 grid grid-cols-2 gap-2 min-[1280px]:col-span-1 min-[1280px]:contents">
-                <Input
-                  placeholder="标志性能力"
-                  value={t.mark}
-                  aria-label={`第 ${i + 1} 级标志性能力`}
-                  onChange={(e) => {
-                    const next = tiers.map((x, j) => (j === i ? { ...x, mark: e.target.value } : x))
-                    patch({ tiers: next })
-                  }}
-                  {...ro}
-                />
-                <Input
-                  placeholder="晋级条件"
-                  value={t.condition}
-                  aria-label={`第 ${i + 1} 级晋级条件`}
-                  onChange={(e) => {
-                    const next = tiers.map((x, j) => (j === i ? { ...x, condition: e.target.value } : x))
-                    patch({ tiers: next })
-                  }}
-                  {...ro}
-                />
+                {/* 能力与条件放在第二行两列：详情最窄约 390px，六列一行挤不开 */}
+                <div className="col-span-4 col-start-1 row-start-2 grid grid-cols-2 gap-2">
+                <label className="block min-w-0">
+                  <span className="mb-1 block text-micro text-ink-soft/85">标志性能力</span>
+                  <Input
+                    placeholder="这一级能做什么"
+                    value={t.mark}
+                    aria-label={`第 ${i + 1} 级标志性能力`}
+                    onChange={(e) => {
+                      const next = tiers.map((x, j) => (j === i ? { ...x, mark: e.target.value } : x))
+                      patch({ tiers: next })
+                    }}
+                    {...ro}
+                  />
+                </label>
+                <label className="block min-w-0">
+                  <span className="mb-1 block text-micro text-ink-soft/85">晋级条件</span>
+                  <Input
+                    placeholder="怎么升到这一级"
+                    value={t.condition}
+                    aria-label={`第 ${i + 1} 级晋级条件`}
+                    onChange={(e) => {
+                      const next = tiers.map((x, j) => (j === i ? { ...x, condition: e.target.value } : x))
+                      patch({ tiers: next })
+                    }}
+                    {...ro}
+                  />
+                </label>
                 </div>
                 <Input
-                  className="col-start-3 row-start-1 min-[1280px]:col-start-auto min-[1280px]:row-start-auto"
+                  className="col-start-3 row-start-1"
                   type="number"
                   min={1}
                   step={1}
@@ -345,7 +341,7 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
                   }}
                   {...ro}
                 />
-                <div className="col-start-4 row-start-1 flex items-center justify-end gap-1 min-[1280px]:col-start-auto min-[1280px]:row-start-auto">
+                <div className="col-start-4 row-start-1 flex items-center justify-end gap-1">
                 {!readOnly && (
                   <>
                   <button
@@ -1826,11 +1822,9 @@ function SettingInner() {
         />
       )}
 
-      {/* 三栏只在 ≥1440 成立：左侧分区导航 + 工作台（列表 / 详情）
-          1440 以下把分区导航摊到上方横排，把 168px 还给详情 ——
-          1280 笔记本上详情原本只剩 482px（实测），字段标签换行、长文本域看不全整句。
-          判定按「详情能不能读完一条」而不是「窗口像不像桌面」。 */}
-      <div className="grid grid-cols-1 gap-3 min-[1440px]:grid-cols-[168px_minmax(0,1fr)]">
+      {/* 分区条横排在上、工作台两栏在下：一条版式走到底，窗口多宽都不换骨架。
+          左栏导航那 168px 全部还给详情 —— 详情能不能读完一条，比「像不像桌面」重要。 */}
+      <div className="grid grid-cols-1 gap-3">
         <div
           ref={tabRef}
           role="tablist"
@@ -1849,7 +1843,7 @@ function SettingInner() {
               tabRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[to]?.focus()
             })
           }}
-          className="thin-scroll flex h-fit w-full flex-row flex-nowrap gap-0.5 self-start overflow-x-auto rounded-xl border border-line bg-surface p-1.5 min-[1440px]:sticky min-[1440px]:top-2 min-[1440px]:w-[168px] min-[1440px]:flex-col min-[1440px]:flex-nowrap"
+          className="thin-scroll flex h-fit w-full flex-wrap items-center gap-0.5 self-start rounded-xl border border-line bg-surface p-1.5"
         >
           {TABS.map((x) => {
             const n = counts[x] ?? 0
@@ -1861,7 +1855,7 @@ function SettingInner() {
                 aria-selected={on}
                 tabIndex={on ? 0 : -1}
                 onClick={() => pick(x)}
-                className={`flex shrink-0 items-center gap-1.5 rounded-lg border-l-2 px-2 py-1.5 text-left text-small transition-colors min-[1440px]:w-full ${
+                className={`flex shrink-0 items-center gap-1.5 rounded-lg border-l-2 px-2 py-1.5 text-left text-small transition-colors ${
                   on
                     ? 'border-brand bg-brand/8 font-medium text-ink'
                     : 'border-transparent text-ink-soft hover:bg-paper-deep/70 hover:text-ink'
@@ -1870,11 +1864,9 @@ function SettingInner() {
                 <span className="truncate">{x}</span>
                 {/* 光秃秃一个数会被读成「完成度」；带量词才知道是「这一栏有几条」。
                     力量体系数的是等级，不是条目，必须写「级」。 */}
-                {/* 横向分区条（<1440）空间紧：7 个分区 + 数字比一行宽 40px，硬塞会把
-                    「数值表」切在右边看不出还有。所以 <1290 只留名字，数字在列表头的
-                    「12 / 12」和筛选项里都还在；1440 起分区条改左侧纵排，数字全在。 */}
+                {/* 每个分区都带一条数（力量体系按「级」计）；一行放不下就折到第二行 */}
                 <span
-                  className={`ml-auto hidden shrink-0 rounded-full px-1.5 text-micro tabular-nums min-[1290px]:inline ${
+                  className={`ml-auto shrink-0 rounded-full px-1.5 text-micro tabular-nums ${
                     on ? 'bg-brand/25 text-brand' : 'bg-paper-deep/60 text-ink-soft/85'
                   }`}
                 >
