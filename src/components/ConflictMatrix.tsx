@@ -237,10 +237,15 @@ export function ConflictMatrix({
         </p>
       )}
 
-      <p className="mt-1.5 text-micro leading-relaxed text-ink-soft/85">
-        读法：颜色分「冲突 / 亲近 / 从属」，格子里写关系类型（多于两种收成「主类型+N」）；虚线黄格 = 主线两人之间一条线都没有。
-        一对人多条关系（先盟友后对立）在这张表里是同一格。
-      </p>
+      {/* P2（0.5.7）：读法两行常驻没人看第二遍，收进 details。空出来的高度给表格本身。
+          上面的「没同框」「一条关系都没有」两条是诊断结论，不折。 */}
+      <details className="mt-1.5" data-testid="nf-matrix-howto">
+        <summary className="cursor-pointer select-none text-micro text-ink-soft/85">怎么读这张表</summary>
+        <p className="mt-1 text-micro leading-relaxed text-ink-soft/85">
+          颜色分「冲突 / 亲近 / 从属」，格子里写关系类型（多于两种收成「主类型+N」）；虚线黄格 = 主线两人之间一条线都没有。
+          一对人多条关系（先盟友后对立）在这张表里是同一格。
+        </p>
+      </details>
     </div>
   )
 }

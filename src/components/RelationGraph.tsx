@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CharacterRow, RelationRow } from '../db/types'
 import { layoutGraph, relationCoverage, roleColor } from '../lib/relations'
 import { nodeLabel } from '../lib/graphLabel'
-import { pickEdgeLabels } from '../lib/graphLabels'
+import { pickEdgeLabelsTiered } from '../lib/graphLabels'
 import { CHARACTER_ROLES } from '../lib/options'
 
 /** 缩放档位：放大看密集关系，缩小看全貌 */
@@ -173,18 +173,21 @@ export function RelationGraph({
   const vbY = (autoHeight - vbH) / 2 + pan.y
   /** 边标签避让：撞到节点或别的标签就不画字（线和 title 仍在，悬停能看全） */
   const edgeLabelIds = useMemo(() => {
-    const labels = shownEdges.map((e) => ({
+    /* P2（0.5.7）：原来对「热」的边无条件 kept.add，直接绕过避让 —— 一点人，他名下 8 条线的
+       「盟友 · 第3章」全被硬塞进图里，中部文字糊成一团就是这么来的。
+       现在：聚焦时只给这个人的线排标签（其余线已经淡到 0.12，字本来也读不清），
+       并且一样过避让；撞了就不画字，线 / 箭头 / title 都在，悬停照样看全。 */
+    const pool = neighbors == null ? shownEdges : shownEdges.filter((e) => edgeLook(e.from.id, e.to.id).hot)
+    const labels = pool.map((e) => ({
       id: e.id,
+      short: e.type,
       text: `${e.type}${e.sinceChapter != null ? ` · 第${e.sinceChapter}章` : ''}`,
       x: e.lx,
       y: e.ly,
     }))
     const nodes = shownNodes.map((n) => ({ x: n.x, y: n.y, r: n.r, name: n.name }))
-    const kept = pickEdgeLabels(labels, nodes)
-    // 悬停 / 聚焦的那几条一定要看得见：它们的标签永远画
-    for (const e of shownEdges) if (edgeLook(e.from.id, e.to.id).hot) kept.add(e.id)
-    return kept
-  }, [shownEdges, shownNodes])
+    return pickEdgeLabelsTiered(labels, nodes)
+  }, [shownEdges, shownNodes, neighbors, active])
 
   const canZoomIn = zoomIdx < ZOOM_STEPS.length - 1
   const canZoomOut = zoomIdx > 0
@@ -347,7 +350,7 @@ export function RelationGraph({
                   paintOrder="stroke"
                 >
                   {e.type}
-                  {e.sinceChapter != null && (
+                  {edgeLabelIds.get(e.id) === 'full' && e.sinceChapter != null && (
                     <tspan fill="var(--color-ink-soft)"> · 第{e.sinceChapter}章</tspan>
                   )}
                 </text>

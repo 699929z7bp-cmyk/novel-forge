@@ -1,7 +1,7 @@
 import './support'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { estimateTextWidth, nodeBoxes, pickEdgeLabels } from '../src/lib/graphLabels'
+import { estimateTextWidth, nodeBoxes, pickEdgeLabels, pickEdgeLabelsTiered } from '../src/lib/graphLabels'
 
 /** L / 边标签避让：画不下就不画字，别叠成一团 */
 
@@ -57,6 +57,26 @@ test('空文字的边不占位（旧数据没有 type 也不吃名额）', () =>
   assert.deepEqual([...kept], [2])
 })
 
+test('两遍贪心：挤不下全文时退成只写类型，而不是整条不写', () => {
+  const got = pickEdgeLabelsTiered(
+    [
+      { id: 1, text: '盟友 · 第12章', short: '盟友', x: 300, y: 300 },
+      { id: 2, text: '对立 · 第5章', short: '对立', x: 380, y: 302 },
+    ],
+    [],
+  )
+  assert.equal(got.get(1), 'full')
+  assert.equal(got.get(2), 'short', '被挤的那条退成类型，仍能看出是什么关系')
+})
+
+test('两遍贪心：连类型都放不下才放弃（线和 title 还在）', () => {
+  const got = pickEdgeLabelsTiered(
+    [{ id: 1, text: '盟友 · 第7章', short: '盟友', x: 100, y: 100 }],
+    [{ x: 100, y: 100, r: 12, name: '' }],
+  )
+  assert.equal(got.size, 0)
+})
+
 test('名字长的节点占地更宽：贴着它的标签会被挡掉', () => {
   const near = { x: 200, y: 200, r: 10 }
   const kept = pickEdgeLabels(
@@ -65,3 +85,4 @@ test('名字长的节点占地更宽：贴着它的标签会被挡掉', () => {
   )
   assert.deepEqual([...kept], [])
 })
+
