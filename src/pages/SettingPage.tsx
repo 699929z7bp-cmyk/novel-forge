@@ -1341,6 +1341,7 @@ function SettingInner() {
   return (
     <div className="space-y-4">
       <PageHeader
+        back="/direction"
         title="设定"
         desc={
           <span title="设定库是全书的地基：人名、境界、名词写在这里，后面才查得动、校得出来。标了卷次才会进卷一释放清单；没标的会一直挂在未标里。">
@@ -1432,7 +1433,7 @@ function SettingInner() {
       >
         {healthOpen && status.gaps > 0 ? (
           <>
-            <div className="grid gap-2 grid-cols-2 xl:grid-cols-4">
+            <div className="grid gap-2 grid-cols-2">
               <HealthTile
                 label="卷一地基（世界观四维）"
                 value={worldGroup.done}

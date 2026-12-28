@@ -17,6 +17,7 @@ import { aiHealth } from '../lib/ai'
 import { toast } from '../lib/toast'
 import { HOOK_TYPES, PLEASURE_TYPES, POVS, STRUCTURES, STYLES, TONES, type ChoiceDef } from '../lib/options'
 import { composeOneLineState, disciplineSlots, getDirectionStatus, manuscriptStyleOf } from '../lib/direction'
+import { fillDirection } from '../lib/directionBrief'
 import type { AiDirectionPlan } from '../lib/aiDirection'
 import { DIRECTION_TEMPLATES, applyDirectionTemplate, type DirectionTemplate } from '../lib/directionTemplates'
 import { APP_VERSION } from '../lib/appInfo'
@@ -213,7 +214,13 @@ function DirectionInner() {
   // 只要 index / 爽点 / 钩子：不要把整本正文挂在 liveQuery 上（P1-12）
   const chapters = useLiveQuery(() => chapterMetaOf(projectId), [projectId])
   const characters = useLiveQuery(() => db.characters.where('projectId').equals(projectId).toArray(), [projectId])
-  const direction = useLiveQuery(() => db.direction.get(projectId), [projectId])
+  const rawDirection = useLiveQuery(() => db.direction.get(projectId), [projectId])
+  // 缺少字段的方向行（旧版本 / 导入的备份 / 半截写入）不该把整页打成错误边界：
+  // 读的时候补空串，写回去仍然是真实值。
+  const direction = useMemo(
+    () => (rawDirection ? fillDirection(rawDirection) : rawDirection),
+    [rawDirection],
+  )
 
   const { draft: dir, patch: applyPatch, status: saveStatus, error: saveError, lastSavedAt, retry: retrySave } = useDraft<DirectionProfile>(direction, (p) =>
     saveDirection(projectId, p).then(() => undefined),
@@ -678,6 +685,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
         </div>
       )}
       <PageHeader
+        back="/setup"
         step="②"
         title="创作方向"
         desc="定六维、写定位、立纪律，再查和细纲人物对不对得上。"

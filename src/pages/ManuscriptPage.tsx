@@ -1831,7 +1831,13 @@ function Editor({
       </AsideCard>
 
       {/* 写到第三章就忘了这一章要干什么：细纲就摆在正文旁边，不用切页 */}
-      {(chapter.goal || chapter.conflict || chapter.hookType || chapter.pleasureType) && (
+      {(chapter.goal ||
+        chapter.conflict ||
+        chapter.hookType ||
+        chapter.pleasureType ||
+        chapter.viewpoint ||
+        chapter.sideLine ||
+        chapter.storyDay != null) && (
         <AsideCard
           id="goal"
           title="本章细纲"
@@ -1856,6 +1862,15 @@ function Editor({
               <li className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-small text-ink-soft/85">
                 {chapter.hookType && <span>钩子 · {chapter.hookType}</span>}
                 {chapter.pleasureType && <span>爽点 · {chapter.pleasureType}</span>}
+              </li>
+            )}
+            {/* 细纲填了三样东西，正文页原来一样都看不见：写到第三章视角就漂了，
+                时间线也接不上。这里只摆细纲原值，不在正文页另算一套。 */}
+            {(chapter.viewpoint || chapter.sideLine || chapter.storyDay != null) && (
+              <li className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-small text-ink-soft/85">
+                {chapter.viewpoint && <span>视角 · {chapter.viewpoint}</span>}
+                {chapter.sideLine && <span>支线 · {chapter.sideLine}</span>}
+                {chapter.storyDay != null && <span>第 {chapter.storyDay} 天</span>}
               </li>
             )}
           </ul>
