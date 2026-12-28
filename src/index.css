@@ -296,6 +296,24 @@ html.dark .paper-sheet[data-sheet='cream'] {
 .paper-sheet[data-sheet='olive'] {
   background: #edf2ec;
 }
+
+/* 纸边压条：正文区高度不一定是行高的整数倍，最下面那一行会被切半个字。
+   用一条与纸同色的压条盖住余量，读起来像纸稿的页边。纸色有两档，不能写死白。 */
+.paper-edge {
+  background: var(--color-paper);
+}
+.paper-sheet[data-sheet='cream'] .paper-edge {
+  background: #fbf4e3;
+}
+.paper-sheet[data-sheet='olive'] .paper-edge {
+  background: #edf2ec;
+}
+html.dark .paper-sheet[data-sheet='cream'] .paper-edge {
+  background: #1f1a11;
+}
+html.dark .paper-sheet[data-sheet='olive'] .paper-edge {
+  background: #15201a;
+}
 html.dark .paper-sheet[data-sheet='olive'] {
   background: #15201a;
 }

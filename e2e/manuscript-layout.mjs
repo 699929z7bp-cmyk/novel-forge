@@ -234,6 +234,33 @@ for (const [w, h] of [[1440, 900], [1280, 840], [960, 620]]) {
   const e5 = await geo()
   check(`${w} Ctrl+B 展开列表`, [e5.list, e5.stored], [224, '0'])
 
+  /* 批次 F：空章 placeholder / 筛选行一行且不溢出 / 纸边压条 / 朗读面板减按钮 */
+  const f = await page.evaluate(() => {
+    const ta = document.querySelector('textarea')
+    const chips = [...document.querySelectorAll('button')].filter((b) => /^(全部|未写|在写|定稿)$/.test((b.textContent || '').trim()))
+    const row = chips[0]?.parentElement
+    const cutEl = document.querySelector('[data-testid="ms-edge-cut"]')
+    const fsPx = parseFloat(getComputedStyle(ta).fontSize)
+    const lineH = fsPx * 1.95
+    return {
+      placeholder: ta.getAttribute('placeholder'),
+      chips: chips.length,
+      chipRows: new Set(chips.map((b) => Math.round(b.getBoundingClientRect().top))).size,
+      chipOverflow: row ? Math.round(row.scrollWidth - row.clientWidth) : -1,
+      byVol: [...document.querySelectorAll('div.w-56 span')].some((el) => (el.textContent || '').trim() === '按卷'),
+      cut: cutEl ? Math.round(cutEl.getBoundingClientRect().height) : 0,
+      mod: Math.round(ta.clientHeight % lineH),
+      lineH: Math.round(lineH),
+    }
+  })
+  check(`${w} 空章 placeholder`, f.placeholder, '从这里开始写。')
+  check(`${w} 筛选 4 项`, f.chips, 4)
+  check(`${w} 筛选一行`, f.chipRows, 1)
+  check(`${w} 筛选不溢出`, f.chipOverflow <= 1, true)
+  check(`${w} 筛选行去掉「按卷」`, f.byVol, false)
+  check(`${w} 纸边余量 = 行高余数`, f.cut, f.mod)
+  check(`${w} 纸边不压整行`, f.cut < f.lineH, true)
+
   if (w === 1440) {
     /* 批次 E 的「专注」会把随查关掉：这一段要验卡片，先按开 */
     if (!(await page.$('aside[aria-label="随查"]'))) {
@@ -272,6 +299,21 @@ for (const [w, h] of [[1440, 900], [1280, 840], [960, 620]]) {
     }
 
     /* 批次 D：排版面板 6 块 + 新用户字号 16 */
+    /* 批次 F：朗读面板只剩两个起点（读 / 从头读），语速不再多档 */
+    await page.locator('[data-testid="ms-toolbar"] button', { hasText: '朗读' }).first().click()
+    await sleep(400)
+    const tts = await page.evaluate(() => {
+      const bar = document.querySelector('[data-testid="tts-bar"]')
+      const tx = bar ? (bar.textContent || '').replace(/\s+/g, ' ') : ''
+      return { open: !!bar, fromCursor: tx.includes('从光标处'), fromTop: tx.includes('从头读'), rates: (tx.match(/\d\.\d×/g) || []).length }
+    })
+    check('1440 朗读面板打开', tts.open, true)
+    check('1440 朗读面板无「从光标处」', tts.fromCursor, false)
+    check('1440 朗读面板留「从头读」', tts.fromTop, true)
+    check('1440 朗读语速档 ≤3', tts.rates <= 3, true)
+    await page.locator('[data-testid="ms-toolbar"] button', { hasText: '朗读' }).first().click()
+    await sleep(250)
+
     await page.locator('[data-testid="ms-toolbar"] button', { hasText: 'Aa' }).first().click()
     await sleep(300)
     const type = await page.evaluate(() => {
@@ -308,6 +350,7 @@ for (const [w, h] of [[1440, 900], [1280, 840], [960, 620]]) {
     const chapterMenu = await page.evaluate(() => document.body.innerText)
     check('章菜单含插入场景分隔', chapterMenu.includes('插入场景分隔'), true)
     check('章菜单含拆章', chapterMenu.includes('从光标处拆章'), true)
+    check('章菜单底注压到 16 字', chapterMenu.includes('拆合都留历史，合掉的进回收站。'), true)
     await page.keyboard.press('Escape')
   }
   await ctx.close()
@@ -318,5 +361,5 @@ if (fails.length) {
   console.error('\n正文页门禁失败：' + fails.join(' / '))
   process.exit(1)
 }
-console.log('\n正文页批次 A+B+C+D+E 门禁通过')
+console.log('\n正文页批次 A+B+C+D+E+F 门禁通过')
 process.exit(0)
