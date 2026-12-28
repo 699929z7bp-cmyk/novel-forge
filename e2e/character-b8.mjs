@@ -149,14 +149,16 @@ ok('悬停时出全名气泡', tooltip)
 
 /* ---------- 4 弧线卡头部 ---------- */
 const card = page.locator('[data-testid="nf-arc-card"]').first()
-const head = card.locator('> div').first()
-const headText = (await head.innerText()).replace(/\s+/g, ' ')
-ok('头部第一件事是来源徽章', /^(正文首现|正文未出现)/.test(headText), headText.slice(0, 18))
-const exportBtn = card.locator('[data-testid="nf-card-person"]')
+const headText = (await card.innerText()).replace(/\s+/g, ' ')
+ok('第一件事是来源徽章', /^(正文首现|正文未出现)/.test(headText), headText.slice(0, 18))
 const cardBox = await card.boundingBox()
-const btnBox = await exportBtn.boundingBox()
-ok('导出卡在最右（右缘贴卡片右边）', Boolean(cardBox && btnBox) && btnBox.x + btnBox.width >= cardBox.x + cardBox.width - 16, `${Math.round(btnBox.x + btnBox.width)} / ${Math.round(cardBox.x + cardBox.width)}`)
-ok('导出卡不在最左', Boolean(btnBox) && btnBox.x > cardBox.x + cardBox.width * 0.55, String(Math.round(btnBox.x - cardBox.x)))
+// 0.5.1（批次 B · D1）：三列正文删掉，一人一行；改前单卡 124px
+ok('一人一行：卡高 ≤ 52', Boolean(cardBox) && cardBox.height <= 52, String(Math.round(cardBox?.height ?? 0)))
+ok('卡里不再挂导出按钮', (await card.locator('[data-testid="nf-card-person"]').count()) === 0)
+// 0.5.1（D8）：18 个「导出卡」收成区里一个入口，一次导出全部人物卡拼长图
+const arcExport = page.locator('[data-testid="nf-arc-cards"]')
+ok('区工具栏只有一个导出入口', (await arcExport.count()) === 1)
+ok('入口上写明张数', /导出人物卡（\d+ 张长图）/.test(await arcExport.innerText()), await arcExport.innerText())
 
 /* ---------- 5 分区 ---------- */
 const gText = page.locator('[data-testid="nf-arc-group-text"]')

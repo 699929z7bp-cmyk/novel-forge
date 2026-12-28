@@ -144,7 +144,8 @@ ok('境界图比势力卡矮（3 阶 vs 5 行）或至少不是同一张', f2 !=
 
 /* 3. 人物卡 */
 await page.goto(`${BASE}/#/characters`, { waitUntil: 'domcontentloaded' })
-const cardBtn = page.getByTestId('nf-card-person').first()
+// 0.5.1（批次 B · D8）：每张弧线卡上的「导出卡」收成弧线区一个入口
+const cardBtn = page.getByTestId('nf-arc-cards').first()
 await cardBtn.waitFor({ timeout: 20000 })
 await cardBtn.scrollIntoViewIfNeeded()
 await sleep(500)

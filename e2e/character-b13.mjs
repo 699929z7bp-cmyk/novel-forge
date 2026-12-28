@@ -197,21 +197,27 @@ ok('关系这条也还记着「夺舍」', (await page.locator('select[aria-labe
 const filterTypes = await page.locator('select[aria-label="按关系类型筛选"] option').allInnerTexts()
 ok('筛选下拉同步出现「夺舍」', filterTypes.includes('夺舍'), filterTypes.join('/'))
 
-/* ---------- 4 弧线卡三列 ---------- */
+/* ---------- 4 弧线卡一人一行（0.5.1 批次 B：三列正文已删） ---------- */
 const firstCard = page.locator('[data-testid="nf-arc-card"]').first()
 await firstCard.scrollIntoViewIfNeeded()
 await sleep(300)
-const tri = await firstCard.evaluate((el) => {
-  const cells = [...el.querySelectorAll('.grid-cols-3 > div > div:last-child')]
-  return cells.map((c) => ({
-    clamp: getComputedStyle(c).webkitLineClamp,
-    title: c.getAttribute('title') ?? '',
-    overflow: c.scrollHeight - c.clientHeight,
-  }))
+const row = await firstCard.evaluate((el) => {
+  const range = el.querySelector('[data-testid="nf-arc-range"]')
+  return {
+    h: Math.round(el.getBoundingClientRect().height),
+    grid3: el.querySelectorAll('.grid-cols-3').length,
+    clamp2: [...el.querySelectorAll('*')].filter((n) => getComputedStyle(n).webkitLineClamp === '2').length,
+    range: (range?.textContent ?? '').trim(),
+    rangeTitle: range?.getAttribute('title') ?? '',
+    name: (el.querySelector('.font-medium')?.textContent ?? '').trim(),
+    text: el.textContent.replace(/\s+/g, ' ').trim(),
+  }
 })
-ok('三列都在', tri.length === 3, String(tri.length))
-ok('三列都夹两行（不再硬截成半行）', tri.every((c) => c.clamp === '2'), JSON.stringify(tri.map((c) => c.clamp)))
-ok('三列都带 title（悬停能看全）', tri.every((c) => c.title.length > 0), JSON.stringify(tri.map((c) => c.title)))
+ok('弧线卡不再用三列正文', row.grid3 === 0 && row.clamp2 === 0, JSON.stringify({ grid3: row.grid3, clamp2: row.clamp2 }))
+ok('一人一行不超过 52px', row.h <= 52, `${row.h}px`)
+ok('行内留着名字', row.name.length > 0, row.name)
+ok('行尾给章区间 + 悬停解释', row.range.length > 0 && row.rangeTitle.length > 0, `${row.range} | ${row.rangeTitle}`)
+ok('来源徽章排在名字前面', row.text.indexOf('正文首现') === 0 || row.text.indexOf('正文未出现') === 0, row.text.slice(0, 24))
 
 /* ---------- 5 批量导长图 ---------- */
 await page.getByRole('button', { name: '批量选择' }).click()
@@ -246,10 +252,12 @@ const ov = await page.evaluate(() => {
   return { main: m.scrollWidth - m.clientWidth, doc: document.documentElement.scrollWidth - document.documentElement.clientWidth }
 })
 ok('960 横向不溢出', ov.main <= 0 && ov.doc <= 0, JSON.stringify(ov))
-const tri960 = await page.locator('[data-testid="nf-arc-card"]').first().evaluate((el) =>
-  [...el.querySelectorAll('.grid-cols-3 > div > div:last-child')].map((c) => c.scrollWidth - c.clientWidth),
-)
-ok('960 下三列文字自己不横向溢出', tri960.every((n) => n <= 1), JSON.stringify(tri960))
+const row960 = await page.locator('[data-testid="nf-arc-card"]').first().evaluate((el) => ({
+  h: Math.round(el.getBoundingClientRect().height),
+  over: el.scrollWidth - el.clientWidth,
+}))
+ok('960 下一人一行还是不超过 52px', row960.h <= 52, `${row960.h}px`)
+ok('960 下这一行自己不横向溢出', row960.over <= 1, String(row960.over))
 
 /* ---------- 6 0 人空态 ---------- */
 await page.evaluate(() => {
