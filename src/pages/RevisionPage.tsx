@@ -12,6 +12,7 @@ import { PageSkeleton, Badge, Btn, Checkbox, EmptyHint, Input, PageHeader, Secti
 import { ConfirmButton } from '../components/ConfirmButton'
 import { NextStepBar } from '../components/NextStepBar'
 import { StylePanel } from '../components/StylePanel'
+import { migrateLegacyLocalState } from '../lib/legacyLocalState'
 import { Popover } from '../components/Popover'
 import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
@@ -19,26 +20,8 @@ import { Dialog } from '../components/Dialog'
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/* 校验页忽略清单：键名收进 nf: 契约；顺手把老版本 novel-forge-checklist-* 的数据搬过来，别丢用户已忽略项 */
-const checklistKey = (projectId: number) => `nf:checklist-${projectId}`
-const legacyChecklistKey = (projectId: number) => `novel-forge-checklist-${projectId}`
-function readChecklist(projectId: number): string[] {
-  const key = checklistKey(projectId)
-  const legacy = legacyChecklistKey(projectId)
-  try {
-    const raw = localStorage.getItem(key)
-    if (raw !== null) return JSON.parse(raw) as string[]
-    // 新键没有 → 读旧键，搬到新键并删旧键（一次性迁移，幂等）
-    const old = localStorage.getItem(legacy)
-    if (old === null) return []
-    const parsed = JSON.parse(old) as string[]
-    localStorage.setItem(key, JSON.stringify(parsed))
-    localStorage.removeItem(legacy)
-    return parsed
-  } catch {
-    return []
-  }
-}
+/* 校验页的两笔状态（六条清单勾选 / 文风已采纳）跟着项目行走：老版本存在 localStorage，
+   第一次打开这本书时由 migrateLegacyLocalState 搬进项目行。 */
 
 function Highlight({ text, hits }: { text: string; hits: string[] }) {
   const real = hits.filter(Boolean)
@@ -60,26 +43,30 @@ function Highlight({ text, hits }: { text: string; hits: string[] }) {
   )
 }
 
+/** 六条修订清单：key 是稳定身份，文案随时能改而勾选不丢 */
 const CHECKLIST = [
-  '主线是否闭合（所有伏笔回收了吗）',
-  '战力 / 等级是否后期膨胀失控',
-  '配角是否有头无尾（出场了但没交代结局）',
-  '前后设定冲突（用一致性库全量比对）',
-  '冗长段落（读者评论集中跳过的部分）',
-  '结局是否兑现了开篇的承诺',
-]
+  { key: 'plot-closed', label: '主线是否闭合（所有伏笔回收了吗）' },
+  { key: 'power-creep', label: '战力 / 等级是否后期膨胀失控' },
+  { key: 'cast-closed', label: '配角是否有头无尾（出场了但没交代结局）' },
+  { key: 'setting-conflict', label: '前后设定冲突（用一致性库全量比对）' },
+  { key: 'slow-passage', label: '冗长段落（读者评论集中跳过的部分）' },
+  { key: 'promise-paid', label: '结局是否兑现了开篇的承诺' },
+] as const
 
-function Checklist({ done, onToggle }: { done: string[]; onToggle: (label: string) => void }) {
+/** 老数据存的是文案：搬家时按文案找回 key，改过文案的就丢掉（宁可让人重勾，不要错乱） */
+const CHECK_LABEL_TO_KEY = new Map<string, string>(CHECKLIST.map((x) => [x.label, x.key]))
+
+function Checklist({ done, onToggle }: { done: string[]; onToggle: (key: string) => void }) {
   return (
     <div className="space-y-1.5">
-      {CHECKLIST.map((label) => {
-        const on = done.includes(label)
+      {CHECKLIST.map(({ key, label }) => {
+        const on = done.includes(key)
         return (
           <label
-            key={label}
+            key={key}
             className="flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 text-small leading-relaxed transition-[color,background-color,border-color,box-shadow,transform,opacity] hover-row"
           >
-            <Checkbox size="sm" className="mt-0.5" checked={on} onChange={() => onToggle(label)} />
+            <Checkbox size="sm" className="mt-0.5" checked={on} onChange={() => onToggle(key)} />
             <span className={on ? 'text-ink-soft/85 line-through' : 'text-ink'}>{label}</span>
           </label>
         )
@@ -185,16 +172,18 @@ function RevisionInner() {
   const [level, setLevel] = useState<'all' | 'red' | 'warn'>('all')
   /** 只看本章：从正文页跳来时按 URL 的 index 定位；默认不过滤 */
   const [onlyChapter, setOnlyChapter] = useState<number | ''>('')
-  const [checklist, setChecklist] = useState<string[]>(() => readChecklist(projectId))
+  /** 项目行：六条清单与文风已采纳都挂在书上，换机、清缓存都还在 */
+  const project = useLiveQuery(() => db.projects.get(projectId), [projectId])
+  const checklist = project?.revisionChecks ?? []
   /** 忽略理由：点忽略先问一句「为什么不算错」，复盘时能看到 */
   const [reasonFor, setReasonFor] = useState<{ keys: string[]; count: number } | null>(null)
   const [reasonText, setReasonText] = useState('')
   const navigate = useNavigate()
 
-  // 换项目要重读清单，不能把上一本的勾选带过来
+  // 老版本存在 localStorage：这本书第一次打开时搬进项目行，搬完删旧键（幂等，字段有值就不再碰）
   useEffect(() => {
-    setChecklist(readChecklist(projectId))
-  }, [projectId])
+    if (project) void migrateLegacyLocalState(project, CHECK_LABEL_TO_KEY)
+  }, [project])
 
   const chapters = useLiveQuery(() => chaptersOf(projectId), [projectId])
   const characters = useLiveQuery(() => db.characters.where('projectId').equals(projectId).toArray(), [projectId])
@@ -239,12 +228,14 @@ function RevisionInner() {
   const redVisible = visible.filter((i) => i.level === 'red').length
   const warnVisible = visible.length - redVisible
   const shown = level === 'all' ? visible : visible.filter((i) => i.level === level)
-  const toggleCheck = (label: string) => {
-    setChecklist((prev) => {
-      const next = prev.includes(label) ? prev.filter((x) => x !== label) : [...prev, label]
-      localStorage.setItem(checklistKey(projectId), JSON.stringify(next))
-      return next
-    })
+  /** 勾选直接写项目行：先取最新一行再算，连点两下也不会互相覆盖 */
+  const toggleCheck = (key: string) => {
+    void (async () => {
+      const row = await db.projects.get(projectId)
+      const cur = row?.revisionChecks ?? []
+      const next = cur.includes(key) ? cur.filter((x) => x !== key) : [...cur, key]
+      await db.projects.update(projectId, { revisionChecks: next, updatedAt: Date.now() })
+    })()
   }
   const restoreAll = async () => {
     await db.dismissed.where('projectId').equals(projectId).delete()

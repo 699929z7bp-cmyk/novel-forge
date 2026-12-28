@@ -89,6 +89,19 @@ for (const [name, file] of FOUR) {
   check(`${name}：没有残留的窄屏注释`, !/窄屏|移动端|手机/.test(read(file)))
 }
 
+/* 8. 修订页的两笔状态必须跟着书走（0.4.7）：页面组件里不许再往 localStorage 写 */
+for (const [name, file] of [
+  ['修订', 'src/pages/RevisionPage.tsx'],
+  ['修订·文风', 'src/components/StylePanel.tsx'],
+]) {
+  const n = count(read(file), /localStorage\.setItem/g)
+  check(`${name}：不再往 localStorage 写状态`, n === 0, n)
+}
+check(
+  '迁移模块只删不写（旧键搬完即清）',
+  count(read('src/lib/legacyLocalState.ts'), /localStorage\.setItem/g) === 0,
+)
+
 if (fails.length) {
   console.log(`\n${fails.length} 项未通过`)
   process.exit(1)
