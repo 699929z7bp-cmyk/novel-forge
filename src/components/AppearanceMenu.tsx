@@ -58,7 +58,7 @@ export function AppearanceMenu({ theme, onTheme }: { theme: Theme; onTheme: (nex
             setPalette(readPalette())
             toggle()
           }}
-          className="tap inline-flex h-7 items-center gap-1.5 rounded-md px-1.5 text-small leading-none text-ink-soft transition-colors hover:text-ink hover-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
+          className="inline-flex h-7 items-center gap-1.5 rounded-md px-1.5 text-small leading-none text-ink-soft transition-colors hover:text-ink hover-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
           aria-haspopup="menu"
           aria-expanded={open}
           aria-label={`外观：${current.name}，${prefLabel}`}

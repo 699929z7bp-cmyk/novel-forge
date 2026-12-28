@@ -263,7 +263,7 @@ function SidebarContent({
           onClick={() => window.dispatchEvent(new Event('nf:help'))}
           title="键盘快捷键（按 ? 也能打开）"
           aria-label="键盘快捷键"
-          className="tap shrink-0 rounded px-1 py-0.5 text-ink-soft hover:text-ink"
+          className="shrink-0 rounded px-1 py-0.5 text-ink-soft hover:text-ink"
         >
           ?
         </button>
@@ -800,7 +800,7 @@ export function Layout() {
             <FestivalBadge />
             <button
               onClick={openPalette}
-              className="tap inline-flex h-7 items-center justify-center gap-1 rounded-md px-1.5 leading-none text-ink-soft/85 transition-[color,background-color] hover-solid hover:text-ink active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
+              className="inline-flex h-7 items-center justify-center gap-1 rounded-md px-1.5 leading-none text-ink-soft/85 transition-[color,background-color] hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
               title="跳转页面 / 章节 / 项目（Ctrl 或 ⌘ + K）"
             >
               <span className="sr-only">打开跳转面板</span>
@@ -830,7 +830,7 @@ export function Layout() {
               data-tone={cloud.tone}
               title={cloud.title}
               aria-label={`云端状态：${cloud.text}。${cloud.title}`}
-              className={`tap inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-1.5 leading-none transition-[color,background-color] hover-solid active:bg-paper-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45 ${CLOUD_TONE[cloud.tone].text}`}
+              className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-1.5 leading-none transition-[color,background-color] hover-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45 ${CLOUD_TONE[cloud.tone].text}`}
             >
               <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${CLOUD_TONE[cloud.tone].dot}`} aria-hidden />
               <span className="inline">{cloud.short}</span>

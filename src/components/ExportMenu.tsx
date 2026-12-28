@@ -239,7 +239,7 @@ export function ExportMenu({
             onClick={toggle}
             aria-haspopup="menu"
             aria-expanded={open}
-            className="tap active:bg-paper-deep inline-flex h-7 items-center justify-center rounded-md border border-line bg-surface px-2 text-small text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-ink-soft/60 hover:text-ink"
+            className="inline-flex h-7 items-center justify-center rounded-md border border-line bg-surface px-2 text-small text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-ink-soft/60 hover:text-ink"
           >
             {label}
           </button>

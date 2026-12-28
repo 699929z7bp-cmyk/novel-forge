@@ -52,7 +52,7 @@ export function AccountMenu() {
           aria-haspopup="menu"
           aria-expanded={open}
           title={signed ? `账号：${display}` : '未登录，当前只在本机'}
-          className="tap inline-flex h-7 items-center gap-1.5 rounded-md px-1 text-small leading-none text-ink-soft transition-colors hover:text-ink hover-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
+          className="inline-flex h-7 items-center gap-1.5 rounded-md px-1 text-small leading-none text-ink-soft transition-colors hover:text-ink hover-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
         >
           <span
             className={`grid h-5 w-5 place-items-center rounded-full text-small font-semibold ${

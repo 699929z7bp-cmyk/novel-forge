@@ -1423,12 +1423,12 @@ export function ProjectsPage() {
         <Dialog
           label="封面大图"
           onClose={() => setCoverViewer(null)}
-          panelClassName="max-w-[92vw] max-h-[92vh]"
+          panelClassName="max-w-[720px] max-h-[600px]"
         >
           <img
             src={coverViewer}
             alt="封面大图"
-            className="max-h-[86vh] max-w-full rounded-lg object-contain"
+            className="max-h-[520px] max-w-full rounded-lg object-contain"
           />
         </Dialog>
       )}

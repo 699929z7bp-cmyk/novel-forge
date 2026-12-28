@@ -95,7 +95,7 @@ export function TagInput({
               <button
                 type="button"
                 onClick={() => remove(tag)}
-                className="tap -my-1 -mr-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-brand/45 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-brand/8 hover:text-brand"
+                className="-my-1 -mr-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-brand/45 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-brand/8 hover:text-brand"
                 aria-label={`删除 ${tag}`}
               >
                 ×
@@ -148,7 +148,7 @@ export function TagInput({
               key={s}
               type="button"
               onClick={() => commit(s)}
-              className="tap active:bg-paper-deep inline-flex h-8 items-center rounded-md px-2 text-small text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover-solid hover:text-ink"
+              className="inline-flex h-8 items-center rounded-md px-2 text-small text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover-solid hover:text-ink"
             >
               {s}
             </button>
