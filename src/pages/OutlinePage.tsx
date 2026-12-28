@@ -569,6 +569,7 @@ function OutlineInner() {
   return (
     <div className="space-y-4">
       <PageHeader
+        back="/setting"
         step="④"
         title="大纲"
         desc="长篇按分卷写，每卷四件事：卷目标 / 卷内冲突 / 卷末高潮 / 卷末钩子。"
@@ -589,7 +590,7 @@ function OutlineInner() {
       {(brief.filled || advice) && (
         <section className="rounded-xl border border-line/70 bg-surface/60 px-4 py-3">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span className="shrink-0 text-small font-medium text-ink">方向与排卷建议</span>
+            <span className="shrink-0 text-small font-medium text-ink">方向</span>
             {brief.filled && (
               <span className="min-w-0 flex-1 leading-relaxed text-ink/85">{brief.line}</span>
             )}

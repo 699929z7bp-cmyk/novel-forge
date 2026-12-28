@@ -1,4 +1,5 @@
 import { Children, cloneElement, isValidElement, useId, useLayoutEffect, useRef, useState } from 'react'
+import { PrevStepLink } from './PrevStepLink'
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
@@ -363,16 +364,20 @@ export function PageHeader({
   title,
   desc,
   actions,
+  back,
 }: {
   step?: string
   title: string
   desc?: ReactNode
   actions?: ReactNode
+  /** 上一站的路由：标题行最左边一个「←」，点回上一站 */
+  back?: string
 }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
         <div className="flex items-center gap-2.5">
+          {back && <PrevStepLink to={back} />}
           {step && (
             <span className="press grid h-[22px] min-w-[22px] place-items-center rounded-[6px] bg-paper-deep px-1 text-micro font-semibold tracking-[0.06em] text-accent">
               {step}

@@ -1546,6 +1546,7 @@ function ChapterPlanInner() {
   return (
     <div className="space-y-4">
       <PageHeader
+        back="/outline"
         step="⑤"
         title="细纲"
         desc="一章一行。哪一章缺东西，这一行就是黄的。"
@@ -2304,7 +2305,7 @@ function ChapterPlanInner() {
               aria-label="切换列表密度"
               className="shrink-0"
             >
-              <span className="hidden xl:inline">密度：</span>
+              <span>密度：</span>
               {DENSITY_LABEL[density]}
             </Btn>
             {/* 列显隐：从表头搬到这里，表格第一列不再挂一个配置按钮 */}

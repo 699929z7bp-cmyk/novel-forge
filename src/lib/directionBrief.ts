@@ -22,6 +22,31 @@ export interface DirectionBrief {
   oneLine: string
 }
 
+/**
+ * 方向行补齐。
+ *
+ * 方向页会直接读 likeWhat.length、discipline.map、oneLine.trim()。数据只要缺一个字段
+ * （旧版本写的行、导入的备份、半截写入），整页就掉进错误边界 ——「这一页出了点问题」。
+ * 读的时候补空串，写回去仍然是真实值，不改数据本身。
+ */
+export function fillDirection(row: DirectionProfile): DirectionProfile {
+  const str = (v: unknown) => (typeof v === 'string' ? v : '')
+  return {
+    ...row,
+    pov: str(row.pov),
+    structure: str(row.structure),
+    tone: str(row.tone),
+    style: str(row.style),
+    mainPleasure: str(row.mainPleasure),
+    mainHook: str(row.mainHook),
+    likeWhat: str(row.likeWhat),
+    different: str(row.different),
+    oneLine: str(row.oneLine),
+    note: str(row.note),
+    discipline: Array.isArray(row.discipline) ? row.discipline.map(str) : ['', '', ''],
+  }
+}
+
 export function directionBrief(dir?: DirectionProfile): DirectionBrief {
   const oneLine = dir ? composeOneLineState(dir).text : ''
   const parts = [dir?.pov, dir?.structure, dir?.tone, dir?.style, dir?.mainPleasure, dir?.mainHook].filter(
