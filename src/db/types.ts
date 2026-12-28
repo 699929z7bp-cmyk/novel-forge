@@ -40,6 +40,13 @@ export interface Project {
    * 以前放 localStorage，换设备就丢；跟着项目行走，同步时一起过去。
    */
   pitchChecks?: string[]
+  /**
+   * 修订页「开始修订前」六条清单的勾选：存稳定 key，不存文案。
+   * 以前放 localStorage，清缓存 / 换电脑就丢；跟着项目行走，导出与同步一起带走。
+   */
+  revisionChecks?: string[]
+  /** 修订页文风体检里「采纳这条」的提示 key：同上，跟着项目行走 */
+  styleAdopted?: string[]
   /** 细纲常用视图：本书已存的筛选组合；跟着项目行走，随备份 / 同步跨设备带走 */
   planViews?: Array<{ id: string; name: string; filter: object; savedAt: number }>
   /**

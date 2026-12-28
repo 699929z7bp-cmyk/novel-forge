@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '../db/db'
 import type { ChapterRow } from '../db/types'
 import { countWords } from '../lib/rules'
 import { measureStyle, styleNotes } from '../lib/directionBrief'
@@ -14,16 +16,6 @@ const goChapter = (index: number, hit?: string) =>
 /** 空列表时的一句话，各块不同，别让三块都显示「暂无数据」 */
 function Empty({ children }: { children: string }) {
   return <p className="rounded-lg border border-dashed border-line px-2.5 py-3 text-small leading-relaxed text-ink-soft/85">{children}</p>
-}
-
-const adoptedKey = (projectId: number) => `nf:style-adopted-${projectId}`
-function readAdopted(projectId: number): string[] {
-  try {
-    const raw = localStorage.getItem(adoptedKey(projectId))
-    return raw ? (JSON.parse(raw) as string[]) : []
-  } catch {
-    return []
-  }
 }
 
 /**
@@ -58,14 +50,16 @@ export function StylePanel({
 
   const m = useMemo(() => measureStyle(chapters), [chapters])
   const notes = useMemo(() => (style ? styleNotes(style, m) : []), [style, m])
-  const [adopted, setAdopted] = useState<string[]>(() => readAdopted(projectId))
-  useEffect(() => setAdopted(readAdopted(projectId)), [projectId])
+  /** 「已采纳」跟着项目行走：换机、清缓存都还在（老的 localStorage 由修订页统一搬） */
+  const project = useLiveQuery(() => db.projects.get(projectId), [projectId])
+  const adopted = project?.styleAdopted ?? []
   const toggleAdopt = (key: string) => {
-    setAdopted((prev) => {
-      const next = prev.includes(key) ? prev.filter((x) => x !== key) : [...prev, key]
-      localStorage.setItem(adoptedKey(projectId), JSON.stringify(next))
-      return next
-    })
+    void (async () => {
+      const row = await db.projects.get(projectId)
+      const cur = row?.styleAdopted ?? []
+      const next = cur.includes(key) ? cur.filter((x) => x !== key) : [...cur, key]
+      await db.projects.update(projectId, { styleAdopted: next, updatedAt: Date.now() })
+    })()
   }
   const pct = (x: number) => `${Math.round(x * 100)}%`
 

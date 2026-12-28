@@ -2,7 +2,7 @@
   "name": "novel-forge",
   "private": true,
   "license": "UNLICENSED",
-  "version": "0.4.6",
+  "version": "0.4.7",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -39,6 +39,7 @@
     "desktop:no-build": "pwsh -NoProfile -File scripts/build-installer.ps1 -SkipBuild",
     "test:e2e:library": "node e2e/verify-library.mjs",
     "test:e2e:pillar": "node e2e/verify-pillar-checks.mjs",
+    "test:e2e:revision-state": "node e2e/revision-state.mjs",
     "test:e2e:material": "node e2e/verify-material-insert.mjs",
     "test:e2e:plan-material": "node e2e/verify-plan-material.mjs",
     "test:e2e:outline-material": "node e2e/verify-outline-material.mjs",
