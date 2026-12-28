@@ -254,6 +254,28 @@ function Editor({
    *  15px 配 42rem 是 45 字/行，已经超过「中文 40 来字要回行」的舒适线。
    *  专注模式也不再偷偷加宽到 50rem（那是 53 字/行），只负责藏起两侧。 */
   const paperW = Math.round(cw * fs)
+  /**
+   * 纸边（MS-12）：正文区高度除以行高总有余数，余下那点会把最下面一行切成半个字。
+   * 这里把余量量出来，用一条纸色压条盖住 —— 每一行整行进、整行出，像纸稿的页边。
+   * 不去改 textarea 的高度：底纹层、光标位置、打字机滚动全按它的盒子算，动一处连带三处。
+   * 给它垫一行 padding-bottom，滚到底时最后一行才不会被这条压条吃掉。
+   */
+  const taRef = useRef<HTMLTextAreaElement | null>(null)
+  const [edgeCut, setEdgeCut] = useState(0)
+  useEffect(() => {
+    const el = taRef.current
+    if (!el) return
+    const lineH = fs * lh
+    const sync = () => {
+      const over = el.scrollHeight - el.clientHeight > 1
+      const cut = over ? Math.round(el.clientHeight % lineH) : 0
+      setEdgeCut(cut > 2 ? cut : 0)
+    }
+    sync()
+    const ro = new ResizeObserver(sync)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [fs, lh, text])
 
   /* ── 选中一段 → AI 只改写法（润色 / 降重 / 降 AI 味），情节一个字都不许动 ── */
   const aiCfg = useApp((s) => s.ai)
@@ -1977,6 +1999,10 @@ function Editor({
   return (
     <div ref={workRef} className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
+      {/* 横幅优先级（六类，从上到下就是作者该处理的顺序）：
+          ① 冲突（别处改过这一章）② 本机救生圈 ③ 同章占用 ④ 保存失败 ⑤ 身份只读 ⑥ 随查够不够宽。
+          前四条是数据级，按「会不会丢字」排：冲突与救生圈已经丢了一版，占用是即将互相覆盖，
+          保存失败的字还在窗口里。身份只读是状态说明，随查是功能可达性 —— 都不许压住上面四条。 */}
       {conflict && (
         <div className="border-b border-danger-line bg-danger-bg px-5 py-2.5 text-small text-danger-ink-strong">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2315,7 +2341,7 @@ function Editor({
                   本章下移一位
                 </button>
                 <p className="px-2 py-1 text-micro leading-[1.5] text-ink-soft/85">
-                  拆合都留历史；合掉的章回收站放 7 天。
+                  拆合都留历史，合掉的进回收站。
                 </p>
               </div>
             )}
@@ -2719,15 +2745,6 @@ function Editor({
           >
             从头读
           </button>
-          <button
-            type="button"
-            onClick={() => ttsRun(Math.max(0, sentenceAt(ttsSentences, bodyEl()?.selectionStart ?? 0)))}
-            disabled={!ttsSentences.length}
-            title="从光标所在的这一句开始"
-            className="rounded-md border border-line px-2 py-0.5 text-ink transition-colors hover:border-brand/45 hover:text-brand disabled:opacity-40"
-          >
-            从光标处
-          </button>
           <TypeGroup
             label="语速"
             value={ttsRate}
@@ -2851,7 +2868,7 @@ function Editor({
                 data-testid="manuscript-marks"
                 data-typeface={typeface === 'auto' ? undefined : typeface}
                 className="paper-textarea whitespace-pre-wrap break-words text-transparent select-none"
-                style={{ fontSize: `${fs}px`, lineHeight: lh, width: hlW ? `${hlW}px` : '100%' }}
+                style={{ fontSize: `${fs}px`, lineHeight: lh, width: hlW ? `${hlW}px` : '100%', paddingBottom: edgeCut ? Math.round(fs * lh) : 0 }}
               >
                 {segs.map((sg) =>
                   sg.tone ? (
@@ -2878,6 +2895,7 @@ function Editor({
             </div>
           )}
         <textarea
+          ref={taRef}
           id="manuscript-body"
           aria-label="正文编辑区"
           readOnly={!canEdit}
@@ -2928,13 +2946,21 @@ function Editor({
             touchPos()
             hlScroll()
           }}
-          placeholder="正文。这一页只管写，校验和统计在别处。"
+          placeholder="从这里开始写。"
           /* 一行别拉太长：中文正文超过 40 来字眼睛就回行困难，这里限宽并居中 */
           data-typeface={typeface === 'auto' ? undefined : typeface}
           className="paper-textarea relative z-10 block min-h-[240px] w-full min-w-0 flex-1 resize-none border-0 bg-transparent text-ink outline-none placeholder:text-ink-soft/85"
-          style={{ fontSize: `${fs}px`, lineHeight: lh }}
+          style={{ fontSize: `${fs}px`, lineHeight: lh, paddingBottom: edgeCut ? Math.round(fs * lh) : 0 }}
           spellCheck={false}
         />
+        {edgeCut > 0 && (
+          <div
+            aria-hidden
+            data-testid="ms-edge-cut"
+            className="paper-edge pointer-events-none absolute inset-x-0 bottom-0 z-20"
+            style={{ height: edgeCut }}
+          />
+        )}
         </div>
       </div>
 
@@ -4010,7 +4036,9 @@ function ManuscriptInner() {
             </button>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-1 border-b border-line px-2.5 py-1.5">
+        {/* 四个筛选项 + 计数必须在 224px 里排成一行：折行会让列表头凭空高出一行，
+            而它下面每一章都得往下挪。按卷分组时列表自己的分组标题已经说明结构，「按卷」那个提示删掉。 */}
+        <div className="flex flex-nowrap items-center gap-0.5 border-b border-line px-2 py-1.5">
           {(
             [
               ['all', '全部', counts.all],
@@ -4023,14 +4051,16 @@ function ManuscriptInner() {
               key={k}
               onClick={() => setFilter(k)}
               aria-pressed={filter === k}
-              className={`rounded-md px-1.5 py-0.5 text-small tabular-nums transition-colors ${
-                filter === k ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft/85 hover:text-ink'
+              /* 计数只放进 title：三个数一摆（全部 120 / 未写 118 / 定稿 40）224px 就装不下，
+                 要么折行、要么把「定稿」挤出边。列表每行自己带状态，计数不是非要占位置。 */
+              title={`${label} ${n} 章`}
+              className={`whitespace-nowrap rounded-md px-1.5 py-0.5 text-small transition-colors ${
+                filter === k ? 'bg-surface text-ink shadow-sm ring-1 ring-line/70' : 'text-ink-soft/85 hover:text-ink'
               }`}
             >
-              {label} {n}
+              {label}
             </button>
           ))}
-          {hasVols && <span className="ml-auto pr-0.5 text-small text-ink-soft/85">按卷</span>}
         </div>
         {sorted.length > 30 && (
           <div className="border-b border-line px-2.5 py-1.5">

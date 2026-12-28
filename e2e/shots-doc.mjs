@@ -1,5 +1,5 @@
 /**
- * 定稿截图：选题 / 方向 × 空态 / 满态 × 1440 / 1280 / 960，共 12 张，存 docs/shots/。
+ * 定稿截图：选题 / 方向 / 正文 × 空态 / 满态 × 1440 / 1280 / 960，共 18 张，存 docs/shots/。
  * 跑法：先 npm run build，再 cd e2e && node shots-doc.mjs
  */
 import { spawn } from 'node:child_process'
@@ -36,7 +36,7 @@ async function seed(page, full) {
       r.onsuccess = () => {
         const db = r.result
         const now = Date.now()
-        const tx = db.transaction(['projects', 'direction', 'topicBoards'], 'readwrite')
+        const tx = db.transaction(['projects', 'direction', 'topicBoards', 'chapters', 'volumes'], 'readwrite')
         tx.objectStore('projects').put({
           id: 1,
           gid: crypto.randomUUID(),
@@ -53,6 +53,19 @@ async function seed(page, full) {
           createdAt: now,
           updatedAt: now,
         })
+        {
+          const para = '便利店的灯在凌晨三点会自己闪两下。他数过，不多不少，两下。第三下的时候，货架上的关东煮自己开了盖。'
+          const mk = (id, index, title, content) => ({
+            id, gid: crypto.randomUUID(), projectId: 1, index, title,
+            goal: '', conflict: '', hookType: '', pleasureType: '', characterIds: [],
+            wordTarget: 2000, content, status: content ? 'draft' : 'todo', storyDay: index,
+            createdAt: now, updatedAt: now,
+          })
+          tx.objectStore('volumes').put({ id: 1, gid: crypto.randomUUID(), projectId: 1, index: 1, title: '第一卷 夜班', fromChapter: 1, toChapter: 3, createdAt: now, updatedAt: now })
+          tx.objectStore('chapters').put(mk(1, 1, isFull ? '第三只货架' : '第一章', isFull ? Array.from({ length: 16 }, () => para).join('\n\n') : ''))
+          tx.objectStore('chapters').put(mk(2, 2, '夜班守则', isFull ? Array.from({ length: 8 }, () => para).join('\n\n') : ''))
+          tx.objectStore('chapters').put(mk(3, 3, '换班的人', ''))
+        }
         if (isFull) {
           tx.objectStore('topicBoards').put({
             projectId: 1,
@@ -127,10 +140,21 @@ for (const full of [false, true]) {
     await sleep(400)
     await shot(page, `direction-${full ? 'full' : 'empty'}-${w}`, w)
   }
+  /* 正文页是「一屏定高」的页面（h-[calc(100vh-3.5rem)]），不能用 shot() 那套按内容撑高：
+     撑高之后正文区会跟着长，拍出来的图不是作者真看到的那一屏。这里按窗口高度直接拍。 */
+  for (const [w, h] of [[1440, 900], [1280, 840], [960, 620]]) {
+    await page.goto(`${BASE}/#/manuscript`)
+    await page.waitForSelector('#manuscript-body', { timeout: 20000 })
+    await page.setViewportSize({ width: w, height: h })
+    await sleep(700)
+    const name = `manuscript-${full ? 'full' : 'empty'}-${w}`
+    await page.screenshot({ path: path.join(OUT, `${name}.png`) })
+    console.log(`${name}.png  ${w}×${h}`)
+  }
   await ctx.close()
 }
 
 await browser.close()
 server.kill()
-console.log('12 张已写入 docs/shots/')
+console.log('18 张已写入 docs/shots/（选题 6 + 方向 6 + 正文 6）')
 process.exit(0)
