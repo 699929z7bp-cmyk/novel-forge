@@ -239,7 +239,7 @@ export function RelationGraph({
         tabIndex={0}
         role="group"
         aria-label="人物关系图，可拖拽平移、按钮缩放"
-        className="cursor-grab overflow-x-auto rounded-xl bg-[radial-gradient(circle_at_30%_20%,var(--graph-bg-1)_0%,var(--graph-bg-2)_60%)] ring-1 ring-line/70 active:cursor-grabbing"
+        className="rounded-xl bg-[radial-gradient(circle_at_30%_20%,var(--graph-bg-1)_0%,var(--graph-bg-2)_60%)] ring-1 ring-line/70"
         onPointerDown={(e) => {
           // 只在处理「拖拽画布」时记录起点；节点上的点选由节点自己处理
           dragRef.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y }
@@ -264,7 +264,7 @@ export function RelationGraph({
       >
         <svg
           viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`}
-          className="h-auto w-full min-w-[580px] select-none"
+          className="h-auto w-full select-none"
           role="img"
           aria-label="人物关系图"
           data-testid="nf-rel-graph"

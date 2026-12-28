@@ -62,7 +62,7 @@ export function RelationTimeline({
       </div>
 
       {/* 横轴：柱子高度 = 该章新连几条 */}
-      <div className="mt-2 flex items-end gap-1 overflow-x-auto rounded-lg border border-line bg-surface px-2 pb-1 pt-2">
+      <div className="mt-2 flex items-end gap-1 rounded-lg border border-line bg-surface px-2 pb-1 pt-2">
         {axis.map((ch) => {
           const n = t.counts.get(ch) ?? 0
           const on = pick === ch
@@ -76,7 +76,7 @@ export function RelationTimeline({
               aria-label={`第 ${ch} 章：${n} 条新关系`}
               title={`第 ${ch} 章：${n} 条${n ? '' : '（这一章没有新关系）'}`}
               onClick={() => setPick(on ? 'all' : ch)}
-              className="group flex w-4 shrink-0 flex-col items-center justify-end gap-0.5"
+              className="group flex min-w-[10px] max-w-[28px] flex-1 flex-col items-center justify-end gap-0.5"
             >
               <span
                 className={`w-2.5 rounded-sm transition-colors ${

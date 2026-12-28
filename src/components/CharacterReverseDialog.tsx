@@ -194,7 +194,7 @@ export function CharacterReverseDialog({
               </button>
             </div>
 
-            <div className="mt-2 max-h-[46vh] overflow-auto rounded-lg border border-line">
+            <div className="mt-2 max-h-[460px] overflow-auto rounded-lg border border-line">
               <table className="w-full border-collapse text-small">
                 <thead className="sticky top-0 bg-paper/95 text-micro text-ink-soft">
                   <tr>
