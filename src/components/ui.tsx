@@ -16,6 +16,8 @@ const cls = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).
 /* ---------- 表单控件 ---------- */
 
 const controlBase = 'ctl w-full rounded-lg px-3 py-2 text-body text-ink outline-none placeholder:text-ink-soft/85 '
+/** 同 controlBase，但不带 w-full：给需要自己定宽的下拉 / 输入框用，省掉外面再套一层定宽 div */
+const controlBaseAuto = 'ctl rounded-lg px-3 py-2 text-body text-ink outline-none placeholder:text-ink-soft/85 '
 
 /* ---------- 数据表格单元格样式（细纲宽表等自研表格共用，单一真源） ---------- */
 /** 行内输入框：透明底、聚焦才显边框，避免整表都是输入框框线 */
@@ -76,7 +78,13 @@ export function Textarea({
   )
 }
 
-export function Select({ className, children, compact, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { compact?: boolean }) {
+export function Select({
+  className,
+  children,
+  compact,
+  width = 'full',
+  ...rest
+}: SelectHTMLAttributes<HTMLSelectElement> & { compact?: boolean; width?: 'full' | 'auto' }) {
   // compact：表格行内/工具栏等紧凑下拉，只要焦点态和自绘箭头（ctl + ctl-select），
   // 不带 controlBase 的 w-full/px-3/text-body，避免撑破原尺寸。
   //
@@ -87,7 +95,12 @@ export function Select({ className, children, compact, ...rest }: SelectHTMLAttr
   return (
     <select
       {...rest}
-      className={cls(compact ? 'ctl' : controlBase, 'ctl-select', fixedH && 'ctl-select-fixedh', className)}
+      className={cls(
+        compact ? 'ctl' : width === 'auto' ? controlBaseAuto : controlBase,
+        'ctl-select',
+        fixedH && 'ctl-select-fixedh',
+        className,
+      )}
     >
       {children}
     </select>

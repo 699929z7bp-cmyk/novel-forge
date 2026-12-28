@@ -28,16 +28,15 @@ import {
   Td,
 } from '../components/ui'
 import { Dialog } from '../components/Dialog'
+import { Popover } from '../components/Popover'
 /* Word/EPUB 解析要连带 ZIP 解压代码，按需加载——否则首屏 #/projects 白吃这几十 KB */
 const BodyImportDialog = lazy(() => import('../components/BodyImportDialog').then((m) => ({ default: m.BodyImportDialog })))
-import { wordsByProject, projectGroup, GROUP_LABEL, genreDistribution } from '../lib/stats'
-import { groupByUniverse } from '../lib/universe'
+import { wordsByProject, projectGroup, GROUP_LABEL } from '../lib/stats'
 import { deleteProject, exportProjectJson, softDeleteProject, restoreProject } from '../lib/projects'
 import { getDirectionStatus, manuscriptStyleOf } from '../lib/direction'
 import { projectStage } from '../lib/pipeline'
 import { topicStatus } from '../lib/topic'
 import { capacity, DEFAULT_OPS, todayStr, todayStatus } from '../lib/ops'
-import { crossTodos } from '../lib/crossTodo'
 import { chapterWordsFallback, VOLUME_WORDS, volumeLint } from '../lib/volumes'
 import { toast } from '../lib/toast'
 import type { ChapterRow, CharacterRow, Project, VolumeRow } from '../db/types'
@@ -120,8 +119,8 @@ export function ProjectsPage() {
   }, [query, setQuery])
   // 排期一览默认收起，需要时再展开
   const [showSchedule, setShowSchedule] = useState(false)
-  /** 第30项：排期表按存稿风险筛选 */
-  const [scheduleRisk, setScheduleRisk] = useState<'all' | 'ok' | 'warn' | 'danger'>('all')
+  /** 排期表按存稿风险排序：点表头在「按书名」与「按风险」之间切 */
+  const [riskFirst, setRiskFirst] = useState(false)
   // 批量模式：多选后批量导出 / 批量软删（进回收站，可恢复）
   const [batchMode, setBatchMode] = useState(false)
   const [selected, setSelected] = useState<Set<number>>(new Set())
@@ -139,15 +138,9 @@ export function ProjectsPage() {
     title: '',
     pitch: '',
     channel: '',
-    targetWords: 0,
-    chapterWords: 0,
-    dailyWords: 0,
-    stockWords: 0,
-    restDays: 0,
     finished: false,
     pinned: false,
     cover: '',
-    universeId: null as number | null,
   })
   const coverFileRef = useRef<HTMLInputElement>(null)
   const [coverViewer, setCoverViewer] = useState<string | null>(null)
@@ -267,26 +260,6 @@ export function ProjectsPage() {
   )
   // 题材分布移到 list 之后，跟随搜索/筛选结果
 
-  /** 跨书今日红灯：口径走 crossTodo 纯函数，点击直达对应书对应页 */
-  const todos = useMemo(() => {
-    const books = (projects ?? []).map((p) => {
-      const s = view.map.get(p.id!) ?? blank()
-      return {
-        projectId: p.id!,
-        title: p.title,
-        dailyWords: p.dailyWords,
-        todayWords: s.todayWords,
-        lastWrite: s.lastWrite,
-        dirDone: s.dirDone,
-        dirTotal: s.dirTotal,
-        dirBlocked: s.dirBlocked,
-        overdueForeshadows: s.overdue,
-        hasText: s.words > 0,
-        finished: p.finished,
-      }
-    })
-    return crossTodos(books)
-  }, [projects, view])
 
   const list = useMemo(() => {
     const kw = q.trim().toLowerCase()
@@ -310,8 +283,6 @@ export function ProjectsPage() {
     })
   }, [projects, q, sort, view])
 
-  // 题材分布跟随搜索/筛选结果，而不是全库
-  const genres = useMemo(() => genreDistribution(list), [list])
 
   /** 项目分组：在写 / 筹备 / 搁置，口径走 stats 纯函数 */
   const groupOf = (p: Project) => {
@@ -319,24 +290,33 @@ export function ProjectsPage() {
     return projectGroup({ hasContent: s.words > 0, lastWrite: s.lastWrite, finished: p.finished })
   }
 
-  /**
-   * 书架分组维度（阶段 D 25）：按「状态」还是按「宇宙 / 系列」书架分组。
-   * 宇宙是可选的组织方式，没挂宇宙的书归到「未分组」，不强迫作者一定要用系列。
-   */
-  const [groupBy, setGroupBy] = useState<'status' | 'universe'>('status')
-  const [newUniverseName, setNewUniverseName] = useState('')
-  const universes = useLiveQuery(() => db.universes.toArray(), [], []) ?? []
-  /** 两种维度归一成同一形状，下面只管渲染，不再分叉 */
+  /** 分组只有一条口径：在写 / 筹备 / 搁置 / 完结。系列靠书名说，不另造一套分组维度。 */
   const shelfGroups: Array<{ key: string; label: string; rows: Project[] }> = useMemo(() => {
     const sortRows = (rows: Project[]) =>
       rows.sort((a, b) => Number(b.pinned ?? false) - Number(a.pinned ?? false))
-    if (groupBy === 'universe') {
-      return groupByUniverse(list, universes).map((g) => ({ ...g, rows: sortRows(g.rows) }))
-    }
     return (['writing', 'prep', 'stalled', 'done'] as const)
       .map((g) => ({ key: g, label: GROUP_LABEL[g], rows: sortRows(list.filter((p) => groupOf(p) === g)) }))
       .filter((x) => x.rows.length > 0)
-  }, [groupBy, universes, list, view])
+  }, [list, view])
+
+  /** 排期表点表头按存稿风险排序：无存稿 → 缓冲紧 → 缓冲够 → 未动笔 / 已完结 */
+  const scheduleRows = useMemo(() => {
+    if (!riskFirst) return list
+    const rank = (p: Project) => {
+      const s = view.map.get(p.id!) ?? blank()
+      if (p.finished || s.words === 0) return 3
+      const cap = capacity({
+        targetWords: p.targetWords,
+        dailyWords: p.dailyWords,
+        written: s.words,
+        stockWords: p.stockWords ?? 0,
+        restDays: p.restDays ?? 0,
+        bufferDays: DEFAULT_OPS.bufferDays,
+      })
+      return cap ? (cap.risk === 'danger' ? 0 : cap.risk === 'warn' ? 1 : 2) : 3
+    }
+    return [...list].sort((a, b) => rank(a) - rank(b))
+  }, [riskFirst, list, view])
 
   /** 已经占用的书名（trim 后比），用来挡重名——同名两本在看板和顶部切换器里分不出来 */
   const taken = new Set((projects ?? []).map((p) => p.title.trim()))
@@ -482,15 +462,9 @@ export function ProjectsPage() {
       title: p.title,
       pitch: p.pitch ?? '',
       channel: p.channel ?? '',
-      targetWords: p.targetWords,
-      chapterWords: chapterWordsFallback(p.chapterWords ?? 0),
-      dailyWords: p.dailyWords,
-      stockWords: p.stockWords ?? 0,
-      restDays: p.restDays ?? 0,
       finished: p.finished ?? false,
       pinned: p.pinned ?? false,
       cover: p.cover ?? '',
-      universeId: p.universeId ?? null,
     })
   }
 
@@ -510,22 +484,12 @@ export function ProjectsPage() {
       finished: form.finished,
       pinned: form.pinned,
       cover: form.cover,
-      universeId: form.universeId,
       updatedAt: now(),
     })
     setEditId(null)
     toast('已保存')
   }
 
-  /** 编辑弹窗里直接新建书架并挂上，省得再跳回那个已隐藏的宇宙页 */
-  const createUniverseAndAttach = async (p: Project) => {
-    const name = (newUniverseName.trim() || '未命名书架').slice(0, 24)
-    const id = await db.universes.add({ name, note: '', createdAt: now(), updatedAt: now() })
-    await db.projects.update(p.id!, { universeId: id })
-    setForm((f) => ({ ...f, universeId: id }))
-    setNewUniverseName('')
-    toast(`已新建书架「${name}」并把《${p.title}》放进去`)
-  }
 
   /** 封面压缩：最长边压到 240px，JPEG 0.82，免得大原图撑大 IndexedDB */
   const compressCover = (file: File): Promise<string> =>
@@ -629,6 +593,59 @@ export function ProjectsPage() {
               </Btn>
             )}
 
+            <Popover
+              align="right"
+              label="档案"
+              panelClassName="w-56 rounded-xl border border-line bg-surface p-1 shadow-xl"
+              trigger={({ open, toggle }) => (
+                <Btn variant="ghost" aria-expanded={open} onClick={toggle} title="档案：导出清单 / 导入备份 / 导入正文">
+                  档案
+                </Btn>
+              )}
+            >
+              {(close) => (
+                <div className="space-y-0.5">
+                  {hasProjects && (
+                    <button
+                      type="button"
+                      className="w-full rounded-md px-2.5 py-1.5 text-left text-small text-ink transition-colors hover-solid"
+                      onClick={() => {
+                        close()
+                        downloadFile(buildTopicCsv(projects ?? []))
+                      }}
+                    >
+                      导出清单 CSV
+                    </button>
+                  )}
+                  <label className="block w-full cursor-pointer rounded-md px-2.5 py-1.5 text-left text-small text-ink transition-colors hover-solid">
+                    导入 JSON 备份
+                    <input
+                      type="file"
+                      accept="application/json,.json"
+                      className="sr-only"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0]
+                        e.currentTarget.value = ''
+                        close()
+                        if (f) void importJson(f)
+                      }}
+                    />
+                  </label>
+                  {hasProjects && (
+                    <button
+                      type="button"
+                      className="w-full rounded-md px-2.5 py-1.5 text-left text-small text-ink transition-colors hover-solid"
+                      onClick={() => {
+                        close()
+                        setBodyImportOpen(true)
+                      }}
+                    >
+                      导入 Word / EPUB 正文
+                    </button>
+                  )}
+                </div>
+              )}
+            </Popover>
             <Btn variant="primary" onClick={() => setCreating(true)}>
               + 新建项目
             </Btn>
@@ -636,34 +653,6 @@ export function ProjectsPage() {
         }
       />
 
-      {/* 档案工具：跨书导入导出，不属于任何一本的正文流程，也不塞进左侧主列表 */}
-      {/* 第30项：从纯文字链接改成带图标的按钮组，和普通文字区分开 */}
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-small">
-        <span className="text-ink-soft/85">档案</span>
-        {hasProjects && (
-          <Btn size="toolbar" variant="ghost" onClick={() => downloadFile(buildTopicCsv(projects ?? []))}>
-            <span aria-hidden className="text-brand">↧</span> 导出清单
-          </Btn>
-        )}
-        <label className="inline-flex h-7 cursor-pointer shrink-0 items-center justify-center gap-1 rounded-md px-1.5 text-small font-medium text-ink-soft transition-colors hover-solid hover:text-ink">
-          <span aria-hidden className="text-brand">↥</span> 导入 JSON
-          <input
-            type="file"
-            accept="application/json,.json"
-            className="sr-only"
-            onChange={(e) => {
-              const f = e.target.files?.[0]
-              e.currentTarget.value = ''
-              if (f) void importJson(f)
-            }}
-          />
-        </label>
-        {hasProjects && (
-          <Btn size="toolbar" variant="ghost" onClick={() => setBodyImportOpen(true)}>
-            <span aria-hidden className="text-brand">↥</span> 导入 Word / EPUB 正文
-          </Btn>
-        )}
-      </div>
 
       {bodyImportOpen && (
         <Suspense fallback={<div className="p-4 text-small text-ink-soft">正在打开导入工具…</div>}>
@@ -708,45 +697,9 @@ export function ProjectsPage() {
             {batchConfirm ? `确认删除 ${selected.size} 本` : '批量删除'}
           </Btn>
           {batchConfirm && <span className="text-small text-danger-ink">再点一次确认；书进回收站，可恢复</span>}
-          <span className="flex-1" />
-          <Btn variant="ghost" className="px-2 py-1" onClick={exitBatch}>退出批量</Btn>
         </div>
       )}
 
-      {hasProjects && (
-        <div className="rounded-xl border border-line bg-surface p-4">
-          <div className="mb-2 flex items-baseline justify-between gap-2">
-            <span className="text-body font-medium">今日红灯</span>
-            <span className="text-small text-ink-soft/85">跨书汇总：搁置、今日差字数、伏笔过回收章</span>
-          </div>
-          {todos.length === 0 ? (
-            <p className="text-small text-ink-soft">各书都没有红灯，继续写就行。</p>
-          ) : (
-            <ul className="space-y-1.5">
-              {todos.map((t) => {
-                const proj = (projects ?? []).find((p) => p.id === t.projectId)
-                return (
-                  <li
-                    key={`${t.projectId}-${t.kind}`}
-                    className="flex items-center gap-2 rounded-lg border border-line px-3 py-2"
-                  >
-                    <Badge tone={t.tone}>{t.tone === 'danger' ? '搁置' : '待办'}</Badge>
-                    <button
-                      className="min-w-0 flex-1 truncate text-left text-small hover:text-brand"
-                      onClick={() => proj && go(proj, t.route)}
-                    >
-                      <span className="font-medium">{t.title}</span>
-                      <span className="text-ink-soft"> · {t.text}</span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </div>
-      )}
-
-      {/* 今日待写已并入各书卡片，不再单列一张表 */}
 
       {(projects?.length ?? 0) > 1 && (
         <div className="rounded-xl border border-line bg-surface p-4">
@@ -763,22 +716,7 @@ export function ProjectsPage() {
           </button>
           {showSchedule && (
             <div className="mt-2">
-              {/* 第30项：按存稿风险筛，书多时能一眼挑出无存稿的高风险书 */}
-              <div className="mb-2 flex items-center gap-2 text-small">
-                <span className="text-ink-soft/85">风险筛选</span>
-                <select
-                  value={scheduleRisk}
-                  onChange={(e) => setScheduleRisk(e.target.value as typeof scheduleRisk)}
-                  aria-label="按存稿风险筛选排期"
-                  className="h-7 rounded-md border border-line bg-surface px-2 text-small text-ink"
-                >
-                  <option value="all">全部风险</option>
-                  <option value="danger">仅无存稿</option>
-                  <option value="warn">仅缓冲紧</option>
-                  <option value="ok">仅缓冲够</option>
-                </select>
-              </div>
-              <TableBox minWidth={560}>
+              <TableBox minWidth={520}>
                 <caption className="sr-only">排期一览：各书进度、日更、预计完本与存稿风险</caption>
                 <THead>
                   <tr>
@@ -786,11 +724,23 @@ export function ProjectsPage() {
                     <Th>进度</Th>
                     <Th>日更</Th>
                     <Th>预计完本</Th>
-                    <Th>存稿风险</Th>
+                    <Th aria-sort={riskFirst ? 'ascending' : 'none'}>
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 hover:text-ink"
+                        onClick={() => setRiskFirst((v) => !v)}
+                        title="按存稿风险排序：无存稿的排最前"
+                      >
+                        存稿风险
+                        <span aria-hidden className="text-ink-soft/60">
+                          {riskFirst ? '↑' : '↕'}
+                        </span>
+                      </button>
+                    </Th>
                   </tr>
                 </THead>
                 <tbody>
-                  {list.map((p) => {
+                  {scheduleRows.map((p) => {
                     const s = view.map.get(p.id!) ?? blank()
                     const cap = capacity({
                       targetWords: p.targetWords,
@@ -800,11 +750,6 @@ export function ProjectsPage() {
                       restDays: p.restDays ?? 0,
                       bufferDays: DEFAULT_OPS.bufferDays,
                     })
-                    // 第30项：按风险筛；已完结的书归到「无风险」，选具体风险档时不显示
-                    if (scheduleRisk !== 'all') {
-                      const risk = p.finished ? 'ok' : cap?.risk
-                      if (!risk || risk !== scheduleRisk) return null
-                    }
                     return (
                       <Tr key={p.id}>
                         <Td>
@@ -933,19 +878,15 @@ export function ProjectsPage() {
         <div className="space-y-3">
           <EmptyHint>
             <div className="text-sm font-semibold text-ink">还没有项目</div>
-            <ol className="mt-3 space-y-2 text-left text-small leading-relaxed text-ink-soft">
-              <li>1. 点右上角「+ 新建项目」，书名先随便写，后面在 ① 选题再定。</li>
-              <li>2. 建好就自动存到云端，换一台电脑用同一个账号登录，书还在。</li>
-            </ol>
+            <p className="mt-3 text-left text-small leading-relaxed text-ink-soft">
+              点右上角「+ 新建项目」，书名先随便写，后面在 ① 选题再定。
+            </p>
           </EmptyHint>
           <div className="flex flex-wrap gap-2">
             <Btn variant="primary" onClick={() => setCreating(true)}>
               + 新建第一本
             </Btn>
           </div>
-          <p className="text-small leading-relaxed text-ink-soft/85">
-            书存在你的云端账号里：建好书就自动上传，换电脑登录同一个账号就能接着写。
-          </p>
         </div>
       ) : (
         <>
@@ -957,32 +898,18 @@ export function ProjectsPage() {
                 placeholder="搜书名、标签、卖点"
                 className="w-full max-w-[240px] text-small"
               />
-              {/* 原生 select 被 controlBase 的 w-full 拉着走，只能外面套一层定宽 */}
-              <div className="w-[128px] shrink-0">
-                <Select
-                  aria-label="排序方式"
-                  value={sort}
-                  onChange={(e) => setSort(e.target.value as SortKey)}
-                  className="text-small"
-                >
-                  <option value="updated">最近写作</option>
-                  <option value="words">字数最多</option>
-                  <option value="progress">进度最靠前</option>
-                  <option value="created">最近开书</option>
-                </Select>
-              </div>
-              {/* 书架分组维度：状态 / 宇宙（系列）；宇宙是可选组织方式 */}
-              <div className="w-[104px] shrink-0">
-                <Select
-                  aria-label="分组方式"
-                  value={groupBy}
-                  onChange={(e) => setGroupBy(e.target.value as 'status' | 'universe')}
-                  className="text-small"
-                >
-                  <option value="status">按状态</option>
-                  <option value="universe">按书架</option>
-                </Select>
-              </div>
+              <Select
+                width="auto"
+                aria-label="排序方式"
+                value={sort}
+                onChange={(e) => setSort(e.target.value as SortKey)}
+                className="w-[132px] shrink-0 text-small"
+              >
+                <option value="updated">最近写作</option>
+                <option value="words">字数最多</option>
+                <option value="progress">进度最靠前</option>
+                <option value="created">最近开书</option>
+              </Select>
               <span className="text-small text-ink-soft/85">
                 {q.trim() ? `匹配 ${list.length} 本` : `共 ${list.length} 本`}
               </span>
@@ -1003,17 +930,6 @@ export function ProjectsPage() {
             </div>
           ) : (
             <div className="space-y-5">
-              {genres.length > 1 && (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-line bg-surface px-4 py-3 text-small text-ink-soft/85">
-                  <span className="text-ink-soft/85">题材分布</span>
-                  {genres.map((g) => (
-                    <span key={g.label} className="flex items-center gap-1">
-                      <span className="font-medium text-ink-soft">{g.label}</span>
-                      <span className="tabular-nums">{g.count} 本</span>
-                    </span>
-                  ))}
-                </div>
-              )}
               {shelfGroups.map((grp) => {
                 const rows = grp.rows
                 return (
@@ -1023,7 +939,7 @@ export function ProjectsPage() {
                       <span className="tabular-nums text-ink-soft/60">{rows.length} 本</span>
                       <span className="h-px flex-1 bg-line/70" />
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(420px,1fr))] gap-3">
                       {rows.map((p) => {
                 const s = view.map.get(p.id!) ?? blank()
                 const chs = view.byProject.get(p.id!) ?? []
@@ -1151,31 +1067,7 @@ export function ProjectsPage() {
                             />
                           </Field>
                         </div>
-                        {/* 书架分组（阶段 D 25）：把系列 / 宇宙做成书的可选归组，不必再跳独立页 */}
-                        <Field label="归入书架" hint="可选：把同一系列的书放在一起，在书库按书架分组查看">
-                          <Select
-                            aria-label="归入书架"
-                            value={form.universeId ?? ''}
-                            onChange={(e) => setForm({ ...form, universeId: e.target.value ? Number(e.target.value) : null })}
-                          >
-                            <option value="">不分组</option>
-                            {universes.map((u) => (
-                              <option key={u.id} value={u.id}>{u.name}</option>
-                            ))}
-                          </Select>
-                        </Field>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <input
-                            value={newUniverseName}
-                            onChange={(e) => setNewUniverseName(e.target.value)}
-                            placeholder="新建书架名，如「长夜三部曲」"
-                            maxLength={24}
-                            className="min-w-0 flex-1 rounded-md border border-line bg-paper px-2 py-1.5 text-small text-ink outline-none focus:border-brand"
-                          />
-                          <Btn size="xs" variant="ghost" onClick={() => void createUniverseAndAttach(p)}>
-                            新建并放入
-                          </Btn>
-                        </div>
+
                         <label className="flex items-center gap-2 text-small text-ink-soft">
                           <Switch
                             checked={form.pinned}
@@ -1271,55 +1163,66 @@ export function ProjectsPage() {
                             </div>
                             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-small text-ink-soft/85">
                               <span>{s.lastWrite ? `上次动笔 ${agoOf(s.lastWrite)}` : '还没动笔'}</span>
-                              <span>·</span>
-                              <span>改稿 {agoOf(Math.max(s.lastEdit, p.createdAt))}</span>
                             </div>
                           </div>
-                          <div className="flex shrink-0 gap-1">
-                            <Btn
-                              variant="ghost"
-                              className="px-2 py-1 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-                              aria-label={`导出《${p.title}》为 JSON 备份`}
-                              onClick={async () => {
-                                try {
-                                  const name = await exportProjectJson(p.id!)
-                                  toast(`已导出 ${name}`)
-                                } catch (e) {
-                                  toast(e instanceof Error ? e.message : '导出失败', 'error')
-                                }
-                              }}
-                            >
-                              导出
-                            </Btn>
-                            <Btn
-                              variant="ghost"
-                              className="px-2 py-1"
-                              aria-label={`编辑《${p.title}》`}
-                              onClick={() => openEdit(p)}
-                            >
-                              编辑
-                            </Btn>
-                            <Btn
-                              variant={confirmId === p.id ? 'danger' : 'ghost'}
-                              className="w-[4.25rem] px-1.5 py-1"
-                              aria-label={confirmId === p.id ? `确认删除《${p.title}》` : `删除《${p.title}》`}
-                              onClick={async () => {
-                                // 不弹原生 confirm：它会冻结整个渲染进程，键盘和自动化都点不到
-                                if (confirmId !== p.id) {
-                                  setConfirmId(p.id!)
-                                  toast('再点一次「确认删除」：书会进回收站，可在下方恢复', 'info')
-                                  return
-                                }
-                                setConfirmId(null)
-                                // 软删：先进回收站，不级联清空，可在下方恢复
-                                await softDeleteProject(p.id!)
-                                if (useApp.getState().currentProjectId === p.id) setCurrentProject(null)
-                                toast(`已把《${p.title}》移入回收站，可在下方恢复`)
-                              }}
-                            >
-                              {confirmId === p.id ? '确认删除' : '删除'}
-                            </Btn>
-                          </div>
+                          <Popover
+                            align="right"
+                            label={`《${p.title}》更多操作`}
+                            panelClassName="w-36 rounded-lg border border-line bg-surface p-1 shadow-xl"
+                            trigger={({ open, toggle }) => (
+                              <Btn
+                                variant="ghost"
+                                className="px-2 py-1 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                                aria-label={`《${p.title}》更多操作`}
+                                aria-expanded={open}
+                                onClick={toggle}
+                              >
+                                ⋯
+                              </Btn>
+                            )}
+                          >
+                            {(close) => (
+                              <div className="space-y-0.5">
+                                <button
+                                  type="button"
+                                  className="w-full rounded-md px-2.5 py-1.5 text-left text-small text-ink transition-colors hover-solid"
+                                  onClick={() => {
+                                    close()
+                                    openEdit(p)
+                                  }}
+                                >
+                                  编辑
+                                </button>
+                                <button
+                                  type="button"
+                                  className="w-full rounded-md px-2.5 py-1.5 text-left text-small text-ink transition-colors hover-solid"
+                                  onClick={() => {
+                                    close()
+                                    void (async () => {
+                                      try {
+                                        const name = await exportProjectJson(p.id!)
+                                        toast(`已导出 ${name}`)
+                                      } catch (e) {
+                                        toast(e instanceof Error ? e.message : '导出失败', 'error')
+                                      }
+                                    })()
+                                  }}
+                                >
+                                  导出 JSON
+                                </button>
+                                <button
+                                  type="button"
+                                  className="w-full rounded-md px-2.5 py-1.5 text-left text-small text-danger-ink transition-colors hover-solid"
+                                  onClick={() => {
+                                    close()
+                                    setConfirmId(p.id!)
+                                  }}
+                                >
+                                  删除…
+                                </button>
+                              </div>
+                            )}
+                          </Popover>
                         </div>
 
                         {/* 徽标墙收敛：只留题材/频道/规模三个真正的状态位，
@@ -1334,7 +1237,7 @@ export function ProjectsPage() {
                         </div>
                         {((p.subGenres ?? []).length > 0 || (p.tags ?? []).length > 0 || p.verdict) && (
                           <div
-                            className="mt-1 truncate text-label text-ink-soft/85"
+                            className="mt-1 line-clamp-2 text-label leading-relaxed text-ink-soft/85"
                             title={[
                               p.verdict ? `历史决定：${p.verdict === 'doing' ? '决定做' : p.verdict === 'pivot' ? '换角度' : '不做'}` : '',
                               (p.subGenres ?? []).join(' / '),
@@ -1345,7 +1248,7 @@ export function ProjectsPage() {
                           </div>
                         )}
 
-                        <p className="mt-3 line-clamp-2 text-small leading-relaxed text-ink-soft">
+                        <p title={p.pitch} className="mt-3 line-clamp-2 text-small leading-relaxed text-ink-soft">
                           {p.pitch || '卖点还没写。到①选题把它压成一句话。'}
                         </p>
 
@@ -1396,13 +1299,13 @@ export function ProjectsPage() {
                         )}
                         {p.finished ? (
                           <div className="mt-3 flex items-center gap-2 border-t border-line/70 pt-3">
-                            <Btn variant="primary" className="flex-1" onClick={() => go(p, '/overview')}>
+                            <Btn variant="primary" className="min-w-[9rem]" onClick={() => go(p, '/overview')}>
                               打开总览
                             </Btn>
                           </div>
                         ) : (
                           <div className="mt-3 flex items-center gap-2 border-t border-line/70 pt-3">
-                            <Btn variant="primary" className="flex-1" onClick={() => go(p, stage.to)}>
+                            <Btn variant="primary" className="min-w-[9rem]" onClick={() => go(p, stage.to)}>
                               {stage.cta}
                             </Btn>
                             <Btn variant="ghost" onClick={() => go(p, '/overview')}>
@@ -1479,6 +1382,42 @@ export function ProjectsPage() {
           )}
         </div>
       )}
+
+      {confirmId != null &&
+        (() => {
+          const target = (projects ?? []).find((x) => x.id === confirmId)
+          if (!target) return null
+          return (
+            <Dialog
+              label="删除项目"
+              onClose={() => setConfirmId(null)}
+              panelClassName="w-full max-w-sm rounded-2xl border border-line bg-surface p-5 shadow-2xl"
+            >
+              <div className="text-sm font-semibold">把《{target.title}》移入回收站？</div>
+              <p className="mt-2 text-small leading-relaxed text-ink-soft">
+                设定、细纲、正文都留着。7 天内在页面最下方「回收站」可以恢复；真要彻底删掉，再去回收站删一次。
+              </p>
+              <div className="mt-4 flex justify-end gap-2">
+                <Btn variant="ghost" onClick={() => setConfirmId(null)}>
+                  取消
+                </Btn>
+                <Btn
+                  variant="danger"
+                  onClick={async () => {
+                    const id = target.id!
+                    setConfirmId(null)
+                    // 软删：先进回收站，不级联清空，可在下方恢复
+                    await softDeleteProject(id)
+                    if (useApp.getState().currentProjectId === id) setCurrentProject(null)
+                    toast(`已把《${target.title}》移入回收站，可在下方恢复`)
+                  }}
+                >
+                  移入回收站
+                </Btn>
+              </div>
+            </Dialog>
+          )
+        })()}
 
       {coverViewer && (
         <Dialog
