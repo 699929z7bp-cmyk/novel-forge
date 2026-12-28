@@ -732,7 +732,7 @@ function OverviewInner() {
   const cards: SortableItem[] = [
     {
       key: 'milestones',
-      span: 'lg:col-span-12',
+      span: 'col-span-12',
       node: (
         <Card title="写作里程碑" desc="按累计字数、完本章节与连续更新天数累计；达成的里程碑会留在这里作为记录。">
           {reachedMilestones.length > 0 ? (
@@ -774,7 +774,7 @@ function OverviewInner() {
     },
     {
       key: 'checkin',
-      span: 'lg:col-span-12',
+      span: 'col-span-12',
       node: (
         <Card title="打卡日历" desc="最近 12 周每天记了多少字；格子越深，当天写得越多。">
           {checkin.activeDays === 0 ? (
@@ -827,7 +827,7 @@ function OverviewInner() {
     },
     {
       key: 'ai',
-      span: 'lg:col-span-12',
+      span: 'col-span-12',
       node: (
         <Card
           title="AI 辅助"
@@ -869,7 +869,7 @@ function OverviewInner() {
     },
     {
       key: 'timeline',
-      span: 'lg:col-span-12',
+      span: 'col-span-12',
       node: (
         <Card
           level="secondary"
@@ -912,10 +912,10 @@ function OverviewInner() {
     },
     {
       key: 'health',
-      span: 'lg:col-span-12',
+      span: 'col-span-12',
       node: (
         <Card level="secondary" title="数据健康" desc="这本书现在安不安全、兜底还差什么，集中看一处；中性项只是状态，不必处理。">
-          <dl className="grid gap-2.5 grid-cols-3 lg:grid-cols-5">
+          <dl className="grid gap-2.5 grid-cols-5">
             {healthItems.map((it) => (
               <div key={it.label} className="rounded-lg border border-line/70 bg-paper/40 px-2.5 py-2">
                 <dt className="flex items-center gap-1.5 text-small text-ink-soft/85">
@@ -934,7 +934,7 @@ function OverviewInner() {
     },
     {
       key: 'audience',
-      span: 'lg:col-span-12',
+      span: 'col-span-12',
       node: (
         <Card
           level="secondary"
@@ -1412,8 +1412,8 @@ function OverviewInner() {
       <SortableCards items={visibleCards} onReorder={moveCard} />
 
       {/* 进度 + 下一步 */}
-      <div className="grid gap-3 lg:grid-cols-12">
-        <Card title="创作总览" desc="环是章节完成率（有正文章数 / 细纲章数），条是字数完成率（累计字数 / 目标字数）；下面 14 根柱是台账里每天记的字数。" className="lg:col-span-7">
+      <div className="grid gap-3 grid-cols-12">
+        <Card title="创作总览" desc="环是章节完成率（有正文章数 / 细纲章数），条是字数完成率（累计字数 / 目标字数）；下面 14 根柱是台账里每天记的字数。" className="col-span-7">
           <div className="flex items-center gap-5">
             <ProgressRing pct={ringPct} ariaLabel="章节完成进度环：有正文章数占细纲章数的百分比">
               <div className="text-center">
@@ -1514,7 +1514,7 @@ function OverviewInner() {
           level="secondary"
           title="下一步"
           desc="按红灯优先排的，不用自己想起来。"
-          className="lg:col-span-5"
+          className="col-span-5"
           accent="warn"
           actions={
             view.nextChapter ? (
@@ -1578,13 +1578,13 @@ function OverviewInner() {
       </div>
 
       {/* 谱系 + 伏笔 */}
-      <div className="grid gap-3 lg:grid-cols-12">
+      <div className="grid gap-3 grid-cols-12">
         {!isHidden(pref.hidden, 'characters') && (
         <Card
           level="secondary"
           title="人物谱系"
           desc="谁和谁是什么关系，按关系类型连线；连不上的那个人就是后期会丢的人。"
-          className="lg:col-span-7"
+          className="col-span-7"
           actions={
             <Link to="/characters">
               <Btn className="px-2.5 py-1 text-small">打开人物谱系</Btn>
@@ -1617,7 +1617,7 @@ function OverviewInner() {
         <Card
           title={`伏笔待回收${view.openForeshadows.length ? ` · ${view.openForeshadows.length} 条` : ''}`}
           desc="按计划回收章排序，过了当前章号的标红。"
-          className="lg:col-span-5"
+          className="col-span-5"
           accent={view.overdue.length ? 'warn' : 'brand'}
           actions={
             <Link to="/foreshadows">
@@ -1653,13 +1653,13 @@ function OverviewInner() {
 
 
       {/* 设定完备度 + 最近动过的章：一个看「还缺什么」，一个看「刚才写到哪」 */}
-      <div className="grid gap-3 lg:grid-cols-12">
+      <div className="grid gap-3 grid-cols-12">
         {!isHidden(pref.hidden, 'settings') && (
         <Card
           level="secondary"
           title="设定完备度"
           desc={`地基八项填了 ${view.settingFilled}/8（含人物）。空着的不代表必须写，但写了的才不会在后期打架。`}
-          className="lg:col-span-5"
+          className="col-span-5"
           accent={view.settingFilled >= 6 ? 'brand' : 'neutral'}
           actions={
             <Link to="/setting">
@@ -1696,7 +1696,7 @@ function OverviewInner() {
           level="secondary"
           title="最近动过"
           desc="按最后修改时间排，点一行直接进那一章的正文。"
-          className="lg:col-span-7"
+          className="col-span-7"
           actions={
             <Link to="/manuscript">
               <Btn className="px-2.5 py-1 text-small">打开正文</Btn>
@@ -1758,13 +1758,13 @@ function OverviewInner() {
         onToggle={() => setPref({ collapsed: toggleSection(pref.collapsed, 'ops') })}
       >
       {/* 校验 + 排期 */}
-      <div className="grid gap-3 lg:grid-cols-12">
+      <div className="grid gap-3 grid-cols-12">
         {!isHidden(pref.hidden, 'revision') && (
         <Card
           level="secondary"
           title="修订清单"
           desc="四类规则化校验，命中项按章列在这里。"
-          className="lg:col-span-7"
+          className="col-span-7"
           actions={
             <Link to="/revision">
               <Btn className="px-2.5 py-1 text-small">打开校验</Btn>
@@ -1809,7 +1809,7 @@ function OverviewInner() {
           level="secondary"
           title="连载排期"
           desc="按现在的日更产能，下一章和完本日期。"
-          className="flex flex-col lg:col-span-5"
+          className="flex flex-col col-span-5"
           bodyClassName="flex flex-1 flex-col"
         >
           <div className="rounded-xl bg-paper px-4 py-3">
