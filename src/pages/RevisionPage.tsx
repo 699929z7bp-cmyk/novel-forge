@@ -5,15 +5,14 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { chaptersOf } from '../db/queries'
 import type { Issue, IssueType } from '../lib/checks'
-import type { ChapterRow } from '../db/types'
 import { ISSUE_TYPES, runChecks, TYPE_DESC, TYPE_LABEL } from '../lib/checks'
 import { pillarValues } from '../lib/directionPillars'
 import { RequireProject } from '../components/RequireProject'
-import { PageSkeleton, Badge, Btn, Checkbox, EmptyHint, Input, PageHeader, Section, Select } from '../components/ui'
+import { PageSkeleton, Badge, Btn, Checkbox, EmptyHint, Input, PageHeader, Section, Select, Textarea } from '../components/ui'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { NextStepBar } from '../components/NextStepBar'
-import { StyleReport } from '../components/StyleReport'
-import { measureStyle, styleNotes } from '../lib/directionBrief'
+import { StylePanel } from '../components/StylePanel'
+import { Popover } from '../components/Popover'
 import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
 import { Dialog } from '../components/Dialog'
@@ -116,7 +115,6 @@ function IssueCard({
             : 'border-warn-line bg-warn-bg/50'
       }`}
     >
-      {/* 窄屏两个按钮并排挤在右边会把正文压成一条：宽屏照旧右侧竖排，窄屏挪到正文下面一行 */}
       <div className="flex flex-row items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -137,12 +135,12 @@ function IssueCard({
         </div>
         <div className="flex shrink-0 gap-1 flex-col items-end self-auto">
           {onGo && (
-            <button onClick={onGo} className="tap active:bg-paper-deep inline-flex h-6 items-center rounded-md px-1.5 text-small text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-surface hover:text-ink">
+            <button onClick={onGo} className="inline-flex h-6 items-center rounded-md px-1.5 text-small text-ink-soft transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-surface hover:text-ink">
               去第 {issue.chapterIndex} 章 →
             </button>
           )}
           {onIgnore && (
-            <button onClick={onIgnore} className="tap active:bg-paper-deep inline-flex h-6 items-center rounded-md px-1.5 text-small text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-surface hover:text-ink">
+            <button onClick={onIgnore} className="inline-flex h-6 items-center rounded-md px-1.5 text-small text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-surface hover:text-ink">
               忽略
             </button>
           )}
@@ -161,88 +159,6 @@ function groupByChapter(issues: Issue[]): [number, Issue[]][] {
     else map.set(i.chapterIndex, [i])
   }
   return [...map.entries()].sort((a, b) => a[0] - b[0])
-}
-
-/**
- * 文风对照：方向页选了「白描快节奏」，正文实际平均 40 字一句，这个选择就只是标签。
- * 这里只做「选择 vs 实际」的并排，不替用户判好坏；样本不到 500 字不量。
- */
-const adoptedKey = (projectId: number) => `nf:style-adopted-${projectId}`
-function readAdopted(projectId: number): string[] {
-  try {
-    const raw = localStorage.getItem(adoptedKey(projectId))
-    return raw ? (JSON.parse(raw) as string[]) : []
-  } catch {
-    return []
-  }
-}
-
-function StyleCompare({ choice, line, chapters, projectId }: { choice: string; line?: string; chapters: ChapterRow[]; projectId: number }) {
-  const m = useMemo(() => measureStyle(chapters), [chapters])
-  const notes = useMemo(() => styleNotes(choice, m), [choice, m])
-  const [adopted, setAdopted] = useState<string[]>(() => readAdopted(projectId))
-  useEffect(() => setAdopted(readAdopted(projectId)), [projectId])
-  const toggleAdopt = (key: string) => {
-    setAdopted((prev) => {
-      const next = prev.includes(key) ? prev.filter((x) => x !== key) : [...prev, key]
-      localStorage.setItem(adoptedKey(projectId), JSON.stringify(next))
-      return next
-    })
-  }
-  const pct = (x: number) => `${Math.round(x * 100)}%`
-  return (
-    <Section
-      title="文风对照"
-      desc={`方向页选的是「${choice}」，这里拿它跟实际写出来的句子比。只出注意，不改判定。`}
-    >
-      {m.words < 500 ? (
-        <p className="text-small leading-relaxed text-ink-soft">
-          已写 {m.words} 字，样本太少（低于 500 字），量句长没有意义。先写够一章再看。
-        </p>
-      ) : (
-        <>
-          <div className="flex flex-wrap gap-x-5 gap-y-1 text-small tabular-nums text-ink-soft">
-            <span>平均句长 {m.avgSentence} 字</span>
-            <span>长句（≥35 字）{pct(m.longShare)}</span>
-            <span>短句（≤10 字）{pct(m.shortShare)}</span>
-            <span>平均段长 {m.avgPara} 字</span>
-            <span>
-              {m.chapters} 章 · {m.words.toLocaleString()} 字
-            </span>
-          </div>
-          {notes.length === 0 ? (
-            <p className="mt-2 text-small leading-relaxed text-success-ink">
-              和「{choice}」对得上：没有需要提醒的地方。
-            </p>
-          ) : (
-            <ul className="mt-2 space-y-2">
-              {notes.map((n) => {
-                const on = adopted.includes(n.key)
-                return (
-                  <li key={n.key} className={`rounded-lg border px-3 py-2 text-small leading-relaxed ${on ? 'border-success-line bg-success-bg/50 text-success-ink' : 'border-warn-line bg-warn-bg text-warn-ink'}`}>
-                    <p>{n.text}</p>
-                    <p className="mt-0.5 text-micro opacity-75">{n.evidence}</p>
-                    <div className="mt-1.5 flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => toggleAdopt(n.key)}
-                        aria-pressed={on}
-                        className="inline-flex h-6 items-center rounded-md border border-line bg-paper/70 px-2 text-small text-ink-soft transition-colors hover:border-brand hover:text-brand"
-                      >
-                        {on ? '✓ 已采纳' : '采纳这条'}
-                      </button>
-                      {on && <span className="text-small text-ink-soft/85">已记下，按这个方向调整正文</span>}
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-          {line && <p className="mt-2 text-micro text-ink-soft/85">方向：{line}</p>}
-        </>
-      )}
-    </Section>
-  )
 }
 
 function RevisionInner() {
@@ -323,8 +239,6 @@ function RevisionInner() {
   const redVisible = visible.filter((i) => i.level === 'red').length
   const warnVisible = visible.length - redVisible
   const shown = level === 'all' ? visible : visible.filter((i) => i.level === level)
-  /** 这里的进度是「噪音清理进度」：机器找出来的，人判断完标掉 */
-  const handledPct = issues.length ? ignoredIssues.length / issues.length : 0
   const toggleCheck = (label: string) => {
     setChecklist((prev) => {
       const next = prev.includes(label) ? prev.filter((x) => x !== label) : [...prev, label]
@@ -376,15 +290,42 @@ function RevisionInner() {
       <PageHeader
         step="⑧"
         title="修订 · 一致性校验"
-        desc="五类规则化校验：设定越界、称谓混用、时间线倒序、数值冲突，外加一类「定调落地」——方向页定的口径，正文有没有兑现。机器只负责「找出来并定位到章」，是不是错由你判断 —— 判断完可以标忽略，不会再反复冒出来。"
+        desc="机器先筛一遍，你在这儿判对错。"
         actions={
-          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-small text-ink-soft">
-            <span>
-              待处理 <span className="font-semibold text-ink tabular-nums">{active.length}</span>
-            </span>
-            <span className="text-danger-ink tabular-nums">· 红 {redAll}</span>
-            <span className="text-warn-ink-soft tabular-nums">· 黄 {warnAll}</span>
-            <span className="tabular-nums">· 已忽略 {ignoredIssues.length}</span>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-small text-ink-soft">
+              <span>
+                待处理 <span className="font-semibold text-ink tabular-nums">{active.length}</span>
+              </span>
+              <span className="text-danger-ink tabular-nums">· 红 {redAll}</span>
+              <span className="text-warn-ink-soft tabular-nums">· 黄 {warnAll}</span>
+              <span className="tabular-nums">· 已忽略 {ignoredIssues.length}</span>
+            </div>
+            <Popover
+              align="right"
+              label="校验规则说明"
+              panelClassName="w-80"
+              trigger={({ toggle, open }) => (
+                <button
+                  type="button"
+                  onClick={toggle}
+                  aria-expanded={open}
+                  aria-label="校验规则说明"
+                  className="grid h-5 w-5 place-items-center rounded-full border border-line text-micro text-ink-soft transition-colors hover:border-ink-soft/60 hover:text-ink"
+                >
+                  ?
+                </button>
+              )}
+            >
+              {() => (
+                <div className="space-y-1.5 text-small leading-relaxed text-ink-soft">
+                  <p>
+                    五类规则化校验：设定越界、称谓混用、时间线倒序、数值冲突，外加一类「定调落地」—— 方向页定的口径，正文有没有兑现。
+                  </p>
+                  <p>机器只负责找出来并定位到章。是不是错由你判断；判断完可以标忽略，以后不会再冒出来。</p>
+                </div>
+              )}
+            </Popover>
           </div>
         }
       />
@@ -398,37 +339,37 @@ function RevisionInner() {
         </EmptyHint>
       )}
 
-      <div className="grid gap-3 grid-cols-5">
-        {ISSUE_TYPES.filter((t) => t.card).map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setTab(tab === t.key ? 'all' : t.key)}
-            className={`rounded-xl border px-4 py-3 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
-              tab === t.key ? 'border-brand bg-brand/8' : 'border-line bg-surface hover:border-ink-soft/60'
-            }`}
-          >
-            <div className="text-small text-ink-soft">{t.label}</div>
-            <div className={`mt-0.5 text-stat font-semibold ${counts[t.key] ? 'text-ink' : 'text-ink-soft/85'}`}>
-              {counts[t.key]}
-            </div>
-          </button>
-        ))}
+      <div className="grid gap-2 grid-cols-5">
+        {ISSUE_TYPES.filter((t) => t.card).map((t) => {
+          const n = counts[t.key]
+          const on = tab === t.key
+          if (n === 0) {
+            return (
+              <div
+                key={t.key}
+                title={`${t.label}：没查出问题`}
+                className="flex h-10 items-center justify-between gap-1 rounded-lg border border-line/60 bg-paper/40 px-2.5 text-small text-ink-soft/85"
+              >
+                <span className="truncate">{t.label}</span>
+                <span className="tabular-nums">0</span>
+              </div>
+            )
+          }
+          return (
+            <button
+              key={t.key}
+              onClick={() => setTab(on ? 'all' : t.key)}
+              aria-pressed={on}
+              className={`flex h-10 items-center justify-between gap-1 rounded-lg border px-2.5 text-left text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
+                on ? 'border-brand bg-brand/8 text-ink' : 'border-line bg-surface text-ink hover:border-ink-soft/60'
+              }`}
+            >
+              <span className="truncate">{t.label}</span>
+              <span className="text-body font-semibold tabular-nums">{n}</span>
+            </button>
+          )
+        })}
       </div>
-
-      {issues.length > 0 && (
-        <div className="rounded-xl border border-line/70 bg-surface px-3 py-2">
-          <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3 text-small text-ink-soft">
-            <span>
-              机器共找出 <b className="text-ink tabular-nums">{issues.length}</b> 条 · 你已标掉{' '}
-              <b className="text-ink tabular-nums">{ignoredIssues.length}</b> 条
-            </span>
-            <span className="tabular-nums">{(handledPct * 100).toFixed(0)}%</span>
-          </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-line">
-            <div className="h-full rounded-full bg-brand" style={{ width: `${handledPct * 100}%` }} />
-          </div>
-        </div>
-      )}
 
       <Section
         title={tab === 'all' ? '问题清单' : `${TYPE_LABEL[tab]}问题`}
@@ -573,83 +514,67 @@ function RevisionInner() {
         )}
       </Section>
 
-      <StyleReport chapters={chapters} />
+      <StylePanel
+        chapters={chapters}
+        style={dir?.style}
+        line={[dir?.pov, dir?.structure, dir?.tone].filter(Boolean).join(' · ')}
+        projectId={projectId}
+      />
 
-      {dir?.style && (
-        <StyleCompare
-          choice={dir.style}
-          line={[dir.pov, dir.structure, dir.tone].filter(Boolean).join(' · ')}
-          chapters={chapters}
-          projectId={projectId}
-        />
-      )}
-
-      <Section title="校验配置" desc="哪一类没生效，这里会直接说。">
-        <div className="grid gap-4 grid-cols-2">
-          <div className="space-y-1.5 rounded-lg border border-line bg-paper/50 p-3">
-            <div className="flex items-center justify-between">
-              <span className="text-small font-medium">设定越界</span>
-              <Badge tone={activeConstraints.length ? 'brand' : 'warn'}>
-                {activeConstraints.length} 条约束生效
-              </Badge>
-            </div>
-            <p className="text-small leading-relaxed text-ink-soft">
-              约束词典里 {constraints.length} 条，其中 {activeConstraints.length} 条填全了关键词才参与校验。
+      <Section title="校验配置" desc="哪一类没生效，这里直接说是缺了什么。">
+        <div className="overflow-hidden rounded-lg border border-line">
+          <div className="flex items-center gap-3 border-b border-line/60 px-3 py-1.5">
+            <span className="w-16 shrink-0 text-small font-medium text-ink">设定越界</span>
+            <Badge tone={activeConstraints.length ? 'brand' : 'warn'}>{activeConstraints.length} 条生效</Badge>
+            <p className="min-w-0 flex-1 truncate text-small text-ink-soft">
+              约束词典 {constraints.length} 条，填全「能力词 / 禁词」的才参与校验
             </p>
-            <Link to="/setting" className="text-small font-medium text-brand underline">
+            <Link to="/setting" className="shrink-0 text-small font-medium text-brand underline">
               去③设定 → 约束词典
             </Link>
           </div>
 
-          <div className="space-y-1.5 rounded-lg border border-line bg-paper/50 p-3">
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-              <span className="text-small font-medium">称谓</span>
-              <div className="flex items-center gap-1.5">
-                <span className="text-small whitespace-nowrap text-ink-soft">同章超过</span>
+          <div className="flex items-center gap-3 border-b border-line/60 px-3 py-1.5">
+            <span className="w-16 shrink-0 text-small font-medium text-ink">称谓</span>
+            <Badge tone={characters.length ? 'brand' : 'warn'}>读 {characters.length} 个人物</Badge>
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 text-small text-ink-soft">
+              <span className="shrink-0">同章超过</span>
+              <span className="w-12 shrink-0">
                 <Input
                   type="number"
                   aria-label="同章称谓种类报警阈值"
-                  className="w-12 px-1.5 py-0.5 text-small"
+                  className="px-1.5 py-0.5 text-center text-small"
                   value={checksCfg.aliasForms}
                   onChange={(e) => setChecks({ aliasForms: Number(e.target.value) || 1 })}
                 />
-                <span className="text-small whitespace-nowrap text-ink-soft">种称呼报警</span>
-              </div>
+              </span>
+              <span className="truncate">种称呼报警</span>
             </div>
-            <p className="text-small leading-relaxed text-ink-soft">
-              依赖人物库里的「别名 / 称呼」字段，读的是 {characters.length} 个人物。
-            </p>
-            <Link to="/setting" className="text-small font-medium text-brand underline">
+            <Link to="/setting" className="shrink-0 text-small font-medium text-brand underline">
               去③设定 → 人物
             </Link>
           </div>
 
-          <div className="space-y-1.5 rounded-lg border border-line bg-paper/50 p-3">
-            <div className="flex items-center justify-between">
-              <span className="text-small font-medium">时间线</span>
-              <Badge tone={noDay < chapters.length ? 'brand' : 'warn'}>
-                {chapters.length - noDay} / {chapters.length} 章已标天数
-              </Badge>
-            </div>
-            <p className="text-small leading-relaxed text-ink-soft">
-              {noDay
-                ? `还有 ${noDay} 章没填「故事天」，这些章不参与时间线校验。`
-                : '每章都标了故事天数，倒序会被抓出来。'}
+          <div className="flex items-center gap-3 border-b border-line/60 px-3 py-1.5">
+            <span className="w-16 shrink-0 text-small font-medium text-ink">时间线</span>
+            <Badge tone={chapters.length === 0 ? 'neutral' : noDay < chapters.length ? 'brand' : 'warn'}>
+              {chapters.length === 0 ? '还没章节' : `${chapters.length - noDay} / ${chapters.length} 章已标天数`}
+            </Badge>
+            <p className="min-w-0 flex-1 truncate text-small text-ink-soft">
+              {noDay ? `还有 ${noDay} 章没填「故事天」，不参与时间线校验` : '每章都标了故事天数，倒序会被抓出来'}
             </p>
-            <Link to="/chapters" className="text-small font-medium text-brand underline">
+            <Link to="/chapters" className="shrink-0 text-small font-medium text-brand underline">
               去⑤细纲 → 故事天列
             </Link>
           </div>
 
-          <div className="space-y-1.5 rounded-lg border border-line bg-paper/50 p-3">
-            <div className="flex items-center justify-between">
-              <span className="text-small font-medium">数值</span>
-              <Badge tone={numericFacts.length ? 'brand' : 'warn'}>{numericFacts.length} 条登记</Badge>
-            </div>
-            <p className="text-small leading-relaxed text-ink-soft">
-              只比对登记过的名词附近的数字，不做全书乱抓，避免噪音。
+          <div className="flex items-center gap-3 px-3 py-1.5">
+            <span className="w-16 shrink-0 text-small font-medium text-ink">数值</span>
+            <Badge tone={numericFacts.length ? 'brand' : 'warn'}>{numericFacts.length} 条登记</Badge>
+            <p className="min-w-0 flex-1 truncate text-small text-ink-soft">
+              只比对登记过的名词附近的数字，不做全书乱抓
             </p>
-            <Link to="/setting" className="text-small font-medium text-brand underline">
+            <Link to="/setting" className="shrink-0 text-small font-medium text-brand underline">
               去③设定 → 数值表
             </Link>
           </div>
@@ -685,14 +610,14 @@ function RevisionInner() {
             <label className="mt-4 block text-small text-ink-soft" htmlFor="ignore-reason">
               忽略理由（可留空）
             </label>
-            <textarea
+            <Textarea
               id="ignore-reason"
               value={reasonText}
               onChange={(e) => setReasonText(e.target.value)}
               rows={3}
               autoFocus
               placeholder="例：这是角色有意的自称变化，不是笔误"
-              className="mt-1 w-full rounded-md border border-line bg-paper px-2.5 py-1.5 text-small text-ink outline-none focus:border-brand"
+              className="mt-1"
             />
             <div className="mt-4 flex justify-end gap-2">
               <Btn variant="ghost" onClick={() => setReasonFor(null)}>取消</Btn>
