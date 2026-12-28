@@ -84,6 +84,8 @@ function Editor({
   locate,
   zen,
   onZen,
+  listCollapsed,
+  onToggleList,
   pos,
   focusAnn,
   role,
@@ -102,6 +104,9 @@ function Editor({
   /** 专注写作：把随查栏和章节列表都收起来，屏幕上只剩这一章 */
   zen?: boolean
   onZen?: (v: boolean) => void
+  /** 左侧章节列表是否已收起：收起后工具条上要留一个复开入口 */
+  listCollapsed?: boolean
+  onToggleList?: () => void
   /** 这是第几章 / 共几章：底栏给一个位置感 */
   pos?: { at: number; total: number }
   /** 评审台点进来要看的批注 id：直接打开批注面板并高亮 */
@@ -1217,10 +1222,15 @@ function Editor({
         setFindOpen(true)
         requestAnimationFrame(() => document.getElementById('nf-find')?.focus())
       }
+      /* Ctrl+B 收放章节列表：960 窗口想开随查就得先让出这 224px，给条键盘路 */
+      if (mod && (e.key === 'b' || e.key === 'B')) {
+        e.preventDefault()
+        onToggleList?.()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [findOpen])
+  }, [findOpen, onToggleList])
 
   // 另一个标签页改了同一章：自己没未保存内容就跟过去，有就交给冲突条处理
   useEffect(() => {
@@ -1427,10 +1437,12 @@ function Editor({
   }, [])
   /* 判据用「正文列宽」而不是「纸面宽」：纸面有栏宽上限（约 600px），
      窗口拉到 2000 也还是 600，永远达不到 620 —— 拿它判断会导致随查永远开不起来。 */
-  /* 打开随查后正文列至少留这么多：低于 540（约 34 字/行）就别开了。
-     原来卡 620（40 字/行）——等于在 1280 这个 Tauri 默认窗口下随查永远开不了，
-     一个功能被阈值砍掉半边。现在把「栏宽」也当变量：窄窗口自动压到 240 再判断能不能塞。 */
-  const FIT_MIN = 540
+  /* 打开随查后正文列至少留这么多：低于 480（16px 字号约 30 字/行）就别开了。
+     原来卡 620（40 字/行）——等于在 1280 这个 Tauri 默认窗口下随查永远开不了；
+     后来降到 540，960 窗口连「收起章节列表」（编辑列 732）都还差 8px 才够 780。
+     480 是最后一版：960 收起列表 732 - 480 = 252 ≥ 240，随查在最小窗口下终于真能用；
+     想更宽就别开随查，或按「专注」。 */
+  const FIT_MIN = 480
   const ASIDE_MIN = 240
   /** 最多能给随查多少（正文先占 540） */
   const room = workW > 0 ? workW - FIT_MIN : Number.POSITIVE_INFINITY
@@ -1449,7 +1461,10 @@ function Editor({
   const asideHintTimer = useRef<number | null>(null)
   const flashAsideHint = () => {
     setAsideHint(
-      `窗口太窄：开随查要给正文留 540px，这里只有 ${Math.max(0, workW)}px。拉宽窗口，或收起左侧章节列表再来。`,
+      `开随查要给正文留 ${FIT_MIN}px，这里只有 ${Math.max(0, workW)}px。` +
+        (listCollapsed
+          ? '把窗口拉宽到 1000 以上再来。'
+          : '先收起左侧章节列表（Ctrl+B）——960 宽就够；或把窗口拉宽到 1200 以上。'),
     )
     if (asideHintTimer.current) window.clearTimeout(asideHintTimer.current)
     asideHintTimer.current = window.setTimeout(() => setAsideHint(null), 1800)
@@ -2106,6 +2121,18 @@ function Editor({
         {/* 工具条只留一行：控件收进菜单后，1440 开随查、960 最小窗都放得下；
             flex-wrap 留着只当兜底，不该真的换行（e2e 断言 toolbarRows === 1） */}
         <div data-testid="ms-toolbar" className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+          {/* 列表收起后唯一看得见的复开入口。列表开着时这里不占位：
+              960 窗宽下这一行只有 508px，八个控件已占 457px，第九个必然换行。 */}
+          {listCollapsed && (
+            <button
+              onClick={() => onToggleList?.()}
+              title="展开左侧章节列表（Ctrl+B）"
+              data-testid="nf-list-toggle"
+              className="inline-flex h-7 shrink-0 items-center gap-0.5 rounded-md border border-line/70 px-1.5 text-small text-ink-soft/85 transition-colors hover:border-brand/45 hover:text-brand"
+            >
+              章节 <span aria-hidden className="text-ink-soft/60">›</span>
+            </button>
+          )}
           <Select
             compact
             aria-label="本章状态"
@@ -2337,8 +2364,19 @@ function Editor({
             朗读
           </button>
           <button
-            onClick={() => onZen?.(!zen)}
-            title={zen ? '退出专注（Esc）' : '专注：只留正文'}
+            onClick={() => {
+              /* 专注＝两侧都让位：列表收起、随查关掉。退出后不自动复原，
+                 要不要再摊开两侧由作者自己按 —— 自动复原会在退出瞬间把纸面挤窄一下。 */
+              if (!zen) {
+                if (!listCollapsed) onToggleList?.()
+                if (asideOn) {
+                  setAsideOn(false)
+                  safeSet('nf:aside', '0')
+                }
+              }
+              onZen?.(!zen)
+            }}
+            title={zen ? '退出专注（Esc）' : '专注：收起两侧，只留这一章（Esc 退出）'}
             aria-pressed={!!zen}
             className={`inline-flex h-7 shrink-0 items-center rounded-md border px-1.5 text-small transition-colors ${
               zen
@@ -2395,6 +2433,19 @@ function Editor({
         >
           <span aria-hidden className="mt-[3px] h-1.5 w-1.5 shrink-0 rounded-full bg-warn-dot" />
           <span className="min-w-0">{asideHint}</span>
+          {/* 提示说的「收起章节列表」原来在界面上根本没有入口（P0-1）：话说到了，手也要给到 */}
+          {!listCollapsed && onToggleList && (
+            <button
+              onClick={() => {
+                onToggleList()
+                setAsideHint(null)
+              }}
+              data-testid="aside-hint-act"
+              className="ml-auto shrink-0 rounded-md border border-warn-line px-1.5 py-0.5 text-small text-warn-ink-strong transition-colors hover:bg-warn-line/20"
+            >
+              收起章节列表
+            </button>
+          )}
         </div>
       )}
 
@@ -3716,6 +3767,16 @@ function ManuscriptInner() {
 
   /** 专注：章节列表也让位，屏幕上只剩这一章 */
   const [zen, setZen] = useState(false)
+  /**
+   * 章节列表收起：960 这个最小窗口里，224px 的目录本身就是正文的最大占用者。
+   * 收起后编辑列从 508 变 732 —— 这是 960 下能开随查的唯一前提。
+   */
+  const [listCollapsed, setListCollapsed] = useState(() => safeGet('nf:list-collapsed') === '1')
+  const toggleList = () => {
+    const next = !listCollapsed
+    setListCollapsed(next)
+    safeSet('nf:list-collapsed', next ? '1' : '0')
+  }
   /** 目录筛选：六十章的长篇，找「还没写的」比从头翻快 */
   const [filter, setFilter] = useState<'all' | 'empty' | 'draft' | 'done'>('all')
   const [q, setQ] = useState('')
@@ -3927,7 +3988,7 @@ function ManuscriptInner() {
   /* 顶栏是 h-14（56px = 3.5rem）。原来按 3rem 算，每页底部恒定溢出 8px，底栏被裁一条。 */
   return (
     <div className="-mx-[var(--main-pad)] -my-6 flex h-[calc(100vh-3.5rem)]">
-      <div className={`${zen ? 'hidden' : 'flex'} w-56 shrink-0 flex-col border-r border-line bg-paper-deep/40`}>
+      <div className={`${zen || listCollapsed ? 'hidden' : 'flex'} w-56 shrink-0 flex-col border-r border-line bg-paper-deep/40`}>
         <div className="flex items-start justify-between gap-2 border-b border-line px-4 py-3">
           <div className="min-w-0">
             <div className="text-small font-medium">章节</div>
@@ -3936,7 +3997,18 @@ function ManuscriptInner() {
             </div>
           </div>
           {/* 这里的「导出」是全书，工具条那个是本章：两个都叫「导出」时作者分不清 */}
-          {project && <ExportMenu project={project} brief={sorted} label="全书" />}
+          <div className="flex shrink-0 items-center gap-1">
+            {project && <ExportMenu project={project} brief={sorted} label="全书" />}
+            <button
+              onClick={toggleList}
+              title="收起章节列表（Ctrl+B）：正文区多出 224px，随查才开得起来"
+              aria-label="收起章节列表"
+              data-testid="nf-list-collapse"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-ink-soft/85 transition-colors hover:bg-surface hover:text-ink"
+            >
+              <span aria-hidden>‹</span>
+            </button>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-1 border-b border-line px-2.5 py-1.5">
           {(
@@ -4018,6 +4090,8 @@ function ManuscriptInner() {
           locate={locate && locate.index === active.index ? locate.term : undefined}
           zen={zen}
           onZen={setZen}
+          listCollapsed={listCollapsed}
+          onToggleList={toggleList}
           pos={{ at: activeIdx + 1, total: sorted.length }}
           focusAnn={focusAnn}
           role={role}

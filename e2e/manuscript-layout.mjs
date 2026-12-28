@@ -176,7 +176,70 @@ for (const [w, h] of [[1440, 900], [1280, 840], [960, 620]]) {
   check(`${w} 底栏仍有保存状态`, p.saveText, true)
   if (w === 960) check('960 正文高 ≥360', p.editorH >= 360, true)
 
+  /* 批次 E：章节列表能收起（960 想开随查的唯一前提）、收起后随查真的能开、专注同时收两侧 */
+  const geo = () => page.evaluate(() => {
+    const r = (el) => (el ? Math.round(el.getBoundingClientRect().width) : 0)
+    const list = document.querySelector('div.w-56')
+    const sheet = document.querySelector('textarea')
+    return {
+      list: r(list),
+      listShown: !!list && getComputedStyle(list).display !== 'none',
+      work: r(sheet?.closest('div.flex.min-h-0.flex-1') ?? null),
+      sheet: r(sheet),
+      aside: r(document.querySelector('aside[aria-label="随查"]')),
+      stored: localStorage.getItem('nf:list-collapsed'),
+      reopen: !!document.querySelector('[data-testid="nf-list-toggle"]'),
+      zen: document.body.innerText.includes('退出专注'),
+    }
+  })
+  const e0 = await geo()
+  check(`${w} 有收起列表入口`, !!await page.$('[data-testid="nf-list-collapse"]'), true)
+  check(`${w} 列表开着时没有复开钮`, e0.reopen, false)
+  check(`${w} 列表宽 224`, e0.list, 224)
+  /* 先把随查关掉：三种宽度从同一状态起跑 */
+  if (e0.aside > 0) {
+    await page.locator('[data-testid="ms-toolbar"] button', { hasText: '随查' }).first().click()
+    await sleep(300)
+  }
+  const eBase = await geo()
+  check(`${w} 关随查后正文列多出那一栏`, eBase.work, e0.work + e0.aside)
+  await page.click('[data-testid="nf-list-collapse"]')
+  await sleep(350)
+  const e1 = await geo()
+  check(`${w} 收起后列表不占宽`, e1.list, 0)
+  check(`${w} 收起后列表不可见`, e1.listShown, false)
+  check(`${w} 收起后偏好落盘`, e1.stored, '1')
+  check(`${w} 收起后工具条出现复开钮`, e1.reopen, true)
+  check(`${w} 收起后正文列多 224`, e1.work - eBase.work, 224)
+  if (w === 960) check('960 收起列表后纸面 ≥580', e1.sheet >= 580, true)
+  await page.locator('[data-testid="ms-toolbar"] button', { hasText: '随查' }).first().click()
+  await sleep(400)
+  const e2 = await geo()
+  check(`${w} 收起列表后随查能开`, e2.aside >= 240, true)
+  check(`${w} 随查开着仍有提示条`, !!(await page.$('[data-testid="aside-hint"]')), false)
+  if (w === 960) check('960 随查开着纸面 ≥430', e2.sheet >= 430, true)
+  await page.locator('[data-testid="ms-toolbar"] button', { hasText: '专注' }).first().click()
+  await sleep(400)
+  const e3 = await geo()
+  check(`${w} 专注时列表收起`, e3.listShown, false)
+  check(`${w} 专注时随查关掉`, e3.aside, 0)
+  check(`${w} 专注按钮变退出`, e3.zen, true)
+  await page.keyboard.press('Escape')
+  await sleep(350)
+  const e4 = await geo()
+  check(`${w} Esc 退出专注`, e4.zen, false)
+  check(`${w} 退出后不擅自摊开两侧`, [e4.listShown, e4.aside], [false, 0])
+  await page.keyboard.press('Control+b')
+  await sleep(350)
+  const e5 = await geo()
+  check(`${w} Ctrl+B 展开列表`, [e5.list, e5.stored], [224, '0'])
+
   if (w === 1440) {
+    /* 批次 E 的「专注」会把随查关掉：这一段要验卡片，先按开 */
+    if (!(await page.$('aside[aria-label="随查"]'))) {
+      await page.locator('[data-testid="ms-toolbar"] button', { hasText: '随查' }).first().click()
+      await sleep(400)
+    }
     /* 批次 C：随查卡与素材来源。素材卡默认收起，先把它点开再验 */
     await page.evaluate(() => {
       const card = document.querySelector('aside[aria-label="随查"] section[data-card="mat"]')
@@ -255,5 +318,5 @@ if (fails.length) {
   console.error('\n正文页门禁失败：' + fails.join(' / '))
   process.exit(1)
 }
-console.log('\n正文页批次 A+B+C+D 门禁通过')
+console.log('\n正文页批次 A+B+C+D+E 门禁通过')
 process.exit(0)
