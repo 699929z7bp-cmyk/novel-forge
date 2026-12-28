@@ -457,9 +457,11 @@ export function RelationGraph({
       </div>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-small text-ink-soft">
-        <span>实线 一般关系</span>
-        <span>虚线 对立 / 竞争</span>
-        {isolated.length > 0 && <span className="text-warn-ink-soft">灰虚线圆 = 还没连线</span>}
+        {/* 0.5.2（批次 C · D6）：线型规则压成一行 —— 和图区 desc 里那句分工，
+            desc 讲"这图怎么用"，这一行只管"线怎么读" */}
+        <span data-testid="nf-graph-legend">
+          实线 一般 · 虚线 对立 / 竞争{isolated.length > 0 ? ' · 灰虚线圆 还没连线' : ''}
+        </span>
         {customRoles.length > 0 && (
           <span
             className="inline-flex items-center gap-1"

@@ -692,7 +692,7 @@ function CharacterInner() {
         id="nf-sec-graph"
         className="scroll-mt-4"
         title="关系图"
-        desc="圆形布局是固定的：每次打开谁都在原位，才记得住。灰虚线的圆点是一条关系都没有的人。悬停或点人，只留他那一圈；虚线是对立 / 竞争，实线是其余，箭头表示有方向。"
+        desc="圆形布局固定：每次打开谁都在原位，才记得住。悬停或点人，只留他那一圈；线型和箭头的意思看图下那一行。"
         actions={
           characters && characters.length > 0 && relationsAll.length > 0 ? (
             <div className="flex items-center gap-1.5">
@@ -804,34 +804,59 @@ function CharacterInner() {
 
         {ready && characters.length > 0 && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <span className="mr-0.5 text-small text-ink-soft/85">点一个人</span>
-            {characters.map((c) => {
-              const on = focusId === c.id
-              const solo = c.id != null && !linkedIds.has(c.id)
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setFocusId(on ? null : (c.id ?? null))}
-                  aria-pressed={on}
-                  className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-small transition-[color,background-color,border-color] ${
-                    on
-                      ? 'border-brand/45 bg-brand/8 font-medium text-brand'
-                      : solo
-                        ? 'border-dashed border-warn-line-strong text-warn-ink-soft hover:bg-warn-bg'
-                        : 'border-line text-ink-soft hover:bg-surface hover:text-ink'
-                  }`}
-                >
-                  <i className="h-1.5 w-1.5 rounded-full" style={{ background: roleColor(c.role) }} />
-                  {c.name || '未命名'}
-                  {solo && <span className="opacity-70">· 无线</span>}
-                </button>
-              )
-            })}
+            {/* 0.5.2（批次 C · D7）：18 枚 chip 换成一个下拉。
+                图上点节点照样能聚焦；这行只是给键盘 / 找不到节点的人一个兜底入口。
+                人特别多（>24）时才退化回 chip 行 —— 那时下拉本身也长到难找。 */}
+            <label className="flex items-center gap-1.5 text-small text-ink-soft/85">
+              定位人物
+              <Select
+                compact
+                width="auto"
+                aria-label="定位人物"
+                value={focusId == null ? '' : String(focusId)}
+                onChange={(e) => setFocusId(e.target.value === '' ? null : Number(e.target.value))}
+              >
+                <option value="">全部（不聚焦）</option>
+                {characters
+                  .filter((c) => c.id != null)
+                  .map((c) => (
+                    <option key={c.id} value={String(c.id)}>
+                      {`${c.name || '未命名'}${linkedIds.has(c.id as number) ? '' : ' · 无线'}`}
+                    </option>
+                  ))}
+              </Select>
+            </label>
             {focusId != null && (
               <Btn size="xs" variant="ghost" onClick={() => setFocusId(null)}>
                 看全部
               </Btn>
+            )}
+            {characters.length > 24 && (
+              <div className="flex flex-wrap items-center gap-1.5" data-testid="nf-focus-chips">
+                {characters.map((c) => {
+                  const on = focusId === c.id
+                  const solo = c.id != null && !linkedIds.has(c.id)
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setFocusId(on ? null : (c.id ?? null))}
+                      aria-pressed={on}
+                      className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-small transition-[color,background-color,border-color] ${
+                        on
+                          ? 'border-brand/45 bg-brand/8 font-medium text-brand'
+                          : solo
+                            ? 'border-dashed border-warn-line-strong text-warn-ink-soft hover:bg-warn-bg'
+                            : 'border-line text-ink-soft hover:bg-surface hover:text-ink'
+                      }`}
+                    >
+                      <i className="h-1.5 w-1.5 rounded-full" style={{ background: roleColor(c.role) }} />
+                      {c.name || '未命名'}
+                      {solo && <span className="opacity-70">· 无线</span>}
+                    </button>
+                  )
+                })}
+              </div>
             )}
           </div>
         )}

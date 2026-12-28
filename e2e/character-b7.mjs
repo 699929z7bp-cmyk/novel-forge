@@ -167,6 +167,18 @@ ok('清除筛选：回到 5 行', (await rows()) === 5, String(await rows()))
 ok('类型回到「全部类型」', (await typeSel.inputValue()) === '')
 ok('三个 chip 都回到未选', (await chips.locator('button[aria-pressed="true"]').count()) === 1) // 只有「全部」亮
 
+
+/* 6. 批次 C（0.5.2）：死 chip 不许点 + 18 枚 chip 换成一个下拉 */
+await typeSel.selectOption('对立')
+await sleep(600)
+const deadChip = chips.locator('button', { hasText: '只看硬伤' })
+ok('这一类型下硬伤 0 条：chip 自己变灰点不动', await deadChip.isDisabled())
+ok('并带 aria-disabled', (await deadChip.getAttribute('aria-disabled')) === 'true')
+ok('数字仍是 0（数字和能不能点同源）', /0$/.test((await deadChip.innerText()).trim()), (await deadChip.innerText()).replace(/\s+/g, ' '))
+await typeSel.selectOption('')
+await sleep(500)
+ok('图上「点一个人」chip 行已撤，只剩「定位人物」下拉', (await page.locator('[data-testid="nf-focus-chips"]').count()) === 0 && (await page.locator('select[aria-label="定位人物"]').count()) === 1)
+
 /* 6. 章号上限 */
 const row1 = page.locator('div[class*="max-h-[42vh]"] > *').first()
 const chInput = row1.locator('input[aria-label="从第几章开始"]')
