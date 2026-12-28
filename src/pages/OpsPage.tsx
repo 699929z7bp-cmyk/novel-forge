@@ -32,7 +32,7 @@ const TABS = [
 type TabKey = (typeof TABS)[number]['key']
 
 const cell =
-  'w-full rounded-md border border-transparent bg-transparent px-1.5 py-1 text-small outline-none transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-line focus:border-brand focus:bg-surface'
+  'w-full rounded-md border border-line/45 bg-transparent px-1.5 py-1 text-small outline-none transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:border-ink-soft/40 focus:border-brand focus:bg-surface'
 
 const fmt = (n: number) => n.toLocaleString('zh-CN')
 
@@ -95,7 +95,7 @@ function OpsInner() {
     () => db.publishPlans.where('projectId').equals(projectId).toArray(),
     [projectId],
   )
-  const { draft: proj, patch } = useDraft(project, (p) =>
+  const { draft: proj } = useDraft(project, (p) =>
     db.projects.update(projectId, { ...p, updatedAt: Date.now() }),
   )
 
@@ -167,6 +167,8 @@ function OpsInner() {
         )
       : 0
   const totalFav = (dailyRows ?? []).reduce((a, r) => a + r.favorites, 0)
+  /** 追读基准是「章号最小的那一章」，不是「先录进来的那一章」：补录第 1 章后基准要跟着挪 */
+  const firstNo = rt.points.length ? Math.min(...rt.points.map((p) => p.chapterNo)) : null
   /** 近 14 天日更，缺的那天按 0 补，不然柱子会挤成一片 */
   const last14 = useMemo(() => {
     const rows = dailyRows ?? []
@@ -336,17 +338,7 @@ function OpsInner() {
           进度 <b className="text-ink tabular-nums">{(cap.progress * 100).toFixed(2)}%</b>
         </span>
         <span>
-          存稿{' '}
-          <b
-            className={`tabular-nums ${
-              cap.risk === 'danger' ? 'text-danger-ink' : cap.risk === 'warn' ? 'text-warn-ink-soft' : 'text-ink'
-            }`}
-          >
-            {cap.stockDays} 天
-          </b>
-        </span>
-        <span>
-          预计完本 <b className="text-brand tabular-nums">{cap.finishDate}</b>
+          目标 <b className="text-ink tabular-nums">{proj.targetWords ? `${fmt(proj.targetWords)} 字` : '未设'}</b>
         </span>
         {ops.days > 0 && (
           <span className="ml-auto">
@@ -358,12 +350,12 @@ function OpsInner() {
         )}
       </div>
 
-      <div className="flex gap-1 overflow-x-auto rounded-xl border border-line/70 bg-surface p-1 thin-scroll">
+      <div className="grid grid-cols-4 gap-1 rounded-xl border border-line/70 bg-surface p-1">
         {TABS.map((t) => (
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`shrink-0 rounded-lg px-3 py-1.5 text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
+            className={`rounded-lg px-3 py-1.5 text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
               tab === t.key ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover-row'
             }`}
           >
@@ -424,38 +416,58 @@ function OpsInner() {
             </div>
           )}
 
-          <Section title="产能参数" desc="日更和休息天数直接影响完本日期。改一个数，上面三张卡会跟着变。">
-            <div className="grid gap-4 grid-cols-4">
-              <Field label="日更字数">
-                <Input
-                  type="number"
-                  value={proj.dailyWords}
-                  onChange={(e) => patch({ dailyWords: Number(e.target.value) || 0 })}
-                />
-              </Field>
-              <Field label="每周休息天" hint="0–6，产能按写作日折算">
-                <Input
-                  type="number"
-                  min={0}
-                  max={6}
-                  value={proj.restDays ?? 0}
-                  onChange={(e) => patch({ restDays: Math.min(6, Math.max(0, Number(e.target.value) || 0)) })}
-                />
-              </Field>
-              <Field label="存稿安全线（天）">
+          <Section
+            title="产能参数"
+            desc="日更、单章、休息天数在 ① 选题里定，这里只读；存稿安全线是这台机器的偏好，可以在这儿改。"
+          >
+            <div className="grid gap-3 grid-cols-2">
+              <div className="rounded-lg border border-line bg-paper/40 px-3 py-2">
+                <div className="text-small text-ink-soft">日更字数</div>
+                <div className="mt-0.5 text-stat font-semibold tabular-nums text-ink">{fmt(proj.dailyWords)} 字 / 天</div>
+              </div>
+              <div className="rounded-lg border border-line bg-paper/40 px-3 py-2">
+                <div className="text-small text-ink-soft">单章目标</div>
+                <div className="mt-0.5 text-stat font-semibold tabular-nums text-ink">{fmt(proj.chapterWords)} 字</div>
+              </div>
+              <div className="rounded-lg border border-line bg-paper/40 px-3 py-2">
+                <div className="text-small text-ink-soft">每周休息</div>
+                <div className="mt-0.5 text-stat font-semibold tabular-nums text-ink">{proj.restDays ?? 0} 天</div>
+              </div>
+              <Field label="存稿安全线（天）" hint="低于这个天数，上面的存稿卡就报警">
                 <Input
                   type="number"
                   value={cfg.bufferDays}
                   onChange={(e) => setOps({ bufferDays: Math.max(0, Number(e.target.value) || 0) })}
                 />
               </Field>
-              <Field label="单章目标字数">
-                <Input
-                  type="number"
-                  value={proj.chapterWords}
-                  onChange={(e) => patch({ chapterWords: Number(e.target.value) || 0 })}
-                />
-              </Field>
+            </div>
+            <div className="mt-3 flex flex-wrap items-end justify-between gap-2 border-t border-line/60 pt-3">
+              <div className="flex flex-wrap items-end gap-3">
+                <Field label="想在某个日期完本">
+                  <Input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} className="max-w-[11rem]" />
+                </Field>
+                <div className="pb-2 text-small">
+                  {needDaily === null ? (
+                    <span className="text-ink-soft">选一个未来日期，反推需要日更多少。</span>
+                  ) : (
+                    <span>
+                      需要日更 <b className="text-brand tabular-nums">{fmt(needDaily)}</b> 字
+                      {needDaily > proj.dailyWords ? (
+                        <span className="ml-2 text-danger-ink">
+                          比现在的 {fmt(proj.dailyWords)} 高 {fmt(needDaily - proj.dailyWords)}，这个日期撑不住。
+                        </span>
+                      ) : (
+                        <span className="ml-2 text-brand">
+                          当前计划够用，还能空出 {fmt(proj.dailyWords - needDaily)} 字/天。
+                        </span>
+                      )}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <Link to="/setup" className="pb-2 text-small text-brand underline underline-offset-2">
+                去 ① 选题改日更 / 单章 / 休息 →
+              </Link>
             </div>
             <div className="mt-3">
               <div className="mb-1 flex justify-between text-small text-ink-soft">
@@ -468,31 +480,6 @@ function OpsInner() {
             </div>
           </Section>
 
-          <Section title="反推：想在某个日期完本，需要日更多少" desc="反过来算才是现实的用法——先定完本日期，再确定产能。">
-            <div className="flex flex-wrap items-end gap-3">
-              <Field label="目标完本日期">
-                <Input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
-              </Field>
-              <div className="pb-1 text-small">
-                {needDaily === null ? (
-                  <span className="text-ink-soft">选一个未来日期。</span>
-                ) : (
-                  <span>
-                    需要日更 <b className="text-brand">{fmt(needDaily)}</b> 字
-                    {needDaily > proj.dailyWords ? (
-                      <span className="ml-2 text-danger-ink">
-                        比现在的 {fmt(proj.dailyWords)} 字高 {fmt(needDaily - proj.dailyWords)} 字，做不到就别定这个日期。
-                      </span>
-                    ) : (
-                      <span className="ml-2 text-brand">
-                        当前计划够用，还能空出 {fmt(proj.dailyWords - needDaily)} 字/天。
-                      </span>
-                    )}
-                  </span>
-                )}
-              </div>
-            </div>
-          </Section>
 
           <Section title="不同日更档位的完本日期" desc="用来选一个能长期维持的档位。档位不是越高越好，撑不住就是断更。">
             <TableBox minWidth={520}>
@@ -587,7 +574,12 @@ function OpsInner() {
                     <Badge tone="danger">断崖</Badge>
                     <span className="font-medium">第 {c.chapterNo} 章掉了 {(Math.abs(c.changePct ?? 0) * 100).toFixed(0)}%</span>
                     <span className="text-danger-ink-strong/80">
-                      {fmt(rt.points[rt.points.findIndex((p) => p.chapterNo === c.chapterNo) - 1]?.reads ?? 0)} → {fmt(c.reads)}
+                      {(() => {
+                        const i = rt.points.findIndex((p) => p.chapterNo === c.chapterNo)
+                        const prev = i > 0 ? rt.points[i - 1] : null
+                        // 首章没有「上一章」：别拿 0 当上一章追读，那是假数据
+                        return prev ? `${fmt(prev.reads)} → ${fmt(c.reads)}` : `首章 ${fmt(c.reads)}`
+                      })()}
                     </span>
                     <a href={`#/manuscript?index=${c.chapterNo}`} className="ml-auto text-danger-ink underline decoration-danger-line-strong underline-offset-2">
                       去第 {c.chapterNo} 章 →
@@ -635,7 +627,7 @@ function OpsInner() {
             {retentions.length === 0 ? (
               <EmptyHint>还没有追读数据。开书前 10 章的追读最能说明问题，别等到 50 章再补。</EmptyHint>
             ) : (
-              <TableBox minWidth={600}>
+              <TableBox minWidth={520}>
                   <THead>
                     <tr>
                       <Th className="w-16">章号</Th>
@@ -678,7 +670,7 @@ function OpsInner() {
                               {pct(point?.changePct ?? null)}
                             </td>
                             <td className="px-2 text-small tabular-nums">
-                              {rt.points[0]?.chapterNo === r.chapterNo ? (
+                              {firstNo === r.chapterNo ? (
                                 <span className="text-ink-soft/85">基准</span>
                               ) : rt.first > 0 ? (
                                 <span
@@ -702,8 +694,15 @@ function OpsInner() {
                             </td>
                             <td className="px-1">
                               <button
-                                onClick={() => db.retention.delete(r.id!)}
-                                className="tap active:bg-danger-bg-strong inline-flex h-6 items-center rounded-md px-1.5 text-small text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-danger-bg hover:text-danger-ink"
+                                onClick={async () => {
+                                  const { id, ...rest } = r
+                                  await db.retention.delete(id!)
+                                  toast(`已删第 ${r.chapterNo} 章追读`, 'info', {
+                                    label: '撤销',
+                                    run: () => void db.retention.add({ ...rest, createdAt: now(), updatedAt: now() }),
+                                  })
+                                }}
+                                className="inline-flex h-6 items-center rounded-md px-1.5 text-small text-ink-soft/85 transition-colors hover:bg-danger-bg hover:text-danger-ink"
                               >
                                 ×
                               </button>
@@ -809,8 +808,8 @@ function OpsInner() {
                           d.words === 0
                             ? 'bg-line'
                             : d.words >= proj.dailyWords
-                              ? 'bg-brand/100'
-                              : 'bg-warn-bg/60'
+                              ? 'bg-brand'
+                              : 'bg-warn-ink-soft'
                         }`}
                         style={{ height: `${Math.max(2, (d.words / barMax) * 64)}px` }}
                       />
@@ -822,7 +821,7 @@ function OpsInner() {
             {dailyRows.length === 0 ? (
               <EmptyHint>还没有台账。开书第一周就开始记，否则断更那天你算不出自己掉了多少。</EmptyHint>
             ) : (
-              <TableBox minWidth={640}>
+              <TableBox minWidth={520}>
                   <THead>
                     <tr>
                       <Th className="w-28">日期</Th>
@@ -894,8 +893,15 @@ function OpsInner() {
                             </td>
                             <td className="px-1">
                               <button
-                                onClick={() => db.opsDaily.delete(r.id!)}
-                                className="tap active:bg-danger-bg-strong inline-flex h-6 items-center rounded-md px-1.5 text-small text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-danger-bg hover:text-danger-ink"
+                                onClick={async () => {
+                                  const { id, ...rest } = r
+                                  await db.opsDaily.delete(id!)
+                                  toast(`已删 ${r.date} 这一天的记录`, 'info', {
+                                    label: '撤销',
+                                    run: () => void db.opsDaily.add({ ...rest, createdAt: now(), updatedAt: now() }),
+                                  })
+                                }}
+                                className="inline-flex h-6 items-center rounded-md px-1.5 text-small text-ink-soft/85 transition-colors hover:bg-danger-bg hover:text-danger-ink"
                               >
                                 ×
                               </button>
@@ -919,12 +925,7 @@ function OpsInner() {
             )}
           </Section>
 
-          <div className="panel p-4 text-small leading-relaxed text-ink-soft">
-            <div className="mb-1.5 text-small font-semibold text-ink">这一页能回答的三个问题</div>
-            <p>· 断更风险有多大 —— 看连续更新天数和存稿天数，不看决心。</p>
-            <p>· 追读在哪一章掉 —— 看曲线红点，且先去读上一章的章末。</p>
-            <p>· 这个产能能不能撑到完本 —— 看实际日均与计划日更的偏差，偏差超 20% 就必须改计划。</p>
-          </div>
+
         </div>
       )}
 
@@ -954,7 +955,7 @@ function OpsInner() {
           {publishPlans.length === 0 ? (
             <EmptyHint>还没有发布排期。先把要发的章和日期排上，断更和预热都能提前看见。</EmptyHint>
           ) : (
-            <TableBox minWidth={640}>
+            <TableBox minWidth={520}>
               <THead>
                 <tr>
                   <Th className="w-20">章号</Th>
@@ -985,8 +986,15 @@ function OpsInner() {
                         </td>
                         <td className="px-1">
                           <button
-                            onClick={() => db.publishPlans.delete(r.id!)}
-                            className="tap active:bg-danger-bg-strong inline-flex h-6 items-center rounded-md px-1.5 text-small text-ink-soft/85 transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-danger-bg hover:text-danger-ink"
+                            onClick={async () => {
+                              const { id, ...rest } = r
+                              await db.publishPlans.delete(id!)
+                              toast(`已删第 ${r.chapterNo} 章的排期`, 'info', {
+                                label: '撤销',
+                                run: () => void db.publishPlans.add({ ...rest, createdAt: now(), updatedAt: now() }),
+                              })
+                            }}
+                            className="inline-flex h-6 items-center rounded-md px-1.5 text-small text-ink-soft/85 transition-colors hover:bg-danger-bg hover:text-danger-ink"
                           >
                             ×
                           </button>
@@ -1004,7 +1012,6 @@ function OpsInner() {
         to="/revision"
         nextLabel="⑧ 修订"
         items={[
-          { label: '日更和休息填过', ok: proj.dailyWords > 0 },
           { label: '存稿够安全线', ok: cap.stockDays >= cfg.bufferDays },
           { label: '追读录了 3 章以上', ok: rt.count >= 3 },
           { label: '台账记了 7 天以上', ok: ops.days >= 7 },
