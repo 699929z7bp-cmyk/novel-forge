@@ -121,8 +121,8 @@ try {
   info('计数行', t0)
   check('索引条数 = 6,083（去重后）', /全库\s*6,083\s*条/.test(t0), true)
   check('字数提示是四位数万字级', /\/\s*1\d{2}\s*万字/.test(t0), true)
-  check('全库 chip 显示 6083', (await page.getByRole('button', { name: /^全库 6083$/ }).count()), 1)
-  const chips = await page.locator('button[aria-pressed]').evaluateAll((els) => els.map((e) => e.textContent.trim()).filter((t) => /\s\d+$/.test(t)))
+  check('全库 chip 显示 6083', (await page.getByRole('button', { name: /^全库 6,083$/ }).count()), 1)
+  const chips = await page.locator('button[aria-pressed]').evaluateAll((els) => els.map((e) => e.textContent.trim()).filter((t) => /\s[\d,]+$/.test(t)))
   info('分类 chip 数', chips.length)
   check('分类 chip ≥ 36 个', chips.length >= 36, true)
   check('页面无运行时错误', errors, [])
@@ -148,7 +148,7 @@ try {
   info('医药毒理 空搜索', t2)
   check('分类内空搜索 = 该类全量 15 条', /^15\s*条命中/.test(t2), true)
   check('分类内卡片数 15', await page.locator('article').count(), 15)
-  await page.getByRole('button', { name: /^全库 6083$/ }).click()
+  await page.getByRole('button', { name: /^全库 6,083$/ }).click()
   await sleep(200)
 
   // ---------- 3) 看全文 → 正文真取到了 ----------
@@ -171,7 +171,7 @@ try {
   // ---------- 4) 收进本项目：真写库 ----------
   console.log('STEP  collect')
   const before = (await readTable(page, 'materials')).length
-  await page.getByRole('button', { name: '收进本项目素材卡' }).click()
+  await page.getByRole('button', { name: '收进素材库' }).click()
   await sleep(700)
   const rows = await readTable(page, 'materials')
   check('素材行 +1', rows.length, before + 1)
@@ -181,7 +181,7 @@ try {
   check('新增行带「内置素材」标签', (added?.tags || []).includes('内置素材'), true)
   check('新增行正文以出处行开头', /^【[^】]+】\n/.test(added?.content || ''), true)
   check('新增行 chapterRef 为空（还没引用到某一章）', added?.chapterRef, null)
-  const doneBtn = page.locator('[role="dialog"]').getByRole('button', { name: '已收进本项目' }).first()
+  const doneBtn = page.locator('[role="dialog"]').getByRole('button', { name: '已收进素材库' }).first()
   check('收完按钮变已收录', await doneBtn.isDisabled(), true)
   await page.getByRole('button', { name: '关闭' }).click()
   await sleep(200)
@@ -219,7 +219,7 @@ try {
   const roDetail = await page.locator('[data-testid="lib-detail"]').innerText()
   info('只读下正文字数', roDetail.length)
   check('只读身份能看全文', roDetail.length > 100, true)
-  const roBtn = page.locator('[role="dialog"]').getByRole('button', { name: /收进本项目素材卡|已收进本项目/ }).first()
+  const roBtn = page.locator('[role="dialog"]').getByRole('button', { name: /收进素材库|已收进素材库/ }).first()
   check('只读身份不能收进本项目（按钮禁用）', await roBtn.isDisabled(), true)
 
   console.log(`\nRESULT  ${R.filter(Boolean).length}/${R.length} PASS`)

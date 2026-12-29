@@ -8,7 +8,7 @@ import { Badge, Btn, PageHeader, Section } from '../components/ui'
 import { EntityList, type FieldDef } from '../components/EntityList'
 import { BuiltinLibrary } from '../components/BuiltinLibrary'
 import { ToolKitBoard } from '../components/ToolKitBoard'
-import { can } from '../lib/permission'
+import { can, ROLE_HINT } from '../lib/permission'
 import { useRole } from '../lib/useRole'
 import { noteError } from '../lib/errorLog'
 import { toast } from '../lib/toast'
@@ -155,7 +155,7 @@ function MaterialCards({ projectId, readOnly }: { projectId: ID; readOnly: boole
           没有符合条件的素材。换个类型或清掉标签筛选试试。
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3">
           {shown.map((r) => (
             <article key={r.id} className="flex flex-col rounded-xl border border-line bg-surface p-4">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -230,7 +230,7 @@ function MaterialsInner() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {readOnly && <Badge tone="warn">只读 · {role}</Badge>}
-            <div className="inline-flex rounded-lg border border-line bg-surface p-0.5" role="group" aria-label="素材视图">
+            <div className="inline-flex shrink-0 rounded-lg border border-line bg-surface p-0.5" role="group" aria-label="素材视图">
               <button
                 type="button"
                 aria-pressed={view === 'cards'}
@@ -269,6 +269,12 @@ function MaterialsInner() {
         }
       />
 
+      {readOnly && (
+        <div role="status" className="panel px-4 py-2.5 text-small leading-relaxed text-ink-soft">
+          当前身份「{role}」只读 · {ROLE_HINT[role]}改素材在「协作与权限」切回作者。
+        </div>
+      )}
+
       {view === 'cards' ? (
         <Section title="素材卡片" desc="按类型分组筛；点标签云降噪，勾选多条可批量打标签。">
           <MaterialCards projectId={projectId} readOnly={readOnly} />
@@ -276,14 +282,14 @@ function MaterialsInner() {
       ) : view === 'lib' ? (
         <Section
           title="内置库"
-          desc="随软件带的 6,000+ 条写作模板（选题、开篇、人设、对话、场景、文风、题材套路），搜到合适的点「收进本项目」就变成你自己的素材卡。"
+          desc="随软件带的 6,000+ 条写作模板（选题、开篇、人设、对话、场景、文风、题材套路），搜到合适的点「收进素材库」就变成你自己的素材。"
         >
           <BuiltinLibrary projectId={projectId} readOnly={readOnly} />
         </Section>
       ) : view === 'tools' ? (
         <Section
           title="工具台"
-          desc="内置库里 443 个「带空骨架」的模板：填书名、主角名、类型这些空，直接出一段能喂给 AI 的完整提示词；也能存成素材卡，正文 / 细纲 / 大纲三处都能插。"
+          desc="内置库里 443 个「带空骨架」的模板：填书名、主角名、类型这些空，直接出一段能喂给 AI 的完整提示词；也能收进素材库，正文 / 细纲 / 大纲三处都能插。"
         >
           <ToolKitBoard projectId={projectId} readOnly={readOnly} />
         </Section>
@@ -322,7 +328,7 @@ function MaterialsInner() {
                 to={`/manuscript?index=${r.chapterRef}`}
                 className="mt-2 inline-block text-small font-medium text-brand underline"
               >
-                跳到第 {r.chapterRef} 章 →
+                第 {r.chapterRef} 章 →
               </Link>
             ) : null
           }
