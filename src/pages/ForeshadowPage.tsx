@@ -564,6 +564,8 @@ function ForeshadowInner() {
   const [volumeFilter, setVolumeFilter] = useState('')
   const [chapterFrom, setChapterFrom] = useState('')
   const [chapterTo, setChapterTo] = useState('')
+  /** 章区间按哪一列算：默认「回收章」——这一页的动机就是「哪章该收」 */
+  const [chapterMode, setChapterMode] = useState<'plan' | 'plant'>('plan')
   const lastTrash = useRef<ID | null>(null)
 
   const data = useLiveQuery(async () => {
@@ -604,7 +606,14 @@ function ForeshadowInner() {
   const counts = foreshadowCounts(rows, progress)
 
   const kw = q.trim().toLowerCase()
-  const shown = rows
+  /**
+   * 章号取哪一列。原来的写法是 `plant ?? plan ?? resolved` 猜一个——一条「3 章埋、30 章收」的伏笔
+   * 筛卷二（21–40）会落空，自相矛盾；现在由用户明说按哪一列。
+   */
+  const chapterOf = (f: ForeshadowRow) => (chapterMode === 'plant' ? f.plantChapter : f.planChapter)
+
+  // 状态页签 → 搜索 → 人物 → 卷：先过这几层；章区间单独过，好把「没标章号」的数目点出来
+  const base = rows
     // 三个状态页签互斥：点「未回收」就只看到还没到章的，逾期单独一栏，别让计数和内容对不上
     .filter((f) => (filter === 'all' ? true : foreshadowState(f, progress) === filter))
     .filter((f) => {
@@ -613,27 +622,41 @@ function ForeshadowInner() {
       const hay = `${f.content} ${f.note ?? ''} ${f.plantChapter ?? ''} ${f.planChapter ?? ''} ${f.resolvedChapter ?? ''}`
       return hay.toLowerCase().includes(kw)
     })
-    // 第38项：人物（tag）、卷、章节区间
+    // 第38项：人物筛选
     .filter((f) => {
       if (!tagFilter) return true
-      // 伏笔没有专门的人物字段：按内容里是否提到这个人物名来筛
-      return f.content.includes(tagFilter)
+      // 伏笔没有人物字段：按「内容里提到这个人」筛，人物卡上的别名一起认
+      const person = (data.characters ?? []).find((c) => c.name === tagFilter)
+      const names = [tagFilter, ...(person?.aliases ?? [])].filter((n) => n && n.trim())
+      const hay = `${f.content} ${f.note ?? ''}`
+      return names.some((n) => hay.includes(n))
     })
+    // 第38项：卷筛选（按 id 比，卷改名不会把结果筛空）
     .filter((f) => {
       if (!volumeFilter) return true
-      const ch = f.plantChapter ?? f.planChapter ?? f.resolvedChapter
+      const ch = chapterOf(f)
       if (ch == null) return false
       const vol = chapterVolume(data.volumes, ch)
-      return vol != null && volumeLabel(vol) === volumeFilter
+      return vol != null && String(vol.id ?? vol.index) === volumeFilter
     })
+
+  const fromNum = chapterFrom ? Number(chapterFrom) : null
+  const toNum = chapterTo ? Number(chapterTo) : null
+  const rangeOn = fromNum != null || toNum != null
+  // 起止填反了：按小的到大的算并明说，不给一张空列表
+  const flipped = fromNum != null && toNum != null && fromNum > toNum
+  const lo = fromNum == null ? null : flipped ? Math.min(fromNum, toNum as number) : fromNum
+  const hi = toNum == null ? null : flipped ? Math.max(fromNum as number, toNum) : toNum
+  // 填了区间后，没标章号的条目会被排除——不能静默消失，要把条数报出来
+  const noChapter = rangeOn ? base.filter((f) => chapterOf(f) == null).length : 0
+
+  const shown = base
     .filter((f) => {
-      const from = chapterFrom ? Number(chapterFrom) : null
-      const to = chapterTo ? Number(chapterTo) : null
-      if (from == null && to == null) return true
-      const ch = f.plantChapter ?? f.planChapter ?? f.resolvedChapter
+      if (!rangeOn) return true
+      const ch = chapterOf(f)
       if (ch == null) return false
-      if (from != null && ch < from) return false
-      if (to != null && ch > to) return false
+      if (lo != null && ch < lo) return false
+      if (hi != null && ch > hi) return false
       return true
     })
     .sort((a, b) => {
@@ -644,6 +667,16 @@ function ForeshadowInner() {
       if (pa !== pb) return pa - pb
       return (a.plantChapter ?? 99999) - (b.plantChapter ?? 99999)
     })
+
+  // 清空筛选要连搜索一起清：搜索也是一层筛选，用户不知道它没被清
+  const hasFilter = !!(kw || tagFilter || volumeFilter || chapterFrom || chapterTo)
+  const clearAll = () => {
+    setQ('')
+    setTagFilter('')
+    setVolumeFilter('')
+    setChapterFrom('')
+    setChapterTo('')
+  }
 
   const nextFree = progress + 1
   const nearest = nearestPlanChapter(rows)
@@ -787,99 +820,135 @@ function ForeshadowInner() {
         </p>
       </Section>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {TABS.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => setFilter(t.key)}
-              aria-pressed={filter === t.key}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-small transition-[color,background-color,border-color] ${
-                filter === t.key
-                  ? 'border-brand/45 bg-brand/8 font-medium text-brand'
-                  : 'border-line text-ink-soft hover:bg-surface hover:text-ink'
-              }`}
-            >
-              {t.key === 'late' && counts.late > 0 && (
-                <span className="h-1.5 w-1.5 rounded-full bg-danger-dot" aria-hidden />
-              )}
-              {t.label}
-              <span
-                className={`tabular-nums ${
-                  t.key === 'late' && counts.late > 0 ? 'text-danger-ink/90' : 'text-ink-soft/85'
+      {/*
+        一条工具栏：上面一行是 4 个页签 + 搜索，下面一行是 人物 / 卷 / 章区间 / 命中数。
+        原来页签行 + 筛选条是两块、各有边框和内边距，960 下白占 27px（D6）。
+        960 是桌面最小窗口，这一行在 960 仍可能折（M7 是全页唯一保留的 wrap），1280 起只占两行。
+      */}
+      <div className="rounded-lg border border-line bg-paper/50 px-2.5 py-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {TABS.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setFilter(t.key)}
+                aria-pressed={filter === t.key}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-small transition-[color,background-color,border-color] ${
+                  filter === t.key
+                    ? 'border-brand/45 bg-brand/8 font-medium text-brand'
+                    : 'border-line text-ink-soft hover:bg-surface hover:text-ink'
                 }`}
               >
-                {counts[t.key]}
-              </span>
-            </button>
-          ))}
+                {t.key === 'late' && counts.late > 0 && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-danger-dot" aria-hidden />
+                )}
+                {t.label}
+                <span
+                  className={`tabular-nums ${
+                    t.key === 'late' && counts.late > 0 ? 'text-danger-ink/90' : 'text-ink-soft/85'
+                  }`}
+                >
+                  {counts[t.key]}
+                </span>
+              </button>
+            ))}
+          </div>
+          {/* 同理：Input 的基准类带 w-full，定宽会被压掉，这里直接写 ctl（D7） */}
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            aria-label="搜索伏笔"
+            placeholder={`搜内容 / 思路 / 章号（共 ${rows.length} 条）`}
+            className="ctl ml-auto h-7 w-[220px] shrink-0 px-2.5 py-0 text-small"
+          />
         </div>
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={`搜内容 / 思路 / 章号（共 ${rows.length} 条）`}
-          className="w-full max-w-[240px] py-1 text-small"
-        />
-      </div>
-
-      {/* 第38项：人物 / 卷 / 章节区间筛选；有筛选生效时给出清空入口 */}
-      <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-paper/50 px-2.5 py-2 text-small">
-        <span className="text-ink-soft/85">筛选</span>
-        <select
-          aria-label="按人物筛选"
-          value={tagFilter}
-          onChange={(e) => setTagFilter(e.target.value)}
-          className="ctl h-7 max-w-[140px] py-0 text-small"
-        >
-          <option value="">全部人物</option>
-          {(data.characters ?? []).filter((c) => c.name?.trim()).map((c) => (
-            <option key={c.id ?? c.name} value={c.name}>{c.name}</option>
-          ))}
-        </select>
-        <select
-          aria-label="按卷筛选"
-          value={volumeFilter}
-          onChange={(e) => setVolumeFilter(e.target.value)}
-          className="ctl h-7 max-w-[120px] py-0 text-small"
-        >
-          <option value="">全部卷</option>
-          {data.volumes.slice().sort((a, b) => a.index - b.index).map((v) => (
-            <option key={v.id ?? v.index} value={volumeLabel(v)}>{volumeLabel(v)}</option>
-          ))}
-        </select>
-        <span className="flex items-center gap-1 text-ink-soft/85">
-          章
-          <Input
-            type="number"
-            min={1}
-            aria-label="起始章"
-            value={chapterFrom}
-            onChange={(e) => setChapterFrom(e.target.value)}
-            placeholder="起"
-            className="h-7 w-14 px-1.5 py-0 text-small"
-          />
-          <span className="text-ink-soft/60">–</span>
-          <Input
-            type="number"
-            min={1}
-            aria-label="结束章"
-            value={chapterTo}
-            onChange={(e) => setChapterTo(e.target.value)}
-            placeholder="止"
-            className="h-7 w-14 px-1.5 py-0 text-small"
-          />
-        </span>
-        {(tagFilter || volumeFilter || chapterFrom || chapterTo) && (
-          <button
-            type="button"
-            onClick={() => { setTagFilter(''); setVolumeFilter(''); setChapterFrom(''); setChapterTo('') }}
-            className="ml-auto text-brand/100 hover:text-brand"
+        <div className="mt-1.5 flex flex-wrap items-center gap-2 border-t border-line/60 pt-1.5">
+          <span className="text-ink-soft/85">筛选</span>
+          {/* 「全部人物」= 内容里提到过这个人；伏笔没有人物外键，标签直接写清口径 */}
+          <select
+            aria-label="按人物筛选（内容里提到）"
+            title="伏笔没有人物字段，这里按「内容里有没有提到这个名字」筛，人物卡上的别名也算"
+            value={tagFilter}
+            onChange={(e) => setTagFilter(e.target.value)}
+            className="ctl h-7 max-w-[130px] py-0 text-small"
           >
-            清空筛选
-          </button>
+            <option value="">全部人物</option>
+            {(data.characters ?? []).filter((c) => c.name?.trim()).map((c) => (
+              <option key={c.id ?? c.name} value={c.name}>{c.name}</option>
+            ))}
+          </select>
+          <select
+            aria-label="按卷筛选"
+            value={volumeFilter}
+            onChange={(e) => setVolumeFilter(e.target.value)}
+            className="ctl h-7 max-w-[110px] py-0 text-small"
+          >
+            <option value="">全部卷</option>
+            {data.volumes.slice().sort((a, b) => a.index - b.index).map((v) => (
+              <option key={v.id ?? v.index} value={String(v.id ?? v.index)}>{volumeLabel(v)}</option>
+            ))}
+          </select>
+          <span className="flex items-center gap-1 text-ink-soft/85">
+            <select
+              aria-label="章号按哪一列"
+              title="区间按哪一列章号算：默认回收章（哪章该收），也可以按埋点章"
+              value={chapterMode}
+              onChange={(e) => setChapterMode(e.target.value === 'plant' ? 'plant' : 'plan')}
+              className="ctl h-7 py-0 pl-1.5 pr-5 text-small"
+            >
+              <option value="plan">回收章</option>
+              <option value="plant">埋点章</option>
+            </select>
+            第
+            <input
+              type="number"
+              min={1}
+              aria-label="起始章"
+              value={chapterFrom}
+              onChange={(e) => setChapterFrom(e.target.value)}
+              placeholder="起"
+              /* Input 的基准类带 w-full，定宽会被它压掉——这里直接写 ctl，宽度说了算（D7） */
+              className="ctl h-7 w-14 shrink-0 px-1 py-0 text-center text-small tabular-nums"
+            />
+            <span className="text-ink-soft/60">–</span>
+            <input
+              type="number"
+              min={1}
+              aria-label="结束章"
+              value={chapterTo}
+              onChange={(e) => setChapterTo(e.target.value)}
+              placeholder="止"
+              className="ctl h-7 w-14 shrink-0 px-1 py-0 text-center text-small tabular-nums"
+            />
+            章
+          </span>
+          <span className="ml-auto tabular-nums text-ink-soft/85" aria-live="polite">命中 {shown.length} 条</span>
+          {hasFilter && (
+            <button
+              type="button"
+              onClick={clearAll}
+              className="text-brand/100 hover:text-brand"
+            >
+              清空筛选
+            </button>
+          )}
+        </div>
+        {(flipped || noChapter > 0) && (
+          <p className="mt-1 text-small">
+            {flipped && (
+              <span className="text-danger-ink">
+                起章比止章大，已按 {lo}–{hi} 章算。
+              </span>
+            )}
+            {flipped && noChapter > 0 && ' '}
+            {noChapter > 0 && (
+              <span className="text-warn-ink-soft">
+                另有 {noChapter} 条没标{chapterMode === 'plant' ? '埋点' : '回收'}章，没算进区间。
+              </span>
+            )}
+          </p>
         )}
-        <span className="tabular-nums text-ink-soft/85" aria-live="polite">命中 {shown.length} 条</span>
       </div>
 
       {shown.length === 0 ? (
