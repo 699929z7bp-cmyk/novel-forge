@@ -101,7 +101,7 @@ export function ToolKitBoard({ projectId, readOnly }: { projectId: ID; readOnly:
     return (
       <div className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-small leading-relaxed text-warn-ink-soft">
         {err}
-        <div className="mt-1 text-ink-soft">大概率是构建时没生成 tools.json：跑一次 npm run build 就好。</div>
+        <div className="mt-1 text-ink-soft">工具索引没随安装包一起装上。重启应用试试；还不行就重装或升级一次墨稿。</div>
       </div>
     )
   }
