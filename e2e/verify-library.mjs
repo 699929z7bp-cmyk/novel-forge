@@ -122,9 +122,19 @@ try {
   check('索引条数 = 6,083（去重后）', /全库\s*6,083\s*条/.test(t0), true)
   check('字数提示是四位数万字级', /\/\s*1\d{2}\s*万字/.test(t0), true)
   check('全库 chip 显示 6083', (await page.getByRole('button', { name: /^全库 6,083$/ }).count()), 1)
-  const chips = await page.locator('button[aria-pressed]').evaluateAll((els) => els.map((e) => e.textContent.trim()).filter((t) => /\s[\d,]+$/.test(t)))
+  const chipTexts = () =>
+    page.locator('button[aria-pressed]').evaluateAll((els) =>
+      els.map((e) => e.textContent.trim()).filter((t) => /\s[\d,]+$/.test(t)),
+    )
+  /* 批次 D（S-33）：36 个分类全铺是 6 行、约 300 px，默认只给 12 个，点「展开全部」才铺满 */
+  const chipsClosed = await chipTexts()
+  info('默认 chip 数', chipsClosed.length)
+  check('默认只铺 12 个分类（+全库共 13 个 chip）', chipsClosed.length, 13)
+  await page.getByRole('button', { name: /^展开全部 \d+ 类$/ }).click()
+  await sleep(200)
+  const chips = await chipTexts()
   info('分类 chip 数', chips.length)
-  check('分类 chip ≥ 36 个', chips.length >= 36, true)
+  check('展开后分类 chip ≥ 36 个', chips.length >= 36, true)
   check('页面无运行时错误', errors, [])
 
   // ---------- 2) 多关键词搜索 ----------

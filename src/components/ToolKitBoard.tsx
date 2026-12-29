@@ -135,7 +135,7 @@ export function ToolKitBoard({ projectId, readOnly }: { projectId: ID; readOnly:
         >
           全部 {tools.length}
         </button>
-        {cats.slice(0, 12).map((c) => (
+        {cats.map((c) => (
           <button
             key={c.cat}
             type="button"
@@ -146,13 +146,10 @@ export function ToolKitBoard({ projectId, readOnly }: { projectId: ID; readOnly:
             {c.cat} {c.n}
           </button>
         ))}
-        {cats.length > 12 && (
-          <span className="px-1 text-micro text-ink-soft">还有 {cats.length - 12} 类 · 用搜索更快</span>
-        )}
       </div>
 
       <div className="grid grid-cols-[minmax(0,340px)_minmax(0,1fr)] gap-3">
-        <div className="space-y-1.5 rounded-xl border border-line bg-surface p-2">
+        <div className="max-h-[540px] space-y-1.5 overflow-y-auto rounded-xl border border-line bg-surface p-2">
           {shown.length === 0 && (
             <p className="rounded-lg border border-dashed border-line px-2 py-6 text-center text-small text-ink-soft">
               没搜到。换个短词，或者清掉分类再试。
