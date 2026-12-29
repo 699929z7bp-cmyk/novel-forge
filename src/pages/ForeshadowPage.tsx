@@ -9,7 +9,7 @@ import { RequireProject } from '../components/RequireProject'
 import { RowMaterial } from '../components/RowMaterial'
 import { insertIntoField } from '../lib/fieldInsert'
 import { trackField } from '../lib/fieldTarget'
-import { Btn, Checkbox, EmptyHint, Input, PageHeader, Section, StatCard, Textarea } from '../components/ui'
+import { Btn, Checkbox, EmptyHint, Input, PageHeader, Section, Textarea } from '../components/ui'
 import { NextStepBar } from '../components/NextStepBar'
 import { useApp } from '../store/app'
 import type { Filter } from '../lib/foreshadow'
@@ -698,22 +698,14 @@ function ForeshadowInner() {
         </div>
       )}
 
-      <div className="grid grid-cols-4 gap-3">
-        <StatCard
-          label="未回收"
-          value={counts.open}
-          unit="条"
-          hint={counts.late ? `另有 ${counts.late} 条已过回收章` : '都还没到回收章'}
-          tone="neutral"
-        />
-        <StatCard label="已逾期" value={counts.late} unit="条" hint="计划回收章 ≤ 当前写作章" tone={counts.late ? 'danger' : 'neutral'} />
-        <StatCard label="已回收" value={counts.resolved} unit="条" hint="勾掉后沉到列表底部" tone="neutral" />
-        <StatCard label="当前进度" value={progress} unit="章" hint="只按有正文的章算，与总览同口径" tone="neutral" />
-      </div>
-
       <Section
         title="埋收节奏"
         desc="上一排埋点，下一排回收。看着空的那几章，就是读者手里什么都没有的那几章；红柱子挨在一起的，是要在同一章里收一堆。40 章一页，可以往前翻。"
+        actions={
+          <span className="text-small tabular-nums text-ink-soft/85" title="只按有正文的章算，与总览同口径">
+            写到第 <b className="font-semibold text-ink">{progress}</b> 章
+          </span>
+        }
       >
         {counts.all === 0 ? (
           <EmptyHint>还没有伏笔。先记一条，给埋点章号填上「第 1 章」，这条时间轴就长出来了。</EmptyHint>
@@ -750,14 +742,24 @@ function ForeshadowInner() {
               key={t.key}
               type="button"
               onClick={() => setFilter(t.key)}
+              aria-pressed={filter === t.key}
               className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-small transition-[color,background-color,border-color] ${
                 filter === t.key
                   ? 'border-brand/45 bg-brand/8 font-medium text-brand'
                   : 'border-line text-ink-soft hover:bg-surface hover:text-ink'
               }`}
             >
+              {t.key === 'late' && counts.late > 0 && (
+                <span className="h-1.5 w-1.5 rounded-full bg-danger-dot" aria-hidden />
+              )}
               {t.label}
-              <span className="tabular-nums opacity-70">{counts[t.key]}</span>
+              <span
+                className={`tabular-nums ${
+                  t.key === 'late' && counts.late > 0 ? 'text-danger-ink/90' : 'text-ink-soft/85'
+                }`}
+              >
+                {counts[t.key]}
+              </span>
             </button>
           ))}
         </div>

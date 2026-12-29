@@ -118,8 +118,9 @@ try {
   // ① 逾期口径：细纲排到 60 章、正文到 20 章，计划第 30 章不该判逾期
   const lateCount = await page.locator('button:has-text("已逾期") span.tabular-nums').first().innerText()
   check('逾期与总览同口径：未写到第 30 章不算逾期', lateCount.trim(), '0')
-  const progressCard = await page.locator('text=当前进度').first().locator('..').innerText()
-  check('进度基准取已写章号 20', progressCard.includes('20'), true)
+  // 批次 A：统计卡已删，「写到第 N 章」并入埋收节奏标题右侧
+  const progressTag = await page.locator('p, span').filter({ hasText: /^写到第\s*\d+\s*章$/ }).first().innerText()
+  check('进度基准取已写章号 20（埋收节奏标题右侧）', progressTag.replace(/\s/g, ''), '写到第20章')
 
   // ② 只读门控（伏笔簿）：按钮禁用 + 脚本直接写库也被拦
   await setRole(page, '只读')
