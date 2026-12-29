@@ -2,7 +2,7 @@
  * 工具台：443 个可填模板（从内置库里认出来的「带空骨架」）。
  *
  * 用法是三步：选模板 → 填空 → 生成一段完整提示词。
- * 生成结果可以复制走，也可以存进本项目素材卡 —— 存了之后正文页 / 细纲 / 大纲三处都能直接插。
+ * 生成结果可以复制走，也可以收进素材库 —— 收进之后正文页 / 细纲 / 大纲三处都能直接插。
  *
  * 为什么不做「点一下就 AI 写完整篇」：那需要 key、需要等、需要花钱，而且资深作者本来就有自己惯用的模型；
  * 这里只解决「把骨架拼好」这一件最烦的事 —— 5 个空逐个手改，比写正文还累。
@@ -62,7 +62,7 @@ export function ToolKitBoard({ projectId, readOnly }: { projectId: ID; readOnly:
     const text = fillPrompt(body, values)
     setOut(text)
     if (missing.length) toast(`还有 ${missing.length} 个空没填，生成结果里保留着原占位`)
-    else toast('生成好了，可以复制或存进素材卡')
+    else toast('生成好了，可以复制或收进素材库')
   }
 
   const copy = async () => {
@@ -90,7 +90,7 @@ export function ToolKitBoard({ projectId, readOnly }: { projectId: ID; readOnly:
         createdAt: now(),
         updatedAt: now(),
       } as never)
-      toast('已存进素材卡，正文 / 细纲 / 大纲里都能插')
+      toast('已收进素材库，正文 / 细纲 / 大纲里都能插')
     } catch (e) {
       noteError(e, 'toolkit-save')
       toast('没存进本机；再试一次', 'error')
@@ -254,7 +254,7 @@ export function ToolKitBoard({ projectId, readOnly }: { projectId: ID; readOnly:
                     <div className="flex items-center gap-2">
                       <Btn size="xs" onClick={() => void copy()} data-testid="tool-copy">复制</Btn>
                       <Btn size="xs" variant="ghost" disabled={readOnly} onClick={() => void save()} data-testid="tool-save">
-                        存进素材卡
+                        收进素材库
                       </Btn>
                     </div>
                   </div>

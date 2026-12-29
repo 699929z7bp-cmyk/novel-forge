@@ -26,7 +26,7 @@ import {
  * 三条硬规矩：
  * 1) 索引只在第一次切到这个 tab 时取一次，取不到就明确说「没取到」，不装作空库；
  * 2) 正文按分类分片懒加载，点开某条才取，不在列表里把 104 万字一次读进来；
- * 3) 收进本项目 = 真写进 materials 表（带 lib:id 标签），不是只做个「已收藏」按钮糊人。
+ * 3) 收进素材库 = 真写进 materials 表（带 lib:id 标签），不是只做个「已收藏」按钮糊人。
  */
 export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnly: boolean }) {
   const [index, setIndex] = useState<LibIndex | null>(null)
@@ -98,7 +98,7 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
           now: now(),
         }), gid: newGid() },
       )
-      toast(`「${it.title}」已收进本项目素材卡`, 'ok')
+      toast(`「${it.title}」已收进素材库`, 'ok')
     } catch (err) {
       noteError(err, 'library-collect')
       toast('没收进本机；再试一次', 'error')
@@ -139,7 +139,7 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
         />
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink-soft">
           <span data-testid="lib-count">
-            {result?.total ?? 0} 条命中 · 全库 {index.items.length.toLocaleString()} 条 / {(totalChars / 10000).toFixed(0)} 万字
+            {result?.total?.toLocaleString() ?? 0} 条命中 · 全库 {index.items.length.toLocaleString()} 条 / {(totalChars / 10000).toFixed(0)} 万字
           </span>
           <span className="text-ink-soft/85">索引只在切到内置库时取一次，正文点开那条才取</span>
         </div>
@@ -154,7 +154,7 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
             cat === 'all' ? 'border-brand/45 bg-brand/8 font-medium text-brand' : 'border-line text-ink-soft hover:text-ink'
           }`}
         >
-          全库 {index.items.length}
+          全库 {index.items.length.toLocaleString()}
         </button>
         {index.cats.map((c) => (
           <button
@@ -166,7 +166,7 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
               cat === c.key ? 'border-brand/45 bg-brand/8 font-medium text-brand' : 'border-line text-ink-soft hover:text-ink'
             }`}
           >
-            {c.name} {c.n}
+            {c.name} {c.n.toLocaleString()}
           </button>
         ))}
       </div>
@@ -184,7 +184,7 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
                 onClick={() => setCat(c.key)}
                 className="rounded-lg border border-line px-2.5 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
               >
-                {c.name} <span className="opacity-60">{c.n}</span>
+                {c.name} <span className="opacity-60">{c.n.toLocaleString()}</span>
               </button>
             ))}
           </div>
@@ -196,7 +196,7 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
           没搜到。换个更短的词试试（「退婚」比「开篇退婚逆袭」好搜）。
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3">
           {(result?.hits ?? []).map((it) => {
             const got = isCollected(mine ?? [], it.id)
             return (
@@ -269,7 +269,7 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
                 disabled={readOnly || busy || !shard || isCollected(mine ?? [], open.id)}
                 onClick={() => void collect(open, shard)}
               >
-                {isCollected(mine ?? [], open.id) ? '已收进本项目' : '收进本项目素材卡'}
+                {isCollected(mine ?? [], open.id) ? '已收进素材库' : '收进素材库'}
               </Btn>
             </div>
           </div>

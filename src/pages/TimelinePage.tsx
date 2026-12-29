@@ -7,7 +7,7 @@ import { RequireProject } from '../components/RequireProject'
 import { Badge, PageHeader, Section } from '../components/ui'
 import { EntityList, type FieldDef } from '../components/EntityList'
 import { RowMaterial } from '../components/RowMaterial'
-import { can } from '../lib/permission'
+import { can, ROLE_HINT } from '../lib/permission'
 import { useRole } from '../lib/useRole'
 import { noteError } from '../lib/errorLog'
 import { toast } from '../lib/toast'
@@ -141,7 +141,7 @@ function TimelineInner() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {readOnly && <Badge tone="warn">只读 · {role}</Badge>}
-            <div className="inline-flex rounded-lg border border-line bg-surface p-0.5" role="group" aria-label="年表视图">
+            <div className="inline-flex shrink-0 rounded-lg border border-line bg-surface p-0.5" role="group" aria-label="年表视图">
               <button
                 type="button"
                 aria-pressed={view === 'axis'}
@@ -162,6 +162,11 @@ function TimelineInner() {
           </div>
         }
       />
+      {readOnly && (
+        <div role="status" className="panel px-4 py-2.5 text-small leading-relaxed text-ink-soft">
+          当前身份「{role}」只读 · {ROLE_HINT[role]}改年表在「协作与权限」切回作者。
+        </div>
+      )}
       {view === 'axis' ? (
         <Section
           title="历史时间轴"
