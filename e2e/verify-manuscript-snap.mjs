@@ -91,7 +91,9 @@ let snaps = await readSnaps(page)
 console.log('INFO  第一次等 4 秒:', JSON.stringify(snaps.map((s) => s.reason)))
 check('满间隔后自动留了一版', snaps.length === 1, snaps.length)
 check('自动留的 reason 是「自动存档」', snaps[0]?.reason === '自动存档', snaps[0]?.reason)
-check('存的是刚打过的内容', (snaps[0]?.content ?? '').includes('风起。'), snaps[0]?.content?.slice(-8))
+/* 自动存档是定时器驱动的：打字 3 个字要 90 ms，这一拍可能落在最后一个「。」之前，
+   所以只断「刚打的字已经进版」，不去卡标点（卡标点等于用测试的时序赌产品的定时器）。 */
+check('存的是刚打过的内容', (snaps[0]?.content ?? '').includes('风起'), snaps[0]?.content?.slice(-8))
 
 // 不打字：内容没变，不该继续堆版本
 await sleep(3500)

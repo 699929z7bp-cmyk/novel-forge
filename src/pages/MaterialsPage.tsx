@@ -237,9 +237,9 @@ function MaterialCards({
                   type="button"
                   onClick={() => r.id != null && onOpenInList(r.id)}
                   className="min-w-0 flex-1 truncate text-left font-medium text-ink transition-colors hover:text-brand"
-                  title={`${r.title || '未命名素材'} · 点开编辑`}
+                  title={`${r.title || '未命名'} · 点开编辑`}
                 >
-                  {r.title || '未命名素材'}
+                  {r.title || '未命名'}
                 </button>
               </div>
               <p className={`mt-2 whitespace-pre-wrap text-small leading-relaxed text-ink-soft ${tooLong ? 'line-clamp-4' : ''}`}>
@@ -401,7 +401,7 @@ function MaterialsInner() {
       )}
 
       {view === 'cards' ? (
-        <Section title="素材卡片" desc="按类型分组筛；点标签云降噪，勾选多条可批量打标签。">
+        <Section title="素材卡片" desc="按类型、标签、引用状态筛；勾选多条可批量打标签，点标题直接打开这一条。">
           <MaterialCards projectId={projectId} readOnly={readOnly} onAddFirst={() => void addMaterial()} onOpenInList={openInList} />
         </Section>
       ) : view === 'lib' ? (

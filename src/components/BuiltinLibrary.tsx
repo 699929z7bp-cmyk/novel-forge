@@ -114,7 +114,7 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
     return (
       <div className="rounded-xl border border-warn/40 bg-warn/[0.06] px-4 py-6 text-small text-ink-soft">
         <p className="font-medium text-ink">内置库没加载出来</p>
-        <p className="mt-1">{loadErr}。素材文件在 <code>public/library/</code>，先在仓库里跑一次 <code>node scripts/build-library.mjs</code>。</p>
+        <p className="mt-1">{loadErr}。素材文件没随安装包一起装上：重启应用试试；还不行就重装或升级一次墨稿。</p>
         <Btn size="sm" className="mt-3" onClick={() => window.location.reload()}>重试</Btn>
       </div>
     )
@@ -224,7 +224,7 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
       )}
 
       {open && (
-        <Dialog label={`内置素材 ${open.title}`} onClose={() => setOpen(null)} panelClassName="w-[min(860px,94vw)] max-h-[86vh] overflow-hidden rounded-2xl border border-line bg-paper shadow-xl">
+        <Dialog label={`内置素材 ${open.title}`} onClose={() => setOpen(null)} panelClassName="w-[860px] max-h-[560px] overflow-hidden rounded-2xl border border-line bg-paper shadow-xl">
           <div className="flex items-start gap-2 border-b border-line px-4 py-3">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -236,7 +236,7 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
             </div>
             <Btn size="xs" variant="ghost" onClick={() => setOpen(null)}>关闭</Btn>
           </div>
-          <div className="max-h-[62vh] overflow-auto px-4 py-3" data-testid="lib-detail">
+          <div className="max-h-[400px] overflow-auto px-4 py-3" data-testid="lib-detail">
             {shardErr ? (
               <p className="text-small text-warn">{shardErr}</p>
             ) : !shard ? (
