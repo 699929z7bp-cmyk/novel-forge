@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
@@ -204,18 +204,20 @@ function ForeshadowItem({
             </span>
           ) : null}
         </span>
-        <span className="shrink-0 pl-1.5 text-right text-small leading-[1.6] tabular-nums text-ink-soft/85">
-          <span className={`block ${state === 'late' ? 'text-danger-ink' : ''}`}>
-            {draft.planChapter != null ? `第${draft.planChapter}章收` : '未定回收'}
-            {over > 0 ? <span className="ml-1 text-danger-ink">超{over}</span> : null}
-          </span>
-          <span className="block text-ink-soft/85">
-            {draft.plantChapter != null ? `第${draft.plantChapter}章埋` : '未标埋点'}
-          </span>
+        {/* 埋 → 收 一行说完：一行伏笔的右侧只该回答「埋在哪、收在哪、欠几章」 */}
+        <span
+          className={`shrink-0 pl-3 text-right text-small leading-[1.6] tabular-nums ${
+            state === 'late' ? 'text-danger-ink' : 'text-ink-soft/85'
+          }`}
+          title={vol ? `${volumeLabel(vol)}${draft.plantChapter != null ? ` · 埋在第${draft.plantChapter}章` : ''}` : undefined}
+        >
+          {draft.plantChapter != null ? `第${draft.plantChapter}章埋` : '未标埋点'}
+          <span className="px-1 text-ink-soft/45">→</span>
+          {draft.planChapter != null ? `第${draft.planChapter}章收` : '未定回收'}
+          {over > 0 ? <span className="ml-1 text-danger-ink">超{over}</span> : null}
           {draft.resolved && draft.resolvedChapter != null && (
-            <span className="block text-brand/100">实收第{draft.resolvedChapter}章</span>
+            <span className="ml-1 text-brand/100">实收第{draft.resolvedChapter}章</span>
           )}
-          {vol && <span className="block text-brand/100">{volumeLabel(vol)}</span>}
         </span>
       </button>
 
@@ -622,12 +624,8 @@ function ForeshadowInner() {
               : f.planChapter == null
                 ? '没定回收章'
                 : `第 ${f.planChapter} 章收`,
-        hint:
-          s === 'late'
-            ? `最早的第 ${f.planChapter} 章就该收了`
-            : f.planChapter == null
-              ? '不排章就不会算逾期，也不会被提醒'
-              : undefined,
+        // 逾期组有 6 条时可能从第 5 章散到第 22 章，hint 在分组结束后按区间重算
+        hint: f.planChapter == null ? '不排章就不会算逾期，也不会被提醒' : undefined,
         count: 0,
         items: [],
       })
@@ -635,6 +633,16 @@ function ForeshadowInner() {
     const g = groups[groups.length - 1]
     g.items.push(f)
     g.count += 1
+  }
+
+  // 逾期组报区间：只报第一条会让人以为整组都欠在第 5 章
+  for (const g of groups) {
+    if (g.key !== 'late') continue
+    const chs = g.items.map((f) => f.planChapter).filter((c): c is number => c != null)
+    if (!chs.length) continue
+    const lo = Math.min(...chs)
+    const hi = Math.max(...chs)
+    g.hint = lo === hi ? `第 ${lo} 章就该收了` : `最早第 ${lo} 章、最晚第 ${hi} 章就该收了`
   }
 
   const add = async () => {
@@ -841,43 +849,49 @@ function ForeshadowInner() {
                 : '这一栏是空的。'}
         </EmptyHint>
       ) : (
-        <div className="space-y-3">
-          {groups.map((g) => (
-            <div key={g.key} className="space-y-2">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5">
-                <span className={`text-small font-medium ${g.key === 'late' ? 'text-danger-ink/85' : 'text-ink-soft/85'}`}>
-                  {g.label}
-                </span>
-                <span className="text-small tabular-nums text-ink-soft/85">{g.count} 条</span>
-                {g.key.startsWith('open|') && g.count >= 3 && (
-                  <span className="rounded bg-warn-bg-strong px-1 py-0.5 text-small text-warn-ink-soft">
-                    这一章收得有点挤
-                  </span>
+        <div className="space-y-2">
+          {groups.map((g) => {
+            // 单条伏笔不画组头：组头写的「第 24 章收」，那一行右侧已经写着，等于同一句话说两遍
+            const showHead = g.items.length >= 2 || g.key === 'late' || g.key === 'none'
+            return (
+              <Fragment key={g.key}>
+                {showHead && (
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-2">
+                    <span className={`text-small font-medium ${g.key === 'late' ? 'text-danger-ink/85' : 'text-ink-soft/85'}`}>
+                      {g.label}
+                    </span>
+                    <span className="text-small tabular-nums text-ink-soft/85">{g.count} 条</span>
+                    {g.key.startsWith('open|') && g.count >= 3 && (
+                      <span className="rounded bg-warn-bg-strong px-1 py-0.5 text-small text-warn-ink-soft">
+                        这一章收得有点挤
+                      </span>
+                    )}
+                    {g.hint && <span className="text-small text-ink-soft/85">{g.hint}</span>}
+                    <span className="h-px flex-1 bg-line/60" />
+                  </div>
                 )}
-                {g.hint && <span className="text-small text-ink-soft/85">{g.hint}</span>}
-                <span className="h-px flex-1 bg-line/60" />
-              </div>
-              {g.items.map((f) => (
-                <ForeshadowItem
-                  key={f.id}
-                  f={f}
-                  progress={progress}
-                  nextFree={nextFree}
-                  expanded={expanded === f.id}
-                  onToggle={() => setExpanded(expanded === f.id ? null : f.id!)}
-                  onDeleted={(trashId) => {
-                    lastTrash.current = trashId
-                    if (expanded === f.id) setExpanded(null)
-                  }}
-                  onRestored={() => {
-                    lastTrash.current = null
-                  }}
-                  volumes={data.volumes}
-                  readOnly={readOnly}
-                />
-              ))}
-            </div>
-          ))}
+                {g.items.map((f) => (
+                  <ForeshadowItem
+                    key={f.id}
+                    f={f}
+                    progress={progress}
+                    nextFree={nextFree}
+                    expanded={expanded === f.id}
+                    onToggle={() => setExpanded(expanded === f.id ? null : f.id!)}
+                    onDeleted={(trashId) => {
+                      lastTrash.current = trashId
+                      if (expanded === f.id) setExpanded(null)
+                    }}
+                    onRestored={() => {
+                      lastTrash.current = null
+                    }}
+                    volumes={data.volumes}
+                    readOnly={readOnly}
+                  />
+                ))}
+              </Fragment>
+            )
+          })}
         </div>
       )}
 
