@@ -862,6 +862,9 @@ html.dark .panel {
 }
 /* 顶栏：不透明纸面 + 底部一道线 + 4px 极淡投影，滚动时始终压住内容 */
 .hdr-paper {
+  /* 顶栏按自身宽度降级，不跟视口断点走：侧栏展开 228 / 折叠 52 会让顶栏差 176px，
+     视口断点看不见这个差异（这也是全站不再用 sm:/md:/lg: 的原因） */
+  container-type: inline-size;
   background-color: var(--color-paper);
   box-shadow:
     0 1px 0 var(--color-line),
@@ -871,6 +874,14 @@ html.dark .hdr-paper {
   box-shadow:
     0 1px 0 var(--color-line),
     0 6px 14px -10px rgba(0, 0, 0, 0.75);
+}
+/* 顶栏窄到 760px 以下（960 窗口 + 侧栏展开 = 732px）：只撤「键帽提示」和「今日字数」两条纯信息，
+   保住书名 / 页名 / 搜索 / 铃 / 云 / 保存 / 纸感（控件带文字，不靠猜）。今日字数在总览与侧栏仍有。 */
+@container (max-width: 760px) {
+  .hdr-kbd,
+  .hdr-today {
+    display: none;
+  }
 }
 /* 侧栏：纸纹 + 右侧 1px 压印线 */
 .tex-panel {

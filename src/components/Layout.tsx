@@ -765,7 +765,7 @@ export function Layout() {
         <SidebarContent {...sidebarProps} collapsed={collapsed} onToggleCollapse={toggleCollapse} />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="hdr-paper sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 print:hidden px-7">
+        <header className="hdr-paper sticky top-0 z-20 grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 print:hidden px-7">
           <div className="flex min-w-0 items-center gap-2">
             <nav aria-label="面包屑" className="flex min-w-0 items-center gap-1.5">
               <ol className="flex min-w-0 items-center gap-1.5">
@@ -775,7 +775,7 @@ export function Layout() {
                       <Link
                         to="/overview"
                         title={current.title || '未命名作品'}
-                        className="max-w-[170px] shrink-0 truncate rounded-md px-1 py-0.5 text-small leading-none text-ink-soft/85 transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
+                        className="min-w-0 max-w-[170px] truncate rounded-md px-1 py-0.5 text-small leading-none text-ink-soft/85 transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
                       >
                         {current.title || '未命名作品'}
                       </Link>
@@ -788,8 +788,8 @@ export function Layout() {
                 <li aria-hidden className="select-none px-0.5 text-small text-ink-soft/60">
                   /
                 </li>
-                <li className="min-w-0 shrink">
-                  <span aria-current="page" title={pageLabel} className="block max-w-[280px] truncate text-body font-semibold tracking-tight text-ink">
+                <li className="flex min-w-0 flex-1 items-center">
+                  <span aria-current="page" title={pageLabel} className="block min-w-[56px] max-w-[280px] truncate text-body font-semibold tracking-tight text-ink">
                     {pageLabel}
                   </span>
                 </li>
@@ -818,7 +818,7 @@ export function Layout() {
               </svg>
               {/* 用 Kbd 而不是手写 kbd：按住 Ctrl 时这枚也跟着沉下去
                   这几个键帽只是视觉提示，读屏走按钮自己的 aria-label，不然两套读法打架 */}
-              <span aria-hidden className="inline-flex items-center gap-0.5">
+              <span aria-hidden className="hdr-kbd inline-flex items-center gap-0.5">
                 <Kbd>Ctrl</Kbd>
                 <Kbd>K</Kbd>
               </span>
@@ -840,7 +840,7 @@ export function Layout() {
                 to="/ops?focus=today"
                 title={todayLabel}
                 aria-label={todayAria}
-                className="inline-flex items-baseline gap-1.5 rounded-md px-1.5 py-0.5 tabular-nums transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
+                className="hdr-today inline-flex min-w-[92px] items-baseline gap-1.5 rounded-md px-1.5 py-0.5 tabular-nums transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
               >
                 <span className="text-ink-soft/85">今日</span>
                 <span className="text-body font-medium leading-none text-ink">{todayWords.toLocaleString()}</span>
@@ -859,35 +859,38 @@ export function Layout() {
               </Link>
             )}
 
-            {saveLabel && (
-              <span
-                role="status"
-                aria-live={savePhase === 'failed' ? 'assertive' : 'off'}
-                aria-label={`保存状态：${saveLabel}`}
-                className={`inline-flex items-center gap-1.5 tabular-nums ${
-                  savePhase === 'failed' ? 'text-accent' : 'text-ink-soft/85'
-                }`}
-                title={
-                  savePhase === 'failed'
-                    ? '这一笔没落盘，改动还在本机内存里；先别关窗口，去正文页重试'
-                    : savePhase === 'saving'
-                      ? '正在写进本机数据库'
-                      : '最近一次落盘时间；顶栏只报最近一次，不代替正文页的存档历史'
-                }
-              >
-                <span
-                  aria-hidden
-                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                    savePhase === 'failed'
-                      ? 'bg-danger-dot'
-                      : savePhase === 'saving'
-                        ? 'animate-pulse bg-brand'
-                        : 'bg-brand/45'
-                  }`}
-                />
-                <span>{saveLabel}</span>
-              </span>
-            )}
+            {/* 定宽占位 + 朗读区：不用 role="status"，否则它会排在页面内所有 [role=status]
+                （人物页工具条、批量撤销条等）之前，抢走 .first() 并被读屏重复朗读 */}
+            <span
+              aria-live={savePhase === 'failed' ? 'assertive' : 'polite'}
+              aria-atomic="true"
+              className={`inline-flex min-w-[74px] items-center justify-end gap-1.5 tabular-nums ${
+                savePhase === 'failed' ? 'text-accent' : 'text-ink-soft/85'
+              }`}
+              title={
+                savePhase === 'failed'
+                  ? '这一笔没落盘，改动还在本机内存里；先别关窗口，去正文页重试'
+                  : savePhase === 'saving'
+                    ? '正在写进本机数据库'
+                    : '最近一次落盘时间；顶栏只报最近一次，不代替正文页的存档历史'
+              }
+            >
+              {saveLabel && (
+                <>
+                  <span
+                    aria-hidden
+                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                      savePhase === 'failed'
+                        ? 'bg-danger-dot'
+                        : savePhase === 'saving'
+                          ? 'animate-pulse bg-brand'
+                          : 'bg-brand/45'
+                    }`}
+                  />
+                  <span>{saveLabel}</span>
+                </>
+              )}
+            </span>
             <AppearanceMenu
               theme={theme}
               onTheme={(next) => {
