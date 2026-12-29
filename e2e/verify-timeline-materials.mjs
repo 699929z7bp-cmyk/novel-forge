@@ -175,7 +175,7 @@ try {
   check('只读身份仅搜索框可用', roInputs.filter((p) => p !== '搜索…').length, 0)
 
   // ---------- 4) 年表：仍只读 → 门控生效 ----------
-  // 年表默认是「时间轴」视图（一张横向图，没有搜索/排序按钮）；控件在「列表」视图里
+  // 年表默认是「时间轴」视图（纵向轴，没有搜索/排序按钮）；控件在「列表」视图里
   await page.goto(`${BASE}/#/timeline`)
   await sleep(800)
   await page.getByRole('button', { name: '列表', exact: true }).first().click()
