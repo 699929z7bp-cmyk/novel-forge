@@ -38,26 +38,6 @@ import { KeyCaps } from './KeyCaps'
 
 
 
-/** 「已存到云端 · 12 秒前」这类人话，别让人盯着一个图标猜 */
-function syncLabel(s: AutoSyncState): { text: string; tone: string } {
-  if (s.phase === 'off') return { text: '未登录，登录后写下的每一笔都存到账号里', tone: 'bg-line' }
-  if (s.phase === 'syncing') return { text: '正在存到云端…', tone: 'bg-brand animate-pulse' }
-  if (s.phase === 'offline') return { text: '暂时离线，改动先攒着，联网后自动补上', tone: 'bg-warn-dot' }
-  if (s.error) return { text: '同步失败 · 改动仍在本机', tone: 'bg-warn-dot' }
-  if (s.truncated > 0) {
-    return { text: `还有 ${s.truncated} 本没拉完`, tone: 'bg-warn-dot' }
-  }
-  if (s.merges.length > 0 || s.blocked > 0) {
-    const parts: string[] = []
-    if (s.merges.length > 0) parts.push(`${s.merges.length} 处改动被云端新版本覆盖，原稿已留档`)
-    if (s.blocked > 0) parts.push(`${s.blocked} 条旧稿因云端已删除而作废`)
-    return { text: `${parts.join('；')}，可到设置·同步查看明细`, tone: 'bg-warn-dot' }
-  }
-  if (!s.at) return { text: '书都在云端，改完自动存', tone: 'bg-brand' }
-  const sec = Math.max(0, Math.floor((Date.now() - s.at) / 1000))
-  const ago = sec < 10 ? '刚刚' : sec < 60 ? `${sec} 秒前` : sec < 3600 ? `${Math.floor(sec / 60)} 分钟前` : `${Math.floor(sec / 3600)} 小时前`
-  return { text: `已存到云端 · ${ago}`, tone: 'bg-brand' }
-}
 
 function useSyncState(): AutoSyncState {
   const [s, setS] = useState<AutoSyncState>(() => getSyncState())
@@ -72,7 +52,6 @@ function SidebarContent({
   words,
   targetWords,
   done,
-  sync,
   backup,
   collapsed,
   onToggleCollapse,
@@ -84,7 +63,6 @@ function SidebarContent({
   words: number
   targetWords: number
   done: string[]
-  sync: AutoSyncState
   collapsed?: boolean
   onToggleCollapse?: () => void
   todos?: { openForeshadows: number; openAnnotations: number }
@@ -99,7 +77,6 @@ function SidebarContent({
     to === '/foreshadows' ? todos?.openForeshadows ?? 0 : to === '/revision' ? todos?.openAnnotations ?? 0 : 0
 
   const pct = targetWords > 0 ? Math.min(100, (words / targetWords) * 100) : 0
-  const { text: syncText, tone: syncTone } = syncLabel(sync)
   // E5：分组可收起，记忆在本机；closedGroups 存被收起的组名
   const [closedGroups, setClosedGroups] = useState<Set<string>>(() => {
     try {
@@ -242,11 +219,9 @@ function SidebarContent({
       {/* 侧栏不再放「设置」：它是偶尔改一次的地方，入口移到右上角头像菜单 + Ctrl+, */}
 
 
-      <div className={`mt-auto flex items-center gap-2 border-t border-line px-3 py-2 text-small leading-none text-ink-soft ${collapsed ? 'hidden' : ''}`}>
-        <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${syncTone}`} />
-        <span className="min-w-0 flex-1 truncate" title={syncText}>
-          {syncText}
-        </span>
+      {/* D-07：这里原来还有第三条同步文案（「已存到云端 · 12 秒前」），是顶栏同一份 syncLabel 的第二遍渲染；
+          同一件事说三遍，作者只会怀疑到底哪个是真的。同步只在顶栏说一次，侧栏留给「导出」和「?」。 */}
+      <div className={`mt-auto flex items-center gap-2 border-t border-line px-3 py-2 text-small leading-none text-ink-soft ${backup ? 'justify-between' : 'justify-end'} ${collapsed ? 'hidden' : ''}`}>
         {backup && (
           <button
             type="button"
@@ -654,7 +629,6 @@ export function Layout() {
     targetWords: current?.targetWords ?? 0,
     done,
     todos: stage?.todos ?? { openForeshadows: 0, openAnnotations: 0 },
-    sync,
     backup: needBackup
       ? { days: backupDays, busy: backupBusy, go: () => void doBackup(), later: snoozeBackup }
       : undefined,
@@ -765,7 +739,7 @@ export function Layout() {
         <SidebarContent {...sidebarProps} collapsed={collapsed} onToggleCollapse={toggleCollapse} />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="hdr-paper sticky top-0 z-20 grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 print:hidden px-7">
+        <header className="hdr-paper relative z-20 grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 print:hidden px-7">
           <div className="flex min-w-0 items-center gap-2">
             <nav aria-label="面包屑" className="flex min-w-0 items-center gap-1.5">
               <ol className="flex min-w-0 items-center gap-1.5">
@@ -782,7 +756,12 @@ export function Layout() {
                       <ProjectSwitcher projects={projects ?? []} currentId={currentProjectId} />
                     </>
                   ) : (
-                    <span className="truncate px-1 text-small text-ink-soft/85">未选择项目</span>
+                    <Link
+                      to="/projects"
+                      className="truncate rounded-md px-1 py-0.5 text-small text-ink-soft/85 transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
+                    >
+                      去项目库选一本 →
+                    </Link>
                   )}
                 </li>
                 <li aria-hidden className="select-none px-0.5 text-small text-ink-soft/60">
@@ -833,9 +812,11 @@ export function Layout() {
               className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-1.5 leading-none transition-[color,background-color] hover-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45 ${CLOUD_TONE[cloud.tone].text}`}
             >
               <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${CLOUD_TONE[cloud.tone].dot}`} aria-hidden />
-              <span className="inline">{cloud.short}</span>
+              {/* D-06：「已上云」不再写字 —— 一切正常时它是一个静默的绿点；
+                  失败 / 待推 / 离线才把话说出来，别让作者在同一行读两套「存」 */}
+              {cloud.tone !== 'ok' && <span className="inline">{cloud.short}</span>}
             </Link>
-            {current && (
+            {current && (location.pathname === '/manuscript' || location.pathname === '/ops') && (
               <Link
                 to="/ops?focus=today"
                 title={todayLabel}
@@ -844,15 +825,10 @@ export function Layout() {
               >
                 <span className="text-ink-soft/85">今日</span>
                 <span className="text-body font-medium leading-none text-ink">{todayWords.toLocaleString()}</span>
-                {dailyGoal > 0 && (
-                  <span>
-                    <span className="text-ink-soft/60">/</span>
-                    {dailyGoal.toLocaleString()}
-                  </span>
-                )}
+
                 <span className="text-ink-soft/85">字</span>
                 {dailyGoal > 0 && todayWords >= dailyGoal && (
-                  <span className="text-brand" aria-hidden>
+                  <span className="text-brand" aria-hidden title={`已达成日更目标 ${dailyGoal.toLocaleString()} 字`}>
                     ✓
                   </span>
                 )}
@@ -900,7 +876,7 @@ export function Layout() {
             />
             {/* 协作位：本机台账登记的项目成员出头像堆叠；在线绿点 / 冲突红点待云端协作后端接入 */}
             <CollabSlot collaborators={collaborators} />
-            <AccountMenu />
+            <AccountMenu todayHint={current ? `今日 ${todayWords} 字` : undefined} />
           </div>
         </header>
 
