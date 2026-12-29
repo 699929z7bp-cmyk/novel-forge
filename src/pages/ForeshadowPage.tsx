@@ -68,6 +68,7 @@ function ForeshadowItem({
   onRestored,
   volumes,
   readOnly,
+  bookEnd,
 }: {
   f: ForeshadowRow
   /** 当前写到的章号（只认有正文的章） */
@@ -80,6 +81,7 @@ function ForeshadowItem({
   onRestored: () => void
   volumes: VolumeRow[]
   readOnly: boolean
+  bookEnd: number
 }) {
   const [draft, setDraft] = useState<ForeshadowRow>(f)
   const [confirming, setConfirming] = useState(false)
@@ -214,6 +216,14 @@ function ForeshadowItem({
           {draft.plantChapter != null ? `第${draft.plantChapter}章埋` : '未标埋点'}
           <span className="px-1 text-ink-soft/45">→</span>
           {draft.planChapter != null ? `第${draft.planChapter}章收` : '未定回收'}
+          {draft.planChapter != null && bookEnd > 0 && draft.planChapter > bookEnd && (
+            <span
+              className="ml-1 text-warn-ink-soft"
+              title={`第 ${draft.planChapter} 章还没建（本书现在 ${bookEnd} 章）`}
+            >
+              超出
+            </span>
+          )}
           {over > 0 ? <span className="ml-1 text-danger-ink">超{over}</span> : null}
           {draft.resolved && draft.resolvedChapter != null && (
             <span className="ml-1 text-brand/100">实收第{draft.resolvedChapter}章</span>
@@ -374,30 +384,38 @@ function ForeshadowItem({
 
 /**
  * 埋收时间轴：横轴是章号，上一排埋点、下一排回收。
- * 一眼看出来的不是总数，而是「哪一段埋了一堆、哪一章要收四五条」。
- * 每次只看 40 章一页，200 章的书能往前翻，而不是把早期埋点全丢掉。
+ * 一眼要看的不是总数，而是「哪一段埋了一堆、哪一章要收四五条」。
+ * 一次看 40 章一页，200 章的书能往前翻，而不是把早期埋点全丢掉。
+ *
+ * 三条硬口径（批次 C）：
+ *   1. 轴长只到「书末 / 写到的章 / 最大埋点章」，不再被越界的回收章拉长；
+ *   2. 越界的回收章照样画柱，但那一段整列压暗，并在下面点名几条；
+ *   3. 刻度只在每 5 章和末章出现，末章与 5 的倍数挤在一起时让位给末章。
  */
 function ForeshadowTimeline({
   rows,
   progress,
+  bookEnd,
   page,
   onPage,
   onJump,
 }: {
   rows: ForeshadowRow[]
   progress: number
+  /** 本书现有章数：轴到书末为止，排到不存在的章要单独提示 */
+  bookEnd: number
   page: number
   onPage: (page: number) => void
   /** 第37项：点柱形跳到对应章 */
   onJump?: (chapter: number) => void
 }) {
-  const lastPlan = rows.reduce((m, f) => Math.max(m, f.planChapter ?? 0), 0)
   const lastPlant = rows.reduce((m, f) => Math.max(m, f.plantChapter ?? 0), 0)
-  const end = Math.max(progress, lastPlan, lastPlant, 1)
+  const end = Math.max(bookEnd, progress, lastPlant, 1)
   const span = 40
   const pages = Math.max(1, Math.ceil(end / span))
   const p = Math.min(page, pages - 1)
   const from = p * span + 1
+  const to = Math.min(end, from + span - 1)
   const cols = Array.from({ length: span }, (_, i) => from + i)
 
   const plant = new Map<number, number>()
@@ -408,101 +426,124 @@ function ForeshadowTimeline({
   })
   const maxBar = Math.max(1, ...plant.values(), ...plan.values())
   const h = (n: number) => (n > 0 ? Math.max(4, Math.round((n / maxBar) * 26)) : 0)
-  // 章数不多时把条数写在柱子上，多了就只留柱形（悬停有 title）
-  const showNum = span <= 24
+  // 越界回收章：书里还没有的那几章
+  const beyond = rows.filter((f) => !f.resolved && f.planChapter != null && bookEnd > 0 && f.planChapter > bookEnd).length
+
+  /** 刻度：每 5 章 + 本章页首末；末章与 5 的倍数挨得太近时让位给末章 */
+  const showTick = (ch: number) => {
+    if (ch > end) return false
+    if (ch === from || ch === end) return true
+    if (ch % 5 !== 0) return false
+    return Math.abs(ch - end) >= 3
+  }
+  const offPage = progress > 0 && (progress < from || progress > to)
 
   return (
     <div className="space-y-1.5">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-small text-ink-soft/85">
-        <span className="tabular-nums">第 {from}–{Math.min(end, from + span - 1)} 章 · 共 {end} 章</span>
-        <span className="inline-flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => onPage(Math.max(0, p - 1))}
-            disabled={p === 0}
-            className="rounded border border-line px-1.5 py-0.5 hover:bg-surface disabled:opacity-40"
-          >
-            ← 前 40 章
-          </button>
-          <button
-            type="button"
-            onClick={() => onPage(Math.min(pages - 1, p + 1))}
-            disabled={p >= pages - 1}
-            className="rounded border border-line px-1.5 py-0.5 hover:bg-surface disabled:opacity-40"
-          >
-            后 40 章 →
-          </button>
+      <div className="flex items-center justify-between gap-2 text-small text-ink-soft/85">
+        <span className="tabular-nums">
+          第 {from}–{to} 章{pages > 1 && bookEnd > 0 ? ` · 本书 ${bookEnd} 章` : ''}
         </span>
+        {pages > 1 && (
+          <span className="inline-flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => onPage(Math.max(0, p - 1))}
+              disabled={p === 0}
+              className="rounded border border-line px-1.5 py-0.5 hover:bg-surface disabled:opacity-40"
+            >
+              ← 上一页
+            </button>
+            <button
+              type="button"
+              onClick={() => onPage(Math.min(pages - 1, p + 1))}
+              disabled={p >= pages - 1}
+              className="rounded border border-line px-1.5 py-0.5 hover:bg-surface disabled:opacity-40"
+            >
+              下一页 →
+            </button>
+          </span>
+        )}
       </div>
-      <div className="overflow-x-auto">
-        <div className="flex min-w-full items-stretch gap-[2px]" style={{ minWidth: `${span * 12 + 18}px` }}>
-          {cols.map((ch) => {
-            const pv = plant.get(ch) ?? 0
-            const rv = plan.get(ch) ?? 0
-            const overdue = rv > 0 && ch <= progress
-            return (
-              <div
-                key={ch}
-                role={onJump && (pv > 0 || rv > 0) ? 'button' : undefined}
-                tabIndex={onJump && (pv > 0 || rv > 0) ? 0 : undefined}
-                onClick={() => { if (onJump && (pv > 0 || rv > 0)) onJump(ch) }}
-                onKeyDown={(e) => {
-                  if (onJump && (pv > 0 || rv > 0) && (e.key === 'Enter' || e.key === ' ')) {
-                    e.preventDefault()
-                    onJump(ch)
-                  }
-                }}
-                className={`relative flex min-w-0 flex-1 flex-col items-center ${
-                  onJump && (pv > 0 || rv > 0) ? 'cursor-pointer rounded-sm hover:bg-brand/8 focus-visible:outline-2 focus-visible:outline-brand/45' : ''
-                }`}
-                title={`第 ${ch} 章 · 埋 ${pv} 条 · 收 ${rv} 条${overdue ? '（已过章）' : ''}${onJump && (pv > 0 || rv > 0) ? ' · 点开跳到这一章' : ''}`}
-              >
-                {/* 第37项：当前章标记线 */}
-                {ch === progress && (
-                  <span className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[2px] bg-brand/100" aria-hidden />
+      <div className="flex items-stretch gap-[2px]">
+        {cols.map((ch) => {
+          const pv = plant.get(ch) ?? 0
+          const rv = plan.get(ch) ?? 0
+          const overdue = rv > 0 && ch <= progress
+          const notYet = bookEnd > 0 && ch > bookEnd
+          const jumpable = !!onJump && (pv > 0 || rv > 0)
+          return (
+            <div
+              key={ch}
+              role={jumpable ? 'button' : undefined}
+              tabIndex={jumpable ? 0 : undefined}
+              onClick={() => { if (jumpable && onJump) onJump(ch) }}
+              onKeyDown={(e) => {
+                if (jumpable && onJump && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault()
+                  onJump(ch)
+                }
+              }}
+              className={`relative flex min-w-0 flex-1 flex-col items-center ${notYet ? 'opacity-40' : ''} ${
+                jumpable ? 'cursor-pointer rounded-sm hover:bg-brand/8 focus-visible:outline-2 focus-visible:outline-brand/45' : ''
+              }`}
+              title={`第 ${ch} 章${notYet ? '（还没建）' : ''} · 埋 ${pv} 条 · 收 ${rv} 条${overdue ? '（已过章）' : ''}${jumpable ? ' · 点开跳到这一章' : ''}`}
+            >
+              {/* 第37项：当前章标记线；线要压在柱子中轴上 */}
+              {ch === progress && (
+                <span className="pointer-events-none absolute inset-y-0 left-1/2 z-10 w-[2px] -translate-x-1/2 bg-brand/100" aria-hidden />
+              )}
+              <div className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-line/35" aria-hidden />
+              <div className="relative flex h-[40px] w-full flex-col items-center justify-end">
+                {pv >= 2 && (
+                  <span className="mb-0.5 text-micro leading-none tabular-nums text-brand/100">{pv}</span>
                 )}
-                <div className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-line/35" aria-hidden />
-                <div className="relative flex h-[40px] w-full flex-col items-center justify-end">
-                  {showNum && pv > 0 && (
-                    <span className="mb-0.5 text-small leading-none tabular-nums text-brand/100">{pv}</span>
-                  )}
-                  <div className="w-[5px] rounded-t-sm bg-brand/45" style={{ height: `${h(pv)}px` }} />
-                </div>
-                <div className="relative h-[2px] w-full bg-line/70" />
-                <div className="relative flex h-[40px] w-full flex-col items-center justify-start">
-                  <div
-                    className={`w-[5px] rounded-b-sm ${overdue ? 'bg-danger-dot/90' : 'bg-warn-dot/80'}`}
-                    style={{ height: `${h(rv)}px` }}
-                  />
-                  {showNum && rv > 0 && (
-                    <span
-                      className={`mt-0.5 text-small leading-none tabular-nums ${
-                        overdue ? 'text-danger-dot/85' : 'text-warn-ink-soft/85'
-                      }`}
-                    >
-                      {rv}
-                    </span>
-                  )}
-                </div>
-                <span
-                  className={`relative mt-0.5 text-small tabular-nums ${
-                    ch % 5 === 0 || ch === end ? 'text-ink-soft/85' : 'text-transparent'
-                  }`}
-                >
-                  {ch}
-                </span>
+                <div className="w-[6px] rounded-t-sm bg-brand/45" style={{ height: `${h(pv)}px` }} />
               </div>
-            )
-          })}
-        </div>
+              <div className="relative h-[2px] w-full bg-line/70" />
+              <div className="relative flex h-[40px] w-full flex-col items-center justify-start">
+                <div
+                  className={`w-[6px] rounded-b-sm ${overdue ? 'bg-danger-dot/90' : 'bg-warn-dot/80'}`}
+                  style={{ height: `${h(rv)}px` }}
+                />
+                {rv >= 2 && (
+                  <span
+                    className={`mt-0.5 text-micro leading-none tabular-nums ${
+                      overdue ? 'text-danger-dot/85' : 'text-warn-ink-soft/85'
+                    }`}
+                  >
+                    {rv}
+                  </span>
+                )}
+              </div>
+              <span
+                className={`relative mt-0.5 text-small tabular-nums ${
+                  showTick(ch) ? 'text-ink-soft/85' : 'text-transparent'
+                }`}
+              >
+                {ch}
+              </span>
+            </div>
+          )
+        })}
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink-soft/85">
+      <div className="flex items-center gap-x-3 text-small text-ink-soft/85">
         <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-brand/45" />埋点</span>
         <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-warn-dot/75" />还没到章</span>
         <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-danger-dot/85" />过了章没收</span>
         <span className="inline-flex items-center gap-1"><i className="h-3 w-[2px] bg-brand/100" />当前章 {progress}</span>
         {onJump && <span className="text-ink-soft/85">点柱形跳到那一章</span>}
       </div>
+      {offPage && (
+        <p className="text-small text-warn-ink-soft">
+          当前章 {progress} 在第 {Math.ceil(progress / span)} 页，翻回去才看得到那条绿线。
+        </p>
+      )}
+      {beyond > 0 && (
+        <p className="text-small text-warn-ink-soft">
+          {beyond} 条伏笔的回收章排到了第 {bookEnd} 章之后——压暗的列还没建，先补章或改回收章。
+        </p>
+      )}
     </div>
   )
 }
@@ -557,6 +598,8 @@ function ForeshadowInner() {
 
   // 与总览同一口径：只有写了正文的章才算「写到了」，细纲超前不算
   const progress = writtenProgress(data.chapters)
+  // 本书现在有多少章：时间轴到书末为止，越界的回收章单独提示
+  const bookEnd = data.chapters.length
   const rows = data.rows
   const counts = foreshadowCounts(rows, progress)
 
@@ -721,6 +764,7 @@ function ForeshadowInner() {
           <ForeshadowTimeline
             rows={rows}
             progress={progress}
+            bookEnd={bookEnd}
             page={timelinePage}
             onPage={setTimelinePage}
             onJump={(ch) => navigate(`/manuscript?index=${ch}`)}
@@ -856,7 +900,7 @@ function ForeshadowInner() {
             return (
               <Fragment key={g.key}>
                 {showHead && (
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-2">
+                  <div className="flex items-center gap-x-2 pt-2">
                     <span className={`text-small font-medium ${g.key === 'late' ? 'text-danger-ink/85' : 'text-ink-soft/85'}`}>
                       {g.label}
                     </span>
@@ -887,6 +931,7 @@ function ForeshadowInner() {
                     }}
                     volumes={data.volumes}
                     readOnly={readOnly}
+                    bookEnd={bookEnd}
                   />
                 ))}
               </Fragment>
