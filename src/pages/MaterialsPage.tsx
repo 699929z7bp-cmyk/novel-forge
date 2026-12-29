@@ -49,6 +49,8 @@ function MaterialCards({
   const [used, setUsed] = useState<'all' | 'used' | 'unused'>('all')
   const [selected, setSelected] = useState<Set<ID>>(new Set())
   const [bulkTag, setBulkTag] = useState('')
+  /** S-26：卡片视图也能搜，作家的第一动作是搜索，不该为了搜切视图 */
+  const [q, setQ] = useState('')
 
   const allTags = useMemo(
     () => [...new Set((rows ?? []).flatMap((r) => r.tags ?? []))].sort(),
@@ -58,6 +60,11 @@ function MaterialCards({
     .filter((r) => (kind === 'all' ? true : r.kind === kind))
     .filter((r) => (tag ? (r.tags ?? []).includes(tag) : true))
     .filter((r) => (used === 'all' ? true : used === 'used' ? r.chapterRef != null : r.chapterRef == null))
+    .filter((r) => {
+      const k = q.trim().toLowerCase()
+      if (!k) return true
+      return `${r.title} ${r.content} ${(r.tags ?? []).join(' ')}`.toLowerCase().includes(k)
+    })
     .sort((a, b) => a.order - b.order)
 
   const toggle = (id: ID) =>
@@ -91,6 +98,13 @@ function MaterialCards({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-1.5">
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="搜标题 / 内容 / 标签…"
+          aria-label="搜素材"
+          className="ctl h-7 w-52 px-2 text-small"
+        />
         {(['all', ...KINDS] as const).map((k) => (
           <button
             key={k}
@@ -101,29 +115,33 @@ function MaterialCards({
               kind === k ? 'border-brand/45 bg-brand/8 font-medium text-brand' : 'border-line text-ink-soft hover:text-ink'
             }`}
           >
-            {k === 'all' ? `全部 ${(rows ?? []).length}` : k}
+            {k === 'all' ? '全部类型' : k}
           </button>
         ))}
         <span className="h-3 w-px bg-line" />
-        {(['all', 'used', 'unused'] as const).map((u) => (
+        {(['used', 'unused'] as const).map((u) => (
           <button
             key={u}
             type="button"
             aria-pressed={used === u}
-            onClick={() => setUsed(u)}
+            onClick={() => setUsed(used === u ? 'all' : u)}
+            title={used === u ? '再点一次取消' : undefined}
             className={`rounded-lg border px-2 py-1 text-small transition-colors ${
               used === u ? 'border-brand/45 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
             }`}
           >
-            {u === 'all' ? '全部' : u === 'used' ? '已引用' : '未引用'}
+            {u === 'used' ? '已引用' : '未引用'}
           </button>
         ))}
+        <span className="ml-auto text-small tabular-nums text-ink-soft">
+          {shown.length} / {(rows ?? []).length} 条
+        </span>
         {/* 空库时不给这颗胶囊：空态里已经有一个同样的按钮，两个并排反而像没做设计 */}
         {!readOnly && (rows ?? []).length > 0 && (
           <button
             type="button"
             onClick={onAddFirst}
-            className="ml-auto rounded-full border border-dashed border-line px-2.5 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
+            className="rounded-full border border-dashed border-line px-2.5 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
           >
             + 记一条素材
           </button>
@@ -155,6 +173,24 @@ function MaterialCards({
         </div>
       )}
 
+      {(kind !== 'all' || tag || used !== 'all' || q.trim()) && (
+        <div className="flex flex-wrap items-center gap-1.5 text-small text-ink-soft" data-testid="mat-filter-receipt">
+          <span>当前：</span>
+          {q.trim() && <span className="rounded-full border border-line px-2 py-0.5">搜「{q.trim()}」</span>}
+          {kind !== 'all' && <span className="rounded-full border border-line px-2 py-0.5">{kind}</span>}
+          {tag && <span className="rounded-full border border-line px-2 py-0.5">#{tag}</span>}
+          {used !== 'all' && <span className="rounded-full border border-line px-2 py-0.5">{used === 'used' ? '已引用' : '未引用'}</span>}
+          <span className="tabular-nums">命中 {shown.length} / {(rows ?? []).length} 条</span>
+          <button
+            type="button"
+            onClick={() => { setQ(''); setKind('all'); setTag(''); setUsed('all') }}
+            className="font-medium text-brand underline"
+          >
+            清除筛选
+          </button>
+        </div>
+      )}
+
       {!readOnly && selected.size > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-brand/25 bg-brand/[0.04] px-3 py-2">
           <span className="text-small text-ink-soft">已选 {selected.size} 条</span>
@@ -181,7 +217,10 @@ function MaterialCards({
         </div>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3">
-          {shown.map((r) => (
+          {shown.map((r) => {
+            /** S-22：长素材把卡撑到 378 px 是网格节奏的唯一致命项，6 行封顶 + 去列表看全文 */
+            const tooLong = (r.content ?? '').length > 160
+            return (
             <article key={r.id} className="flex flex-col rounded-xl border border-line bg-surface p-4">
               <div className="flex flex-wrap items-center gap-1.5">
                 {!readOnly && (
@@ -190,7 +229,7 @@ function MaterialCards({
                     checked={r.id != null && selected.has(r.id)}
                     onChange={() => r.id != null && toggle(r.id)}
                     aria-label={`选择素材 ${r.title}`}
-                    className="h-3.5 w-3.5 accent-brand"
+                    className="h-4 w-4 shrink-0 accent-brand"
                   />
                 )}
                 <Badge tone="brand">{r.kind}</Badge>
@@ -203,7 +242,18 @@ function MaterialCards({
                   {r.title || '未命名素材'}
                 </button>
               </div>
-              <p className="mt-2 whitespace-pre-wrap text-small leading-relaxed text-ink-soft">{r.content || <span className="opacity-60">（还没写内容）</span>}</p>
+              <p className={`mt-2 whitespace-pre-wrap text-small leading-relaxed text-ink-soft ${tooLong ? 'line-clamp-4' : ''}`}>
+                {r.content || <span className="opacity-60">（还没写内容）</span>}
+              </p>
+              {tooLong && (
+                <button
+                  type="button"
+                  onClick={() => r.id != null && onOpenInList(r.id)}
+                  className="mt-1 self-start text-small font-medium text-brand underline"
+                >
+                  看全文
+                </button>
+              )}
               <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-2">
                 {(r.tags ?? []).map((t) => <Badge key={t} tone="muted">#{t}</Badge>)}
                 {r.chapterRef != null && (
@@ -213,7 +263,8 @@ function MaterialCards({
                 )}
               </div>
             </article>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>
@@ -363,7 +414,7 @@ function MaterialsInner() {
       ) : view === 'tools' ? (
         <Section
           title="工具台"
-          desc="内置库里 443 个「带空骨架」的模板：填书名、主角名、类型这些空，直接出一段能喂给 AI 的完整提示词；也能收进素材库，正文 / 细纲 / 大纲三处都能插。"
+          desc="内置库里那些「带空骨架」的模板：填书名、主角名、类型这些空，直接出一段能喂给 AI 的完整提示词；也能收进素材库，正文 / 细纲 / 大纲三处都能插。"
         >
           <ToolKitBoard projectId={projectId} readOnly={readOnly} />
         </Section>

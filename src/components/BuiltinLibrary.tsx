@@ -14,7 +14,6 @@ import {
   loadLibShard,
   materialFromLib,
   searchLib,
-  topCats,
   type LibIndex,
   type LibIndexItem,
   type LibShardItem,
@@ -37,6 +36,10 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
   const [shard, setShard] = useState<LibShardItem | null>(null)
   const [shardErr, setShardErr] = useState('')
   const [busy, setBusy] = useState(false)
+  /** S-33：36 个分类全铺是 6 行、约 300 px，先给 12 个 */
+  const [catsOpen, setCatsOpen] = useState(false)
+  /** 一次铺 60 张卡就是 5,700 px 的墙：先给 24 张，不够再点 */
+  const [shownN, setShownN] = useState(24)
   const shardCache = useRef(new Map<string, LibShardItem>())
 
   useEffect(() => {
@@ -133,15 +136,16 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
       <div className="space-y-1.5">
         <Input
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => { setQ(e.target.value); setShownN(24) }}
           placeholder="搜标题 / 标签 / 用法，例如「开篇 退婚」「五感 描写」"
           aria-label="搜索内置素材"
         />
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink-soft">
           <span data-testid="lib-count">
-            {result?.total?.toLocaleString() ?? 0} 条命中 · 全库 {index.items.length.toLocaleString()} 条 / {(totalChars / 10000).toFixed(0)} 万字
+            {q.trim() || cat !== 'all'
+              ? `${(result?.total ?? 0).toLocaleString()} 条命中 · 全库 ${index.items.length.toLocaleString()} 条 / ${(totalChars / 10000).toFixed(0)} 万字`
+              : `全库 ${index.items.length.toLocaleString()} 条 / ${(totalChars / 10000).toFixed(0)} 万字 · 先给 ${Math.min(24, index.items.length).toLocaleString()} 条，点「再看 24 条」往下翻`}
           </span>
-          <span className="text-ink-soft/85">索引只在切到内置库时取一次，正文点开那条才取</span>
         </div>
       </div>
 
@@ -149,19 +153,19 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
         <button
           type="button"
           aria-pressed={cat === 'all'}
-          onClick={() => setCat('all')}
+          onClick={() => { setCat('all'); setShownN(24) }}
           className={`rounded-full border px-2.5 py-1 text-small transition-colors ${
             cat === 'all' ? 'border-brand/45 bg-brand/8 font-medium text-brand' : 'border-line text-ink-soft hover:text-ink'
           }`}
         >
           全库 {index.items.length.toLocaleString()}
         </button>
-        {index.cats.map((c) => (
+        {(catsOpen ? index.cats : index.cats.slice(0, 12)).map((c) => (
           <button
             key={c.key}
             type="button"
             aria-pressed={cat === c.key}
-            onClick={() => setCat(cat === c.key ? 'all' : c.key)}
+            onClick={() => { setCat(cat === c.key ? 'all' : c.key); setShownN(24) }}
             className={`rounded-full border px-2.5 py-1 text-small transition-colors ${
               cat === c.key ? 'border-brand/45 bg-brand/8 font-medium text-brand' : 'border-line text-ink-soft hover:text-ink'
             }`}
@@ -169,35 +173,25 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
             {c.name} {c.n.toLocaleString()}
           </button>
         ))}
+        {index.cats.length > 12 && (
+          <button
+            type="button"
+            aria-expanded={catsOpen}
+            onClick={() => setCatsOpen((v) => !v)}
+            className="rounded-full border border-dashed border-line px-2.5 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
+          >
+            {catsOpen ? '收起分类' : `展开全部 ${index.cats.length} 类`}
+          </button>
+        )}
       </div>
-
-      {!q.trim() && cat === 'all' && (
-        <div className="rounded-xl border border-line bg-surface p-3">
-          <p className="text-small text-ink-soft">
-            全库 36 类。先挑一类看看，或者直接搜关键词——搜「开篇」「打脸」「五感」「称呼」这类具体词最准。
-          </p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {topCats(index, 8).map((c) => (
-              <button
-                key={c.key}
-                type="button"
-                onClick={() => setCat(c.key)}
-                className="rounded-lg border border-line px-2.5 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
-              >
-                {c.name} <span className="opacity-60">{c.n.toLocaleString()}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
 
       {result && result.hits.length === 0 ? (
         <div className="rounded-xl border border-dashed border-line px-4 py-10 text-center text-small text-ink-soft">
           没搜到。换个更短的词试试（「退婚」比「开篇退婚逆袭」好搜）。
         </div>
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3">
-          {(result?.hits ?? []).map((it) => {
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3">
+          {(result?.hits ?? []).slice(0, shownN).map((it) => {
             const got = isCollected(mine ?? [], it.id)
             return (
               <article key={it.id} className="flex flex-col rounded-xl border border-line bg-surface p-4">
@@ -217,6 +211,16 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
             )
           })}
         </div>
+      )}
+
+      {result && result.hits.length > shownN && (
+        <button
+          type="button"
+          onClick={() => setShownN((n) => n + 24)}
+          className="w-full rounded-xl border border-dashed border-line px-3 py-2 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
+        >
+          再看 24 条 · 还有 {(result.hits.length - shownN).toLocaleString()} 条（用分类或更准的词收窄更快）
+        </button>
       )}
 
       {open && (

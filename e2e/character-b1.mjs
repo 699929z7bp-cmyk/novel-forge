@@ -162,8 +162,12 @@ ok(
 )
 
 /* 6. 手填字段标签改了名 */
-await page.getByRole('button', { name: /沈砚/ }).first().click().catch(() => {})
-await sleep(400)
+/* 卡片收起时先点卡头的「展开「沈砚」」；别用「点名字」猜 —— 名字也可能命中折叠按钮，会把卡收起来 */
+const expandBtn = card(1).locator('button[aria-label^="展开「"]').first()
+if (await expandBtn.count()) {
+  await expandBtn.click()
+  await sleep(400)
+}
 // B9 起字段分 5 个小节，「计划首次出场章」收在「时间标记」里：先点开那一节再查标签
 const tmGroup = card(1).locator('[data-testid="nf-group-时间标记"] button').first()
 if ((await tmGroup.count()) && (await tmGroup.getAttribute('aria-expanded')) === 'false') {
