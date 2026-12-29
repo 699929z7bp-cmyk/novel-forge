@@ -34,6 +34,7 @@ import { useSaveStatus } from '../lib/saveStatus'
 import { ProjectSwitcher } from './ProjectSwitcher'
 import { ShortcutsHelp } from './ShortcutsHelp'
 import { Kbd } from './ui'
+import { useRole } from '../lib/useRole'
 import { KeyCaps } from './KeyCaps'
 
 
@@ -251,7 +252,7 @@ function SidebarContent({
 const CLOUD_TONE: Record<CloudTone, { text: string; dot: string }> = {
   ok: { text: 'text-brand', dot: 'bg-brand' },
   warn: { text: 'text-ink', dot: 'bg-warn-dot' },
-  muted: { text: 'text-ink-soft/85', dot: 'bg-line' },
+  muted: { text: 'text-ink-soft', dot: 'bg-line' },
   busy: { text: 'text-brand', dot: 'bg-brand animate-pulse' },
 }
 
@@ -385,6 +386,8 @@ export function Layout() {
   )
   const collaborators: Collaborator[] = (members ?? []).map((m) => ({ id: String(m.id), name: m.name }))
   const current = projects?.find((p) => p.id === currentProjectId)
+  /* 只读身份每页都要看见：页内横幅只在年表/素材库有，顶栏每页都在 */
+  const readOnly = useRole() === '只读'
 
   // 云端刚拉下来的书：库里一有书就落回最近那本，别停在上面的「未选择项目」
   useEffect(() => {
@@ -725,61 +728,58 @@ export function Layout() {
 
 
   return (
-    <div className="flex h-full print:block print:h-auto">
-      {/* 键盘第一个 Tab 落在这里：侧栏在 DOM 里排最前，这一下直接跳进正文 */}
+    <div className="grid h-full grid-cols-[auto_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] print:block print:h-auto">
+      {/* 键盘第一个 Tab 落在这里，一下跳进正文；顶栏排在侧栏之前，Tab 第二站就是书名 */}
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:border focus:border-line focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-ink focus:shadow-[var(--elev-3)] focus:outline-2 focus:outline-offset-2 focus:outline-brand/45"
       >
         跳到主要内容
       </a>
-      <aside
-        className={`tex-panel ${collapsed ? 'w-[52px]' : 'w-[228px]'} shrink-0 flex-col bg-paper-deep print:hidden`}
-      >
-        <SidebarContent {...sidebarProps} collapsed={collapsed} onToggleCollapse={toggleCollapse} />
-      </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="hdr-paper relative z-20 grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 print:hidden px-7">
-          <div className="flex min-w-0 items-center gap-2">
-            <nav aria-label="面包屑" className="flex min-w-0 items-center gap-1.5">
-              <ol className="flex min-w-0 items-center gap-1.5">
-                <li className="flex min-w-0 items-center gap-0.5">
-                  {current ? (
-                    <>
-                      <Link
-                        to="/overview"
-                        title={current.title || '未命名作品'}
-                        className="min-w-0 max-w-[170px] truncate rounded-md px-1 py-0.5 text-small leading-none text-ink-soft/85 transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
-                      >
-                        {current.title || '未命名作品'}
-                      </Link>
-                      <ProjectSwitcher projects={projects ?? []} currentId={currentProjectId} />
-                    </>
-                  ) : (
+
+      <header className="hdr-paper relative z-20 col-start-2 row-start-1 grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 print:hidden px-7">
+        <div className="flex min-w-0 items-center gap-2">
+          <nav aria-label="面包屑" className="flex min-w-0 items-center gap-1.5">
+            <ol aria-label="当前位置" className="flex min-w-0 items-center gap-1.5">
+              <li className="flex min-w-0 items-center gap-0.5">
+                {current ? (
+                  <>
                     <Link
-                      to="/projects"
-                      className="truncate rounded-md px-1 py-0.5 text-small text-ink-soft/85 transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
+                      to="/overview"
+                      title={current.title || '未命名作品'}
+                      className="inline-flex h-7 min-w-0 max-w-[170px] items-center truncate rounded-md px-1 text-small leading-none text-ink-soft transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
                     >
-                      去项目库选一本 →
+                      {current.title || '未命名作品'}
                     </Link>
-                  )}
-                </li>
-                <li aria-hidden className="select-none px-0.5 text-small text-ink-soft/60">
-                  /
-                </li>
-                <li className="flex min-w-0 flex-1 items-center">
-                  <span aria-current="page" title={pageLabel} className="block min-w-[56px] max-w-[280px] truncate text-body font-semibold tracking-tight text-ink">
-                    {pageLabel}
-                  </span>
-                </li>
-              </ol>
-            </nav>
-          </div>
-          <div className="flex shrink-0 items-center gap-2.5 text-small text-ink-soft/85">
+                    <ProjectSwitcher projects={projects ?? []} currentId={currentProjectId} />
+                  </>
+                ) : (
+                  <Link
+                    to="/projects"
+                    className="inline-flex h-7 items-center truncate rounded-md px-1 text-small text-ink-soft transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
+                  >
+                    去项目库选一本 →
+                  </Link>
+                )}
+              </li>
+              <li aria-hidden className="select-none px-0.5 text-small text-ink-soft/60">
+                /
+              </li>
+              <li className="flex min-w-0 flex-1 items-center">
+                <span aria-current="page" title={pageLabel} className="block min-w-[56px] max-w-[280px] truncate text-body font-semibold tracking-tight text-ink">
+                  {pageLabel}
+                </span>
+              </li>
+            </ol>
+          </nav>
+        </div>
+        {/* 右侧两组：状态（这本书怎么样）｜ 账号（我是谁）。中间一根 1px 线，眼睛不用重新分组 */}
+        <div className="flex shrink-0 items-center gap-3 text-small text-ink-soft">
+          <div className="flex items-center gap-2">
             <FestivalBadge />
             <button
               onClick={openPalette}
-              className="inline-flex h-7 items-center justify-center gap-1 rounded-md px-1.5 leading-none text-ink-soft/85 transition-[color,background-color] hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
+              className="inline-flex h-7 min-w-7 items-center justify-center gap-1 rounded-md px-1.5 leading-none text-ink-soft transition-[color,background-color] hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
               title="跳转页面 / 章节 / 项目（Ctrl 或 ⌘ + K）"
             >
               <span className="sr-only">打开跳转面板</span>
@@ -796,7 +796,7 @@ export function Layout() {
                 <path d="M10.2 10.2 13.5 13.5" />
               </svg>
               {/* 用 Kbd 而不是手写 kbd：按住 Ctrl 时这枚也跟着沉下去
-                  这几个键帽只是视觉提示，读屏走按钮自己的 aria-label，不然两套读法打架 */}
+                  这几个键帽只是视觉提示，读屏走按钮自己的 sr-only 文案，不然两套读法打架 */}
               <span aria-hidden className="hdr-kbd inline-flex items-center gap-0.5">
                 <Kbd>Ctrl</Kbd>
                 <Kbd>K</Kbd>
@@ -821,12 +821,11 @@ export function Layout() {
                 to="/ops?focus=today"
                 title={todayLabel}
                 aria-label={todayAria}
-                className="hdr-today inline-flex min-w-[92px] items-baseline gap-1.5 rounded-md px-1.5 py-0.5 tabular-nums transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
+                className="hdr-today inline-flex h-7 min-w-[92px] items-center gap-1.5 rounded-md px-1.5 tabular-nums transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
               >
-                <span className="text-ink-soft/85">今日</span>
+                <span className="text-ink-soft">今日</span>
                 <span className="text-body font-medium leading-none text-ink">{todayWords.toLocaleString()}</span>
-
-                <span className="text-ink-soft/85">字</span>
+                <span className="text-ink-soft">字</span>
                 {dailyGoal > 0 && todayWords >= dailyGoal && (
                   <span className="text-brand" aria-hidden title={`已达成日更目标 ${dailyGoal.toLocaleString()} 字`}>
                     ✓
@@ -841,14 +840,14 @@ export function Layout() {
               aria-live={savePhase === 'failed' ? 'assertive' : 'polite'}
               aria-atomic="true"
               className={`inline-flex min-w-[74px] items-center justify-end gap-1.5 tabular-nums ${
-                savePhase === 'failed' ? 'text-accent' : 'text-ink-soft/85'
+                savePhase === 'failed' ? 'text-accent' : 'text-ink-soft'
               }`}
               title={
                 savePhase === 'failed'
                   ? '这一笔没落盘，改动还在本机内存里；先别关窗口，去正文页重试'
                   : savePhase === 'saving'
                     ? '正在写进本机数据库'
-                    : '最近一次落盘时间；顶栏只报最近一次，不代替正文页的存档历史'
+                    : '刚存好 · 想看更早的版本，去正文页的存档'
               }
             >
               {saveLabel && (
@@ -867,6 +866,19 @@ export function Layout() {
                 </>
               )}
             </span>
+          </div>
+
+          <span aria-hidden className="h-4 w-px shrink-0 bg-line" />
+
+          <div className="flex items-center gap-1">
+            {readOnly && (
+              <span
+                className="rounded-full bg-line/60 px-2 py-0.5 text-small leading-none text-ink-soft"
+                title="只读身份：只能看和批注，正文不可改"
+              >
+                只读
+              </span>
+            )}
             <AppearanceMenu
               theme={theme}
               onTheme={(next) => {
@@ -878,7 +890,15 @@ export function Layout() {
             <CollabSlot collaborators={collaborators} />
             <AccountMenu todayHint={current ? `今日 ${todayWords} 字` : undefined} />
           </div>
-        </header>
+        </div>
+      </header>
+
+      <aside
+        className={`tex-panel col-start-1 row-span-2 ${collapsed ? 'w-[52px]' : 'w-[228px]'} shrink-0 flex-col bg-paper-deep print:hidden`}
+      >
+        <SidebarContent {...sidebarProps} collapsed={collapsed} onToggleCollapse={toggleCollapse} />
+      </aside>
+      <div className="col-start-2 row-start-2 flex min-h-0 min-w-0 flex-col">
 
 
         <UpdateBanner />
