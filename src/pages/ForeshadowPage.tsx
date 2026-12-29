@@ -186,7 +186,25 @@ function ForeshadowItem({
         setLastFieldKey(t.key)
       }}
     >
-      <div className="flex w-full items-stretch" data-testid={`nf-fs-row-${f.id}`}>
+      {/*
+        每行只占一个 Tab 停靠点：Tab 停在标题上，按 → 进「第N章埋 / 第N章收」，再按 ← 回来。
+        否则 14 行 × 2 个章号 = 28 个停靠点，用键盘的人要按穿一整页才能到下一页签（F 批定的取舍）。
+      */}
+      <div
+        className="flex w-full items-stretch"
+        data-testid={`nf-fs-row-${f.id}`}
+        onKeyDown={(e) => {
+          if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
+          const row = e.currentTarget
+          const btns = Array.from(row.querySelectorAll('button')).filter((b) => !b.disabled)
+          const i = btns.indexOf(document.activeElement as HTMLButtonElement)
+          if (i < 0) return
+          const next = e.key === 'ArrowRight' ? Math.min(btns.length - 1, i + 1) : Math.max(0, i - 1)
+          if (next === i) return
+          e.preventDefault()
+          btns[next].focus()
+        }}
+      >
         <button
           type="button"
           onClick={onToggle}
@@ -223,6 +241,7 @@ function ForeshadowItem({
             <button
               type="button"
               onClick={() => navigate(`/manuscript?index=${draft.plantChapter}`)}
+              tabIndex={-1}
               className="rounded px-0.5 hover:text-brand hover:underline"
             >
               第{draft.plantChapter}章埋
@@ -235,6 +254,7 @@ function ForeshadowItem({
             <button
               type="button"
               onClick={() => navigate(`/manuscript?index=${draft.planChapter}`)}
+              tabIndex={-1}
               className="rounded px-0.5 hover:text-brand hover:underline"
             >
               第{draft.planChapter}章收

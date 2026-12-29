@@ -58,6 +58,8 @@ check('时间轴没有 overflow-x-auto（C 批删掉的横向滚动层）', !/ov
   })
   check('行内章号是真按钮（点了跳正文）', /navigate\(`\/manuscript\?index=\$\{draft\.planChapter\}`\)/.test(seg))
 }
+check('每行只占一个 Tab 停靠点：章号按钮 tabIndex=-1', (PAGE.match(/tabIndex=\{-1\}/g) ?? []).length >= 2)
+check('行容器接管 ← →，章号可用方向键进入', /e\.key !== 'ArrowRight' && e\.key !== 'ArrowLeft'/.test(PAGE))
 check('空库空态有「+ 埋第一条」入口', PAGE.includes('+ 埋第一条'))
 check('筛空空态给出「清空筛选」出口', PAGE.includes('当前筛选没有结果'))
 check('删掉「这一栏是空的」这种废话', !PAGE.includes('这一栏是空的'))
