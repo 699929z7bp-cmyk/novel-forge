@@ -118,6 +118,23 @@ await expandArchive()
 
 const bodyText = async () => (await page.locator('body').innerText()).replace(/\s+/g, ' ')
 
+/**
+ * 等页面出现某段文字，而不是「睡够了大概就到了」。
+ * 门禁里 12 个浏览器脚本串着跑，机器一忙 600ms 就不够——这是这个 spec 唯一的 flake 来源。
+ */
+const waitBody = async (re, timeout = 8000) => {
+  try {
+    await page.waitForFunction(
+      (src) => new RegExp(src).test(document.body.innerText.replace(/\s+/g, ' ')),
+      re.source,
+      { timeout },
+    )
+    return true
+  } catch {
+    return false
+  }
+}
+
 /* 1. 体检条：阵营对不上 1（只有李四） */
 ok('体检条给出「阵营对不上 1」', /阵营对不上\s*1/.test(await bodyText()), (await bodyText()).slice(0, 260))
 
@@ -139,8 +156,8 @@ ok('卡片里有黄字说明（去势力栏建或重选）', /不在势力表里
 
 /* 3. 选「青云宗」→ 名字与 id 一起写 */
 await liFaction.selectOption('青云宗')
-await sleep(900)
-const saved = await page.evaluate(
+const readFaction = () =>
+  page.evaluate(
   () =>
     new Promise((res) => {
       const r = indexedDB.open('novel-forge')
@@ -154,6 +171,12 @@ const saved = await page.evaluate(
       }
     }),
 )
+// 防抖 350ms + 事务；轮询到名字写进去为止（最多 6s）
+let saved = await readFaction()
+for (let i = 0; i < 30 && saved?.faction !== '青云宗'; i++) {
+  await sleep(200)
+  saved = await readFaction()
+}
 ok('落库：faction = 青云宗', saved.faction === '青云宗', JSON.stringify(saved))
 ok('落库：factionId = 11（同时写入）', saved.factionId === 11, JSON.stringify(saved))
 
@@ -180,14 +203,14 @@ await page.goto(`${BASE}/#/setting?tab=${encodeURIComponent('势力')}`, { waitU
 await page.reload({ waitUntil: 'domcontentloaded' })
 await page.getByText('青云宗').first().waitFor({ timeout: 20000 })
 await page.getByText('青云宗', { exact: true }).first().click()
-await sleep(600)
+await waitBody(/成员（从人物档案反查）/)
 const settingText = await bodyText()
 ok('势力页成员反查列出张三（名字命中）', /成员（从人物档案反查）/.test(settingText) && settingText.includes('张三'), settingText.slice(-260))
 ok('势力页成员反查列出李四（id 命中）', settingText.includes('李四'))
 
 /* 6. 没人挂靠的势力：给出「去哪儿挂」的空态 */
 await page.getByText('血刀门', { exact: true }).first().click()
-await sleep(600)
+await waitBody(/还没有人挂在这个势力下|人物档案的「阵营」下拉/)
 const emptyText = await bodyText()
 ok('空势力给出空态说明', /还没有人挂在这个势力下/.test(emptyText), emptyText.slice(-260))
 ok('空态指向人物档案的阵营下拉', /人物档案的「阵营」下拉/.test(emptyText))

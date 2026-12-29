@@ -112,7 +112,8 @@ try {
   await page.reload()
   await enterWorkbench(page)
   await page.goto(`${BASE}/#/foreshadows`)
-  await page.waitForSelector('text=伏笔簿', { timeout: 15000 })
+  await page.waitForSelector('[data-testid="nf-fs-page"]', { timeout: 15000 })
+  await page.locator('[data-testid="nf-fs-tabs"]').waitFor({ timeout: 15000 })
   await sleep(300)
 
   // ① 逾期口径：细纲排到 60 章、正文到 20 章，计划第 30 章不该判逾期
@@ -126,7 +127,7 @@ try {
   await setRole(page, '只读')
   const addDisabled = await page.locator('button:has-text("埋一个伏笔")').isDisabled()
   check('只读身份：伏笔新增按钮禁用', addDisabled, true)
-  const roleBanner = await page.locator('[role="status"]').first().innerText()
+  const roleBanner = await page.locator('[data-testid="nf-fs-readonly"]').innerText()
   check('只读身份：伏笔簿有只读提示', roleBanner.includes('只读'), true)
 
   await page.goto(`${BASE}/#/characters`, { waitUntil: 'domcontentloaded' })
@@ -151,9 +152,9 @@ try {
 
   // ⑤ 回伏笔簿：写一条内容 → 保存状态出现
   await page.goto(`${BASE}/#/foreshadows`)
-  await page.waitForSelector('text=伏笔簿', { timeout: 15000 })
+  await page.waitForSelector('[data-testid="nf-fs-list"]', { timeout: 15000 })
   await sleep(300)
-  await page.locator('button:has-text("一张多出来的报修单")').first().click()
+  await page.locator('[data-testid="nf-fs-list"] button[aria-expanded]', { hasText: '一张多出来的报修单' }).first().click()
   const contentBox = page.locator('textarea').first()
   await contentBox.fill('一张多出来的报修单（改）')
   await sleep(900)

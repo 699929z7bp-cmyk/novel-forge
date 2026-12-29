@@ -186,7 +186,7 @@ function ForeshadowItem({
         setLastFieldKey(t.key)
       }}
     >
-      <div className="flex w-full items-stretch">
+      <div className="flex w-full items-stretch" data-testid={`nf-fs-row-${f.id}`}>
         <button
           type="button"
           onClick={onToggle}
@@ -465,7 +465,7 @@ function ForeshadowTimeline({
   const offPage = progress > 0 && (progress < from || progress > to)
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1.5" data-testid="nf-fs-timeline">
       <div className="flex items-center justify-between gap-2 text-small text-ink-soft/85">
         <span className="tabular-nums">
           第 {from}–{to} 章{pages > 1 && bookEnd > 0 ? ` · 本书 ${bookEnd} 章` : ''}
@@ -595,13 +595,14 @@ function ForeshadowInner() {
   const lastTrash = useRef<ID | null>(null)
 
   const data = useLiveQuery(async () => {
-    const [rows, chapters, volumes, characters] = await Promise.all([
+    const [rows, chapters, volumes, characters, project] = await Promise.all([
       db.foreshadows.where('projectId').equals(projectId).toArray(),
       chaptersOf(projectId),
       db.volumes.where('projectId').equals(projectId).toArray(),
       db.characters.where('projectId').equals(projectId).toArray(),
+      db.projects.get(projectId),
     ])
-    return { rows, chapters, volumes, characters }
+    return { rows, chapters, volumes, characters, project }
   }, [projectId])
 
   /** Ctrl/Cmd+Z 撤销最近一次删除，与 toast 的撤销是同一条路 */
@@ -772,7 +773,7 @@ function ForeshadowInner() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-testid="nf-fs-page">
       <PageHeader
         step="✦"
         title="伏笔簿"
@@ -784,7 +785,7 @@ function ForeshadowInner() {
               <Btn
                 onClick={() => {
                   try {
-                    exportForeshadowsCsv(rows, data.volumes, progress)
+                    exportForeshadowsCsv(rows, data.volumes, progress, data.project?.title)
                   } catch (err) {
                     noteError(err, 'foreshadow-export')
                     toast('导出失败，再试一次', 'error')
@@ -804,7 +805,11 @@ function ForeshadowInner() {
 
       {readOnly && (
         // 与人物页同构（X1）：第一行说这身份能干什么，第二行小字说怎么改回来
-        <div role="status" className="space-y-1 rounded-xl border border-warn-line bg-warn-bg px-4 py-2.5 text-small leading-relaxed text-warn-ink">
+        <div
+          role="status"
+          data-testid="nf-fs-readonly"
+          className="space-y-1 rounded-xl border border-warn-line bg-warn-bg px-4 py-2.5 text-small leading-relaxed text-warn-ink"
+        >
           <p>当前身份「{role}」只能查看：能看、能导出，不能改伏笔。输入框已锁定，新增 / 删除 / 勾选回收都在写库前再拦一次。</p>
           <p className="text-micro text-warn-ink/85">
             {ROLE_HINT[role]} 要改内容，去设置里把本机身份切回「作者」。
@@ -855,9 +860,9 @@ function ForeshadowInner() {
         原来页签行 + 筛选条是两块、各有边框和内边距，960 下白占 27px（D6）。
         960 是桌面最小窗口，这一行在 960 仍可能折（M7 是全页唯一保留的 wrap），1280 起只占两行。
       */}
-      <div className="rounded-lg border border-line bg-paper/50 px-2.5 py-1.5">
+      <div className="rounded-lg border border-line bg-paper/50 px-2.5 py-1.5" data-testid="nf-fs-toolbar">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5" data-testid="nf-fs-tabs">
             {TABS.map((t) => (
               <button
                 key={t.key}
@@ -889,6 +894,7 @@ function ForeshadowInner() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             aria-label="搜索伏笔"
+            data-testid="nf-fs-search"
             placeholder="搜内容 / 思路 / 章号"
             className="ctl ml-auto h-7 w-[220px] shrink-0 px-2.5 py-0 text-small"
           />
@@ -990,7 +996,7 @@ function ForeshadowInner() {
             </Btn>
           </EmptyHint>
         ) : hasFilter ? (
-          /* 筛空：不是「这一栏是空的」这种废话，给出唯一有用的动作 */
+          /* 筛空：不说废话，只给唯一有用的动作 */
           <div className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-small leading-relaxed text-ink-soft">
             当前筛选没有结果。
             <button type="button" onClick={clearAll} className="ml-1 text-brand hover:underline">
@@ -1007,14 +1013,14 @@ function ForeshadowInner() {
           </EmptyHint>
         )
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-2" data-testid="nf-fs-list">
           {groups.map((g) => {
             // 单条伏笔不画组头：组头写的「第 24 章收」，那一行右侧已经写着，等于同一句话说两遍
             const showHead = g.items.length >= 2 || g.key === 'late' || g.key === 'none'
             return (
               <Fragment key={g.key}>
                 {showHead && (
-                  <div className="flex items-center gap-x-2 pt-2">
+                  <div className="flex items-center gap-x-2 pt-2" data-testid={`nf-fs-group-${g.key}`}>
                     <span className={`text-small font-medium ${g.key === 'late' ? 'text-danger-ink/85' : 'text-ink-soft/85'}`}>
                       {g.label}
                     </span>
