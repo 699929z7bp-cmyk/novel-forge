@@ -23,11 +23,21 @@ const timelineFields: FieldDef[] = [
 ]
 
 /**
- * 第39/40项：横向时间轴视图。
- * 上排 = 故事内时间（when，青绿），下排 = 披露章节（chapter，琥珀），两轴分色不混淆。
- * 披露章比前一个节点更早 = 倒叙披露，给出提示（不是错误，倒叙是合法手法）。
+ * 第39/40项：纵向时间轴。
+ * 一行一个节点，三栏「故事时间 ｜ 事件 ｜ 披露章」——桌面只有纵向是天然方向，
+ * 12 个节点一屏看完，不用横滚，也不再有死宽。
+ * 披露章比上一行更早 = 倒叙披露（合法手法，标出来即可，不报错）。
+ * 整行可点：点开直接进列表改那一条；键盘 Enter / 空格同效。
  */
-function TimelineAxis({ rows, onAddFirst }: { rows: TimelineRow[]; onAddFirst: () => void }) {
+function TimelineAxis({
+  rows,
+  onAddFirst,
+  onOpen,
+}: {
+  rows: TimelineRow[]
+  onAddFirst: () => void
+  onOpen: (id: ID) => void
+}) {
   const sorted = [...rows].sort((a, b) => a.order - b.order)
   if (sorted.length === 0) {
     return (
@@ -40,57 +50,60 @@ function TimelineAxis({ rows, onAddFirst }: { rows: TimelineRow[]; onAddFirst: (
   let prevChapter: number | null = null
   return (
     <div className="space-y-2">
-      <div className="overflow-x-auto rounded-xl border border-line bg-paper/40 px-4 py-5 thin-scroll">
-        <div className="flex items-stretch gap-0" style={{ minWidth: `${sorted.length * 168}px` }}>
-          {sorted.map((r, i) => {
-            const flashback = r.chapter != null && prevChapter != null && r.chapter < prevChapter
-            if (r.chapter != null) prevChapter = r.chapter
-            return (
-              <div key={r.id ?? i} className="relative flex w-[168px] shrink-0 flex-col items-center px-2">
-                {/* 故事时间（上） */}
-                <div className="flex h-10 w-full items-end justify-center">
-                  <span className="max-w-full truncate text-center text-small font-medium text-brand" title={r.when || '未填时间锚点'}>
-                    {r.when || '—'}
-                  </span>
-                </div>
-                <div className="text-small text-ink-soft/60">故事时间</div>
-                {/* 轴点 */}
-                <div className="relative my-1 flex w-full items-center justify-center">
-                  <span className="absolute left-0 right-0 top-1/2 h-px -translate-y-1/2 bg-line" aria-hidden />
-                  <span className={`relative z-10 h-3 w-3 rounded-full ring-2 ring-surface ${flashback ? 'bg-warn-dot' : 'bg-brand'}`} />
-                  <span className="absolute -top-1 right-3 text-small tabular-nums text-ink-soft/85">{r.order}</span>
-                </div>
-                {/* 披露章节（下） */}
-                <div className="text-small text-ink-soft/60">披露章</div>
-                <div className="flex h-10 w-full items-start justify-center">
-                  {r.chapter != null ? (
-                    <Link
-                      to={`/manuscript?index=${r.chapter}`}
-                      className={`max-w-full truncate rounded-md px-1.5 py-0.5 text-small font-medium ${
-                        flashback ? 'bg-warn-bg text-warn-ink-soft' : 'bg-paper-deep text-ink-soft'
-                      }`}
-                      title={`第 ${r.chapter} 章首次交代${flashback ? '（倒叙披露）' : ''}`}
-                    >
-                      第 {r.chapter} 章 →
-                    </Link>
-                  ) : (
-                    <span className="text-small text-ink-soft/60">未定</span>
-                  )}
-                </div>
-                <div className="mt-1 w-full rounded-lg border border-line bg-surface px-2 py-1.5 text-center">
-                  <div className="truncate text-small font-medium text-ink" title={r.name}>{r.name || '未命名'}</div>
-                  {flashback && <div className="text-small text-warn-ink-soft/85">倒叙披露</div>}
-                </div>
-              </div>
-            )
-          })}
+      <div className="overflow-hidden rounded-xl border border-line bg-paper/40">
+        <div className="grid grid-cols-[160px_1fr_120px] items-center gap-3 border-b border-line px-4 py-2 text-small text-ink-soft">
+          <span>故事时间</span>
+          <span>事件（琥珀点 = 倒叙披露）</span>
+          <span className="text-right">披露章</span>
         </div>
+        {sorted.map((r, i) => {
+          const flashback = r.chapter != null && prevChapter != null && r.chapter < prevChapter
+          if (r.chapter != null) prevChapter = r.chapter
+          return (
+            <div
+              key={r.id ?? i}
+              role="button"
+              tabIndex={0}
+              onClick={() => r.id != null && onOpen(r.id)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' && e.key !== ' ') return
+                e.preventDefault()
+                if (r.id != null) onOpen(r.id)
+              }}
+              className="grid cursor-pointer grid-cols-[160px_1fr_120px] items-center gap-3 border-b border-line/60 px-4 py-2.5 transition-colors last:border-b-0 hover:bg-paper/70 focus-visible:bg-paper/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand/40"
+              title={`点开改「${r.name || '未命名'}」`}
+            >
+              <span className="truncate text-small font-medium text-brand" title={r.when || '未填时间锚点'}>
+                {r.when || '—'}
+              </span>
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="w-7 shrink-0 text-micro tabular-nums text-ink-soft/70">#{r.order}</span>
+                <i className={`h-2 w-2 shrink-0 rounded-full ${flashback ? 'bg-warn-dot' : 'bg-brand'}`} aria-hidden />
+                <span className="truncate text-small text-ink" title={r.name}>{r.name || '未命名'}</span>
+                {flashback && <span className="shrink-0 rounded bg-warn-bg px-1 text-micro text-warn-ink-soft">倒叙</span>}
+              </span>
+              <span className="flex items-center justify-end">
+                {r.chapter != null ? (
+                  <Link
+                    to={`/manuscript?index=${r.chapter}`}
+                    onClick={(e) => e.stopPropagation()}
+                    className="truncate rounded-md bg-paper-deep px-1.5 py-0.5 text-small font-medium text-ink-soft transition-colors hover:text-brand"
+                    title={`第 ${r.chapter} 章首次交代${flashback ? '（倒叙披露）' : ''}，点这里直接跳正文`}
+                  >
+                    第 {r.chapter} 章 →
+                  </Link>
+                ) : (
+                  <span className="text-small text-ink-soft/60">未定</span>
+                )}
+              </span>
+            </div>
+          )
+        })}
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink-soft/85">
-        <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-brand" />故事内时间（青绿）</span>
-        <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-warn-dot" />披露章节（琥珀）</span>
-        <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-warn-dot" />倒叙披露</span>
-        <span className="text-ink-soft/85">横向滚动看完全部节点；披露章比前一节点早，说明这段历史是倒着讲出来的。</span>
+        <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-brand" aria-hidden />故事内时间（青绿）</span>
+        <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-warn-dot" aria-hidden />披露章节（琥珀）</span>
+        <span>倒叙：披露章比上一行早，说明这段历史是倒着讲出来的</span>
       </div>
     </div>
   )
@@ -136,6 +149,13 @@ function TimelineInner() {
     if (viewPicked.current || rows === undefined) return
     setView(rows.length === 0 ? 'list' : 'axis')
   }, [rows])
+
+  /** 轴上点一行：进列表并聚焦那一条（EntityList 会滚过去并展开） */
+  const openRow = (id: ID) => {
+    viewPicked.current = true
+    setView('list')
+    setFocusId(id)
+  }
 
   const addFirst = async () => {
     try {
@@ -208,14 +228,14 @@ function TimelineInner() {
       {view === 'axis' ? (
         <Section
           title="历史时间轴"
-          desc="上排是故事里的真实时间，下排是读者第几章才看到 —— 两轴分色，倒着讲的节点会标出来。"
+          desc="左边是故事里的真实时间，右边是读者第几章才看到。披露章比上一行更早的，标成倒叙。点任意一行直接打开它改。"
         >
-          <TimelineAxis rows={rows ?? []} onAddFirst={() => void addFirst()} />
+          <TimelineAxis rows={rows ?? []} onAddFirst={() => void addFirst()} onOpen={openRow} />
         </Section>
       ) : (
       <Section
         title="历史节点"
-        desc="按 order 排序；没填时间锚点也能先记事件，之后再补。"
+        desc="按先后排；点卡片任意处能改，改顺序用卡片上的 ↑ ↓。"
       >
         <EntityList<TimelineRow>
           table={db.timeline}
