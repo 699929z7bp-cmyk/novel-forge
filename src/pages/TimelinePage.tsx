@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import type { ID, TimelineRow } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
-import { Badge, PageHeader, Section } from '../components/ui'
+import { Badge, Btn, PageHeader, Section } from '../components/ui'
 import { EntityList, type FieldDef } from '../components/EntityList'
 import { RowMaterial } from '../components/RowMaterial'
 import { can, ROLE_HINT } from '../lib/permission'
@@ -27,12 +27,13 @@ const timelineFields: FieldDef[] = [
  * 上排 = 故事内时间（when，青绿），下排 = 披露章节（chapter，琥珀），两轴分色不混淆。
  * 披露章比前一个节点更早 = 倒叙披露，给出提示（不是错误，倒叙是合法手法）。
  */
-function TimelineAxis({ rows }: { rows: TimelineRow[] }) {
+function TimelineAxis({ rows, onAddFirst }: { rows: TimelineRow[]; onAddFirst: () => void }) {
   const sorted = [...rows].sort((a, b) => a.order - b.order)
   if (sorted.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-line px-4 py-10 text-center text-small text-ink-soft">
-        还没有历史节点。先在列表视图加一个，再回来看时间轴。
+      <div className="rounded-xl border border-dashed border-line px-4 py-10 text-center">
+        <p className="text-small text-ink-soft">还没有历史节点。第一条随便写：一场大战、一次禁令、一件遗物。</p>
+        <Btn className="mt-3" onClick={onAddFirst}>加第一个节点</Btn>
       </div>
     )
   }
@@ -95,6 +96,19 @@ function TimelineAxis({ rows }: { rows: TimelineRow[] }) {
   )
 }
 
+/** 新增节点的默认值：列表里的「新增」与空态里的「加第一个节点」共用一份 */
+const makeTimeline = (projectId: ID, rows: TimelineRow[]): TimelineRow => ({
+  projectId,
+  order: rows.length ? Math.max(...rows.map((r) => r.order)) + 1 : 1,
+  name: '',
+  when: '',
+  detail: '',
+  effect: '',
+  chapter: null,
+  createdAt: now(),
+  updatedAt: now(),
+})
+
 /**
  * 架空年表：一条 = 一个历史节点。order 决定先后，跟章节号无关。
  * 与正文校验里的「故事天」是两回事：那边管章节内时间先后，这边管世界观的来龙去脉。
@@ -104,12 +118,36 @@ function TimelineInner() {
   const role = useRole()
   /** 年表是世界观规划产物：作者 / 编辑可写，运营 / 只读只看（与卷纲口径一致） */
   const readOnly = !can(role, 'plan')
-  /** 第39项：列表 / 时间轴双视图 */
+  /** 第39项：列表 / 时间轴双视图；默认跟随数据（有节点看轴，空库给建入口） */
   const [view, setView] = useState<'list' | 'axis'>('axis')
+  const [focusId, setFocusId] = useState<ID | null>(null)
+  const viewPicked = useRef(false)
+  const pickView = (v: 'list' | 'axis') => {
+    viewPicked.current = true
+    setView(v)
+  }
   const rows = useLiveQuery(
     () => db.timeline.where('projectId').equals(projectId).toArray(),
     [projectId],
   )
+
+  /** 空库时轴视图直接把「加第一个节点」摆出来，不再让用户自己去列表找 */
+  useEffect(() => {
+    if (viewPicked.current || rows === undefined) return
+    setView(rows.length === 0 ? 'list' : 'axis')
+  }, [rows])
+
+  const addFirst = async () => {
+    try {
+      const cur = await db.timeline.where('projectId').equals(projectId).toArray()
+      const id = await db.timeline.add(makeTimeline(projectId, cur))
+      setView('list')
+      setFocusId(id as ID)
+    } catch (err) {
+      noteError(err, 'timeline-add-first')
+      toast('没写进本机；再试一次', 'error')
+    }
+  }
 
   /** 相邻交换展示序；order 归一到 1..n 之外的空洞不影响排序 */
   const move = async (id: ID, dir: -1 | 1) => {
@@ -145,7 +183,7 @@ function TimelineInner() {
               <button
                 type="button"
                 aria-pressed={view === 'axis'}
-                onClick={() => setView('axis')}
+                onClick={() => pickView('axis')}
                 className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'axis' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
               >
                 时间轴
@@ -153,7 +191,7 @@ function TimelineInner() {
               <button
                 type="button"
                 aria-pressed={view === 'list'}
-                onClick={() => setView('list')}
+                onClick={() => pickView('list')}
                 className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'list' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
               >
                 列表
@@ -172,7 +210,7 @@ function TimelineInner() {
           title="历史时间轴"
           desc="上排是故事里的真实时间，下排是读者第几章才看到 —— 两轴分色，倒着讲的节点会标出来。"
         >
-          <TimelineAxis rows={rows ?? []} />
+          <TimelineAxis rows={rows ?? []} onAddFirst={() => void addFirst()} />
         </Section>
       ) : (
       <Section
@@ -185,17 +223,8 @@ function TimelineInner() {
           fields={timelineFields}
           titleKey="name"
           addLabel="加一个历史节点"
-          makeDefault={(rows) => ({
-            projectId,
-            order: rows.length ? Math.max(...rows.map((r) => r.order)) + 1 : 1,
-            name: '',
-            when: '',
-            detail: '',
-            effect: '',
-            chapter: null,
-            createdAt: now(),
-            updatedAt: now(),
-          })}
+          makeDefault={(rows) => makeTimeline(projectId, rows)}
+          focusId={focusId ?? undefined}
           empty="先记一个对现在影响最大的历史节点，比如一场大战、一次禁令、一件遗物。"
           readOnly={readOnly}
           searchable

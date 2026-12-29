@@ -29,7 +29,17 @@ const materialFields: FieldDef[] = [
  * 类型 tab + 标签云 + 已引用/未引用筛选 + 引用章跳正文 + 批量打标签。
  * 长内容不再被列表截断，适合「翻一翻找灵感」。
  */
-function MaterialCards({ projectId, readOnly }: { projectId: ID; readOnly: boolean }) {
+function MaterialCards({
+  projectId,
+  readOnly,
+  onAddFirst,
+  onOpenInList,
+}: {
+  projectId: ID
+  readOnly: boolean
+  onAddFirst: () => void
+  onOpenInList: (id: ID) => void
+}) {
   const rows = useLiveQuery(
     () => db.materials.where('projectId').equals(projectId).toArray(),
     [projectId],
@@ -108,6 +118,16 @@ function MaterialCards({ projectId, readOnly }: { projectId: ID; readOnly: boole
             {u === 'all' ? '全部' : u === 'used' ? '已引用' : '未引用'}
           </button>
         ))}
+        {/* 空库时不给这颗胶囊：空态里已经有一个同样的按钮，两个并排反而像没做设计 */}
+        {!readOnly && (rows ?? []).length > 0 && (
+          <button
+            type="button"
+            onClick={onAddFirst}
+            className="ml-auto rounded-full border border-dashed border-line px-2.5 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
+          >
+            + 记一条素材
+          </button>
+        )}
       </div>
 
       {allTags.length > 0 && (
@@ -150,7 +170,12 @@ function MaterialCards({ projectId, readOnly }: { projectId: ID; readOnly: boole
         </div>
       )}
 
-      {shown.length === 0 ? (
+      {(rows ?? []).length === 0 ? (
+        <div className="rounded-xl border border-dashed border-line px-4 py-10 text-center">
+          <p className="text-small text-ink-soft">这个项目还没有素材。第一条不用写全，先记下一个桥段或一句灵感。</p>
+          {!readOnly && <Btn className="mt-3" onClick={onAddFirst}>+ 记一条素材</Btn>}
+        </div>
+      ) : shown.length === 0 ? (
         <div className="rounded-xl border border-dashed border-line px-4 py-10 text-center text-small text-ink-soft">
           没有符合条件的素材。换个类型或清掉标签筛选试试。
         </div>
@@ -169,7 +194,14 @@ function MaterialCards({ projectId, readOnly }: { projectId: ID; readOnly: boole
                   />
                 )}
                 <Badge tone="brand">{r.kind}</Badge>
-                <h3 className="min-w-0 flex-1 truncate font-medium text-ink" title={r.title}>{r.title || '未命名素材'}</h3>
+                <button
+                  type="button"
+                  onClick={() => r.id != null && onOpenInList(r.id)}
+                  className="min-w-0 flex-1 truncate text-left font-medium text-ink transition-colors hover:text-brand"
+                  title={`${r.title || '未命名素材'} · 点开编辑`}
+                >
+                  {r.title || '未命名素材'}
+                </button>
               </div>
               <p className="mt-2 whitespace-pre-wrap text-small leading-relaxed text-ink-soft">{r.content || <span className="opacity-60">（还没写内容）</span>}</p>
               <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-2">
@@ -188,6 +220,19 @@ function MaterialCards({ projectId, readOnly }: { projectId: ID; readOnly: boole
   )
 }
 
+/** 新增素材的默认值：列表「新增」与卡片视图「+ 记一条素材」共用 */
+const makeMaterial = (projectId: ID, rows: MaterialRow[]): MaterialRow => ({
+  projectId,
+  kind: '灵感',
+  title: '',
+  content: '',
+  tags: [],
+  chapterRef: null,
+  order: rows.length ? Math.max(...rows.map((r) => r.order)) + 1 : 1,
+  createdAt: now(),
+  updatedAt: now(),
+})
+
 /**
  * 素材库：攒下来就能用的东西。编辑即存，不另设保存按钮。
  * 底层复用 EntityList —— 权限门控 / 回收站 / 保存状态 / 失败重试 / 卸载 flush /
@@ -200,6 +245,26 @@ function MaterialsInner() {
   const readOnly = !can(role, 'edit')
   /** 第42项：卡片 / 列表视图切换 */
   const [view, setView] = useState<'cards' | 'list' | 'lib' | 'tools'>('cards')
+  /** 从卡片点开某条时，让列表滚过去并展开那一张 */
+  const [focusId, setFocusId] = useState<ID | null>(null)
+
+  const openInList = (id: ID) => {
+    setView('list')
+    setFocusId(id)
+  }
+
+  /** 卡片视图的「+ 记一条素材」：建完直接开在列表里，省得建了看不见 */
+  const addMaterial = async () => {
+    try {
+      const cur = await db.materials.where('projectId').equals(projectId).toArray()
+      const id = await db.materials.add(makeMaterial(projectId, cur))
+      setView('list')
+      setFocusId(id as ID)
+    } catch (err) {
+      noteError(err, 'materials-add-first')
+      toast('没写进本机；再试一次', 'error')
+    }
+  }
 
   const move = async (id: ID, dir: -1 | 1) => {
     if (readOnly) return
@@ -230,40 +295,49 @@ function MaterialsInner() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {readOnly && <Badge tone="warn">只读 · {role}</Badge>}
-            <div className="inline-flex shrink-0 rounded-lg border border-line bg-surface p-0.5" role="group" aria-label="素材视图">
-              <button
-                type="button"
-                aria-pressed={view === 'cards'}
-                onClick={() => setView('cards')}
-                className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'cards' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
-              >
-                卡片
-              </button>
-              <button
-                type="button"
-                aria-pressed={view === 'list'}
-                onClick={() => setView('list')}
-                className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'list' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
-              >
-                列表
-              </button>
-              <button
-                type="button"
-                aria-pressed={view === 'lib'}
-                onClick={() => setView('lib')}
-                className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'lib' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
-              >
-                内置库
-              </button>
-              <button
-                type="button"
-                aria-pressed={view === 'tools'}
-                onClick={() => setView('tools')}
-                className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'tools' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
-                data-testid="materials-tab-tools"
-              >
-                工具台
-              </button>
+            <div className="flex items-center gap-1.5">
+              <span className="text-micro text-ink-soft/70">我的素材</span>
+              <div className="inline-flex shrink-0 rounded-lg border border-line bg-surface p-0.5" role="group" aria-label="我的素材">
+                <button
+                  type="button"
+                  aria-pressed={view === 'cards'}
+                  onClick={() => setView('cards')}
+                  className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'cards' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
+                >
+                  卡片
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={view === 'list'}
+                  onClick={() => setView('list')}
+                  className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'list' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
+                >
+                  列表
+                </button>
+              </div>
+            </div>
+            <span className="h-4 w-px bg-line" aria-hidden />
+            <div className="flex items-center gap-1.5">
+              <span className="text-micro text-ink-soft/70">模板</span>
+              <div className="inline-flex shrink-0 rounded-lg border border-line bg-surface p-0.5" role="group" aria-label="模板">
+                <button
+                  type="button"
+                  aria-pressed={view === 'lib'}
+                  onClick={() => setView('lib')}
+                  className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'lib' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
+                >
+                  内置库
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={view === 'tools'}
+                  onClick={() => setView('tools')}
+                  className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'tools' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
+                  data-testid="materials-tab-tools"
+                >
+                  工具台
+                </button>
+              </div>
             </div>
           </div>
         }
@@ -277,7 +351,7 @@ function MaterialsInner() {
 
       {view === 'cards' ? (
         <Section title="素材卡片" desc="按类型分组筛；点标签云降噪，勾选多条可批量打标签。">
-          <MaterialCards projectId={projectId} readOnly={readOnly} />
+          <MaterialCards projectId={projectId} readOnly={readOnly} onAddFirst={() => void addMaterial()} onOpenInList={openInList} />
         </Section>
       ) : view === 'lib' ? (
         <Section
@@ -303,17 +377,8 @@ function MaterialsInner() {
           badge={(r) => <Badge tone="brand">{r.kind}</Badge>}
           addLabel="记一条素材"
           empty="还没有素材。读到好桥段、想到一个点子，先往这里丢一条，标签之后再补。"
-          makeDefault={(rows) => ({
-            projectId,
-            kind: '灵感',
-            title: '',
-            content: '',
-            tags: [],
-            chapterRef: null,
-            order: rows.length ? Math.max(...rows.map((r) => r.order)) + 1 : 1,
-            createdAt: now(),
-            updatedAt: now(),
-          })}
+          makeDefault={(rows) => makeMaterial(projectId, rows)}
+          focusId={focusId ?? undefined}
           readOnly={readOnly}
           searchable
           collapsible
