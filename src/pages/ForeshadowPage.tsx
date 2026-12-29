@@ -167,6 +167,7 @@ function ForeshadowItem({
     timer.current = window.setTimeout(() => void flushRef.current(), 350)
   }
 
+  const navigate = useNavigate()
   const state = foreshadowState(draft, progress)
   const over = overdueBy(draft, progress)
   const vol = chapterVolume(volumes, draft.plantChapter ?? 0)
@@ -185,37 +186,62 @@ function ForeshadowItem({
         setLastFieldKey(t.key)
       }}
     >
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={expanded}
-        className="flex w-full items-start gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-paper/60"
-      >
-        <span className={`mt-[6px] h-2 w-2 shrink-0 rounded-full ${DOT[state]}`} />
-        <span className="min-w-0 flex-1">
-          <span
-            className={`block text-h3 leading-relaxed ${
-              draft.resolved ? 'text-ink-soft line-through decoration-ink-soft/60' : 'text-ink'
-            } ${expanded ? '' : 'line-clamp-2'}`}
-          >
-            {draft.content || <span className="text-ink-soft/85">还没写这条伏笔是什么</span>}
-          </span>
-          {!expanded && draft.note ? (
-            <span className="mt-0.5 block truncate text-small leading-relaxed text-ink-soft/85">
-              回收思路：{draft.note}
+      <div className="flex w-full items-stretch">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={expanded}
+          className="flex min-w-0 flex-1 items-start gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-paper/60"
+        >
+          <span className={`mt-[6px] h-2 w-2 shrink-0 rounded-full ${DOT[state]}`} />
+          <span className="min-w-0 flex-1">
+            <span
+              className={`block text-h3 leading-relaxed ${
+                draft.resolved ? 'text-ink-soft line-through decoration-ink-soft/60' : 'text-ink'
+              } ${expanded ? '' : 'line-clamp-2'}`}
+            >
+              {draft.content || <span className="text-ink-soft/85">还没写这条伏笔是什么</span>}
             </span>
-          ) : null}
-        </span>
-        {/* 埋 → 收 一行说完：一行伏笔的右侧只该回答「埋在哪、收在哪、欠几章」 */}
-        <span
-          className={`shrink-0 pl-3 text-right text-small leading-[1.6] tabular-nums ${
+            {!expanded && draft.note ? (
+              <span className="mt-0.5 block truncate text-small leading-relaxed text-ink-soft/85">
+                回收思路：{draft.note}
+              </span>
+            ) : null}
+          </span>
+        </button>
+        {/*
+          埋 → 收 一行说完；两个章号都是按钮，直接跳到那一章（X3）。
+          放在行按钮外面：按钮不能嵌套，而且点章号该去正文，不该只是展开这一行。
+        */}
+        <div
+          className={`flex shrink-0 items-center gap-0.5 py-2.5 pl-3 pr-4 text-small leading-[1.6] tabular-nums ${
             state === 'late' ? 'text-danger-ink' : 'text-ink-soft/85'
           }`}
           title={vol ? `${volumeLabel(vol)}${draft.plantChapter != null ? ` · 埋在第${draft.plantChapter}章` : ''}` : undefined}
         >
-          {draft.plantChapter != null ? `第${draft.plantChapter}章埋` : '未标埋点'}
-          <span className="px-1 text-ink-soft/45">→</span>
-          {draft.planChapter != null ? `第${draft.planChapter}章收` : '未定回收'}
+          {draft.plantChapter != null ? (
+            <button
+              type="button"
+              onClick={() => navigate(`/manuscript?index=${draft.plantChapter}`)}
+              className="rounded px-0.5 hover:text-brand hover:underline"
+            >
+              第{draft.plantChapter}章埋
+            </button>
+          ) : (
+            <span>未标埋点</span>
+          )}
+          <span className="px-0.5 text-ink-soft/45">→</span>
+          {draft.planChapter != null ? (
+            <button
+              type="button"
+              onClick={() => navigate(`/manuscript?index=${draft.planChapter}`)}
+              className="rounded px-0.5 hover:text-brand hover:underline"
+            >
+              第{draft.planChapter}章收
+            </button>
+          ) : (
+            <span>未定回收</span>
+          )}
           {draft.planChapter != null && bookEnd > 0 && draft.planChapter > bookEnd && (
             <span
               className="ml-1 text-warn-ink-soft"
@@ -228,8 +254,8 @@ function ForeshadowItem({
           {draft.resolved && draft.resolvedChapter != null && (
             <span className="ml-1 text-brand/100">实收第{draft.resolvedChapter}章</span>
           )}
-        </span>
-      </button>
+        </div>
+      </div>
 
       {expanded && (
         <div className="grid gap-3 border-t border-line px-4 py-3 grid-cols-2">
@@ -750,9 +776,10 @@ function ForeshadowInner() {
       <PageHeader
         step="✦"
         title="伏笔簿"
-        desc="埋了就要标回收章，否则 60 万字时自己都会忘。这里只做一件事：让「哪些还没收」永远看得见。"
+        desc="埋了就得标回收章，否则 60 万字时自己都会忘。"
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          // shrink-0：动作区不该在 960 被 desc 挤到第二行（M5 / §4.1）
+          <div className="flex shrink-0 items-center gap-2">
             {counts.all > 0 && (
               <Btn
                 onClick={() => {
@@ -776,15 +803,18 @@ function ForeshadowInner() {
       />
 
       {readOnly && (
-        <div role="status" className="rounded-xl border border-warn-line bg-warn-bg px-4 py-2.5 text-small leading-relaxed text-warn-ink">
-          当前身份「{role}」只能查看：能看、能导出，不能改伏笔。输入框已锁定，新增 / 删除 / 勾选回收都在写库前再拦一次。
-          {ROLE_HINT[role]} 要改内容，去设置里把本机身份切回「作者」。
+        // 与人物页同构（X1）：第一行说这身份能干什么，第二行小字说怎么改回来
+        <div role="status" className="space-y-1 rounded-xl border border-warn-line bg-warn-bg px-4 py-2.5 text-small leading-relaxed text-warn-ink">
+          <p>当前身份「{role}」只能查看：能看、能导出，不能改伏笔。输入框已锁定，新增 / 删除 / 勾选回收都在写库前再拦一次。</p>
+          <p className="text-micro text-warn-ink/85">
+            {ROLE_HINT[role]} 要改内容，去设置里把本机身份切回「作者」。
+          </p>
         </div>
       )}
 
       <Section
         title="埋收节奏"
-        desc="上一排埋点，下一排回收。看着空的那几章，就是读者手里什么都没有的那几章；红柱子挨在一起的，是要在同一章里收一堆。40 章一页，可以往前翻。"
+        desc="上一排埋点，下一排回收；柱子挨在一起的，就是那一章要收一堆。"
         actions={
           <span className="text-small tabular-nums text-ink-soft/85" title="只按有正文的章算，与总览同口径">
             写到第 <b className="font-semibold text-ink">{progress}</b> 章
@@ -792,7 +822,7 @@ function ForeshadowInner() {
         }
       >
         {counts.all === 0 ? (
-          <EmptyHint>还没有伏笔。先记一条，给埋点章号填上「第 1 章」，这条时间轴就长出来了。</EmptyHint>
+          <EmptyHint>还没有伏笔，先记一条。</EmptyHint>
         ) : (
           <ForeshadowTimeline
             rows={rows}
@@ -859,12 +889,11 @@ function ForeshadowInner() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             aria-label="搜索伏笔"
-            placeholder={`搜内容 / 思路 / 章号（共 ${rows.length} 条）`}
+            placeholder="搜内容 / 思路 / 章号"
             className="ctl ml-auto h-7 w-[220px] shrink-0 px-2.5 py-0 text-small"
           />
         </div>
         <div className="mt-1.5 flex flex-wrap items-center gap-2 border-t border-line/60 pt-1.5">
-          <span className="text-ink-soft/85">筛选</span>
           {/* 「全部人物」= 内容里提到过这个人；伏笔没有人物外键，标签直接写清口径 */}
           <select
             aria-label="按人物筛选（内容里提到）"
@@ -952,15 +981,31 @@ function ForeshadowInner() {
       </div>
 
       {shown.length === 0 ? (
-        <EmptyHint>
-          {counts.all === 0
-            ? '还没有伏笔。第一次埋点通常是主角手里那件说不清来路的东西 —— 先记一条，回收章可以之后再定。'
-            : filter === 'open'
+        counts.all === 0 ? (
+          /* 空库：这里是全页唯一的引导位（Section 里那句只说 8 个字），文案 + 一个真能点的按钮 */
+          <EmptyHint>
+            <p>还没有伏笔。第一次埋点通常是主角手里那件说不清来路的东西 —— 先记一条，回收章可以之后再定。</p>
+            <Btn onClick={add} disabled={readOnly} className="mt-2 px-2.5 py-1 text-small">
+              + 埋第一条
+            </Btn>
+          </EmptyHint>
+        ) : hasFilter ? (
+          /* 筛空：不是「这一栏是空的」这种废话，给出唯一有用的动作 */
+          <div className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-small leading-relaxed text-ink-soft">
+            当前筛选没有结果。
+            <button type="button" onClick={clearAll} className="ml-1 text-brand hover:underline">
+              清空筛选
+            </button>
+          </div>
+        ) : (
+          <EmptyHint>
+            {filter === 'open'
               ? '没有待回收的伏笔，全部收干净了。'
               : filter === 'late'
                 ? '没有逾期的。计划回收章过了还没收的，会落到这里。'
-                : '这一栏是空的。'}
-        </EmptyHint>
+                : '还没有已回收的伏笔。'}
+          </EmptyHint>
+        )
       ) : (
         <div className="space-y-2">
           {groups.map((g) => {
@@ -1013,11 +1058,16 @@ function ForeshadowInner() {
         step="✦ 伏笔"
         to="/manuscript"
         nextLabel="⑥ 正文"
-        items={[
-          { label: '没有逾期的', ok: counts.late === 0 },
-          { label: '每条都定了回收章', ok: counts.all > 0 && counts.missingPlan === 0 },
-          { label: '没有一章堆 3 条以上', ok: crowded.size === 0 },
-        ]}
+        /* 空库时三问里有两问天然成立，显示 1/3 会被读成「已经做了一件」—— 空库只说一件事 */
+        items={
+          counts.all === 0
+            ? [{ label: '先记第一条伏笔', ok: false }]
+            : [
+                { label: '没有逾期的', ok: counts.late === 0 },
+                { label: '每条都定了回收章', ok: counts.missingPlan === 0 },
+                { label: '没有一章堆 3 条以上', ok: crowded.size === 0 },
+              ]
+        }
       />
     </div>
   )
