@@ -3,10 +3,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cloudStatus } from '../src/lib/syncStatus'
 
-test('云端状态：没登录说本机，不冒充已上云', () => {
+test('云端状态：没登录说未连接，不冒充已上云', () => {
   const s = cloudStatus({ phase: 'off', pending: 0 })
-  assert.equal(s.text, '本机')
-  assert.equal(s.tone, 'muted')
+  assert.equal(s.text, '未连接')
+  assert.equal(s.tone, 'warn')
   assert.match(s.title, /只在这台设备/)
 })
 

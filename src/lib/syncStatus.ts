@@ -4,7 +4,7 @@ import type { SyncPhase } from './autosync'
  * 顶栏那枚云端状态：先回答「我的字在不在云上」，再回答「有几条没推上去」。
  *
  * 只在真的能确认时说自己「已上云」：
- *  - 没登录 / 令牌过期 → 本机 / 登录失效
+ *  - 没登录 / 令牌过期 → 未连接 / 登录失效
  *  - 正在对齐、没有网络、这一轮失败 → 同步中 / 离线 / 同步失败
  *  - 有 outbox 积压 → N 条待推
  *  - 队列清空且上一轮成功 → 已上云
@@ -34,20 +34,16 @@ export function cloudStatus(input: {
   const pending = input.pending
   const n = pending ?? 0
 
+  // 没登录 / 令牌过期合成一条：顶栏只在登录后才存在，所以这里基本永远是「登录失效」；
+  // 「本机」这个词留给账号区与台账里的人名，别让同一个词在顶栏指两件事。
   if (phase === 'off') {
-    if (error) {
-      return {
-        text: '登录失效',
-        short: '登录失效',
-        title: `${error}。改动仍在本机，重新登录后会自动补推；点开去同步页`,
-        tone: 'warn',
-      }
-    }
     return {
-      text: '本机',
-      short: '本机',
-      title: '还没登录云端，写下的内容只在这台设备；点开去登录或查看同步',
-      tone: 'muted',
+      text: error ? '登录失效' : '未连接',
+      short: error ? '登录失效' : '未连接',
+      title: error
+        ? `${error}。改动仍在本机，重新登录后会自动补推；点开去同步页`
+        : '还没连上云端，写下的内容只在这台设备；点开去登录或查看同步',
+      tone: 'warn',
     }
   }
 

@@ -69,7 +69,6 @@ export function AppearanceMenu({ theme, onTheme }: { theme: Theme; onTheme: (nex
               <span key={c} className="h-2 w-2 rounded-full ring-1 ring-black/10" style={{ background: c }} />
             ))}
           </span>
-          <span className="hdr-palette-name inline">{current.name}</span>
         </button>
       )}
     >
