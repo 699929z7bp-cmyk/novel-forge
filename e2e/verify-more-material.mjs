@@ -123,6 +123,9 @@ try {
   /* 年表默认开在「时间轴」视图，清单（EntityList）在「列表」里 */
   await page.getByRole('button', { name: '列表', exact: true }).first().waitFor({ timeout: 25000 })
   await page.getByRole('button', { name: '列表', exact: true }).first().click()
+  /* 批次 B 起年表列表默认收起：先展开第一张，取素材条与字段才在 DOM 里 */
+  await page.getByRole('button', { name: /^展开「/ }).first().click()
+  await sleep(300)
   await page.locator('[data-testid="tlmat-toggle"]').first().waitFor({ timeout: 25000 })
   await sleep(600)
   const tl = page.locator('[data-testid="tlmat-toggle"]').first()

@@ -311,6 +311,8 @@ function MaterialsInner() {
           readOnly={readOnly}
           searchable
           collapsible
+          /* 16 条不该一进来就全展开 */
+          defaultCollapsed
           bulk
           onReorder={move}
           cardId={(r) => `material-${r.id}`}

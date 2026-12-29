@@ -195,6 +195,14 @@ function TimelineInner() {
           readOnly={readOnly}
           searchable
           collapsible
+          /* 12 个节点不该一进来就全展开（人物页 / 大纲页同口径） */
+          defaultCollapsed
+          /* 收起态只剩标题时看不出年代，副信息补「时间锚点 · 披露章」 */
+          subtitle={(r) => (
+            <span className="text-small font-normal tabular-nums text-ink-soft/85">
+              {r.when || '未填时间锚点'} · {r.chapter != null ? `第 ${r.chapter} 章` : '未定'}
+            </span>
+          )}
           insertable={['textarea']}
           rowAside={(_draft, _patch, field) => (
             <RowMaterial projectId={projectId} readOnly={readOnly} target={field} testid="tlmat" />
