@@ -39,8 +39,6 @@ const SettingsPage = page('SettingsPage', () => import('./pages/SettingsPage'))
 const SyncLedgerPage = page('SyncLedgerPage', () => import('./pages/SyncLedgerPage'))
 const UniversePage = page('UniversePage', () => import('./pages/UniversePage'))
 const ContractsPage = page('ContractsPage', () => import('./pages/ContractsPage'))
-const TeamPage = page('TeamPage', () => import('./pages/TeamPage'))
-const LicensePage = page('LicensePage', () => import('./pages/LicensePage'))
 const CompliancePage = page('CompliancePage', () => import('./pages/CompliancePage'))
 const PrivacyPage = page('PrivacyPage', () => import('./pages/PrivacyPage'))
 const TermsPage = page('TermsPage', () => import('./pages/TermsPage'))
@@ -160,8 +158,6 @@ export default function App() {
             <Route path="sync-ledger" element={<SyncLedgerPage />} />
         <Route path="universe" element={<UniversePage />} />
         <Route path="contracts" element={<ContractsPage />} />
-        <Route path="team" element={<TeamPage />} />
-        <Route path="license" element={<LicensePage />} />
         <Route path="compliance" element={<CompliancePage />} />
             <Route path="sync" element={<Navigate to="/settings?tab=sync" replace />} />
             <Route path="*" element={<Navigate to="/overview" replace />} />

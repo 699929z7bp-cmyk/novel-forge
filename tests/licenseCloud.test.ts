@@ -22,7 +22,8 @@ test('授权码：未登录时验签不发起请求，给出登录提示', async
 })
 
 test('授权码：页面不再调用本地 verifyKey，改走服务端 RPC', () => {
-  const page = read('src/pages/LicensePage.tsx')
+  // 0.8.6：授权码面板从独立页并进设置「账号与安全」，内容不变，路径跟着搬
+  const page = read('src/components/settings/LicensePanel.tsx')
   assert.ok(!page.includes('verifyKey'), '页面不该再用本地校验和自证')
   assert.ok(page.includes('redeemLicense'), '页面应走服务端验签')
 

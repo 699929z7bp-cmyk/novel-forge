@@ -23,7 +23,9 @@ export const SHORTCUTS = [
  * 已从导航隐藏、但保留路由与面包屑名的页面（商业化 / 团队 / 合规，自用形态用不到）。
  * 侧栏与命令面板按这个清单过滤；老链接和手动输入网址仍能打开，不会 404。
  */
-export const HIDDEN_EXTRAS = ['/universe', '/contracts', '/team', '/license', '/compliance', '/ai']
+// 0.9.0：/team 与 /license 两个整页并进设置（协作与评审 / 方案与授权），不再是独立页面
+// 剩下的四条都能从具体页面点进去：宇宙（项目库·档案）、合同（运营·稿费）、合规（市场调研）、AI（正文/设置）
+export const HIDDEN_EXTRAS = ['/universe', '/contracts', '/compliance', '/ai']
 
 /**
  * 工具 / 调研页：不是「要被填满的阶段」，侧栏不给空/满圆点，
@@ -40,10 +42,8 @@ export const GROUP_EXTRAS: Record<string, { n: string; label: string }> = {
   '/timeline': { n: '◷', label: '年表' },
   '/materials': { n: '🏷', label: '素材库' },
   '/ai': { n: 'AI', label: 'AI 辅助' },
-  '/universe': { n: '◎', label: '宇宙' },
-  '/contracts': { n: '¥', label: '合同台账' },
-  '/team': { n: '◍', label: '协作权限' },
-  '/license': { n: '◈', label: '套餐席位' },
+  '/universe': { n: '◎', label: '宇宙 / 系列' },
+  '/contracts': { n: '¥', label: '合同与稿费' },
   '/compliance': { n: '⚠', label: '合规自查' },
   // 偏好设置不占主线，也不在侧栏：从头像菜单或 Ctrl+, 进。
   // 但 pageLabel 要能解析出中文名，否则面包屑与浏览器标题会兜底成「总览」

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db } from '../db/db'
-import { Badge, Btn, Field, Input, PageHeader, Section } from '../components/ui'
-import { appendPlanActivity, loadPlan, planOf, readPlanActivity, seatRoom, type PlanId } from '../lib/license'
-import { fetchLicenseStatus, redeemLicense, type LicenseStatus } from '../lib/licenseCloud'
-import { restorePlanFromCloud } from '../lib/licenseRestore'
-import { readSettings } from '../lib/sync'
-import { toast } from '../lib/toast'
+import { db } from '../../db/db'
+import { Badge, Btn, Field, Input, Section } from '../ui'
+import { appendPlanActivity, loadPlan, planOf, readPlanActivity, seatRoom, type PlanId } from '../../lib/license'
+import { fetchLicenseStatus, redeemLicense, type LicenseStatus } from '../../lib/licenseCloud'
+import { restorePlanFromCloud } from '../../lib/licenseRestore'
+import { readSettings } from '../../lib/sync'
+import { toast } from '../../lib/toast'
 
 /** 把服务端一句笼统的「无效」翻成人话：过期 / 已用 / 设备上限各有各的下一步 */
 function refineError(message?: string): string {
@@ -19,7 +19,7 @@ function refineError(message?: string): string {
   return m
 }
 
-export function LicensePage() {
+export function LicensePanel() {
   const [plan, setPlan] = useState<PlanId>(loadPlan)
   const [key, setKey] = useState('')
   const [checking, setChecking] = useState(false)
@@ -76,12 +76,6 @@ export function LicensePage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        step="◍"
-        title="权益与席位"
-        desc="内测阶段全部功能免费开放；授权码用于换设备时恢复你的档位。"
-        actions={<Badge tone={room < 0 ? 'danger' : 'brand'}>{cur.name} · {members}/{cur.seats} 席</Badge>}
-      />
 
       <Section title="当前权益" desc="档位由服务端授权码赋予，不影响写作、导出与同步；内测阶段全部功能开放。">
         <div className="rounded-xl border border-brand/45 bg-surface p-4">

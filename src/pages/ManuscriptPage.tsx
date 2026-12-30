@@ -3277,8 +3277,12 @@ function Editor({
             <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-line bg-surface px-4 py-2.5">
               <span className="text-body font-medium">第 {chapter.index} 章 · 批注</span>
               {focusAnn != null && (
-                <Link to="/team" className="text-small text-brand hover:underline" title="回到评审收件箱">
-                  ← 返回评审台
+                <Link
+                  to="/settings?tab=sync"
+                  className="inline-flex min-h-7 items-center text-small text-brand hover:underline"
+                  title="评审收件箱在「设置 · 云端与协作」"
+                >
+                  ← 回评审收件箱
                 </Link>
               )}
               <div className="flex items-center gap-2">
