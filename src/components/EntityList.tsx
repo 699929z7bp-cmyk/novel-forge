@@ -634,6 +634,7 @@ export function EntityList<T extends RowLike>({
   empty,
   hint,
   searchable,
+  searchLabel = '搜索列表',
   filter,
   filterValue,
   onFilterChange,
@@ -673,6 +674,8 @@ export function EntityList<T extends RowLike>({
   hint?: ReactNode
   /** 顶部搜索框：按全部字段文本模糊匹配 */
   searchable?: boolean
+  /** 搜索框的无障碍名字（placeholder 不算名字，屏幕阅读器读不到） */
+  searchLabel?: string
   /** 按某字段下拉筛选（配合 options） */
   filter?: { key: string; label: string; options: readonly string[] }
   /** 受控筛选值：配额卡点一下，这里跟着变（不传就是组件自己管） */
@@ -953,6 +956,7 @@ export function EntityList<T extends RowLike>({
           )}
           {searchable && (
             <Input
+              aria-label={searchLabel}
               placeholder="搜索…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}

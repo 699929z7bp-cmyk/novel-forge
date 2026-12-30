@@ -1221,6 +1221,7 @@ function CharacterInner() {
             updatedAt: t,
           })}
           searchable
+          searchLabel="搜索角色"
           cardId={(r) => `nf-char-${r.id}`}
           focusId={deepId}
           filter={{ key: 'role', label: '功能位', options: CHARACTER_ROLES }}

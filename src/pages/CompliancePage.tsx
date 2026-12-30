@@ -47,6 +47,7 @@ export function CompliancePage() {
 
       <Section title="贴一段要发的东西" desc="不上传、不联网：全部在本机算，草稿不出这台电脑。">
         <textarea
+          aria-label="要检测的文本"
           value={text}
           onChange={(e) => setText(e.target.value)}
           rows={8}

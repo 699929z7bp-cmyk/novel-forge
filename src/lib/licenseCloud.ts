@@ -66,9 +66,22 @@ export interface LicenseStatus {
  * 查当前账号的授权状态：用于换设备登录后恢复档位显示。
  * 未登录 / 没码 / 断网都返回 valid:false，不打扰用户。
  */
+/**
+ * 云端还没建 nf_license_status 时（现在就是这样：网关 404），每进一次账号页都会在控制台
+ * 留一条红色 404。记下「函数没上线」这件事，同一次运行里就不再打；用户手动点「核对」
+ * 会重置这个记性，重新问一次。
+ */
+let missingAt = 0
+const MISSING_TTL = 10 * 60 * 1000
+
+export function resetLicenseProbe(): void {
+  missingAt = 0
+}
+
 export async function fetchLicenseStatus(): Promise<LicenseStatus> {
   const settings = readSettings()
   if (!settings) return { valid: false, reason: 'signed_out' }
+  if (missingAt && Date.now() - missingAt < MISSING_TTL) return { valid: false, reason: 'unavailable' }
   try {
     const r = await rpc<{
       valid: boolean
@@ -88,7 +101,10 @@ export async function fetchLicenseStatus(): Promise<LicenseStatus> {
     }
   } catch (e) {
     // 网关通但函数没上线：不是「没有授权码」，更不是断网。别把本机档位误抹成无效。
-    if (isMissingFunction(e)) return { valid: false, reason: 'unavailable' }
+    if (isMissingFunction(e)) {
+      missingAt = Date.now()
+      return { valid: false, reason: 'unavailable' }
+    }
     return { valid: false, reason: 'invalid' }
   }
 }

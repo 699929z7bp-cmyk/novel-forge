@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
 import { Badge, Btn, Field, Input, Section } from '../ui'
 import { appendPlanActivity, loadPlan, planOf, readPlanActivity, seatRoom, type PlanId } from '../../lib/license'
-import { fetchLicenseStatus, redeemLicense, type LicenseStatus } from '../../lib/licenseCloud'
+import { fetchLicenseStatus, redeemLicense, resetLicenseProbe, type LicenseStatus } from '../../lib/licenseCloud'
 import { restorePlanFromCloud } from '../../lib/licenseRestore'
 import { readSettings } from '../../lib/sync'
 import { toast } from '../../lib/toast'
@@ -31,9 +31,14 @@ export function LicensePanel() {
   const room = seatRoom(plan, members)
   const signedIn = !!readSettings()
 
-  // 进页时拉一次服务端授权状态：换设备登录后把档位显示恢复成账号里的那一份。
-  // 恢复逻辑与启动 / 登录成功共用 licenseRestore，避免三处各写一遍各漂一点。
-  useEffect(() => {
+  /**
+   * 拉服务端授权状态：换设备登录后把档位显示恢复成账号里的那一份。
+   *
+   * 只在「确实可能有授权码」时才自动问：本机是 free 且从没兑换过，账号里也不会有码，
+   * 每次进账号页白打一个 404（云端 nf_license_status 还没上线）。其余情况留给下面的
+   * 「核对」按钮，用户想知道就问，问不到也不影响写作。
+   */
+  const pullStatus = () => {
     let alive = true
     void fetchLicenseStatus().then((s) => {
       if (!alive) return
@@ -45,6 +50,15 @@ export function LicensePanel() {
     return () => {
       alive = false
     }
+  }
+
+  useEffect(() => {
+    // 只有本机真的兑换过授权码才自动问一次：默认档位是 studio（内测全开），
+    // 拿档位当判据等于每次进页都问，云端还没上线就每次留一条 404。
+    if (readPlanActivity().length === 0) return
+    return pullStatus()
+    // 只在进页时判一次：之后再兑换由 check() 自己刷状态
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const check = async () => {
@@ -77,7 +91,26 @@ export function LicensePanel() {
   return (
     <div className="space-y-4">
 
-      <Section title="当前权益" desc="档位由服务端授权码赋予，不影响写作、导出与同步；内测阶段全部功能开放。">
+      <Section
+        title="当前权益"
+        desc="档位由服务端授权码赋予，不影响写作、导出与同步；内测阶段全部功能开放。"
+        actions={
+          signedIn ? (
+            <Btn
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                resetLicenseProbe()
+                setStatus(null)
+                pullStatus()
+                toast('已向云端核对一次', 'info')
+              }}
+            >
+              核对云端权益
+            </Btn>
+          ) : undefined
+        }
+      >
         <div className="rounded-xl border border-brand/45 bg-surface p-4">
           <div className="flex items-center justify-between">
             <span className="text-sm font-semibold text-ink">{cur.name}</span>
@@ -96,23 +129,20 @@ export function LicensePanel() {
         <p className="mt-2 text-small leading-relaxed text-ink-soft/85">
           这些是内测阶段已经开放的能力，不设付费门槛，也不因档位多少而锁功能。
         </p>
-      </Section>
 
-      <Section title="席位" desc="席位按「协作者人数」算，不按设备算：一台电脑换着登录不算多占。">
-        <div className="flex flex-wrap items-center gap-2 text-small text-ink-soft">
-          <span>本机已登记协作者 <b className="text-ink">{members}</b> 人，方案上限 <b className="text-ink">{cur.seats}</b> 人。</span>
-          {room < 0 ? (
-            <Badge tone="danger">超 { -room } 席</Badge>
-          ) : (
-            <Badge tone="muted">余 {room} 席</Badge>
-          )}
+        {/* 席位原来是单独一张卡（2026-12-30 D-8）：它只是档位的一个数字，并进来 */}
+        <div className="mt-3 border-t border-line/70 pt-3">
+          <div className="flex flex-wrap items-center gap-2 text-small text-ink-soft">
+            <span>
+              席位：本机已登记协作者 <b className="text-ink">{members}</b> 人，方案上限{' '}
+              <b className="text-ink">{cur.seats}</b> 人（按人数算，不按设备算）。
+            </span>
+            {room < 0 ? <Badge tone="danger">超 { -room } 席</Badge> : <Badge tone="muted">余 {room} 席</Badge>}
+          </div>
         </div>
-        <p className="mt-2 text-small leading-relaxed text-ink-soft/85">
-          超出席位不会锁你现有的书，只是不能再添加新的协作者。
-        </p>
       </Section>
 
-      <Section title="授权码" desc="填写授权码后，由服务端核验真伪并绑定到当前账号。">
+      <Section title="授权码" desc="填写授权码后，由服务端核验真伪并绑定到当前账号；一台换着登录不算多占席位。">
         {!signedIn && (
           <p className="mb-2 text-small leading-relaxed text-ink-soft/85">
             当前未登录同步账号。授权码需要绑定到账号才能换设备使用，请先登录。
@@ -154,11 +184,13 @@ export function LicensePanel() {
         <p className="mt-2 text-small leading-relaxed text-ink-soft/85">
           一个授权码只能绑定一个账号；换设备登录同一账号仍然有效。码不存在、已撤销、已过期或被别的账号占用，都会被拒绝。
         </p>
-      </Section>
-
-      <Section title="激活历史" desc="本机成功校验过的授权码记录，只留后四位与时间，完整码不落地。换设备出问题可对一对什么时候绑过。">
+        <div className="mt-3 border-t border-line/70 pt-3">
+          <div className="text-small font-medium text-ink">激活历史</div>
+          <div className="mt-0.5 text-small leading-relaxed text-ink-soft/85">
+            只留后四位与时间，完整码不落地。换设备出问题时可对一对什么时候绑过。
+          </div>
         {activity.length === 0 ? (
-          <p className="text-small leading-relaxed text-ink-soft/85">还没有在本机激活过。校验通过一条授权码后，这里会记一笔。</p>
+          <p className="mt-2 text-small leading-relaxed text-ink-soft/85">还没有在本机激活过。校验通过一条授权码后，这里会记一笔。</p>
         ) : (
           <ul className="space-y-1">
             {activity.map((a, i) => (
@@ -170,14 +202,16 @@ export function LicensePanel() {
             ))}
           </ul>
         )}
-      </Section>
+        </div>
 
-      <Section title="使用说明">
-        <ul className="space-y-1.5 text-small leading-relaxed text-ink-soft">
-          <li>· 内测阶段全部功能免费开放，不设付费与续费，也不因档位限制写作、导出与同步。</li>
-          <li>· 档位由服务端授权码确定；登录同一账号后会自动恢复成账号里记录的档位。</li>
-          <li>· 席位上限只限制「添加协作者」，不会锁住已有内容；换到低档方案也不会删除数据。</li>
-        </ul>
+        <div className="mt-3 border-t border-line/70 pt-3">
+          <div className="text-small font-medium text-ink">使用说明</div>
+          <ul className="mt-1 space-y-1.5 text-small leading-relaxed text-ink-soft">
+            <li>· 内测阶段全部功能免费开放，不设付费与续费，也不因档位限制写作、导出与同步。</li>
+            <li>· 档位由服务端授权码确定；登录同一账号后会自动恢复成账号里记录的档位。</li>
+            <li>· 席位上限只限制「添加协作者」，不会锁住已有内容；换到低档方案也不会删除数据。</li>
+          </ul>
+        </div>
       </Section>
     </div>
   )

@@ -434,6 +434,7 @@ function MaterialsInner() {
           focusId={focusId ?? undefined}
           readOnly={readOnly}
           searchable
+          searchLabel="搜索素材"
           collapsible
           /* 16 条不该一进来就全展开 */
           defaultCollapsed

@@ -1016,6 +1016,7 @@ function SetupInner() {
           >
             <div id="field-pitch" className={`scroll-mt-28 ${pitchError ? 'is-invalid' : ''}`}>
               <Textarea
+                aria-label="一句话卖点"
                 rows={3}
                 value={draft.pitch}
                 maxLength={300}

@@ -248,6 +248,7 @@ function TimelineInner() {
           empty="先记一个对现在影响最大的历史节点，比如一场大战、一次禁令、一件遗物。"
           readOnly={readOnly}
           searchable
+          searchLabel="搜索历史节点"
           collapsible
           /* 12 个节点不该一进来就全展开（人物页 / 大纲页同口径） */
           defaultCollapsed
