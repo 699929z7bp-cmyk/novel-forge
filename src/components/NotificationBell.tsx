@@ -58,7 +58,7 @@ export function NotificationBell({ items, go }: { items: NotifItem[]; go: (to: s
           aria-expanded={open}
           title={unread.length > 0 ? `${unread.length} 条待处理` : '没有待处理的事'}
           aria-label={unread.length > 0 ? `提醒：${unread.length} 条未读` : '提醒：没有未读'}
-          className="relative inline-flex h-7 items-center justify-center rounded-md px-2 text-ink-soft transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
+          className="relative inline-flex h-7 items-center justify-center rounded-md pl-2 pr-3.5 text-ink-soft transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
         >
           <svg aria-hidden width="15" height="15" viewBox="0 0 20 20" fill="none" className="shrink-0">
             <path
@@ -71,7 +71,7 @@ export function NotificationBell({ items, go }: { items: NotifItem[]; go: (to: s
           </svg>
           {unread.length > 0 && (
             <span
-              className={`absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full px-1 text-micro font-semibold leading-none ${
+              className={`absolute right-0 top-0 grid h-3.5 min-w-3.5 place-items-center rounded-full px-0.5 text-micro font-semibold leading-none ${
                 danger ? 'bg-accent text-surface' : 'bg-brand text-surface'
               }`}
               aria-hidden

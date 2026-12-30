@@ -97,7 +97,7 @@ function HangRow({
           left: `${(t * 100).toFixed(2)}%`,
           '--pc': palette[i % palette.length],
           '--c': palette[i % palette.length],
-          '--drop': `${(4 + pseudo(i, 19) * 8).toFixed(0)}px`,
+          '--drop': `${(2 + pseudo(i, 19) * 4).toFixed(0)}px`,
           '--d': `${((i % 5) * 0.55).toFixed(2)}s`,
         } as CSSProperties
         return kind === 'lantern' ? (
@@ -444,16 +444,20 @@ export function FestivalBadge() {
   }, [])
 
   if (!meta) return null
-  // 试看时要说明「这不是今天」，否则十二月挂个「中秋」像 bug
+  // 试看时要说清「这不是今天」，否则十二月挂个「中秋」像 bug。
+  // D-09：不再写「试看」二字 —— 那是给我们自己调试用的状态词，出现在作者顶栏里就是 bug 提示。
+  // 改用虚线描边 + title，描边本身就把「临时的、不是今天」说完了。
   const previewing = readFestivalPreview() === meta.id
   return (
     <span
-      className="fest-badge inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2 text-small leading-none"
-      title={`${meta.name} · ${meta.tagline}${previewing ? '（试看中）' : ''}`}
+      className={`fest-badge inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2 text-small leading-none${
+        previewing ? ' is-preview' : ''
+      }`}
+      title={`${meta.name} · ${meta.tagline}${previewing ? ' · 试看中（设置 → 节日氛围里可切回今天）' : ''}`}
     >
-      <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--fest-c, var(--color-accent))' }} />
-      {meta.name}
-      {previewing && <span className="text-ink-soft/70">试看</span>}
+      <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: 'var(--fest-c, var(--color-accent))' }} />
+      {/* S-13：名字只在宽容器出现。960 下只剩一枚色点 —— 节日是彩蛋，不该占顶栏 7% 宽度 */}
+      <span className="fest-badge-name">{meta.name}</span>
     </span>
   )
 }

@@ -886,7 +886,8 @@ export function Layout() {
                 applyTheme(next)
               }}
             />
-            {/* 协作位：本机台账登记的项目成员出头像堆叠；在线绿点 / 冲突红点待云端协作后端接入 */}
+            {/* D-12：协作位是空占位 —— 单人产品下 CollabSlot 恒返回 null，调用点固定在账号组末尾，
+            接后端再开（在线绿点 / 冲突红点都长在组件内）。别在顶栏别处再开第二个协作位。 */}
             <CollabSlot collaborators={collaborators} />
             <AccountMenu todayHint={current ? `今日 ${todayWords} 字` : undefined} />
           </div>

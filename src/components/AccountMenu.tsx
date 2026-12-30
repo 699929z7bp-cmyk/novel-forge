@@ -55,7 +55,7 @@ export function AccountMenu({ todayHint }: { todayHint?: string }) {
           aria-haspopup="menu"
           aria-expanded={open}
           title={`账号：${display}${todayHint ? ` · ${todayHint}` : ''}`}
-          className="inline-flex h-7 items-center gap-1.5 rounded-md px-1 text-small leading-none text-ink-soft transition-colors hover:text-ink hover-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
+          className="inline-flex h-7 items-center gap-1.5 rounded-md px-1 text-small leading-none text-ink-soft transition-colors hover-solid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
         >
           <span
             className="grid h-5 w-5 place-items-center rounded-full bg-brand text-small font-semibold text-surface"

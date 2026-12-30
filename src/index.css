@@ -883,6 +883,24 @@ html.dark .hdr-paper {
     display: none;
   }
 }
+
+/* S-13：节日徽标减重。宽容器里是「药丸」，960 那种窄容器里把药丸外壳整个摘掉，
+   只留「色点 + 节日名」—— 86px 降到 34px，仍然认得出是什么节日。
+   容器量的是 header 内容盒（扣掉 px-7 的 56），所以 980 ≈ 窗口 1,264。
+   不写死 display:none：一枚空的虚线圆环看上去像坏掉的加载态，比多 10px 更糟。 */
+@container (max-width: 980px) {
+  .fest-badge {
+    border-color: transparent;
+    background: transparent;
+    padding: 0;
+    gap: 4px;
+  }
+  /* 窄容器里连线一起摘掉：贴着字的一圈虚线看着像「裁剪框」，不像「临时的」。
+     试看提示在窄容器走 title，不占像素。 */
+  .fest-badge.is-preview {
+    border-color: transparent;
+  }
+}
 /* 侧栏：纸纹 + 右侧 1px 压印线 */
 .tex-panel {
   background-image: var(--tex-paper);
@@ -1833,10 +1851,10 @@ html[data-festival] [data-fest='mark']::after {
 .fest-hang-lantern::before {
   content: '';
   position: absolute;
-  top: calc(-1 * var(--drop, 8px));
+  top: calc(-1 * var(--drop, 6px));
   left: 50%;
   width: 1px;
-  height: var(--drop, 8px);
+  height: var(--drop, 6px);
   background: color-mix(in srgb, var(--fest-c) 70%, transparent);
 }
 .fest-hang-lantern > i {
@@ -1962,6 +1980,11 @@ html.dark .fest-milkyway {
   border: 1px solid color-mix(in srgb, var(--color-accent) 32%, transparent);
   background: color-mix(in srgb, var(--color-accent) 7%, transparent);
   color: color-mix(in srgb, var(--color-accent) 82%, var(--color-ink));
+}
+/* 试看态：虚线描边 + 去掉底色。不写字也看得出「这枚是临时的、不是今天」 */
+.fest-badge.is-preview {
+  border-style: dashed;
+  background: transparent;
 }
 
 /* 写作专注模式下把节日装饰整层收掉，只留配色与那条顶栏细线 */
