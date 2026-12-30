@@ -2,12 +2,39 @@ import { useState } from 'react'
 import { Badge, Btn, Section } from '../ui'
 import { applyUpdate, checkForUpdate, isDesktop, type UpdateInfo } from '../../lib/updater'
 import { APP_VERSION } from '../../lib/appInfo'
-import { CHANGELOG } from '../../lib/changelog'
+import { CHANGELOG, type ChangeEntry } from '../../lib/changelog'
 
 type CheckState = 'idle' | 'checking' | 'uptodate' | 'available' | 'error'
 
 /** 构建时注入的支持信息；没配就整块不出现，不摆一个空的联系方式 */
 const SUPPORT_EMAIL = (import.meta.env.VITE_SUPPORT_EMAIL ?? '').trim()
+
+/**
+ * 更新日志：默认只列最近 5 个版本，其余折起来。
+ *
+ * 原来把 100 多个版本一次铺开，这一页 19,553 px —— 一屏 620 的窗口要看三十多屏，
+ * 「最近改了什么」反而要往下翻找。最近 5 个够回答「这次更新动了什么」，
+ * 想考古的再展开。
+ */
+function VersionList({ items }: { items: ChangeEntry[] }) {
+  return (
+    <ol className="space-y-2 text-small leading-relaxed">
+      {items.map((c) => (
+        <li key={c.version}>
+          <div className="font-medium text-ink">
+            {c.version}
+            <span className="ml-2 font-normal text-ink-soft/85">{c.date}</span>
+          </div>
+          <ul className="mt-1 space-y-0.5 text-ink-soft">
+            {c.notes.map((n) => (
+              <li key={n}>· {n}</li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ol>
+  )
+}
 
 /**
  * 关于分区：只对作者有用的三件事 —— 当前版本、检查更新、更新日志。
@@ -60,6 +87,8 @@ export function AboutPanel() {
 
   const pct = dlTotal > 0 ? Math.min(100, Math.round((dl / dlTotal) * 100)) : 0
   const desktop = isDesktop()
+  const recent = CHANGELOG.slice(0, 5)
+  const older = CHANGELOG.slice(recent.length)
 
   return (
     <div className="space-y-4">
@@ -133,30 +162,18 @@ export function AboutPanel() {
         </Section>
       )}
 
-      <Section title="更新日志" desc="看看每个版本做了哪些改进。">
-        <ol className="space-y-2 text-small leading-relaxed">
-          {CHANGELOG.map((c) => (
-            <li key={c.version}>
-              <div className="font-medium text-ink">
-                {c.version}
-                <span className="ml-2 font-normal text-ink-soft/85">{c.date}</span>
-              </div>
-              <ul className="mt-1 space-y-0.5 text-ink-soft">
-                {c.notes.map((n) => (
-                  <li key={n}>· {n}</li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ol>
-      </Section>
-
-      <Section title="数据与账号说明">
-        <ul className="space-y-1.5 text-small leading-relaxed text-ink-soft">
-          <li>· 书稿保存在本机浏览器数据库；换电脑可在「数据与备份」导出整库，或登录账号云端同步。</li>
-          <li>· AI 密钥按你选的方式保存（默认仅本次会话），不随书上云，也不写进备份。</li>
-          <li>· 快捷键：Ctrl+K 快速跳转，Ctrl+S 保存，Ctrl+Shift+D 切换深浅色；按 ? 查看全部键位。</li>
-        </ul>
+      <Section title="更新日志" desc="最近 5 个版本；更早的折在里面，想考古再展开。">
+        <VersionList items={recent} />
+        {older.length > 0 && (
+          <details className="mt-3 border-t border-line pt-2">
+            <summary className="cursor-pointer text-small text-brand hover:underline">
+              查看全部 {CHANGELOG.length} 个版本
+            </summary>
+            <div className="mt-2">
+              <VersionList items={older} />
+            </div>
+          </details>
+        )}
       </Section>
     </div>
   )

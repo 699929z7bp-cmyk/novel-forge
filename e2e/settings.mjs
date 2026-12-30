@@ -10,6 +10,7 @@
  */
 import { spawn } from 'node:child_process'
 import { existsSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { chromiumLaunchOptions } from './chromium.mjs'
 import os from 'node:os'
 import path from 'node:path'
@@ -37,6 +38,7 @@ for (let i = 0; i < 80; i++) {
   try { if ((await fetch(BASE)).ok) break } catch { await sleep(250) }
 }
 
+const APP_VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 const fail = []
 const check = (name, actual, expected) => {
   const ok = JSON.stringify(actual) === JSON.stringify(expected)
@@ -175,9 +177,18 @@ ok('不出现原始时间串', !/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(about))
 ok('网页版不出现「检查更新」按钮', (await page.getByRole('button', { name: '检查更新' }).count()) === 0, '')
 ok('网页版说明刷新即最新', about.includes('刷新'))
 // 6b. 关于页面向作者：版本与当前版本一致 / 更新日志到 0.1.29 / 不含开发者内容
-ok('显示当前版本号', about.includes('0.1.29'))
+ok('显示当前版本号', about.includes(APP_VERSION), APP_VERSION)
 ok('有「更新日志」', (await page.getByRole('heading', { name: '更新日志' }).count()) > 0)
-ok('更新日志已到 0.1.29', about.includes('0.1.29'))
+ok('更新日志已到当前版本', about.includes(APP_VERSION))
+// 日志默认只列 5 个版本，其余折在 details 里
+const recentVersions = await page.evaluate(() => {
+  const sec = [...document.querySelectorAll('section')].find((s) => s.innerText.includes('更新日志'))
+  if (!sec) return []
+  const list = sec.querySelector('ol')
+  return list ? [...list.children].length : 0
+})
+check('日志默认只列 5 个版本', recentVersions, 5)
+ok('日志能展开看全部', (await page.getByText(/查看全部 \d+ 个版本/).count()) > 0)
 ok('不出现开源许可', (await page.getByRole('heading', { name: '开源许可' }).count()) === 0)
 ok('不出现诊断信息', !about.includes('诊断信息') && !about.includes('构建号') && !about.includes('打包时间'))
 ok('不出现浏览器指纹', !about.includes('userAgent') && !/Mozilla\/5\.0/.test(about))
