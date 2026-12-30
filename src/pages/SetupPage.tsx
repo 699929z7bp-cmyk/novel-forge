@@ -100,6 +100,7 @@ function Presets({ list, onPick, suffix }: { list: number[]; onPick: (v: number)
         <button
           key={v}
           type="button"
+          data-testid="preset-pill"
           onClick={() => onPick(v)}
           className="min-h-7 rounded-md border border-line bg-paper/60 px-2 text-small tabular-nums text-ink-soft transition-[color,background-color,border-color] hover:border-brand/45 hover:text-brand py-0.5"
         >
@@ -650,6 +651,8 @@ function SetupInner() {
     if (!fieldId) return
     const box = document.getElementById(fieldId)
     if (!box) return
+    const wrap = box.closest('details')
+    if (wrap && !wrap.open) wrap.open = true
     const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
     box.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
     window.setTimeout(() => {
@@ -1013,7 +1016,7 @@ function SetupInner() {
           >
             <div id="field-pitch" className={`scroll-mt-28 ${pitchError ? 'is-invalid' : ''}`}>
               <Textarea
-                rows={4}
+                rows={3}
                 value={draft.pitch}
                 maxLength={300}
                 aria-invalid={!!pitchError}
@@ -1109,13 +1112,39 @@ function SetupInner() {
                   onCommit={(n) => patch({ targetWords: n })}
                 />
                 <Presets
-                  list={channelDef?.targetPresets ?? [300000, 600000, 1000000, 2000000]}
+                  list={(channelDef?.targetPresets ?? [300000, 600000, 1000000, 2000000]).slice(0, 2)}
                   onPick={(v) => patch({ targetWords: v })}
                 />
                 {targetOutside && (
                   <p className="mt-1 text-small leading-relaxed text-ink-soft">{targetOutside}</p>
                 )}
               </Field>
+              <Field id="field-daily" label="日更字数" error={dailyError}>
+                <Input
+                  type="number"
+                  min={0}
+                  max={MAX_DAILY_WORDS}
+                  inputMode="numeric"
+                  value={draft.dailyWords || ''}
+                  onChange={(e) => patch({ dailyWords: toInt(e.target.value, MAX_DAILY_WORDS) })}
+                />
+                <Presets list={[3000, 9000]} suffix=" 字" onPick={(v) => patch({ dailyWords: v })} />
+                {channelDef?.dailyHint && (
+                  <p className="mt-1 text-small leading-relaxed text-ink-soft/85">{channelDef.dailyHint}</p>
+                )}
+              </Field>
+            </div>
+
+            <details data-testid="length-more" className="mt-3 rounded-lg border border-line bg-paper/50 px-3 py-2">
+              <summary className="flex cursor-pointer list-none items-center gap-2 text-small [&::-webkit-details-marker]:hidden">
+                <span className="font-medium text-ink">更多产能参数</span>
+                <span className="text-ink-soft/85">单章字数 · 现有存稿</span>
+                <span className="ml-auto tabular-nums text-ink-soft/85">
+                  {draft.chapterWords ? `${draft.chapterWords} 字/章` : '单章未定'}
+                  {draft.stockWords > 0 ? ` · 存稿 ${Math.round(draft.stockWords / 100) / 100} 万` : ''}
+                </span>
+              </summary>
+              <div className="mt-3 grid gap-4 grid-cols-2">
               <Field
                 id="field-chapter"
                 label="单章字数"
@@ -1130,21 +1159,7 @@ function SetupInner() {
                   value={draft.chapterWords || ''}
                   onChange={(e) => patch({ chapterWords: toInt(e.target.value, MAX_CHAPTER_WORDS) })}
                 />
-                <Presets list={[1500, 2000, 3000]} suffix=" 字" onPick={(v) => patch({ chapterWords: v })} />
-              </Field>
-              <Field id="field-daily" label="日更字数" error={dailyError}>
-                <Input
-                  type="number"
-                  min={0}
-                  max={MAX_DAILY_WORDS}
-                  inputMode="numeric"
-                  value={draft.dailyWords || ''}
-                  onChange={(e) => patch({ dailyWords: toInt(e.target.value, MAX_DAILY_WORDS) })}
-                />
-                <Presets list={[3000, 6000, 9000]} suffix=" 字" onPick={(v) => patch({ dailyWords: v })} />
-                {channelDef?.dailyHint && (
-                  <p className="mt-1 text-small leading-relaxed text-ink-soft/85">{channelDef.dailyHint}</p>
-                )}
+                <Presets list={[2000, 3000]} suffix=" 字" onPick={(v) => patch({ chapterWords: v })} />
               </Field>
               <Field label="现有存稿字数">
                 <WanInput
@@ -1154,29 +1169,31 @@ function SetupInner() {
                   onCommit={(n) => patch({ stockWords: n })}
                 />
               </Field>
-            </div>
-            <div className="mt-4 grid grid-cols-3 gap-2">
-              <div className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2.5">
-                <div className="text-micro text-ink-soft/85">存稿覆盖</div>
-                <div className="mt-1 font-serif text-stat leading-none tabular-nums text-ink">
+              </div>
+            </details>
+
+            <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-ink-soft">
+              <span>
+                存稿覆盖 
+                <span className="font-serif text-stat leading-none tabular-nums text-ink">
                   {draft.targetWords > 0 && draft.stockWords > 0
                     ? Math.min(100, Math.round((cap?.progress ?? 0) * 100)) + '%'
                     : '—'}
-                </div>
-              </div>
-              <div className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2.5">
-                <div className="text-micro text-ink-soft/85">纯写天数</div>
-                <div className="mt-1 font-serif text-stat leading-none tabular-nums text-ink">
+                </span>
+              </span>
+              <span>
+                纯写天数 
+                <span className="font-serif text-stat leading-none tabular-nums text-ink">
                   {draft.targetWords && draft.dailyWords ? `${writeDays} 天` : '—'}
-                </div>
-              </div>
-              <div className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2.5">
-                <div className="text-micro text-ink-soft/85">存稿能顶</div>
-                <div className="mt-1 font-serif text-stat leading-none tabular-nums text-ink">
+                </span>
+              </span>
+              <span>
+                存稿能顶 
+                <span className="font-serif text-stat leading-none tabular-nums text-ink">
                   {draft.dailyWords ? `${stockDays} 天` : '—'}
-                </div>
-              </div>
-            </div>
+                </span>
+              </span>
+            </p>
 
 
 
