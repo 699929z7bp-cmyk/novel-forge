@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { Badge, Btn, Input, PageHeader, Section } from '../components/ui'
+import { Btn, Input, PageHeader, Section } from '../components/ui'
 import { AiConfig } from '../components/AiConfig'
 import { SyncPanel } from '../components/SyncPanel'
 import { BackupPanel } from '../components/BackupPanel'
@@ -12,16 +12,16 @@ import { SecurityPanel } from '../components/settings/SecurityPanel'
 import { toast } from '../lib/toast'
 import { lastUsername, readSettings, signout } from '../lib/sync'
 
-type Tab = 'account' | 'plan' | 'appearance' | 'sync' | 'data' | 'ai' | 'about' | 'advanced'
+type Tab = 'account' | 'appearance' | 'sync' | 'data' | 'ai' | 'about' | 'advanced'
 
 /**
- * 分区按「用户要办什么事」分组，而不是把六块平铺：
- * 账号与安全 / 权益与席位 / 写作偏好 / 云端与协作 / 数据与备份 / AI 与模型 / 关于与支持 / 高级。
+ * 七个分区，按「用户要办什么事」排，不按模块排：
+ * 账号与安全 / 写作偏好 / 云端与协作 / 数据与备份 / AI 与模型 / 关于与支持 / 高级。
+ * 权益不再单列：那一页只有 177 px，整页只为说一句档位，并进账号页底部一张卡。
  * 高级放最后：服务器地址这种一年用不到一次、改错还会被登出的东西，不该摆在账号卡里。
  */
 const TABS: { key: Tab; label: string; hint: string }[] = [
   { key: 'account', label: '账号与安全', hint: '谁在写、怎么退出' },
-  { key: 'plan', label: '权益与席位', hint: '当前档位与席位' },
   { key: 'appearance', label: '写作偏好', hint: '深浅 / 配色 / 排版' },
   { key: 'sync', label: '云端与协作', hint: '同步 / 邀请 / 冲突' },
   { key: 'data', label: '数据与备份', hint: '导出 / 快照 / 占用' },
@@ -42,6 +42,7 @@ export function SettingsPage() {
   const loc = useLocation()
   const initial = ((): Tab => {
     const t = new URLSearchParams(loc.search).get('tab')
+    // 旧链接 ?tab=plan 落到账号页：权益已经是账号页底部的一张卡，不留空页
     return isValidTab(t) ? t : 'account'
   })()
   const [tab, setTab] = useState<Tab>(initial)
@@ -49,8 +50,7 @@ export function SettingsPage() {
   /** 设置搜索：按分区名 / 提示 / 关键词定位到分区，八个分区不用滚动找 */
   const [query, setQuery] = useState('')
   const KEYWORDS: Record<Tab, string> = {
-    account: '账号 登录 退出 注销 安全 密码',
-    plan: '权益 席位 套餐 档位 版本',
+    account: '账号 登录 退出 注销 安全 密码 权益 席位 档位 套餐',
     appearance: '外观 主题 深浅 配色 排版 字号 密度 专注 高对比',
     sync: '同步 云端 邀请 协作 冲突 服务器',
     data: '数据 备份 导出 快照 占用 清空',
@@ -125,16 +125,9 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="偏好设置"
-        desc="账号、权益、写作偏好、同步、数据、AI 都在这一页。写作相关的九个阶段不在这里。"
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={signed ? 'brand' : 'muted'}>{signed ? `已登录 · ${who || '账号'}` : '未登录'}</Badge>
-            <Btn variant="outline" onClick={() => navigate('/overview')}>返回工作台</Btn>
-          </div>
-        }
-      />
+      {/* 标题区只留标题 + 一句范围说明。徽标（已登录 · 林墨）与「返回工作台」都删了：
+          顶栏头像已经是林墨，面包屑已经能回去，同一屏没必要说三遍 */}
+      <PageHeader title="偏好设置" desc="七件事都在这一页；写作的九个阶段不在这里。" />
 
       <div className="flex items-start gap-4">
         <div className="sticky top-4 w-52 shrink-0 space-y-2">
@@ -245,26 +238,12 @@ export function SettingsPage() {
                 )}
               </Section>
 
-              <Section title="这个账号能做什么" desc="一句话：一个账号 = 一份云端的书库。">
-                <ul className="space-y-1.5 text-small leading-relaxed text-ink-soft">
-                  <li>· 换电脑：同一个用户名密码登录，书自动落地，正文、细纲、设定都在。</li>
-                  <li>· 一起写：所有者生成邀请码，对方用自己的账号加入同一本书，按字段留时间戳合并。</li>
-                  <li>· 删除有墓碑：删掉的章不会因为别人还有旧稿就复活。</li>
-                  <li>· 忘了密码：绑定邮箱后，可在登录页用验证码重设；未绑定邮箱请联系服务方协助找回。</li>
-                </ul>
-              </Section>
-
               <SecurityPanel who={who} signed={signed} onSignedOut={() => setSigned(false)} />
 
-              <Section title="更多工具" desc="不在写作主流程里，需要时从这里进。">
-                <div className="flex flex-wrap gap-2">
-                  <Btn variant="ghost" className="px-2.5 py-1 text-small" onClick={() => navigate('/verify')}>对标榜单</Btn>
-                </div>
-              </Section>
+              {/* 权益卡：原来单列一个一级分区，177 px 只为说一句档位 */}
+              <PlanPanel />
             </div>
           )}
-
-          {tab === 'plan' && <PlanPanel />}
 
           {tab === 'sync' && <SyncPanel signed={signed} />}
 
@@ -303,7 +282,7 @@ export function SettingsPage() {
             <div className="rounded-xl border border-dashed border-line px-6 py-12 text-center">
               <div className="text-body font-medium text-ink">没有匹配「{query.trim()}」的分区</div>
               <p className="mt-1.5 text-small leading-relaxed text-ink-soft">
-                试试「字号」「备份」「密码」，或者清空搜索看全部八个分区。
+                试试「字号」「备份」「密码」，或者清空搜索看全部七个分区。
               </p>
               <Btn variant="outline" className="mt-3" onClick={() => setQuery('')}>
                 清空搜索
