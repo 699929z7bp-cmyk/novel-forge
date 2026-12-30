@@ -10,6 +10,7 @@ import { purgeExpiredProjects } from './lib/projects'
 import { readSettings } from './lib/sync'
 import { startAutoSync } from './lib/autosync'
 import { restorePlanFromCloud } from './lib/licenseRestore'
+import { readPlanActivity } from './lib/license'
 import { ensureDailyBackup } from './lib/localBackup'
 import { getBootMode } from './lib/installMode'
 import { readPlace, rememberPlace } from './lib/lastPlace'
@@ -117,8 +118,9 @@ export default function App() {
     // 每天第一份本机快照：出事了在设置页能往回找
     // 云端为准：一进来就把账号里的书拉全，之后改动自动推
     startAutoSync()
-    // 权益页已从导航隐藏：启动时把账号里的授权档位写回本机展示层，换设备登录也认得
-    void restorePlanFromCloud()
+    // 权益页已从导航隐藏：启动时把账号里的授权档位写回本机展示层，换设备登录也认得。
+    // 只有本机兑换过授权码才问：没兑换过，账号里也不会有档位，白打一个 404 只会把控制台刷红。
+    if (readPlanActivity().length > 0) void restorePlanFromCloud()
     void ensureDailyBackup()
   }, [])
 

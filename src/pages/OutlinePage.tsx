@@ -887,6 +887,7 @@ function OutlineInner() {
                 )
           }
           searchable
+          searchLabel="搜索卷与细纲"
           collapsible
           defaultCollapsed
           rowAsideOnHover

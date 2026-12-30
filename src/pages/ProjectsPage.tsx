@@ -903,6 +903,7 @@ export function ProjectsPage() {
           {(
             <div className="flex flex-wrap items-center gap-2">
               <Input
+                aria-label="搜索书名、标签、卖点"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="搜书名、标签、卖点"

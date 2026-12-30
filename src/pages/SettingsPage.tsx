@@ -9,7 +9,7 @@ import { AboutPanel } from '../components/settings/AboutPanel'
 import { LicensePanel } from '../components/settings/LicensePanel'
 import { CollabPanel } from '../components/settings/CollabPanel'
 import { AdvancedPanel } from '../components/settings/AdvancedPanel'
-import { SecurityPanel } from '../components/settings/SecurityPanel'
+import { EmailBlock, SecurityPanel } from '../components/settings/SecurityPanel'
 import { toast } from '../lib/toast'
 import { lastUsername, readSettings, signout } from '../lib/sync'
 
@@ -228,6 +228,9 @@ export function SettingsPage() {
                         {busy ? '退出中…' : '退出登录'}
                       </Btn>
                     </div>
+                    {/* 邮箱原来是单独一张卡（2026-12-30 D-8）：它本来就是「这个账号绑了什么」，
+                        并进这张卡，账号页从 5 张降到 3 张 */}
+                    <EmailBlock signed={signed} />
                   </div>
                 ) : (
                   <div className="space-y-3">

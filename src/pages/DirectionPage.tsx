@@ -1168,6 +1168,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                   <div key={i} className="flex items-start gap-2">
                     <span className="mt-2.5 w-5 shrink-0 text-center text-small text-ink-soft/85">{i + 1}</span>
                     <Textarea
+                      aria-label={`写作纪律第 ${i + 1} 条`}
                       value={dir.discipline[i] ?? ''}
                       grow
                       rows={1}
