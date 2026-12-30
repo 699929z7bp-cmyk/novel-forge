@@ -381,6 +381,9 @@ export function SyncPanel({ signed }: { signed: boolean }) {
             </div>
           </div>
         </div>
+        <div className="mt-3 rounded-lg border border-line bg-paper/60 px-3 py-2 text-small leading-relaxed text-ink-soft">
+          删除有墓碑：删掉的章不会因为别人手里还有旧稿就复活，对方同步时那条旧稿会被判作废。
+        </div>
       </Section>
 
       {result && (

@@ -103,15 +103,19 @@ if (await delStart.count()) {
   await page.getByRole('button', { name: '下一步' }).click()
   await sleep(300)
   ok('第二步要密码：没输密码时「确认注销」不可点', await page.getByRole('button', { name: '确认注销' }).isDisabled())
+  ok('第 2 步默认选「保留本机缓存」', await page.getByRole('radio', { name: /^保留（推荐/ }).isChecked())
+  ok('第 2 步没有默认勾「一起清空」', !(await page.getByRole('radio', { name: /^一起清空/ }).isChecked()))
   await page.getByRole('button', { name: '再想想' }).click()
   await sleep(250)
   ok('中途可以退出注销流程', (await page.getByRole('button', { name: '开始注销' }).count()) > 0)
 }
 
-// 4. tablist 语义（八个分区，左侧纵向导航）
+// 4. tablist 语义（七个分区，左侧纵向导航）
 const bar = page.getByRole('tablist', { name: '设置分区' })
-check('八个分区', await bar.getByRole('tab').count(), 8)
+check('七个分区', await bar.getByRole('tab').count(), 7)
 check('默认选中账号与安全', await bar.getByRole('tab', { name: /^账号与安全/ }).getAttribute('aria-selected'), 'true')
+ok('账号页不再有营销四条', (await page.getByRole('heading', { name: '这个账号能做什么' }).count()) === 0)
+ok('账号页底有权益卡', (await page.getByText('当前权益').count()) > 0)
 check('未选中的 tab 不进 Tab 键序', await bar.getByRole('tab', { name: /^写作偏好/ }).getAttribute('tabindex'), '-1')
 check('tablist 声明纵向', await bar.getAttribute('aria-orientation'), 'vertical')
 
@@ -119,8 +123,8 @@ check('tablist 声明纵向', await bar.getAttribute('aria-orientation'), 'verti
 await bar.getByRole('tab', { name: /^账号与安全/ }).focus()
 await page.keyboard.press('ArrowDown')
 await sleep(350)
-check('↓ 切到权益与席位', await bar.getByRole('tab', { name: /^权益与席位/ }).getAttribute('aria-selected'), 'true')
-check('URL 跟着分区走', page.url().includes('tab=plan'), true)
+check('↓ 切到写作偏好', await bar.getByRole('tab', { name: /^写作偏好/ }).getAttribute('aria-selected'), 'true')
+check('URL 跟着分区走', page.url().includes('tab=appearance'), true)
 
 await page.goBack()
 await sleep(600)

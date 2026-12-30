@@ -35,7 +35,7 @@ export function SecurityPanel({
   const [ack, setAck] = useState(false)
   const [delUser, setDelUser] = useState('')
   const [delPw, setDelPw] = useState('')
-  const [wipe, setWipe] = useState(true)
+  const [wipe, setWipe] = useState(false)
   const [delBusy, setDelBusy] = useState(false)
 
   useEffect(() => {
@@ -151,6 +151,7 @@ export function SecurityPanel({
             type="password"
             value={pw.old}
             onChange={(e) => setPw({ ...pw, old: e.target.value })}
+            aria-label="原密码"
             placeholder="原密码"
             autoComplete="current-password"
             className="h-9"
@@ -159,6 +160,7 @@ export function SecurityPanel({
             type="password"
             value={pw.next}
             onChange={(e) => setPw({ ...pw, next: e.target.value })}
+            aria-label="新密码（至少 6 位）"
             placeholder="新密码（至少 6 位）"
             autoComplete="new-password"
             className="h-9"
@@ -167,6 +169,7 @@ export function SecurityPanel({
             type="password"
             value={pw.again}
             onChange={(e) => setPw({ ...pw, again: e.target.value })}
+            aria-label="新密码再输一次"
             placeholder="新密码再输一次"
             autoComplete="new-password"
             className="h-9"
@@ -237,10 +240,32 @@ export function SecurityPanel({
               autoComplete="current-password"
               className="h-9 max-w-[300px]"
             />
-            <label className="flex cursor-pointer items-start gap-2 text-body">
-              <Checkbox className="mt-0.5" checked={wipe} onChange={(e) => setWipe(e.target.checked)} />
-              <span>同时清空这台电脑上的缓存（书稿、快照、设置）</span>
-            </label>
+            {/* 危险项默认不勾：注销本来就能 7 天内反悔，没必要顺手把本机也烧掉 */}
+            <div className="space-y-1.5">
+              <div className="text-small leading-relaxed text-ink-soft">
+                注销后本机这些还在：书稿缓存、快照、外观设置。
+              </div>
+              <label className="flex cursor-pointer items-start gap-2 text-body">
+                <input
+                  type="radio"
+                  name="nf-wipe"
+                  className="mt-1 h-3.5 w-3.5 accent-brand"
+                  checked={!wipe}
+                  onChange={() => setWipe(false)}
+                />
+                <span>保留（推荐：7 天内反悔，登录回来就能接着写）</span>
+              </label>
+              <label className="flex cursor-pointer items-start gap-2 text-body">
+                <input
+                  type="radio"
+                  name="nf-wipe"
+                  className="mt-1 h-3.5 w-3.5 accent-brand"
+                  checked={wipe}
+                  onChange={() => setWipe(true)}
+                />
+                <span>一起清空（不可恢复）</span>
+              </label>
+            </div>
             <div className="flex flex-wrap gap-2">
               <Btn variant="danger" disabled={delBusy || delPw.length < 6} onClick={() => void runDelete()}>
                 {delBusy ? '注销中…' : '确认注销'}
