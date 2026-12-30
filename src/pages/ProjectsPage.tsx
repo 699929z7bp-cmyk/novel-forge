@@ -608,7 +608,7 @@ export function ProjectsPage() {
                   {hasProjects && (
                     <button
                       type="button"
-                      className="w-full rounded-md px-2.5 py-1.5 text-left text-small text-ink transition-colors hover-solid"
+                      className="min-h-7 w-full rounded-md px-2.5 py-1.5 text-left text-small text-ink transition-colors hover-solid"
                       onClick={() => {
                         close()
                         downloadFile(buildTopicCsv(projects ?? []))
@@ -634,7 +634,7 @@ export function ProjectsPage() {
                   {hasProjects && (
                     <button
                       type="button"
-                      className="w-full rounded-md px-2.5 py-1.5 text-left text-small text-ink transition-colors hover-solid"
+                      className="min-h-7 w-full rounded-md px-2.5 py-1.5 text-left text-small text-ink transition-colors hover-solid"
                       onClick={() => {
                         close()
                         setBodyImportOpen(true)
@@ -706,7 +706,7 @@ export function ProjectsPage() {
           <button
             type="button"
             onClick={() => setShowSchedule((v) => !v)}
-            className="flex w-full items-baseline justify-between gap-2 text-left"
+            className="min-h-7 flex w-full items-baseline justify-between gap-2 text-left"
           >
             <span className="text-body font-medium">排期一览</span>
             <span className="flex items-center gap-2 text-small text-ink-soft/85">
@@ -727,7 +727,7 @@ export function ProjectsPage() {
                     <Th aria-sort={riskFirst ? 'ascending' : 'none'}>
                       <button
                         type="button"
-                        className="inline-flex items-center gap-1 hover:text-ink"
+                        className="min-h-7 inline-flex items-center gap-1 hover:text-ink"
                         onClick={() => setRiskFirst((v) => !v)}
                         title="按存稿风险排序：无存稿的排最前"
                       >
@@ -855,10 +855,10 @@ export function ProjectsPage() {
           {dupAsk && (
             <div className="mt-3 rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-small leading-relaxed text-warn-ink">
               已经有一本叫《{dupAsk}》了，两本同名在看板和顶部切换器里分不出来。
-              <button className="ml-2 underline" onClick={() => void create(true)}>
+              <button className="min-h-7 ml-2 underline" onClick={() => void create(true)}>
                 还是新建
               </button>
-              <button className="ml-2 underline" onClick={() => setDupAsk('')}>
+              <button className="min-h-7 ml-2 underline" onClick={() => setDupAsk('')}>
                 改个名
               </button>
             </div>
@@ -916,7 +916,7 @@ export function ProjectsPage() {
               {q.trim() && (
                 <button
                   onClick={() => setQ('')}
-                  className="text-small text-ink-soft underline decoration-line underline-offset-2 hover:text-ink"
+                  className="min-h-7 text-small text-ink-soft underline decoration-line underline-offset-2 hover:text-ink"
                 >
                   清掉搜索
                 </button>
@@ -1086,7 +1086,7 @@ export function ProjectsPage() {
                         </label>
                         <div className="text-small text-ink-soft/85">
                           题材分类、选题结论，以及目标字数 / 日更 / 单章 / 存稿等产能计划都在
-                          <button className="mx-1 underline" onClick={() => go(p, '/setup')}>
+                          <button className="min-h-7 mx-1 underline" onClick={() => go(p, '/setup')}>
                             ① 选题页
                           </button>
                           维护；这里只改书名、卖点、频道、封面和置顶 / 定稿。
@@ -1132,7 +1132,7 @@ export function ProjectsPage() {
                                     e.stopPropagation()
                                     setCoverViewer(p.cover!)
                                   }}
-                                  className="shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                                  className="min-h-7 shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                                 >
                                   <img
                                     src={p.cover}
@@ -1185,7 +1185,7 @@ export function ProjectsPage() {
                               <div className="space-y-0.5">
                                 <button
                                   type="button"
-                                  className="w-full rounded-md px-2.5 py-1.5 text-left text-small text-ink transition-colors hover-solid"
+                                  className="min-h-7 w-full rounded-md px-2.5 py-1.5 text-left text-small text-ink transition-colors hover-solid"
                                   onClick={() => {
                                     close()
                                     openEdit(p)
@@ -1195,7 +1195,7 @@ export function ProjectsPage() {
                                 </button>
                                 <button
                                   type="button"
-                                  className="w-full rounded-md px-2.5 py-1.5 text-left text-small text-ink transition-colors hover-solid"
+                                  className="min-h-7 w-full rounded-md px-2.5 py-1.5 text-left text-small text-ink transition-colors hover-solid"
                                   onClick={() => {
                                     close()
                                     void (async () => {
@@ -1212,7 +1212,7 @@ export function ProjectsPage() {
                                 </button>
                                 <button
                                   type="button"
-                                  className="w-full rounded-md px-2.5 py-1.5 text-left text-small text-danger-ink transition-colors hover-solid"
+                                  className="min-h-7 w-full rounded-md px-2.5 py-1.5 text-left text-small text-danger-ink transition-colors hover-solid"
                                   onClick={() => {
                                     close()
                                     setConfirmId(p.id!)
@@ -1333,7 +1333,7 @@ export function ProjectsPage() {
           <button
             type="button"
             onClick={() => setShowTrash((v) => !v)}
-            className="flex w-full items-baseline justify-between gap-2 text-left"
+            className="min-h-7 flex w-full items-baseline justify-between gap-2 text-left"
           >
             <span className="text-body font-medium text-ink-soft">回收站（{trashed!.length}）</span>
             <span className="text-small text-ink-soft/85">{showTrash ? '收起 ▲' : '展开 ▼'}</span>

@@ -90,7 +90,7 @@ export function NotificationBell({ items, go }: { items: NotifItem[]; go: (to: s
               <button
                 type="button"
                 onClick={() => mark(items.map((i) => i.key))}
-                className="rounded px-1 text-small text-ink-soft/85 transition-colors hover:text-ink"
+                className="min-h-7 rounded px-1 text-small text-ink-soft/85 transition-colors hover:text-ink"
               >
                 全部已读
               </button>
@@ -119,7 +119,7 @@ export function NotificationBell({ items, go }: { items: NotifItem[]; go: (to: s
                       close()
                       go(it.to)
                     }}
-                    className="menu-item flex w-full items-start gap-2 px-2 py-1.5 text-left"
+                    className="min-h-7 menu-item flex w-full items-start gap-2 px-2 py-1.5 text-left"
                   >
                     <span
                       className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${

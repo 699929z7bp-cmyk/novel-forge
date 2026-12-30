@@ -102,7 +102,7 @@ export function NextStepBar({
             <button
               type="button"
               onClick={() => setOverride(true)}
-              className="mt-1.5 inline-flex items-center text-small text-ink-soft underline decoration-line underline-offset-2 hover:text-ink"
+              className="min-h-7 mt-1.5 inline-flex items-center text-small text-ink-soft underline decoration-line underline-offset-2 hover:text-ink"
             >
               {blockedByIssues ? '我知道有红线，仍要继续' : `仍然进入 ${nextLabel}`}
             </button>

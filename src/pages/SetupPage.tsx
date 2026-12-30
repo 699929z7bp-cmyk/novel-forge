@@ -85,7 +85,7 @@ function Check({
       type="button"
       onClick={onClick}
       title="跳到这一项"
-      className="flex w-full items-start gap-2 rounded-md text-left text-small leading-relaxed transition-colors hover:bg-brand/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
+      className="min-h-7 flex w-full items-start gap-2 rounded-md text-left text-small leading-relaxed transition-colors hover:bg-brand/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45"
     >
       {inner}
     </button>
@@ -101,7 +101,7 @@ function Presets({ list, onPick, suffix }: { list: number[]; onPick: (v: number)
           key={v}
           type="button"
           onClick={() => onPick(v)}
-          className="rounded-md border border-line bg-paper/60 px-2 text-small tabular-nums text-ink-soft transition-[color,background-color,border-color] hover:border-brand/45 hover:text-brand py-0.5"
+          className="min-h-7 rounded-md border border-line bg-paper/60 px-2 text-small tabular-nums text-ink-soft transition-[color,background-color,border-color] hover:border-brand/45 hover:text-brand py-0.5"
         >
           {v >= 10000 ? `${v / 10000} 万` : v.toLocaleString()}
           {suffix}
@@ -770,7 +770,7 @@ function SetupInner() {
             <button
               type="button"
               onClick={() => void flush()}
-              className="rounded-md border border-danger-line-strong bg-danger-bg px-2 py-0.5 text-small font-medium text-danger-ink hover:bg-danger-bg-strong"
+              className="min-h-7 rounded-md border border-danger-line-strong bg-danger-bg px-2 py-0.5 text-small font-medium text-danger-ink hover:bg-danger-bg-strong"
             >
               重试
             </button>
@@ -796,14 +796,14 @@ function SetupInner() {
             <button
               type="button"
               onClick={keepMine}
-              className="rounded-md border border-warn-line-strong bg-surface px-2.5 py-1 text-small font-medium text-warn-ink-strong transition-colors hover:bg-warn-bg-strong "
+              className="min-h-7 rounded-md border border-warn-line-strong bg-surface px-2.5 py-1 text-small font-medium text-warn-ink-strong transition-colors hover:bg-warn-bg-strong "
             >
               用我这版
             </button>
             <button
               type="button"
               onClick={takeLatest}
-              className="rounded-md px-2 py-1 text-small text-warn-ink transition-colors hover:bg-warn-bg-strong "
+              className="min-h-7 rounded-md px-2 py-1 text-small text-warn-ink transition-colors hover:bg-warn-bg-strong "
             >
               改用对方的
             </button>
@@ -821,7 +821,7 @@ function SetupInner() {
         <div className="relative flex flex-row items-center justify-between gap-6 p-5">
           <button
             type="button"
-            className="min-w-0 cursor-pointer text-left"
+            className="min-h-7 min-w-0 cursor-pointer text-left"
             title={heroLine ? '点了跳到下面填这一句的地方' : '还没写一句话题材，点了去卖点区'}
             onClick={() =>
               document
@@ -897,14 +897,14 @@ function SetupInner() {
         <button
           type="button"
           onClick={() => void copyTopicCard()}
-          className="rounded-md border border-line bg-surface px-3 text-small font-medium text-ink transition-colors hover:border-brand/45 hover:text-brand py-1"
+          className="min-h-7 rounded-md border border-line bg-surface px-3 text-small font-medium text-ink transition-colors hover:border-brand/45 hover:text-brand py-1"
         >
           {copied ? '已复制' : '复制选题卡'}
         </button>
         <button
           type="button"
           onClick={() => setExamplesOpen(true)}
-          className="rounded-md px-3 text-small text-ink-soft transition-colors hover:bg-brand/[0.05] hover:text-brand py-1"
+          className="min-h-7 rounded-md px-3 text-small text-ink-soft transition-colors hover:bg-brand/[0.05] hover:text-brand py-1"
         >
           卖点示例
         </button>
@@ -958,7 +958,7 @@ function SetupInner() {
                         type="button"
                         disabled={disabled}
                         onClick={() => toggleSub(s)}
-                        className={`rounded-lg border px-2.5 py-1.5 text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
+                        className={`min-h-7 rounded-lg border px-2.5 py-1.5 text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
                           on
                             ? 'border-brand bg-brand/8 font-medium text-brand'
                             : disabled
@@ -1048,7 +1048,7 @@ function SetupInner() {
                     }),
                   )
                 }}
-                className="rounded-md border border-line bg-paper/60 px-2 py-1 text-small text-ink-soft transition-[color,background-color,border-color] hover:border-brand/45 hover:text-brand disabled:cursor-not-allowed disabled:border-line/60 disabled:text-ink-soft/60 disabled:hover:border-line/60 disabled:hover:text-ink-soft/60 "
+                className="min-h-7 rounded-md border border-line bg-paper/60 px-2 py-1 text-small text-ink-soft transition-[color,background-color,border-color] hover:border-brand/45 hover:text-brand disabled:cursor-not-allowed disabled:border-line/60 disabled:text-ink-soft/60 disabled:hover:border-line/60 disabled:hover:text-ink-soft/60 "
               >
                 {hasSkeleton ? '骨架已插入' : '插入四要素骨架'}
               </button>
@@ -1321,7 +1321,7 @@ function SetupInner() {
                 <button
                   type="button"
                   onClick={() => setExamplesOpen(false)}
-                  className="shrink-0 rounded-md border border-line bg-surface px-3 py-1 text-small font-medium text-ink transition-colors hover:border-brand/45 hover:text-brand "
+                  className="min-h-7 shrink-0 rounded-md border border-line bg-surface px-3 py-1 text-small font-medium text-ink transition-colors hover:border-brand/45 hover:text-brand "
                 >
                   知道了
                 </button>

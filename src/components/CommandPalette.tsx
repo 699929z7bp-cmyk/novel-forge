@@ -346,7 +346,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                   jumped.current = true
                   it.pick()
                 }}
-                className={`flex w-full items-center gap-3 px-4 py-2 text-left text-h3 transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
+                className={`min-h-7 flex w-full items-center gap-3 px-4 py-2 text-left text-h3 transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
                   i === sel ? 'bg-brand/8 text-ink' : 'text-ink-soft hover-solid'
                 }`}
               >

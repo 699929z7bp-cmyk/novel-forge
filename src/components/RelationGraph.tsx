@@ -231,7 +231,7 @@ export function RelationGraph({
           onClick={resetView}
           aria-label="重置关系图视图"
           title="重置视图"
-          className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-brand/45 hover:text-ink"
+          className="min-h-7 rounded-md border border-line px-2 py-0.5 transition-colors hover:border-brand/45 hover:text-ink"
         >
           重置
         </button>

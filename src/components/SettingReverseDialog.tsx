@@ -212,7 +212,7 @@ export function SettingReverseDialog({ projectId, onClose }: { projectId: number
               <button
                 type="button"
                 onClick={() => setRows((prev) => (prev ? prev.map((r) => ({ ...r, picked: picked.length !== prev.length })) : prev))}
-                className="rounded border border-line px-2 py-0.5 text-small text-ink-soft hover:border-ink-soft/60 hover:text-ink"
+                className="min-h-7 rounded border border-line px-2 py-0.5 text-small text-ink-soft hover:border-ink-soft/60 hover:text-ink"
               >
                 {picked.length === rows.length ? '全不选' : '全选'}
               </button>
@@ -222,7 +222,7 @@ export function SettingReverseDialog({ projectId, onClose }: { projectId: number
                   data-testid="nf-reverse-ai"
                   disabled={aiBusy || picked.length === 0}
                   onClick={() => void draftWithAi()}
-                  className="rounded border border-brand/45 px-2 py-0.5 text-small text-brand hover:bg-brand/8 disabled:opacity-50"
+                  className="min-h-7 rounded border border-brand/45 px-2 py-0.5 text-small text-brand hover:bg-brand/8 disabled:opacity-50"
                 >
                   {aiBusy ? 'AI 写着…' : `让 AI 写定义（${picked.length} 条）`}
                 </button>

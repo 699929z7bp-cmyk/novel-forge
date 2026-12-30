@@ -302,9 +302,11 @@ function RevisionInner() {
                   onClick={toggle}
                   aria-expanded={open}
                   aria-label="校验规则说明"
-                  className="grid h-5 w-5 place-items-center rounded-full border border-line text-micro text-ink-soft transition-colors hover:border-ink-soft/60 hover:text-ink"
+                  className="group -m-1 grid h-7 w-7 place-items-center rounded-full"
                 >
-                  ?
+                  <span className="grid h-5 w-5 place-items-center rounded-full border border-line text-micro text-ink-soft transition-colors group-hover:border-ink-soft/60 group-hover:text-ink">
+                    ?
+                  </span>
                 </button>
               )}
             >
@@ -394,7 +396,7 @@ function RevisionInner() {
                 key={k}
                 onClick={() => setLevel(k)}
                 aria-pressed={level === k}
-                className={`rounded-md px-2 py-0.5 text-small tabular-nums transition-colors ${
+                className={`min-h-7 rounded-md px-2 py-0.5 text-small tabular-nums transition-colors ${
                   level === k ? 'bg-paper-deep font-medium text-ink' : 'text-ink-soft/85 hover:text-ink'
                 }`}
               >
@@ -451,7 +453,7 @@ function RevisionInner() {
                       <button
                         onClick={() => ignoreMany(items)}
                         title={`这一章 ${items.length} 条一起忽略，之后在「已忽略」里能恢复`}
-                        className="text-small text-ink-soft/85 underline decoration-line underline-offset-2 hover:text-ink"
+                        className="min-h-7 text-small text-ink-soft/85 underline decoration-line underline-offset-2 hover:text-ink"
                       >
                         全部忽略
                       </button>

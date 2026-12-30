@@ -204,7 +204,7 @@ function TimelineInner() {
                 type="button"
                 aria-pressed={view === 'axis'}
                 onClick={() => pickView('axis')}
-                className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'axis' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
+                className={`min-h-7 rounded-md px-2 py-1 text-small transition-colors ${view === 'axis' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
               >
                 时间轴
               </button>
@@ -212,7 +212,7 @@ function TimelineInner() {
                 type="button"
                 aria-pressed={view === 'list'}
                 onClick={() => pickView('list')}
-                className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'list' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
+                className={`min-h-7 rounded-md px-2 py-1 text-small transition-colors ${view === 'list' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
               >
                 列表
               </button>

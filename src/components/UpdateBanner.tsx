@@ -61,7 +61,7 @@ export function UpdateBanner() {
         <span className="min-w-0 flex-1 truncate">检查更新失败：{errMsg || '请检查网络或代理后重试'}</span>
         <button
           onClick={() => void run()}
-          className="shrink-0 rounded-md border border-line bg-surface px-2 py-1 text-small font-medium text-ink-soft hover:bg-line/40"
+          className="min-h-7 shrink-0 rounded-md border border-line bg-surface px-2 py-1 text-small font-medium text-ink-soft hover:bg-line/40"
         >
           重试
         </button>
@@ -69,7 +69,7 @@ export function UpdateBanner() {
           onClick={() => setStatus('idle')}
           aria-label="关闭"
           title="关闭"
-          className="shrink-0 rounded-md px-1 text-h3 leading-none text-ink-soft/60 hover:text-ink"
+          className="min-h-7 shrink-0 rounded-md px-1 text-h3 leading-none text-ink-soft/60 hover:text-ink"
         >
           ×
         </button>
@@ -108,7 +108,7 @@ export function UpdateBanner() {
       ) : (
         <button
           onClick={onApply}
-          className="shrink-0 rounded-md border border-brand/25 bg-surface px-2 py-1 text-small font-medium text-brand hover:bg-brand/8"
+          className="min-h-7 shrink-0 rounded-md border border-brand/25 bg-surface px-2 py-1 text-small font-medium text-brand hover:bg-brand/8"
         >
           立即更新
         </button>
@@ -118,7 +118,7 @@ export function UpdateBanner() {
           onClick={() => setStatus('idle')}
           aria-label="稍后提醒"
           title="稍后提醒"
-          className="shrink-0 rounded-md px-1 text-h3 leading-none text-ink-soft/60 hover:text-ink"
+          className="min-h-7 shrink-0 rounded-md px-1 text-h3 leading-none text-ink-soft/60 hover:text-ink"
         >
           ×
         </button>

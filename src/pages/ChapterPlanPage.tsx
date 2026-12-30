@@ -1576,12 +1576,12 @@ function ChapterPlanInner() {
                   {(close) => (
                     <div className="flex flex-col">
                       <div className="px-2 pb-0.5 pt-1 text-micro text-ink-soft/70">工具</div>
-                      <button className="menu-item" onClick={() => { close(); setShowCfg((v) => !v) }}>报警阈值</button>
-                      <button className="menu-item" onClick={() => { close(); setImporting(true) }}>批量粘贴细纲</button>
-                      <button className="menu-item" onClick={() => { close(); setInsertNOpen(true) }}>批量插 N 章</button>
+                      <button className="min-h-7 menu-item" onClick={() => { close(); setShowCfg((v) => !v) }}>报警阈值</button>
+                      <button className="min-h-7 menu-item" onClick={() => { close(); setImporting(true) }}>批量粘贴细纲</button>
+                      <button className="min-h-7 menu-item" onClick={() => { close(); setInsertNOpen(true) }}>批量插 N 章</button>
                       <div className="my-1 border-t border-line/70" />
                       <div className="px-2 pb-0.5 text-micro text-ink-soft/70">数据</div>
-                      <button className="menu-item" onClick={() => { close(); setShowTrash((v) => !v) }}>
+                      <button className="min-h-7 menu-item" onClick={() => { close(); setShowTrash((v) => !v) }}>
                         回收站{trash.length ? ` (${trash.length})` : ''}
                       </button>
                     </div>
@@ -1640,7 +1640,7 @@ function ChapterPlanInner() {
                   <div className="space-y-1 text-small text-ink-soft">
                     <div className="mb-1.5 flex items-center justify-between">
                       <span className="font-medium text-ink">怎么读这条带</span>
-                      <button type="button" className="rounded px-1 text-brand hover:bg-brand/8" onClick={close}>
+                      <button type="button" className="min-h-7 rounded px-1 text-brand hover:bg-brand/8" onClick={close}>
                         知道了
                       </button>
                     </div>
@@ -1675,7 +1675,7 @@ function ChapterPlanInner() {
                 onClick={() => jumpTo(s.index)}
                 title={s.title}
                 aria-label={s.title}
-                className={`relative min-w-0 flex-1 overflow-hidden rounded-[1px] ${sorted.length > 12 ? 'max-w-[32px] ' : ''}${s.cls} ${
+                className={`min-h-7 relative min-w-0 flex-1 overflow-hidden rounded-[1px] ${sorted.length > 12 ? 'max-w-[32px] ' : ''}${s.cls} ${
                   s.start ? 'border-l-2 border-surface' : ''
                 } ${s.level === 'red' ? 'ring-1 ring-inset ring-danger-dot' : ''} ${
                   s.level === 'yellow' ? 'border-b-2 border-b-warn-dot' : ''
@@ -1710,13 +1710,13 @@ function ChapterPlanInner() {
 
           {sorted.length > STRIP_MAX && (
             <div className="mt-1.5 flex flex-wrap items-center justify-end gap-2 text-micro text-ink-soft">
-              <button type="button" onClick={() => setStripPage(Math.max(0, sp - 1))} disabled={sp === 0} className="rounded px-1 hover:bg-surf-2 disabled:opacity-40">
+              <button type="button" onClick={() => setStripPage(Math.max(0, sp - 1))} disabled={sp === 0} className="min-h-7 rounded px-1 hover:bg-surf-2 disabled:opacity-40">
                 往前一段
               </button>
               <span className="tabular-nums">
                 第 {sorted[sp * STRIP_MAX].index}–{sorted[Math.min(sorted.length, (sp + 1) * STRIP_MAX) - 1].index} 章 / 共 {sorted.length} 章
               </span>
-              <button type="button" onClick={() => setStripPage(sp + 1)} disabled={sp >= stripPages - 1} className="rounded px-1 hover:bg-surf-2 disabled:opacity-40">
+              <button type="button" onClick={() => setStripPage(sp + 1)} disabled={sp >= stripPages - 1} className="min-h-7 rounded px-1 hover:bg-surf-2 disabled:opacity-40">
                 往后一段
               </button>
             </div>
@@ -1972,7 +1972,7 @@ function ChapterPlanInner() {
               <button
                 onClick={() => setEditorId(null)}
                 aria-label="关闭编辑"
-                className="shrink-0 rounded-lg border border-line px-2 py-1 text-small text-ink-soft hover:bg-paper-deep"
+                className="min-h-7 shrink-0 rounded-lg border border-line px-2 py-1 text-small text-ink-soft hover:bg-paper-deep"
               >
                 ✕
               </button>
@@ -2079,7 +2079,7 @@ function ChapterPlanInner() {
                   onClick={() => setMatOpen((v) => !v)}
                   aria-expanded={matOpen}
                   data-testid="plan-mat-toggle"
-                  className="shrink-0 rounded-lg border border-line px-2 py-0.5 text-micro text-ink-soft hover:bg-paper-deep"
+                  className="min-h-7 shrink-0 rounded-lg border border-line px-2 py-0.5 text-micro text-ink-soft hover:bg-paper-deep"
                 >
                   {matOpen ? '收起' : '展开素材库'}
                 </button>
@@ -2833,7 +2833,7 @@ function ChapterPlanInner() {
                       <button
                         key={k}
                         onClick={() => setAlarmFilter(k)}
-                        className={`rounded-md px-2 py-0.5 text-small transition-colors ${
+                        className={`min-h-7 rounded-md px-2 py-0.5 text-small transition-colors ${
                           alarmFilter === k ? 'bg-paper-deep text-ink' : 'text-ink-soft hover:text-ink'
                         }`}
                       >
@@ -2874,7 +2874,7 @@ function ChapterPlanInner() {
                                   if (a.chapterIndex != null) jumpTo(a.chapterIndex)
                                   else if (a.goto) navigate(a.goto.to)
                                 }}
-                                className="px-2 text-ink-soft transition-colors hover:text-brand"
+                                className="min-h-7 px-2 text-ink-soft transition-colors hover:text-brand"
                               >
                                 {alarmChip(a)}
                               </button>

@@ -117,7 +117,7 @@ export function UniverseImportDialog({
           <button
             onClick={onClose}
             aria-label="关闭带入面板"
-            className="shrink-0 rounded-lg border border-line px-2 py-1 text-small text-ink-soft hover:bg-paper-deep"
+            className="min-h-7 shrink-0 rounded-lg border border-line px-2 py-1 text-small text-ink-soft hover:bg-paper-deep"
           >
             ✕
           </button>
@@ -175,7 +175,7 @@ export function UniverseImportDialog({
                             return next
                           })
                         }}
-                        className="text-small text-ink-soft underline decoration-line underline-offset-2 hover:text-ink"
+                        className="min-h-7 text-small text-ink-soft underline decoration-line underline-offset-2 hover:text-ink"
                       >
                         全选
                       </button>

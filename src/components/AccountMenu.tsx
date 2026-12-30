@@ -115,7 +115,7 @@ export function AccountMenu({ todayHint }: { todayHint?: string }) {
               role="menuitem"
               disabled={busy}
               onClick={() => void logout()}
-              className="menu-item flex w-full items-center px-2 py-1.5 text-left text-accent"
+              className="min-h-7 menu-item flex w-full items-center px-2 py-1.5 text-left text-accent"
             >
               {busy ? '退出中…' : '退出登录'}
             </button>

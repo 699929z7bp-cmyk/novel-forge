@@ -33,7 +33,7 @@ export function SettingMaterial({
         aria-expanded={open}
         data-testid="set-mat-toggle"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-2 px-3 py-2 text-left"
+        className="min-h-7 flex w-full items-center gap-2 px-3 py-2 text-left"
       >
         <span className="text-small font-medium text-ink">取素材</span>
         <span className="min-w-0 flex-1 truncate text-micro text-ink-soft">

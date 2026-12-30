@@ -29,7 +29,7 @@ function FoldBlock({ title, summary, defaultOpen = false, children }: {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full items-center gap-2 px-4 py-3 text-left"
+        className="min-h-7 flex w-full items-center gap-2 px-4 py-3 text-left"
       >
         <span className={`text-ink-soft/85 transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden>▸</span>
         <span className="text-h3 font-semibold text-ink">{title}</span>
@@ -192,7 +192,7 @@ export function TeamPage() {
                   <button
                     type="button"
                     onClick={() => void resolve(a)}
-                    className="rounded-md border border-line/70 px-2 py-1 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
+                    className="min-h-7 rounded-md border border-line/70 px-2 py-1 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
                   >
                     标为已处理
                   </button>

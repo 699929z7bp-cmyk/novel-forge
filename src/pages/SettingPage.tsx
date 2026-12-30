@@ -432,7 +432,7 @@ function PowerEditor({ projectId, readOnly }: { projectId: number; readOnly: boo
                   <button
                     type="button"
                     onClick={() => void restoreTierVersion(h)}
-                    className="ml-auto text-brand hover:underline"
+                    className="min-h-7 ml-auto text-brand hover:underline"
                   >
                     回到这一版
                   </button>
@@ -470,7 +470,7 @@ function HealthTile({
     <button
       type="button"
       onClick={onJump}
-      className={`rounded-xl border px-3 py-2.5 text-left transition-[border-color,background-color] ${
+      className={`min-h-7 rounded-xl border px-3 py-2.5 text-left transition-[border-color,background-color] ${
         ok ? 'border-brand/45 bg-brand/[0.04]' : 'border-line bg-surface hover:border-ink-soft/60'
       }`}
     >
@@ -1399,7 +1399,7 @@ function SettingInner() {
             <button
               type="button"
               onClick={showUnmarkedAudit}
-              className="inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/60 hover:text-ink "
+              className="min-h-7 inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/60 hover:text-ink "
               title="看全部没标释放卷的条目（名词表 / 势力 / 金手指 / 世界观 / 等级表），在自检里筛出来"
             >
               未标释放卷 {status.unmarked} 条 →
@@ -1408,7 +1408,7 @@ function SettingInner() {
               <button
                 type="button"
                 onClick={() => pick('名词表', 'unused')}
-                className="inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/60 hover:text-ink "
+                className="min-h-7 inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/60 hover:text-ink "
                 title="正文里一次都没出现过的设定"
               >
                 从未引用 {auditN.unused} 条 →
@@ -1419,7 +1419,7 @@ function SettingInner() {
                 type="button"
                 onClick={toggleHealth}
                 aria-expanded={healthOpen}
-                className="inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/60 hover:text-ink "
+                className="min-h-7 inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/60 hover:text-ink "
               >
                 {healthOpen ? '收起' : '展开'}
               </button>
@@ -1466,7 +1466,7 @@ function SettingInner() {
                   key={g.key}
                   type="button"
                   onClick={() => pick(g.label as Tab)}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 text-small transition-[color,border-color,background-color] ${
+                  className={`min-h-7 inline-flex items-center gap-1 rounded-md border px-2 text-small transition-[color,border-color,background-color] ${
                     g.filled
                       ? 'border-brand/25 bg-brand/[0.04] text-brand'
                       : 'border-line text-ink-soft hover:border-ink-soft/60 hover:text-ink'
@@ -1500,7 +1500,7 @@ function SettingInner() {
                     <button
                       type="button"
                       onClick={showUnmarkedAudit}
-                      className="ml-1 text-brand underline decoration-line underline-offset-2"
+                      className="min-h-7 ml-1 text-brand underline decoration-line underline-offset-2"
                     >
                       只看这些
                     </button>
@@ -1525,7 +1525,7 @@ function SettingInner() {
                     key={g.key}
                     type="button"
                     onClick={() => pick(g.label as Tab)}
-                    className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-small text-left transition-colors hover:border-brand/45 hover:text-ink"
+                    className="min-h-7 inline-flex max-w-full items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-small text-left transition-colors hover:border-brand/45 hover:text-ink"
                     title={g.note || '点开这一栏'}
                   >
                     <span className="shrink-0 font-medium text-ink">{g.label}</span>
@@ -1553,7 +1553,7 @@ function SettingInner() {
                 type="button"
                 onClick={() => setFixOpen(true)}
                 data-testid="nf-fix-open"
-                className="inline-flex items-center rounded-md border border-brand/45 px-2 text-small text-brand transition-colors hover:bg-brand/8"
+                className="min-h-7 inline-flex items-center rounded-md border border-brand/45 px-2 text-small text-brand transition-colors hover:bg-brand/8"
                 title="把「没名字 / 标了不存在的卷 / 没标释放卷 / 数值没单位」一次修掉（每条都留历史，可撤销）"
               >
                 一键修复
@@ -1564,7 +1564,7 @@ function SettingInner() {
               type="button"
               onClick={toggleAudit}
               aria-expanded={auditOpen}
-              className="inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/60 hover:text-ink "
+              className="min-h-7 inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/60 hover:text-ink "
             >
               {auditOpen ? '收起' : '展开'}
             </button>
@@ -1578,7 +1578,7 @@ function SettingInner() {
             type="button"
             aria-pressed={auditKind === 'all'}
             onClick={() => chooseAuditKind('all')}
-            className={`inline-flex items-center gap-1 rounded-md border px-2 text-small transition-[color,border-color,background-color] ${
+            className={`min-h-7 inline-flex items-center gap-1 rounded-md border px-2 text-small transition-[color,border-color,background-color] ${
               auditKind === 'all' ? 'border-brand/45 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
             }`}
           >
@@ -1594,7 +1594,7 @@ function SettingInner() {
                 aria-pressed={on}
                 onClick={() => chooseAuditKind(on ? 'all' : k)}
                 disabled={n === 0}
-                className={`inline-flex items-center gap-1 rounded-md border px-2 text-small transition-[color,border-color,background-color] ${
+                className={`min-h-7 inline-flex items-center gap-1 rounded-md border px-2 text-small transition-[color,border-color,background-color] ${
                   n === 0
                     ? 'border-line/60 text-ink-soft/60'
                     : on
@@ -1625,7 +1625,7 @@ function SettingInner() {
                     data-audit-group={k}
                     data-testid="nf-audit-group"
                     onClick={() => chooseAuditKind(k)}
-                    className="flex w-full items-start gap-2 px-0.5 py-1.5 text-left text-small leading-relaxed hover:text-ink"
+                    className="min-h-7 flex w-full items-start gap-2 px-0.5 py-1.5 text-left text-small leading-relaxed hover:text-ink"
                   >
                     <span
                       className={`mt-0.5 shrink-0 rounded px-1 text-micro ${
@@ -1657,7 +1657,7 @@ function SettingInner() {
             <button
               type="button"
               onClick={() => chooseAuditKind('all')}
-              className="mt-2 inline-flex items-center rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-[color,border-color] hover:border-ink-soft/60 hover:text-ink "
+              className="min-h-7 mt-2 inline-flex items-center rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-[color,border-color] hover:border-ink-soft/60 hover:text-ink "
             >
               ← 回到全部类型
             </button>
@@ -1669,7 +1669,7 @@ function SettingInner() {
                     data-testid="nf-audit-item"
                     data-audit-kind={it.kind}
                     onClick={() => jumpToAudit(it)}
-                    className="flex w-full items-start gap-2 px-0.5 py-1.5 text-left text-small leading-relaxed hover:text-ink"
+                    className="min-h-7 flex w-full items-start gap-2 px-0.5 py-1.5 text-left text-small leading-relaxed hover:text-ink"
                   >
                     <span
                       className={`mt-0.5 shrink-0 rounded px-1 text-micro ${
@@ -1700,7 +1700,7 @@ function SettingInner() {
                 type="button"
                 disabled={auditPageSafe === 0}
                 onClick={() => setAuditPage((p) => Math.max(0, p - 1))}
-                className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-brand/45 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                className="min-h-7 rounded-md border border-line px-2 py-0.5 transition-colors hover:border-brand/45 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
               >
                 ← 上一页
               </button>
@@ -1708,7 +1708,7 @@ function SettingInner() {
                 type="button"
                 disabled={auditPageSafe >= auditPageCount - 1}
                 onClick={() => setAuditPage((p) => Math.min(auditPageCount - 1, p + 1))}
-                className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-brand/45 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                className="min-h-7 rounded-md border border-line px-2 py-0.5 transition-colors hover:border-brand/45 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
               >
                 下一页 →
               </button>
@@ -1737,7 +1737,7 @@ function SettingInner() {
               data-testid="nf-scan-content"
               onClick={() => void scanContent()}
               disabled={scanning || !lists?.chs}
-              className="inline-flex items-center rounded-md border border-brand/45 px-2 text-small text-brand transition-colors hover:bg-brand/8 disabled:cursor-not-allowed disabled:opacity-50"
+              className="min-h-7 inline-flex items-center rounded-md border border-brand/45 px-2 text-small text-brand transition-colors hover:bg-brand/8 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {scan ? '重新扫' : '扫一遍正文'}
             </button>
@@ -1751,7 +1751,7 @@ function SettingInner() {
               data-testid="nf-scan-toggle"
               aria-expanded={scanOpen}
               onClick={() => setScanOpen((v) => !v)}
-              className="inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/60 hover:text-ink"
+              className="min-h-7 inline-flex items-center rounded-md border border-line px-2 text-small text-ink-soft transition-[color,border-color,background-color] hover:border-ink-soft/60 hover:text-ink"
             >
               {scanOpen ? '收起明细' : '看明细'}
             </button>
@@ -1778,7 +1778,7 @@ function SettingInner() {
                   type="button"
                   data-testid="nf-scan-item"
                   onClick={() => navigate(`/manuscript?index=${it.chapterIndex}&hit=${encodeURIComponent(it.hits[0] ?? '')}`)}
-                  className="flex w-full items-start gap-2 px-0.5 py-1.5 text-left text-small leading-relaxed hover:text-ink"
+                  className="min-h-7 flex w-full items-start gap-2 px-0.5 py-1.5 text-left text-small leading-relaxed hover:text-ink"
                 >
                   <span
                     className={`mt-0.5 shrink-0 rounded px-1 text-micro ${
@@ -1855,7 +1855,7 @@ function SettingInner() {
                 aria-selected={on}
                 tabIndex={on ? 0 : -1}
                 onClick={() => pick(x)}
-                className={`flex shrink-0 items-center gap-1.5 rounded-lg border-l-2 px-2 py-1.5 text-left text-small transition-colors ${
+                className={`min-h-7 flex shrink-0 items-center gap-1.5 rounded-lg border-l-2 px-2 py-1.5 text-left text-small transition-colors ${
                   on
                     ? 'border-brand bg-brand/8 font-medium text-ink'
                     : 'border-transparent text-ink-soft hover:bg-paper-deep/70 hover:text-ink'
@@ -1884,7 +1884,7 @@ function SettingInner() {
             <button
               type="button"
               onClick={seedWorld}
-              className="flex w-full items-center justify-between gap-3 rounded-xl border border-dashed border-line bg-surface px-4 py-2.5 text-left transition hover:border-brand/45"
+              className="min-h-7 flex w-full items-center justify-between gap-3 rounded-xl border border-dashed border-line bg-surface px-4 py-2.5 text-left transition hover:border-brand/45"
             >
               <span className="min-w-0">
                 <span className="block text-h3 font-semibold text-ink">按地基四维一次建好</span>
@@ -1909,7 +1909,7 @@ function SettingInner() {
                         toast('导出失败：这台机器不让画布出图', 'error'),
                       )
                     }}
-                    className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
+                    className="min-h-7 rounded-md border border-line px-2 py-0.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
                   >
                     导出境界图
                   </button>
@@ -1970,7 +1970,7 @@ function SettingInner() {
               data-testid="nf-change-log"
               onClick={openChangeLog}
               title="全书设定最近改了什么、谁改的、动了哪几格"
-              className="inline-flex items-center rounded-md border border-line px-2 text-small transition-[color,border-color] hover:border-ink-soft/60 hover:text-ink"
+              className="min-h-7 inline-flex items-center rounded-md border border-line px-2 text-small transition-[color,border-color] hover:border-ink-soft/60 hover:text-ink"
             >
               改动流水
             </button>
@@ -1978,7 +1978,7 @@ function SettingInner() {
               type="button"
               onClick={() => setTrashOpen((v) => !v)}
               aria-expanded={trashOpen}
-              className="inline-flex items-center rounded-md border border-line px-2 text-small transition-[color,border-color] hover:border-ink-soft/60 hover:text-ink "
+              className="min-h-7 inline-flex items-center rounded-md border border-line px-2 text-small transition-[color,border-color] hover:border-ink-soft/60 hover:text-ink "
             >
               回收站{trashRows?.length ? `（${trashRows.length}）` : ''}
             </button>
@@ -1989,7 +1989,7 @@ function SettingInner() {
                 type="button"
                 onClick={() => setErrOpen((v) => !v)}
                 aria-expanded={errOpen}
-                className="inline-flex items-center rounded-md border border-line px-2 text-small transition-[color,border-color] hover:border-ink-soft/60 hover:text-ink "
+                className="min-h-7 inline-flex items-center rounded-md border border-line px-2 text-small transition-[color,border-color] hover:border-ink-soft/60 hover:text-ink "
               >
                 页面异常（{recentErrors().length}）
               </button>
@@ -2050,7 +2050,7 @@ function SettingInner() {
                   clearErrors()
                   setErrOpen(false)
                 }}
-                className="text-small text-ink-soft underline decoration-line underline-offset-2 hover:text-ink"
+                className="min-h-7 text-small text-ink-soft underline decoration-line underline-offset-2 hover:text-ink"
               >
                 清空
               </button>
@@ -2097,7 +2097,7 @@ function SettingInner() {
                           setLogOpen(false)
                           navigate(to)
                         }}
-                        className="flex w-full items-baseline gap-2 px-0.5 py-1.5 text-left text-small leading-relaxed hover:text-ink"
+                        className="min-h-7 flex w-full items-baseline gap-2 px-0.5 py-1.5 text-left text-small leading-relaxed hover:text-ink"
                       >
                         <span className="shrink-0 tabular-nums text-ink-soft/85">
                           {new Date(r.at).toLocaleString('zh-CN', {

@@ -162,7 +162,7 @@ export function AiConfig() {
             type="button"
             aria-pressed={ai.baseUrl === p.baseUrl}
             onClick={() => setAi({ baseUrl: p.baseUrl, model: p.model })}
-            className={`rounded-md border px-2 py-1 text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
+            className={`min-h-7 rounded-md border px-2 py-1 text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
               ai.baseUrl === p.baseUrl ? 'border-brand bg-brand/8 text-brand' : 'border-line bg-surface text-ink-soft hover:text-ink'
             }`}
           >
@@ -194,7 +194,7 @@ export function AiConfig() {
             <button
               type="button"
               onClick={() => setShowKey((v) => !v)}
-              className="shrink-0 rounded-md border border-line px-2 py-1 text-small text-ink-soft hover:text-ink"
+              className="min-h-7 shrink-0 rounded-md border border-line px-2 py-1 text-small text-ink-soft hover:text-ink"
               aria-label={showKey ? '隐藏密钥' : '显示密钥'}
             >
               {showKey ? '隐藏' : '显示'}
@@ -202,7 +202,7 @@ export function AiConfig() {
             <button
               type="button"
               onClick={wipeKey}
-              className="shrink-0 rounded-md border border-line px-2 py-1 text-small text-ink-soft hover:text-ink"
+              className="min-h-7 shrink-0 rounded-md border border-line px-2 py-1 text-small text-ink-soft hover:text-ink"
             >
               清除
             </button>
@@ -235,7 +235,7 @@ export function AiConfig() {
             type="button"
             onClick={() => changePref(p.id)}
             aria-pressed={pref === p.id}
-            className={`rounded-md border px-2 py-1 text-small transition-[color,background-color,border-color] ${
+            className={`min-h-7 rounded-md border px-2 py-1 text-small transition-[color,background-color,border-color] ${
               pref === p.id ? 'border-brand/45 bg-brand/8 text-ink' : 'border-line text-ink-soft hover:text-ink'
             }`}
           >

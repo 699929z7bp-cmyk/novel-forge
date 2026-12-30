@@ -242,7 +242,7 @@ function SelectField({
             setAdding(false)
             setDraft('')
           }}
-          className="shrink-0 text-small text-ink-soft underline decoration-line underline-offset-2 hover:text-ink"
+          className="min-h-7 shrink-0 text-small text-ink-soft underline decoration-line underline-offset-2 hover:text-ink"
         >
           取消
         </button>
@@ -324,7 +324,7 @@ function renderField(
                   type="button"
                   disabled={readOnly}
                   onClick={() => onChange([...vals, n])}
-                  className="rounded border border-line px-1.5 py-0.5 text-small text-ink-soft transition-[border-color,color] hover:border-brand/45 hover:text-brand disabled:opacity-50"
+                  className="min-h-7 rounded border border-line px-1.5 py-0.5 text-small text-ink-soft transition-[border-color,color] hover:border-brand/45 hover:text-brand disabled:opacity-50"
                 >
                   + {n}
                 </button>
@@ -736,7 +736,7 @@ function DetailPane<T extends RowLike>({
             type="button"
             data-testid="nf-set-show-empty"
             onClick={() => setOnlyFilled(false)}
-            className="w-full rounded-lg border border-dashed border-line px-2 py-1.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
+            className="min-h-7 w-full rounded-lg border border-dashed border-line px-2 py-1.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
           >
             还有 {hiddenCount} 个空字段 · 点开填
           </button>
@@ -748,7 +748,7 @@ function DetailPane<T extends RowLike>({
               onClick={() => onPickSibling(-1)}
               title="上一条（↑）"
               aria-label="上一条"
-              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-ink-soft hover:bg-paper-deep hover:text-ink"
+              className="min-h-7 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-ink-soft hover:bg-paper-deep hover:text-ink"
             >
               ← 上一条
             </button>
@@ -758,7 +758,7 @@ function DetailPane<T extends RowLike>({
               onClick={() => onPickSibling(1)}
               title="下一条（↓）"
               aria-label="下一条"
-              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-ink-soft hover:bg-paper-deep hover:text-ink"
+              className="min-h-7 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-ink-soft hover:bg-paper-deep hover:text-ink"
             >
               下一条 →
             </button>
@@ -802,7 +802,7 @@ function DetailPane<T extends RowLike>({
                     data-testid="nf-set-ref-chapter"
                     onClick={() => onOpenChapter?.(h.chapterIndex, title)}
                     title={`第 ${h.chapterIndex} 章出现 ${h.count} 次，点开回正文`}
-                    className="rounded border border-line px-1.5 py-0.5 text-small tabular-nums text-ink-soft hover:border-brand/45 hover:text-brand"
+                    className="min-h-7 rounded border border-line px-1.5 py-0.5 text-small tabular-nums text-ink-soft hover:border-brand/45 hover:text-brand"
                   >
                     {h.chapterIndex}
                   </button>
@@ -812,7 +812,7 @@ function DetailPane<T extends RowLike>({
                     type="button"
                     data-testid="nf-set-refs-all"
                     onClick={() => setAllRefs((v) => !v)}
-                    className="rounded border border-dashed border-line px-1.5 py-0.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
+                    className="min-h-7 rounded border border-dashed border-line px-1.5 py-0.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
                   >
                     {allRefs ? '只看前 24 章' : `…还有 ${refs.hits.length - 24} 章 · 展开`}
                   </button>
@@ -837,7 +837,7 @@ function DetailPane<T extends RowLike>({
                   toast('导出失败：这台机器不让画布出图', 'error'),
                 )
               }}
-              className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
+              className="min-h-7 rounded-md border border-line px-2 py-0.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
             >
               导出势力卡
             </button>
@@ -910,7 +910,7 @@ function DetailPane<T extends RowLike>({
                         data-testid="nf-hist-diff-toggle"
                         aria-expanded={histDiff === h.id}
                         onClick={() => setHistDiff((cur) => (cur === h.id ? null : (h.id as number)))}
-                        className="shrink-0 rounded border border-line px-1.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
+                        className="min-h-7 shrink-0 rounded border border-line px-1.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
                       >
                         {histDiff === h.id ? '收起' : '对比'}
                       </button>
@@ -927,7 +927,7 @@ function DetailPane<T extends RowLike>({
                             setHistDiff(null)
                             toast('已退回这一版', 'ok')
                           }}
-                          className="shrink-0 text-brand hover:underline"
+                          className="min-h-7 shrink-0 text-brand hover:underline"
                         >
                           退回这版
                         </button>
@@ -943,7 +943,7 @@ function DetailPane<T extends RowLike>({
                 type="button"
                 data-testid="nf-hist-more"
                 onClick={() => setHistAll((v) => !v)}
-                className="mt-1 text-small text-ink-soft underline decoration-line underline-offset-2 hover:text-ink"
+                className="min-h-7 mt-1 text-small text-ink-soft underline decoration-line underline-offset-2 hover:text-ink"
               >
                 {histAll ? '只看最近 6 版' : `再看更早的 ${histView.length - 6} 版`}
               </button>
@@ -2139,7 +2139,7 @@ export function SettingWorkbench<T extends RowLike>({
             <button
               type="button"
               onClick={() => setQuick((v) => (v === 'session' ? 'all' : 'session'))}
-              className="rounded-md border border-brand/45 px-1.5 text-brand hover:bg-brand/8"
+              className="min-h-7 rounded-md border border-brand/45 px-1.5 text-brand hover:bg-brand/8"
             >
               {quick === 'session' ? '看全部' : '只看这些'}
             </button>
@@ -2153,7 +2153,7 @@ export function SettingWorkbench<T extends RowLike>({
                 setVolView('')
                 setTypeVal('')
               }}
-              className="ml-auto underline decoration-line underline-offset-2 hover:text-ink"
+              className="min-h-7 ml-auto underline decoration-line underline-offset-2 hover:text-ink"
             >
               清空
             </button>
@@ -2204,7 +2204,7 @@ export function SettingWorkbench<T extends RowLike>({
                   type="button"
                   data-testid="nf-set-template"
                   onClick={downloadTemplate}
-                  className="rounded-md px-2 py-1 text-small text-brand/100 transition-colors hover:bg-brand/8 hover:text-brand"
+                  className="min-h-7 rounded-md px-2 py-1 text-small text-brand/100 transition-colors hover:bg-brand/8 hover:text-brand"
                 >
                   从 Excel 批量导入？先下载模板（表头 + 一行示例）
                 </button>
@@ -2313,7 +2313,7 @@ export function SettingWorkbench<T extends RowLike>({
                 type="button"
                 data-testid="nf-set-more"
                 onClick={() => setCap(visible.length)}
-                className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
+                className="min-h-7 rounded-md border border-line px-2 py-0.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
               >
                 显示全部
               </button>
@@ -2432,14 +2432,14 @@ export function SettingWorkbench<T extends RowLike>({
                     setClearPending('')
                     void batchClearField(k)
                   }}
-                  className="rounded px-1 font-medium underline decoration-warn-ink/40 underline-offset-2 hover:bg-warn-bg-strong"
+                  className="min-h-7 rounded px-1 font-medium underline decoration-warn-ink/40 underline-offset-2 hover:bg-warn-bg-strong"
                 >
                   清空
                 </button>
                 <button
                   type="button"
                   onClick={() => setClearPending('')}
-                  className="rounded px-1 text-ink-soft hover:text-ink"
+                  className="min-h-7 rounded px-1 text-ink-soft hover:text-ink"
                 >
                   取消
                 </button>
@@ -2468,7 +2468,7 @@ export function SettingWorkbench<T extends RowLike>({
             <button
               type="button"
               onClick={() => setPicked(new Set())}
-              className="ml-auto underline decoration-line underline-offset-2 hover:text-ink"
+              className="min-h-7 ml-auto underline decoration-line underline-offset-2 hover:text-ink"
             >
               清空
             </button>
@@ -2613,7 +2613,7 @@ export function SettingWorkbench<T extends RowLike>({
                   type="button"
                   data-testid="nf-set-template-dialog"
                   onClick={downloadTemplate}
-                  className="underline decoration-line underline-offset-2 hover:text-brand"
+                  className="min-h-7 underline decoration-line underline-offset-2 hover:text-brand"
                 >
                   下载模板
                 </button>

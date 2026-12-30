@@ -30,7 +30,7 @@ export function ToastHost() {
           <button
             type="button"
             onClick={() => dismiss(t.id)}
-            className="min-w-0 flex-1 text-left"
+            className="min-h-7 min-w-0 flex-1 text-left"
             title="点一下收起"
           >
             {t.msg}
@@ -42,7 +42,7 @@ export function ToastHost() {
                 dismiss(t.id)
                 t.action!.run()
               }}
-              className="-my-1 shrink-0 rounded-md border border-surface/25 px-2 py-1 text-small font-medium text-surface transition-colors hover:bg-surface/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-surface/60"
+              className="min-h-7 -my-1 shrink-0 rounded-md border border-surface/25 px-2 py-1 text-small font-medium text-surface transition-colors hover:bg-surface/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-surface/60"
             >
               {t.action.label}
             </button>

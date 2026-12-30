@@ -111,7 +111,7 @@ function MaterialCards({
             type="button"
             aria-pressed={kind === k}
             onClick={() => setKind(k)}
-            className={`rounded-lg border px-2.5 py-1 text-small transition-colors ${
+            className={`min-h-7 rounded-lg border px-2.5 py-1 text-small transition-colors ${
               kind === k ? 'border-brand/45 bg-brand/8 font-medium text-brand' : 'border-line text-ink-soft hover:text-ink'
             }`}
           >
@@ -126,7 +126,7 @@ function MaterialCards({
             aria-pressed={used === u}
             onClick={() => setUsed(used === u ? 'all' : u)}
             title={used === u ? '再点一次取消' : undefined}
-            className={`rounded-lg border px-2 py-1 text-small transition-colors ${
+            className={`min-h-7 rounded-lg border px-2 py-1 text-small transition-colors ${
               used === u ? 'border-brand/45 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
             }`}
           >
@@ -141,7 +141,7 @@ function MaterialCards({
           <button
             type="button"
             onClick={onAddFirst}
-            className="rounded-full border border-dashed border-line px-2.5 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
+            className="min-h-7 rounded-full border border-dashed border-line px-2.5 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
           >
             + 记一条素材
           </button>
@@ -155,7 +155,7 @@ function MaterialCards({
             type="button"
             aria-pressed={!tag}
             onClick={() => setTag('')}
-            className={`rounded-full border px-2 py-0.5 text-small ${!tag ? 'border-brand/45 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'}`}
+            className={`min-h-7 rounded-full border px-2 py-0.5 text-small ${!tag ? 'border-brand/45 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'}`}
           >
             全部
           </button>
@@ -165,7 +165,7 @@ function MaterialCards({
               type="button"
               aria-pressed={tag === t}
               onClick={() => setTag(tag === t ? '' : t)}
-              className={`rounded-full border px-2 py-0.5 text-small ${tag === t ? 'border-brand/45 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'}`}
+              className={`min-h-7 rounded-full border px-2 py-0.5 text-small ${tag === t ? 'border-brand/45 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'}`}
             >
               #{t}
             </button>
@@ -184,7 +184,7 @@ function MaterialCards({
           <button
             type="button"
             onClick={() => { setQ(''); setKind('all'); setTag(''); setUsed('all') }}
-            className="font-medium text-brand underline"
+            className="min-h-7 font-medium text-brand underline"
           >
             清除筛选
           </button>
@@ -236,7 +236,7 @@ function MaterialCards({
                 <button
                   type="button"
                   onClick={() => r.id != null && onOpenInList(r.id)}
-                  className="min-w-0 flex-1 truncate text-left font-medium text-ink transition-colors hover:text-brand"
+                  className="min-h-7 min-w-0 flex-1 truncate text-left font-medium text-ink transition-colors hover:text-brand"
                   title={`${r.title || '未命名'} · 点开编辑`}
                 >
                   {r.title || '未命名'}
@@ -249,7 +249,7 @@ function MaterialCards({
                 <button
                   type="button"
                   onClick={() => r.id != null && onOpenInList(r.id)}
-                  className="mt-1 self-start text-small font-medium text-brand underline"
+                  className="min-h-7 mt-1 self-start text-small font-medium text-brand underline"
                 >
                   看全文
                 </button>
@@ -353,7 +353,7 @@ function MaterialsInner() {
                   type="button"
                   aria-pressed={view === 'cards'}
                   onClick={() => setView('cards')}
-                  className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'cards' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
+                  className={`min-h-7 rounded-md px-2 py-1 text-small transition-colors ${view === 'cards' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
                 >
                   卡片
                 </button>
@@ -361,7 +361,7 @@ function MaterialsInner() {
                   type="button"
                   aria-pressed={view === 'list'}
                   onClick={() => setView('list')}
-                  className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'list' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
+                  className={`min-h-7 rounded-md px-2 py-1 text-small transition-colors ${view === 'list' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
                 >
                   列表
                 </button>
@@ -375,7 +375,7 @@ function MaterialsInner() {
                   type="button"
                   aria-pressed={view === 'lib'}
                   onClick={() => setView('lib')}
-                  className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'lib' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
+                  className={`min-h-7 rounded-md px-2 py-1 text-small transition-colors ${view === 'lib' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
                 >
                   内置库
                 </button>
@@ -383,7 +383,7 @@ function MaterialsInner() {
                   type="button"
                   aria-pressed={view === 'tools'}
                   onClick={() => setView('tools')}
-                  className={`rounded-md px-2 py-1 text-small transition-colors ${view === 'tools' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
+                  className={`min-h-7 rounded-md px-2 py-1 text-small transition-colors ${view === 'tools' ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
                   data-testid="materials-tab-tools"
                 >
                   工具台

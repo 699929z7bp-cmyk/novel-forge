@@ -171,9 +171,13 @@ type Size = 'xs' | 'toolbar' | 'sm' | 'md'
  * 尺寸用固定高度而不是 py：高度一致，排在一行才不会一高一低。
  * xs 专给表格行内、徽标旁的小操作；md 是默认档。
  * toolbar 与 sm 同高但左右更紧、圆角更小——密集工具栏里一排放五六个按钮时不显得松散。
+ *
+ * xs 从 24 提到 28（0.9.0 全站终检）：24px 是「鼠标要点两次」的尺寸，而写作软件的用户里
+ * 有大量 40 岁以上作者。28 是全站控件的最小可点高度，表格行内也不例外——行高本来就是 28，
+ * 不会撑开表格。
  */
 const sizes: Record<Size, string> = {
-  xs: 'h-6 gap-1 rounded-md px-1.5 text-small',
+  xs: 'h-7 gap-1 rounded-md px-1.5 text-small',
   toolbar: 'h-7 gap-1 rounded-md px-1.5 text-small',
   sm: 'h-7 gap-1 rounded-md px-2 text-small',
   md: 'h-8 gap-1.5 rounded-lg px-3 text-small',
@@ -732,7 +736,7 @@ export function Segmented<T extends string>({
           type="button"
           aria-pressed={value === o}
           onClick={() => onChange(o)}
-          className="seg-i shrink-0 text-small"
+          className="min-h-7 seg-i shrink-0 text-small"
         >
           {o}
         </button>

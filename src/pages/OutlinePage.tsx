@@ -663,7 +663,7 @@ function OutlineInner() {
                                 <button
                                   type="button"
                                   onClick={() => toggleIgnore(i.key)}
-                                  className="ml-auto text-small text-ink-soft/85 underline decoration-dotted underline-offset-2 opacity-0 transition-opacity hover:text-ink focus-visible:opacity-100 group-hover/iss:opacity-100"
+                                  className="min-h-7 ml-auto text-small text-ink-soft/85 underline decoration-dotted underline-offset-2 opacity-0 transition-opacity hover:text-ink focus-visible:opacity-100 group-hover/iss:opacity-100"
                                 >
                                   忽略
                                 </button>
@@ -680,7 +680,7 @@ function OutlineInner() {
               {ignoredIssues.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 pt-1 text-small text-ink-soft/85">
                   <span>已忽略 {ignoredIssues.filter((k) => issues.some((i) => i.key === k)).length} 项</span>
-                  <button type="button" onClick={restoreIgnored} className="text-brand/100 hover:text-brand">
+                  <button type="button" onClick={restoreIgnored} className="min-h-7 text-brand/100 hover:text-brand">
                     全部恢复
                   </button>
                 </div>
@@ -802,7 +802,7 @@ function OutlineInner() {
         {sorted.length === 0 && !readOnly && (
           <button
             onClick={seedVolumes}
-            className="mb-3 flex w-full items-center justify-between gap-3 rounded-xl border border-dashed border-line bg-surface px-4 py-2.5 text-left transition hover:border-brand/45"
+            className="min-h-7 mb-3 flex w-full items-center justify-between gap-3 rounded-xl border border-dashed border-line bg-surface px-4 py-2.5 text-left transition hover:border-brand/45"
           >
             <span className="min-w-0">
               <span className="block text-small font-medium text-ink">按目标字数先建 {suggest} 卷</span>
@@ -826,7 +826,7 @@ function OutlineInner() {
                   key={t.key}
                   type="button"
                   onClick={() => setTplKey(t.key)}
-                  className={`rounded-md border px-2 py-1 text-small transition ${
+                  className={`min-h-7 rounded-md border px-2 py-1 text-small transition ${
                     t.key === tpl.key
                       ? 'border-brand/45 bg-brand/8 text-brand'
                       : 'border-line text-ink-soft hover:border-ink-soft/60'

@@ -324,7 +324,7 @@ export function CharacterDialog({
                 type="button"
                 aria-pressed={on}
                 onClick={() => pickTier(t)}
-                className={`rounded-xl border px-3 py-2.5 text-left transition-[color,background-color,border-color] ${
+                className={`min-h-7 rounded-xl border px-3 py-2.5 text-left transition-[color,background-color,border-color] ${
                   on ? 'border-brand/45 bg-brand/8' : 'border-line bg-paper-deep/30 hover:border-ink-soft/60'
                 }`}
               >
@@ -375,7 +375,7 @@ export function CharacterDialog({
             type="button"
             aria-expanded={more}
             onClick={() => setMore((v) => !v)}
-            className="flex w-full items-center gap-2 rounded-lg border border-dashed border-line px-3 py-2 text-left text-small text-ink-soft transition-colors hover:border-ink-soft/60 hover:text-ink"
+            className="min-h-7 flex w-full items-center gap-2 rounded-lg border border-dashed border-line px-3 py-2 text-left text-small text-ink-soft transition-colors hover:border-ink-soft/60 hover:text-ink"
           >
             <span className="font-medium">{more ? '收起' : '更多字段'}</span>
             <span className="text-ink-soft/85">{def.may.length} 项 · 这一档可以不填</span>

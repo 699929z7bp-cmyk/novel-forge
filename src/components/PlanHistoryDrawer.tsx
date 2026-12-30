@@ -37,14 +37,14 @@ export function PlanHistoryDrawer({
           {!readOnly && (
             <button
               onClick={onSaveVersion}
-              className="rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
+              className="min-h-7 rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
             >
               存一版
             </button>
           )}
           <button
             onClick={onClose}
-            className="rounded-md px-2 py-0.5 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
+            className="min-h-7 rounded-md px-2 py-0.5 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
           >
             收起
           </button>
@@ -75,7 +75,7 @@ export function PlanHistoryDrawer({
                 {!readOnly && (
                   <button
                     onClick={() => (confirmSnapId === s.id ? void onRestore(s) : onConfirm(s.id!))}
-                    className={`rounded-md px-2 py-0.5 text-small transition-colors ${
+                    className={`min-h-7 rounded-md px-2 py-0.5 text-small transition-colors ${
                       confirmSnapId === s.id
                         ? 'bg-danger-solid text-white'
                         : 'border border-line/70 text-ink-soft hover:border-brand/45 hover:text-brand'

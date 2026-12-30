@@ -89,7 +89,7 @@ function ChapterPeek({
           setOpen((v) => !v)
         }}
         title={`点开看是哪 ${chapters.length} 章出场`}
-        className="rounded-md border border-line px-1.5 py-0.5 text-small tabular-nums text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
+        className="min-h-7 rounded-md border border-line px-1.5 py-0.5 text-small tabular-nums text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
       >
         出场 {chapters.length} 章
       </button>
@@ -516,14 +516,14 @@ function CharacterInner() {
         <a
           href="#nf-sec-graph"
           onClick={jumpTo('nf-sec-graph')}
-          className="-mx-1 rounded px-1 text-ink-soft underline decoration-line underline-offset-2 transition-colors hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          className="inline-flex min-h-7 items-center -mx-1 rounded px-1 text-ink-soft underline decoration-line underline-offset-2 transition-colors hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
         >
           跳到关系图
         </a>
         <a
           href="#nf-sec-relations"
           onClick={jumpTo('nf-sec-relations')}
-          className="-mx-1 rounded px-1 text-ink-soft underline decoration-line underline-offset-2 transition-colors hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          className="inline-flex min-h-7 items-center -mx-1 rounded px-1 text-ink-soft underline decoration-line underline-offset-2 transition-colors hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
         >
           跳到关系区
         </a>
@@ -531,7 +531,7 @@ function CharacterInner() {
           href="#nf-sec-archive"
           data-testid="nf-skip-archive"
           onClick={jumpTo('nf-sec-archive')}
-          className="-mx-1 rounded px-1 text-ink-soft underline decoration-line underline-offset-2 transition-colors hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          className="inline-flex min-h-7 items-center -mx-1 rounded px-1 text-ink-soft underline decoration-line underline-offset-2 transition-colors hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
         >
           跳到人物档案（{stats.total} 人）
         </a>
@@ -575,7 +575,7 @@ function CharacterInner() {
                   ? `点一下：档案区只看三件套没写全的人（再点一次放开）。小配角 ${stats.threeSkipped} 人按档位不要弧线，不计在内`
                   : '该写的人都写全了三件套（小配角按档位不计）'
               }
-              className={`-mx-1 rounded px-1 text-small transition-colors ${
+              className={`min-h-7 -mx-1 rounded px-1 text-small transition-colors ${
                 idFilter
                   ? 'bg-brand/8 text-brand'
                   : stats.threeMissing.length
@@ -606,7 +606,7 @@ function CharacterInner() {
                         ? `关系最多的人：${h.count} 条。点一下只看他的关系`
                         : `${h.count} 条关系（第 ${i + 1} 多）。点一下只看他的关系`
                     }
-                    className={`-mx-0.5 rounded px-1 transition-colors ${
+                    className={`min-h-7 -mx-0.5 rounded px-1 transition-colors ${
                       on ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft/85 hover:bg-paper-deep'
                     }`}
                   >
@@ -648,7 +648,7 @@ function CharacterInner() {
               aria-pressed={relFilter === 'issue'}
               onClick={jumpToIssues}
               title="点一下：关系区只看这几条有硬伤的（再点一次放开）"
-              className={`-mx-1 rounded px-1 text-small text-danger-ink/85 transition-colors hover:bg-danger-bg ${
+              className={`min-h-7 -mx-1 rounded px-1 text-small text-danger-ink/85 transition-colors hover:bg-danger-bg ${
                 relFilter === 'issue' ? 'bg-danger-bg font-medium' : ''
               }`}
             >
@@ -671,7 +671,7 @@ function CharacterInner() {
                 onClick={() => pickRole(r.role)}
                 aria-pressed={roleFilter === r.role}
                 title={`${r.role}：现有 ${r.count} 人，配额 ${r.label}${over ? '（超了）' : ''} · 点一下只看这个功能位`}
-                className={`rounded-lg border px-2 py-1.5 text-left transition-colors ${
+                className={`min-h-7 rounded-lg border px-2 py-1.5 text-left transition-colors ${
                   roleFilter === r.role
                     ? 'border-brand ring-1 ring-brand/25 bg-brand/8'
                     : r.ok
@@ -707,7 +707,7 @@ function CharacterInner() {
                 data-testid="nf-graph-png"
                 onClick={() => void doExportGraph('png')}
                 title="导出当前这张图（2 倍图、白底，贴进文档直接用）"
-                className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
+                className="min-h-7 rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
               >
                 导出 PNG
               </button>
@@ -716,7 +716,7 @@ function CharacterInner() {
                 data-testid="nf-graph-svg"
                 onClick={() => void doExportGraph('svg')}
                 title="导出 SVG（矢量放大不糊；颜色按当前主题固化成真值）"
-                className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
+                className="min-h-7 rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
               >
                 SVG
               </button>
@@ -764,7 +764,7 @@ function CharacterInner() {
               type="button"
               aria-pressed={graphTypes.length === 0 && !isolatedOnly}
               onClick={() => { setGraphTypes([]); setIsolatedOnly(false) }}
-              className={`rounded-md border px-2 py-0.5 text-small transition-colors ${
+              className={`min-h-7 rounded-md border px-2 py-0.5 text-small transition-colors ${
                 graphTypes.length === 0 && !isolatedOnly
                   ? 'border-brand/45 bg-brand/8 text-brand'
                   : 'border-line text-ink-soft hover:text-ink'
@@ -783,7 +783,7 @@ function CharacterInner() {
                     setIsolatedOnly(false)
                     setGraphTypes((cur) => (on ? cur.filter((x) => x !== t) : [...cur, t]))
                   }}
-                  className={`rounded-md border px-2 py-0.5 text-small transition-colors ${
+                  className={`min-h-7 rounded-md border px-2 py-0.5 text-small transition-colors ${
                     on ? 'border-brand/45 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
                   }`}
                 >
@@ -796,7 +796,7 @@ function CharacterInner() {
               type="button"
               aria-pressed={isolatedOnly}
               onClick={() => { setIsolatedOnly((v) => !v); setGraphTypes([]) }}
-              className={`rounded-md border px-2 py-0.5 text-small transition-colors ${
+              className={`min-h-7 rounded-md border px-2 py-0.5 text-small transition-colors ${
                 isolatedOnly
                   ? 'border-warn-line-strong bg-warn-bg text-warn-ink-soft'
                   : 'border-line text-ink-soft hover:text-ink'
@@ -848,7 +848,7 @@ function CharacterInner() {
                       type="button"
                       onClick={() => setFocusId(on ? null : (c.id ?? null))}
                       aria-pressed={on}
-                      className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-small transition-[color,background-color,border-color] ${
+                      className={`min-h-7 inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-small transition-[color,background-color,border-color] ${
                         on
                           ? 'border-brand/45 bg-brand/8 font-medium text-brand'
                           : solo
@@ -883,7 +883,7 @@ function CharacterInner() {
               data-testid="nf-groupview-matrix"
               aria-pressed={groupView === 'matrix'}
               onClick={() => setGroupView('matrix')}
-              className={`rounded-md border px-2 py-0.5 text-small transition-colors ${
+              className={`min-h-7 rounded-md border px-2 py-0.5 text-small transition-colors ${
                 groupView === 'matrix' ? 'border-brand/45 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
               }`}
             >
@@ -896,7 +896,7 @@ function CharacterInner() {
               data-testid="nf-groupview-timeline"
               aria-pressed={groupView === 'timeline'}
               onClick={() => setGroupView('timeline')}
-              className={`rounded-md border px-2 py-0.5 text-small transition-colors ${
+              className={`min-h-7 rounded-md border px-2 py-0.5 text-small transition-colors ${
                 groupView === 'timeline' ? 'border-brand/45 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
               }`}
             >
@@ -908,7 +908,7 @@ function CharacterInner() {
               data-testid="nf-group-open"
               aria-expanded={groupOpen}
               onClick={() => setGroupOpen((v) => !v)}
-              className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
+              className="min-h-7 rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
             >
               {groupOpen ? '收起' : '展开'}
             </button>
@@ -951,7 +951,7 @@ function CharacterInner() {
                 data-testid="nf-relations-csv"
                 onClick={doExportRelations}
                 title="列：从 / 到 / 关系类型 / 建立章 / 备注（Excel 双击开）"
-                className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
+                className="min-h-7 rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
               >
                 导出关系表 CSV
               </button>
@@ -1006,7 +1006,7 @@ function CharacterInner() {
                       toast(err instanceof Error ? err.message : '导出失败，再试一次', 'error')
                     })
                 }}
-                className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
+                className="min-h-7 rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
               >
                 导出人物卡（{arcs.length} 张长图）
               </button>
@@ -1031,7 +1031,7 @@ function CharacterInner() {
                     type="button"
                     aria-expanded={!closed}
                     onClick={() => setArcOpen((cur) => ({ ...cur, [g.key]: closed }))}
-                    className="flex w-full items-center gap-1.5 px-3 py-2 text-left transition-colors hover:bg-paper/60"
+                    className="min-h-7 flex w-full items-center gap-1.5 px-3 py-2 text-left transition-colors hover:bg-paper/60"
                     title={g.desc}
                   >
                     <span className="w-3 text-small text-ink-soft">{closed ? '▸' : '▾'}</span>
@@ -1069,7 +1069,7 @@ function CharacterInner() {
               type="button"
               aria-pressed={bulkOn}
               onClick={() => setBulkOn((v) => !v)}
-              className={`inline-flex items-center rounded-lg border px-2 py-1 text-small transition-colors ${
+              className={`min-h-7 inline-flex items-center rounded-lg border px-2 py-1 text-small transition-colors ${
                 bulkOn
                   ? 'border-brand/45 bg-brand/8 text-brand'
                   : 'border-line text-ink-soft hover:border-ink-soft/60 hover:text-ink'
@@ -1082,7 +1082,7 @@ function CharacterInner() {
               data-testid="nf-char-reverse-open"
               onClick={() => setReverseOpen(true)}
               title="扫正文里出现的人名，把没建档的挑出来"
-              className="inline-flex items-center rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
+              className="min-h-7 inline-flex items-center rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
             >
               从正文反推
             </button>
@@ -1091,7 +1091,7 @@ function CharacterInner() {
               data-testid="nf-chars-csv"
               onClick={doExportChars}
               title="14 个档案字段 + 正文首现 / 次数 / 出场章数"
-              className="inline-flex items-center rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
+              className="min-h-7 inline-flex items-center rounded-lg border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
             >
               导出清单 CSV
             </button>
@@ -1108,7 +1108,7 @@ function CharacterInner() {
             <button
               type="button"
               onClick={() => setIdFilter(null)}
-              className="ml-auto rounded-md border border-warn-line-strong bg-surface px-1.5 py-0.5 transition-colors hover:bg-warn-bg-strong"
+              className="min-h-7 ml-auto rounded-md border border-warn-line-strong bg-surface px-1.5 py-0.5 transition-colors hover:bg-warn-bg-strong"
             >
               看清全部
             </button>
@@ -1130,7 +1130,7 @@ function CharacterInner() {
                 aria-pressed={on}
                 onClick={() => pickRole(r.role)}
                 title={`${r.role}：${r.count} 人 / 要 ${r.label}`}
-                className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-small transition-colors ${
+                className={`min-h-7 inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-small transition-colors ${
                   on
                     ? 'border-brand/45 bg-brand/8 text-brand'
                     : r.ok
@@ -1147,7 +1147,7 @@ function CharacterInner() {
             <button
               type="button"
               onClick={() => setRoleFilter('')}
-              className="ml-auto rounded-md border border-line px-1.5 py-0.5 text-small text-ink-soft transition-colors hover:text-ink"
+              className="min-h-7 ml-auto rounded-md border border-line px-1.5 py-0.5 text-small text-ink-soft transition-colors hover:text-ink"
             >
               看清全部
             </button>
@@ -1274,7 +1274,7 @@ function CharacterInner() {
                       setEditingChar(d as unknown as CharacterRow)
                       setDialogOpen(true)
                     }}
-                    className="rounded transition-opacity hover:opacity-75"
+                    className="min-h-7 rounded transition-opacity hover:opacity-75"
                   >
                     <Badge tone={t === '主角' ? 'brand' : undefined}>
                       {t}档
@@ -1297,7 +1297,7 @@ function CharacterInner() {
                       data-testid="nf-char-links"
                       title={`这个人身上 ${n} 条关系：点一下滚到关系区，只看他`}
                       onClick={() => gotoRelations(Number(d.id))}
-                      className="rounded text-small tabular-nums text-ink-soft transition-colors hover:text-brand"
+                      className="min-h-7 rounded text-small tabular-nums text-ink-soft transition-colors hover:text-brand"
                     >
                       关系 {n}
                     </button>

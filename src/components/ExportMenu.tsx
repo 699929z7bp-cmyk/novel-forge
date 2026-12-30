@@ -251,7 +251,7 @@ export function ExportMenu({
               type="button"
               onClick={() => setOnlyDone((v) => !v)}
               aria-pressed={onlyDone}
-              className={`mb-1 flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-small transition-[color,background-color] ${
+              className={`min-h-7 mb-1 flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-small transition-[color,background-color] ${
                 onlyDone ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover:bg-paper'
               }`}
             >
@@ -270,7 +270,7 @@ export function ExportMenu({
                   close()
                   void guard({ kind: 'format', fmt: f.key })
                 }}
-                className="block w-full rounded-lg px-2 py-1.5 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] hover-solid disabled:cursor-not-allowed disabled:opacity-40"
+                className="min-h-7 block w-full rounded-lg px-2 py-1.5 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] hover-solid disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <div className="text-small font-medium">{f.label}</div>
                 <div className="mt-0.5 text-small text-ink-soft">{f.desc}</div>
@@ -285,7 +285,7 @@ export function ExportMenu({
                   close()
                   void performChapterPlan('csv')
                 }}
-                className="block w-full rounded-lg px-2 py-1.5 text-left transition-[color,background-color] hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40"
+                className="min-h-7 block w-full rounded-lg px-2 py-1.5 text-left transition-[color,background-color] hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <div className="text-small font-medium">细纲表 CSV</div>
                 <div className="mt-0.5 text-small text-ink-soft">章号 / 标题 / 故事天 / 目标 / 冲突 / 钩子 / 爽点 / 人物 / 字数 / 状态，按卷分组，Excel 可打开</div>
@@ -297,7 +297,7 @@ export function ExportMenu({
                   close()
                   void performChapterPlan('md')
                 }}
-                className="block w-full rounded-lg px-2 py-1.5 text-left transition-[color,background-color] hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40"
+                className="min-h-7 block w-full rounded-lg px-2 py-1.5 text-left transition-[color,background-color] hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <div className="text-small font-medium">细纲表 Markdown</div>
                 <div className="mt-0.5 text-small text-ink-soft">按卷分段的表格，适合贴进文档或交给编辑</div>
@@ -312,7 +312,7 @@ export function ExportMenu({
                     close()
                     void guard({ kind: 'zip' })
                   }}
-                  className="block w-full rounded-lg px-2 py-1.5 text-left transition-[color,background-color] hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40"
+                  className="min-h-7 block w-full rounded-lg px-2 py-1.5 text-left transition-[color,background-color] hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <div className="text-small font-medium">按卷打包（ZIP）</div>
                   <div className="mt-0.5 text-small text-ink-soft">
@@ -330,7 +330,7 @@ export function ExportMenu({
                   close()
                   void guard({ kind: 'obsidian' })
                 }}
-                className="block w-full rounded-lg px-2 py-1.5 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40"
+                className="min-h-7 block w-full rounded-lg px-2 py-1.5 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <div className="text-small font-medium">Obsidian 分章包（ZIP）</div>
                 <div className="mt-0.5 text-small text-ink-soft">一章一个 .md，front matter 带目标 / 冲突 / 钩子 / 爽点 / 人物和目录页</div>
@@ -342,7 +342,7 @@ export function ExportMenu({
                   close()
                   void performJson()
                 }}
-                className="block w-full rounded-lg px-2 py-1.5 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40"
+                className="min-h-7 block w-full rounded-lg px-2 py-1.5 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <div className="text-small font-medium">JSON 结构化（选题 + 卷 + 章）</div>
                 <div className="mt-0.5 text-small text-ink-soft">字段固定，含卷纲与细纲（目标 / 冲突 / 钩子 / 爽点 / 人物），给看板、脚本读</div>
@@ -381,7 +381,7 @@ export function ExportMenu({
                         closeReview()
                         navigate(`/manuscript?index=${it.chapter}`)
                       }}
-                      className="mt-1 block text-brand underline-offset-2 hover:underline"
+                      className="min-h-7 mt-1 block text-brand underline-offset-2 hover:underline"
                     >
                       跳到第 {it.chapter} 章改
                     </button>
@@ -394,14 +394,14 @@ export function ExportMenu({
             <button
               type="button"
               onClick={closeReview}
-              className="rounded-md border border-line/70 px-2.5 py-1.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
+              className="min-h-7 rounded-md border border-line/70 px-2.5 py-1.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
             >
               回去改
             </button>
             <button
               type="button"
               onClick={confirmExport}
-              className="rounded-md bg-brand px-2.5 py-1.5 text-small font-medium text-surface transition-colors hover:bg-brand/100"
+              className="min-h-7 rounded-md bg-brand px-2.5 py-1.5 text-small font-medium text-surface transition-colors hover:bg-brand/100"
             >
               仍要导出
             </button>

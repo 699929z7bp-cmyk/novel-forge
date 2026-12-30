@@ -209,7 +209,7 @@ function ForeshadowItem({
           type="button"
           onClick={onToggle}
           aria-expanded={expanded}
-          className="flex min-w-0 flex-1 items-start gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-paper/60"
+          className="min-h-7 flex min-w-0 flex-1 items-start gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-paper/60"
         >
           <span className={`mt-[6px] h-2 w-2 shrink-0 rounded-full ${DOT[state]}`} />
           <span className="min-w-0 flex-1">
@@ -242,7 +242,7 @@ function ForeshadowItem({
               type="button"
               onClick={() => navigate(`/manuscript?index=${draft.plantChapter}`)}
               tabIndex={-1}
-              className="rounded px-0.5 hover:text-brand hover:underline"
+              className="min-h-7 rounded px-0.5 hover:text-brand hover:underline"
             >
               第{draft.plantChapter}章埋
             </button>
@@ -255,7 +255,7 @@ function ForeshadowItem({
               type="button"
               onClick={() => navigate(`/manuscript?index=${draft.planChapter}`)}
               tabIndex={-1}
-              className="rounded px-0.5 hover:text-brand hover:underline"
+              className="min-h-7 rounded px-0.5 hover:text-brand hover:underline"
             >
               第{draft.planChapter}章收
             </button>
@@ -311,7 +311,7 @@ function ForeshadowItem({
                 <button
                   type="button"
                   onClick={() => patch('planChapter', nextFree)}
-                  className="rounded px-1 py-0.5 text-small font-normal text-brand/100 transition-colors hover:bg-brand/8 hover:text-brand"
+                  className="min-h-7 rounded px-1 py-0.5 text-small font-normal text-brand/100 transition-colors hover:bg-brand/8 hover:text-brand"
                   title={`排到第 ${nextFree} 章，马上开始算逾期`}
                 >
                   排到第 {nextFree} 章
@@ -496,7 +496,7 @@ function ForeshadowTimeline({
               type="button"
               onClick={() => onPage(Math.max(0, p - 1))}
               disabled={p === 0}
-              className="rounded border border-line px-1.5 py-0.5 hover:bg-surface disabled:opacity-40"
+              className="min-h-7 rounded border border-line px-1.5 py-0.5 hover:bg-surface disabled:opacity-40"
             >
               ← 上一页
             </button>
@@ -504,7 +504,7 @@ function ForeshadowTimeline({
               type="button"
               onClick={() => onPage(Math.min(pages - 1, p + 1))}
               disabled={p >= pages - 1}
-              className="rounded border border-line px-1.5 py-0.5 hover:bg-surface disabled:opacity-40"
+              className="min-h-7 rounded border border-line px-1.5 py-0.5 hover:bg-surface disabled:opacity-40"
             >
               下一页 →
             </button>
@@ -889,7 +889,7 @@ function ForeshadowInner() {
                 type="button"
                 onClick={() => setFilter(t.key)}
                 aria-pressed={filter === t.key}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-small transition-[color,background-color,border-color] ${
+                className={`min-h-7 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-small transition-[color,background-color,border-color] ${
                   filter === t.key
                     ? 'border-brand/45 bg-brand/8 font-medium text-brand'
                     : 'border-line text-ink-soft hover:bg-surface hover:text-ink'
@@ -983,7 +983,7 @@ function ForeshadowInner() {
             <button
               type="button"
               onClick={clearAll}
-              className="text-brand/100 hover:text-brand"
+              className="min-h-7 text-brand/100 hover:text-brand"
             >
               清空筛选
             </button>
@@ -1019,7 +1019,7 @@ function ForeshadowInner() {
           /* 筛空：不说废话，只给唯一有用的动作 */
           <div className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-small leading-relaxed text-ink-soft">
             当前筛选没有结果。
-            <button type="button" onClick={clearAll} className="ml-1 text-brand hover:underline">
+            <button type="button" onClick={clearAll} className="min-h-7 ml-1 text-brand hover:underline">
               清空筛选
             </button>
           </div>

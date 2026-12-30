@@ -1226,6 +1226,8 @@ html.dark .ctl-select {
   position: relative;
   display: inline-flex;
   align-items: center;
+  /* 0.28rem 上下内边距算出来是 27px，正好差 1px 不达标：钉死 28 下限 */
+  min-height: 28px;
   gap: 0.3rem;
   border-radius: 7px;
   padding: 0.28rem 0.6rem;
@@ -2533,6 +2535,29 @@ html[data-density='compact'] .text-micro {
 @page {
   size: A4;
   margin: 18mm 16mm;
+}
+
+/* ---------- 可点面积：控件最小 28×28 ---------- */
+/*
+ * 960 窗口下全站实测出 91 处小于 28×28 的可点目标，最狠的是 22px 的「←」和 19px 的折叠标题。
+ * 这一节只处理「控件」——按钮高度由 ui.tsx 的尺寸表管，分段项由 .seg-i 管，这里补的是
+ * 折叠标题、下拉框和勾选框。
+ * 句子中间的行内链接一律不动：它们跟着正文行高走才不破坏阅读节奏，WCAG 2.5.8 对
+ * inline link 也有明确豁免，硬撑到 28 只会把行距顶开。
+ */
+main summary {
+  /* 只抬下限，不居中、不改 display：summary 的原生三角只在 list-item 下渲染，
+     改成 flex 会把三角弄丢，读者就不知道这块能展开。 */
+  min-height: 28px;
+}
+main select {
+  min-height: 28px;
+}
+/* 16px 的方框在 28px 的行里又小又难点：图标提到 18，触区靠外面的 label 撑 */
+main input[type='checkbox'],
+main input[type='radio'] {
+  width: 18px;
+  height: 18px;
 }
 
 @media print {

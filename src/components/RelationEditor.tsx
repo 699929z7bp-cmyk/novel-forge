@@ -322,7 +322,7 @@ function Row({
             data-testid="nf-rel-type-save"
             disabled={typeBusy || !typeName.trim()}
             onClick={() => void commitType()}
-            className="rounded-md border border-brand/45 bg-surface px-2 py-0.5 text-small text-brand transition-colors hover:bg-brand/8 disabled:cursor-not-allowed disabled:opacity-40"
+            className="min-h-7 rounded-md border border-brand/45 bg-surface px-2 py-0.5 text-small text-brand transition-colors hover:bg-brand/8 disabled:cursor-not-allowed disabled:opacity-40"
           >
             存成这本书的类型
           </button>
@@ -332,7 +332,7 @@ function Row({
               setTypeOpen(false)
               setTypeName('')
             }}
-            className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:text-ink"
+            className="min-h-7 rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:text-ink"
           >
             取消
           </button>
@@ -586,7 +586,7 @@ export function RelationEditor({
                 aria-disabled={dead || undefined}
                 title={dead ? `${f.label}：现在一条也没有` : undefined}
                 onClick={() => setCurFilter(f.key)}
-                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 transition-colors ${
+                className={`min-h-7 inline-flex items-center gap-1 rounded-md border px-2 py-0.5 transition-colors ${
                   on
                     ? 'border-brand/45 bg-brand/8 text-brand'
                     : dead
@@ -618,7 +618,7 @@ export function RelationEditor({
             <button
               type="button"
               onClick={clearFilters}
-              className="ml-auto rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:text-ink"
+              className="min-h-7 ml-auto rounded-md border border-line px-2 py-0.5 text-small text-ink-soft transition-colors hover:text-ink"
             >
               清除筛选
             </button>
@@ -637,7 +637,7 @@ export function RelationEditor({
                 <button
                   type="button"
                   onClick={() => void fixIssue(issue)}
-                  className="rounded border border-warn-line-strong bg-surface px-1.5 py-0.5 hover:bg-warn-bg-strong"
+                  className="min-h-7 rounded border border-warn-line-strong bg-surface px-1.5 py-0.5 hover:bg-warn-bg-strong"
                 >
                   删掉这条
                 </button>
@@ -663,7 +663,7 @@ export function RelationEditor({
           <button
             type="button"
             onClick={clearFilters}
-            className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/60 hover:text-ink"
+            className="min-h-7 rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/60 hover:text-ink"
           >
             清除筛选
           </button>
@@ -685,7 +685,7 @@ export function RelationEditor({
                       prev.includes(g.type) ? prev.filter((t) => t !== g.type) : [...prev, g.type],
                     )
                   }
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-small transition-colors hover:bg-paper-deep/40"
+                  className="min-h-7 flex w-full items-center gap-2 px-3 py-1.5 text-left text-small transition-colors hover:bg-paper-deep/40"
                 >
                   <span className="w-3 shrink-0 text-ink-soft/85">{open ? '▾' : '▸'}</span>
                   <span className="font-medium text-ink">{g.type}</span>
@@ -725,7 +725,7 @@ export function RelationEditor({
               onClick={() =>
                 setOpenTypes(openTypes.length >= groups.length ? [] : groups.map((g) => g.type))
               }
-              className="ml-auto rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/60 hover:text-ink"
+              className="min-h-7 ml-auto rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/60 hover:text-ink"
             >
               {openTypes.length >= groups.length ? '收起全部' : '展开全部'}
             </button>

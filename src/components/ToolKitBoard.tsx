@@ -131,7 +131,7 @@ export function ToolKitBoard({ projectId, readOnly }: { projectId: ID; readOnly:
           type="button"
           aria-pressed={!cat}
           onClick={() => { setCat(''); setMore(12) }}
-          className={`rounded-lg border px-2 py-0.5 text-small ${!cat ? 'border-brand/45 bg-brand/8 font-medium text-brand' : 'border-line text-ink-soft hover:text-ink'}`}
+          className={`min-h-7 rounded-lg border px-2 py-0.5 text-small ${!cat ? 'border-brand/45 bg-brand/8 font-medium text-brand' : 'border-line text-ink-soft hover:text-ink'}`}
         >
           全部 {tools.length}
         </button>
@@ -141,7 +141,7 @@ export function ToolKitBoard({ projectId, readOnly }: { projectId: ID; readOnly:
             type="button"
             aria-pressed={cat === c.cat}
             onClick={() => { setCat(cat === c.cat ? '' : c.cat); setMore(12) }}
-            className={`rounded-lg border px-2 py-0.5 text-small ${cat === c.cat ? 'border-brand/45 bg-brand/8 font-medium text-brand' : 'border-line text-ink-soft hover:text-ink'}`}
+            className={`min-h-7 rounded-lg border px-2 py-0.5 text-small ${cat === c.cat ? 'border-brand/45 bg-brand/8 font-medium text-brand' : 'border-line text-ink-soft hover:text-ink'}`}
           >
             {c.cat} {c.n}
           </button>
@@ -162,7 +162,7 @@ export function ToolKitBoard({ projectId, readOnly }: { projectId: ID; readOnly:
               onClick={() => void pick(t)}
               aria-pressed={sel?.id === t.id}
               data-testid="tool-item"
-              className={`block w-full rounded-lg border px-2.5 py-1.5 text-left transition-colors ${
+              className={`min-h-7 block w-full rounded-lg border px-2.5 py-1.5 text-left transition-colors ${
                 sel?.id === t.id ? 'border-brand/45 bg-brand/8' : 'border-line/70 hover:border-ink-soft/60'
               }`}
             >
@@ -183,7 +183,7 @@ export function ToolKitBoard({ projectId, readOnly }: { projectId: ID; readOnly:
               type="button"
               onClick={() => setMore(more + 20)}
               data-testid="tool-more"
-              className="mt-1 w-full rounded-lg border border-dashed border-line px-2 py-1.5 text-small text-ink-soft transition-colors hover:border-ink-soft/60 hover:text-ink"
+              className="min-h-7 mt-1 w-full rounded-lg border border-dashed border-line px-2 py-1.5 text-small text-ink-soft transition-colors hover:border-ink-soft/60 hover:text-ink"
             >
               再显示 20 条 · 还有 {hits.length - shown.length} 条
             </button>

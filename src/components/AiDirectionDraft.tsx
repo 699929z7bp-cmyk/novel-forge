@@ -85,7 +85,7 @@ export function AiDirectionDraft({
         disabled={!canEdit || locked}
         aria-haspopup="dialog"
         title={title}
-        className="rounded-lg border border-line bg-surface px-3 py-1.5 text-small text-ink-soft transition hover:border-ink-soft/60 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 "
+        className="min-h-7 rounded-lg border border-line bg-surface px-3 py-1.5 text-small text-ink-soft transition hover:border-ink-soft/60 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 "
       >
         AI 起草方向
       </button>
@@ -103,7 +103,7 @@ export function AiDirectionDraft({
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="shrink-0 rounded-lg border border-line px-2 py-1 text-small text-ink-soft"
+                className="min-h-7 shrink-0 rounded-lg border border-line px-2 py-1 text-small text-ink-soft"
                 aria-label="关闭 AI 起草"
               >
                 关闭

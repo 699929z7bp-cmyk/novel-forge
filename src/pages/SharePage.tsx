@@ -432,14 +432,14 @@ function Item({
               <button
                 type="button"
                 onClick={() => n.id != null && onResolve(n.id, !n.resolved)}
-                className="shrink-0 text-ink-soft/85 hover:text-brand hover:underline"
+                className="min-h-7 shrink-0 text-ink-soft/85 hover:text-brand hover:underline"
               >
                 {n.resolved ? '重开' : '勾掉'}
               </button>
               <button
                 type="button"
                 onClick={() => n.id != null && onDelete(n.id)}
-                className="shrink-0 text-ink-soft/60 hover:text-danger-ink hover:underline"
+                className="min-h-7 shrink-0 text-ink-soft/60 hover:text-danger-ink hover:underline"
               >
                 删
               </button>
