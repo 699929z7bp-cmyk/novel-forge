@@ -263,6 +263,8 @@ export function ContractsPage() {
       [projectId],
     ) ?? 0
   const [platform, setPlatform] = useState('')
+  // 空态优先：没合同先给说明和按钮，不先摆一张空表要他填
+  const [showForm, setShowForm] = useState(false)
 
   const add = async () => {
     if (!projectId) return
@@ -289,7 +291,7 @@ export function ContractsPage() {
   if (!projectId) {
     return (
       <div className="space-y-4">
-        <PageHeader step="◫" title="合同与稿费" desc="选一本书再进来：合同是跟书走的。" />
+        <PageHeader step="¥" title="合同与稿费" desc="选一本书再进来：合同是跟书走的。" />
         <Section title="还没有当前项目">
           <EmptyHint>
             先去<Link to="/projects" className="mx-1 text-brand hover:underline">项目库</Link>选一本。
@@ -304,7 +306,7 @@ export function ContractsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        step="◫"
+        step="¥"
         title="合同与稿费"
         desc="签约、保底、千字价、分成、版权到期、附件与到账，都记在这里。到期前会标黄，别等平台来提醒。"
         actions={<Badge tone="muted">本机台账 · 暂不同步</Badge>}
@@ -331,7 +333,16 @@ export function ContractsPage() {
         </div>
       )}
 
-      <Section title="新签一条" desc="重新签约就再开一条，别改旧记录 —— 旧合同是当时的证据。">
+      {(rows?.length ?? 0) === 0 && !showForm && (
+        <Section title="还没有合同记录">
+          <EmptyHint>没签约就不用记。签了第一条之后，这里会自动算出保底总额和最近的到期日。</EmptyHint>
+          <Btn variant="primary" onClick={() => setShowForm(true)} className="mt-3 h-9">
+            + 新签一条
+          </Btn>
+        </Section>
+      )}
+
+      {((rows?.length ?? 0) > 0 || showForm) && <Section title="新签一条" desc="重新签约就再开一条，别改旧记录 —— 旧合同是当时的证据。">
         <div className="flex flex-wrap items-end gap-3">
           <Field label="平台 / 甲方" className="min-w-[220px] flex-1">
             <Input value={platform} onChange={(e) => setPlatform(e.target.value)} placeholder="平台名或甲方公司" />
@@ -340,15 +351,9 @@ export function ContractsPage() {
             加一条合同
           </Btn>
         </div>
-      </Section>
+      </Section>}
 
-      {(rows?.length ?? 0) === 0 ? (
-        <Section title="还没有合同记录">
-          <EmptyHint>没签约就不用记。签了第一条之后，这里会自动算出保底总额和最近的到期日。</EmptyHint>
-        </Section>
-      ) : (
-        rows!.map((r) => <ContractCard key={r.id} row={r} words={words} />)
-      )}
+      {rows?.length ? rows.map((r) => <ContractCard key={r.id} row={r} words={words} />) : null}
     </div>
   )
 }

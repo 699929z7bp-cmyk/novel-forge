@@ -730,6 +730,14 @@ function OpsInner() {
             />
             <Stat label="累计收入" value={`${ops.totalIncome.toFixed(2)} 元`} sub={`共 ${fmt(ops.totalWords)} 字`} />
           </div>
+          {/* 合同台账是独立一页，入口只在这里：运营页算产能与追读，钱的事在那边记 */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-line/70 bg-paper/60 px-3 py-2 text-small leading-relaxed text-ink-soft">
+            <span>保底、千字价、分成与版权到期日，记在合同台账里 —— 这里的收入只是把它按天汇总。</span>
+            <Link to="/contracts" className="inline-flex min-h-7 items-center font-medium text-brand hover:underline">
+              去记一条合同 →
+            </Link>
+          </div>
+
           <div className="grid gap-1.5 grid-cols-2">
             <Stat minor label="记录天数" value={`${ops.days} 天`} sub={`连续更新 ${ops.streak} 天`} />
             <Stat minor label="近 7 日均追读" value={fmt(Math.round(ops.last7AvgReads))} sub={`近 7 日均更 ${fmt(Math.round(ops.last7AvgWords))} 字`} />

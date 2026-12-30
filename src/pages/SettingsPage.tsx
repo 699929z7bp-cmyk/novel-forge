@@ -6,7 +6,8 @@ import { SyncPanel } from '../components/SyncPanel'
 import { BackupPanel } from '../components/BackupPanel'
 import { AppearancePanel } from '../components/settings/AppearancePanel'
 import { AboutPanel } from '../components/settings/AboutPanel'
-import { PlanPanel } from '../components/settings/PlanPanel'
+import { LicensePanel } from '../components/settings/LicensePanel'
+import { CollabPanel } from '../components/settings/CollabPanel'
 import { AdvancedPanel } from '../components/settings/AdvancedPanel'
 import { SecurityPanel } from '../components/settings/SecurityPanel'
 import { toast } from '../lib/toast'
@@ -240,12 +241,18 @@ export function SettingsPage() {
 
               <SecurityPanel who={who} signed={signed} onSignedOut={() => setSigned(false)} />
 
-              {/* 权益卡：原来单列一个一级分区，177 px 只为说一句档位 */}
-              <PlanPanel />
+              {/* 权益、席位、授权码、激活历史：原来是独立一页（/license），2026-12-30 并进这里 */}
+              <LicensePanel />
             </div>
           )}
 
-          {tab === 'sync' && <SyncPanel signed={signed} />}
+          {tab === 'sync' && (
+            <>
+              <SyncPanel signed={signed} />
+              {/* 原来独立成页的 /team：评审收件箱 + 我的身份 + 邀请码 */}
+              <CollabPanel />
+            </>
+          )}
 
           {tab === 'data' && <BackupPanel />}
 

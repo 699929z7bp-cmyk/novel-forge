@@ -617,6 +617,16 @@ export function ProjectsPage() {
                       导出清单 CSV
                     </button>
                   )}
+                  <button
+                    type="button"
+                    className="min-h-7 w-full rounded-md px-2.5 py-1.5 text-left text-small text-ink transition-colors hover-solid"
+                    onClick={() => {
+                      close()
+                      navigate('/universe')
+                    }}
+                  >
+                    宇宙 / 系列（多书共用世界观）
+                  </button>
                   <label className="block w-full cursor-pointer rounded-md px-2.5 py-1.5 text-left text-small text-ink transition-colors hover-solid">
                     导入 JSON 备份
                     <input

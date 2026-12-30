@@ -242,6 +242,8 @@ export function UniversePage() {
   const [name, setName] = useState('')
   const [note, setNote] = useState('')
   const [sort, setSort] = useState<'recent' | 'name'>('recent')
+  // 空态优先：没有宇宙时不直接摆表单，点「+ 新建第一个宇宙」才出来
+  const [showForm, setShowForm] = useState(false)
 
   const sortedUniverses = useMemo(() => {
     const arr = [...universes]
@@ -263,7 +265,7 @@ export function UniversePage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        step="◈"
+        step="◎"
         title="宇宙 / 系列"
         desc="多本书共用一套世界观时，把设定写在这里，别在三本书里各抄一遍。挂载关系记在每本书上，删宇宙不会删书。"
         actions={
@@ -279,25 +281,33 @@ export function UniversePage() {
         }
       />
 
-      <Section title="新建一个宇宙" desc="名字先起，设定可以后补；建完会自动把当前项目挂进去。">
-        <div className="grid gap-3 grid-cols-[1fr_2fr_auto] items-end">
-          <Field label="宇宙名">
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="长夜三部曲" maxLength={40} />
-          </Field>
-          <Field label="共享设定（可留空）">
-            <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="一句话：这套世界观里最不能改的规则" />
-          </Field>
-          <Btn variant="primary" onClick={() => void create()} disabled={!name.trim()} className="h-9">
-            建宇宙
-          </Btn>
-        </div>
-      </Section>
-
+      {/* 空态优先：先告诉单本作者「你不需要这页」，再给按钮；以前是先摆一张表要他填 */}
       {sortedUniverses.length === 0 ? (
         <Section title="还没有宇宙">
           <EmptyHint>单本作者不需要这一页。开始写第二本、第三本，且它们共享世界观时，再回来建一个。</EmptyHint>
+          <Btn variant="primary" onClick={() => setShowForm(true)} className="mt-3 h-9">
+            + 新建第一个宇宙
+          </Btn>
         </Section>
-      ) : (
+      ) : null}
+
+      {(sortedUniverses.length > 0 || showForm) && (
+        <Section title="新建一个宇宙" desc="名字先起，设定可以后补；建完会自动把当前项目挂进去。">
+          <div className="grid gap-3 grid-cols-[1fr_2fr_auto] items-end">
+            <Field label="宇宙名">
+              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="长夜三部曲" maxLength={40} />
+            </Field>
+            <Field label="共享设定（可留空）">
+              <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="一句话：这套世界观里最不能改的规则" />
+            </Field>
+            <Btn variant="primary" onClick={() => void create()} disabled={!name.trim()} className="h-9">
+              建宇宙
+            </Btn>
+          </div>
+        </Section>
+      )}
+
+      {sortedUniverses.length > 0 && (
         sortedUniverses.map((u) => (
           <UniverseCard
             key={u.id}

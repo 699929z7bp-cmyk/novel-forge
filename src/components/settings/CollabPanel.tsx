@@ -1,16 +1,16 @@
 import { useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router-dom'
-import { db, now } from '../db/db'
-import type { AnnotationRow, MemberRole, MemberRow } from '../db/types'
-import { Badge, Btn, EmptyHint, Field, Input, PageHeader, Section, Select } from '../components/ui'
-import { CAP_CN, ROLE_HINT, can, roleCeiling, roleViewNote, saveRole, serverRoleLabel, type Capability } from '../lib/permission'
-import { useRole } from '../lib/useRole'
-import { authorLabel, reviewQueue } from '../lib/review'
-import { loadPlan, planOf, seatRoom } from '../lib/license'
-import { useApp } from '../store/app'
-import { acceptInvite, createInvite, linkProject, readSettings } from '../lib/sync'
-import { toast } from '../lib/toast'
+import { db, now } from '../../db/db'
+import type { AnnotationRow, MemberRole, MemberRow } from '../../db/types'
+import { Badge, Btn, EmptyHint, Field, Input, Section, Select } from '../ui'
+import { CAP_CN, ROLE_HINT, can, roleCeiling, roleViewNote, saveRole, serverRoleLabel, type Capability } from '../../lib/permission'
+import { useRole } from '../../lib/useRole'
+import { authorLabel, reviewQueue } from '../../lib/review'
+import { loadPlan, seatRoom } from '../../lib/license'
+import { useApp } from '../../store/app'
+import { acceptInvite, createInvite, linkProject, readSettings } from '../../lib/sync'
+import { toast } from '../../lib/toast'
 
 const ROLES: MemberRole[] = ['作者', '编辑', '运营', '只读']
 const CAPS: Capability[] = ['edit', 'plan', 'ops', 'export', 'invite', 'deleteBook']
@@ -40,7 +40,7 @@ function FoldBlock({ title, summary, defaultOpen = false, children }: {
   )
 }
 
-export function TeamPage() {
+export function CollabPanel() {
   const { currentProjectId, setCurrentProject } = useApp()
   const members: MemberRow[] =
     useLiveQuery(
@@ -148,12 +148,6 @@ export function TeamPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        step="◍"
-        title="协作与权限"
-        desc="先定角色，再谈协作。角色决定「能改什么」，不是一个装饰标签；名单是本机台账，真正的共享仍靠云端项目授权。"
-        actions={<Badge tone="muted">{planOf(plan).name} · 席位 {members.length}/{planOf(plan).seats}</Badge>}
-      />
 
       {me === '只读' && (
         <div className="rounded-xl border border-warn-line-strong bg-warn-bg px-4 py-2.5 text-small leading-relaxed text-warn-ink">

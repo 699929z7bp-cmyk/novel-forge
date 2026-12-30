@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import type { BenchmarkRow } from '../db/types'
@@ -400,6 +400,14 @@ function RankingsInner() {
           </div>
         )}
       </Section>
+
+      {/* 合规自查原来零入口（手敲地址才能进）：发书前最该看的一页，挂在调研这一页底下 */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-line/70 bg-paper/60 px-4 py-2.5 text-small leading-relaxed text-ink-soft">
+        <span>选题名、简介、前三章会不会被平台多问一句？</span>
+        <Link to="/compliance" className="inline-flex min-h-7 items-center font-medium text-brand hover:underline">
+          发书前跑一遍合规自查 →
+        </Link>
+      </div>
 
       <div className="rounded-lg border border-line/70 bg-paper/60 px-4 py-3 text-small leading-relaxed text-ink-soft">
         <span className="font-medium text-ink">怎么用：</span>
