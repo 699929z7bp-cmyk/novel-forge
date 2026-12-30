@@ -24,7 +24,7 @@ export function PlanPanel() {
         <div className="mt-2 text-small leading-relaxed text-ink-soft">
           席位上限 {plan.seats} 人{plan.books ? ` · 最多 ${plan.books} 本书` : ' · 不限书数'}。试用期内全部功能开放，不限制导出与同步。
         </div>
-        <Link to="/license" className="mt-2 inline-block text-small text-brand hover:underline">
+        <Link to="/license" className="mt-2 inline-flex h-7 items-center text-small text-brand hover:underline">
           授权码、激活历史与权益详情 →
         </Link>
       </Section>

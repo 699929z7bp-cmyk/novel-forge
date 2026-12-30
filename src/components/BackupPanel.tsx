@@ -338,32 +338,35 @@ export function BackupPanel() {
           <ul className="space-y-2">
             {snaps.map((row) => {
               const st = statsOf(row.payload as BackupPayload)
+              // 一列快照的读屏名都是「删」，必须带上时间才知道删的是哪一份
+              const stamp = new Date(row.createdAt).toLocaleString('zh-CN', { hour12: false })
               return (
                 <li key={row.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-paper/60 px-3 py-2">
                   <div className="min-w-0 flex-1">
                     <div className="text-small font-medium">
-                      {new Date(row.createdAt).toLocaleString('zh-CN', { hour12: false })}
+                      {stamp}
                     </div>
                     <div className="text-small text-ink-soft/85">
                       {fmt(st.projects)} 本 · {fmt(st.chapters)} 章 · {fmt(st.words)} 字 · {(row.bytes / 1024).toFixed(0)} KB
                     </div>
                   </div>
-                  <Btn variant="ghost" className="px-2 py-1" onClick={() => void downloadSnap(row)}>
+                  <Btn variant="ghost" className="h-7 px-2" onClick={() => void downloadSnap(row)}>
                     下载
                   </Btn>
                   <ConfirmButton
                     title="会覆盖当前整库，系统会先自动留一份备份"
                     confirmText="确认恢复"
                     onConfirm={() => void runRestore(row.id!)}
-                    className="rounded-md border border-line bg-surface px-2 py-1 text-small text-ink hover:border-ink-soft/60"
+                    className="inline-flex h-7 items-center rounded-md border border-line bg-surface px-2 text-small text-ink hover:border-ink-soft/60"
                   >
                     恢复
                   </ConfirmButton>
                   <ConfirmButton
                     title="删除这份快照"
                     confirmText="确认删除"
+                    itemName={stamp}
                     onConfirm={() => void removeSnap(row.id!)}
-                    className="rounded-md px-2 py-1 text-small text-ink-soft/85 hover:text-danger-ink"
+                    className="inline-flex h-7 items-center rounded-md px-2 text-small text-ink-soft/85 hover:text-danger-ink"
                   >
                     删
                   </ConfirmButton>

@@ -171,7 +171,8 @@ export function AiConfig() {
         ))}
       </div>
 
-      <div className="grid gap-4 grid-cols-2">
+      {/* 单列：452 宽下双列会让两边的提示各折 2–3 行，读起来像两列断句 */}
+      <div className="grid gap-4">
         <Field label="Base URL" hint="到 /v1 为止，程序自己拼 /chat/completions">
           <Input value={ai.baseUrl} placeholder="https://api.openai.com/v1" onChange={(e) => setAi({ baseUrl: e.target.value })} />
         </Field>
@@ -208,15 +209,21 @@ export function AiConfig() {
           </div>
         </Field>
         <Field label={`温度（${ai.temperature.toFixed(1)}）`} hint="越高越发散，范围 0–1.4；候选建议 0.7–1.0。正文改写会自动用更稳的温度，不受这条影响。">
-          <input
-            type="range"
-            min={0}
-            max={1.4}
-            step={0.1}
-            value={ai.temperature}
-            onChange={(e) => setAi({ temperature: Number(e.target.value) })}
-            className="w-full accent-brand"
-          />
+          <div className="flex h-7 items-center">
+            <input
+              type="range"
+              min={0}
+              max={1.4}
+              step={0.1}
+              value={ai.temperature}
+              onChange={(e) => setAi({ temperature: Number(e.target.value) })}
+              className="h-7 w-full accent-brand"
+            />
+          </div>
+          <div className="mt-0.5 flex justify-between text-small text-ink-soft/85">
+            <span>0 更稳</span>
+            <span>1.4 更发散</span>
+          </div>
         </Field>
       </div>
 
