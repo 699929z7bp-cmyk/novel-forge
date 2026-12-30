@@ -16,7 +16,7 @@ type Mode = 'center' | 'top' | 'left'
  */
 const SHELL: Record<Mode, string> = {
   center: 'items-center justify-center p-4',
-  top: 'items-start justify-center px-4 pt-[11vh]',
+  top: 'items-start justify-center px-4 pt-[74px]',
   left: 'items-stretch justify-start',
 }
 

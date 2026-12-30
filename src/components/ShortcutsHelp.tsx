@@ -49,7 +49,7 @@ export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
   }, [])
 
   return (
-    <div className="scrim fixed inset-0 z-50 flex items-start justify-center px-4 pt-[12vh]" onClick={onClose}>
+    <div className="scrim fixed inset-0 z-50 flex items-start justify-center px-4 pt-[74px]" onClick={onClose}>
       <div
         ref={cardRef}
         tabIndex={-1}
@@ -66,7 +66,7 @@ export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        <div className="max-h-[60vh] space-y-4 overflow-y-auto px-4 py-4 thin-scroll">
+        <div className="max-h-[372px] space-y-4 overflow-y-auto px-4 py-4 thin-scroll">
           {GROUPS.map((g) => (
             <div key={g.label}>
               <div className="mb-1.5 text-small font-medium tracking-[0.1em] text-ink-soft/85">{g.label}</div>
