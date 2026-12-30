@@ -119,7 +119,7 @@ export function AdvancedPanel({ onSignedOut }: { onSignedOut: () => void }) {
         desc="只有你自己搭建了专属服务时才需要改。改成他人的地址等于把账号信息交给对方，请勿随意填写来源不明的地址。"
       >
         <details className="text-small text-ink-soft">
-          <summary className="cursor-pointer select-none">
+          <summary className="inline-flex h-7 cursor-pointer select-none items-center">
             当前：<span className="break-all font-medium text-ink">{getBaseUrl()}</span>
             <span className="ml-1 text-ink-soft/85">（点开查看连接信息 / 修改）</span>
           </summary>
@@ -203,10 +203,15 @@ export function AdvancedPanel({ onSignedOut }: { onSignedOut: () => void }) {
           </div>
         </details>
 
-        {/* 多环境：容灾时一键在几套网关之间切，不用每次手抄地址 */}
-        <div className="mt-3 border-t border-line/60 pt-3">
-          <div className="text-small font-medium text-ink">常用环境</div>
-          <p className="mt-0.5 text-small leading-relaxed text-ink-soft/85">
+        {/* 多环境：容灾时一键在几套网关之间切。自建服务的人才用，默认折起来，不再常驻一行输入框 */}
+        <details className="mt-3 border-t border-line/60 pt-3">
+          <summary className="inline-flex h-7 cursor-pointer select-none items-center gap-2 text-small font-medium text-ink">
+            常用环境
+            <span className="font-normal text-ink-soft/85">
+              {envs.length > 0 ? `已存 ${envs.length} 套` : '自建服务才用得上'}
+            </span>
+          </summary>
+          <p className="mt-1 text-small leading-relaxed text-ink-soft/85">
             把用过的地址存成名字，线上网关不稳时一键切到备用。切换后要重新登录，书稿不会跟着搬。
           </p>
           {envs.length > 0 && (
@@ -250,7 +255,7 @@ export function AdvancedPanel({ onSignedOut }: { onSignedOut: () => void }) {
               存当前地址
             </Btn>
           </div>
-        </div>
+        </details>
       </Section>
 
       <Section title="重置本机设置" desc="只清外观与 AI 偏好，不碰书稿、不碰云端；清完自动刷新。">

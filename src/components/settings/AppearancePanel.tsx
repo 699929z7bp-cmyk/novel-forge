@@ -201,7 +201,8 @@ export function AppearancePanel() {
       </Section>
 
       <Section title="校对 / 专注主题" desc="和明暗、配色正交的两套专用皮肤：校对加重对比，专注弱化界面噪音。切换即时生效，刷新后保持。">
-        <div className="grid gap-2 grid-cols-3">
+        {/* 卡片按内容定宽：960 窗下两列，宽屏三列封顶；既不再把「高对比校对」压成三行，也不需要断点 */}
+        <div className="grid max-w-[672px] grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-2">
           {(
             [
               { id: 'normal', label: '常规', note: '默认外观，纸感与阴影都在' },

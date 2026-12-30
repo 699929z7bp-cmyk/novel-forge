@@ -166,7 +166,7 @@ export function AboutPanel() {
         <VersionList items={recent} />
         {older.length > 0 && (
           <details className="mt-3 border-t border-line pt-2">
-            <summary className="cursor-pointer text-small text-brand hover:underline">
+            <summary className="inline-flex h-7 cursor-pointer items-center text-small text-brand hover:underline">
               查看全部 {CHANGELOG.length} 个版本
             </summary>
             <div className="mt-2">
