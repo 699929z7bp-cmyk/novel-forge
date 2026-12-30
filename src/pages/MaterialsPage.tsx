@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import type { ID, MaterialKind, MaterialRow } from '../db/types'
@@ -49,8 +49,10 @@ function MaterialCards({
   const [used, setUsed] = useState<'all' | 'used' | 'unused'>('all')
   const [selected, setSelected] = useState<Set<ID>>(new Set())
   const [bulkTag, setBulkTag] = useState('')
-  /** S-26：卡片视图也能搜，作家的第一动作是搜索，不该为了搜切视图 */
-  const [q, setQ] = useState('')
+  /** S-26：卡片视图也能搜，作家的第一动作是搜索，不该为了搜切视图
+   *  Ctrl+K 跳过来时带 ?q=：落地就是筛好的结果，不用再输一遍关键词 */
+  const [jumpParams] = useSearchParams()
+  const [q, setQ] = useState(() => jumpParams.get('q') ?? '')
 
   const allTags = useMemo(
     () => [...new Set((rows ?? []).flatMap((r) => r.tags ?? []))].sort(),
