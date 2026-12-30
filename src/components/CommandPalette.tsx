@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useFocusTrap } from '../lib/useFocusTrap'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -10,7 +10,18 @@ import { volumeSortKey } from '../lib/volumes'
 import { GROUP_EXTRAS, HIDDEN_EXTRAS, SHORTCUTS, STAGES } from '../lib/stages'
 import { useApp } from '../store/app'
 
-type Kind = 'page' | 'chapter' | 'volume' | 'text' | 'setting' | 'project'
+type Kind =
+  | 'recent'
+  | 'chapter'
+  | 'volume'
+  | 'text'
+  | 'setting'
+  | 'character'
+  | 'foreshadow'
+  | 'material'
+  | 'contract'
+  | 'page'
+  | 'project'
 
 type Item = {
   key: string
@@ -20,24 +31,50 @@ type Item = {
   pick: () => void
 }
 
-const GROUP: Record<Kind, string> = {
-  page: '页面',
-  chapter: '章节',
-  volume: '卷',
-  text: '正文命中',
-  setting: '设定',
-  project: '项目',
+/** 分组标题：一个字的徽标 + 中文名，扫读时靠左边那一列区分「这是章节还是人物」 */
+const GROUP: Record<Kind, { name: string; badge: string }> = {
+  recent: { name: '最近改过的章节', badge: '章' },
+  chapter: { name: '章节', badge: '章' },
+  volume: { name: '卷', badge: '卷' },
+  text: { name: '正文命中', badge: '文' },
+  setting: { name: '设定', badge: '设' },
+  character: { name: '人物', badge: '人' },
+  foreshadow: { name: '伏笔', badge: '伏' },
+  material: { name: '素材', badge: '材' },
+  contract: { name: '合同', badge: '约' },
+  page: { name: '页面', badge: '页' },
+  project: { name: '项目', badge: '书' },
 }
 
-/** 设定条目最多给这么多条：这是跳转面板，不是设定库的第二个列表 */
-const SETTING_CAP = 18
+/** 各类实体在面板里的上限：这是跳转面板，不是第二套列表页 */
+const CAP = {
+  chapter: 30,
+  volume: 12,
+  text: 8,
+  setting: 18,
+  character: 12,
+  foreshadow: 12,
+  material: 12,
+  contract: 6,
+  page: 24,
+  project: 12,
+  recent: 5,
+}
 
-/** 章节多的书写到两千章时，面板不能一次渲染两千行 */
-const CHAPTER_CAP = 30
-/** 正文命中只给最靠前的几条：这里要的是「带我回现场」，不是搜索报告 */
-const TEXT_CAP = 8
-/** 单字搜正文噪音太大（「我」「的」满篇都是），两个字符起才扫 */
+/** 正文扫描两个字符起：单字（我 / 的）满篇都是，扫出来全是噪音 */
 const TEXT_MIN = 2
+
+/** 空查询时先给最近改过的五章：打开面板十次有九次是要回到刚才写到的地方 */
+function recentChapters(rows: ChapterRow[]): ChapterRow[] {
+  return [...rows].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0)).slice(0, CAP.recent)
+}
+
+/** 章标题自己写了「第 3 章 · …」时别再拼一遍，否则一行里出现两个章号 */
+function chapterLabel(c: ChapterRow): string {
+  const t = (c.title ?? '').trim()
+  if (!t) return `第 ${c.index} 章 · 未命名`
+  return /^第\s*[0-9０-９一二三四五六七八九十百千]+\s*章/.test(t) ? t : `第 ${c.index} 章 · ${t}`
+}
 
 /** 取命中词前后各 16 个字，抹平换行，两头补省略号 */
 function snippet(content: string, at: number, len: number): string {
@@ -47,11 +84,39 @@ function snippet(content: string, at: number, len: number): string {
   return `${start > 0 ? '…' : ''}${body}${end < content.length ? '…' : ''}`
 }
 
+/** 把命中的那几个字圈出来：长列表里一眼看见「为什么这行被列出来」 */
+function highlight(text: string, kw: string): ReactNode {
+  if (!kw) return text
+  const at = text.toLowerCase().indexOf(kw)
+  if (at < 0) return text
+  return (
+    <>
+      {text.slice(0, at)}
+      {/* 用下划线而不是底色：选中行本身已经有一层 brand 底，再叠一层同色块就看不出来了 */}
+      <mark className="bg-transparent font-medium text-ink underline decoration-brand/50 decoration-[2px] underline-offset-[3px]">
+        {text.slice(at, at + kw.length)}
+      </mark>
+      {text.slice(at + kw.length)}
+    </>
+  )
+}
+
+function Kbd({ children }: { children: ReactNode }) {
+  return (
+    <kbd className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[4px] border border-line/90 bg-surface px-1 text-micro leading-none text-ink-soft/90">
+      {children}
+    </kbd>
+  )
+}
+
 /**
  * Ctrl/⌘ + K 全局跳转。
- * 只有一个输入框和一张列表：输什么就按「页面 / 本章章节 / 项目」三组筛，
- * 上下键选、回车走。不做模糊评分也不做拼音首字母 —— 书里的章名是中文，
- * 拼音首字母匹配听着聪明，实际记不住谁打过什么，反而更难找。
+ *
+ * 排版上只做一件事：左边一列单字徽标（章 / 卷 / 文 / 设 / 人 / 伏 / 材 / 约 / 页 / 书），
+ * 右边是内容，最右是一句克制的附注。不画图标、不加边框，靠字距和留白分层次。
+ *
+ * 不做模糊评分，也不做拼音首字母：书里的章名是中文，拼音首字母匹配听着聪明，
+ * 实际记不住谁打过什么，反而更难找。
  */
 export function CommandPalette({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate()
@@ -68,6 +133,9 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const jumped = useRef(false)
   // 输入框在下面自己 focus；这里只保证 Tab 不跑到弹层外面
   useFocusTrap(true, panelRef, { autofocus: false })
+
+  const kw = dq.trim().toLowerCase()
+  const empty = kw === ''
 
   const projects = useLiveQuery(() => projectsByRecent(), [])
   const chapters = useLiveQuery(
@@ -126,6 +194,22 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     [currentProjectId],
   )
 
+  /** 人物 / 伏笔 / 素材 / 合同：这四类以前只能进页面里再找 */
+  const entities = useLiveQuery(
+    async () => {
+      if (currentProjectId == null) return null
+      const pid = currentProjectId
+      const [chars, fores, mats, cons] = await Promise.all([
+        db.characters.where('projectId').equals(pid).toArray(),
+        db.foreshadows.where('projectId').equals(pid).toArray(),
+        db.materials.where('projectId').equals(pid).toArray(),
+        db.contracts.where('projectId').equals(pid).toArray(),
+      ])
+      return { chars, fores, mats, cons }
+    },
+    [currentProjectId],
+  )
+
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null
     inputRef.current?.focus()
@@ -155,33 +239,69 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   }
 
   const items = useMemo<Item[]>(() => {
-    const kw = dq.trim().toLowerCase()
     const hit = (...s: (string | undefined)[]) =>
       !kw || s.some((x) => (x ?? '').toLowerCase().includes(kw))
 
     const out: Item[] = []
+    const sorted = [...(chapters ?? [])].sort((a, b) => a.index - b.index)
+
+    if (empty) {
+      // 空查询：先「最近改过的五章」，再页面，最后项目 —— 不铺一整张章节目录
+      for (const c of recentChapters(chapters ?? [])) {
+        out.push({
+          key: `r:${c.id}`,
+          kind: 'recent',
+          label: chapterLabel(c),
+          hint: `${countWords(c.content).toLocaleString()} 字`,
+          pick: () => go(`/manuscript?index=${c.index}`),
+        })
+      }
+
+      const extras0 = Object.entries(GROUP_EXTRAS)
+        .filter(([to]) => !HIDDEN_EXTRAS.includes(to))
+        .map(([to, v]) => ({ to, ...v }))
+      for (const s of [...SHORTCUTS, ...STAGES, ...extras0].slice(0, CAP.page)) {
+        out.push({ key: `p:${s.to}`, kind: 'page', label: s.label, hint: s.to, pick: () => go(s.to) })
+      }
+
+      for (const p of (projects ?? []).slice(0, CAP.project)) {
+        out.push({
+          key: `j:${p.id}`,
+          kind: 'project',
+          label: p.title,
+          hint: p.id === currentProjectId ? '当前' : `${p.targetWords.toLocaleString()} 字`,
+          pick: () => {
+            setCurrentProject(p.id!)
+            go('/overview')
+          },
+        })
+      }
+      return out
+    }
 
     // 章节排在最前面：写的时候十次里有九次是要跳到某一章，不是去某个功能页
-    const sorted = [...(chapters ?? [])].sort((a, b) => a.index - b.index)
     const titleHit = new Set<number>()
     let shown = 0
     for (const c of sorted) {
       if (!hit(c.title, `第${c.index}章`, `第 ${c.index} 章`)) continue
-      if (shown >= CHAPTER_CAP) break
+      if (shown >= CAP.chapter) break
       shown++
       if (c.id != null) titleHit.add(c.id)
       out.push({
         key: `c:${c.id}`,
         kind: 'chapter',
-        label: `第 ${c.index} 章 · ${c.title || '未命名'}`,
+        label: chapterLabel(c),
         hint: `${countWords(c.content).toLocaleString()} 字`,
         pick: () => go(`/manuscript?index=${c.index}`),
       })
     }
 
     // 卷：按卷号 / 卷名 / 卷目标搜，回车跳到大纲页对应卷卡片
+    let volShown = 0
     for (const v of [...(volumes ?? [])].sort((a, b) => volumeSortKey(a) - volumeSortKey(b))) {
+      if (volShown >= CAP.volume) break
       if (!hit(`第${v.index}卷`, `第 ${v.index} 卷`, v.title, v.goal, v.conflict)) continue
+      volShown++
       out.push({
         key: `v:${v.id}`,
         kind: 'volume',
@@ -191,16 +311,96 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       })
     }
 
+    // 设定：书名记得住、条目名字记不住的时候，直接输一个字就能落到那一条
+    let settingShown = 0
+    for (const s of settingRows ?? []) {
+      if (settingShown >= CAP.setting) break
+      if (!s.hay.toLowerCase().includes(kw)) continue
+      settingShown++
+      out.push({
+        key: `s:${s.tab}:${s.id}`,
+        kind: 'setting',
+        label: `${s.tab} · ${s.name || '未命名'}`,
+        hint: `${s.type} · ${s.extra}`,
+        pick: () => go(`/setting?tab=${encodeURIComponent(s.tab)}&q=${encodeURIComponent(s.name || '')}&id=${s.id}`),
+      })
+    }
+
+    // 人物：回车直接打开这个人的档案弹窗，不用在人群里再点一次
+    let charShown = 0
+    for (const c of entities?.chars ?? []) {
+      if (charShown >= CAP.character) break
+      if (!hit(c.name, ...(c.aliases ?? []), c.role, c.tier, c.faction)) continue
+      charShown++
+      out.push({
+        key: `h:${c.id}`,
+        kind: 'character',
+        label: c.name || '未命名',
+        hint: [c.tier || c.role, c.faction].filter(Boolean).join(' · ') || '档案待补',
+        pick: () => go(`/characters?id=${c.id}`),
+      })
+    }
+
+    // 伏笔：埋在第几章、收了没，都写在右注里
+    let foreShown = 0
+    for (const f of entities?.fores ?? []) {
+      if (foreShown >= CAP.foreshadow) break
+      if (!hit(f.content, f.note)) continue
+      foreShown++
+      const state = f.resolved
+        ? `已回收${f.resolvedChapter ? ` · 第 ${f.resolvedChapter} 章` : ''}`
+        : f.planChapter
+          ? `计划第 ${f.planChapter} 章回收`
+          : '未安排回收'
+      out.push({
+        key: `f:${f.id}`,
+        kind: 'foreshadow',
+        label: (f.content || '未填内容').slice(0, 40),
+        hint: `${f.plantChapter ? `埋 ${f.plantChapter} 章 · ` : ''}${state}`,
+        pick: () => go(`/foreshadows?q=${encodeURIComponent((f.content || '').slice(0, 12))}`),
+      })
+    }
+
+    // 素材：标题 + 正文 + 标签一起搜
+    let matShown = 0
+    for (const m of entities?.mats ?? []) {
+      if (matShown >= CAP.material) break
+      if (!hit(m.title, m.content, ...(m.tags ?? []))) continue
+      matShown++
+      out.push({
+        key: `m:${m.id}`,
+        kind: 'material',
+        label: m.title || '未命名素材',
+        hint: [m.kind, m.tags?.[0]].filter(Boolean).join(' · '),
+        pick: () => go(`/materials?q=${encodeURIComponent(m.title || '')}`),
+      })
+    }
+
+    // 合同：一本书通常就一两条，平台名 + 到期日够认了
+    let conShown = 0
+    for (const c of entities?.cons ?? []) {
+      if (conShown >= CAP.contract) break
+      if (!hit(c.platform, c.mode, c.note)) continue
+      conShown++
+      out.push({
+        key: `k:${c.id}`,
+        kind: 'contract',
+        label: c.platform || '未填平台',
+        hint: c.copyrightUntil ? `${c.mode} · 到期 ${c.copyrightUntil}` : c.mode,
+        pick: () => go('/contracts'),
+      })
+    }
+
     // 正文命中：只在当前这本书里找，且跳过标题已经命中的章，同一章不占两行
     if (kw.length >= TEXT_MIN) {
       let n = 0
       for (const c of sorted) {
-        if (n >= TEXT_CAP) break
+        if (n >= CAP.text) break
         if (c.id != null && titleHit.has(c.id)) continue
         const content = c.content ?? ''
         if (!content) continue
-        let at = content.indexOf(kw)
-        if (at < 0 && /[a-z]/.test(kw)) at = content.toLowerCase().indexOf(kw)
+        let at = content.toLowerCase().indexOf(kw)
+        if (at < 0) at = content.indexOf(kw)
         if (at < 0) continue
         n++
         out.push({
@@ -213,30 +413,18 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       }
     }
 
-    // 设定：书名记得住、条目名字记不住的时候，直接输一个字就能落到那一条
-    let settingShown = 0
-    for (const s of settingRows ?? []) {
-      if (settingShown >= SETTING_CAP) break
-      if (kw && !s.hay.toLowerCase().includes(kw)) continue
-      settingShown++
-      out.push({
-        key: `s:${s.tab}:${s.id}`,
-        kind: 'setting',
-        label: `${s.tab} · ${s.name || '未命名'}`,
-        hint: `${s.type} · ${s.extra}`,
-        pick: () => go(`/setting?tab=${encodeURIComponent(s.tab)}&q=${encodeURIComponent(s.name || '')}&id=${s.id}`),
-      })
-    }
-
     const extras = Object.entries(GROUP_EXTRAS)
       .filter(([to]) => !HIDDEN_EXTRAS.includes(to))
       .map(([to, v]) => ({ to, ...v }))
+    let pageShown = 0
     for (const s of [...SHORTCUTS, ...STAGES, ...extras]) {
+      if (pageShown >= CAP.page) break
       if (!hit(s.label, s.n)) continue
+      pageShown++
       out.push({
         key: `p:${s.to}`,
         kind: 'page',
-        label: `${s.n} ${s.label}`,
+        label: s.label,
         hint: s.to,
         pick: () => go(s.to),
       })
@@ -257,7 +445,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     }
 
     return out
-  }, [dq, chapters, volumes, settingRows, projects, currentProjectId, setCurrentProject]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [kw, empty, chapters, volumes, settingRows, entities, projects, currentProjectId, setCurrentProject]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 列表变短（或换关键词）时别停在越界的下标上
   useEffect(() => {
@@ -268,6 +456,13 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     listRef.current?.querySelector<HTMLElement>(`[data-idx="${sel}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [sel])
 
+  /** 分组计数：每组标题右边挂一个数字，免得「只有两条」的分组看着像加载失败 */
+  const groupCount = useMemo(() => {
+    const m = new Map<Kind, number>()
+    for (const it of items) m.set(it.kind, (m.get(it.kind) ?? 0) + 1)
+    return m
+  }, [items])
+
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault()
@@ -275,6 +470,12 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
       setSel((s) => Math.max(0, s - 1))
+    } else if (e.key === 'Home') {
+      e.preventDefault()
+      setSel(0)
+    } else if (e.key === 'End') {
+      e.preventDefault()
+      setSel(Math.max(0, items.length - 1))
     } else if (e.key === 'Enter') {
       // 中文输入法还在拼字时回车是「上屏」，不是「打开」
       if (e.nativeEvent.isComposing) return
@@ -293,21 +494,23 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       role="dialog"
       aria-modal="true"
       aria-label="跳转面板"
-      className="fixed inset-0 z-[60] flex items-start justify-center bg-ink/25 backdrop-blur-sm px-4 pt-[74px]"
+      className="fixed inset-0 z-[60] flex items-start justify-center bg-ink/25 px-4 pt-[74px] backdrop-blur-sm"
       onMouseDown={onClose}
     >
       <div
         ref={panelRef}
         tabIndex={-1}
-        className="w-full max-w-[520px] overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl outline-none"
+        className="w-full max-w-[560px] overflow-hidden rounded-[14px] border border-line bg-surface shadow-[0_28px_70px_-28px_rgba(20,20,24,0.45)] outline-none"
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2 border-b border-line px-4">
-          <span aria-hidden className="shrink-0 text-h3 text-ink-soft/85">
-            ⌕
-          </span>
+        <div className="flex items-center gap-2.5 border-b border-line/60 px-4">
+          <svg aria-hidden viewBox="0 0 16 16" className="h-4 w-4 shrink-0 text-ink-soft/70" fill="none" stroke="currentColor" strokeWidth="1.6">
+            <circle cx="7" cy="7" r="4.2" />
+            <path d="M10.3 10.3 13.6 13.6" strokeLinecap="round" />
+          </svg>
           <input
             ref={inputRef}
+            className="palette-input min-w-0 flex-1 bg-transparent py-3.5 text-body text-ink placeholder:text-ink-soft/70"
             aria-label="搜索页面、章节、正文、项目"
             value={q}
             onChange={(e) => {
@@ -316,26 +519,47 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             }}
             onKeyDown={onKeyDown}
             placeholder="去哪儿？页面、章节、正文、项目"
-            className="min-w-0 flex-1 bg-transparent py-3 text-sm text-ink outline-none placeholder:text-ink-soft/85"
             spellCheck={false}
           />
-          <kbd className="shrink-0 rounded-md border border-line px-1.5 py-0.5 text-small leading-none text-ink-soft/85">
-            Esc
-          </kbd>
+          {q ? (
+            <button
+              type="button"
+              aria-label="清空"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setQ('')
+                setSel(0)
+                inputRef.current?.focus()
+              }}
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-ink-soft/70 transition-colors hover:bg-ink/[0.05] hover:text-ink"
+            >
+              ×
+            </button>
+          ) : (
+            <span className="shrink-0 rounded-[5px] border border-line/80 px-1.5 py-0.5 text-micro leading-none text-ink-soft/80">
+              Ctrl K
+            </span>
+          )}
         </div>
 
-        <div ref={listRef} className="thin-scroll max-h-[322px] overflow-y-auto py-1">
+        <div ref={listRef} className="thin-scroll max-h-[356px] overflow-y-auto px-1.5 pb-1">
           {!items.length && (
-            <div className="px-4 py-8 text-center text-small text-ink-soft/85">
-              {q.trim() ? `没有和「${q.trim()}」对得上的` : '这里还什么都没有'}
+            <div className="px-5 py-9 text-center">
+              <div className="text-body text-ink">
+                {q.trim() ? `没有和「${q.trim()}」对得上的` : '这本书还没开始写'}
+              </div>
+              <div className="mt-1.5 text-small leading-relaxed text-ink-soft/80">
+                {q.trim() ? '试试章名、人物名，或者「素材」「运营」这样的页面名' : '先去写第一章，回来这里就会列出最近改过的几章'}
+              </div>
             </div>
           )}
 
           {items.map((it, i) => (
             <div key={it.key}>
               {(i === 0 || items[i - 1].kind !== it.kind) && (
-                <div className="px-4 pb-1 pt-2 text-small font-medium tracking-[0.1em] text-ink-soft/85">
-                  {GROUP[it.kind]}
+                <div className="flex items-baseline gap-2 px-2.5 pb-1 pt-3 text-micro font-medium tracking-[0.12em] text-ink-soft/70">
+                  <span>{GROUP[it.kind].name}</span>
+                  <span className="tracking-normal text-ink-soft/45">{groupCount.get(it.kind)}</span>
                 </div>
               )}
               <button
@@ -346,21 +570,36 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                   jumped.current = true
                   it.pick()
                 }}
-                className={`min-h-7 flex w-full items-center gap-3 px-4 py-2 text-left text-h3 transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
-                  i === sel ? 'bg-brand/8 text-ink' : 'text-ink-soft hover-solid'
+                className={`flex h-9 w-full items-center gap-2.5 rounded-md pl-2 pr-3 text-left text-body transition-colors ${
+                  i === sel ? 'bg-brand/10 text-ink' : 'text-ink/90 hover:bg-ink/[0.035]'
                 }`}
               >
-                <span className="min-w-0 flex-1 truncate">{it.label}</span>
-                {it.hint && <span className="shrink-0 text-small text-ink-soft">{it.hint}</span>}
+                <span
+                  aria-hidden
+                  className={`grid h-5 w-5 shrink-0 place-items-center rounded-[5px] text-micro leading-none ${
+                    i === sel ? 'bg-brand text-white' : 'bg-ink/[0.055] text-ink-soft'
+                  }`}
+                >
+                  {GROUP[it.kind].badge}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{highlight(it.label, kw)}</span>
+                {it.hint && <span className="shrink-0 text-small text-ink-soft/75">{it.hint}</span>}
               </button>
             </div>
           ))}
         </div>
 
-        <div className="flex items-center gap-3 border-t border-line px-4 py-2 text-small text-ink-soft/85">
-          <span>↑ ↓ 选</span>
-          <span>↵ 打开</span>
-          <span className="ml-auto">Ctrl K 随时唤起</span>
+        <div className="flex items-center gap-2 border-t border-line/60 px-3.5 py-2 text-small text-ink-soft/75">
+          <span className="tabular-nums">{items.length} 条</span>
+          <span className="ml-auto flex items-center gap-1.5">
+            <Kbd>↑</Kbd>
+            <Kbd>↓</Kbd>
+            <span>选</span>
+            <Kbd>↵</Kbd>
+            <span>打开</span>
+            <Kbd>esc</Kbd>
+            <span>关</span>
+          </span>
         </div>
       </div>
     </div>

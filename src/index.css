@@ -225,6 +225,13 @@ select:focus {
   border-color: var(--color-brand);
 }
 
+/* 跳转面板的输入框不要那圈外框：整块面板本身就是「已经聚焦」的信号，
+   再给输入框描一道方角矩形，看起来像页面里嵌了一个表单控件。 */
+.palette-input:focus {
+  outline: none;
+  border-color: transparent;
+}
+
 /* 细滚动条：全局一份，正文写字区和侧栏、表格共用 */
 .thin-scroll::-webkit-scrollbar {
   width: 8px;

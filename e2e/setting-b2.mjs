@@ -489,7 +489,9 @@ try {
   await page.goto(`${BASE}/#/setting?tab=势力`, { waitUntil: 'domcontentloaded' })
   await rows.first().waitFor({ timeout: 20000 })
   await page.keyboard.press('Control+k')
-  const paletteInput = page.locator('[data-testid="nf-set-search"], input[placeholder*="搜名字"]').first()
+  // 0.8.7：面板空查询不再铺设定条目（先给最近改过的章 + 页面），
+  // 所以要真的把词打进面板里 —— 以前打进了后面那页的搜索框，靠空态里恰好列出所有设定凑巧通过
+  const paletteInput = page.locator('[role="dialog"] input').first()
   await paletteInput.waitFor({ timeout: 5000 })
   await paletteInput.fill('破剑')
   await sleep(400)

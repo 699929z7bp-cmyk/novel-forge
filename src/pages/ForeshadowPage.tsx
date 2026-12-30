@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import { chaptersOf } from '../db/queries'
@@ -603,7 +603,9 @@ function ForeshadowInner() {
 
   const [filter, setFilter] = useState<Filter>('open')
   const [expanded, setExpanded] = useState<ID | null>(null)
-  const [q, setQ] = useState('')
+  /** Ctrl+K 跳过来时带 ?q=：落地就是筛好的结果，不用再输一遍关键词 */
+  const [jumpParams] = useSearchParams()
+  const [q, setQ] = useState(() => jumpParams.get('q') ?? '')
   const [timelinePage, setTimelinePage] = useState(0)
   /** 第38项：按人物（tag）/ 卷 / 章节区间筛选 */
   const [tagFilter, setTagFilter] = useState('')
