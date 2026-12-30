@@ -729,13 +729,21 @@ export function Layout() {
 
   return (
     <div className="grid h-full grid-cols-[auto_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] print:block print:h-auto">
-      {/* 键盘第一个 Tab 落在这里，一下跳进正文；顶栏排在侧栏之前，Tab 第二站就是书名 */}
-      <a
-        href="#main"
+      {/* 键盘第一个 Tab 落在这里，一下跳进正文；顶栏排在侧栏之前，Tab 第二站就是书名。
+          用 button 而不是 href="#main"：这一站走的是 hash 路由，锚点会把 #/settings 抢成 #main，
+          跳完焦点也没落进 main（再按 Tab 又弹回面包屑）。这里显式 focus + 回到顶部。 */}
+      <button
+        type="button"
+        onClick={() => {
+          const el = mainRef.current
+          if (!el) return
+          el.focus()
+          el.scrollTo({ top: 0 })
+        }}
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:border focus:border-line focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-ink focus:shadow-[var(--elev-3)] focus:outline-2 focus:outline-offset-2 focus:outline-brand/45"
       >
         跳到主要内容
-      </a>
+      </button>
 
       <header className="hdr-paper relative z-20 col-start-2 row-start-1 grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 print:hidden px-7">
         <div className="flex min-w-0 items-center gap-2">

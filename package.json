@@ -2,7 +2,7 @@
   "name": "novel-forge",
   "private": true,
   "license": "UNLICENSED",
-  "version": "0.8.3",
+  "version": "0.8.4",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -32,7 +32,8 @@
     "test:e2e:setting:b11": "node e2e/setting-b11.mjs",
     "test:e2e:setting-material": "node e2e/verify-setting-material.mjs",
     "test:e2e:settings": "node e2e/settings.mjs",
-    "test:gate": "node e2e/preflight.mjs && npm run typecheck && npm run test:e2e:audit-char && npm run test:e2e:audit-fs && npm test && npm run build && npm run test:e2e && npm run test:e2e:setup && npm run test:e2e:setting && npm run test:e2e:find && npm run test:e2e:chapter-ops && npm run test:e2e:chapter-plan && npm run test:e2e:library && npm run test:e2e:pillar && npm run test:e2e:material && npm run test:e2e:plan-material && npm run test:e2e:outline-material && npm run test:e2e:setting-material && npm run test:e2e:character-material && npm run test:e2e:char-tier && npm run test:e2e:char-links && npm run test:e2e:rel-groups && npm run test:e2e:rel-direction && npm run test:e2e:three-lane && npm run test:e2e:more-material && npm run test:e2e:tlmat-layout && npm run test:e2e:toolkit && npm run test:e2e:character && npm run test:e2e:layout && npm run test:e2e:marks && npm run test:e2e:marks && npm run test:e2e:characters && npm run test:e2e:topbar && npm run test:e2e:snap",
+  "test:e2e:settings-layout": "node e2e/verify-settings-layout.mjs",
+    "test:gate": "node e2e/preflight.mjs && npm run typecheck && npm run test:e2e:audit-char && npm run test:e2e:audit-fs && npm test && npm run build && npm run test:e2e && npm run test:e2e:setup && npm run test:e2e:setting && npm run test:e2e:find && npm run test:e2e:chapter-ops && npm run test:e2e:chapter-plan && npm run test:e2e:library && npm run test:e2e:pillar && npm run test:e2e:material && npm run test:e2e:plan-material && npm run test:e2e:outline-material && npm run test:e2e:setting-material && npm run test:e2e:character-material && npm run test:e2e:char-tier && npm run test:e2e:char-links && npm run test:e2e:rel-groups && npm run test:e2e:rel-direction && npm run test:e2e:three-lane && npm run test:e2e:more-material && npm run test:e2e:tlmat-layout && npm run test:e2e:toolkit && npm run test:e2e:character && npm run test:e2e:layout && npm run test:e2e:marks && npm run test:e2e:marks && npm run test:e2e:characters && npm run test:e2e:topbar && npm run test:e2e:settings-layout && npm run test:e2e:settings && npm run test:e2e:snap",
     "audit": "node scripts/audit/run.mjs",
     "test:e2e:audit-char": "node e2e/audit-char.mjs",
     "test:e2e:audit-fs": "node e2e/audit-fs.mjs",
