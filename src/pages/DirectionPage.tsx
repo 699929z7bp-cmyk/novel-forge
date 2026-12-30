@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
@@ -86,7 +86,48 @@ const DISCIPLINE_TEMPLATES = [
 ]
 
 function jumpTo(id: string) {
-  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const el = document.getElementById(id)
+  if (!el) return
+  // 折叠段：跳过去的时候先展开，否则停在一条标题上找不到要改的格子
+  const fold = el.querySelector('details')
+  if (fold && !fold.open) fold.open = true
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+/** 可折叠的一段：标题常驻，右侧常显当前值，点开才给选项 */
+function Fold({
+  id,
+  title,
+  hint,
+  state,
+  testId,
+  children,
+}: {
+  id?: string
+  title: string
+  hint?: string
+  state?: string
+  testId?: string
+  children: ReactNode
+}) {
+  return (
+    <section id={id} className="scroll-mt-24">
+      <details
+        data-testid={testId}
+        className="group rounded-xl border border-line bg-surface shadow-[var(--shadow-card)]"
+      >
+        <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 [&::-webkit-details-marker]:hidden">
+          <span className="shrink-0 text-small font-semibold text-ink">{title}</span>
+          {hint && <span className="shrink-0 text-small text-ink-soft/85">{hint}</span>}
+          <span className={`ml-auto min-w-0 truncate text-small ${state ? 'text-ink' : 'text-ink-soft/85'}`}>
+            {state || '未选'}
+          </span>
+          <span className="shrink-0 text-micro text-ink-soft/85 transition-transform group-open:rotate-90">▸</span>
+        </summary>
+        <div className="border-t border-line/70 px-4 py-3">{children}</div>
+      </details>
+    </section>
+  )
 }
 
 /** clipboard 在无权限的浏览器里会直接拒绝，退回 textarea + execCommand */
@@ -947,12 +988,15 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
             )}
           </Section>
 
-          <div id="sec-pov" className="scroll-mt-24">
-            <Section
-              title="视角与结构"
-              desc="谁在讲、故事怎么铺。这两项定了就别中途换——换视角等于换一本书。"
-            >
-              <div className="grid grid-cols-2 gap-4">
+          <Fold
+            id="sec-pov"
+            title="视角与结构"
+            hint="谁在讲、故事怎么铺"
+            state={[dir.pov, dir.structure].filter(Boolean).join(' · ')}
+            testId="fold-pov"
+          >
+            <p className="text-small leading-relaxed text-ink-soft/85">这两项定了就别中途换——换视角等于换一本书。</p>
+            <div className="mt-3 grid grid-cols-2 gap-4">
                 <ChoiceRow
                   label="叙事视角"
                   options={POVS}
@@ -970,15 +1014,17 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                   onChange={(v) => void choose('structure', v)}
                 />
               </div>
-            </Section>
-          </div>
+          </Fold>
 
-          <div id="sec-tone" className="scroll-mt-24">
-            <Section
-              title="基调与文风"
-              desc="读起来是什么味道、句子长什么样。基调影响读者情绪，文风影响阅读速度。"
-            >
-              <div className="grid grid-cols-2 gap-4">
+          <Fold
+            id="sec-tone"
+            title="基调与文风"
+            hint="读起来什么味道、句子长什么样"
+            state={[dir.tone, dir.style].filter(Boolean).join(' · ')}
+            testId="fold-tone"
+          >
+            <p className="text-small leading-relaxed text-ink-soft/85">基调影响读者情绪，文风影响阅读速度。</p>
+            <div className="mt-3 grid grid-cols-2 gap-4">
                 <ChoiceRow
                   label="情绪基调"
                   options={TONES}
@@ -996,15 +1042,17 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                   onChange={(v) => void choose('style', v)}
                 />
               </div>
-            </Section>
-          </div>
+          </Fold>
 
-          <div id="sec-pleasure" className="scroll-mt-24">
-            <Section
-              title="爽点与钩子"
-              desc="读者为什么追、章末靠什么留人。这两项会在 ⑤ 细纲里逐章对账。"
-            >
-              <div className="grid grid-cols-2 gap-4">
+          <Fold
+            id="sec-pleasure"
+            title="爽点与钩子"
+            hint="读者为什么追、章末靠什么留人"
+            state={[dir.mainPleasure, dir.mainHook].filter(Boolean).join(' · ')}
+            testId="fold-pleasure"
+          >
+            <p className="text-small leading-relaxed text-ink-soft/85">这两项会在 ⑤ 细纲里逐章对账。</p>
+            <div className="mt-3 grid grid-cols-2 gap-4">
                 <ChoiceRow
                   label="主线爽点"
                   hint="读者为什么追更"
@@ -1024,15 +1072,19 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                   onChange={(v) => void choose('mainHook', v)}
                 />
               </div>
-            </Section>
-          </div>
+          </Fold>
 
-          <div id="sec-formula" className="scroll-mt-24">
-            <Section
-              title="定位公式"
-              desc="填两格，第三格自动拼。这一句是你以后跟编辑、跟读者解释这本书时唯一要说的话。"
-            >
-              <div className="grid gap-4 grid-cols-2">
+          <Fold
+            id="sec-formula"
+            title="定位公式"
+            hint="填两格，第三格自动拼"
+            state={oneLine || (dir.likeWhat || dir.different ? '还差一格' : '')}
+            testId="fold-formula"
+          >
+            <p className="text-small leading-relaxed text-ink-soft/85">
+              这一句是你以后跟编辑、跟读者解释这本书时唯一要说的话。
+            </p>
+            <div className="mt-3 grid gap-4 grid-cols-2">
                 <Field label="像什么" hint={`可对标的具体作品或类型 · ${dir.likeWhat.length} 字`}>
                   <Textarea
                     value={dir.likeWhat}
@@ -1104,8 +1156,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                   />
                 </Field>
               </div>
-            </Section>
-          </div>
+          </Fold>
 
           <div id="sec-disc" className="scroll-mt-24">
             <Section

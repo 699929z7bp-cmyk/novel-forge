@@ -191,7 +191,7 @@ try {
   const descLen = (await page.locator('header p').first().innerText()).replace(/\s+/g, '').length
   ok('页头描述 ≤ 26 字', descLen <= 26, descLen)
 
-  for (const [w, limit] of [[1440, 2520], [1280, 2560], [960, 3050]]) {
+  for (const [w, limit] of [[1440, 2300], [1280, 2400], [960, 2500]]) {
     await page.setViewportSize({ width: w, height: 1000 })
     await sleep(350)
     const m = await page.evaluate(() => {
@@ -203,9 +203,22 @@ try {
     })
     console.log(`  空态 ${w}: scrollHeight=${m.sh} 横向溢出=${m.ox}`)
     ok(`空态 ${w} 横向不溢出`, m.ox <= 0, m.ox)
-    if (w === 1440) ok('空态 1440 高度 ≤ 2520', m.sh <= limit, m.sh)
-    if (w === 960) ok('空态 960 高度 ≤ 3050', m.sh <= limit, m.sh)
+    if (w === 1440) ok('空态 1440 高度 ≤ 2300（批次 J 后收紧）', m.sh <= limit, m.sh)
+    if (w === 960) ok('空态 960 高度 ≤ 2500（批次 J 后收紧）', m.sh <= limit, m.sh)
   }
+
+  /* ---------- 批次 J：选题页瘦身 ---------- */
+  const pills = await page.locator('[data-testid="preset-pill"]').count()
+  ok('选题页预设胶囊 6 个（原 9 个）', pills === 6, pills)
+  const moreLen = page.locator('[data-testid="length-more"]')
+  ok('「更多产能参数」存在', (await moreLen.count()) === 1, await moreLen.count())
+  ok('「更多产能参数」默认收起', (await moreLen.getAttribute('open')) === null, await moreLen.getAttribute('open'))
+  ok('单章字数默认不可见（收起在更多里）', !(await page.locator('#field-chapter').isVisible().catch(() => false)), 'visible')
+  await moreLen.locator('summary').click()
+  await sleep(400)
+  ok('展开后单章字数可见', await page.locator('#field-chapter').isVisible().catch(() => false), 'hidden')
+  await moreLen.locator('summary').click()
+  await sleep(300)
 
   /* ---------- 批次 B：断点（两栏常驻，宽度单调） ---------- */
   const geom = []
@@ -322,9 +335,26 @@ try {
     })
     console.log(`  方向页 ${w}: scrollHeight=${g.sh} 横向溢出=${g.ox}`)
     ok(`方向页 ${w} 横向不溢出`, g.ox <= 0, g.ox)
-    if (w === 1440) ok('方向页 1440 高度 ≤ 3100（批次 E 后收紧）', g.sh <= 3100, g.sh)
-    if (w === 960) ok('方向页 960 高度 ≤ 3300（批次 E 后收紧）', g.sh <= 3300, g.sh)
+    if (w === 1440) ok('方向页 1440 高度 ≤ 1700（批次 J 后收紧）', g.sh <= 1700, g.sh)
+    if (w === 960) ok('方向页 960 高度 ≤ 1900（批次 J 后收紧）', g.sh <= 1900, g.sh)
   }
+  /* ---------- 批次 J：方向页六维拆成折叠段 ---------- */
+  const foldOpen = await page3.evaluate(() => ['fold-pov', 'fold-tone', 'fold-pleasure', 'fold-formula'].map((id) => {
+    const d = document.querySelector(`[data-testid="${id}"]`)
+    return d ? d.hasAttribute("open") : null
+  }))
+  ok('四段折叠全部默认收起', foldOpen.every((v) => v === false), JSON.stringify(foldOpen))
+  ok('折叠摘要常显当前值', (await page3.locator('#sec-pov summary').innerText()).includes('第三人称限知'), await page3.locator('#sec-pov summary').innerText())
+  ok('折叠摘要显示公式那句话', (await page3.locator('#sec-formula summary').innerText()).includes('规则怪谈里做账'), await page3.locator('#sec-formula summary').innerText())
+  await page3.locator('#sec-pov summary').click()
+  await sleep(400)
+  ok('展开后能看到六维选项', (await page3.locator('#sec-pov [role="radio"]').count()) >= 4, await page3.locator('#sec-pov [role="radio"]').count())
+  await page3.locator('#sec-pov [role="radio"]').first().click()
+  await sleep(600)
+  await page3.locator('#sec-pov summary').click()
+  await sleep(300)
+  ok('换视角后摘要跟着变', (await page3.locator('#sec-pov summary').innerText()).includes('第一人称'), await page3.locator('#sec-pov summary').innerText())
+
   /* ---------- 批次 E：五支柱整节删除，补充区默认收起 ---------- */
   for (const gone of ['五支柱', '17 个空位', '门槛 60%', '五支柱达标']) {
     ok(`方向页不含「${gone}」`, !dText.includes(gone), dText.includes(gone))
