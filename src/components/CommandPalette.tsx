@@ -293,7 +293,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       role="dialog"
       aria-modal="true"
       aria-label="跳转面板"
-      className="fixed inset-0 z-[60] flex items-start justify-center bg-ink/25 backdrop-blur-sm px-4 pt-[12vh]"
+      className="fixed inset-0 z-[60] flex items-start justify-center bg-ink/25 backdrop-blur-sm px-4 pt-[74px]"
       onMouseDown={onClose}
     >
       <div
@@ -324,7 +324,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           </kbd>
         </div>
 
-        <div ref={listRef} className="thin-scroll max-h-[52vh] overflow-y-auto py-1">
+        <div ref={listRef} className="thin-scroll max-h-[322px] overflow-y-auto py-1">
           {!items.length && (
             <div className="px-4 py-8 text-center text-small text-ink-soft/85">
               {q.trim() ? `没有和「${q.trim()}」对得上的` : '这里还什么都没有'}
