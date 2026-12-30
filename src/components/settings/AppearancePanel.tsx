@@ -160,7 +160,7 @@ export function AppearancePanel() {
               key={t.id}
               type="button"
               onClick={() => pickTheme(t.id)}
-              className={`rounded-lg border px-3 py-2 text-small transition-[color,background-color,border-color] ${
+              className={`min-h-7 rounded-lg border px-3 py-2 text-small transition-[color,background-color,border-color] ${
                 theme === t.id ? 'border-brand/45 bg-brand/8 text-ink' : 'border-line text-ink-soft hover:text-ink'
               }`}
             >
@@ -177,7 +177,7 @@ export function AppearancePanel() {
               key={p.id}
               type="button"
               onClick={() => pickPalette(p.id)}
-              className={`flex items-center gap-3 rounded-lg border p-3 text-left transition-[color,background-color,border-color] ${
+              className={`min-h-7 flex items-center gap-3 rounded-lg border p-3 text-left transition-[color,background-color,border-color] ${
                 palette === p.id ? 'border-brand/45 bg-brand/8' : 'border-line hover:bg-paper/60'
               }`}
             >
@@ -214,7 +214,7 @@ export function AppearancePanel() {
               key={m.id}
               type="button"
               onClick={() => pickViewMode(m.id)}
-              className={`rounded-lg border p-3 text-left transition-[color,background-color,border-color] ${
+              className={`min-h-7 rounded-lg border p-3 text-left transition-[color,background-color,border-color] ${
                 viewMode === m.id ? 'border-brand/45 bg-brand/8' : 'border-line hover:bg-paper/60'
               }`}
             >
@@ -238,7 +238,7 @@ export function AppearancePanel() {
               key={d.id}
               type="button"
               onClick={() => pickDensity(d.id)}
-              className={`rounded-lg border px-3 py-2 text-small transition-[color,background-color,border-color] ${
+              className={`min-h-7 rounded-lg border px-3 py-2 text-small transition-[color,background-color,border-color] ${
                 density === d.id ? 'border-brand/45 bg-brand/8 text-ink' : 'border-line text-ink-soft hover:text-ink'
               }`}
             >
@@ -257,7 +257,7 @@ export function AppearancePanel() {
             type="button"
             onClick={toggleFest}
             data-testid="nf-fest-toggle"
-            className={`rounded-lg border px-3 py-2 text-small transition-[color,background-color,border-color] ${
+            className={`min-h-7 rounded-lg border px-3 py-2 text-small transition-[color,background-color,border-color] ${
               festOn ? 'border-brand/45 bg-brand/8 text-ink' : 'border-line text-ink-soft hover:text-ink'
             }`}
           >

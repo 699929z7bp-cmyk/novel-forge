@@ -53,7 +53,7 @@ export function ProjectSwitcher({ projects, currentId }: { projects: Project[]; 
                   if (p.id != null) setCurrentProject(p.id)
                   close()
                 }}
-                className="menu-item flex w-full items-center gap-2.5 px-2 py-1.5 text-left"
+                className="min-h-7 menu-item flex w-full items-center gap-2.5 px-2 py-1.5 text-left"
               >
                 <span className="min-w-0 flex-1">
                   <span className={`block truncate text-h3 leading-tight ${on ? 'font-medium' : ''}`}>

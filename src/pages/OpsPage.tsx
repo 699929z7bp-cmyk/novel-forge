@@ -355,7 +355,7 @@ function OpsInner() {
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`rounded-lg px-3 py-1.5 text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
+            className={`min-h-7 rounded-lg px-3 py-1.5 text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] ${
               tab === t.key ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover-row'
             }`}
           >

@@ -50,7 +50,7 @@ function FoldSection({
         type="button"
         onClick={onToggle}
         aria-expanded={!collapsed}
-        className="flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors hover:bg-paper-deep/40"
+        className="min-h-7 flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors hover:bg-paper-deep/40"
       >
         <span className="flex items-baseline gap-2">
           <span className="text-body font-medium text-ink">{title}</span>
@@ -151,7 +151,7 @@ function AllBooksPanel({ currentId }: { currentId: number }) {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-2 text-left text-small text-ink-soft hover:text-ink"
+        className="min-h-7 flex w-full items-center gap-2 text-left text-small text-ink-soft hover:text-ink"
         aria-expanded={open}
       >
         <span className="font-medium text-ink">{list.length} 本</span>
@@ -180,7 +180,7 @@ function AllBooksPanel({ currentId }: { currentId: number }) {
                         key={p.id}
                         type="button"
                         onClick={() => pick(p.id!)}
-                        className={`flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-left transition-colors ${active ? 'border-brand/45 bg-brand/8' : 'border-line/70 hover:border-brand/25'}`}
+                        className={`min-h-7 flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-left transition-colors ${active ? 'border-brand/45 bg-brand/8' : 'border-line/70 hover:border-brand/25'}`}
                       >
                         {p.cover ? (
                           <img src={p.cover} alt="" className="h-9 w-7 shrink-0 rounded object-cover ring-1 ring-line" />
@@ -1142,7 +1142,7 @@ function OverviewInner() {
           <button
             type="button"
             onClick={() => setPref({ density: 'comfortable' })}
-            className={`rounded-md px-2 py-1 transition-colors ${
+            className={`min-h-7 rounded-md px-2 py-1 transition-colors ${
               pref.density === 'comfortable' ? 'bg-paper-deep/60 font-medium text-ink' : 'text-ink-soft/85 hover:text-ink'
             }`}
           >
@@ -1151,7 +1151,7 @@ function OverviewInner() {
           <button
             type="button"
             onClick={() => setPref({ density: 'compact' })}
-            className={`rounded-md px-2 py-1 transition-colors ${
+            className={`min-h-7 rounded-md px-2 py-1 transition-colors ${
               pref.density === 'compact' ? 'bg-paper-deep/60 font-medium text-ink' : 'text-ink-soft/85 hover:text-ink'
             }`}
           >
@@ -1169,7 +1169,7 @@ function OverviewInner() {
               onClick={toggle}
               aria-haspopup="menu"
               aria-expanded={open}
-              className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-ink-soft transition-colors hover:text-ink"
+              className="min-h-7 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-ink-soft transition-colors hover:text-ink"
             >
               显示卡片
             </button>
@@ -1186,7 +1186,7 @@ function OverviewInner() {
                     role="menuitemcheckbox"
                     aria-checked={!off}
                     onClick={() => toggleCard(c.key)}
-                    className="menu-item flex w-full items-center gap-2 px-2 py-1.5 text-left"
+                    className="min-h-7 menu-item flex w-full items-center gap-2 px-2 py-1.5 text-left"
                   >
                     <span
                       className={`grid h-3.5 w-3.5 place-items-center rounded border ${
@@ -1509,7 +1509,7 @@ function OverviewInner() {
           {todos.length > 4 && (
             <button
               onClick={() => setTodoOpen((v) => !v)}
-              className="mt-1.5 flex w-full items-center justify-between rounded-lg px-2 py-1 text-small text-ink-soft transition-colors hover:bg-paper-deep/60 hover:text-ink"
+              className="min-h-7 mt-1.5 flex w-full items-center justify-between rounded-lg px-2 py-1 text-small text-ink-soft transition-colors hover:bg-paper-deep/60 hover:text-ink"
             >
               <span>{todoOpen ? '收起' : `还有 ${todos.length - 4} 条没排进来`}</span>
               <span className="text-small">{todoOpen ? '−' : '+'}</span>

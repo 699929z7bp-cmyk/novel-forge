@@ -80,7 +80,7 @@ export function StylePanel({
               type="button"
               onClick={() => setTab(k)}
               aria-pressed={tab === k}
-              className={`rounded-md px-2 py-0.5 text-small transition-colors ${
+              className={`min-h-7 rounded-md px-2 py-0.5 text-small transition-colors ${
                 tab === k ? 'bg-paper-deep font-medium text-ink' : 'text-ink-soft/85 hover:text-ink'
               }`}
             >

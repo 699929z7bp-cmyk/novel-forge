@@ -188,7 +188,7 @@ export function CharacterReverseDialog({
                 onClick={() =>
                   setRows((prev) => (prev ? prev.map((r) => ({ ...r, picked: picked.length !== prev.length })) : prev))
                 }
-                className="rounded border border-line px-2 py-0.5 text-small text-ink-soft hover:border-ink-soft/60 hover:text-ink"
+                className="min-h-7 rounded border border-line px-2 py-0.5 text-small text-ink-soft hover:border-ink-soft/60 hover:text-ink"
               >
                 {picked.length === rows.length ? '全不选' : '全选'}
               </button>

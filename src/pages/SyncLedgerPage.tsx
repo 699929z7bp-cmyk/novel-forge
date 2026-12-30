@@ -260,7 +260,7 @@ export function SyncLedgerPage() {
                           key={`${m.gid}:${i}:${s}`}
                           type="button"
                           onClick={() => void jump(m.tbl, m.gid)}
-                          className="rounded border border-line bg-paper/70 px-1.5 py-0.5 text-small text-ink-soft transition-colors hover:border-brand hover:text-ink"
+                          className="min-h-7 rounded border border-line bg-paper/70 px-1.5 py-0.5 text-small text-ink-soft transition-colors hover:border-brand hover:text-ink"
                           title={`${tableCn(m.tbl)} · 点开看原稿`}
                         >
                           {tableCn(m.tbl)} · {cnSection(s)}
@@ -273,7 +273,7 @@ export function SyncLedgerPage() {
                     <button
                       type="button"
                       onClick={() => toggle(r.id)}
-                      className="text-small text-brand hover:underline"
+                      className="min-h-7 text-small text-brand hover:underline"
                     >
                       {r.id != null && expanded.has(r.id) ? '收起' : '明细'}
                     </button>
@@ -289,7 +289,7 @@ export function SyncLedgerPage() {
               <div className="font-medium text-ink">《{bookName(r.projectId)}》· {fmtTime(r.at)} · {r.merges.length} 处</div>
               {r.merges.map((m, i) => (
                 <div key={`${m.gid}:${i}`} className="mt-1.5 rounded border border-line/70 bg-paper/60 px-2 py-1.5">
-                  <button type="button" onClick={() => void jump(m.tbl, m.gid)} className="font-medium text-brand hover:underline">
+                  <button type="button" onClick={() => void jump(m.tbl, m.gid)} className="min-h-7 font-medium text-brand hover:underline">
                     {tableCn(m.tbl)}（{m.gid.slice(0, 8)}）· {m.sections.map(cnSection).join('、')} → 点进原稿
                   </button>
                   {m.local && m.sections.map((k) => (

@@ -449,7 +449,7 @@ function EntityCard<T extends RowLike>({
                   type="button"
                   aria-expanded={open}
                   onClick={() => toggleGroup(g.key)}
-                  className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-1.5 text-left transition-colors hover:bg-paper/60"
+                  className="min-h-7 flex w-full flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-1.5 text-left transition-colors hover:bg-paper/60"
                 >
                   <span className="w-3 text-small text-ink-soft">{open ? '▾' : '▸'}</span>
                   <span className="text-small font-medium text-ink">{g.key}</span>
@@ -964,7 +964,7 @@ export function EntityList<T extends RowLike>({
               type="button"
               aria-pressed={onlyUnmarked}
               onClick={() => setOnlyUnmarked((v) => !v)}
-              className={`inline-flex items-center rounded-lg border px-2.5 text-small transition-[color,background-color,border-color] ${
+              className={`min-h-7 inline-flex items-center rounded-lg border px-2.5 text-small transition-[color,background-color,border-color] ${
                 onlyUnmarked
                   ? 'border-brand/45 bg-brand/8 text-brand'
                   : 'border-line text-ink-soft hover:border-ink-soft/60 hover:text-ink'
@@ -982,7 +982,7 @@ export function EntityList<T extends RowLike>({
                 type="button"
                 onClick={collapseAll}
                 disabled={openCount(visible) === 0}
-                className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/60 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                className="min-h-7 rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/60 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
               >
                 全部收起
               </button>
@@ -990,7 +990,7 @@ export function EntityList<T extends RowLike>({
                 type="button"
                 onClick={expandAll}
                 disabled={openCount(visible) === visible.length}
-                className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/60 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                className="min-h-7 rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/60 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
               >
                 全部展开
               </button>
@@ -1002,7 +1002,7 @@ export function EntityList<T extends RowLike>({
                 type="button"
                 onClick={() => setSelected(new Set(visible.map((r) => r.id!).filter((x) => x != null)))}
                 disabled={selected.size >= visible.length}
-                className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/60 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                className="min-h-7 rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/60 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
               >
                 全选当前 {visible.length} 张
               </button>
@@ -1066,7 +1066,7 @@ export function EntityList<T extends RowLike>({
               <button
                 type="button"
                 onClick={() => setShown((v) => nextShown(v, visible.length))}
-                className="rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/60 hover:text-ink"
+                className="min-h-7 rounded-md border border-line px-2 py-0.5 transition-colors hover:border-ink-soft/60 hover:text-ink"
               >
                 再显示 {remaining(shown, visible.length)} 张
               </button>

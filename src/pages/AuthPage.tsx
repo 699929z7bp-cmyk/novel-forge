@@ -345,7 +345,7 @@ export function AuthPage() {
                       <button
                         type="button"
                         onClick={() => switchMode('signin')}
-                        className="text-small text-ink-soft/85 transition-colors hover:text-brand"
+                        className="min-h-7 text-small text-ink-soft/85 transition-colors hover:text-brand"
                       >
                         返回登录
                       </button>
@@ -491,7 +491,7 @@ export function AuthPage() {
                     <button
                       type="button"
                       onClick={() => setShow((v) => !v)}
-                      className="text-small text-ink-soft/85 transition-colors hover:text-brand"
+                      className="min-h-7 text-small text-ink-soft/85 transition-colors hover:text-brand"
                     >
                       {show ? '隐藏' : '显示'}
                     </button>
@@ -513,7 +513,7 @@ export function AuthPage() {
                     <button
                       type="button"
                       onClick={() => switchMode('reset')}
-                      className="text-small text-ink-soft/85 underline-offset-2 transition-colors hover:text-brand hover:underline"
+                      className="min-h-7 text-small text-ink-soft/85 underline-offset-2 transition-colors hover:text-brand hover:underline"
                     >
                       忘记密码？
                     </button>
@@ -567,10 +567,10 @@ export function AuthPage() {
                 </button>
 
                 <div className="mt-5 flex justify-center gap-4 text-small text-ink-soft/85">
-                  <button type="button" className="underline-offset-2 hover:text-brand hover:underline" onClick={() => navigate('/privacy')}>
+                  <button type="button" className="min-h-7 underline-offset-2 hover:text-brand hover:underline" onClick={() => navigate('/privacy')}>
                     隐私政策
                   </button>
-                  <button type="button" className="underline-offset-2 hover:text-brand hover:underline" onClick={() => navigate('/terms')}>
+                  <button type="button" className="min-h-7 underline-offset-2 hover:text-brand hover:underline" onClick={() => navigate('/terms')}>
                     用户协议
                   </button>
                 </div>

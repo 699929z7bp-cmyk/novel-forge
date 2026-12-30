@@ -54,7 +54,7 @@ export function RelationTimeline({
           <button
             type="button"
             onClick={() => setPick('all')}
-            className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft hover:text-ink"
+            className="min-h-7 rounded-md border border-line px-2 py-0.5 text-small text-ink-soft hover:text-ink"
           >
             看全部
           </button>
@@ -78,7 +78,7 @@ export function RelationTimeline({
               aria-label={`第 ${ch} 章：${n} 条新关系`}
               title={`第 ${ch} 章：${n} 条${n ? '' : '（这一章没有新关系）'}`}
               onClick={() => setPick(on ? 'all' : ch)}
-              className="group flex min-w-0 max-w-[28px] flex-1 flex-col items-center justify-end gap-0.5"
+              className="min-h-7 group flex min-w-0 max-w-[28px] flex-1 flex-col items-center justify-end gap-0.5"
             >
               <span
                 className={`w-2.5 rounded-sm transition-colors ${
@@ -101,7 +101,7 @@ export function RelationTimeline({
             data-testid="nf-timeline-bar-none"
             aria-pressed={pick === null}
             onClick={() => setPick(pick === null ? 'all' : null)}
-            className={`ml-1 shrink-0 rounded border px-1.5 py-0.5 text-micro ${
+            className={`min-h-7 ml-1 shrink-0 rounded border px-1.5 py-0.5 text-micro ${
               pick === null ? 'border-warn-line-strong bg-warn-bg text-warn-ink-soft' : 'border-line text-ink-soft hover:text-ink'
             }`}
             title="这些关系没填建立章"

@@ -91,7 +91,7 @@ export function CompliancePage() {
                       <button
                         type="button"
                         onClick={() => setIgnored((prev) => [...prev, h.term])}
-                        className="rounded-md border border-line/70 px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
+                        className="min-h-7 rounded-md border border-line/70 px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
                       >
                         这是人物名 / 设定术语，忽略
                       </button>

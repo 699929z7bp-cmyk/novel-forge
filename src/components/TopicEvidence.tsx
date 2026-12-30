@@ -61,7 +61,7 @@ export function TopicEvidence({
                 aria-label={it.label}
                 onClick={() => onJump?.(it.key)}
                 disabled={!onJump}
-                className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-small transition-colors ${
+                className={`min-h-7 flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-small transition-colors ${
                   it.ok
                     ? 'border-brand/35 bg-brand/[0.04] text-ink'
                     : 'border-line bg-surface text-ink hover:border-ink-soft/50'
@@ -199,7 +199,7 @@ export function TopicEvidence({
                 disabled={readOnly}
                 aria-pressed={on}
                 onClick={() => toggleRisk(r)}
-                className={`rounded-lg border px-2.5 py-1 text-small transition-colors ${
+                className={`min-h-7 rounded-lg border px-2.5 py-1 text-small transition-colors ${
                   on
                     ? 'border-danger-line bg-danger-bg font-medium text-danger-ink-strong'
                     : 'border-line bg-surface text-ink-soft hover:border-ink-soft/60'

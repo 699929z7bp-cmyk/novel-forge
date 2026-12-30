@@ -233,7 +233,7 @@ export function AdvancedPanel({ onSignedOut }: { onSignedOut: () => void }) {
                     <button
                       type="button"
                       onClick={() => doRemoveEnv(e.name)}
-                      className="text-small text-ink-soft/85 hover:text-danger-ink"
+                      className="min-h-7 text-small text-ink-soft/85 hover:text-danger-ink"
                       aria-label={`删除环境 ${e.name}`}
                     >
                       删除

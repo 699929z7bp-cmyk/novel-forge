@@ -92,7 +92,7 @@ export function SettingBibleMenu({
                   role="menuitem"
                   data-testid="nf-export-visible"
                   disabled={current.visibleCount === 0}
-                  className="menu-item w-full px-2 py-1.5 text-left disabled:opacity-45"
+                  className="min-h-7 menu-item w-full px-2 py-1.5 text-left disabled:opacity-45"
                   onClick={() => {
                     close()
                     current.exportVisibleCsv()
@@ -108,7 +108,7 @@ export function SettingBibleMenu({
                   role="menuitem"
                   data-testid="nf-export-visible-md"
                   disabled={current.visibleCount === 0}
-                  className="menu-item w-full px-2 py-1.5 text-left disabled:opacity-45"
+                  className="min-h-7 menu-item w-full px-2 py-1.5 text-left disabled:opacity-45"
                   onClick={() => {
                     close()
                     current.exportVisibleMd()
@@ -124,7 +124,7 @@ export function SettingBibleMenu({
                   role="menuitem"
                   data-testid="nf-export-picked-csv"
                   disabled={current.pickedCount === 0}
-                  className="menu-item w-full px-2 py-1.5 text-left disabled:opacity-45"
+                  className="min-h-7 menu-item w-full px-2 py-1.5 text-left disabled:opacity-45"
                   onClick={() => {
                     close()
                     current.exportPickedCsv()
@@ -140,7 +140,7 @@ export function SettingBibleMenu({
                   role="menuitem"
                   data-testid="nf-export-picked-md"
                   disabled={current.pickedCount === 0}
-                  className="menu-item w-full px-2 py-1.5 text-left disabled:opacity-45"
+                  className="min-h-7 menu-item w-full px-2 py-1.5 text-left disabled:opacity-45"
                   onClick={() => {
                     close()
                     current.exportPickedMd()
@@ -162,7 +162,7 @@ export function SettingBibleMenu({
                 type="button"
                 role="menuitem"
                 data-testid={`nf-export-bible-${f}`}
-                className="menu-item w-full px-2 py-1.5 text-left"
+                className="min-h-7 menu-item w-full px-2 py-1.5 text-left"
                 onClick={() => {
                   close()
                   void run(f)
@@ -176,7 +176,7 @@ export function SettingBibleMenu({
               <button
                 type="button"
                 role="menuitem"
-                className="menu-item w-full px-2 py-1.5 text-left"
+                className="min-h-7 menu-item w-full px-2 py-1.5 text-left"
                 disabled={projectId == null}
                 onClick={() => {
                   close()
@@ -287,7 +287,7 @@ function ShareDialog({ projectId, onClose }: { projectId: number; onClose: () =>
               <div className="mt-1.5 flex flex-wrap items-center gap-2 text-small">
                 <button
                   type="button"
-                  className="text-brand hover:underline"
+                  className="min-h-7 text-brand hover:underline"
                   onClick={async () => {
                     await copyShareLink(s.token)
                     toast('链接已复制', 'ok')
@@ -304,7 +304,7 @@ function ShareDialog({ projectId, onClose }: { projectId: number; onClose: () =>
                 {!s.revokedAt && (
                   <button
                     type="button"
-                    className="ml-auto text-ink-soft hover:text-danger-ink hover:underline"
+                    className="min-h-7 ml-auto text-ink-soft hover:text-danger-ink hover:underline"
                     onClick={async () => {
                       await revokeShare(s.token)
                       toast('已作废：这条链接打不开了，批注还留着', 'ok')

@@ -154,7 +154,7 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
           type="button"
           aria-pressed={cat === 'all'}
           onClick={() => { setCat('all'); setShownN(24) }}
-          className={`rounded-full border px-2.5 py-1 text-small transition-colors ${
+          className={`min-h-7 rounded-full border px-2.5 py-1 text-small transition-colors ${
             cat === 'all' ? 'border-brand/45 bg-brand/8 font-medium text-brand' : 'border-line text-ink-soft hover:text-ink'
           }`}
         >
@@ -166,7 +166,7 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
             type="button"
             aria-pressed={cat === c.key}
             onClick={() => { setCat(cat === c.key ? 'all' : c.key); setShownN(24) }}
-            className={`rounded-full border px-2.5 py-1 text-small transition-colors ${
+            className={`min-h-7 rounded-full border px-2.5 py-1 text-small transition-colors ${
               cat === c.key ? 'border-brand/45 bg-brand/8 font-medium text-brand' : 'border-line text-ink-soft hover:text-ink'
             }`}
           >
@@ -178,7 +178,7 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
             type="button"
             aria-expanded={catsOpen}
             onClick={() => setCatsOpen((v) => !v)}
-            className="rounded-full border border-dashed border-line px-2.5 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
+            className="min-h-7 rounded-full border border-dashed border-line px-2.5 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
           >
             {catsOpen ? '收起分类' : `展开全部 ${index.cats.length} 类`}
           </button>
@@ -217,7 +217,7 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
         <button
           type="button"
           onClick={() => setShownN((n) => n + 24)}
-          className="w-full rounded-xl border border-dashed border-line px-3 py-2 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
+          className="min-h-7 w-full rounded-xl border border-dashed border-line px-3 py-2 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
         >
           再看 24 条 · 还有 {(result.hits.length - shownN).toLocaleString()} 条（用分类或更准的词收窄更快）
         </button>

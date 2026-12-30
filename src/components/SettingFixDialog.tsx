@@ -84,7 +84,7 @@ export function SettingFixDialog({
           <button
             onClick={onClose}
             aria-label="关闭修复面板"
-            className="shrink-0 rounded-lg border border-line px-2 py-1 text-small text-ink-soft hover:bg-paper-deep"
+            className="min-h-7 shrink-0 rounded-lg border border-line px-2 py-1 text-small text-ink-soft hover:bg-paper-deep"
           >
             ✕
           </button>

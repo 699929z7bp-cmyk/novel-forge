@@ -78,7 +78,7 @@ export function ConflictMatrix({
             type="button"
             data-testid="nf-matrix-scope"
             onClick={() => setScope('all')}
-            className="rounded-md border border-brand/45 bg-brand/8 px-2 py-0.5 text-small text-brand"
+            className="min-h-7 rounded-md border border-brand/45 bg-brand/8 px-2 py-0.5 text-small text-brand"
             title={`现在只排 ${center?.name || '主角'} 的关系圈；点一下看全部 ${all.people.length} 人（人多时这张表要横滚）`}
           >
             {center?.name || '主角'}的关系圈 {circleChars.length} 人 · 看全量 {all.people.length} 人
@@ -89,7 +89,7 @@ export function ConflictMatrix({
             type="button"
             data-testid="nf-matrix-scope-back"
             onClick={() => setScope('circle')}
-            className="rounded-md border border-line px-2 py-0.5 text-small text-ink-soft hover:text-ink"
+            className="min-h-7 rounded-md border border-line px-2 py-0.5 text-small text-ink-soft hover:text-ink"
           >
             只看 {center?.name || '主角'} 的关系圈
           </button>
@@ -106,7 +106,7 @@ export function ConflictMatrix({
             aria-pressed={onlyMain}
             data-testid="nf-matrix-main-only"
             onClick={() => setOnlyMain((v) => !v)}
-            className={`rounded-md border px-2 py-0.5 text-small transition-colors ${
+            className={`min-h-7 rounded-md border px-2 py-0.5 text-small transition-colors ${
               onlyMain ? 'border-brand/45 bg-brand/8 text-brand' : 'border-line text-ink-soft hover:text-ink'
             }`}
             title="只留主角 / 对手 / 情感线，6 人以内看得清"

@@ -114,7 +114,7 @@ function SidebarContent({
           onClick={onToggleCollapse}
           title={collapsed ? '展开侧栏' : '折叠侧栏（窄条只留八步编号）'}
           aria-label={collapsed ? '展开侧栏' : '折叠侧栏'}
-          className="shrink-0 rounded px-1 py-0.5 text-small leading-none text-ink-soft/85 hover:text-ink"
+          className="min-h-7 shrink-0 rounded px-1 py-0.5 text-small leading-none text-ink-soft/85 hover:text-ink"
         >
           {collapsed ? '›' : '‹'}
         </button>
@@ -161,7 +161,7 @@ function SidebarContent({
                 type="button"
                 onClick={() => toggleGroup(g.label)}
                 aria-expanded={!closedGroups.has(g.label)}
-                className="flex w-full items-center gap-1.5 px-3 pb-1 pt-2.5 text-small font-semibold tracking-[0.14em] text-ink-soft hover:text-ink"
+                className="min-h-7 flex w-full items-center gap-1.5 px-3 pb-1 pt-2.5 text-small font-semibold tracking-[0.14em] text-ink-soft hover:text-ink"
               >
                 <span aria-hidden="true" className="text-micro leading-none">
                   {closedGroups.has(g.label) ? '▸' : '▾'}
@@ -228,7 +228,7 @@ function SidebarContent({
             type="button"
             onClick={backup.go}
             disabled={backup.busy}
-            className="shrink-0 rounded px-1 py-0.5 text-brand hover:underline disabled:opacity-60"
+            className="min-h-7 shrink-0 rounded px-1 py-0.5 text-brand hover:underline disabled:opacity-60"
             title={backup.days === null ? '还没整库导出过，存一份到本地' : `上次整库导出 ${backup.days} 天前，再存一份`}
           >
             {backup.busy ? '导出中…' : '导出一份'}
@@ -239,7 +239,7 @@ function SidebarContent({
           onClick={() => window.dispatchEvent(new Event('nf:help'))}
           title="键盘快捷键（按 ? 也能打开）"
           aria-label="键盘快捷键"
-          className="shrink-0 rounded px-1 py-0.5 text-ink-soft hover:text-ink"
+          className="min-h-7 shrink-0 rounded px-1 py-0.5 text-ink-soft hover:text-ink"
         >
           ?
         </button>
@@ -740,7 +740,7 @@ export function Layout() {
           el.focus()
           el.scrollTo({ top: 0 })
         }}
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:border focus:border-line focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-ink focus:shadow-[var(--elev-3)] focus:outline-2 focus:outline-offset-2 focus:outline-brand/45"
+        className="min-h-7 sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:border focus:border-line focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-ink focus:shadow-[var(--elev-3)] focus:outline-2 focus:outline-offset-2 focus:outline-brand/45"
       >
         跳到主要内容
       </button>

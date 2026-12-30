@@ -51,7 +51,7 @@ export function VolumeMaterial({
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           data-testid="vol-mat-toggle"
-          className="shrink-0 rounded-lg border border-line px-2 py-0.5 text-micro text-ink-soft hover:bg-paper-deep"
+          className="min-h-7 shrink-0 rounded-lg border border-line px-2 py-0.5 text-micro text-ink-soft hover:bg-paper-deep"
         >
           {open ? '收起' : '展开素材库'}
         </button>
@@ -67,7 +67,7 @@ export function VolumeMaterial({
                 onClick={() => setField(f.key)}
                 aria-pressed={field === f.key}
                 data-testid={`vol-mat-field-${f.key}`}
-                className={`rounded-md border px-2 py-0.5 text-micro transition-colors ${
+                className={`min-h-7 rounded-md border px-2 py-0.5 text-micro transition-colors ${
                   field === f.key
                     ? 'border-brand/45 bg-brand/8 text-brand'
                     : 'border-line text-ink-soft hover:border-ink-soft/60'

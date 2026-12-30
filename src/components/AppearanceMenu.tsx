@@ -89,7 +89,7 @@ export function AppearanceMenu({ theme, onTheme }: { theme: Theme; onTheme: (nex
                 role="menuitemradio"
                 aria-checked={pref === key}
                 onClick={() => pickPref(key)}
-                className={`rounded-md px-1 py-1.5 text-small transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45 ${
+                className={`min-h-7 rounded-md px-1 py-1.5 text-small transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45 ${
                   pref === key ? 'bg-brand/8 font-medium text-brand' : 'text-ink-soft hover-solid hover:text-ink'
                 }`}
               >
@@ -108,7 +108,7 @@ export function AppearanceMenu({ theme, onTheme }: { theme: Theme; onTheme: (nex
                 role="menuitemradio"
                 aria-checked={on}
                 onClick={() => pickPalette(p.id)}
-                className="menu-item flex w-full items-center gap-2.5 px-2 py-1.5 text-left"
+                className="min-h-7 menu-item flex w-full items-center gap-2.5 px-2 py-1.5 text-left"
               >
                 <span className="flex shrink-0 overflow-hidden rounded-md ring-1 ring-line" aria-hidden>
                   {c.map((x, i) => (

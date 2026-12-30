@@ -2001,7 +2001,7 @@ function Editor({
               safeSet('nf:aside', '0')
             }}
             title="收起随查栏，正文占满宽度"
-            className="rounded-md px-1.5 py-0.5 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
+            className="min-h-7 rounded-md px-1.5 py-0.5 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
           >
             收起
           </button>
@@ -2067,7 +2067,7 @@ function Editor({
                 <span className="text-warn-ink-soft/85">覆盖前会先给库里那版留底，仍要继续？</span>
                 <button
                   onClick={() => void doOverwrite('rescue')}
-                  className="rounded-lg border border-warn-line-strong bg-surface px-2 py-1 font-medium text-warn-ink-soft hover:bg-warn-bg-strong"
+                  className="min-h-7 rounded-lg border border-warn-line-strong bg-surface px-2 py-1 font-medium text-warn-ink-soft hover:bg-warn-bg-strong"
                 >
                   确认用这份
                 </button>
@@ -2077,7 +2077,7 @@ function Editor({
               <button
                 disabled={!canEdit}
                 onClick={() => setConfirmOverwrite('rescue')}
-                className="rounded-lg border border-warn-line-strong bg-surface px-2 py-1 font-medium text-warn-ink-soft hover:bg-warn-bg-strong disabled:opacity-50"
+                className="min-h-7 rounded-lg border border-warn-line-strong bg-surface px-2 py-1 font-medium text-warn-ink-soft hover:bg-warn-bg-strong disabled:opacity-50"
               >
                 用这份
               </button>
@@ -2108,7 +2108,7 @@ function Editor({
           </span>
           <button
             onClick={() => void openHist()}
-            className="shrink-0 rounded-md px-1.5 py-0.5 text-warn-ink-soft/85 hover:bg-warn-bg-strong hover:text-warn-ink"
+            className="min-h-7 shrink-0 rounded-md px-1.5 py-0.5 text-warn-ink-soft/85 hover:bg-warn-bg-strong hover:text-warn-ink"
           >
             看历史
           </button>
@@ -2149,7 +2149,7 @@ function Editor({
             aria-label="章节标题"
             readOnly={!canEdit}
             title={titleDraft || '章节标题'}
-            className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1 py-0.5 text-sm font-semibold outline-none hover:border-line focus:border-brand focus:bg-surface read-only:pointer-events-none"
+            className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1 text-sm font-semibold min-h-7 outline-none hover:border-line focus:border-brand focus:bg-surface read-only:pointer-events-none"
             value={titleDraft}
             onChange={(e) => setTitleDraft(e.target.value)}
             placeholder="章节标题"
@@ -2233,26 +2233,26 @@ function Editor({
           >
             {(close) => (
               <div className="flex flex-col">
-                <button className="menu-item" onClick={() => { close(); void copyChapter() }} title="不带标题，直接贴投稿框">
+                <button className="min-h-7 menu-item" onClick={() => { close(); void copyChapter() }} title="不带标题，直接贴投稿框">
                   复制正文
                 </button>
                 <span aria-hidden className="my-1 h-px bg-line/70" />
-                <button className="menu-item" onClick={() => { close(); void exportChapter() }}>导出 Markdown</button>
-                <button className="menu-item" onClick={() => { close(); void exportChapter('keep') }} title="手打的全角空格原样保留">
+                <button className="min-h-7 menu-item" onClick={() => { close(); void exportChapter() }}>导出 Markdown</button>
+                <button className="min-h-7 menu-item" onClick={() => { close(); void exportChapter('keep') }} title="手打的全角空格原样保留">
                   导出（保留段首缩进）
                 </button>
-                <button className="menu-item" onClick={() => { close(); void exportChapter('pad2') }} title="每段统一补两个全角空格">
+                <button className="min-h-7 menu-item" onClick={() => { close(); void exportChapter('pad2') }} title="每段统一补两个全角空格">
                   导出（段首补两字符）
                 </button>
                 <button
-                  className="menu-item"
+                  className="min-h-7 menu-item"
                   onClick={() => { close(); void exportWord() }}
                   title="宋体小四、1.5 倍行距、段首缩进两字，直接能交"
                 >
                   导出 Word（.docx）
                 </button>
                 <button
-                  className="menu-item"
+                  className="min-h-7 menu-item"
                   onClick={() => { close(); void exportBook() }}
                   title="整本一个 .docx：章间分页、空章跳过，排版口径与「导出 Word」一致"
                   data-testid="export-book-docx"
@@ -2283,7 +2283,7 @@ function Editor({
             {(close) => (
               <div className="flex flex-col">
                 <button
-                  className="menu-item"
+                  className="min-h-7 menu-item"
                   data-testid="nf-insert-break"
                   disabled={!canEdit}
                   title="在光标处插入场景分隔（Ctrl+Shift+Enter）"
@@ -2293,7 +2293,7 @@ function Editor({
                 </button>
                 <span aria-hidden className="my-1 h-px bg-line/70" />
                 <button
-                  className="menu-item"
+                  className="min-h-7 menu-item"
                   data-testid="nf-split"
                   disabled={!canEdit}
                   title="把光标后面的内容切成下一章；拆之前自动留一版全文快照"
@@ -2310,7 +2310,7 @@ function Editor({
                   从光标处拆章
                 </button>
                 <button
-                  className="menu-item"
+                  className="min-h-7 menu-item"
                   data-testid="nf-merge"
                   data-armed={mergeArm ? 'yes' : 'no'}
                   disabled={!canEdit}
@@ -2328,7 +2328,7 @@ function Editor({
                   {mergeArm ? '确认合并（并入第 ' + chapter.index + ' 章的下一章）' : '与下一章合并'}
                 </button>
                 <button
-                  className="menu-item"
+                  className="min-h-7 menu-item"
                   data-testid="nf-move-up"
                   disabled={!canEdit || !hasPrev}
                   title={hasPrev ? '本章上移一位（章号会顺延，伏笔/追读一起搬）' : '已经是第一章，没法再上移'}
@@ -2343,7 +2343,7 @@ function Editor({
                   本章上移一位
                 </button>
                 <button
-                  className="menu-item"
+                  className="min-h-7 menu-item"
                   data-testid="nf-move-down"
                   disabled={!canEdit || !hasNext}
                   title={hasNext ? '本章下移一位' : '已经是最后一章，没法再下移'}
@@ -2484,7 +2484,7 @@ function Editor({
                 setAsideHint(null)
               }}
               data-testid="aside-hint-act"
-              className="ml-auto shrink-0 rounded-md border border-warn-line px-1.5 py-0.5 text-small text-warn-ink-strong transition-colors hover:bg-warn-line/20"
+              className="min-h-7 ml-auto shrink-0 rounded-md border border-warn-line px-1.5 py-0.5 text-small text-warn-ink-strong transition-colors hover:bg-warn-line/20"
             >
               收起章节列表
             </button>
@@ -2556,14 +2556,14 @@ function Editor({
             <button
               onClick={() => findStep(findTerm, -1)}
               title="上一处（Shift+Enter）"
-              className="rounded-md px-1.5 py-1 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
+              className="grid h-7 min-w-7 place-items-center rounded-md px-1 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
             >
               ‹
             </button>
             <button
               onClick={() => findStep(findTerm, 1)}
               title="下一处（Enter）"
-              className="rounded-md px-1.5 py-1 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
+              className="grid h-7 min-w-7 place-items-center rounded-md px-1 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
             >
               ›
             </button>
@@ -2572,7 +2572,7 @@ function Editor({
               onClick={replaceOne}
               disabled={!canEdit || !findTerm || replScope !== 'chapter'}
               title={replScope === 'chapter' ? '替换这一处，然后跳到下一个（Ctrl+Enter）' : '一次一处只支持本章；本卷 / 全书请用右边的批量替换'}
-              className="rounded-md border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-ink disabled:opacity-40"
+              className="min-h-7 rounded-md border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-ink disabled:opacity-40"
             >
               替换
             </button>
@@ -2585,7 +2585,7 @@ function Editor({
                   ? '本章全部替换（一次撤销可整批退回）'
                   : `先扫一遍${replScope === 'book' ? '全书' : '本卷'}，报出要改多少章多少处，再动手`
               }
-              className="rounded-md border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-ink disabled:opacity-40"
+              className="min-h-7 rounded-md border border-line px-2 py-1 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-ink disabled:opacity-40"
             >
               {replScope === 'chapter' ? '全部' : replScope === 'book' ? '替换全书' : '替换本卷'}
             </button>
@@ -2598,7 +2598,7 @@ function Editor({
                 setBatch(null)
               }}
               title="关闭（Esc）"
-              className="rounded-md px-1.5 py-1 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
+              className="grid h-7 min-w-7 place-items-center rounded-md px-1 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
             >
               ✕
             </button>
@@ -2646,7 +2646,7 @@ function Editor({
                 </button>
                 <button
                   onClick={() => { setBatchArm(false); setBatch(null) }}
-                  className="rounded-md border border-line px-2 py-1 text-small text-ink-soft hover:text-ink"
+                  className="min-h-7 rounded-md border border-line px-2 py-1 text-small text-ink-soft hover:text-ink"
                 >
                   取消
                 </button>
@@ -2658,7 +2658,7 @@ function Editor({
                   batchCancel.current = true
                   toast('正在停下：已经改过的章都留了底，可以整批退回')
                 }}
-                className="rounded-md border border-line px-2 py-1 text-small text-ink-soft hover:text-ink"
+                className="min-h-7 rounded-md border border-line px-2 py-1 text-small text-ink-soft hover:text-ink"
               >
                 停下
               </button>
@@ -2670,14 +2670,14 @@ function Editor({
                     data-testid="nf-batch-undo"
                     onClick={() => void undoBatch()}
                     title="按每章那条「批量替换前」快照还原"
-                    className="rounded-md border border-danger-line-strong bg-danger-bg px-2 py-1 text-small text-danger-ink-strong hover:bg-danger-bg-strong"
+                    className="min-h-7 rounded-md border border-danger-line-strong bg-danger-bg px-2 py-1 text-small text-danger-ink-strong hover:bg-danger-bg-strong"
                   >
                     撤销这次替换
                   </button>
                 )}
                 <button
                   onClick={() => setBatch(null)}
-                  className="rounded-md border border-line px-2 py-1 text-small text-ink-soft hover:text-ink"
+                  className="min-h-7 rounded-md border border-line px-2 py-1 text-small text-ink-soft hover:text-ink"
                 >
                   知道了
                 </button>
@@ -2724,7 +2724,7 @@ function Editor({
             }}
             aria-pressed={typewriter}
             title="打字机模式：输入时把光标固定在视口三分之一处，不用手动往下拖"
-            className={`rounded-md border px-2 py-0.5 transition-colors ${
+            className={`min-h-7 rounded-md border px-2 py-0.5 transition-colors ${
               typewriter ? 'border-brand/45 bg-brand/8 text-brand' : 'border-line/70 text-ink-soft hover:text-ink'
             }`}
           >
@@ -2750,7 +2750,7 @@ function Editor({
             onClick={() => (ttsPlaying ? ttsStop() : ttsRun(sentenceAt(ttsSentences, bodyEl()?.selectionStart ?? 0)))}
             disabled={!ttsSentences.length}
             title="从句首或光标所在句开始读（用的系统语音）"
-            className="rounded-md border border-line px-2 py-0.5 text-ink transition-colors hover:border-brand/45 hover:text-brand disabled:opacity-40"
+            className="min-h-7 rounded-md border border-line px-2 py-0.5 text-ink transition-colors hover:border-brand/45 hover:text-brand disabled:opacity-40"
           >
             {ttsPlaying ? '停下' : '读'}
           </button>
@@ -2758,7 +2758,7 @@ function Editor({
             type="button"
             onClick={() => ttsRun(0)}
             disabled={!ttsSentences.length}
-            className="rounded-md border border-line px-2 py-0.5 text-ink transition-colors hover:border-brand/45 hover:text-brand disabled:opacity-40"
+            className="min-h-7 rounded-md border border-line px-2 py-0.5 text-ink transition-colors hover:border-brand/45 hover:text-brand disabled:opacity-40"
           >
             从头读
           </button>
@@ -2784,7 +2784,7 @@ function Editor({
               ttsStop()
               setTtsOpen(false)
             }}
-            className="ml-auto rounded-md px-2 py-0.5 text-ink-soft/85 hover:bg-surface hover:text-ink"
+            className="min-h-7 ml-auto rounded-md px-2 py-0.5 text-ink-soft/85 hover:bg-surface hover:text-ink"
           >
             关
           </button>
@@ -2797,7 +2797,7 @@ function Editor({
           </span>
           <button
             onClick={() => setLocateTerm('')}
-            className="shrink-0 rounded-md px-1.5 py-0.5 text-warn-ink-soft/85 hover:bg-warn-bg-strong hover:text-warn-ink"
+            className="min-h-7 shrink-0 rounded-md px-1.5 py-0.5 text-warn-ink-soft/85 hover:bg-warn-bg-strong hover:text-warn-ink"
           >
             知道了
           </button>
@@ -2825,7 +2825,7 @@ function Editor({
                       key={m}
                       onClick={() => doRevise(m)}
                       disabled={!!revising}
-                      className="rounded-md border border-line px-2 py-1 text-small text-ink transition-colors hover:border-brand/45 hover:text-brand disabled:opacity-40"
+                      className="min-h-7 rounded-md border border-line px-2 py-1 text-small text-ink transition-colors hover:border-brand/45 hover:text-brand disabled:opacity-40"
                     >
                       {revising === m ? '改写中…' : REVISE_LABEL[m]}
                     </button>
@@ -2845,20 +2845,20 @@ function Editor({
                     {revised.cands.length > 1 && (
                       <button
                         onClick={nextCand}
-                        className="rounded-md border border-line px-2 py-1 text-small text-ink transition-colors hover:border-brand/45 hover:text-brand"
+                        className="min-h-7 rounded-md border border-line px-2 py-1 text-small text-ink transition-colors hover:border-brand/45 hover:text-brand"
                       >
                         换一条
                       </button>
                     )}
                     <button
                       onClick={applyRevise}
-                      className="rounded-md bg-brand px-2.5 py-1 text-small text-white transition-opacity hover:opacity-90"
+                      className="min-h-7 rounded-md bg-brand px-2.5 py-1 text-small text-white transition-opacity hover:opacity-90"
                     >
                       替换这一段
                     </button>
                     <button
                       onClick={() => setRevised(null)}
-                      className="rounded-md px-2 py-1 text-small text-ink-soft hover:text-ink"
+                      className="min-h-7 rounded-md px-2 py-1 text-small text-ink-soft hover:text-ink"
                     >
                       丢弃
                     </button>
@@ -3063,7 +3063,7 @@ function Editor({
         <button
           onClick={() => void openHist()}
           title={shownSavedAt ? `这一章已存 ${new Date(shownSavedAt).toLocaleTimeString('zh-CN', { hour12: false })} · 点开看历史版本` : '点开看这一章的历史版本'}
-          className="shrink-0 whitespace-nowrap text-right text-small tabular-nums text-ink-soft/85 transition-colors hover:text-brand"
+          className="min-h-7 min-w-7 shrink-0 whitespace-nowrap text-right text-small tabular-nums text-ink-soft/85 transition-colors hover:text-brand"
         >
           <span
             aria-hidden
@@ -3093,7 +3093,7 @@ function Editor({
             }
           }}
           title="本章批注"
-          className="shrink-0 whitespace-nowrap text-right text-small tabular-nums text-ink-soft/85 transition-colors hover:text-brand"
+          className="min-h-7 min-w-7 shrink-0 whitespace-nowrap text-right text-small tabular-nums text-ink-soft/85 transition-colors hover:text-brand"
         >
           批注{(annotations && annotations.length > 0) ? ` ${annotations.length}` : ''}
         </button>
@@ -3111,7 +3111,7 @@ function Editor({
               <span className="text-body font-medium">第 {chapter.index} 章 · 历史版本</span>
               <button
                 onClick={() => setHistOpen(false)}
-                className="rounded-md px-2 py-1 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
+                className="min-h-7 rounded-md px-2 py-1 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
               >
                 收起
               </button>
@@ -3213,7 +3213,7 @@ function Editor({
                     <div className="mt-1.5 flex items-center justify-end gap-2">
                       <button
                         onClick={() => setCompareId(compareId === s.id ? null : s.id!)}
-                        className="rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
+                        className="min-h-7 rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
                       >
                         {compareId === s.id ? '退出对照' : '对照'}
                       </button>
@@ -3223,7 +3223,7 @@ function Editor({
                       {canEdit && (
                         <button
                           onClick={() => (confirmId === s.id ? void restoreSnap(s) : setConfirmId(s.id!))}
-                          className={`rounded-md px-2 py-0.5 text-small transition-colors ${
+                          className={`min-h-7 rounded-md px-2 py-0.5 text-small transition-colors ${
                             confirmId === s.id
                               ? 'bg-danger-solid text-white'
                               : 'border border-line/70 text-ink-soft hover:border-brand/45 hover:text-brand'
@@ -3259,7 +3259,7 @@ function Editor({
                     })()
                   }}
                   title="只清机器自动留的，手动存档和危险操作留底都不动"
-                  className={`rounded-md border px-2 py-0.5 transition-colors ${clearArmed ? 'border-danger-line-strong bg-danger-bg text-danger-ink-strong' : 'border-line/70 text-ink-soft hover:border-brand/45 hover:text-brand'}`}
+                  className={`min-h-7 rounded-md border px-2 py-0.5 transition-colors ${clearArmed ? 'border-danger-line-strong bg-danger-bg text-danger-ink-strong' : 'border-line/70 text-ink-soft hover:border-brand/45 hover:text-brand'}`}
                 >
                   {clearArmed ? '确认清理（30 天前的自动存档）' : '清理 30 天前的自动存档'}
                 </button>
@@ -3286,21 +3286,21 @@ function Editor({
                   <button
                     onClick={() => setAnnFilter('all')}
                     aria-pressed={annFilter === 'all'}
-                    className={`rounded px-2 py-0.5 ${annFilter === 'all' ? 'bg-brand/8 text-brand' : 'text-ink-soft hover:text-ink'}`}
+                    className={`min-h-7 rounded px-2 py-0.5 ${annFilter === 'all' ? 'bg-brand/8 text-brand' : 'text-ink-soft hover:text-ink'}`}
                   >
                     全部{(annotations?.length ?? 0) > 0 ? ` ${annotations!.length}` : ''}
                   </button>
                   <button
                     onClick={() => setAnnFilter('open')}
                     aria-pressed={annFilter === 'open'}
-                    className={`rounded px-2 py-0.5 ${annFilter === 'open' ? 'bg-brand/8 text-brand' : 'text-ink-soft hover:text-ink'}`}
+                    className={`min-h-7 rounded px-2 py-0.5 ${annFilter === 'open' ? 'bg-brand/8 text-brand' : 'text-ink-soft hover:text-ink'}`}
                   >
                     只看未处理{(annotations ?? []).filter(isOpen).length > 0 ? ` ${(annotations ?? []).filter(isOpen).length}` : ''}
                   </button>
                 </div>
                 <button
                   onClick={() => setAnnOpen(false)}
-                  className="rounded-md px-2 py-1 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
+                  className="min-h-7 rounded-md px-2 py-1 text-small text-ink-soft hover:bg-paper-deep hover:text-ink"
                 >
                   收起
                 </button>
@@ -3378,13 +3378,13 @@ function Editor({
                                 setReplyFor(null)
                                 setReplyBody('')
                               }}
-                              className="rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft"
+                              className="min-h-7 rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft"
                             >
                               取消
                             </button>
                             <button
                               onClick={() => void saveReply(a)}
-                              className="rounded-md bg-brand px-2 py-0.5 text-small text-paper"
+                              className="min-h-7 rounded-md bg-brand px-2 py-0.5 text-small text-paper"
                             >
                               记下回复
                             </button>
@@ -3394,7 +3394,7 @@ function Editor({
                       <div className="mt-1.5 flex flex-wrap items-center justify-end gap-2">
                         <button
                           onClick={() => jumpToAnn(a)}
-                          className="rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
+                          className="min-h-7 rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
                         >
                           定位
                         </button>
@@ -3403,27 +3403,27 @@ function Editor({
                             setReplyFor(replyFor === a.id ? null : a.id!)
                             setReplyBody(a.reply ?? '')
                           }}
-                          className="rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
+                          className="min-h-7 rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
                         >
                           {a.reply ? '改回复' : '回复'}
                         </button>
                         <button
                           onClick={() => void toggleAnnStatus(a)}
-                          className="rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
+                          className="min-h-7 rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
                         >
                           {open ? '标记已处理' : '重新打开'}
                         </button>
                         {annConfirmId === a.id ? (
                           <button
                             onClick={() => void deleteAnn(a.id!)}
-                            className="rounded-md bg-danger-solid px-2 py-0.5 text-small text-white"
+                            className="min-h-7 rounded-md bg-danger-solid px-2 py-0.5 text-small text-white"
                           >
                             确认删除
                           </button>
                         ) : (
                           <button
                             onClick={() => setAnnConfirmId(a.id!)}
-                            className="rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
+                            className="min-h-7 rounded-md border border-line/70 px-2 py-0.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
                           >
                             删除
                           </button>
@@ -3469,7 +3469,7 @@ function AsideCard({
           aria-expanded={!collapsed}
           aria-controls={`aside-body-${id}`}
           title={collapsed ? '展开这一卡' : '收起这一卡'}
-          className="flex min-w-0 flex-1 items-center gap-1.5 rounded text-left text-small text-ink-soft/85 hover:text-ink"
+          className="min-h-7 flex min-w-0 flex-1 items-center gap-1.5 rounded text-left text-small text-ink-soft/85 hover:text-ink"
         >
           <svg
             width="10"
@@ -3522,7 +3522,7 @@ function SegGroup<T extends string>({
               key={v}
               onClick={() => onPick(v)}
               aria-pressed={on}
-              className={`px-1.5 py-0.5 transition-colors ${
+              className={`min-h-7 px-1.5 py-0.5 transition-colors ${
                 on ? 'bg-brand/8 text-brand' : 'text-ink-soft/85 hover:bg-surface hover:text-ink'
               }`}
             >
@@ -3559,7 +3559,7 @@ function TypeGroup({
               key={o}
               onClick={() => onPick(o)}
               aria-pressed={on}
-              className={`px-1.5 py-0.5 tabular-nums transition-colors ${
+              className={`min-h-7 px-1.5 py-0.5 tabular-nums transition-colors ${
                 on ? 'bg-brand/8 text-brand' : 'text-ink-soft/85 hover:bg-surface hover:text-ink'
               }`}
             >
@@ -3613,7 +3613,7 @@ const ChapterListItem = memo(
         data-state={done ? 'done' : empty ? 'empty' : 'draft'}
         onClick={() => onPick(c.chapterId)}
         style={{ height: LIST_ROW }}
-        className={`flex w-full items-center gap-2 rounded-lg px-2 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] ${active ? 'bg-surface shadow-sm' : 'hover:bg-surface/60'}`}
+        className={`min-h-7 flex w-full items-center gap-2 rounded-lg px-2 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] ${active ? 'bg-surface shadow-sm' : 'hover:bg-surface/60'}`}
       >
         {done ? (
           <span aria-hidden className="h-4 w-[2px] shrink-0 rounded-full bg-brand" />
@@ -4047,7 +4047,7 @@ function ManuscriptInner() {
               title="收起章节列表（Ctrl+B）：正文区多出 224px，随查才开得起来"
               aria-label="收起章节列表"
               data-testid="nf-list-collapse"
-              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-ink-soft/85 transition-colors hover:bg-surface hover:text-ink"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-soft/85 transition-colors hover:bg-surface hover:text-ink"
             >
               <span aria-hidden>‹</span>
             </button>
@@ -4071,7 +4071,7 @@ function ManuscriptInner() {
               /* 计数只放进 title：三个数一摆（全部 120 / 未写 118 / 定稿 40）224px 就装不下，
                  要么折行、要么把「定稿」挤出边。列表每行自己带状态，计数不是非要占位置。 */
               title={`${label} ${n} 章`}
-              className={`whitespace-nowrap rounded-md px-1.5 py-0.5 text-small transition-colors ${
+              className={`min-h-7 whitespace-nowrap rounded-md px-1.5 py-0.5 text-small transition-colors ${
                 filter === k ? 'bg-surface text-ink shadow-sm ring-1 ring-line/70' : 'text-ink-soft/85 hover:text-ink'
               }`}
             >
@@ -4096,7 +4096,7 @@ function ManuscriptInner() {
               setFilter('all')
               setQ('')
             }}
-            className="border-b border-line px-2.5 py-1 text-left text-small text-warn-ink-soft transition-colors hover:bg-warn-bg"
+            className="min-h-7 border-b border-line px-2.5 py-1 text-left text-small text-warn-ink-soft transition-colors hover:bg-warn-bg"
           >
             当前第 {active.index} 章被筛掉了 · 显示全部
           </button>

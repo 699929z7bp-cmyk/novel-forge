@@ -315,7 +315,7 @@ export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }
                   type="button"
                   onClick={() => pickSource(s.key)}
                   disabled={busy}
-                  className={`flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1.5 text-small transition-colors ${
+                  className={`min-h-7 flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1.5 text-small transition-colors ${
                     active
                       ? 'border-warn-dot bg-warn-bg-strong text-warn-ink'
                       : 'border-line bg-paper text-ink-soft hover:bg-paper-deep'
@@ -338,7 +338,7 @@ export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }
                       type="button"
                       onClick={() => pickGender(g)}
                       disabled={busy}
-                      className={`px-3 py-1.5 text-small transition-colors ${
+                      className={`min-h-7 px-3 py-1.5 text-small transition-colors ${
                         gender === g
                           ? 'bg-warn-bg-strong text-warn-ink'
                           : 'bg-paper text-ink-soft hover:bg-paper-deep'
