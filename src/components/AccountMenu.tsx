@@ -1,26 +1,36 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { signout } from '../lib/sync'
 import { toast } from '../lib/toast'
 import { notifyAuthChanged, useAuth } from '../lib/useAuth'
+import { PLAN_CHANGED, loadPlan, planOf } from '../lib/license'
 import { Popover } from './Popover'
 import { Kbd } from './ui'
 
 /**
- * 顶栏账号入口：头像 + 昵称，点开是套餐、邀请、备份、帮助、快捷键与退出。
+ * 顶栏账号入口：一行身份摘要 + 五个去处。
+ *
+ * 菜单只放「真正不同的去处」。之前八项里「偏好设置 / 账号与安全」两个名字打到同一个
+ * 页面（只差 query），「权益与席位」又要再点三次才看得见档位——菜单越长，越像导航栏，
+ * 越没人看。现在四项 + 退出：
+ *   偏好设置（Ctrl ,）· 云端与协作 · 数据与备份 · 关于墨稿 · 退出登录
+ * 账号安全在「偏好设置 → 账号与安全」里，档位直接写进头部身份行，快捷键在顶栏 `?`。
  *
  * 这里没有「未登录」分支：FirstRunGate 没令牌就回 /login，工作台里渲染不到未登录态。
- * 留一段永不渲染的「本机模式」菜单，只会让人误以为这个产品支持纯离线写作。
- *
- * 菜单不做成「只有三个设置项」：套餐、邀请、备份、帮助、快捷键都在这里，
- * 因为顶栏是用户唯一一定会看到的地方，把收费和支持藏进设置页三层，
- * 等于没有。退出链路仍复用 signout，不在这里新写登录 / 注销。
  */
 export function AccountMenu({ todayHint }: { todayHint?: string }) {
   const { who } = useAuth()
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
+  const [planName, setPlanName] = useState(() => planOf(loadPlan()).name)
   const display = who || '账号'
+
+  // 授权页激活后档位会变，头部要跟着变，不必刷新
+  useEffect(() => {
+    const onPlan = () => setPlanName(planOf(loadPlan()).name)
+    window.addEventListener(PLAN_CHANGED, onPlan)
+    return () => window.removeEventListener(PLAN_CHANGED, onPlan)
+  }, [])
 
   const logout = async () => {
     setBusy(true)
@@ -45,6 +55,7 @@ export function AccountMenu({ todayHint }: { todayHint?: string }) {
     <Popover
       align="right"
       panelRole="menu"
+      menuNav
       offset="mt-1.5"
       label="账号菜单"
       panelClassName="w-[236px] overflow-hidden p-1.5"
@@ -69,21 +80,10 @@ export function AccountMenu({ todayHint }: { todayHint?: string }) {
     >
       {(close) => (
         <>
-          <div className="px-2 pb-1 pt-1.5">
-            <div className="text-small tracking-[0.12em] text-ink-soft/85">已登录</div>
-            <div className="mt-0.5 truncate text-body font-medium">{display}</div>
-          </div>
-
-          <div className={group}>
-            <Link to="/settings?tab=plan" onClick={close} role="menuitem" className={item}>
-              <span>权益与席位</span>
-            </Link>
-            <Link to="/settings?tab=sync" onClick={close} role="menuitem" className={item}>
-              <span>邀请成员</span>
-            </Link>
-            <Link to="/settings?tab=data" onClick={close} role="menuitem" className={item}>
-              <span>数据与备份</span>
-            </Link>
+          {/* 一行身份摘要：名字 + 档位。原来「已登录」那行是废话，删掉后 60 px 变 24 px */}
+          <div className="flex items-baseline gap-1.5 px-2 pb-1.5 pt-1">
+            <span className="truncate text-body font-medium leading-6">{display}</span>
+            <span className="shrink-0 text-small leading-6 text-ink-soft">· {planName}</span>
           </div>
 
           <div className={group}>
@@ -94,26 +94,17 @@ export function AccountMenu({ todayHint }: { todayHint?: string }) {
                 <Kbd>,</Kbd>
               </span>
             </Link>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                close()
-                window.dispatchEvent(new Event('nf:help'))
-              }}
-              className={item}
-            >
-              <span>键盘快捷键</span>
-              <Kbd>?</Kbd>
-            </button>
-            <Link to="/settings?tab=about" onClick={close} role="menuitem" className={item}>
-              <span>帮助与反馈</span>
+            <Link to="/settings?tab=sync" onClick={close} role="menuitem" className={item}>
+              <span>云端与协作</span>
+            </Link>
+            <Link to="/settings?tab=data" onClick={close} role="menuitem" className={item}>
+              <span>数据与备份</span>
             </Link>
           </div>
 
           <div className={group}>
-            <Link to="/settings?tab=account" onClick={close} role="menuitem" className={item}>
-              <span>账号与安全</span>
+            <Link to="/settings?tab=about" onClick={close} role="menuitem" className={item}>
+              <span>关于墨稿</span>
             </Link>
           </div>
 

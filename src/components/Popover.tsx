@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { useFocusTrap } from '../lib/useFocusTrap'
 
 const cls = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(' ')
@@ -22,6 +22,7 @@ export function Popover({
   label,
   offset = 'mt-1',
   defaultOpen = false,
+  menuNav = false,
   onClose,
 }: {
   trigger: (state: { open: boolean; toggle: () => void }) => ReactNode
@@ -34,6 +35,12 @@ export function Popover({
   offset?: string
   /** 首次挂载就展开（用于「第一次进来自动弹一次」的引导态） */
   defaultOpen?: boolean
+  /**
+   * 菜单键盘导航：打开即聚焦第一项，↑ ↓ Home End 在项间走。
+   * 只给 role=menu 的真菜单开；导出、主题这类「点一下就关」的浮层不开，
+   * 免得没有角色的容器里到处乱跳。
+   */
+  menuNav?: boolean
   /** 每次关掉时回调：不管是点外面、按 Esc 还是点触发器 */
   onClose?: () => void
 }) {
@@ -53,7 +60,11 @@ export function Popover({
 
   useEffect(() => {
     if (!open) return
+    // 先记触发器，再移焦点：顺序反了，Esc 会把焦点还给菜单项
     opener.current = document.activeElement as HTMLElement | null
+    if (menuNav) {
+      panel.current?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')?.focus()
+    }
     const onDown = (e: PointerEvent) => {
       if (root.current && !root.current.contains(e.target as Node)) close()
     }
@@ -70,7 +81,25 @@ export function Popover({
       document.removeEventListener('pointerdown', onDown)
       document.removeEventListener('keydown', onKey)
     }
-  }, [open, close])
+  }, [open, close, menuNav])
+
+  /** 菜单内上下走：不包裹焦点陷阱，只在 menuitem 之间循环 */
+  const onPanelKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!menuNav) return
+    const list = Array.from(
+      panel.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ?? [],
+    )
+    if (!list.length) return
+    const at = list.indexOf(document.activeElement as HTMLElement)
+    let to = -1
+    if (e.key === 'ArrowDown') to = at < 0 ? 0 : (at + 1) % list.length
+    else if (e.key === 'ArrowUp') to = at <= 0 ? list.length - 1 : at - 1
+    else if (e.key === 'Home') to = 0
+    else if (e.key === 'End') to = list.length - 1
+    else return
+    e.preventDefault()
+    list[to]?.focus()
+  }
 
   return (
     <div ref={root} className="relative">
@@ -82,6 +111,7 @@ export function Popover({
           aria-modal={panelRole === 'dialog' ? true : undefined}
           aria-label={label}
           tabIndex={panelRole === 'dialog' ? -1 : undefined}
+          onKeyDown={onPanelKeyDown}
           className={cls(
             'menu-paper absolute top-full z-50',
             offset,
