@@ -110,7 +110,7 @@ await gotoVerify(page)
 /* ---- 1. 作者身份：写权限在 ---- */
 console.log('STEP  作者身份：删除按钮 / 手动录入存在')
 check('作者可见删除按钮', await page.getByRole('button', { name: '删除' }).count() >= 1, true)
-check('手动录入区块存在', await page.getByText('手动录入', { exact: true }).count() >= 1, true)
+check('粘贴书单区块存在', await page.getByRole('button', { name: '粘贴书单' }).count() >= 1, true)
 
 /* ---- 2. 只读身份：横幅 + 门控 ---- */
 console.log('STEP  切只读身份（不刷新）')
@@ -148,7 +148,8 @@ check('录入后 benchmarks 含新书', after.includes('冒烟书A') && after.in
 console.log('STEP  AI 说明页：四处功能清单')
 await page.goto(`${BASE}/#/ai`)
 await page.waitForSelector('text=现在能在哪用', { timeout: 15000 })
-check('说明页写四处', await page.getByText(/四处。共同点/).count() >= 1, true)
+// 0.9.1：AI 说明页已从「四处」改成「三处」，这条断言一直没跟着改（本脚本不在 test:gate 里，漂了很久）
+check('说明页写三处', await page.getByText(/三个入口。共同点/).count() >= 1, true)
 check('说明页含大纲页', await page.getByText(/大纲/, { exact: false }).count() >= 1, true)
 
 /* ---- 6. AI 测试连接：未签知情书不发送任何外发请求（P0-A1） ---- */

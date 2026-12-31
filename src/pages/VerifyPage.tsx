@@ -1,30 +1,65 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import type { BenchmarkRow } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
 import {
-  PageHeader, Section, EmptyHint, Badge, Chip, Btn, Select,
+  PageHeader, Section, EmptyHint, Badge, Chip, Btn, Select, Segmented,
   TableBox, THead, Th, Tr, Td,
 } from '../components/ui'
 import { CoverThumb, RankMedal, MovementBadge } from '../components/rankBits'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { DsImportPanel } from '../components/DsImportPanel'
 import { BenchManualEntry } from '../components/BenchManualEntry'
-import { readDsKey, dsBoardEntries } from '../lib/daosearch'
+import { readDsKey, dsBoardEntries, dsSourceZh, dsStatusZh } from '../lib/daosearch'
 import { can, ROLE_HINT } from '../lib/permission'
 import { useRole } from '../lib/useRole'
 import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
 
+/* ---------------- 视图与筛选：隔几天回来还得是上次那张表 ---------------- */
+
+type ViewKind = 'card' | 'table'
+type Filters = { source: string; genre: string; status: string; words: string }
+
+const VIEW_KEY = 'nf:verify-view'
+const FILTER_KEY = 'nf:verify-filter'
+const EMPTY_FILTERS: Filters = { source: '', genre: '', status: '', words: '' }
+
+function readView(): ViewKind {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'card' ? 'card' : 'table'
+  } catch {
+    return 'table'
+  }
+}
+
+function readFilters(): Filters {
+  try {
+    const raw = localStorage.getItem(FILTER_KEY)
+    if (!raw) return EMPTY_FILTERS
+    const o = JSON.parse(raw) as Partial<Filters>
+    return {
+      source: o.source ?? '',
+      genre: o.genre ?? '',
+      status: o.status ?? '',
+      words: o.words ?? '',
+    }
+  } catch {
+    return EMPTY_FILTERS
+  }
+}
+
 /**
- * 对标榜单页（原「验证」）：只做一件事——从 DaoSearch 拉公开热度榜，
- * 勾选导入作对标参考。热度榜不含首订 / 均订，本页不做市场结论判定。
+ * 对标榜单页（原「验证」）：收几本同类热门书做参照。
  *
- * 已导入对标按名次从上到下排列；可「刷新名次」回查最新排名与升降。
- * 书多了能按平台 / 题材 / 状态 / 字数筛；卡片与表格两种视图；
- * 每行「与我的书对比」带书名跳到方向页做对照。
+ * 页面顺序按「作者真正会看的东西」排：先看自己已收的台账（并可在这里筛、换视图），
+ * 再往下才是「添加对标」——粘贴书单与联网榜单两个 Tab，粘贴是默认，因为不依赖
+ * 第三方 Key 也能用；联网只取月票 / 读者数 / 收藏等公开热度，首订、均订拉不到。
+ *
+ * 台账按名次排列，可「刷新名次」回查最新排名与升降；每行「与我的书对比」带书名
+ * 跳到方向页做对照。写操作（导入 / 录入 / 删除 / 刷新）按角色裁决，只读 / 运营只看。
  */
 function RankingsInner() {
   const projectId = useApp((s) => s.currentProjectId)!
@@ -33,22 +68,44 @@ function RankingsInner() {
     () => db.benchmarks.where('projectId').equals(projectId).toArray(),
     [projectId],
   )
-  // 对标书是按项目同步的共享调研数据：写操作（导入 / 删除 / 刷新）按角色裁决，
-  // 只读 / 运营只能看。身份在别的窗口改了，这里跟着变，不用刷新。
+  // 对标书是按项目同步的共享调研数据：写操作按角色裁决，只读 / 运营只能看。
+  // 身份在别的窗口改了，这里跟着变，不用刷新。
   const role = useRole()
   /** 对标书属选题 / 规划材料：作者、编辑可写，运营、只读只读 */
   const canEdit = can(role, 'plan')
+
   const [refreshing, setRefreshing] = useState(false)
-  /** 视图与筛选 */
-  const [view, setView] = useState<'card' | 'table'>('card')
-  const [fSource, setFSource] = useState('')
-  const [fGenre, setFGenre] = useState('')
-  const [fStatus, setFStatus] = useState('')
-  const [fWords, setFWords] = useState('')
+  /** 视图与筛选（localStorage 记住，回来还在原处） */
+  const [view, setView] = useState<ViewKind>(readView)
+  const [filters, setFilters] = useState<Filters>(readFilters)
+  const { source: fSource, genre: fGenre, status: fStatus, words: fWords } = filters
+  const setFilter = (key: keyof Filters) => (v: string) =>
+    setFilters((prev) => ({ ...prev, [key]: v }))
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(VIEW_KEY, view)
+    } catch {
+      /* 隐私模式：只在本次会话记住 */
+    }
+  }, [view])
+  useEffect(() => {
+    try {
+      localStorage.setItem(FILTER_KEY, JSON.stringify(filters))
+    } catch {
+      /* 同上 */
+    }
+  }, [filters])
+
+  /** 添加对标：默认停在「粘贴书单」，联网面板首次打开才挂载（挂载即自动取榜，耗额度） */
+  const [addTab, setAddTab] = useState<'paste' | 'net'>('paste')
+  const [netVisited, setNetVisited] = useState(false)
+  /** 「怎么用」默认收起：看一次就够，别一直占着首屏 */
+  const [howOpen, setHowOpen] = useState(false)
 
   /** 已有书名（去空格小写），联网导入时去重 */
   const existingTitles = useMemo(
-    () => new Set((benchmarks ?? []).map((b) => b.title.replace(/\s+/g, '').toLowerCase())),
+    () => new Set((benchmarks ?? []).map((b) => (b.title ?? '').replace(/\s+/g, '').toLowerCase())),
     [benchmarks],
   )
 
@@ -96,14 +153,9 @@ function RankingsInner() {
   }, [rows, fSource, fGenre, fStatus, fWords])
 
   const hasFilter = !!(fSource || fGenre || fStatus || fWords)
-  const clearFilters = () => {
-    setFSource('')
-    setFGenre('')
-    setFStatus('')
-    setFWords('')
-  }
+  const clearFilters = () => setFilters(EMPTY_FILTERS)
   const compareWith = (b: BenchmarkRow) => {
-    const title = b.title.trim()
+    const title = (b.title ?? '').trim()
     navigate(`/direction?compare=${encodeURIComponent(title)}`)
   }
 
@@ -140,7 +192,7 @@ function RankingsInner() {
     const key = readDsKey()
     const mine = (benchmarks ?? []).filter((b) => b.source && b.sourceBookId && b.board)
     if (!key) {
-      toast('先在上方填入 DaoSearch Key 再刷新名次', 'error')
+      toast('先在上方「联网榜单」填入 DaoSearch Key 再刷新名次', 'error')
       return
     }
     if (!mine.length) {
@@ -191,7 +243,7 @@ function RankingsInner() {
       <PageHeader
         step="◇"
         title="市场调研 · 对标榜单"
-        desc="可选调研，不占主线八步。从 DaoSearch 拉公开热度榜（月票 / 读者数 / 收藏），挑几本同类热门书对照题材与卖点。热度榜不含首订、均订。"
+        desc="可选调研，不占主线八步。收几本同类热门书作参照：看这一类的字数区间、题材分布与当下人气。"
       />
 
       {!canEdit && (
@@ -201,66 +253,55 @@ function RankingsInner() {
         </div>
       )}
 
-      <Section
-        title="联网榜单"
-        desc="选平台 → 取榜单 → 拉取条目，勾选后导入；已在库里的书自动跳过。"
-      >
-        <DsImportPanel projectId={projectId} existingTitles={existingTitles} canEdit={canEdit} />
-      </Section>
-
-      <Section
-        title="手动录入"
-        desc="联网拉不到时的退路：网页版被跨域拦截、旧桌面版、当日额度用尽，都可粘贴书单录入。"
-      >
-        <BenchManualEntry projectId={projectId} existingTitles={existingTitles} canEdit={canEdit} />
-      </Section>
-
+      {/* 台账第一块：打开这页先看见自己收的书，而不是先看见一个 Key 输入框 */}
       <Section
         title="已导入对标"
-        desc="来自热度榜的参考书目，按名次排列，只作人气对照，可随时移除。"
+        desc="本项目收录的对标书，按名次排列；只作人气对照，可随时移除。"
         actions={
-          <div className="flex items-center gap-2">
-            <div className="flex rounded-md border border-line p-0.5" role="group" aria-label="视图切换">
-              <button
-                type="button"
-                onClick={() => setView('card')}
-                className={`h-7 rounded px-2 text-small transition-colors ${view === 'card' ? 'bg-brand/25 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
-              >
-                卡片
-              </button>
-              <button
-                type="button"
-                onClick={() => setView('table')}
-                className={`h-7 rounded px-2 text-small transition-colors ${view === 'table' ? 'bg-brand/25 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
-              >
-                表格
-              </button>
+          rows.length > 0 ? (
+            <div className="flex items-center gap-2">
+              <div className="flex rounded-md border border-line p-0.5" role="group" aria-label="视图切换">
+                <button
+                  type="button"
+                  onClick={() => setView('card')}
+                  className={`h-7 rounded px-2 text-small transition-colors ${view === 'card' ? 'bg-brand/25 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
+                >
+                  卡片
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setView('table')}
+                  className={`h-7 rounded px-2 text-small transition-colors ${view === 'table' ? 'bg-brand/25 font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
+                >
+                  表格
+                </button>
+              </div>
+              <Btn size="sm" onClick={() => void refreshRanks()} disabled={refreshing || !canEdit}>
+                {refreshing ? '刷新中…' : '刷新名次'}
+              </Btn>
+              {canEdit && (
+                <ConfirmButton
+                  title={`清空全部对标书（共 ${rows.length} 本）`}
+                  onConfirm={() => void clearAll()}
+                  className="inline-flex h-8 items-center rounded-md border border-danger-line/60 px-2 text-small text-danger-ink transition-colors hover:bg-danger-bg"
+                >
+                  清空
+                </ConfirmButton>
+              )}
+              <Badge tone="brand">{rows.length} 本</Badge>
             </div>
-            <Btn size="sm" onClick={() => void refreshRanks()} disabled={refreshing || !rows.length || !canEdit}>
-              {refreshing ? '刷新中…' : '刷新名次'}
-            </Btn>
-            {rows.length > 0 && canEdit && (
-              <ConfirmButton
-                title={`清空全部对标书（共 ${rows.length} 本）`}
-                onConfirm={() => void clearAll()}
-                className="inline-flex h-8 items-center rounded-md border border-danger-line/60 px-2 text-small text-danger-ink transition-colors hover:bg-danger-bg"
-              >
-                清空
-              </ConfirmButton>
-            )}
-            <Badge tone="brand">{rows.length} 本</Badge>
-          </div>
+          ) : null
         }
       >
         {rows.length > 0 && (
           <div className="mb-4 flex flex-wrap items-end gap-2 rounded-lg border border-line/70 bg-paper/60 px-3 py-2.5">
-            <FilterSelect label="平台" value={fSource} onChange={setFSource} options={sources.map((s) => [s, s])} />
-            <FilterSelect label="题材" value={fGenre} onChange={setFGenre} options={genres.map((g) => [g, g])} />
-            <FilterSelect label="状态" value={fStatus} onChange={setFStatus} options={statuses.map((s) => [s, s])} />
+            <FilterSelect label="平台" value={fSource} onChange={setFilter('source')} options={sources.map((s) => [s, dsSourceZh(s)])} />
+            <FilterSelect label="题材" value={fGenre} onChange={setFilter('genre')} options={genres.map((g) => [g, g])} />
+            <FilterSelect label="状态" value={fStatus} onChange={setFilter('status')} options={statuses.map((s) => [s, dsStatusZh(s).zh])} />
             <FilterSelect
               label="字数"
               value={fWords}
-              onChange={setFWords}
+              onChange={setFilter('words')}
               options={[
                 ['lt50', '50 万以下'],
                 ['50-100', '50–100 万'],
@@ -279,9 +320,9 @@ function RankingsInner() {
 
         {rows.length === 0 ? (
           <EmptyHint>
-            <div className="text-sm font-semibold text-ink">还没有对标书</div>
+            <div className="text-sm font-semibold text-ink">台账还空着</div>
             <p className="mx-auto mt-2 max-w-md text-small leading-relaxed text-ink-soft">
-              用上方「联网榜单」从 DaoSearch 挑几本同题材的热门书勾选导入。热度榜只反映当下人气，不含首订、均订。
+              往下拉到「添加对标」：粘一条书单就能录下第一本（不用联网），也可以切到「联网榜单」从 DaoSearch 勾几本同类热门书。
             </p>
           </EmptyHint>
         ) : filtered.length === 0 ? (
@@ -290,10 +331,10 @@ function RankingsInner() {
             <Btn size="sm" className="mt-3" variant="outline" onClick={clearFilters}>清空筛选看全部</Btn>
           </EmptyHint>
         ) : view === 'table' ? (
-          <TableBox minWidth={680}>
+          <TableBox minWidth={620}>
             <THead>
               <Tr>
-                <Th className="w-10">名次</Th>
+                <Th className="w-8">名次</Th>
                 <Th>书名</Th>
                 <Th>作者</Th>
                 <Th>平台</Th>
@@ -305,7 +346,7 @@ function RankingsInner() {
             </THead>
             <tbody>
               {filtered.map((b) => {
-                const done = b.status === '完结' || b.status === 'completed'
+                const st = dsStatusZh(b.status)
                 return (
                   <Tr key={b.id}>
                     <Td className="tabular-nums">
@@ -316,22 +357,28 @@ function RankingsInner() {
                       <MovementBadge kind={b.movement} />
                     </Td>
                     <Td>{b.author || '佚名'}</Td>
-                    <Td>{b.source || '—'}</Td>
-                    <Td className="tabular-nums">{b.words > 0 ? `${b.words} 万` : '—'}</Td>
-                    <Td>{b.status ? <Badge tone={done ? 'brand' : 'muted'}>{done ? '完结' : '连载'}</Badge> : '—'}</Td>
+                    <Td className="whitespace-nowrap">{dsSourceZh(b.source ?? '') || '—'}</Td>
+                    <Td className="whitespace-nowrap tabular-nums">{b.words > 0 ? `${b.words} 万` : '—'}</Td>
+                    <Td className="whitespace-nowrap">
+                      {st.zh ? (
+                        <Badge tone={st.done ? 'brand' : st.paused ? 'warn' : 'muted'}>{st.zh}</Badge>
+                      ) : (
+                        '—'
+                      )}
+                    </Td>
                     <Td>
                       <div className="flex flex-wrap gap-1">
                         {(b.tags ?? []).slice(0, 4).map((t) => <Chip key={t}>{t}</Chip>)}
                       </div>
                     </Td>
                     <Td>
-                      <div className="flex items-center justify-end gap-2">
-                        <Btn size="xs" variant="ghost" onClick={() => compareWith(b)}>与我的书对比</Btn>
+                      <div className="flex items-center justify-end gap-1">
+                        <Btn size="xs" variant="ghost" title="与我的书逐项对比" onClick={() => compareWith(b)}>对比</Btn>
                         {canEdit && (
                           <ConfirmButton
                             title={`删除《${b.title || '未命名'}》`}
                             onConfirm={() => void remove(b)}
-                            className="text-small text-ink-soft/85 transition-colors hover:text-danger-ink"
+                            className="inline-flex h-7 items-center whitespace-nowrap px-1 text-small text-ink-soft/85 transition-colors hover:text-danger-ink"
                           >
                             删除
                           </ConfirmButton>
@@ -346,7 +393,7 @@ function RankingsInner() {
         ) : (
           <div className="space-y-2">
             {filtered.map((b) => {
-              const done = b.status === '完结' || b.status === 'completed'
+              const st = dsStatusZh(b.status)
               return (
                 <div
                   key={b.id}
@@ -364,8 +411,8 @@ function RankingsInner() {
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-small text-ink-soft">
                       <span>{b.author || '佚名'}</span>
                       {b.words > 0 && <span className="tabular-nums">{b.words} 万字</span>}
-                      {b.status ? (
-                        <Badge tone={done ? 'brand' : 'muted'}>{done ? '完结' : '连载'}</Badge>
+                      {st.zh ? (
+                        <Badge tone={st.done ? 'brand' : st.paused ? 'warn' : 'muted'}>{st.zh}</Badge>
                       ) : (
                         <span className="text-ink-soft/60">—</span>
                       )}
@@ -401,6 +448,43 @@ function RankingsInner() {
         )}
       </Section>
 
+      {/* 添加对标：粘贴是默认（不依赖第三方 Key），联网是可选增强 */}
+      <Section
+        title="添加对标"
+        desc={
+          addTab === 'paste'
+            ? '不联网也能用：每行一本，只有书名必填。'
+            : '选平台 → 取榜单 → 拉取条目，勾选后导入；已在库里的书自动跳过。'
+        }
+      >
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <Segmented
+            value={addTab === 'paste' ? '粘贴书单' : '联网榜单'}
+            options={['粘贴书单', '联网榜单'] as const}
+            onChange={(v) => {
+              const next = v === '粘贴书单' ? 'paste' : 'net'
+              setAddTab(next)
+              if (next === 'net') setNetVisited(true)
+            }}
+            label="添加对标的方式"
+          />
+          <span className="text-small leading-relaxed text-ink-soft/85">
+            {addTab === 'paste'
+              ? '联网拉不到时（网页版、旧桌面版、额度用尽）就走这里。'
+              : '只取月票 / 读者数 / 收藏等公开热度。'}
+          </span>
+        </div>
+
+        <div className={addTab === 'paste' ? '' : 'hidden'}>
+          <BenchManualEntry projectId={projectId} existingTitles={existingTitles} canEdit={canEdit} />
+        </div>
+        {netVisited && (
+          <div className={addTab === 'net' ? '' : 'hidden'}>
+            <DsImportPanel projectId={projectId} existingTitles={existingTitles} canEdit={canEdit} />
+          </div>
+        )}
+      </Section>
+
       {/* 合规自查原来零入口（手敲地址才能进）：发书前最该看的一页，挂在调研这一页底下 */}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-line/70 bg-paper/60 px-4 py-2.5 text-small leading-relaxed text-ink-soft">
         <span>选题名、简介、前三章会不会被平台多问一句？</span>
@@ -409,9 +493,32 @@ function RankingsInner() {
         </Link>
       </div>
 
-      <div className="rounded-lg border border-line/70 bg-paper/60 px-4 py-3 text-small leading-relaxed text-ink-soft">
-        <span className="font-medium text-ink">怎么用：</span>
-        挑几本同题材、同量级的热门书，对照题材、标签和简介看市场在追捧什么；点「与我的书对比」带着书名去方向页，把它的爽点、基调填进六维，看看能不能写出差别。热度不等于这本书能成，首订、均订不公开展示，需要自己到平台分类榜核对。
+      {/* 怎么用：看一次就够，折起来不占首屏 */}
+      <div className="overflow-hidden rounded-lg border border-line/70 bg-paper/60">
+        <button
+          type="button"
+          onClick={() => setHowOpen((v) => !v)}
+          aria-expanded={howOpen}
+          className="flex min-h-7 w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-small leading-relaxed text-ink-soft transition-colors hover:bg-paper-deep/40"
+        >
+          <span>
+            <span className="font-medium text-ink">怎么用</span>
+            <span className="ml-2">挑几本同类、同量级的热门书，对照题材与标签，再点「与我的书对比」去方向页定六维。</span>
+          </span>
+          <span aria-hidden className={`shrink-0 transition-transform ${howOpen ? 'rotate-90' : ''}`}>›</span>
+        </button>
+        {howOpen && (
+          <div className="space-y-2 border-t border-line/70 px-4 py-3 text-small leading-relaxed text-ink-soft">
+            <p>
+              榜单只告诉你「这类书现在有人看、大概多长」，说不清这本书能不能成：热度榜不含首订、均订，
+              平台也不公开展示，需要自己到平台分类榜核对。
+            </p>
+            <p>
+              「与我的书对比」会把书名带到方向页，把它的爽点、基调填进六维，看看能不能写出差别——
+              对标只是参照，不是答案。
+            </p>
+          </div>
+        )}
       </div>
     </div>
   )

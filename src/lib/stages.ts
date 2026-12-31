@@ -56,8 +56,9 @@ export const GROUP_EXTRAS: Record<string, { n: string; label: string }> = {
  * 新增入口：先在对应真源登记，再把 to 放进下面所属分组。
  */
 export const NAV_GROUPS: { label: string; items: string[]; count?: boolean }[] = [
-  // 顺序就是写一本书的顺序：可选的市场验证站在八步前面，八步本身不改不拆
-  { label: '流程', count: true, items: ['/verify', '/setup', '/direction', '/setting', '/outline', '/chapters', '/manuscript', '/ops', '/revision'] },
+  // 顺序就是写一本书的顺序，八步不改不拆。市场调研是可选调研：0.9.1 起不再站在八步前面
+  // （可选页排在「选题」前，会让新用户以为要先扫完榜才能选题），随资料一起放
+  { label: '流程', count: true, items: ['/setup', '/direction', '/setting', '/outline', '/chapters', '/manuscript', '/ops', '/revision'] },
   // 写的时候随手翻的四本账；不穿插进主线，免得把「细纲 → 正文」这一步隔开
-  { label: '资料', items: ['/characters', '/foreshadows', '/timeline', '/materials'] },
+  { label: '资料', items: ['/verify', '/characters', '/foreshadows', '/timeline', '/materials'] },
 ]

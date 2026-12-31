@@ -281,10 +281,7 @@ export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }
 
   return (
     <div className="space-y-3">
-      <div className="rounded-md border border-warn-line/70 bg-warn-bg/60 px-3 py-2 text-small leading-relaxed text-warn-ink">
-        只取月票 / 读者数 / 收藏等公开热度；首订、均订平台不公开，这里拉不到。
-      </div>
-
+      {/* 口径说明上移到页面的 Tab 旁：页头 / 空态 / 怎么用 原来各写一遍，同一句四份 */}
       {!key ? (
         <div className="space-y-2">
           <Field label="DaoSearch API Key" hint="在 daosearch.io 账户页创建，本机记住，不进备份、不随书同步">

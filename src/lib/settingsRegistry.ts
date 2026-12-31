@@ -74,6 +74,8 @@ export const SETTINGS: SettingDef[] = [
   { key: 'nf:aside-w', fallback: '272', scope: 'device', reset: false, note: '正文右侧栏宽度（px）；本机布局偏好，重置外观不清' },
   { key: 'nf:rhythm-legend', fallback: null, scope: 'device', reset: false, note: '节奏带图例已读标记；本机状态，不参与同步与重置' },
   { key: 'nf:plan-activity', fallback: '[]', scope: 'device', reset: false, note: '授权激活历史（JSON 数组，最多 20 条）；本机数据，不随设置重置' },
+  { key: 'nf:verify-view', fallback: 'table', scope: 'device', reset: false, note: '市场调研台账视图：table / card；纯视图偏好，重置外观不清' },
+  { key: 'nf:verify-filter', fallback: null, scope: 'device', reset: false, note: '市场调研台账的筛选组合（JSON）；纯视图偏好，重置外观不清' },
 ]
 
 /** 带参数的键（按 id 拼出来的），不单独登记 */

@@ -77,7 +77,8 @@ ok('1440：正文（成稿）入口露出来了', await nav.locator('a[href="#/m
 /* 2. 结构：两组，流程在前、资料在后；组头不再写「可选」 */
 const groups = nav.locator('[role="group"]')
 ok('两组：流程 + 资料', (await groups.count()) === 2, String(await groups.count()))
-ok('流程组第一个是 /verify', (await nav.locator('a').first().getAttribute('href')) === '#/verify')
+ok('流程组第一个是 /setup（0.9.1：市场调研移入资料组）', (await nav.locator('a').first().getAttribute('href')) === '#/setup')
+ok('资料组第一个是 /verify', (await nav.locator('a[href="#/verify"]').first().getAttribute('href')) === '#/verify')
 const header0 = await groups.nth(0).locator('button').first().innerText()
 const header1 = await groups.nth(1).locator('button').first().innerText()
 ok('组头只有「流程」「资料」', header0.includes('流程') && header1.includes('资料') && !header0.includes('可选') && !header1.includes('可选'), `${header0.replace(/\n/g, ' ')} | ${header1.replace(/\n/g, ' ')}`)
@@ -116,7 +117,9 @@ ok('960×620：八步全在可视区', (await hiddenStages()).length === 0, (awa
 ok('960×620：侧栏仍 228px', Math.round((await aside.boundingBox()).width) === 228)
 const nav960 = await nav.evaluate((el) => ({ sh: el.scrollHeight, ch: el.clientHeight }))
 const overflow = nav960.sh - nav960.ch
-ok('960×620：溢出的只是资料组（≤ 4 行）', overflow <= 0 || overflow <= 4 * 37, `${nav960.sh}/${nav960.ch}`)
+// 0.9.1（批次 M）：市场调研从「流程」移入「资料」，资料组由 4 项变 5 项，
+// 最小窗口下要多滚一行才看得到最后一本账；八步本身仍然全露（上一条断言守着）。
+ok('960×620：溢出的只是资料组（≤ 5 行）', overflow <= 0 || overflow <= 5 * 37, `${nav960.sh}/${nav960.ch}`)
 
 await browser.close()
 server.kill()

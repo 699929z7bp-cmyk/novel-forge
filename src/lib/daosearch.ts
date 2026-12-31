@@ -31,6 +31,30 @@ export const DS_SOURCES = [
   { key: 'shuqi', zh: '书旗小说' },
 ] as const
 
+/** 平台 key → 中文名（只给展示用）。认不出的 key 原样返回，不假装认识。 */
+const SOURCE_ZH = new Map<string, string>(DS_SOURCES.map((s) => [s.key, s.zh]))
+
+export function dsSourceZh(key: string): string {
+  if (!key) return ''
+  return SOURCE_ZH.get(key) ?? key
+}
+
+/** 源口径的连载状态 → 中文。认不出的原样返回，别一律说成「连载」。 */
+export function dsStatusZh(status: string): { zh: string; done: boolean; paused: boolean } {
+  const s = status.trim().toLowerCase()
+  if (!s) return { zh: '', done: false, paused: false }
+  if (s === 'completed' || s === '完结' || s === 'finished' || s === 'done' || s === 'full') {
+    return { zh: '完结', done: true, paused: false }
+  }
+  if (s === 'paused' || s === '断更' || s === 'stalled' || s === 'hiatus' || s === 'frozen') {
+    return { zh: '断更', done: false, paused: true }
+  }
+  if (s === 'ongoing' || s === 'serializing' || s === '连载' || s === 'active' || s === 'updating') {
+    return { zh: '连载', done: false, paused: false }
+  }
+  return { zh: status, done: false, paused: false }
+}
+
 /* ---------------- Key 存储：落本地记住，更新/重开不用重输（不进备份、不随书同步） ---------------- */
 
 const KEY = 'nf:ds-key'
