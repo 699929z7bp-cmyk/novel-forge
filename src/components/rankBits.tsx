@@ -11,7 +11,12 @@ export function diffRank(prev: number | undefined, next: number | undefined): { 
   return { kind: 'flat', delta: 0 }
 }
 
-/** 竖版封面小立牌：加载失败落米色占位，不裂图、不留白框 */
+/**
+ * 竖版封面小立牌。
+ *
+ * 榜书多数没有 cover_url，早先给每个都画一块 52×76 的「无图」灰块，一屏七行全是灰砖，
+ * 纯噪声。现在没有图（或加载失败）就干脆不占图位，有图才出，尺寸也收到 32×44。
+ */
 export function CoverThumb({
   cover,
   title,
@@ -22,32 +27,33 @@ export function CoverThumb({
   size?: 'md' | 'lg'
 }) {
   const [broken, setBroken] = useState(false)
-  const box = size === 'lg' ? 'h-[76px] w-[52px]' : 'h-16 w-[46px]'
+  if (!cover || broken) return null
+  const box = size === 'lg' ? 'h-11 w-8' : 'h-10 w-7'
   return (
-    <div
-      className={`relative ${box} shrink-0 overflow-hidden rounded-[3px] border border-line/80 bg-paper-deep`}
-      aria-hidden
-    >
-      {cover && !broken ? (
-        <img
-          src={cover}
-          alt={title ? `《${title}》封面` : '书籍封面'}
-          loading="lazy"
-          onError={() => setBroken(true)}
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        <div className="grid h-full w-full place-items-center text-micro leading-tight text-ink-soft/60">
-          无图
-        </div>
-      )}
+    <div className={`relative ${box} shrink-0 overflow-hidden rounded-[3px] border border-line/80 bg-paper-deep`} aria-hidden>
+      <img
+        src={cover}
+        alt={title ? `《${title}》封面` : '书籍封面'}
+        loading="lazy"
+        onError={() => setBroken(true)}
+        className="h-full w-full object-cover"
+      />
     </div>
   )
 }
 
 /** 名次奖牌：第1鎏金、第2银、第3铜（圆形描边轻光晕），第4名起墨灰小字 #4 */
 export function RankMedal({ rank }: { rank?: number }) {
-  if (!rank || rank <= 0) return <span className="grid h-8 w-8 place-items-center text-sm text-ink-soft/60">—</span>
+  // 没名次写「未上榜」：以前这里和「持平」都用「—」，同一页两种意思撞在一起。
+  if (!rank || rank <= 0)
+    return (
+      <span
+        className="inline-block whitespace-nowrap text-micro leading-tight text-ink-soft/55"
+        title="这份榜里现在没有它，或还没记录名次"
+      >
+        未上榜
+      </span>
+    )
   if (rank <= 3) {
     const medal =
       rank === 1

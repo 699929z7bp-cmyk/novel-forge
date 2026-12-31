@@ -5,7 +5,7 @@ import { db, now } from '../db/db'
 import type { BenchmarkRow } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
 import {
-  PageHeader, Section, EmptyHint, Badge, Chip, Btn, Select, Segmented,
+  PageHeader, Section, EmptyHint, Badge, Chip, Btn, Select, Segmented, Input,
   TableBox, THead, Th, Tr, Td,
 } from '../components/ui'
 import { CoverThumb, RankMedal, MovementBadge } from '../components/rankBits'
@@ -13,19 +13,30 @@ import { ConfirmButton } from '../components/ConfirmButton'
 import { DsImportPanel } from '../components/DsImportPanel'
 import { BenchManualEntry } from '../components/BenchManualEntry'
 import { readDsKey, dsBoardEntries, dsSourceZh, dsStatusZh } from '../lib/daosearch'
+import { benchKey, titleKey } from '../lib/benchKey'
 import { can, ROLE_HINT } from '../lib/permission'
 import { useRole } from '../lib/useRole'
 import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
 
-/* ---------------- 视图与筛选：隔几天回来还得是上次那张表 ---------------- */
+/* ---------------- 视图、筛序、排序：隔几天回来还得是上次那张表 ---------------- */
 
 type ViewKind = 'card' | 'table'
-type Filters = { source: string; genre: string; status: string; words: string }
+type SortKind = 'rank' | 'words' | 'hot' | 'added'
+type Filters = { source: string; genre: string; status: string; words: string; sort: SortKind; q: string }
 
 const VIEW_KEY = 'nf:verify-view'
 const FILTER_KEY = 'nf:verify-filter'
-const EMPTY_FILTERS: Filters = { source: '', genre: '', status: '', words: '' }
+const EMPTY_FILTERS: Filters = { source: '', genre: '', status: '', words: '', sort: 'rank', q: '' }
+
+/** 排序档：名次是调研默认（榜上第几最重要），其余按作者真实会问的顺序排 */
+const SORTS: [SortKind, string][] = [
+  ['rank', '名次'],
+  ['words', '字数'],
+  ['hot', '热度'],
+  ['added', '收录时间'],
+]
+const SORT_KEYS = new Set(SORTS.map(([v]) => v))
 
 function readView(): ViewKind {
   try {
@@ -45,21 +56,35 @@ function readFilters(): Filters {
       genre: o.genre ?? '',
       status: o.status ?? '',
       words: o.words ?? '',
+      sort: SORT_KEYS.has(o.sort as SortKind) ? (o.sort as SortKind) : 'rank',
+      q: o.q ?? '',
     }
   } catch {
     return EMPTY_FILTERS
   }
 }
 
+/** 热度文案排成数：「本月月票 12.0万」→ 120000；取句子里最大的那个数，没数字记 0 */
+function hotScore(hot?: string): number {
+  if (!hot) return 0
+  let best = 0
+  for (const m of hot.matchAll(/(\d+(?:\.\d+)?)\s*(亿|万)?/g)) {
+    const n = Number(m[1]) * (m[2] === '亿' ? 1e8 : m[2] === '万' ? 1e4 : 1)
+    if (Number.isFinite(n) && n > best) best = n
+  }
+  return best
+}
+
 /**
  * 对标榜单页（原「验证」）：收几本同类热门书做参照。
  *
- * 页面顺序按「作者真正会看的东西」排：先看自己已收的台账（并可在这里筛、换视图），
+ * 页面顺序按「作者真正会看的东西」排：先看自己已收的台账（并可在这里筛、排、搜、换视图），
  * 再往下才是「添加对标」——粘贴书单与联网榜单两个 Tab，粘贴是默认，因为不依赖
  * 第三方 Key 也能用；联网只取月票 / 读者数 / 收藏等公开热度，首订、均订拉不到。
  *
- * 台账按名次排列，可「刷新名次」回查最新排名与升降；每行「与我的书对比」带书名
- * 跳到方向页做对照。写操作（导入 / 录入 / 删除 / 刷新）按角色裁决，只读 / 运营只看。
+ * 台账默认按名次排列，也可按字数 / 热度 / 收录时间；可「刷新名次」回查最新排名与升降
+ * （只对带来源与榜单的书有效）。每行「对比」带书名跳到方向页做对照。
+ * 写操作（导入 / 录入 / 删除 / 刷新）按角色裁决，只读 / 运营只看。
  */
 function RankingsInner() {
   const projectId = useApp((s) => s.currentProjectId)!
@@ -75,12 +100,12 @@ function RankingsInner() {
   const canEdit = can(role, 'plan')
 
   const [refreshing, setRefreshing] = useState(false)
-  /** 视图与筛选（localStorage 记住，回来还在原处） */
+  /** 视图与筛序（localStorage 记住，回来还在原处） */
   const [view, setView] = useState<ViewKind>(readView)
   const [filters, setFilters] = useState<Filters>(readFilters)
-  const { source: fSource, genre: fGenre, status: fStatus, words: fWords } = filters
+  const { source: fSource, genre: fGenre, status: fStatus, words: fWords, sort: fSort, q: fQ } = filters
   const setFilter = (key: keyof Filters) => (v: string) =>
-    setFilters((prev) => ({ ...prev, [key]: v }))
+    setFilters((prev) => ({ ...prev, [key]: v }) as Filters)
 
   useEffect(() => {
     try {
@@ -103,13 +128,22 @@ function RankingsInner() {
   /** 「怎么用」默认收起：看一次就够，别一直占着首屏 */
   const [howOpen, setHowOpen] = useState(false)
 
-  /** 已有书名（去空格小写），联网导入时去重 */
-  const existingTitles = useMemo(
-    () => new Set((benchmarks ?? []).map((b) => (b.title ?? '').replace(/\s+/g, '').toLowerCase())),
-    [benchmarks],
-  )
+  /**
+   * 已有对标的去重键：书名键 + 「平台||书名」键都放进去。
+   * 联网导入查「平台 + 书名」（跨平台同名不再误判），粘贴录入查书名。
+   */
+  const existingKeys = useMemo(() => {
+    const set = new Set<string>()
+    for (const b of benchmarks ?? []) {
+      const t = titleKey(b.title)
+      if (!t) continue
+      set.add(t)
+      if (b.source) set.add(benchKey(b.title, b.source))
+    }
+    return set
+  }, [benchmarks])
 
-  /** 按名次从上到下；无名次的排末尾，再按录入时间倒序 */
+  /** 按名次从上到下；无名次的排末尾，再按录入时间倒序（默认排序） */
   const rows = useMemo(
     () =>
       [...(benchmarks ?? [])].sort((a, b) => {
@@ -143,17 +177,31 @@ function RankingsInner() {
       if (w < 200) return '100-200'
       return 'gte200'
     }
+    const q = fQ.replace(/\s+/g, '').toLowerCase()
     return rows.filter((b) => {
       if (fSource && b.source !== fSource) return false
       if (fGenre && !(b.tags ?? []).includes(fGenre)) return false
       if (fStatus && b.status !== fStatus) return false
       if (fWords && wordBand(b.words) !== fWords) return false
+      if (q) {
+        const hay = `${b.title ?? ''}${b.author ?? ''}`.replace(/\s+/g, '').toLowerCase()
+        if (!hay.includes(q)) return false
+      }
       return true
     })
-  }, [rows, fSource, fGenre, fStatus, fWords])
+  }, [rows, fSource, fGenre, fStatus, fWords, fQ])
 
-  const hasFilter = !!(fSource || fGenre || fStatus || fWords)
-  const clearFilters = () => setFilters(EMPTY_FILTERS)
+  /** 排序作用在筛选结果上：名次档沿用上面已排好的顺序，其余重新排 */
+  const ordered = useMemo(() => {
+    const arr = [...filtered]
+    if (fSort === 'words') arr.sort((a, b) => (b.words ?? 0) - (a.words ?? 0))
+    else if (fSort === 'hot') arr.sort((a, b) => hotScore(b.hot) - hotScore(a.hot))
+    else if (fSort === 'added') arr.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
+    return arr
+  }, [filtered, fSort])
+
+  const hasFilter = !!(fSource || fGenre || fStatus || fWords || fQ)
+  const clearFilters = () => setFilters({ ...EMPTY_FILTERS, sort: fSort })
   const compareWith = (b: BenchmarkRow) => {
     const title = (b.title ?? '').trim()
     navigate(`/direction?compare=${encodeURIComponent(title)}`)
@@ -256,7 +304,7 @@ function RankingsInner() {
       {/* 台账第一块：打开这页先看见自己收的书，而不是先看见一个 Key 输入框 */}
       <Section
         title="已导入对标"
-        desc="本项目收录的对标书，按名次排列；只作人气对照，可随时移除。"
+        desc="本项目收录的对标书；默认按名次排，也可按字数 / 热度 / 收录时间。只作人气对照，可随时移除。"
         actions={
           rows.length > 0 ? (
             <div className="flex items-center gap-2">
@@ -276,7 +324,12 @@ function RankingsInner() {
                   表格
                 </button>
               </div>
-              <Btn size="sm" onClick={() => void refreshRanks()} disabled={refreshing || !canEdit}>
+              <Btn
+                size="sm"
+                onClick={() => void refreshRanks()}
+                disabled={refreshing || !canEdit}
+                title="只回查带来源与榜单的书；手动录入的没有来源，刷新不会动它们"
+              >
                 {refreshing ? '刷新中…' : '刷新名次'}
               </Btn>
               {canEdit && (
@@ -297,7 +350,12 @@ function RankingsInner() {
           <div className="mb-4 flex flex-wrap items-end gap-2 rounded-lg border border-line/70 bg-paper/60 px-3 py-2.5">
             <FilterSelect label="平台" value={fSource} onChange={setFilter('source')} options={sources.map((s) => [s, dsSourceZh(s)])} />
             <FilterSelect label="题材" value={fGenre} onChange={setFilter('genre')} options={genres.map((g) => [g, g])} />
-            <FilterSelect label="状态" value={fStatus} onChange={setFilter('status')} options={statuses.map((s) => [s, dsStatusZh(s).zh])} />
+            <FilterSelect
+              label="状态"
+              value={fStatus}
+              onChange={setFilter('status')}
+              options={statuses.map((s) => [s, dsStatusZh(s).zh])}
+            />
             <FilterSelect
               label="字数"
               value={fWords}
@@ -309,9 +367,20 @@ function RankingsInner() {
                 ['gte200', '200 万以上'],
               ]}
             />
+            <FilterSelect label="排序" value={fSort} onChange={setFilter('sort')} options={SORTS} allowAll={false} />
+            <label className="flex flex-col gap-1">
+              <span className="text-small text-ink-soft/85">搜索</span>
+              <Input
+                aria-label="搜索对标书"
+                placeholder="书名 / 作者"
+                value={fQ}
+                onChange={(e) => setFilter('q')(e.target.value)}
+                className="h-8 w-[180px]"
+              />
+            </label>
             {hasFilter && (
               <span className="ml-auto flex items-center gap-2 text-small text-ink-soft">
-                {filtered.length} / {rows.length} 本
+                {ordered.length} / {rows.length} 本
                 <Btn size="xs" variant="ghost" onClick={clearFilters}>清空筛选</Btn>
               </span>
             )}
@@ -322,7 +391,8 @@ function RankingsInner() {
           <EmptyHint>
             <div className="text-sm font-semibold text-ink">台账还空着</div>
             <p className="mx-auto mt-2 max-w-md text-small leading-relaxed text-ink-soft">
-              往下拉到「添加对标」：粘一条书单就能录下第一本（不用联网），也可以切到「联网榜单」从 DaoSearch 勾几本同类热门书。
+              往下拉到「添加对标」，两条路都能开张：粘一条书单（不用联网、不填 Key 也能录），
+              或者切到「联网榜单」从 DaoSearch 勾几本同类热门书。
             </p>
           </EmptyHint>
         ) : filtered.length === 0 ? (
@@ -334,29 +404,39 @@ function RankingsInner() {
           <TableBox minWidth={620}>
             <THead>
               <Tr>
-                <Th className="w-8">名次</Th>
-                <Th>书名</Th>
-                <Th>作者</Th>
-                <Th>平台</Th>
-                <Th>字数</Th>
-                <Th>状态</Th>
-                <Th>题材标签</Th>
-                <Th className="text-right">操作</Th>
+                <Th className="w-12">名次</Th>
+                <Th>书名 / 作者</Th>
+                <Th className="w-[104px]">平台</Th>
+                <Th className="w-[64px]">字数</Th>
+                <Th className="w-[60px]">状态</Th>
+                <Th className="w-[112px]">热度</Th>
+                <Th className="w-[96px] text-right">操作</Th>
               </Tr>
             </THead>
             <tbody>
-              {filtered.map((b) => {
+              {ordered.map((b) => {
                 const st = dsStatusZh(b.status)
+                const tags = b.tags ?? []
                 return (
                   <Tr key={b.id}>
-                    <Td className="tabular-nums">
-                      <RankMedal rank={b.movement === 'out' ? undefined : b.rank} />
+                    <Td>
+                      <div className="flex flex-col items-center gap-1">
+                        <RankMedal rank={b.movement === 'out' ? undefined : b.rank} />
+                        <MovementBadge kind={b.movement} />
+                      </div>
                     </Td>
                     <Td>
-                      <span className="font-medium text-ink">{b.title || '未命名'}</span>
-                      <MovementBadge kind={b.movement} />
+                      <div className="min-w-0">
+                        <span className="block truncate font-medium text-ink" title={b.title || '未命名'}>
+                          {b.title || '未命名'}
+                        </span>
+                        {/* 作者与题材并在一行：腾出「作者」一整列的宽度给热度，题材也不至于在表里彻底看不见 */}
+                        <span className="block truncate text-micro text-ink-soft/85">
+                          {b.author || '佚名'}
+                          {tags.length ? ` · ${tags.slice(0, 3).join(' ')}` : ''}
+                        </span>
+                      </div>
                     </Td>
-                    <Td>{b.author || '佚名'}</Td>
                     <Td className="whitespace-nowrap">{dsSourceZh(b.source ?? '') || '—'}</Td>
                     <Td className="whitespace-nowrap tabular-nums">{b.words > 0 ? `${b.words} 万` : '—'}</Td>
                     <Td className="whitespace-nowrap">
@@ -367,9 +447,13 @@ function RankingsInner() {
                       )}
                     </Td>
                     <Td>
-                      <div className="flex flex-wrap gap-1">
-                        {(b.tags ?? []).slice(0, 4).map((t) => <Chip key={t}>{t}</Chip>)}
-                      </div>
+                      {b.hot ? (
+                        <span className="line-clamp-1 text-small text-accent" title={b.hot}>
+                          {b.hot}
+                        </span>
+                      ) : (
+                        <span className="text-ink-soft/50">—</span>
+                      )}
                     </Td>
                     <Td>
                       <div className="flex items-center justify-end gap-1">
@@ -392,24 +476,24 @@ function RankingsInner() {
           </TableBox>
         ) : (
           <div className="space-y-2">
-            {filtered.map((b) => {
+            {ordered.map((b) => {
               const st = dsStatusZh(b.status)
+              const tags = b.tags ?? []
               return (
                 <div
                   key={b.id}
                   className="flex items-center gap-3 rounded-lg border border-line/70 bg-paper/70 px-3 py-2.5"
                 >
                   <CoverThumb cover={b.cover} title={b.title} size="lg" />
-                  <RankMedal rank={b.movement === 'out' ? undefined : b.rank} />
+                  <div className="flex shrink-0 flex-col items-center gap-1">
+                    <RankMedal rank={b.movement === 'out' ? undefined : b.rank} />
+                    <MovementBadge kind={b.movement} />
+                  </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline gap-2">
-                      <span className="font-sans text-h2 font-semibold leading-snug text-ink">
-                        {b.title || '未命名'}
-                      </span>
-                      <MovementBadge kind={b.movement} />
-                    </div>
+                    <span className="font-sans text-h2 font-semibold leading-snug text-ink">{b.title || '未命名'}</span>
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-small text-ink-soft">
                       <span>{b.author || '佚名'}</span>
+                      <span className="whitespace-nowrap">{dsSourceZh(b.source ?? '') || '—'}</span>
                       {b.words > 0 && <span className="tabular-nums">{b.words} 万字</span>}
                       {st.zh ? (
                         <Badge tone={st.done ? 'brand' : st.paused ? 'warn' : 'muted'}>{st.zh}</Badge>
@@ -421,9 +505,9 @@ function RankingsInner() {
                     {b.blurb && (
                       <p className="mt-1 line-clamp-2 text-small leading-relaxed text-ink-soft/85">{b.blurb}</p>
                     )}
-                    {b.tags.length > 0 && (
+                    {tags.length > 0 && (
                       <div className="mt-1 flex flex-wrap gap-1">
-                        {b.tags.map((t) => (
+                        {tags.map((t) => (
                           <Chip key={t}>{t}</Chip>
                         ))}
                       </div>
@@ -435,7 +519,7 @@ function RankingsInner() {
                       <ConfirmButton
                         title={`删除《${b.title || '未命名'}》`}
                         onConfirm={() => void remove(b)}
-                        className="inline-flex h-6 items-center rounded-md px-1.5 text-small text-ink-soft/85 transition-colors hover:bg-danger-bg hover:text-danger-ink"
+                        className="inline-flex h-7 items-center whitespace-nowrap rounded-md px-1.5 text-small text-ink-soft/85 transition-colors hover:bg-danger-bg hover:text-danger-ink"
                       >
                         删除
                       </ConfirmButton>
@@ -476,11 +560,11 @@ function RankingsInner() {
         </div>
 
         <div className={addTab === 'paste' ? '' : 'hidden'}>
-          <BenchManualEntry projectId={projectId} existingTitles={existingTitles} canEdit={canEdit} />
+          <BenchManualEntry projectId={projectId} existingKeys={existingKeys} canEdit={canEdit} />
         </div>
         {netVisited && (
           <div className={addTab === 'net' ? '' : 'hidden'}>
-            <DsImportPanel projectId={projectId} existingTitles={existingTitles} canEdit={canEdit} />
+            <DsImportPanel projectId={projectId} existingKeys={existingKeys} canEdit={canEdit} />
           </div>
         )}
       </Section>
@@ -538,18 +622,21 @@ function FilterSelect({
   value,
   onChange,
   options,
+  allowAll = true,
 }: {
   label: string
   value: string
   onChange: (v: string) => void
   options: [string, string][]
+  /** 排序这类「必选一档」的下拉不带「全部」 */
+  allowAll?: boolean
 }) {
   if (options.length === 0) return null
   return (
     <label className="flex flex-col gap-1 text-small text-ink-soft">
       <span className="text-small text-ink-soft/85">{label}</span>
       <Select compact value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">全部</option>
+        {allowAll && <option value="">全部</option>}
         {options.map(([v, l]) => (
           <option key={v} value={v}>{l}</option>
         ))}

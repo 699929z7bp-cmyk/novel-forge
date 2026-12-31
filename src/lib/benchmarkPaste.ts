@@ -7,7 +7,8 @@
  *
  * 每行一本，字段用竖线 / 制表符 / 中文逗号分隔：
  *   书名 | 作者 | 字数(万字) | 状态
- * 只有书名是必填；作者缺省「佚名」，字数非法记 0，状态只认「完结 / completed → 完结」，其余连载。
+ * 只有书名是必填；作者缺省「佚名」，字数非法记 0，
+ * 状态认「完结 / completed → 完结」「断更 / paused / 太监 → 断更」，其余按连载。
  * 书名去重（去空格转小写），空行、纯分隔符行跳过。
  */
 
@@ -15,7 +16,8 @@ export interface ManualBenchmark {
   title: string
   author: string
   words: number
-  status: '完结' | '连载'
+  /** 三态：完结 / 连载 / 断更（断更的书不该被算成还在更） */
+  status: '完结' | '连载' | '断更'
 }
 
 const SPLIT = /\s*[|｜\t，,]\s*/
@@ -39,7 +41,12 @@ export function parseBenchmarkPaste(raw: string): ManualBenchmark[] {
     if (!key || seen.has(key)) continue
     seen.add(key)
     const statusRaw = (cells[3] ?? '').toLowerCase()
-    const status: '完结' | '连载' = statusRaw === '完结' || statusRaw === 'completed' ? '完结' : '连载'
+    const status: ManualBenchmark['status'] =
+      statusRaw === '完结' || statusRaw === 'completed'
+        ? '完结'
+        : statusRaw === '断更' || statusRaw === 'paused' || statusRaw === '太监'
+          ? '断更'
+          : '连载'
     out.push({
       title,
       author: cells[1] || '佚名',

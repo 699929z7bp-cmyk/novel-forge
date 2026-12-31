@@ -3,6 +3,7 @@ import { db, now } from '../db/db'
 import type { BenchmarkRow } from '../db/types'
 import { Btn, Field, Input, Select, Textarea } from './ui'
 import { parseBenchmarkPaste, type ManualBenchmark } from '../lib/benchmarkPaste'
+import { titleKey } from '../lib/benchKey'
 import { toast } from '../lib/toast'
 
 /**
@@ -12,11 +13,12 @@ import { toast } from '../lib/toast'
  */
 export function BenchManualEntry({
   projectId,
-  existingTitles,
+  existingKeys,
   canEdit,
 }: {
   projectId: number
-  existingTitles: Set<string>
+  /** 库里已有的去重键：书名键 + 「平台||书名」键（见 lib/benchKey）；粘贴没有平台，只查书名键 */
+  existingKeys: Set<string>
   canEdit: boolean
 }) {
   const [raw, setRaw] = useState('')
@@ -24,9 +26,11 @@ export function BenchManualEntry({
   const [busy, setBusy] = useState(false)
 
   const fresh = useMemo(
-    () =>
-      rows.filter((r) => !existingTitles.has(r.title.replace(/\s+/g, '').toLowerCase())),
-    [rows, existingTitles],
+    () => rows.filter((r) => {
+      const k = titleKey(r.title)
+      return !!k && !existingKeys.has(k)
+    }),
+    [rows, existingKeys],
   )
   const dupCount = rows.length - fresh.length
 
@@ -91,7 +95,7 @@ export function BenchManualEntry({
       <div className="rounded-md border border-line/70 bg-paper/60 px-3 py-2 text-small leading-relaxed text-ink-soft">
         联网拉不到时（网页版、旧桌面版、额度用尽）用这里。每行一本：
         <span className="mx-1 rounded bg-paper-deep px-1 font-mono text-micro">书名 | 作者 | 字数(万字) | 状态</span>
-        只有书名必填，其余可省；状态写「完结」才标完结，其余按连载。
+        只有书名必填，其余可省；状态写「完结」标完结、写「断更」标断更，其余按连载。
       </div>
 
       <Field label="粘贴文本" hint="可从书单、笔记直接复制；重复书名自动跳过">
@@ -123,7 +127,7 @@ export function BenchManualEntry({
       {rows.length > 0 && (
         <div className="thin-scroll max-h-80 space-y-2 overflow-y-auto pr-1">
           {rows.map((r, i) => {
-            const dup = existingTitles.has(r.title.replace(/\s+/g, '').toLowerCase())
+            const dup = !titleKey(r.title) || existingKeys.has(titleKey(r.title))
             return (
               <div
                 key={`${i}-${r.title}`}
@@ -159,6 +163,7 @@ export function BenchManualEntry({
                     >
                       <option value="连载">连载</option>
                       <option value="完结">完结</option>
+                      <option value="断更">断更</option>
                     </Select>
                   </div>
                 </div>

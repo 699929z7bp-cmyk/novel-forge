@@ -17,23 +17,30 @@ import {
   DsError,
   dsBoardEntries,
   dsBoards,
+  dsStatusZh,
   readDsKey,
   writeDsKey,
   type DsBoard,
   type DsBook,
 } from '../lib/daosearch'
+import { benchKey } from '../lib/benchKey'
 
 /** 字数夹到合法区间（万字），非法不静默归零 */
 const clampW = (n: number) => Math.min(2000, Math.max(0, Number.isFinite(n) ? Math.round(n) : 0))
 
-/** HH:MM（24 小时），用于「数据更新于」 */
-const fmtHHMM = (d: Date) =>
-  d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
+/** MM-DD HH:MM：跨天再看这条榜，光有 HH:MM 看不出是哪天的数 */
+const fmtMMDDHHMM = (d: Date) => {
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  const hh = String(d.getHours()).padStart(2, '0')
+  const mi = String(d.getMinutes()).padStart(2, '0')
+  return `${mm}-${dd} ${hh}:${mi}`
+}
 
 interface Props {
   projectId: number
-  /** 库里已有书名（小写去空格），导入时跳过，避免重复 */
-  existingTitles: Set<string>
+  /** 库里已有的去重键：书名键 + 「平台||书名」键（见 lib/benchKey）；联网导入查「平台 + 书名」 */
+  existingKeys: Set<string>
   /** 只读身份能看榜但不能导入（导入写 benchmarks） */
   canEdit: boolean
   /** 导入成功后的可选回调；列表靠 useLiveQuery 自动刷新，调用方可借此做统计 */
@@ -55,7 +62,7 @@ interface RowView {
  * 榜单动向（↑↓NEW）靠两次拉取的名次快照比对；首次拉取无历史，不标动向。
  * 进面板有 Key 后自动拉取当前平台首个榜单（通常即月票榜），无需手动点。
  */
-export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }: Props) {
+export function DsImportPanel({ projectId, existingKeys, canEdit, onImported }: Props) {
   const [key, setKey] = useState(() => readDsKey())
   const [keyDraft, setKeyDraft] = useState('')
   const [source, setSource] = useState<string>(DS_SOURCES[0].key)
@@ -69,6 +76,8 @@ export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }
   const [msg, setMsg] = useState('')
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const [auto, setAuto] = useState(false)
+  /** 「高级」：自动刷新这类耗额度、平时不用的开关收进去，不占主操作排 */
+  const [advOpen, setAdvOpen] = useState(false)
 
   /** 上次拉取的名次快照（sourceBookId → position），比对升降用 */
   const prevRank = useRef<Map<string, number>>(new Map())
@@ -234,8 +243,11 @@ export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }
     () =>
       viewed
         .filter(({ book: b }) => b.sourceBookId && picked.has(b.sourceBookId))
-        .filter(({ book: b }) => !existingTitles.has(b.title.replace(/\s+/g, '').toLowerCase())),
-    [viewed, picked, existingTitles],
+        .filter(({ book: b }) => {
+          const k = benchKey(b.title, b.source)
+          return !!k && !existingKeys.has(k)
+        }),
+    [viewed, picked, existingKeys],
   )
 
   const importRows = async () => {
@@ -246,7 +258,7 @@ export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }
       title: b.title,
       author: b.author,
       words: clampW(b.words),
-      status: b.status === 'completed' ? '完结' : '连载',
+      status: dsStatusZh(b.status).zh || '连载',
       favorites: 0,
       firstOrder: 0,
       dailyWords: 0,
@@ -273,9 +285,9 @@ export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }
       return
     }
     onImported?.(payload.length)
-    setViewed([])
+    // 不清空列表：刚导入的这几本就地标成「已在库」，想接着勾别的不用重拉一遍。
     setPicked(new Set())
-    setMsg(`已导入 ${payload.length} 本。热度榜只反映当下人气，首订、均订需自己另查。`)
+    setMsg(`已导入 ${payload.length} 本，刚导入的已标「已在库」；继续勾别的就行，不会重复导入。`)
     toast(`从榜单导入 ${payload.length} 本`, 'ok')
   }
 
@@ -303,7 +315,7 @@ export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }
       ) : (
         <>
           {/* 平台图标条：跟官网一样带 logo，点选即自动拉该平台首个榜 */}
-          <div className="thin-scroll flex gap-1.5 overflow-x-auto pb-1">
+          <div className="flex flex-wrap gap-1.5">
             {DS_SOURCES.map((s) => {
               const active = s.key === source
               return (
@@ -375,23 +387,38 @@ export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }
               <Btn variant="primary" onClick={() => void pullEntries(source, board, channel)} disabled={busy}>
                 {busy ? '拉取…' : viewed.length ? '刷新' : '拉取'}
               </Btn>
-              <label className="flex items-center gap-1.5 text-small text-ink-soft">
-                <Switch checked={auto} onChange={setAuto} label="每15分钟自动刷新" />
-                每15分钟自动刷新
-              </label>
+              <Btn
+                size="sm"
+                variant="ghost"
+                onClick={() => setAdvOpen((v) => !v)}
+                aria-expanded={advOpen}
+                title="自动刷新这类耗额度的开关"
+              >
+                高级 {advOpen ? '▾' : '▸'}
+              </Btn>
               {lastUpdated && (
-                <span className="text-small tabular-nums text-ink-soft/85">数据更新于 {fmtHHMM(lastUpdated)}</span>
+                <span className="text-small tabular-nums text-ink-soft/85" title="跨天也看得出来是哪一次取的榜">
+                  数据更新于 {fmtMMDDHHMM(lastUpdated)}
+                </span>
               )}
             </div>
           )}
-          {board && auto && (
-            <p className="text-small text-ink-soft/85">自动刷新会消耗 API 额度，仅在长时间挂着看榜时开；默认关闭，手动刷新为主。</p>
+          {board && advOpen && (
+            <div className="rounded-md border border-line/70 bg-paper/60 px-3 py-2">
+              <label className="flex items-center gap-1.5 text-small text-ink-soft">
+                <Switch checked={auto} onChange={setAuto} label="每 15 分钟自动刷新" />
+                每 15 分钟自动刷新
+              </label>
+              <p className="mt-1 text-small leading-relaxed text-ink-soft/85">
+                会消耗 API 额度，只在长时间挂着盯榜时开；默认关闭，手动刷新为主。
+              </p>
+            </div>
           )}
 
           {viewed.length > 0 && (
             <div className="thin-scroll max-h-96 space-y-2 overflow-y-auto pr-1">
               {viewed.map(({ book: b, kind, delta }) => {
-                const dup = existingTitles.has(b.title.replace(/\s+/g, '').toLowerCase())
+                const dup = !benchKey(b.title, b.source) || existingKeys.has(benchKey(b.title, b.source))
                 return (
                   <label
                     key={b.sourceBookId || b.title}
@@ -421,7 +448,7 @@ export function DsImportPanel({ projectId, existingTitles, canEdit, onImported }
                       {b.synopsis && (
                         <p className="mt-1 line-clamp-2 text-small leading-relaxed text-ink-soft/85">{b.synopsis}</p>
                       )}
-                      {b.tags.length > 0 && (
+                      {(b.tags ?? []).length > 0 && (
                         <div className="mt-1 flex flex-wrap gap-1">
                           {b.tags.map((t) => (
                             <Chip key={t}>{t}</Chip>
