@@ -53,9 +53,11 @@ function samePlan(a: PlanSnapshotFields, b: PlanSnapshotFields): boolean {
 /** 列某章的细纲历史，新的在前 */
 export async function listPlanHistory(chapterId: ID): Promise<SnapshotRow[]> {
   const rows = await db.snapshots.where('chapterId').equals(chapterId).toArray()
+  // at 只到毫秒：同一毫秒存两版（点开历史 + 手动存一版，或全量并发时的两拍）会打平，
+  // 打平后必须再按自增 id 倒序，否则「最新一版」可能停在更早那版上，去重与回滚都跟着错。
   return rows
     .filter((r) => r.kind === 'plan' && r.plan)
-    .sort((a, b) => b.at - a.at)
+    .sort((a, b) => b.at - a.at || (b.id ?? 0) - (a.id ?? 0))
 }
 
 /** 存一版细纲。与最新一版相同则不存（幂等），返回是否真的存了 */
