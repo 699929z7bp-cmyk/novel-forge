@@ -941,10 +941,10 @@ function OutlineInner() {
         desc="卷是区间，年表节点是点，伏笔从埋设章画到回收章 —— 三条摆在同一条章号轴上，才看得出哪一卷埋得多、收得少。没标章号的不上轴，只在下面报数。"
         actions={
           <>
-            <Link to="/timeline" className="text-small text-brand hover:underline">
+            <Link to="/timeline" className="inline-flex min-h-7 items-center text-small text-brand hover:underline">
               年表 →
             </Link>
-            <Link to="/foreshadows" className="text-small text-brand hover:underline">
+            <Link to="/foreshadows" className="inline-flex min-h-7 items-center text-small text-brand hover:underline">
               伏笔簿 →
             </Link>
           </>
