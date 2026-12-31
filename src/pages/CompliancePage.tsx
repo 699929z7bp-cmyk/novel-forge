@@ -31,7 +31,7 @@ export function CompliancePage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        step="◍"
+        step="⚠"
         title="合规自查"
         desc="把选题名、简介、前三章贴进来，看看有没有词会被平台多问一句。命中不等于违规，机器只提醒，判断和申诉都在你。"
         actions={

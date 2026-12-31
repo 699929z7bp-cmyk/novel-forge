@@ -49,7 +49,7 @@ export function LegalPage({
     <>
       <div className="mb-1.5 text-small font-semibold text-ink">相关法律</div>
       {links.map((c) => (
-        <Link key={c.to} to={c.to} className="block rounded px-1.5 py-1 text-small text-brand hover:underline">
+        <Link key={c.to} to={c.to} className="flex min-h-7 items-center rounded px-1.5 py-1 text-small text-brand hover:underline">
           {c.label} →
         </Link>
       ))}

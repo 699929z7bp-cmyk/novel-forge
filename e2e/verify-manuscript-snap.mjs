@@ -85,7 +85,8 @@ check('起手没有任何快照', (await readSnaps(page)).length === 0)
 // 打字：内容与库里那版不同，才有留版的价值
 await page.locator('#manuscript-body').click()
 await page.keyboard.press('Control+End')
-await page.keyboard.type('风起。', { delay: 30 })
+// delay 0：三个字在同一拍打完。全量 gate 下 30ms 会被挤成两拍，1.5 秒的自动存档定时器就可能卡在「风」和「起」之间
+await page.keyboard.type('风起。', { delay: 0 })
 await sleep(4000)
 let snaps = await readSnaps(page)
 console.log('INFO  第一次等 4 秒:', JSON.stringify(snaps.map((s) => s.reason)))

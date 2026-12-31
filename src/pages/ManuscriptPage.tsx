@@ -3488,7 +3488,7 @@ function AsideCard({
           {count != null && <span className="shrink-0 tabular-nums text-ink-soft/85">{count}</span>}
         </button>
         {link && (
-          <Link to={link.to} className="shrink-0 text-small text-brand hover:underline">
+          <Link to={link.to} className="inline-flex min-h-7 shrink-0 items-center text-small text-brand hover:underline">
             {link.text}
           </Link>
         )}

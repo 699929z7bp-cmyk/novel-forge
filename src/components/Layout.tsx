@@ -114,7 +114,7 @@ function SidebarContent({
           onClick={onToggleCollapse}
           title={collapsed ? '展开侧栏' : '折叠侧栏（窄条只留八步编号）'}
           aria-label={collapsed ? '展开侧栏' : '折叠侧栏'}
-          className="min-h-7 shrink-0 rounded px-1 py-0.5 text-small leading-none text-ink-soft/85 hover:text-ink"
+          className="grid min-h-7 min-w-7 shrink-0 place-items-center rounded px-1 py-0.5 text-small leading-none text-ink-soft/85 hover:text-ink"
         >
           {collapsed ? '›' : '‹'}
         </button>
@@ -239,7 +239,7 @@ function SidebarContent({
           onClick={() => window.dispatchEvent(new Event('nf:help'))}
           title="键盘快捷键（按 ? 也能打开）"
           aria-label="键盘快捷键"
-          className="min-h-7 shrink-0 rounded px-1 py-0.5 text-ink-soft hover:text-ink"
+          className="grid min-h-7 min-w-7 shrink-0 place-items-center rounded px-1 py-0.5 text-ink-soft hover:text-ink"
         >
           ?
         </button>
@@ -817,7 +817,7 @@ export function Layout() {
               data-tone={cloud.tone}
               title={cloud.title}
               aria-label={`云端状态：${cloud.text}。${cloud.title}`}
-              className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-1.5 leading-none transition-[color,background-color] hover-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45 ${CLOUD_TONE[cloud.tone].text}`}
+              className={`inline-flex h-7 min-w-7 shrink-0 items-center justify-center gap-1.5 rounded-md px-1.5 leading-none transition-[color,background-color] hover-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/45 ${CLOUD_TONE[cloud.tone].text}`}
             >
               <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${CLOUD_TONE[cloud.tone].dot}`} aria-hidden />
               {/* D-06：「已上云」不再写字 —— 一切正常时它是一个静默的绿点；
