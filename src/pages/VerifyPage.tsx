@@ -18,7 +18,12 @@ import { MarketSignalPanel } from '../components/MarketSignalPanel'
 import { readDsKey, dsBoardEntries, dsSourceZh, dsStatusZh } from '../lib/daosearch'
 import { benchKey, titleKey } from '../lib/benchKey'
 import { benchmarkStats, classifySignal, homogeneity } from '../lib/verify'
-import { hotShort, latestSignal, signalInput } from '../lib/marketSignal'
+import { hotShort, latestSignal, signalInput, todayISO } from '../lib/marketSignal'
+import { benchTsv, exportBenchCsv } from '../lib/benchExport'
+import {
+  SNAPSHOT_KEEP_DAYS, TREND_WINDOW_DAYS, snapshotCutoff, snapshotsFor,
+  trendOf, trendText, weekDigest, type RankTrend,
+} from '../lib/benchHistory'
 import { can, ROLE_HINT } from '../lib/permission'
 import { useRole } from '../lib/useRole'
 import { useApp } from '../store/app'
@@ -171,6 +176,23 @@ function RankingsInner() {
   const homo = useMemo(() => (project ? homogeneity(project, rows) : null), [project, rows])
   const latest = useMemo(() => latestSignal(signals), [signals])
   const signal = useMemo(() => classifySignal(signalInput(latest)), [latest])
+  /** 名次快照：本机表、只留 30 天，专门回答「近 7 天升了还是掉了」 */
+  const history = useLiveQuery(
+    () => db.benchmarkSnapshots.where('projectId').equals(projectId).toArray(),
+    [projectId],
+  )
+  const today = todayISO()
+  /** 一本算一次：一页 20 行不该把整张快照表算 20 遍 */
+  const trends = useMemo(() => {
+    const m = new Map<string, RankTrend>()
+    for (const s of history ?? []) {
+      if (!s.sourceBookId || m.has(s.sourceBookId)) continue
+      const t = trendOf(history ?? [], s.sourceBookId, today)
+      if (t) m.set(s.sourceBookId, t)
+    }
+    return m
+  }, [history, today])
+  const digest = useMemo(() => weekDigest(history ?? [], today), [history, today])
   /** 行内「补录」打开的那一本：存 id 不存行对象，实时数据更新后抽屉里的数跟着新 */
   const [editId, setEditId] = useState<number | null>(null)
   const editing = editId == null ? null : (rows.find((r) => r.id === editId) ?? null)
@@ -224,7 +246,10 @@ function RankingsInner() {
   const clearFilters = () => setFilters({ ...EMPTY_FILTERS, sort: fSort })
   const compareWith = (b: BenchmarkRow) => {
     const title = (b.title ?? '').trim()
-    navigate(`/direction?compare=${encodeURIComponent(title)}`)
+    // 带 id 走：方向页要显示平台 / 字数 / 名次，还能一键把书名填进「像什么」。
+    // 只带书名是给旧链接兜底的，新入口都带 id。
+    const id = b.id != null ? `&compareId=${b.id}` : ''
+    navigate(`/direction?compare=${encodeURIComponent(title)}${id}`)
   }
 
   const remove = async (b: BenchmarkRow) => {
@@ -269,6 +294,8 @@ function RankingsInner() {
     }
     setRefreshing(true)
     try {
+      /** 本轮真拿到的名次：全部拉完一次写快照（同书同日只留最后一回） */
+      const snapEntries: { sourceBookId?: string; source?: string; board?: string; position?: number }[] = []
       const groups = new Map<string, BenchmarkRow[]>()
       for (const b of mine) {
         const k = `${b.source}||${b.board}`
@@ -296,13 +323,54 @@ function RankingsInner() {
             movement,
             updatedAt: now(),
           })
+          // 跌出榜单不记：那一格没有名次，记成 0 会把趋势算成「暴跌」
+          if (newRank && newRank > 0) {
+            snapEntries.push({ sourceBookId: b.sourceBookId, source: b.source, board: b.board, position: newRank })
+          }
         }
+      }
+      if (snapEntries.length) {
+        const stamp = todayISO()
+        const ids = new Set(snapEntries.map((e) => e.sourceBookId!))
+        // 同一天刷第二回：先把今天的旧行换成刚落到的，一天只留一条
+        const sameDay = await db.benchmarkSnapshots
+          .where('projectId').equals(projectId)
+          .filter((s) => s.date === stamp && ids.has(s.sourceBookId))
+          .primaryKeys()
+        if (sameDay.length) await db.benchmarkSnapshots.bulkDelete(sameDay)
+        await db.benchmarkSnapshots.bulkAdd(snapshotsFor(projectId, stamp, snapEntries, now()))
+        // 30 天以外的裁掉：趋势只看 7 天，留 30 天够回溯，不把本机库养胖
+        const cutoff = snapshotCutoff(stamp)
+        const stale = await db.benchmarkSnapshots
+          .where('projectId').equals(projectId)
+          .filter((s) => s.date < cutoff)
+          .primaryKeys()
+        if (stale.length) await db.benchmarkSnapshots.bulkDelete(stale)
       }
       toast('名次已刷新', 'ok')
     } catch (e) {
       toast(e instanceof Error ? e.message : '刷新名次失败，请重试', 'error')
     } finally {
       setRefreshing(false)
+    }
+  }
+
+  /** 导出当前视图：筛选与排序都生效，作者挑完再导，导的就是他要的那几张 */
+  const exportCsv = () => {
+    const out = ordered.length ? ordered : rows
+    if (!out.length) return
+    const name = exportBenchCsv(out, project?.title ?? '', todayISO())
+    toast(`已导出 ${out.length} 本 → ${name}`, 'ok')
+  }
+
+  const copyTsv = async () => {
+    const out = ordered.length ? ordered : rows
+    if (!out.length) return
+    try {
+      await navigator.clipboard.writeText(benchTsv(out))
+      toast(`已复制 ${out.length} 本（制表符表格），可直接粘进聊天 / 邮件`, 'ok')
+    } catch {
+      toast('复制失败：系统不允许写剪贴板，改用「导出 CSV」', 'error')
     }
   }
 
@@ -354,6 +422,22 @@ function RankingsInner() {
                 title="只回查带来源与榜单的书；手动录入的没有来源，刷新不会动它们"
               >
                 {refreshing ? '刷新中…' : '刷新名次'}
+              </Btn>
+              <Btn
+                size="sm"
+                variant="ghost"
+                onClick={exportCsv}
+                title="导出当前视图（筛选与排序生效）：UTF-8 BOM 的 CSV，Excel 直接打开"
+              >
+                导出 CSV
+              </Btn>
+              <Btn
+                size="sm"
+                variant="ghost"
+                onClick={() => void copyTsv()}
+                title="复制成制表符表格，粘进聊天 / 邮件仍是表格"
+              >
+                复制表格
               </Btn>
               {canEdit && (
                 <ConfirmButton
@@ -407,6 +491,18 @@ function RankingsInner() {
                 <Btn size="xs" variant="ghost" onClick={clearFilters}>清空筛选</Btn>
               </span>
             )}
+            {digest.books > 0 && (
+              <span
+                className={`flex items-center gap-1.5 text-small text-ink-soft/85 ${hasFilter ? '' : 'ml-auto'}`}
+                title={`按 ${digest.books} 本的 ${TREND_WINDOW_DAYS} 天名次快照算；本机只留 ${SNAPSHOT_KEEP_DAYS} 天`}
+              >
+                近 {TREND_WINDOW_DAYS} 天
+                {digest.up > 0 && <span className="tabular-nums text-accent">↑{digest.up}</span>}
+                {digest.down > 0 && <span className="tabular-nums text-danger-ink">↓{digest.down}</span>}
+                {digest.flat > 0 && <span className="tabular-nums">平 {digest.flat}</span>}
+                {digest.fresh > 0 && <span className="tabular-nums">新 {digest.fresh}</span>}
+              </span>
+            )}
           </div>
         )}
 
@@ -440,10 +536,11 @@ function RankingsInner() {
               {ordered.map((b) => {
                 const st = dsStatusZh(b.status)
                 const tags = b.tags ?? []
+                const tr = b.sourceBookId ? trends.get(b.sourceBookId) : undefined
                 return (
                   <Tr key={b.id}>
                     <Td>
-                      <div className="flex flex-col items-center gap-1">
+                      <div className="flex flex-col items-center gap-1" title={tr ? trendText(tr) : undefined}>
                         <RankMedal rank={b.movement === 'out' ? undefined : b.rank} />
                         <MovementBadge kind={b.movement} />
                       </div>
@@ -520,15 +617,29 @@ function RankingsInner() {
             {ordered.map((b) => {
               const st = dsStatusZh(b.status)
               const tags = b.tags ?? []
+              const tr = b.sourceBookId ? trends.get(b.sourceBookId) : undefined
               return (
                 <div
                   key={b.id}
                   className="flex items-center gap-3 rounded-lg border border-line/70 bg-paper/70 px-3 py-2.5"
                 >
                   <CoverThumb cover={b.cover} title={b.title} size="lg" />
-                  <div className="flex shrink-0 flex-col items-center gap-1">
+                  <div className="flex shrink-0 flex-col items-center gap-1" title={tr ? trendText(tr) : undefined}>
                     <RankMedal rank={b.movement === 'out' ? undefined : b.rank} />
                     <MovementBadge kind={b.movement} />
+                    {tr && (
+                      <span
+                        className={`whitespace-nowrap text-micro tabular-nums ${
+                          tr.delta && tr.delta > 0 ? 'text-accent' : tr.delta && tr.delta < 0 ? 'text-danger-ink' : 'text-ink-soft/85'
+                        }`}
+                      >
+                        {tr.delta == null
+                          ? tr.isNew ? '新' : `${TREND_WINDOW_DAYS}天—`
+                          : tr.delta === 0
+                            ? `${TREND_WINDOW_DAYS}天平`
+                            : `${TREND_WINDOW_DAYS}天${tr.delta > 0 ? '↑' : '↓'}${Math.abs(tr.delta)}`}
+                      </span>
+                    )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <span className="font-sans text-h2 font-semibold leading-snug text-ink">{b.title || '未命名'}</span>

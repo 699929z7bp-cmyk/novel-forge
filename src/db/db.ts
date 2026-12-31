@@ -5,6 +5,7 @@ import type { TopicBoard } from '../lib/topicBoard'
 import type {
   AnnotationRow,
   BenchmarkRow,
+  BenchmarkSnapshot,
   ChapterRow,
   CharacterRow,
   ConstraintRow,
@@ -60,6 +61,8 @@ export class NovelDB extends Dexie {
   numericFacts!: Table<NumericFactRow, number>
   dismissed!: Table<DismissedRow, number>
   benchmarks!: Table<BenchmarkRow, number>
+  /** v29：名次快照（本机表，只留 30 天），趋势只读它 */
+  benchmarkSnapshots!: Table<BenchmarkSnapshot, number>
   signals!: Table<SignalRow, number>
   readers!: Table<ReaderProfile, number>
   retention!: Table<RetentionRow, number>
@@ -1115,6 +1118,56 @@ export class NovelDB extends Dexie {
         shareNotes: '++id, token, [token+sectionId], at',
         syncLedger: '++id, at, projectId, kind',
         topicBoards: 'projectId, updatedAt',
+      })
+      .upgrade(async () => {
+        /* 纯新增表，没有要搬的数据 */
+      })
+
+    /* v29：名次快照。纯新增一张本机表（不进 gid / 同步 / 备份）；
+       stores 与 v28 逐表一致，一张都不能少，末尾加 benchmarkSnapshots。 */
+    this.version(29)
+      .stores({
+        projects: '++id, &gid, title, updatedAt, universeId',
+        worldDims: '++id, &gid, projectId, order',
+        goldenFingers: '++id, &gid, projectId',
+        characters: '++id, &gid, projectId, role',
+        factions: '++id, &gid, projectId, type',
+        powerSystems: 'projectId, &gid',
+        terms: '++id, &gid, projectId, name',
+        volumes: '++id, &gid, projectId, index',
+        chapters: '++id, &gid, projectId, index',
+        foreshadows: '++id, &gid, projectId, planChapter',
+        constraints: '++id, &gid, projectId',
+        numericFacts: '++id, &gid, projectId',
+        dismissed: '++id, &gid, &[projectId+key]',
+        benchmarks: '++id, &gid, projectId, firstOrder',
+        signals: '++id, &gid, projectId, sampleDate',
+        readers: 'projectId, &gid',
+        retention: '++id, &gid, projectId, chapterNo',
+        opsDaily: '++id, &gid, &[projectId+date]',
+        direction: 'projectId, &gid',
+        trash: '++id, &gid, projectId, deletedAt',
+        settingTrash: '++id, &gid, projectId, deletedAt',
+        relations: '++id, &gid, projectId, fromId, toId',
+        timeline: '++id, &gid, projectId, order',
+        snapshots: '++id, &gid, projectId, chapterId, at',
+        materials: '++id, &gid, projectId, order',
+        localBackups: '++id, createdAt, day',
+        publishPlans: '++id, &gid, projectId, chapterNo, date',
+        annotations: '++id, &gid, projectId, chapterNo',
+        outbox: '++id, projectId, &[tbl+gid], at',
+        syncMeta: 'projectId',
+        universes: '++id, name',
+        members: '++id, projectId, role',
+        contracts: '++id, projectId',
+        chapterMeta: '++id, &[projectId+chapterId], projectId, index',
+        settingRefs: '++id, projectId, [projectId+sourceTable], [projectId+sourceTable+sourceId], chapterId',
+        settingHistory: '++id, projectId, [projectId+table+rowId], at',
+        shares: 'token, projectId, createdAt',
+        shareNotes: '++id, token, [token+sectionId], at',
+        syncLedger: '++id, at, projectId, kind',
+        topicBoards: 'projectId, updatedAt',
+        benchmarkSnapshots: '++id, projectId, date, [projectId+sourceBookId+date]',
       })
       .upgrade(async () => {
         /* 纯新增表，没有要搬的数据 */

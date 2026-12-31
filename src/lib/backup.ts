@@ -61,6 +61,9 @@ export const LOCAL_ONLY = [
   /* 同步账本（v27）：本机派生的回看记录，冲突明细带的是本机行 id，
      搬到另一台机器就对不上；换库就该从那一侧的同步重新开始记。 */
   'syncLedger',
+  /* 名次快照（v29）：本机派生的趋势，只留 30 天。带进备份换台机器也接不上
+     那边的榜单位置；换机器从当下重新累积。 */
+  'benchmarkSnapshots',
 ] as const
 
 export const BACKUP_APP = 'novel-forge'

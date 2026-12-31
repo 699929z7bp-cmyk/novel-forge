@@ -4,6 +4,7 @@ import { Btn, Input, PageHeader, Section } from '../components/ui'
 import { AiConfig } from '../components/AiConfig'
 import { SyncPanel } from '../components/SyncPanel'
 import { BackupPanel } from '../components/BackupPanel'
+import { DataSourcePanel } from '../components/settings/DataSourcePanel'
 import { AppearancePanel } from '../components/settings/AppearancePanel'
 import { AboutPanel } from '../components/settings/AboutPanel'
 import { LicensePanel } from '../components/settings/LicensePanel'
@@ -257,7 +258,12 @@ export function SettingsPage() {
             </>
           )}
 
-          {tab === 'data' && <BackupPanel />}
+          {tab === 'data' && (
+            <>
+              <BackupPanel />
+              <DataSourcePanel />
+            </>
+          )}
 
           {tab === 'appearance' && <AppearancePanel />}
 

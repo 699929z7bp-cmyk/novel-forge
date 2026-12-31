@@ -5,7 +5,7 @@ import { db, now } from '../db/db'
 import { chapterMetaOf, projectById } from '../db/queries'
 import type { DirectionProfile } from '../db/types'
 import { RequireProject } from '../components/RequireProject'
-import { Badge, Field, PageHeader, PageSkeleton, Section, Textarea } from '../components/ui'
+import { Badge, Btn, Field, PageHeader, PageSkeleton, Section, Textarea } from '../components/ui'
 import { NextStepBar } from '../components/NextStepBar'
 import { AiCandidates } from '../components/AiCandidates'
 import { AiDirectionDraft } from '../components/AiDirectionDraft'
@@ -25,6 +25,8 @@ import { downloadFile } from '../lib/export'
 import { CRITICAL_FIELDS, describeEntry, directionImpact, lockDirection, saveDirection, unlockDirection } from '../lib/directionSave'
 import { Dialog } from '../components/Dialog'
 import { can } from '../lib/permission'
+import { dsSourceZh } from '../lib/daosearch'
+import { hotShort } from '../lib/marketSignal'
 import { useRole } from '../lib/useRole'
 
 /** 每个选项的代价：选了它，等于放弃了什么。只写判断，不替人做判断。 */
@@ -247,9 +249,17 @@ function DirectionInner() {
   const projectId = useApp((s) => s.currentProjectId)!
   /** AI 没配置就不在页头摆一个点开只会劝你去配置的按钮 */
   const aiReady = aiHealth(useApp((s) => s.ai)).ok
-  /** 从对标页「与我的书对比」跳来时，带上书名做对照上下文 */
+  /**
+   * 从对标页「与我的书对比」跳来时，带上书名 + id：
+   * 有 id 就取整行（平台 / 字数 / 名次都摆出来），只有旧链接才退回书名。
+   */
   const [searchParams] = useSearchParams()
-  const compareTitle = searchParams.get('compare')?.trim() || ''
+  const compareId = Number(searchParams.get('compareId') ?? '')
+  const compareRow = useLiveQuery(async () => {
+    if (!Number.isFinite(compareId) || compareId <= 0) return undefined
+    return db.benchmarks.get(compareId)
+  }, [compareId])
+  const compareTitle = (compareRow?.title ?? '').trim() || searchParams.get('compare')?.trim() || ''
 
   const project = useLiveQuery(() => projectById(projectId), [projectId])
   // 只要 index / 爽点 / 钩子：不要把整本正文挂在 liveQuery 上（P1-12）
@@ -276,6 +286,19 @@ function DirectionInner() {
       return
     }
     applyPatch(next)
+  }
+
+  /** 把对标书名填进「像什么」：对照要落到一个确定的动作，否则这个 banner 只是口号 */
+  const insertCompare = () => {
+    if (!compareRow) return
+    const name = `《${compareRow.title}》`
+    if ((dir?.likeWhat ?? '').includes(name)) {
+      toast('「像什么」里已经有这本了', 'ok')
+      return
+    }
+    const base = (dir?.likeWhat ?? '').trim()
+    patch({ likeWhat: (base ? `${base}，${name}` : name).slice(0, 120) })
+    toast(`已把 ${name} 填进「像什么」`, 'ok')
   }
 
   const [copied, setCopied] = useState('')
@@ -718,11 +741,29 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
   return (
     <div className="space-y-4">
       {compareTitle && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-brand/25 bg-brand/8 px-4 py-2.5 text-small leading-relaxed text-ink-soft">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-2 rounded-lg border border-brand/25 bg-brand/8 px-4 py-2.5 text-small leading-relaxed text-ink-soft">
           <Badge tone="brand">对标对照</Badge>
-          <span>
+          <span className="min-w-0">
             你正在对照《{compareTitle}》定方向。把它的题材、爽点、基调填进下面六维，再自查能不能写出差别——对标只是参照，不是答案。
           </span>
+          {/* 有整行就把实情摆出来：只给一个书名，作者还得自己回去翻台账 */}
+          {compareRow && (
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-micro text-ink-soft/90">
+              {compareRow.author && <span>{compareRow.author}</span>}
+              {compareRow.source && <span>{dsSourceZh(compareRow.source)}</span>}
+              {compareRow.words > 0 && <span className="tabular-nums">{compareRow.words} 万字</span>}
+              {compareRow.rank ? <span className="tabular-nums">榜上第 {compareRow.rank} 名</span> : null}
+              {compareRow.hot && <span className="text-accent">{hotShort(compareRow.hot)}</span>}
+              {compareRow.firstOrder > 0 && (
+                <span className="tabular-nums" title="人工记录，非平台公开数据">首订 {compareRow.firstOrder}</span>
+              )}
+            </span>
+          )}
+          {compareRow && (
+            <Btn size="xs" variant="outline" className="ml-auto" onClick={insertCompare} title="把书名写进下面「像什么」一栏">
+              填进「像什么」
+            </Btn>
+          )}
         </div>
       )}
       <PageHeader

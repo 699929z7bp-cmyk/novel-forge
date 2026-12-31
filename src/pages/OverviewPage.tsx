@@ -6,6 +6,7 @@ import { db } from '../db/db'
 import { isDone, statusLabel } from '../lib/chapterStatusValue'
 import { chaptersOf, projectById } from '../db/queries'
 import type { ChapterRow, CharacterRow, ForeshadowRow, Project } from '../db/types'
+import { benchmarkStats } from '../lib/verify'
 import { RequireProject } from '../components/RequireProject'
 import { RelationGraph } from '../components/RelationGraph'
 import { PageSkeleton, Badge, Btn, Card, EmptyHint, ProgressBar, ProgressRing, StatCard } from '../components/ui'
@@ -260,7 +261,7 @@ function OverviewInner() {
       snapshotCount,
       trashCount,
       lastLocalBackup,
-      benchmarkCount,
+      benchmarkRows,
       topicBoards,
     ] = await Promise.all([
       projectById(projectId),
@@ -284,7 +285,7 @@ function OverviewInner() {
       db.snapshots.where('projectId').equals(projectId).count(),
       db.trash.where('projectId').equals(projectId).count(),
       db.localBackups.orderBy('createdAt').reverse().first(),
-      db.benchmarks.where('projectId').equals(projectId).count(),
+      db.benchmarks.where('projectId').equals(projectId).toArray(),
       db.topicBoards.get(projectId),
     ])
     return {
@@ -309,7 +310,8 @@ function OverviewInner() {
       snapshotCount,
       trashCount,
       lastLocalBackup,
-      benchmarkCount,
+      benchmarkRows,
+      benchmarkCount: benchmarkRows.length,
       topicBoards,
     }
   }, [projectId, globalAlarms])
@@ -368,6 +370,9 @@ function OverviewInner() {
 
   /** 定调落地：五支柱口径在正文里没兑现的条数（null = 还没算完） */
   const pillarIssueN = issues ? issues.filter((i) => i.type === 'pillar').length : null
+
+  /** 对标台账统计：只给「创作总览」那一行参照，不参与任何门槛 */
+  const benchStats = useMemo(() => benchmarkStats(data?.benchmarkRows ?? []), [data?.benchmarkRows])
 
   const view = useMemo(() => {
     if (!data || !data.project) return null
@@ -1112,8 +1117,9 @@ function OverviewInner() {
             <span className="flex items-center gap-1.5 tabular-nums">
               今天
               <span className="font-medium text-ink">{view.todayWords.toLocaleString()}</span>
-              / {project.dailyWords.toLocaleString()} 字
-              <ProgressBar value={view.todayWords} max={project.dailyWords} tone="accent" className="w-14" />
+              {/* 老库 / 手改过的项目可能没有 dailyWords：undefined.toLocaleString() 会把整页打成白屏 */}
+              / {(project.dailyWords ?? 0).toLocaleString()} 字
+              <ProgressBar value={view.todayWords} max={project.dailyWords ?? 0} tone="accent" className="w-14" />
               {view.todayWords === 0 && <span className="text-ink-soft/85">还没记</span>}
               {project.dailyWords > 0 && view.todayWords >= project.dailyWords && (
                 <Badge tone="accent">今日达标</Badge>
@@ -1379,6 +1385,14 @@ function OverviewInner() {
                    ? `${project.dailyWords.toLocaleString()} 字，预计 ${view.cap?.finishDate} 完本`
                    : '还没设日更，算不出完本日期'}
               </p>
+              {/* 对标中位：作者最想问的是「我这本在同类里算多长」，不是「我有几本对标」 */}
+              {benchStats.count > 0 && benchStats.medianWords > 0 && (
+                <p className="mt-0.5 text-small leading-relaxed text-ink-soft/85">
+                  对标中位 {benchStats.medianWords} 万（{benchStats.count} 本
+                  {benchStats.sampleEnough ? '' : '，不足 10 本只作参考'}）
+                  {view.written > 0 && ` · 你已到它的 ${Math.round((view.written / (benchStats.medianWords * 1e4)) * 100)}%`}
+                </p>
+              )}
               <div className="mt-3">
                 <div className="mb-1 text-small text-ink-soft/85">字数进度</div>
                 <div className="h-1.5 overflow-hidden rounded-full bg-line">

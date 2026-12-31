@@ -82,6 +82,11 @@ export function writeDsKey(v: string): void {
   }
 }
 
+/** 清除本机保存的 Key（设置 → 数据与备份里的「清除 Key」走这里）：两处都清，不留下半份 */
+export function clearDsKey(): void {
+  writeDsKey('')
+}
+
 /* ---------------- 通道：桌面走 Rust，网页直连（会被 CORS 拒） ---------------- */
 
 function inDesktop(): boolean {

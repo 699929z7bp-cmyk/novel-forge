@@ -7,6 +7,7 @@ import { db } from '../db/db'
 import type { Project } from '../db/types'
 import { CHANNELS, GENRE_GROUPS, SUB_GENRES, TAG_POOL, type ChannelDef } from '../lib/options'
 import { capacity } from '../lib/ops'
+import { benchmarkStats } from '../lib/verify'
 import { PITCH_GOOD, PITCH_MAX, PITCH_MIN, topicStatus } from '../lib/topic'
 import { registerFlusher } from '../lib/flush'
 import { changedProjectFields, conflictedProjectFields } from '../lib/projectConflict'
@@ -251,8 +252,9 @@ function SetupInner() {
   const project = useLiveQuery(() => db.projects.get(id), [id])
   /** 市场证据（扫榜 / 避雷，外加不再展示的旧四环分数）：单独一张表，一条项目一行 */
   const boardRow = useLiveQuery(() => db.topicBoards.get(id), [id])
-  /** 对标本数复用对标页的 benchmarks 表，不在这页重复录入 */
-  const benchCount = useLiveQuery(() => db.benchmarks.where('projectId').equals(id).count(), [id]) ?? 0
+  /** 对标复用对标页的 benchmarks 表，不在这页重复录入：整行取回来，本数与字数中位一次算完 */
+  const benchRows = useLiveQuery(() => db.benchmarks.where('projectId').equals(id).toArray(), [id]) ?? []
+  const benchCount = benchRows.length
 
   const [draft, setDraft] = useState<Project | null>(null)
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
@@ -551,6 +553,9 @@ function SetupInner() {
   /** 市场证据层：与表单体检分开算，互不冒充 */
   const board = normalizeBoard(boardRow ?? emptyBoard(id), id)
   const marketEvidence = { benchmarkCount: benchCount, pitchLen }
+  /** 对标的实话：只显示，不进 topicGate —— 本数门槛仍是「≥ 2 本」，阈值不动 */
+  const benchStats = benchmarkStats(benchRows)
+  const benchSame = benchRows.filter((b) => (b.tags ?? []).some((t) => draft.tags.includes(t))).length
   const marketGate = topicGate(board, marketEvidence)
   /** 写入口统一走这里：只读身份直接吞掉，不靠给每个滑块加 disabled */
   const saveBoard = (next: TopicBoard) => {
@@ -1096,6 +1101,12 @@ function SetupInner() {
             <TopicEvidence
               onJump={jumpEvidence}
               board={board}
+              bench={{
+                count: benchCount,
+                same: benchSame,
+                medianWords: benchStats.medianWords,
+                sampleEnough: benchStats.sampleEnough,
+              }}
               evidence={marketEvidence}
               readOnly={readOnly}
               onChange={saveBoard}

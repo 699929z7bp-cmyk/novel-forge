@@ -480,6 +480,25 @@ export interface BenchmarkRow extends BaseRow {
   manual?: boolean
 }
 
+/**
+ * 名次快照（0.9.4 · P-5）：本机表，只留 30 天。
+ * 每次「刷新名次」按天记一条 `date + sourceBookId → position`，
+ * 专门回答「近 7 天升了还是掉了」。不进 gid / 同步 / 备份：
+ * 名次是平台当下的，搬一台机器过去，旧名次只会误导。
+ */
+export interface BenchmarkSnapshot {
+  id?: ID
+  projectId: ID
+  /** YYYY-MM-DD（本地日期）：同书同日只留最后一回 */
+  date: string
+  sourceBookId: string
+  source?: string
+  board?: string
+  /** 当天名次（1 起） */
+  position: number
+  createdAt: number
+}
+
 /** 读者画像，一个项目一条 */
 export interface ReaderProfile {
   projectId: ID

@@ -39,6 +39,8 @@ const exe = process.env.NF_CHROMIUM || (existsSync(pdir)
   : null)
 const browser = await chromium.launch({ headless: true, ...(exe ? { executablePath: exe } : {}) })
 const page = await browser.newPage({ viewport: { width: 1366, height: 900 } })
+const pageErrs = []
+page.on('pageerror', (e) => pageErrs.push(String(e).slice(0, 300)))
 
 const R = []
 const check = (name, actual, expected) => {
@@ -60,7 +62,7 @@ const seed = (page) => page.evaluate(() => new Promise((res) => {
     const db = r.result
     const now = Date.now()
     const names = Array.from(db.objectStoreNames)
-    const need = ['projects', 'benchmarks']
+    const need = ['projects', 'benchmarks', 'benchmarkSnapshots']
     const clear = need.filter((t) => names.includes(t))
     const tx = db.transaction(clear, 'readwrite')
     for (const t of clear) tx.objectStore(t).clear()
@@ -73,7 +75,20 @@ const seed = (page) => page.evaluate(() => new Promise((res) => {
       words: 100, status: '连载', favorites: 0, firstOrder: 0, dailyWords: 0, chapterWords: 0,
       rating: 0, tags: [], blurb: '', opening: '', pitchClash: false,
       rank: 3, movement: '', createdAt: now, updatedAt: now,
+      source: 'qidian', board: 'yuepiao', sourceBookId: 'smoke-b1',
     })
+    // 0.9.4 P-5：一条 8 天前、一条今天 —— 「近 7 天」才有得比
+    if (names.includes('benchmarkSnapshots')) {
+      const st = tx.objectStore('benchmarkSnapshots')
+      st.clear()
+      const day = (back) => {
+        const t = new Date()
+        t.setDate(t.getDate() - back)
+        return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
+      }
+      st.put({ projectId: 1, date: day(8), sourceBookId: 'smoke-b1', source: 'qidian', board: 'yuepiao', position: 12, createdAt: now })
+      st.put({ projectId: 1, date: day(0), sourceBookId: 'smoke-b1', source: 'qidian', board: 'yuepiao', position: 3, createdAt: now })
+    }
     tx.oncomplete = () => res({ ok: true })
     tx.onerror = () => res({ ok: false, error: String(tx.error) })
   }
@@ -137,6 +152,13 @@ check('采样表单三项在', [
   await page.getByLabel('近 90 天新书数').count(),
 ].every((n) => n === 1), true)
 
+/* ---- 1c. 0.9.4 P-5：名次快照 → 近 7 天汇总 ---- */
+console.log('STEP  近 7 天名次汇总（快照表）')
+check('台账顶部有一句「近 7 天」', await page.getByText(/近 7 天/).count() >= 1, true)
+const digestText = await page.getByText(/近 7 天/).first().innerText().catch(() => '')
+info('近 7 天汇总', digestText.replace(/\s+/g, ' '))
+check('8 天前 12 名 → 今天 3 名，算成升 1 本', /↑1/.test(digestText), true)
+
 /* ---- 2. 只读身份：横幅 + 门控 ---- */
 console.log('STEP  切只读身份（不刷新）')
 await setRole(page, '只读')
@@ -180,6 +202,63 @@ await page.getByRole('button', { name: '保存', exact: true }).click()
 await sleep(600)
 check('首订写进 benchmarks', await readMaxFirstOrder(page), 5000)
 check('表格出现人工首订', await page.getByText('首订 5000').count() >= 1, true)
+
+/* ---- 4c. 0.9.4 P-1：导出 CSV / 复制表格 ---- */
+console.log('STEP  0.9.4：导出 CSV 与复制表格')
+check('动作行有「导出 CSV」', await page.getByRole('button', { name: '导出 CSV' }).count(), 1)
+check('动作行有「复制表格」', await page.getByRole('button', { name: '复制表格' }).count(), 1)
+const [download] = await Promise.all([
+  page.waitForEvent('download', { timeout: 8000 }).catch(() => null),
+  page.getByRole('button', { name: '导出 CSV' }).click(),
+])
+const dlName = download ? download.suggestedFilename() : ''
+info('导出文件名', dlName)
+check('点导出真的落一个 CSV 文件', /对标台账.*\.csv$/.test(dlName), true)
+
+/* ---- 4d. 0.9.4 P-2：对比带 id → 方向页一键填「像什么」 ---- */
+console.log('STEP  0.9.4：对比带 id，一键填「像什么」')
+await page.getByRole('button', { name: '对比', exact: true }).first().click()
+await page.waitForURL(/compareId=\d+/, { timeout: 10000 }).catch(() => {})
+check('跳转 URL 带 compareId', /compareId=\d+/.test(page.url()), true)
+await page.waitForSelector('text=对标对照', { timeout: 15000 })
+check('方向页 banner 摆出字数实数', await page.getByText(/万字/).count() >= 1, true)
+await page.getByRole('button', { name: '填进「像什么」' }).click()
+await sleep(700)
+const likeVals = await page.locator('textarea').evaluateAll((els) => els.map((e) => e.value))
+check('书名写进「像什么」', likeVals.some((v) => v.includes('《已有对标》')), true)
+
+/* ---- 4e. 0.9.4 P-3：数据页的 DaoSearch 说明 + 清除 Key ---- */
+console.log('STEP  0.9.4：设置 · 数据与备份里的 DaoSearch')
+await page.evaluate(() => localStorage.setItem('nf:ds-key', 'ds-e2e-123456'))
+await page.goto(`${BASE}/#/settings?tab=data`)
+await page.waitForSelector('text=第三方数据：DaoSearch 榜单', { timeout: 15000 })
+check('写明 Key 只存这台机器', await page.getByText(/只存这台机器的浏览器本地/).count() >= 1, true)
+check('写明商用要自行取得授权', await page.getByText(/需要自行向 DaoSearch 取得授权/).count() >= 1, true)
+check('数据页有「清除 Key」', await page.getByRole('button', { name: '清除 Key' }).count(), 1)
+await page.getByRole('button', { name: '清除 Key' }).click()
+await page.getByRole('button', { name: '确认清除' }).click()
+await sleep(600)
+check('清除后本机没有 nf:ds-key', await page.evaluate(() => localStorage.getItem('nf:ds-key')), null)
+
+/* ---- 4f. 0.9.4 P-4：对标中位进选题页与总览 ---- */
+console.log('STEP  0.9.4：对标中位进选题页 / 总览')
+await page.goto(`${BASE}/#/setup`)
+await page.waitForSelector('[data-testid="topic-bench-line"]', { timeout: 15000 })
+const benchLine = (await page.locator('[data-testid="topic-bench-line"]').innerText()).replace(/\s+/g, ' ')
+info('选题页对标行', benchLine)
+check('选题页写「对标 N 本」', /对标 \d+ 本/.test(benchLine), true)
+check('选题页写字数中位', /字数中位 \d+ 万/.test(benchLine), true)
+await page.goto(`${BASE}/#/overview`)
+await page.getByText('创作工作台').first().waitFor({ timeout: 20000 })
+await sleep(300)
+// 「创作总览」在「结构」折叠区里：先展开再断言，否则断的只是折叠状态
+const fold = page.getByRole('button', { name: /结构/ }).first()
+if ((await fold.getAttribute('aria-expanded')) === 'false') {
+  await fold.click()
+  await sleep(500)
+}
+check('总览写「对标中位」', await page.getByText(/对标中位 \d+ 万/).count() >= 1, true)
+check('总览页没有运行时异常', pageErrs.length, 0)
 
 /* ---- 5. AI 说明页四处清单 ---- */
 console.log('STEP  AI 说明页：四处功能清单')

@@ -15,6 +15,7 @@ export function TopicEvidence({
   readOnly,
   onChange,
   onJump,
+  bench,
 }: {
   board: TopicBoard
   /** 对标本数与卖点字数：都来自已有页面，不在这里重复录入 */
@@ -22,6 +23,11 @@ export function TopicEvidence({
   readOnly?: boolean
   onChange: (next: TopicBoard) => void
   onJump?: (key: GateItem['key']) => void
+  /**
+   * 对标台账的实数：几本、几本跟我同题材、字数中位多少。
+   * 只作参照，不参与 topicGate（那条门槛只看本数，阈值不动）。
+   */
+  bench?: { count: number; same: number; medianWords: number; sampleEnough: boolean }
 }) {
   const gate = topicGate(board, evidence)
   const scans = filledScans(board.scans)
@@ -80,6 +86,14 @@ export function TopicEvidence({
             </li>
           ))}
         </ul>
+        {bench && bench.count > 0 && (
+          <p data-testid="topic-bench-line" className="mt-1.5 text-micro leading-relaxed text-ink-soft/85">
+            对标 {bench.count} 本
+            {bench.same > 0 ? ` · 同题材 ${bench.same} 本` : ''}
+            {bench.medianWords > 0 ? ` · 字数中位 ${bench.medianWords} 万` : ''}
+            {bench.sampleEnough ? '' : '（样本 < 10，只作参考）'}
+          </p>
+        )}
       </div>
 
       {/* 扫榜表：看到什么记什么，书名必填其余可后补 */}
