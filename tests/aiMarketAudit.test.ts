@@ -5,6 +5,8 @@ import { parseBenchmarkPaste } from '../src/lib/benchmarkPaste'
 import { diffRank } from '../src/components/rankBits'
 import { benchKey, titleKey } from '../src/lib/benchKey'
 import { dsSourceZh, dsStatusZh } from '../src/lib/daosearch'
+import { EMPTY_SIGNAL, SIGNAL_WINDOW, homoAdvice, latestSignal, sampleFromBoard, signalInput, signalNote, todayISO, hotShort } from '../src/lib/marketSignal'
+import type { SignalRow } from '../src/db/types'
 
 const cfg = (patch: Partial<AiConfig> = {}): AiConfig => ({
   ...DEFAULT_AI,
@@ -125,4 +127,91 @@ test('parseBenchmarkPaste：状态写「断更 / 太监 / paused」记断更', (
   assert.equal(rows[0].status, '断更')
   assert.equal(rows[1].status, '断更')
   assert.equal(rows[2].status, '断更')
+})
+
+/* ---------- 0.9.3 批次 O：采样 / 判读口径 ---------- */
+
+const sig = (patch: Partial<SignalRow> = {}): SignalRow => ({
+  id: 1,
+  gid: 'g1',
+  projectId: 1,
+  createdAt: 0,
+  updatedAt: 0,
+  sampleDate: '2026-12-01',
+  sameGenreInTop50: 12,
+  topAvgWords: 120,
+  newInRank90d: 4,
+  note: '',
+  ...patch,
+})
+
+test('sampleFromBoard：只数前 50 条，同题材按标签求交，平均字数取整', () => {
+  const entries = Array.from({ length: 60 }, (_, i) => ({
+    words: i === 55 ? 900 : 100,
+    tags: i === 55 ? ['玄幻'] : i % 5 === 0 ? ['玄幻'] : ['都市'],
+  }))
+  const r = sampleFromBoard(entries, ['玄幻'])
+  assert.equal(r.sampled, SIGNAL_WINDOW)
+  // 前 50 条里 i % 5 === 0 的 10 条命中；第 55 条在窗口外，不算
+  assert.equal(r.sameGenreInTop50, 10)
+  assert.equal(r.topAvgWords, 100)
+
+  // 项目还没写标签：同题材记 0 本（不猜），平均字数照算
+  const none = sampleFromBoard(entries, [])
+  assert.equal(none.sameGenreInTop50, 0)
+  assert.equal(none.topAvgWords, 100)
+
+  // 空列表不抛错、全是 0
+  assert.deepEqual(sampleFromBoard([], ['玄幻']), { sameGenreInTop50: 0, topAvgWords: 0, sampled: 0 })
+})
+
+test('latestSignal：按采样日期取最新，同一天取后写入的那条；没有采样给 null', () => {
+  const rows = [
+    sig({ id: 1, sampleDate: '2026-11-30', updatedAt: 10 }),
+    sig({ id: 2, sampleDate: '2026-12-05', updatedAt: 20, sameGenreInTop50: 20 }),
+    sig({ id: 3, sampleDate: '2026-12-05', updatedAt: 30, sameGenreInTop50: 25 }),
+  ]
+  assert.equal(latestSignal(rows)?.id, 3)
+  assert.equal(latestSignal([]), null)
+  assert.equal(latestSignal(undefined), null)
+})
+
+test('signalInput：缺行给全 0；负数 / 小数 / 脏串都夹成非负整数', () => {
+  assert.deepEqual(signalInput(null), EMPTY_SIGNAL)
+  const r = signalInput(
+    sig({ sameGenreInTop50: -3, topAvgWords: 120.6, newInRank90d: '四' as unknown as number }),
+  )
+  assert.deepEqual(r, { sameGenreInTop50: 0, topAvgWords: 121, newInRank90d: 0 })
+})
+
+test('signalNote：三项全 0 写「未采到数」，有值逐项写清口径', () => {
+  assert.match(signalNote(EMPTY_SIGNAL), /未采到数/)
+  const note = signalNote({ sameGenreInTop50: 18, topAvgWords: 120, newInRank90d: 4 })
+  assert.match(note, /前 50 同题材 18 本/)
+  assert.match(note, /头部平均 120 万字/)
+  assert.match(note, /近 90 天新书入榜 4 本/)
+})
+
+test('todayISO：按本地日期补零，不跟 UTC 错位', () => {
+  assert.equal(todayISO(new Date(2026, 0, 5)), '2026-01-05')
+  assert.equal(todayISO(new Date(2026, 11, 31)), '2026-12-31')
+})
+
+test('homoAdvice：四档各给一句能落地的话，危险档要点名卖点 / 开篇', () => {
+  const all = (['na', 'safe', 'warn', 'danger'] as const).map((l) => homoAdvice(l))
+  assert.equal(new Set(all).size, 4)
+  assert.ok(all.every((t) => t.length >= 10))
+  assert.match(homoAdvice('danger'), /卖点|开篇/)
+  assert.match(homoAdvice('na'), /标签|撞车/)
+})
+
+test('hotShort 去掉时间前缀，认不出的原样返回', () => {
+  assert.equal(hotShort('本月月票 12,000+'), '月票 12,000+')
+  assert.equal(hotShort('本月月票 12.0万 · 累计收藏 30万'), '月票 12.0万')
+  assert.equal(hotShort('本月月票 9.4万|累计收藏 3万'), '月票 9.4万')
+  assert.equal(hotShort('累计收藏 6.8万'), '收藏 6.8万')
+  assert.equal(hotShort('近 7 日追读 3200'), '追读 3200')
+  assert.equal(hotShort('月票 12,000+'), '月票 12,000+')
+  assert.equal(hotShort(''), '')
+  assert.equal(hotShort(undefined), '')
 })

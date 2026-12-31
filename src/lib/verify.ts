@@ -156,12 +156,13 @@ export interface Homogeneity {
 }
 
 export function homogeneity(project: Project, rows: BenchmarkRow[]): Homogeneity {
-  const withTags = rows.filter((r) => r.tags.length > 0)
+  // 旧数据可能没有 tags 字段：这里兜底成空数组，缺字段不该让整页白屏
+  const withTags = rows.filter((r) => (r.tags ?? []).length > 0)
   const tagAvg =
     withTags.length === 0
       ? 0
       : withTags.reduce(
-          (sum, r) => sum + r.tags.filter((t) => (project.tags ?? []).includes(t)).length,
+          (sum, r) => sum + (r.tags ?? []).filter((t) => (project.tags ?? []).includes(t)).length,
           0,
         ) / withTags.length
 

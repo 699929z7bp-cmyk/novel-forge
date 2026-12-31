@@ -12,8 +12,13 @@ import { CoverThumb, RankMedal, MovementBadge } from '../components/rankBits'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { DsImportPanel } from '../components/DsImportPanel'
 import { BenchManualEntry } from '../components/BenchManualEntry'
+import { BenchEditDialog } from '../components/BenchEditDialog'
+import { MarketVerdictBar } from '../components/MarketVerdictBar'
+import { MarketSignalPanel } from '../components/MarketSignalPanel'
 import { readDsKey, dsBoardEntries, dsSourceZh, dsStatusZh } from '../lib/daosearch'
 import { benchKey, titleKey } from '../lib/benchKey'
+import { benchmarkStats, classifySignal, homogeneity } from '../lib/verify'
+import { hotShort, latestSignal, signalInput } from '../lib/marketSignal'
 import { can, ROLE_HINT } from '../lib/permission'
 import { useRole } from '../lib/useRole'
 import { useApp } from '../store/app'
@@ -93,6 +98,12 @@ function RankingsInner() {
     () => db.benchmarks.where('projectId').equals(projectId).toArray(),
     [projectId],
   )
+  // 结论条要读这本书自己的题材标签与开篇桥段；采样（分类信号）跟着项目走
+  const project = useLiveQuery(() => db.projects.get(projectId), [projectId])
+  const signals = useLiveQuery(
+    () => db.signals.where('projectId').equals(projectId).toArray(),
+    [projectId],
+  )
   // 对标书是按项目同步的共享调研数据：写操作按角色裁决，只读 / 运营只能看。
   // 身份在别的窗口改了，这里跟着变，不用刷新。
   const role = useRole()
@@ -154,6 +165,15 @@ function RankingsInner() {
       }),
     [benchmarks],
   )
+
+  /** 结论只算台账全量，不跟着筛选走：筛掉一半再看的「中位数」是假的 */
+  const stats = useMemo(() => benchmarkStats(rows), [rows])
+  const homo = useMemo(() => (project ? homogeneity(project, rows) : null), [project, rows])
+  const latest = useMemo(() => latestSignal(signals), [signals])
+  const signal = useMemo(() => classifySignal(signalInput(latest)), [latest])
+  /** 行内「补录」打开的那一本：存 id 不存行对象，实时数据更新后抽屉里的数跟着新 */
+  const [editId, setEditId] = useState<number | null>(null)
+  const editing = editId == null ? null : (rows.find((r) => r.id === editId) ?? null)
 
   /** 筛选项的候选值从数据里长出来，不用维护常量表 */
   const sources = useMemo(
@@ -301,6 +321,9 @@ function RankingsInner() {
         </div>
       )}
 
+      {/* 结论条：先给一句「这一类现在什么样」，再往下才是台账本身 */}
+      {rows.length > 0 && homo && <MarketVerdictBar stats={stats} signal={signal} homo={homo} />}
+
       {/* 台账第一块：打开这页先看见自己收的书，而不是先看见一个 Key 输入框 */}
       <Section
         title="已导入对标"
@@ -406,11 +429,11 @@ function RankingsInner() {
               <Tr>
                 <Th className="w-12">名次</Th>
                 <Th>书名 / 作者</Th>
-                <Th className="w-[104px]">平台</Th>
+                <Th className="w-[100px]">平台</Th>
                 <Th className="w-[64px]">字数</Th>
                 <Th className="w-[60px]">状态</Th>
-                <Th className="w-[112px]">热度</Th>
-                <Th className="w-[96px] text-right">操作</Th>
+                <Th className="w-[100px]">热度</Th>
+                <Th className="w-[120px] text-right">操作</Th>
               </Tr>
             </THead>
             <tbody>
@@ -448,16 +471,34 @@ function RankingsInner() {
                     </Td>
                     <Td>
                       {b.hot ? (
-                        <span className="line-clamp-1 text-small text-accent" title={b.hot}>
-                          {b.hot}
+                        <span className="line-clamp-2 text-small leading-tight text-accent" title={b.hot}>
+                          {hotShort(b.hot)}
                         </span>
                       ) : (
                         <span className="text-ink-soft/50">—</span>
+                      )}
+                      {b.firstOrder > 0 && (
+                        <span
+                          className="mt-0.5 block whitespace-nowrap text-micro tabular-nums text-ink-soft/85"
+                          title="人工记录，非平台公开数据"
+                        >
+                          首订 {b.firstOrder}
+                        </span>
                       )}
                     </Td>
                     <Td>
                       <div className="flex items-center justify-end gap-1">
                         <Btn size="xs" variant="ghost" title="与我的书逐项对比" onClick={() => compareWith(b)}>对比</Btn>
+                        {canEdit && (
+                          <Btn
+                            size="xs"
+                            variant="ghost"
+                            title="补录首订 / 评分 / 日均 / 开篇等人工数据"
+                            onClick={() => setEditId(b.id ?? null)}
+                          >
+                            补录
+                          </Btn>
+                        )}
                         {canEdit && (
                           <ConfirmButton
                             title={`删除《${b.title || '未命名'}》`}
@@ -501,6 +542,15 @@ function RankingsInner() {
                         <span className="text-ink-soft/60">—</span>
                       )}
                       {b.hot && <span className="text-accent">{b.hot}</span>}
+                      {b.firstOrder > 0 && (
+                        <span className="tabular-nums" title="人工记录，非平台公开数据">首订 {b.firstOrder}</span>
+                      )}
+                      {b.rating > 0 && (
+                        <span className="tabular-nums" title="人工记录，非平台公开数据">评分 {b.rating}</span>
+                      )}
+                      {b.dailyWords > 0 && (
+                        <span className="tabular-nums" title="人工记录，非平台公开数据">日均 {b.dailyWords}</span>
+                      )}
                     </div>
                     {b.blurb && (
                       <p className="mt-1 line-clamp-2 text-small leading-relaxed text-ink-soft/85">{b.blurb}</p>
@@ -515,6 +565,16 @@ function RankingsInner() {
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1.5">
                     <Btn size="xs" variant="outline" onClick={() => compareWith(b)}>与我的书对比</Btn>
+                    {canEdit && (
+                      <Btn
+                        size="xs"
+                        variant="ghost"
+                        title="补录首订 / 评分 / 日均 / 开篇等人工数据"
+                        onClick={() => setEditId(b.id ?? null)}
+                      >
+                        补录数据
+                      </Btn>
+                    )}
                     {canEdit && (
                       <ConfirmButton
                         title={`删除《${b.title || '未命名'}》`}
@@ -532,8 +592,27 @@ function RankingsInner() {
         )}
       </Section>
 
+      {/* 结论的第二层：三个灯 + 题材信号 + 采样。台账空着时不给一屏「数据不足」 */}
+      {rows.length > 0 && homo && project && (
+        <MarketSignalPanel
+          projectId={projectId}
+          project={project}
+          rows={rows}
+          homo={homo}
+          signal={signal}
+          latest={latest}
+          canEdit={canEdit}
+          onGoNet={() => {
+            setAddTab('net')
+            setNetVisited(true)
+            document.getElementById('add-bench')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          }}
+        />
+      )}
+
       {/* 添加对标：粘贴是默认（不依赖第三方 Key），联网是可选增强 */}
       <Section
+        id="add-bench"
         title="添加对标"
         desc={
           addTab === 'paste'
@@ -564,7 +643,12 @@ function RankingsInner() {
         </div>
         {netVisited && (
           <div className={addTab === 'net' ? '' : 'hidden'}>
-            <DsImportPanel projectId={projectId} existingKeys={existingKeys} canEdit={canEdit} />
+            <DsImportPanel
+              projectId={projectId}
+              projectTags={project?.tags ?? []}
+              existingKeys={existingKeys}
+              canEdit={canEdit}
+            />
           </div>
         )}
       </Section>
@@ -604,6 +688,8 @@ function RankingsInner() {
           </div>
         )}
       </div>
+
+      {editing && <BenchEditDialog row={editing} onClose={() => setEditId(null)} />}
     </div>
   )
 }

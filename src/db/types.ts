@@ -473,6 +473,11 @@ export interface BenchmarkRow extends BaseRow {
   board?: string
   /** 代表热度文案（月票 / 推荐票等），导入时快照；旧数据缺省为空 */
   hot?: string
+  /**
+   * 有人工补录过（首订 / 评分 / 日均 / 章均 / 开篇 / 撞车 / 简介）。
+   * 只作展示口径用：这些数不是平台公开数据，旧数据没有这个字段。
+   */
+  manual?: boolean
 }
 
 /** 读者画像，一个项目一条 */

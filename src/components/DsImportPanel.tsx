@@ -24,6 +24,7 @@ import {
   type DsBook,
 } from '../lib/daosearch'
 import { benchKey } from '../lib/benchKey'
+import { latestSignal, sampleFromBoard, signalNote, todayISO } from '../lib/marketSignal'
 
 /** 字数夹到合法区间（万字），非法不静默归零 */
 const clampW = (n: number) => Math.min(2000, Math.max(0, Number.isFinite(n) ? Math.round(n) : 0))
@@ -39,6 +40,8 @@ const fmtMMDDHHMM = (d: Date) => {
 
 interface Props {
   projectId: number
+  /** 项目题材标签：算「前 50 同题材几本」用；还没写标签时同题材记 0 本 */
+  projectTags?: string[]
   /** 库里已有的去重键：书名键 + 「平台||书名」键（见 lib/benchKey）；联网导入查「平台 + 书名」 */
   existingKeys: Set<string>
   /** 只读身份能看榜但不能导入（导入写 benchmarks） */
@@ -62,7 +65,7 @@ interface RowView {
  * 榜单动向（↑↓NEW）靠两次拉取的名次快照比对；首次拉取无历史，不标动向。
  * 进面板有 Key 后自动拉取当前平台首个榜单（通常即月票榜），无需手动点。
  */
-export function DsImportPanel({ projectId, existingKeys, canEdit, onImported }: Props) {
+export function DsImportPanel({ projectId, projectTags = [], existingKeys, canEdit, onImported }: Props) {
   const [key, setKey] = useState(() => readDsKey())
   const [keyDraft, setKeyDraft] = useState('')
   const [source, setSource] = useState<string>(DS_SOURCES[0].key)
@@ -249,6 +252,46 @@ export function DsImportPanel({ projectId, existingKeys, canEdit, onImported }: 
         }),
     [viewed, picked, existingKeys],
   )
+
+  /** 用当前这份榜单算两项采样：前 50 同题材几本、头部平均字数 */
+  const saveSample = async () => {
+    if (!canEdit) {
+      toast('当前身份只读，不能写采样', 'error')
+      return
+    }
+    if (!viewed.length) {
+      toast('先拉一份榜单，才有东西可算', 'error')
+      return
+    }
+    const r = sampleFromBoard(
+      viewed.map((v) => v.book),
+      projectTags,
+    )
+    // 近 90 天新书数接口拿不到上架时间，只能手填：这里保留上一次手填的值，不清零
+    const prev = latestSignal(await db.signals.where('projectId').equals(projectId).toArray())
+    const v = {
+      sameGenreInTop50: r.sameGenreInTop50,
+      topAvgWords: r.topAvgWords,
+      newInRank90d: prev?.newInRank90d ?? 0,
+    }
+    const ts = now()
+    try {
+      await db.signals.add({
+        projectId,
+        sampleDate: todayISO(),
+        ...v,
+        note: signalNote(v),
+        createdAt: ts,
+        updatedAt: ts,
+      })
+      toast(
+        `已采样：前 ${r.sampled} 名里同题材 ${r.sameGenreInTop50} 本 · 平均 ${r.topAvgWords} 万字`,
+        'ok',
+      )
+    } catch {
+      toast('采样写入失败，请重试', 'error')
+    }
+  }
 
   const importRows = async () => {
     if (!rows.length || !canEdit) return
@@ -442,7 +485,7 @@ export function DsImportPanel({ projectId, existingKeys, canEdit, onImported }: 
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-small text-ink-soft">
                         <span>{b.author || '佚名'}</span>
                         {b.words > 0 && <span className="tabular-nums">{b.words} 万字</span>}
-                        <span>{b.status === 'completed' ? '完结' : '连载'}</span>
+                        <span>{dsStatusZh(b.status).zh || '连载'}</span>
                         {b.hot && <span className="text-accent">{b.hot}</span>}
                       </div>
                       {b.synopsis && (
@@ -467,6 +510,15 @@ export function DsImportPanel({ projectId, existingKeys, canEdit, onImported }: 
             <div className="flex flex-wrap items-center gap-3">
               <Btn variant="primary" onClick={importRows} disabled={!rows.length || busy || !canEdit}>
                 导入选中（{rows.length}）
+              </Btn>
+              <Btn
+                size="sm"
+                variant="outline"
+                onClick={() => void saveSample()}
+                disabled={busy || !canEdit}
+                title="把前 50 名的同题材本数与平均字数写进「同质化与题材信号」；近 90 天新书数还得手填"
+              >
+                用当前榜单算采样
               </Btn>
               <span className="text-small text-ink-soft/85">
                 {canEdit ? '已在库里的自动跳过，不会重复导入。' : '当前身份只读，可看榜但不能导入。'}

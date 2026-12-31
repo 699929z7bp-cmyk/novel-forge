@@ -10,28 +10,46 @@ type CheckState = 'idle' | 'checking' | 'uptodate' | 'available' | 'error'
 const SUPPORT_EMAIL = (import.meta.env.VITE_SUPPORT_EMAIL ?? '').trim()
 
 /**
- * 更新日志：默认只列最近 5 个版本，其余折起来。
+ * 更新日志：默认列最近 5 个版本，除最新一版外每版只摊 3 条说明，其余折在本条里。
  *
  * 原来把 100 多个版本一次铺开，这一页 19,553 px —— 一屏 620 的窗口要看三十多屏，
- * 「最近改了什么」反而要往下翻找。最近 5 个够回答「这次更新动了什么」，
- * 想考古的再展开。
+ * 「最近改了什么」反而要往下翻找。收到 5 个版本后，每次发版又各带 7–10 条说明，
+ * 整页涨到 2,407 px，顶破「关于页 ≤2,400」的布局契约（`e2e/verify-settings-layout.mjs` 第 8 条）。
+ * 抬阈值等于把契约改小，所以改的是密度：最新一版完整摊开（这次到底动了什么），
+ * 前四版各留 3 条要点，剩下的「另有 N 条」点开就在原位，不用跳到别处考古。
  */
-function VersionList({ items }: { items: ChangeEntry[] }) {
+function VersionList({ items, capNotes = 0 }: { items: ChangeEntry[]; capNotes?: number }) {
   return (
     <ol className="space-y-2 text-small leading-relaxed">
-      {items.map((c) => (
-        <li key={c.version}>
-          <div className="font-medium text-ink">
-            {c.version}
-            <span className="ml-2 font-normal text-ink-soft/85">{c.date}</span>
-          </div>
-          <ul className="mt-1 space-y-0.5 text-ink-soft">
-            {c.notes.map((n) => (
-              <li key={n}>· {n}</li>
-            ))}
-          </ul>
-        </li>
-      ))}
+      {items.map((c, i) => {
+        const shown = capNotes > 0 && i > 0 && c.notes.length > capNotes ? c.notes.slice(0, capNotes) : c.notes
+        const rest = c.notes.slice(shown.length)
+        return (
+          <li key={c.version}>
+            <div className="font-medium text-ink">
+              {c.version}
+              <span className="ml-2 font-normal text-ink-soft/85">{c.date}</span>
+            </div>
+            <ul className="mt-1 space-y-0.5 text-ink-soft">
+              {shown.map((n) => (
+                <li key={n}>· {n}</li>
+              ))}
+            </ul>
+            {rest.length > 0 && (
+              <details className="mt-0.5">
+                <summary className="inline-flex h-7 cursor-pointer items-center text-small text-brand hover:underline">
+                  另有 {rest.length} 条
+                </summary>
+                <ul className="mt-0.5 space-y-0.5 text-ink-soft">
+                  {rest.map((n) => (
+                    <li key={n}>· {n}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </li>
+        )
+      })}
     </ol>
   )
 }
@@ -163,7 +181,7 @@ export function AboutPanel() {
       )}
 
       <Section title="更新日志" desc="最近 5 个版本；更早的折在里面，想考古再展开。">
-        <VersionList items={recent} />
+        <VersionList items={recent} capNotes={3} />
         {older.length > 0 && (
           <details className="mt-3 border-t border-line pt-2">
             <summary className="inline-flex h-7 cursor-pointer items-center text-small text-brand hover:underline">

@@ -94,6 +94,15 @@ const readBenchmarks = (page) => page.evaluate(() => new Promise((res) => {
   }
 }))
 
+const readMaxFirstOrder = (page) => page.evaluate(() => new Promise((res) => {
+  const r = indexedDB.open('novel-forge')
+  r.onsuccess = () => {
+    const q = r.result.transaction('benchmarks', 'readonly').objectStore('benchmarks').getAll()
+    q.onsuccess = () => res((q.result || []).map((b) => b.firstOrder || 0).sort((a, b) => b - a)[0] ?? 0)
+    q.onerror = () => res(-1)
+  }
+}))
+
 const gotoVerify = async (page) => {
   await page.goto(`${BASE}/#/verify`)
   await page.waitForSelector('text=已导入对标', { timeout: 15000 })
@@ -112,12 +121,29 @@ console.log('STEP  作者身份：删除按钮 / 手动录入存在')
 check('作者可见删除按钮', await page.getByRole('button', { name: '删除' }).count() >= 1, true)
 check('粘贴书单区块存在', await page.getByRole('button', { name: '粘贴书单' }).count() >= 1, true)
 
+/* ---- 1b. 0.9.3 结论条 / 三灯 / 采样表单 ---- */
+console.log('STEP  结论条与三灯')
+check('结论条显示对标本数', await page.getByText(/对标 1 本/).count() >= 1, true)
+check('首订未采到时写「未采到」', await page.getByText(/未采到（行内「补录」）/).count() >= 1, true)
+check('三灯三项齐', [
+  await page.getByText('标签重合').count(),
+  await page.getByText('卖点撞车').count(),
+  await page.getByText('开篇撞车').count(),
+].every((n) => n >= 1), true)
+check('还没采样时信号判「数据不足」', await page.getByText('数据不足').count() >= 1, true)
+check('采样表单三项在', [
+  await page.getByLabel('同题材前 50 本数').count(),
+  await page.getByLabel('头部平均字数（万）').count(),
+  await page.getByLabel('近 90 天新书数').count(),
+].every((n) => n === 1), true)
+
 /* ---- 2. 只读身份：横幅 + 门控 ---- */
 console.log('STEP  切只读身份（不刷新）')
 await setRole(page, '只读')
 await sleep(400)
 check('只读横幅出现', await page.getByText(/只读模式/).count() >= 1, true)
 check('只读无删除按钮', await page.getByRole('button', { name: '删除' }).count(), 0)
+check('只读无补录按钮', await page.getByRole('button', { name: '补录', exact: true }).count(), 0)
 const refreshDisabled = await page.getByRole('button', { name: /刷新名次/ }).isDisabled().catch(() => null)
 check('只读刷新名次禁用', refreshDisabled, true)
 check('手动录入提示只读', await page.getByText(/当前身份只读，不能修改调研数据/).count() >= 1, true)
@@ -143,6 +169,17 @@ await sleep(600)
 const after = await readBenchmarks(page)
 info('录入后对标书', after)
 check('录入后 benchmarks 含新书', after.includes('冒烟书A') && after.includes('冒烟书B'), true)
+
+/* ---- 4b. 行内补录：首订落库并进表格 ---- */
+console.log('STEP  行内补录：首订进表格与库')
+await page.getByRole('button', { name: '补录', exact: true }).first().click()
+await sleep(400)
+check('补录抽屉打开', await page.locator('[role="dialog"]').count() >= 1, true)
+await page.getByLabel('首订（人工估算）').fill('5000')
+await page.getByRole('button', { name: '保存', exact: true }).click()
+await sleep(600)
+check('首订写进 benchmarks', await readMaxFirstOrder(page), 5000)
+check('表格出现人工首订', await page.getByText('首订 5000').count() >= 1, true)
 
 /* ---- 5. AI 说明页四处清单 ---- */
 console.log('STEP  AI 说明页：四处功能清单')
