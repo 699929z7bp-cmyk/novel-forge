@@ -68,8 +68,8 @@ async function open() {
         const now = Date.now()
         const tx = db.transaction(['projects', 'terms', 'factions'], 'readwrite')
         tx.objectStore('projects').put({
-          id: 1, gid: crypto.randomUUID(), title: '第3批回归', genreGroup: '玄幻', subGenres: [], tags: [], pitch: '',
-          channel: '男频免费', targetWords: 600000, chapterWords: 2000, dailyWords: 4000, stockWords: 0,
+          id: 1, gid: crypto.randomUUID(), title: '第3批回归', genreGroup: '幻想类', subGenres: [], tags: [], pitch: '',
+          channel: '男频', targetWords: 600000, chapterWords: 2000, dailyWords: 4000, stockWords: 0,
           startDate: '2026-01-01', createdAt: now, updatedAt: now,
         })
         for (let i = 1; i <= 6; i++) {

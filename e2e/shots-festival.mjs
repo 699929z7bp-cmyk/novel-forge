@@ -24,7 +24,7 @@ await page.evaluate(async () => {
   localStorage.setItem('novel-forge-app', JSON.stringify({ state: { currentProjectId: 1 }, version: 0 }))
   const db = await new Promise((res) => { const r = indexedDB.open('novel-forge'); r.onsuccess = () => res(r.result) })
   const now = Date.now()
-  await new Promise((res) => { const tx = db.transaction(['projects'], 'readwrite'); tx.objectStore('projects').put({ id: 1, gid: crypto.randomUUID(), title: '青蚨记', genreGroup: '玄幻', subGenres: [], tags: [], pitch: '', channel: '男频免费', targetWords: 800000, chapterWords: 2000, dailyWords: 4000, stockWords: 0, startDate: '2026-01-01', createdAt: now, updatedAt: now }); tx.oncomplete = res })
+  await new Promise((res) => { const tx = db.transaction(['projects'], 'readwrite'); tx.objectStore('projects').put({ id: 1, gid: crypto.randomUUID(), title: '青蚨记', genreGroup: '幻想类', subGenres: [], tags: [], pitch: '', channel: '男频', targetWords: 800000, chapterWords: 2000, dailyWords: 4000, stockWords: 0, startDate: '2026-01-01', createdAt: now, updatedAt: now }); tx.oncomplete = res })
   await new Promise((res) => { const tx = db.transaction(['terms'], 'readwrite'); const s = tx.objectStore('terms'); for (let i = 1; i <= 8; i++) s.put({ id: i, projectId: 1, name: `专名0${i}·青云宗`, type: '地名', aliases: [], definition: '这是定义，用来量摘要。', revealVolume: 1, note: '', lifecycle: '在用', order: i, createdAt: now + i, updatedAt: now + i }); tx.oncomplete = res })
 })
 await page.reload({ waitUntil: 'domcontentloaded' })

@@ -54,7 +54,7 @@ const seed = (page) => page.evaluate(() => new Promise((res) => {
     const tx = db.transaction(names, 'readwrite')
     for (const n of names) tx.objectStore(n).clear()
     const put = (t, v) => { if (db.objectStoreNames.contains(t)) tx.objectStore(t).put({ gid: g(), createdAt: now, updatedAt: now, ...v }) }
-    put('projects', { id: 1, title: '夜班守则', genreGroup: '都市', subGenres: ['都市异能'], tags: ['规则怪谈'], pitch: '一个只能靠卖货换线索的夜班店员。', channel: '男频免费', targetWords: 2000000, chapterWords: 2000, dailyWords: 6000, stockWords: 150000, startDate: '2026-01-01' })
+    put('projects', { id: 1, title: '夜班守则', genreGroup: '现实与时代类', subGenres: ['现代都市'], tags: ['规则怪谈'], pitch: '一个只能靠卖货换线索的夜班店员。', channel: '男频', targetWords: 2000000, chapterWords: 2000, dailyWords: 6000, stockWords: 150000, startDate: '2026-01-01' })
     put('direction', { projectId: 1, pov: '第三人称限知', structure: '单线推进', tone: '冷幽默', style: '口语短句', oneLine: '一个只能靠卖货换线索的夜班店员，在规则怪谈里做账。', version: 1, history: [] })
     const para = '便利店的灯在凌晨三点会自己闪两下。他数过，不多不少，两下。'
     for (let i = 1; i <= 8; i++) put('chapters', { id: i, projectId: 1, index: i, title: `第 ${i} 章`, content: Array.from({ length: 4 }, () => para).join('\n\n'), status: 'done', storyDay: i, wordTarget: 2000, characterIds: [] })

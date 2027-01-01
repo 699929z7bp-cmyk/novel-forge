@@ -33,7 +33,7 @@ await page.evaluate(async () => {
   const now = Date.now()
   await new Promise((res) => {
     const tx = db.transaction(['projects'], 'readwrite')
-    tx.objectStore('projects').put({ id: 1, gid: crypto.randomUUID(), title: '青蚨记', genreGroup: '玄幻', subGenres: [], tags: [], pitch: '', channel: '男频免费', targetWords: 800000, chapterWords: 2000, dailyWords: 4000, stockWords: 0, startDate: '2026-01-01', createdAt: now, updatedAt: now })
+    tx.objectStore('projects').put({ id: 1, gid: crypto.randomUUID(), title: '青蚨记', genreGroup: '幻想类', subGenres: [], tags: [], pitch: '', channel: '男频', targetWords: 800000, chapterWords: 2000, dailyWords: 4000, stockWords: 0, startDate: '2026-01-01', createdAt: now, updatedAt: now })
     tx.oncomplete = res
   })
   await new Promise((res) => {

@@ -83,8 +83,8 @@ try {
         'readwrite',
       )
       tx.objectStore('projects').put({
-        id: 1, gid: crypto.randomUUID(), title: 'B4 字段契约', genreGroup: '玄幻', subGenres: [], tags: [],
-        pitch: '字段处置', channel: '男频免费', targetWords: 200000, chapterWords: 2000, dailyWords: 6000,
+        id: 1, gid: crypto.randomUUID(), title: 'B4 字段契约', genreGroup: '幻想类', subGenres: [], tags: [],
+        pitch: '字段处置', channel: '男频', targetWords: 200000, chapterWords: 2000, dailyWords: 6000,
         stockWords: 0, startDate: '2026-01-01', createdAt: now, updatedAt: now,
       })
       tx.objectStore('chapters').put({
@@ -156,7 +156,13 @@ try {
     await sleep(250)
   }
   const openTab = async (name) => {
-    await tabs.filter({ hasText: new RegExp(`^${name}`) }).first().click()
+    // 栏名随题材换（玄幻的力量体系叫「境界」），按 key 点，不按文案点
+    const byKey = page.locator(`[role="tablist"] [data-setting-tab="${name}"]`)
+    if (await byKey.count()) {
+      await byKey.first().click()
+    } else {
+      await tabs.filter({ hasText: new RegExp(`^${name}`) }).first().click()
+    }
     await sleep(450)
   }
   const rowByName = (name) => rows.filter({ hasText: name }).first()
@@ -314,7 +320,7 @@ try {
   check('设定页不再有「④ 大纲」阶段收口条', /④ 大纲/.test(footText), false)
   has('页脚把完成度收成一句（设定 N/8）', footText, /设定 \d+\/8/)
 
-  const powerTabText = await tabs.filter({ hasText: /^力量体系/ }).first().innerText()
+  const powerTabText = await page.locator("[role='tablist'] [data-setting-tab='力量体系']").first().innerText()
   check('力量体系 tab 的计数写明「级」', /\d+ 级/.test(powerTabText), true)
   const termTabText = await tabs.filter({ hasText: /^名词表/ }).first().innerText()
   check('名词表 tab 的计数写明「条」', /\d+ 条/.test(termTabText), true)

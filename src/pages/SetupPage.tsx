@@ -29,8 +29,8 @@ type CheckState = 'ok' | 'bad' | 'empty'
 
 const SETUP_FIELD_CN: Partial<Record<keyof Project, string>> = {
   title: '书名',
-  genreGroup: '大类',
-  subGenres: '子类',
+  genreGroup: '题材池',
+  subGenres: '具体题材',
   tags: '标签',
   topicLine: '一句话题材描述',
   pitch: '核心卖点',
@@ -339,7 +339,7 @@ function SetupInner() {
     }
 
     // 对方改的和你手里改的不重叠：并进来，不用打扰。
-    // 大类/子类算一组：只改其中一个也算撞车，否则会拼出「玄幻 + 都市异能」这种非法组合。
+    // 题材池/具体题材算一组：只改其中一个也算撞车，否则会拼出「幻想类 + 现代都市」这种非法组合。
     const overlap = conflictedProjectFields(changed, localKeys)
     if (!overlap.length) {
       const incoming = Object.fromEntries(changed.map((k) => [k, project[k]])) as Partial<Project>
@@ -533,9 +533,9 @@ function SetupInner() {
   if (!draft) return <PageSkeleton main="h-64" rows={2} />
 
   const subs = draft.subGenres
-  // 频道与标签候选跟着题材走：言情不摆「男频付费」，都市日常不推「宗门 / 灵气复苏」。
-  // 候选变了不等于数据被改：只有真的选了不属于该题材的频道，才在换题材时清空（见 changeGenre）。
-  const profile = profileOf({ genreGroup: draft.genreGroup, subGenres: draft.subGenres })
+  // 标签候选跟着题材走：都市日常不推「宗门 / 灵气复苏」。
+  // 频道不跟题材走：11 个频道永远全在，玄幻可以投女频，言情也可以投男频（见 genreProfile.ts）。
+  const profile = profileOf({ genreGroup: draft.genreGroup, subGenres: draft.subGenres, channel: draft.channel })
   const channelOptions = channelsFor(profile)
   const tagSuggestions = tagsFor(profile)
   const channelDef = CHANNELS.find((c) => c.value === draft.channel)
@@ -697,9 +697,9 @@ function SetupInner() {
         : undefined
   const dailyError = failed('length') && draft.chapterWords > 0 ? '日更不能为 0；哪怕先写 3000' : undefined
   const nextTip = !draft.genreGroup
-    ? '先把大类定下来。大类决定读者池，子类才有意义。'
+    ? '先把题材池定下来。题材池只是分组，具体题材才决定界面怎么收。'
     : subs.length === 0
-      ? '大类只是池子，落到 1–2 个具体子类，才算选题成立。'
+      ? '题材池只是分组，落到 1–2 个具体题材，才算选题成立。'
       : openChecks.length > 0
         ? `还剩 ${openChecks.length} 项没成立：${openLabels}${openChecks.length > 2 ? ' 等' : ''}。先把最短的那块补上。`
         : '体检都过了。想看同类热度榜作参考可打开「市场调研（可选）」；不急，就直接去②把方向定下来。'
@@ -737,25 +737,20 @@ function SetupInner() {
     if (oldGenre) subCache.current[oldGenre] = subs
     // 选回「请选择」是主动清空，不该弹「原子类不属于空字符串」这种像报错的话
     if (!nextGenre) {
-      if (oldGenre || subs.length) changeWithUndo('已清空大类与子类', () => patch({ genreGroup: '', subGenres: [] }))
+      if (oldGenre || subs.length) changeWithUndo('已清空题材池与具体题材', () => patch({ genreGroup: '', subGenres: [] }))
       else patch({ genreGroup: '', subGenres: [] })
       return
     }
     const valid = SUB_GENRES[nextGenre] ?? []
     const restored = (subCache.current[nextGenre] ?? []).filter((s) => valid.includes(s)).slice(0, 2)
     const dropped = subs.some((s) => !valid.includes(s))
-    // 换了题材，原频道可能整类作废（男频付费 / 女频付费）：不适用就当场清空，
-    // 不留一个「下拉框里看不见、库里还存着」的值 —— 那种隐藏比报错更难查。
-    const nextChannels = channelsFor(profileOf({ genreGroup: nextGenre, subGenres: restored })).map((c) => c.value)
-    const nextChannel = draft.channel && !nextChannels.includes(draft.channel) ? '' : draft.channel
-    if (nextChannel !== draft.channel) {
-      toast('「' + draft.channel + '」不属于「' + nextGenre + '」的频道，已清空，请在频道里重选', 'info')
-    }
-    const apply = () => patch({ genreGroup: nextGenre, subGenres: restored, channel: nextChannel })
+    // 换题材不动频道：频道是另一条轴（读者池），不是题材的函数。
+    // 玄幻投女频、言情投男频都是合法组合，这里任何「清空频道」的判断都是写死。
+    const apply = () => patch({ genreGroup: nextGenre, subGenres: restored })
     // 只有「真的会动到子类」时才给撤销：单纯换大类不打断人
     if (dropped) {
       changeWithUndo(
-        '已换大类到「' + nextGenre + '」，子类重置为' + (restored.length ? restored.join('、') : '空'),
+        '已换题材池到「' + nextGenre + '」，子类重置为' + (restored.length ? restored.join('、') : '空'),
         apply,
       )
     } else apply()
@@ -867,7 +862,7 @@ function SetupInner() {
               )}
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              {draft.genreGroup ? <Badge tone="brand">{draft.genreGroup}</Badge> : <Badge tone="muted">未选大类</Badge>}
+              {draft.genreGroup ? <Badge tone="brand">{draft.genreGroup}</Badge> : <Badge tone="muted">未选题材</Badge>}
               {subs.map((s) => (
                 <Badge key={s}>{s}</Badge>
               ))}
@@ -936,9 +931,9 @@ function SetupInner() {
 
         <div className="space-y-5">
           <div id="sec-genre" className="scroll-mt-24">
-          <Section title="题材（三层组合）" desc="大类定读者池，子类定竞争密度，标签定点击率。" actions={genreDone ? <Badge tone="brand">已成形</Badge> : <Badge tone="muted">待补</Badge>}>
+          <Section title="题材与频道（两条轴）" desc="题材决定看见什么，频道决定怎么写；两者互不限制。" actions={genreDone ? <Badge tone="brand">已成形</Badge> : <Badge tone="muted">待补</Badge>}>
             <div className="grid gap-4 grid-cols-2">
-              <Field id="field-genre" label="大类（只选 1 个）" required>
+              <Field id="field-genre" label="题材池（只选 1 个）" required>
                 <Select value={draft.genreGroup} onChange={(e) => changeGenre(e.target.value)}>
                   <option value="">请选择</option>
                   {GENRE_GROUPS.map((g) => (
@@ -948,7 +943,7 @@ function SetupInner() {
                   ))}
                 </Select>
               </Field>
-              <Field id="field-channel" label="频道（决定指标与节奏）" required>
+              <Field id="field-channel" label="频道（决定指标与节奏）" hint="频道与题材互不限制：玄幻可以写女频，言情也可以写男频。换频道不动题材，换题材也不清空频道。" required>
                 <Select value={draft.channel} onChange={(e) => patch({ channel: e.target.value })}>
                   <option value="">请选择</option>
                   {channelOptions.map((c) => (
@@ -964,7 +959,7 @@ function SetupInner() {
             <div id="field-sub" className="mt-4 scroll-mt-28">
               <div className="mb-1.5 flex items-baseline justify-between">
                 <span id="sub-label" className="text-small font-medium text-ink-soft">
-                  子类（1–2 个）<span className="ml-1 text-small font-normal">选三个以上说明没想清楚</span>
+                  具体题材（1–2 个）<span className="ml-1 text-small font-normal">选三个以上说明没想清楚</span>
                 </span>
                 <span className="text-small text-ink-soft/85">{subs.length} / 2</span>
               </div>
@@ -993,7 +988,7 @@ function SetupInner() {
                   })}
                 </div>
               ) : (
-                <p className="text-small text-ink-soft/85">先选大类</p>
+                <p className="text-small text-ink-soft/85">先选题材池</p>
               )}
               {subError && <p id="sub-error" className="mt-1 text-micro leading-relaxed text-danger-ink">{subError}</p>}
             </div>
@@ -1347,7 +1342,7 @@ function SetupInner() {
                 </button>
               </div>
               <div className="mt-3 min-h-0 flex-1 space-y-2 overflow-auto pr-1">
-                {examplesFor(draft.genreGroup).map((x) => (
+                {examplesFor(subs[0] ?? draft.genreGroup).map((x) => (
                   <div key={x.line} className="rounded-lg border border-line bg-paper/50 p-3">
                     <div className="flex items-baseline gap-2">
                       <Badge tone={x.genre === draft.genreGroup ? 'brand' : 'muted'}>{x.genre || '通用'}</Badge>

@@ -52,8 +52,8 @@ await page.evaluate(async () => {
   const now = Date.now()
   const tx = db.transaction(['projects', 'terms', 'factions', 'powerSystems', 'shareNotes'], 'readwrite')
   tx.objectStore('projects').put({
-    id: 1, gid: crypto.randomUUID(), title: '青蚨记', genreGroup: '玄幻', subGenres: ['东方玄幻'],
-    tags: ['升级'], pitch: '会飞的铜钱。', channel: '男频免费', targetWords: 200000, chapterWords: 2000,
+    id: 1, gid: crypto.randomUUID(), title: '青蚨记', genreGroup: '幻想类', subGenres: ['玄幻'],
+    tags: ['升级'], pitch: '会飞的铜钱。', channel: '男频', targetWords: 200000, chapterWords: 2000,
     dailyWords: 6000, stockWords: 0, startDate: '2026-01-01', createdAt: now, updatedAt: now,
   })
   const term = (id, name, type, def, aliases, vol) => ({

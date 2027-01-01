@@ -71,8 +71,8 @@ await page.evaluate(async () => {
       const now = Date.now()
       const tx = db.transaction(['projects', 'chapters', 'characters', 'relations', 'volumes'], 'readwrite')
       tx.objectStore('projects').put({
-        id: 1, gid: crypto.randomUUID(), title: 'B6 规模', genreGroup: '仙侠', subGenres: [], tags: [], pitch: '',
-        channel: '男频免费', targetWords: 600000, chapterWords: 2000, dailyWords: 4000, stockWords: 0,
+        id: 1, gid: crypto.randomUUID(), title: 'B6 规模', genreGroup: '幻想类', subGenres: [], tags: [], pitch: '',
+        channel: '男频', targetWords: 600000, chapterWords: 2000, dailyWords: 4000, stockWords: 0,
         startDate: '2026-01-01', createdAt: now, updatedAt: now,
       })
       // 30 个人：六个功能位各 5 个，饱和到「超配」

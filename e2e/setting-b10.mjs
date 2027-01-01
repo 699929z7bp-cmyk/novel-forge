@@ -91,8 +91,8 @@ async function open({ width = 1280, height = 840, seed = 'tiers' } = {}) {
         if (kind === 'tiers') {
           const tx = db.transaction(['projects', 'powerSystems'], 'readwrite')
           tx.objectStore('projects').put({
-            id: 1, gid: crypto.randomUUID(), title: '第2批回归', genreGroup: '玄幻', subGenres: [], tags: [], pitch: '',
-            channel: '男频免费', targetWords: 600000, chapterWords: 2000, dailyWords: 4000, stockWords: 0,
+            id: 1, gid: crypto.randomUUID(), title: '第2批回归', genreGroup: '幻想类', subGenres: [], tags: [], pitch: '',
+            channel: '男频', targetWords: 600000, chapterWords: 2000, dailyWords: 4000, stockWords: 0,
             startDate: '2026-01-01', createdAt: now, updatedAt: now,
           })
           tx.objectStore('powerSystems').put({
@@ -109,8 +109,8 @@ async function open({ width = 1280, height = 840, seed = 'tiers' } = {}) {
         }
         const tx = db.transaction(['projects', 'chapters', 'terms', 'characters', 'goldenFingers'], 'readwrite')
         tx.objectStore('projects').put({
-          id: 1, gid: crypto.randomUUID(), title: '第2批自检', genreGroup: '玄幻', subGenres: [], tags: [], pitch: '',
-          channel: '男频免费', targetWords: 600000, chapterWords: 2000, dailyWords: 4000, stockWords: 0,
+          id: 1, gid: crypto.randomUUID(), title: '第2批自检', genreGroup: '幻想类', subGenres: [], tags: [], pitch: '',
+          channel: '男频', targetWords: 600000, chapterWords: 2000, dailyWords: 4000, stockWords: 0,
           startDate: '2026-01-01', createdAt: now, updatedAt: now,
         })
         for (let i = 1; i <= 3; i++) {

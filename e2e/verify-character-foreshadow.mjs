@@ -90,8 +90,8 @@ try {
       const now = Date.now()
       const tx = db.transaction(['projects', 'chapters', 'characters', 'relations', 'foreshadows', 'volumes'], 'readwrite')
       tx.objectStore('projects').put({
-        id: 1, gid: crypto.randomUUID(), title: '双页验收', genreGroup: '都市', subGenres: [], tags: [],
-        pitch: '', channel: '男频免费', createdAt: now, updatedAt: now,
+        id: 1, gid: crypto.randomUUID(), title: '双页验收', genreGroup: '现实与时代类', subGenres: [], tags: [],
+        pitch: '', channel: '男频', createdAt: now, updatedAt: now,
       })
       for (let i = 1; i <= 60; i++) {
         const written = i === 1 || i === 20

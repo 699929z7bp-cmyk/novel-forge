@@ -68,8 +68,8 @@ await page.evaluate(() => new Promise((res) => {
     const now = Date.now()
     const tx = db.transaction(['projects', 'chapters', 'characters', 'relations', 'volumes', 'terms'], 'readwrite')
     tx.objectStore('projects').put({
-      id: 1, gid: crypto.randomUUID(), title: '布局契约书', genreGroup: '仙侠', subGenres: [], tags: [], pitch: '',
-      channel: '男频免费', targetWords: 1200000, chapterWords: 2000, dailyWords: 4000, stockWords: 0,
+      id: 1, gid: crypto.randomUUID(), title: '布局契约书', genreGroup: '幻想类', subGenres: [], tags: [], pitch: '',
+      channel: '男频', targetWords: 1200000, chapterWords: 2000, dailyWords: 4000, stockWords: 0,
       startDate: '2026-01-01', createdAt: now, updatedAt: now,
     })
     const roles = ['主角', '主要对手', '终极对手', '助力者', '情感线', '对照组']

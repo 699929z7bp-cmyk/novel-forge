@@ -95,11 +95,11 @@ try {
           id: 1,
           gid: crypto.randomUUID(),
           title: '四环冒烟',
-          genreGroup: '玄幻',
-          subGenres: ['东方玄幻'],
+          genreGroup: '幻想类',
+          subGenres: ['玄幻'],
           tags: ['升级流', '热血', '系统'],
           pitch: '一个被逐出宗门的废柴，靠替人修剑修出剑心',
-          channel: '男频免费',
+          channel: '男频',
           targetWords: 1000000,
           chapterWords: 2000,
           dailyWords: 6000,
@@ -112,7 +112,7 @@ try {
           projectId: 1,
           title: book,
           author: '',
-          channel: '男频免费',
+          channel: '男频',
           genre: '玄幻',
           hot: 0,
           tags: [],
@@ -220,7 +220,7 @@ try {
   check('总览显示证据齐', scoreTile.includes('证据齐'), true)
   check('总览不再有五支柱 tile', await page.locator('[data-testid="ov-pillars"]').count(), 0)
   check('总览不再说五支柱', (await page.locator('#main').innerText()).includes('五支柱'), false)
-  check('① 完成时阶段值仍是题材 · 频道', (await page.getByText('玄幻 · 男频免费').count()) > 0, true)
+  check('① 完成时阶段值仍是题材 · 频道', (await page.getByText('玄幻 · 男频').count()) > 0, true)
 
   // 删掉一条扫榜：证据掉回 3/4，准入立刻失效，总览与 ① 一起改口
   await page.goto(`${BASE}/#/setup`)

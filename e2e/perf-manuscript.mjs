@@ -42,7 +42,7 @@ const seed = (page, n) => page.evaluate((count) => new Promise((res) => {
     const clear = need.filter((x) => names.includes(x))
     const tx = db.transaction(clear, 'readwrite')
     for (const x of clear) tx.objectStore(x).clear()
-    tx.objectStore('projects').put({ id: 1, gid: crypto.randomUUID(), title: '规模基线', genreGroup: '玄幻', subGenres: [], tags: [], pitch: '', channel: '男频免费', chapterWords: 2500, createdAt: now, updatedAt: now })
+    tx.objectStore('projects').put({ id: 1, gid: crypto.randomUUID(), title: '规模基线', genreGroup: '幻想类', subGenres: [], tags: [], pitch: '', channel: '男频', chapterWords: 2500, createdAt: now, updatedAt: now })
     /* 每章正文第一行带章号：否则「切到第 2 章成功」的判定条件（value 以同一段文字开头）恒真，
        量出来的只是 Playwright 往返，不是切章耗时。 */
     const filler = '他推开窗，雪落在青石阶上，一层一层，很快就把脚印盖住了。'.repeat(40)

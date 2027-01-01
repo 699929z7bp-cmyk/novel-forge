@@ -66,8 +66,8 @@ const seedRaw = (page, payload) => page.evaluate((p) => new Promise((res) => {
     for (const x of clear) tx.objectStore(x).clear()
     const now = Date.now()
     tx.objectStore('projects').put({
-      id: 1, gid: crypto.randomUUID(), title: p.title, genreGroup: '玄幻', subGenres: [], tags: [], pitch: '',
-      channel: '男频免费', targetWords: 200000, chapterWords: 2000, dailyWords: 0, stockWords: 0,
+      id: 1, gid: crypto.randomUUID(), title: p.title, genreGroup: '幻想类', subGenres: [], tags: [], pitch: '',
+      channel: '男频', targetWords: 200000, chapterWords: 2000, dailyWords: 0, stockWords: 0,
       startDate: '2026-01-01', createdAt: now, updatedAt: now,
     })
     for (const c of p.chapters) {

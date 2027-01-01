@@ -77,8 +77,8 @@ const seed = (page, books) => page.evaluate((n) => new Promise((res) => {
     const tx = db.transaction(clear, 'readwrite')
     for (const t of clear) tx.objectStore(t).clear()
     tx.objectStore('projects').put({
-      id: 1, gid: crypto.randomUUID(), title: '市场调研收口', genreGroup: '悬疑', subGenres: [],
-      tags: ['悬疑'], pitch: '', channel: '男频免费', chapterWords: 2500, createdAt: now, updatedAt: now,
+      id: 1, gid: crypto.randomUUID(), title: '市场调研收口', genreGroup: '悬疑、推理、冒险类', subGenres: [],
+      tags: ['悬疑'], pitch: '', channel: '男频', chapterWords: 2500, createdAt: now, updatedAt: now,
     })
     const rows = [
       { title: '夜班保安异闻录', author: '某甲', words: 180, status: '连载', rank: 3, hot: '本月月票 12.0万 · 累计收藏 30万', tags: ['悬疑'] },

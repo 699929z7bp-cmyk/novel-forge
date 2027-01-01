@@ -95,8 +95,8 @@ try {
         const now = Date.now()
         const tx = db.transaction(['projects', 'timeline', 'foreshadows'], 'readwrite')
         tx.objectStore('projects').put({
-          id: 1, gid: crypto.randomUUID(), title: '年表伏笔取素材', genreGroup: '玄幻',
-          subGenres: ['东方玄幻'], tags: [], pitch: '', channel: '男频免费',
+          id: 1, gid: crypto.randomUUID(), title: '年表伏笔取素材', genreGroup: '幻想类',
+          subGenres: ['玄幻'], tags: [], pitch: '', channel: '男频',
           targetWords: 500000, chapterWords: 2000, dailyWords: 4000, createdAt: now, updatedAt: now,
         })
         tx.objectStore('timeline').put({

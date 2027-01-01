@@ -1,6 +1,7 @@
 import type { ChapterMeta, CharacterRow, DirectionProfile, Project } from '../db/types'
 import { styleOf, type ManuscriptStyle } from './textSignals'
 import { chapterWordsFallback } from './volumes'
+import { CHANNELS } from './options'
 
 export interface DirIssue {
   key: string
@@ -298,16 +299,25 @@ export const DIRECTION_RULES: DirectionRule[] = [
     },
   },
   {
+    // 口径从 CHANNELS 里读：频道名换了、上限改了，这条自己跟着走，不再写死某一个频道
     id: 'channel-words',
-    when: (c) => c.project.channel === '男频免费' && (c.project.chapterWords ?? 0) > 2500,
-    issue: ({ project }) => ({
-      key: 'channel-words',
-      level: 'yellow',
-      title: `频道是「男频免费」，单章却定在 ${project.chapterWords} 字`,
-      detail: '免费站靠推荐流，单章 2000 字左右更容易被读完；超过 2500 通常更容易拉低完读率。',
-      to: '/setup',
-      evidence: `依据：频道 男频免费，单章 ${project.chapterWords} 字（阈值 2500）`,
-    }),
+    when: (c) => {
+      const def = CHANNELS.find((x) => x.value === c.project.channel)
+      const cap = def?.chapterWordsMax
+      return !!cap && (c.project.chapterWords ?? 0) > cap
+    },
+    issue: ({ project }) => {
+      const def = CHANNELS.find((x) => x.value === project.channel)
+      const cap = def?.chapterWordsMax ?? 0
+      return {
+        key: 'channel-words',
+        level: 'yellow',
+        title: `频道是「${project.channel}」，单章却定在 ${project.chapterWords} 字`,
+        detail: `「${project.channel}」的单章口径是 ${def?.chapterHint ?? ''}；超过 ${cap} 字通常更容易拉低完读率。`,
+        to: '/setup',
+        evidence: `依据：频道 ${project.channel}，单章 ${project.chapterWords} 字（阈值 ${cap}）`,
+      }
+    },
   },
   {
     id: 'pov-struct-clash',

@@ -69,8 +69,8 @@ await page.evaluate(async () => {
       const now = Date.now()
       const tx = db.transaction(['projects', 'chapters', 'characters', 'relations'], 'readwrite')
       tx.objectStore('projects').put({
-        id: 1, gid: crypto.randomUUID(), title: 'B10 导出', genreGroup: '仙侠', subGenres: [], tags: [], pitch: '',
-        channel: '男频免费', targetWords: 600000, chapterWords: 2000, dailyWords: 4000, stockWords: 0,
+        id: 1, gid: crypto.randomUUID(), title: 'B10 导出', genreGroup: '幻想类', subGenres: [], tags: [], pitch: '',
+        channel: '男频', targetWords: 600000, chapterWords: 2000, dailyWords: 4000, stockWords: 0,
         startDate: '2026-01-01', createdAt: now, updatedAt: now,
       })
       // 正文里放两个「档案里没有」的人：周岚（称谓 + 多次动作）、沈砚（动作）；陆行舟只出现一次，不该进候选

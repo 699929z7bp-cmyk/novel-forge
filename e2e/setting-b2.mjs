@@ -78,8 +78,8 @@ try {
       const now = Date.now()
       const tx = db.transaction(['projects', 'characters', 'terms', 'factions'], 'readwrite')
       tx.objectStore('projects').put({
-        id: 1, gid: crypto.randomUUID(), title: '设定契约书', genreGroup: '玄幻', subGenres: [], tags: [],
-        pitch: '契约用例', channel: '男频免费', targetWords: 200000, chapterWords: 2000, dailyWords: 6000,
+        id: 1, gid: crypto.randomUUID(), title: '设定契约书', genreGroup: '幻想类', subGenres: [], tags: [],
+        pitch: '契约用例', channel: '男频', targetWords: 200000, chapterWords: 2000, dailyWords: 6000,
         stockWords: 0, startDate: '2026-01-01', createdAt: now, updatedAt: now,
       })
       tx.objectStore('characters').put({
@@ -111,7 +111,10 @@ try {
   const rows = page.locator('[role="listbox"] [role="option"]')
   const listbox = page.locator('[role="listbox"]')
   const openTab = async (name) => {
-    await tabs.filter({ hasText: new RegExp(`^${name}`) }).first().click()
+    // 栏名随题材换（玄幻叫「门第与人情」那类），按 data-setting-tab 点，不按文案点
+    const byKey = page.locator(`[role="tablist"] [data-setting-tab="${name}"]`)
+    if (await byKey.count()) await byKey.first().click()
+    else await tabs.filter({ hasText: new RegExp(`^${name}`) }).first().click()
     await sleep(350)
   }
   const field = (key) => page.locator(`[data-setting-field="${key}"]`).last()
@@ -145,7 +148,7 @@ try {
   await page.goto(`${BASE}/#/setting?tab=势力`, { waitUntil: 'domcontentloaded' })
   await rows.first().waitFor({ timeout: 20000 })
   const tabTexts = (await tabs.allInnerTexts()).map((t) => t.replace(/\s*\d+\s*(条|级)?\s*$/, '').trim())
-  check('设定只剩七栏且顺序固定', tabTexts, ['世界观', '势力', '金手指', '力量体系', '名词表', '约束词典', '数值表'])
+  check('设定只剩七栏且顺序固定', tabTexts, ['世界观', '宗门与家族', '金手指', '境界', '名词表', '约束词典', '数值表'])
   check('设定页没有「人物」tab（不再重复建模）', await tabs.filter({ hasText: /^人物/ }).count(), 0)
 
   /* ---------- 2. ?tab=人物 重定向人物谱系 ---------- */

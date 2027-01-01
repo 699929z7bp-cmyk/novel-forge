@@ -70,8 +70,8 @@ await page.evaluate(async (roles) => {
       const now = Date.now()
       const tx = db.transaction(['projects', 'chapters', 'characters', 'relations', 'volumes'], 'readwrite')
       tx.objectStore('projects').put({
-        id: 1, gid: crypto.randomUUID(), title: 'B9 分组', genreGroup: '仙侠', subGenres: [], tags: [], pitch: '',
-        channel: '男频免费', targetWords: 600000, chapterWords: 2000, dailyWords: 4000, stockWords: 0,
+        id: 1, gid: crypto.randomUUID(), title: 'B9 分组', genreGroup: '幻想类', subGenres: [], tags: [], pitch: '',
+        channel: '男频', targetWords: 600000, chapterWords: 2000, dailyWords: 4000, stockWords: 0,
         startDate: '2026-01-01', createdAt: now, updatedAt: now,
       })
       // 章卡的「本章登场」：人物01 挂 1、2 章；人物02 挂 2、3 章；人物03 挂 3 章；其余没挂

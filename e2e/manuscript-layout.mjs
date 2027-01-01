@@ -35,8 +35,8 @@ const seed = (page) => page.evaluate(() => new Promise((res) => {
     const g = () => crypto.randomUUID()
     const tx = db.transaction(['projects', 'chapters', 'characters', 'volumes', 'foreshadows'], 'readwrite')
     tx.objectStore('projects').put({
-      id: 1, gid: g(), title: '寒江雪', genreGroup: '玄幻', subGenres: ['东方玄幻'],
-      tags: ['升级'], pitch: '断刀少年查清师门旧案。', channel: '男频免费', targetWords: 1200000,
+      id: 1, gid: g(), title: '寒江雪', genreGroup: '幻想类', subGenres: ['玄幻'],
+      tags: ['升级'], pitch: '断刀少年查清师门旧案。', channel: '男频', targetWords: 1200000,
       chapterWords: 3000, dailyWords: 6000, stockWords: 42000, startDate: '2026-01-01', createdAt: now, updatedAt: now,
     })
     tx.objectStore('volumes').put({ id: 1, gid: g(), projectId: 1, index: 1, title: '第一卷 雪落北境', fromChapter: 1, toChapter: 10, createdAt: now, updatedAt: now })

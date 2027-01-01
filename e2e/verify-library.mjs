@@ -98,8 +98,8 @@ try {
       for (const t of clear) tx.objectStore(t).clear()
       const now = Date.now()
       tx.objectStore('projects').put({
-        id: 1, gid: crypto.randomUUID(), title: '内置库冒烟', genreGroup: '玄幻', subGenres: [],
-        tags: ['升级流'], pitch: '', channel: '男频免费', chapterWords: 2500, createdAt: now, updatedAt: now,
+        id: 1, gid: crypto.randomUUID(), title: '内置库冒烟', genreGroup: '幻想类', subGenres: [],
+        tags: ['升级流'], pitch: '', channel: '男频', chapterWords: 2500, createdAt: now, updatedAt: now,
       })
       tx.objectStore('materials').put({
         id: 1, gid: crypto.randomUUID(), projectId: 1, kind: '灵感', title: '已有的旧素材',

@@ -71,8 +71,8 @@ await page.evaluate(async () => {
       const now = Date.now()
       const tx = db.transaction(['projects', 'chapters', 'terms', 'numericFacts', 'characters'], 'readwrite')
       tx.objectStore('projects').put({
-        id: 1, gid: crypto.randomUUID(), title: '#13 回归', genreGroup: '都市', subGenres: [], tags: [], pitch: '',
-        channel: '男频免费', targetWords: 600000, chapterWords: 2000, dailyWords: 4000, stockWords: 0,
+        id: 1, gid: crypto.randomUUID(), title: '#13 回归', genreGroup: '现实与时代类', subGenres: [], tags: [], pitch: '',
+        channel: '男频', targetWords: 600000, chapterWords: 2000, dailyWords: 4000, stockWords: 0,
         startDate: '2026-01-01', createdAt: now, updatedAt: now,
       })
       const ch = (id, index, content) => ({

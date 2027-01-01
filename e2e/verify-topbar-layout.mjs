@@ -118,8 +118,8 @@ await page.evaluate(async () => {
     tx.oncomplete = res
     tx.onerror = () => rej(tx.error)
     tx.objectStore('projects').put({
-      id: 1, gid: crypto.randomUUID(), title: '顶栏契约', genreGroup: '仙侠', subGenres: [], tags: [], pitch: '',
-      channel: '男频免费', targetWords: 900000, chapterWords: 2000, dailyWords: 3000, stockWords: 0,
+      id: 1, gid: crypto.randomUUID(), title: '顶栏契约', genreGroup: '幻想类', subGenres: [], tags: [], pitch: '',
+      channel: '男频', targetWords: 900000, chapterWords: 2000, dailyWords: 3000, stockWords: 0,
       startDate: '2026-01-01', createdAt: now, updatedAt: now,
     })
     for (let i = 1; i <= 8; i++) {

@@ -10,12 +10,12 @@ export async function seedDemo(): Promise<number> {
 
   const project: Project = {
     title: '我在规则怪谈里当物业',
-    genreGroup: '都市',
-    subGenres: ['都市异能', '灵气复苏'],
+    genreGroup: '现实与时代类',
+    subGenres: ['现代都市'],
     tags: ['规则怪谈', '系统', '群像', '无CP'],
     pitch:
       '一个被业主投诉到想辞职的夜班物业，靠一张只能看见未来 24 小时「报修单」的值班表，在整栋楼都变成怪谈的夜里活下去，还要把业主满意度做到 4.9。',
-    channel: '男频免费',
+    channel: '男频',
     targetWords: 1200000,
     chapterWords: 2000,
     dailyWords: 6000,

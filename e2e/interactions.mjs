@@ -91,7 +91,7 @@ try {
     })
     const tx = db.transaction(['projects', 'chapters', 'volumes'], 'readwrite')
     const now = Date.now()
-    tx.objectStore('projects').put({ id: 1, gid: crypto.randomUUID(), title: '交互契约', genreGroup: '玄幻', subGenres: ['东方玄幻'], tags: ['升级', '热血', '系统'], pitch: '一个只会数数的少年。', channel: '男频免费', targetWords: 200000, chapterWords: 2000, dailyWords: 6000, stockWords: 0, startDate: '2026-01-01', createdAt: now, updatedAt: now })
+    tx.objectStore('projects').put({ id: 1, gid: crypto.randomUUID(), title: '交互契约', genreGroup: '幻想类', subGenres: ['玄幻'], tags: ['升级', '热血', '系统'], pitch: '一个只会数数的少年。', channel: '男频', targetWords: 200000, chapterWords: 2000, dailyWords: 6000, stockWords: 0, startDate: '2026-01-01', createdAt: now, updatedAt: now })
     tx.objectStore('volumes').put({ id: 1, gid: crypto.randomUUID(), projectId: 1, index: 0, title: '第一卷', goal: '', createdAt: now, updatedAt: now })
     const mk = (id, index, content) => ({ id, gid: crypto.randomUUID(), projectId: 1, volumeId: 1, index, title: `第${index}章`, content, status: 'draft', hookType: '', pleasureType: '', characterIds: [], wordTarget: 2000, goal: '', conflict: '', createdAt: now, updatedAt: now })
     tx.objectStore('chapters').put(mk(1, 1, '一二三'))

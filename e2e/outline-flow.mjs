@@ -139,8 +139,8 @@ try {
   // 场景 1：两卷区间重叠（20–30 章被两卷同时认领）
   await seed(page, [
     {
-      _store: 'project', id: 1, gid: crypto.randomUUID(), title: '大纲链路', genreGroup: '玄幻',
-      subGenres: ['东方玄幻'], tags: ['升级'], pitch: '种子书', channel: '男频',
+      _store: 'project', id: 1, gid: crypto.randomUUID(), title: '大纲链路', genreGroup: '幻想类',
+      subGenres: ['玄幻'], tags: ['升级'], pitch: '种子书', channel: '男频',
       targetWords: 600000, chapterWords: 3000, dailyWords: 6000, stockWords: 0, startDate: '2026-01-01',
     },
     vol(1, 1, 1, 30),
@@ -161,8 +161,8 @@ try {
   // 场景 2：衔接两卷（1–40、41–80），四件事写全，字量落合理区间 → 绿灯
   await seed(page, [
     {
-      _store: 'project', id: 1, gid: crypto.randomUUID(), title: '大纲链路', genreGroup: '玄幻',
-      subGenres: ['东方玄幻'], tags: ['升级'], pitch: '种子书', channel: '男频',
+      _store: 'project', id: 1, gid: crypto.randomUUID(), title: '大纲链路', genreGroup: '幻想类',
+      subGenres: ['玄幻'], tags: ['升级'], pitch: '种子书', channel: '男频',
       targetWords: 240000, chapterWords: 3000, dailyWords: 6000, stockWords: 0, startDate: '2026-01-01',
     },
     vol(1, 1, 1, 40),

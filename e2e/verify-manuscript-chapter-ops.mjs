@@ -47,7 +47,7 @@ await page.evaluate(([a, b, c]) => new Promise((res) => {
     const clear = need.filter((x) => names.includes(x))
     const tx = db.transaction(clear, 'readwrite')
     for (const x of clear) tx.objectStore(x).clear()
-    tx.objectStore('projects').put({ id: 1, gid: crypto.randomUUID(), title: '章级操作', genreGroup: '玄幻', subGenres: [], tags: [], pitch: '', channel: '男频免费', chapterWords: 2500, createdAt: now, updatedAt: now })
+    tx.objectStore('projects').put({ id: 1, gid: crypto.randomUUID(), title: '章级操作', genreGroup: '幻想类', subGenres: [], tags: [], pitch: '', channel: '男频', chapterWords: 2500, createdAt: now, updatedAt: now })
     const st = tx.objectStore('chapters')
     const mk = (i, body) => ({ id: i, gid: crypto.randomUUID(), projectId: 1, index: i, title: '第' + i + '章', goal: '', conflict: '', hookType: '', pleasureType: '', characterIds: [], wordTarget: 2500, content: body, status: 'draft', createdAt: now, updatedAt: now })
     st.put(mk(1, a)); st.put(mk(2, b)); st.put(mk(3, c))

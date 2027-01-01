@@ -50,7 +50,7 @@ const seed = (page, n) => page.evaluate((n) => new Promise((res) => {
     tx0.oncomplete = () => {
       const now = Date.now()
       const tx = db.transaction(['projects', 'characters', 'chapters', 'volumes'], 'readwrite')
-      tx.objectStore('projects').put({ id: 1, projectId: 1, gid: crypto.randomUUID(), title: '寒江雪', genreGroup: '玄幻', subGenres: ['东方玄幻'], tags: [], pitch: '断刀少年。', channel: '男频免费', targetWords: 1200000, chapterWords: 2500, dailyWords: 6000, stockWords: 0, startDate: '2026-01-01', createdAt: now, updatedAt: now })
+      tx.objectStore('projects').put({ id: 1, projectId: 1, gid: crypto.randomUUID(), title: '寒江雪', genreGroup: '幻想类', subGenres: ['玄幻'], tags: [], pitch: '断刀少年。', channel: '男频', targetWords: 1200000, chapterWords: 2500, dailyWords: 6000, stockWords: 0, startDate: '2026-01-01', createdAt: now, updatedAt: now })
       tx.objectStore('characters').put({ id: 1, gid: crypto.randomUUID(), projectId: 1, name: '沈砚', aliases: [], role: '主角', firstChapter: 1, createdAt: now, updatedAt: now })
       const per = Math.ceil(n / 3) || 1
       for (let v = 1; v <= 3; v++) {

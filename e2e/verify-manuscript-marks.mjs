@@ -51,7 +51,7 @@ const seed = (page) => page.evaluate((cfg) => new Promise((res) => {
     const clear = need.filter((x) => names.includes(x))
     const tx = db.transaction(clear, 'readwrite')
     for (const x of clear) tx.objectStore(x).clear()
-    tx.objectStore('projects').put({ id: 1, gid: crypto.randomUUID(), title: '底纹回归', genreGroup: '玄幻', subGenres: [], tags: [], pitch: '', channel: '男频免费', chapterWords: 2500, createdAt: now, updatedAt: now })
+    tx.objectStore('projects').put({ id: 1, gid: crypto.randomUUID(), title: '底纹回归', genreGroup: '幻想类', subGenres: [], tags: [], pitch: '', channel: '男频', chapterWords: 2500, createdAt: now, updatedAt: now })
     tx.objectStore('chapters').put({ id: 1, gid: crypto.randomUUID(), projectId: 1, index: 1, title: '第一章 雪夜', goal: '', conflict: '', hookType: '', pleasureType: '', characterIds: [], wordTarget: 2500, content: text, status: 'draft', createdAt: now, updatedAt: now })
     tx.objectStore('annotations').put({ id: 1, gid: crypto.randomUUID(), projectId: 1, chapterNo: 1, start: a1.at, end: a1.at + a1.len, anchor: a1.anchor, body: a1.body, author: '编辑甲', role: '编辑', status: 'open', createdAt: now, updatedAt: now })
     tx.objectStore('annotations').put({ id: 2, gid: crypto.randomUUID(), projectId: 1, chapterNo: 1, start: a2.at, end: a2.at + a2.len, anchor: a2.anchor, body: a2.body, author: '编辑乙', role: '编辑', status: 'open', createdAt: now, updatedAt: now })

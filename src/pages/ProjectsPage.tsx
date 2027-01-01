@@ -1069,11 +1069,11 @@ export function ProjectsPage() {
                           />
                         </Field>
                         <div className="grid gap-3 grid-cols-2">
-                          <Field label="频道" hint="如男频免费 / 女频付费，可留空">
+                          <Field label="频道" hint="如男频 / 女频，可留空">
                             <Input
                               value={form.channel}
                               maxLength={20}
-                              placeholder="男频免费"
+                              placeholder="男频"
                               onChange={(e) => setForm({ ...form, channel: e.target.value })}
                             />
                           </Field>

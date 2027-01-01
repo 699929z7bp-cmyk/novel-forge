@@ -61,7 +61,7 @@ const seed = (page, text, theme, prefs) => page.evaluate(([t, th, pr]) => new Pr
     const clear = need.filter((x) => names.includes(x))
     const tx = db.transaction(clear, 'readwrite')
     for (const x of clear) tx.objectStore(x).clear()
-    tx.objectStore('projects').put({ id: 1, gid: crypto.randomUUID(), title: '排版回归', genreGroup: '玄幻', subGenres: [], tags: [], pitch: '', channel: '男频免费', chapterWords: 2000, createdAt: now, updatedAt: now })
+    tx.objectStore('projects').put({ id: 1, gid: crypto.randomUUID(), title: '排版回归', genreGroup: '幻想类', subGenres: [], tags: [], pitch: '', channel: '男频', chapterWords: 2000, createdAt: now, updatedAt: now })
     tx.objectStore('volumes').put({ id: 1, gid: crypto.randomUUID(), projectId: 1, index: 1, title: '第一卷', fromChapter: 1, toChapter: 2, createdAt: now, updatedAt: now })
     tx.objectStore('chapters').put({ id: 1, gid: crypto.randomUUID(), projectId: 1, index: 1, title: '雪夜归人', goal: '把门推开就见到人', conflict: '屋里没人', hookType: '', pleasureType: '', characterIds: [], wordTarget: 2000, content: t, status: 'draft', createdAt: now, updatedAt: now })
     tx.objectStore('characters').put({ id: 1, gid: crypto.randomUUID(), projectId: 1, name: '沈砚', role: '主角', want: '找到父亲', obstacle: '雪太大', createdAt: now, updatedAt: now })

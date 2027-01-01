@@ -211,12 +211,14 @@ test('群像多线：0 个 / 3 个 / 4 个有功能位的人物，只在少于 3
   assert.equal(directionIssues(dir, project, [], cast(['主角', '对手', '助力者', '反派'])).some((i) => i.key === 'cast-thin'), false)
 })
 
-test('男频免费 + 单章 3000 字：报完读率风险；2000 字不报', () => {
-  const p3000 = { ...project, channel: '男频免费', chapterWords: 3000 } as Project
+test('轻小说 + 单章 3500 字：报完读率风险；2500 字不报', () => {
+  const p3000 = { ...project, channel: '轻小说', chapterWords: 3500 } as Project
   const hit = directionIssues(base, p3000, [], []).find((i) => i.key === 'channel-words')
   assert.equal(hit?.level, 'yellow')
-  assert.match(hit?.title ?? '', /3000/)
-  assert.equal(directionIssues(base, { ...p3000, chapterWords: 2000 } as Project, [], []).some((i) => i.key === 'channel-words'), false)
+  assert.match(hit?.title ?? '', /3500/)
+  assert.equal(directionIssues(base, { ...p3000, chapterWords: 2500 } as Project, [], []).some((i) => i.key === 'channel-words'), false)
+  // 没有单章上限的频道（如男频）不因为字数报这条
+  assert.equal(directionIssues(base, { ...p3000, channel: '男频', chapterWords: 6000 } as Project, [], []).some((i) => i.key === 'channel-words'), false)
 })
 
 test('主线爽点占比 30%：未低于 25% 阈值，不报漂移', () => {

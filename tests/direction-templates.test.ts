@@ -72,20 +72,27 @@ test('每套模板的选项都在真实选项表里，不写自造值', async ()
   }
 })
 
-test('九大类各有自己的一套方向模板，没有一类是空的', () => {
-  const groups = ['玄幻', '都市', '仙侠', '悬疑', '历史', '科幻', '游戏', '言情', '衍生']
-  for (const g of groups) {
+test('七个题材池各自有一套兜底模板，没有一池是空的', () => {
+  const pools = ['幻想类', '现实与时代类', '历史、古风类', '悬疑、推理、冒险类', '竞技、成长、游戏类', '轻松治愈、特殊风格类', '战争、军事、势力类']
+  for (const g of pools) {
     const hit = directionTemplatesFor(profileOf({ genreGroup: g, subGenres: [] }))
-    assert.equal(hit.length, 1, `${g} 应恰好命中一套模板`)
-    assert.ok(hit[0].groups.includes(g), `${g} 命中的模板没写服务这一类`)
+    assert.equal(hit.length, 1, `${g} 应恰好给一套兜底模板`)
+    assert.notEqual(hit[0].id, 'general', `${g} 不该掉进通用`)
   }
 })
 
-test('写言情的人只看见言情模板，看不见「规则怪谈」', () => {
-  const list = directionTemplatesFor(profileOf({ genreGroup: '言情', subGenres: ['现代言情'] }))
+test('写古言的人只看见古言模板，看不见「规则怪谈」', () => {
+  const list = directionTemplatesFor(profileOf({ genreGroup: '历史、古风类', subGenres: ['古言/古代世俗'] }))
   assert.deepEqual(list.map((t) => t.id), ['female-romance'])
-  const sx = directionTemplatesFor(profileOf({ genreGroup: '悬疑', subGenres: [] }))
+  const sx = directionTemplatesFor(profileOf({ genreGroup: '悬疑、推理、冒险类', subGenres: [] }))
   assert.deepEqual(sx.map((t) => t.id), ['rules-horror'])
+})
+
+test('玄幻在任何一个频道里都拿得到玄幻模板（频道不决定题材）', () => {
+  for (const channel of ['男频', '女频', '纯爱（耽美）', '百合（GL）', '无 CP', '轻小说', '严肃文学', '古典传统小说']) {
+    const list = directionTemplatesFor(profileOf({ genreGroup: '幻想类', subGenres: ['玄幻'], channel }))
+    assert.ok(list.some((t) => t.id === 'xuanhuan-rise'), `${channel} 里的玄幻拿不到玄幻模板`)
+  }
 })
 
 test('没选题时不做取舍，把全部模板摊开', () => {

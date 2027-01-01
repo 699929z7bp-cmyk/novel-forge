@@ -54,7 +54,7 @@ const seed = (page) => page.evaluate(() => new Promise((res) => {
     const tx = db.transaction(names, 'readwrite')
     for (const n of names) tx.objectStore(n).clear()
     const put = (t, v) => { if (db.objectStoreNames.contains(t)) tx.objectStore(t).put({ gid: g(), createdAt: now, updatedAt: now, ...v }) }
-    put('projects', { id: 1, title: '夜班守则', genreGroup: '都市', subGenres: ['都市异能'], tags: ['规则怪谈'], pitch: '一个只能靠卖货换线索的夜班店员。', channel: '男频免费', targetWords: 2000000, chapterWords: 2000, dailyWords: 6000, stockWords: 150000, startDate: '2026-01-01' })
+    put('projects', { id: 1, title: '夜班守则', genreGroup: '现实与时代类', subGenres: ['现代都市'], tags: ['规则怪谈'], pitch: '一个只能靠卖货换线索的夜班店员。', channel: '男频', targetWords: 2000000, chapterWords: 2000, dailyWords: 6000, stockWords: 150000, startDate: '2026-01-01' })
     put('direction', { projectId: 1, pov: '第三人称限知', structure: '单线推进', tone: '冷幽默', style: '口语短句', oneLine: '一个只能靠卖货换线索的夜班店员，在规则怪谈里做账。', version: 1, history: [] })
     put('characters', { id: 1, projectId: 1, name: '沈砚', aliases: ['阿砚'], role: '主角' })
     put('constraints', { id: 1, projectId: 1, label: '不许说规则', abilityKeyword: '兑换', forbidKeyword: '说出规则', enabled: true })

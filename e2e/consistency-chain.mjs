@@ -55,7 +55,7 @@ const seed = (page) => page.evaluate(() => new Promise((res) => {
     const tx = db.transaction(names, 'readwrite')
     for (const n of names) tx.objectStore(n).clear()
     const put = (t, v) => tx.objectStore(t).put({ gid: g(), createdAt: now, updatedAt: now, ...v })
-    put('projects', { id: 1, title: '夜班守则', genreGroup: '都市', subGenres: ['都市异能'], tags: ['规则怪谈', '无女主'], pitch: '一个被规则怪谈卷进夜班的便利店店员，只能靠卖货换线索。', channel: '男频免费', targetWords: 2000000, chapterWords: 2000, dailyWords: 6000, stockWords: 150000, startDate: '2026-01-01' })
+    put('projects', { id: 1, title: '夜班守则', genreGroup: '现实与时代类', subGenres: ['现代都市'], tags: ['规则怪谈', '无女主'], pitch: '一个被规则怪谈卷进夜班的便利店店员，只能靠卖货换线索。', channel: '男频', targetWords: 2000000, chapterWords: 2000, dailyWords: 6000, stockWords: 150000, startDate: '2026-01-01' })
     // 故意只写六维 + 一句话：likeWhat / different / note 缺失，验证方向页不会被半截数据打崩
     put('direction', { projectId: 1, pov: '第三人称限知', structure: '单线推进', tone: '冷幽默', style: '口语短句', mainPleasure: '规则破解', mainHook: '悬念钩', oneLine: '一个只能靠卖货换线索的夜班店员，在规则怪谈里做账。', discipline: ['不写超过 300 字的设定说明文'], version: 1, history: [] })
     put('worldDims', { id: 1, projectId: 1, dimension: '地理', content: '北境小城，一条通宵街。', revealVolume: 1, order: 1 })

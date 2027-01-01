@@ -84,7 +84,7 @@ export function getStageStatuses(i: StageStatusInput): StageStatus[] {
       val:
         i.topicGate && !i.topicGate.ok
           ? `${topic.passed}/${topic.total} · 证据 ${i.topicGate.done}/${i.topicGate.total}`
-          : [p?.genreGroup, p?.channel].filter(Boolean).join(' · ') || '未选题',
+          : [p?.subGenres?.[0] || p?.genreGroup, p?.channel].filter(Boolean).join(' · ') || '未选题',
     },
     {
       to: '/direction',

@@ -37,27 +37,35 @@ test('每套题材模板都写清服务哪个大类，且不重复', () => {
   assert.deepEqual(GENERAL_TEMPLATE.groups, [])
 })
 
-test('pickChapterTemplate：九大类各自命中自己的范例，不再一律掉进玄幻', () => {
-  assert.equal(pickChapterTemplate('玄幻', []).key, 'xuanhuan')
-  assert.equal(pickChapterTemplate('仙侠', []).key, 'xuanhuan')
-  assert.equal(pickChapterTemplate('都市', []).key, 'dushi')
-  assert.equal(pickChapterTemplate('悬疑', []).key, 'xuanyi')
-  assert.equal(pickChapterTemplate('言情', []).key, 'yanqing')
-  assert.equal(pickChapterTemplate('历史', []).key, 'lishi')
-  assert.equal(pickChapterTemplate('科幻', []).key, 'kehuan')
-  assert.equal(pickChapterTemplate('游戏', []).key, 'youxi')
-  assert.equal(pickChapterTemplate('衍生', []).key, 'yansheng')
+test('pickChapterTemplate：各具体题材命中自己的范例，不再一律掉进玄幻', () => {
+  assert.equal(pickChapterTemplate('幻想类', ['玄幻']).key, 'xuanhuan')
+  assert.equal(pickChapterTemplate('现实与时代类', ['现代都市']).key, 'dushi')
+  assert.equal(pickChapterTemplate('悬疑、推理、冒险类', ['本格推理']).key, 'xuanyi')
+  assert.equal(pickChapterTemplate('历史、古风类', ['古言/古代世俗']).key, 'yanqing')
+  assert.equal(pickChapterTemplate('历史、古风类', ['历史架空']).key, 'lishi')
+  assert.equal(pickChapterTemplate('幻想类', ['科幻']).key, 'kehuan')
+  assert.equal(pickChapterTemplate('竞技、成长、游戏类', ['游戏']).key, 'youxi')
+  assert.equal(pickChapterTemplate('轻松治愈、特殊风格类', ['穿书/穿游']).key, 'yansheng')
+  assert.equal(pickChapterTemplate('历史、古风类', ['武侠']).key, 'wuxia')
+  assert.equal(pickChapterTemplate('战争、军事、势力类', ['军事']).key, 'junshi')
+  assert.equal(pickChapterTemplate('轻松治愈、特殊风格类', ['种田']).key, 'richang')
 })
 
-test('pickChapterTemplate：没选题 / 认不出的大类给中性通用，不借玄幻的场子', () => {
+test('pickChapterTemplate：题材池兜底，不与别的池串味', () => {
+  assert.equal(pickChapterTemplate('幻想类', []).key, 'xuanhuan')
+  assert.equal(pickChapterTemplate('现实与时代类', []).key, 'dushi')
+  assert.equal(pickChapterTemplate('战争、军事、势力类', []).key, 'junshi')
+})
+
+test('pickChapterTemplate：没选题 / 认不出的题材给中性通用，不借玄幻的场子', () => {
   assert.equal(pickChapterTemplate('', []).key, 'general')
-  assert.equal(pickChapterTemplate('某个没登记的大类', []).key, 'general')
+  assert.equal(pickChapterTemplate('某个没登记的题材池', []).key, 'general')
   assert.equal(pickChapterTemplate(undefined, []).key, 'general')
 })
 
-test('pickChapterTemplate：大类缺失时按子类名兜底', () => {
-  assert.equal(pickChapterTemplate('', ['古代言情']).key, 'yanqing')
-  assert.equal(pickChapterTemplate('', ['王朝争霸']).key, 'general')
+test('pickChapterTemplate：只给子类、没有题材池时也能命中', () => {
+  assert.equal(pickChapterTemplate('', ['玄幻']).key, 'xuanhuan')
+  assert.equal(pickChapterTemplate('', ['某个没登记的题材']).key, 'general')
 })
 
 test('通用范例里没有任何题材专属名词（否则等于把玄幻的场子搬给所有人）', () => {

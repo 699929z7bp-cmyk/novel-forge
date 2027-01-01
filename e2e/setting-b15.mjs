@@ -74,8 +74,8 @@ await page.evaluate(async () => {
       const stores = ['projects', 'chapters', 'terms', 'volumes', 'numericFacts']
       const tx = db.transaction(stores, 'readwrite')
       tx.objectStore('projects').put({
-        id: 1, gid: crypto.randomUUID(), title: 'U-4 回归', genreGroup: '玄幻', subGenres: [], tags: [], pitch: '',
-        channel: '男频免费', targetWords: 600000, chapterWords: 2000, dailyWords: 4000, stockWords: 0,
+        id: 1, gid: crypto.randomUUID(), title: 'U-4 回归', genreGroup: '幻想类', subGenres: [], tags: [], pitch: '',
+        channel: '男频', targetWords: 600000, chapterWords: 2000, dailyWords: 4000, stockWords: 0,
         startDate: '2026-01-01', createdAt: now, updatedAt: now,
       })
       // 只有 1 章，但有 3 卷（卷区间合法）→「标了第 9 卷」才该被判成不存在的卷

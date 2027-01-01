@@ -51,7 +51,7 @@ const seed = (page) => page.evaluate((cfg) => new Promise((res) => {
     const clear = need.filter((x) => names.includes(x))
     const tx = db.transaction(clear, 'readwrite')
     for (const x of clear) tx.objectStore(x).clear()
-    tx.objectStore('projects').put({ id: 1, gid: crypto.randomUUID(), title: '保存回归', genreGroup: '玄幻', subGenres: [], tags: [], pitch: '', channel: '男频免费', chapterWords: 2500, createdAt: now, updatedAt: now })
+    tx.objectStore('projects').put({ id: 1, gid: crypto.randomUUID(), title: '保存回归', genreGroup: '幻想类', subGenres: [], tags: [], pitch: '', channel: '男频', chapterWords: 2500, createdAt: now, updatedAt: now })
     tx.objectStore('chapters').put({ id: 1, gid: crypto.randomUUID(), projectId: 1, index: 1, title: '第一章 雪夜', goal: '', conflict: '', hookType: '', pleasureType: '', characterIds: [], wordTarget: 100, content: c1, status: 'draft', createdAt: now, updatedAt: now })
     tx.objectStore('chapters').put({ id: 2, gid: crypto.randomUUID(), projectId: 1, index: 2, title: '第二章 风起', goal: '', conflict: '', hookType: '', pleasureType: '', characterIds: [], wordTarget: 100, content: c2, status: 'draft', createdAt: now, updatedAt: now })
     tx.objectStore('chapters').put({ id: 3, gid: crypto.randomUUID(), projectId: 1, index: 3, title: '第三章 缩进', goal: '', conflict: '', hookType: '', pleasureType: '', characterIds: [], wordTarget: 0, content: c3, status: 'draft', createdAt: now, updatedAt: now })

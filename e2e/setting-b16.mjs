@@ -74,7 +74,7 @@ await page.evaluate(async () => {
       const stores = ['projects', 'chapters', 'terms', 'factions', 'universes']
       const tx = db.transaction(stores, 'readwrite')
       const base = {
-        genreGroup: '玄幻', subGenres: [], tags: [], pitch: '', channel: '男频免费',
+        genreGroup: '幻想类', subGenres: [], tags: [], pitch: '', channel: '男频',
         targetWords: 600000, chapterWords: 2000, dailyWords: 4000, stockWords: 0,
         startDate: '2026-01-01', createdAt: now, updatedAt: now,
       }

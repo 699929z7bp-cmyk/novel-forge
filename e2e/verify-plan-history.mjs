@@ -46,7 +46,7 @@ try {
     r.onsuccess = () => {
       const db = r.result, now = Date.now()
       const tx = db.transaction(['projects', 'chapters', 'snapshots'], 'readwrite')
-      tx.objectStore('projects').put({ id: 1, gid: crypto.randomUUID(), title: '历史冒烟', genreGroup: '玄幻', subGenres: [], tags: [], pitch: '', channel: '男频免费', createdAt: now, updatedAt: now })
+      tx.objectStore('projects').put({ id: 1, gid: crypto.randomUUID(), title: '历史冒烟', genreGroup: '幻想类', subGenres: [], tags: [], pitch: '', channel: '男频', createdAt: now, updatedAt: now })
       const ch = (id, goal) => ({ id, gid: crypto.randomUUID(), projectId: 1, index: id, title: `第${id}章`, goal, conflict: '', hookType: '', pleasureType: '', characterIds: [], wordTarget: 2000, content: '', status: 'draft', createdAt: now, updatedAt: now })
       tx.objectStore('chapters').put(ch(1, '原始目标'))
       tx.objectStore('chapters').put(ch(2, '第二章目标'))

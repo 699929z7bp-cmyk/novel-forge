@@ -74,8 +74,8 @@ try {
       const now = Date.now()
       const tx = db.transaction(['projects', 'terms', 'factions', 'characters', 'chapters'], 'readwrite')
       tx.objectStore('projects').put({
-        id: 1, gid: crypto.randomUUID(), title: 'B3 契约书', genreGroup: '玄幻', subGenres: [], tags: [],
-        pitch: '引用与自检', channel: '男频免费', targetWords: 200000, chapterWords: 2000, dailyWords: 6000,
+        id: 1, gid: crypto.randomUUID(), title: 'B3 契约书', genreGroup: '幻想类', subGenres: [], tags: [],
+        pitch: '引用与自检', channel: '男频', targetWords: 200000, chapterWords: 2000, dailyWords: 6000,
         stockWords: 0, startDate: '2026-01-01', createdAt: now, updatedAt: now,
       })
       tx.objectStore('chapters').put({

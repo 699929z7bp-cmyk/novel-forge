@@ -78,8 +78,8 @@ const inject = (page, n, theme) => page.evaluate(({ n, theme }) => new Promise((
     const tx = db.transaction(clear, 'readwrite')
     for (const t of clear) tx.objectStore(t).clear()
     tx.objectStore('projects').put({
-      id: 1, gid: crypto.randomUUID(), title: '千章压测书', genreGroup: '玄幻', subGenres: ['东方玄幻'],
-      tags: ['升级'], pitch: '压测用', channel: '男频免费', targetWords: n * 2500,
+      id: 1, gid: crypto.randomUUID(), title: '千章压测书', genreGroup: '幻想类', subGenres: ['玄幻'],
+      tags: ['升级'], pitch: '压测用', channel: '男频', targetWords: n * 2500,
       chapterWords: 2500, dailyWords: 6000, stockWords: 0, startDate: '2026-01-01', createdAt: now, updatedAt: now,
     })
     const store = tx.objectStore('chapters')

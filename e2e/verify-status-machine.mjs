@@ -27,7 +27,7 @@ try {
     localStorage.setItem('nf:sync-token','e2e'); localStorage.setItem('novel-forge-app', JSON.stringify({state:{currentProjectId:1},version:0}))
     const r=indexedDB.open('novel-forge'); r.onsuccess=()=>{
       const db=r.result, now=Date.now(), tx=db.transaction(['projects','chapters'],'readwrite')
-      tx.objectStore('projects').put({id:1,gid:crypto.randomUUID(),title:'状态冒烟',genreGroup:'玄幻',subGenres:[],tags:[],pitch:'',channel:'男频免费',createdAt:now,updatedAt:now})
+      tx.objectStore('projects').put({id:1,gid:crypto.randomUUID(),title:'状态冒烟',genreGroup:'幻想类',subGenres:['玄幻'],tags:[],pitch:'',channel: '男频',createdAt:now,updatedAt:now})
       const ch=(id,status)=>({id,gid:crypto.randomUUID(),projectId:1,index:id,title:`第${id}章`,goal:`目标${id}`,conflict:'',hookType:'',pleasureType:'',characterIds:[],wordTarget:2000,content:'',status,createdAt:now,updatedAt:now})
       tx.objectStore('chapters').put(ch(1,'draft')); tx.objectStore('chapters').put(ch(2,'done'))
     }

@@ -73,8 +73,8 @@ try {
       const now = Date.now()
       const tx = db.transaction(['projects', 'volumes', 'chapters', 'characters', 'annotations'], 'readwrite')
       tx.objectStore('projects').put({
-        id: 1, gid: crypto.randomUUID(), title: 'J批次契约书', genreGroup: '玄幻', subGenres: [], tags: [],
-        pitch: '契约用例', channel: '男频免费', targetWords: 200000, chapterWords: 2000, dailyWords: 6000,
+        id: 1, gid: crypto.randomUUID(), title: 'J批次契约书', genreGroup: '幻想类', subGenres: [], tags: [],
+        pitch: '契约用例', channel: '男频', targetWords: 200000, chapterWords: 2000, dailyWords: 6000,
         stockWords: 0, startDate: '2026-01-01', createdAt: now, updatedAt: now,
       })
       tx.objectStore('volumes').put({ id: 1, gid: crypto.randomUUID(), projectId: 1, index: 0, title: '第一卷', goal: '', createdAt: now, updatedAt: now })

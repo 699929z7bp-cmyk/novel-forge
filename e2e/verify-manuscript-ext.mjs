@@ -77,8 +77,8 @@ const seed = (page, prefs) => page.evaluate((pr) => new Promise((res) => {
     const tx = db.transaction(clear, 'readwrite')
     for (const x of clear) tx.objectStore(x).clear()
     tx.objectStore('projects').put({
-      id: 1, gid: crypto.randomUUID(), title: '扩展回归', genreGroup: '玄幻', subGenres: [], tags: [], pitch: '',
-      channel: '男频免费', targetWords: 200000, chapterWords: 2000, dailyWords: 3000, stockWords: 0,
+      id: 1, gid: crypto.randomUUID(), title: '扩展回归', genreGroup: '幻想类', subGenres: [], tags: [], pitch: '',
+      channel: '男频', targetWords: 200000, chapterWords: 2000, dailyWords: 3000, stockWords: 0,
       startDate: today, createdAt: now, updatedAt: now,
     })
     tx.objectStore('volumes').put({

@@ -42,7 +42,7 @@ const seed = (page, text) => page.evaluate((t) => new Promise((res) => {
     const clear = need.filter((x) => names.includes(x))
     const tx = db.transaction(clear, 'readwrite')
     for (const x of clear) tx.objectStore(x).clear()
-    tx.objectStore('projects').put({ id: 1, gid: crypto.randomUUID(), title: '布局回归', genreGroup: '玄幻', subGenres: [], tags: [], pitch: '', channel: '男频免费', chapterWords: 2500, createdAt: now, updatedAt: now })
+    tx.objectStore('projects').put({ id: 1, gid: crypto.randomUUID(), title: '布局回归', genreGroup: '幻想类', subGenres: [], tags: [], pitch: '', channel: '男频', chapterWords: 2500, createdAt: now, updatedAt: now })
     tx.objectStore('chapters').put({ id: 1, gid: crypto.randomUUID(), projectId: 1, index: 1, title: '雪落青石阶上他推开窗看见城门外那面旧旗换了颜色', goal: '目标', conflict: '', hookType: '', pleasureType: '', characterIds: [], wordTarget: 2500, content: t, status: 'draft', createdAt: now, updatedAt: now })
     tx.oncomplete = () => res(true)
     tx.onerror = () => res(false)

@@ -63,7 +63,7 @@ const seed = async () =>
         tx.oncomplete = res
       })
     await put('projects', [
-      { id: 1, gid: crypto.randomUUID(), title: '青蚨记', genreGroup: '玄幻', subGenres: [], tags: [], pitch: '', channel: '男频免费', targetWords: 800000, chapterWords: 2000, dailyWords: 4000, stockWords: 0, startDate: '2026-01-01', createdAt: now, updatedAt: now },
+      { id: 1, gid: crypto.randomUUID(), title: '青蚨记', genreGroup: '幻想类', subGenres: [], tags: [], pitch: '', channel: '男频', targetWords: 800000, chapterWords: 2000, dailyWords: 4000, stockWords: 0, startDate: '2026-01-01', createdAt: now, updatedAt: now },
     ])
     const ranges = [[1, 30], [31, 60], [61, 90], [91, 120], [121, 150], [151, 180], [181, 210], [211, 240], [241, 270], [271, 300], [301, 330], [331, 360]]
     const vols = ranges.map(([from, to], i) => ({
