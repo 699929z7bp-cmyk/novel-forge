@@ -90,6 +90,32 @@ test('同质化：三项全 na 时 worst=na，不默认 safe', () => {
   assert.equal(h.worst, 'na')
 })
 
+test('同质化分母：2 本标过 / 20 本台账 → 卖点 1 本 / 2 本，不拿全量当分母', () => {
+  const project = { tags: ['系统'], opening: '系统激活' } as Project
+  const rows = [
+    row({ pitchClash: true, opening: '系统激活', manual: true }),
+    row({ pitchClash: false, opening: '穿越重生', manual: true }),
+    ...Array.from({ length: 18 }, () => row({})),
+  ]
+  const h = homogeneity(project, rows)
+  assert.equal(h.pitchClash, 1)
+  assert.equal(h.pitchSample, 2)
+  assert.equal(h.openingCount, 1)
+  assert.equal(h.openingSample, 2)
+  // 分母是 2 不是 20：没标的 18 本既不算撞车，也不算「不撞车」
+  assert.equal(h.openingLevel, 'safe')
+})
+
+test('同质化分母：一本都没标过时卖点写 na，不拿台账本数充样本', () => {
+  const project = { tags: ['系统'], opening: '系统激活' } as Project
+  const rows = Array.from({ length: 20 }, () => row({}))
+  const h = homogeneity(project, rows)
+  assert.equal(h.pitchSample, 0)
+  assert.equal(h.openingSample, 0)
+  assert.equal(h.pitchLevel, 'na')
+  assert.equal(h.openingLevel, 'na')
+})
+
 /* ---------- verifyProgress：完成度单一真源（P1-3 / P1-4） ---------- */
 
 const baseProject = {

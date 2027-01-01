@@ -6,7 +6,15 @@ import { Btn, Checkbox, Field, Input, Textarea } from './ui'
 import { toast } from '../lib/toast'
 import { dsSourceZh, dsStatusZh } from '../lib/daosearch'
 
-const int = (s: string, max: number) => Math.min(max, Math.max(0, Math.round(Number(s) || 0)))
+/** 超范围不要静默夹取：返回夹过的值 + 一句给作者看的话（空串＝没夹） */
+const bound = (s: string, max: number, label: string) => {
+  const raw = Math.round(Number(s) || 0)
+  const val = Math.min(max, Math.max(0, raw))
+  return {
+    val,
+    msg: val === raw ? '' : raw > max ? `${label}超过上限 ${max}，按上限记` : `${label}不能为负，记 0`,
+  }
+}
 
 /**
  * 补录一本对标书的人工数据：首订 / 评分 / 日均 / 章均 / 开篇 / 卖点撞车 / 一句话简介。
@@ -30,20 +38,30 @@ export function BenchEditDialog({ row, onClose }: { row: BenchmarkRow; onClose: 
   const save = async () => {
     if (!row.id) return
     setBusy(true)
-    const score = Math.round(Math.min(10, Math.max(0, Number(rating) || 0)) * 10) / 10
+    const order = bound(firstOrder, 500000, '首订')
+    const daily = bound(dailyWords, 100000, '日均更新')
+    const chapter = bound(chapterWords, 50000, '章均')
+    const rawScore = Math.round((Number(rating) || 0) * 10) / 10
+    const score = Math.min(10, Math.max(0, rawScore))
+    const clipped = [
+      order.msg,
+      daily.msg,
+      chapter.msg,
+      score === rawScore ? '' : rawScore > 10 ? '评分超过上限 10，按 10 记' : '评分不能为负，记 0',
+    ].filter(Boolean)
     try {
       await db.benchmarks.update(row.id, {
-        firstOrder: int(firstOrder, 500000),
+        firstOrder: order.val,
         rating: score,
-        dailyWords: int(dailyWords, 100000),
-        chapterWords: int(chapterWords, 50000),
+        dailyWords: daily.val,
+        chapterWords: chapter.val,
         opening: opening.trim(),
         pitchClash: clash,
         blurb: blurb.trim().slice(0, 240),
         manual: true,
         updatedAt: now(),
       })
-      toast('已记下这本的人工数据', 'ok')
+      toast(clipped.length ? `已记下；${clipped.join('；')}` : '已记下这本的人工数据', 'ok')
       onClose()
     } catch {
       toast('保存失败，请重试', 'error')

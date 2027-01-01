@@ -2,7 +2,7 @@
  * 市场调研（对标榜单）收口 e2e —— 批次 Q-1（0.9.5）。
  *
  * 这份脚本进 `test:gate`，所以只用离线可复现的路径（粘贴书单 + 本机库），不碰 DaoSearch 网络。
- * 14 条断言，一条一个交付承诺：
+ * 37 条断言，一条一个交付承诺（批次 R 的 R-1…R-7 在末尾，标了 ID）：
  *   1  三块顺序：结论条 → 已导入对标 → 添加对标 → 三灯（从上到下，作者不用找）
  *   2  视图 Tab 切换：表格 ↔ 卡片，切了真的换渲染
  *   3  断更三态：连载 / 完结 / 断更 三档都出得来，且「状态」筛选能把只剩断更
@@ -186,7 +186,7 @@ for (const name of ['标签重合', '卖点撞车', '开篇撞车']) {
 info('三灯', lamps)
 check('三灯三项都在', lamps.length === 3, true)
 check('标签重合带分母（平均 N 个 / 共 N 个）', /平均 \d+ 个 \/ 共 \d+ 个/.test(lamps[0] || ''), true)
-check('卖点撞车带分母（N 本 / N 本）', /\d+ 本 \/ \d+ 本/.test(lamps[1] || ''), true)
+check('卖点撞车：没标过时写「还没标过」，分母不拿台账本数', /还没标过/.test(lamps[1] || ''), true)
 check('项目没填开篇时写「未填开篇」而不是 0', /未填开篇/.test(lamps[2] || ''), true)
 
 // 4. 平台中文
@@ -260,6 +260,103 @@ const [download] = await Promise.all([
 const dlName = download ? download.suggestedFilename() : ''
 info('导出文件名', dlName)
 check('点导出真的落一个 CSV', /对标台账.*\.csv$/.test(dlName), true)
+
+/* ================= 批次 R（0.9.6 止血） ================= */
+const toastOf = async () => page.evaluate(() => {
+  const els = [...document.querySelectorAll('.toast-in')]
+  return els.map((e) => (e.innerText || '').replace(/\s+/g, ' ').trim()).join(' || ')
+})
+const lampOf = async (name) => {
+  const row = page.locator(`text=${name}`).first()
+  const box = await row.locator('xpath=..').innerText().catch(() => '')
+  return (box || '').replace(/\s+/g, ' ').trim()
+}
+const btnNames = () => page.evaluate(() => {
+  const b = [...document.querySelectorAll('button')].map((x) => (x.innerText || '').trim())
+  return {
+    对比: b.filter((t) => t === '对比').length,
+    与我的书对比: b.filter((t) => t === '与我的书对比').length,
+    补录: b.filter((t) => t === '补录').length,
+    补录数据: b.filter((t) => t === '补录数据').length,
+  }
+})
+
+// R-6 / R-7：表格与卡片同一套名字（作者切视图不该以为换了功能）
+const tvNames = await btnNames()
+await page.getByRole('button', { name: '卡片', exact: true }).click()
+await sleep(300)
+const cvNames = await btnNames()
+await page.getByRole('button', { name: '表格', exact: true }).click()
+await sleep(300)
+info('按钮名 表格/卡片', { tvNames, cvNames })
+check('R-6/R-7：两视图按钮都叫「对比」「补录」，没有长名残留',
+  [tvNames.对比, tvNames.与我的书对比, tvNames.补录, tvNames.补录数据,
+    cvNames.对比, cvNames.与我的书对比, cvNames.补录, cvNames.补录数据],
+  [3, 0, 3, 0, 3, 0, 3, 0])
+
+// R-2：筛出 0 本不许静默导全量
+await page.getByLabel('搜索对标书').fill('根本没有这本书')
+await sleep(300)
+const r2 = [
+  await page.getByRole('button', { name: '导出 CSV' }).isDisabled().catch(() => null),
+  await page.getByRole('button', { name: '复制表格' }).isDisabled().catch(() => null),
+]
+check('R-2：筛出 0 本时「导出 CSV」「复制表格」都禁用', r2, [true, true])
+await page.getByLabel('搜索对标书').fill('')
+await sleep(300)
+
+// R-4：没标过时写「还没标过」，不拿台账本数当分母
+const lampBefore = await lampOf('卖点撞车')
+info('卖点撞车（未标）', lampBefore)
+check('R-4：一本都没标过时写「还没标过」，不写「0 本 / 3 本」', /还没标过/.test(lampBefore), true)
+
+// R-5：超上限保存要有话说（不是静默夹取）
+await page.getByRole('button', { name: '补录', exact: true }).first().click()
+await sleep(400)
+await page.locator('input[placeholder="如 3000"]').first().fill('999999')
+await page.getByText('这本书的卖点与我的书撞车').click()
+await sleep(150)
+await page.getByRole('button', { name: '保存', exact: true }).click()
+await sleep(500)
+const clipToast = await toastOf()
+info('补录超上限 toast', clipToast)
+check('R-5：首订填 999999 保存后 toast 含「超过上限 500000」', /超过上限 500000/.test(clipToast), true)
+
+// R-4：标过 1 本后分母变 1
+const lampAfter = await lampOf('卖点撞车')
+info('卖点撞车（标过 1 本）', lampAfter)
+check('R-4：标过 1 本后写「1 本 / 1 本 · 另有 2 本没标」',
+  /1 本 \/ 1 本/.test(lampAfter) && /另有 2 本没标/.test(lampAfter), true)
+
+// R-5：采样超上限也要说话
+await page.locator('input[placeholder="如 12"]').first().fill('999')
+await page.getByRole('button', { name: '保存采样' }).click()
+await sleep(500)
+const sampleToast = await toastOf()
+info('采样超上限 toast', sampleToast)
+check('R-5：采样填 999（上限 50）后 toast 说明按边界记', /超出 0–50/.test(sampleToast), true)
+
+// R-3：清空采样要二次确认，第一下不删
+await page.getByRole('button', { name: '清空采样' }).click()
+await sleep(250)
+check('R-3：清空采样第一下只是摆出「确认清空」，还没删',
+  await page.getByRole('button', { name: '确认清空' }).count(), 1)
+await page.getByRole('button', { name: '确认清空' }).click()
+await sleep(500)
+check('R-3：二次确认后采样真清空（回到「还没采样」）',
+  await page.getByText('还没采样').count() >= 1, true)
+
+// R-1：没有 Key 时提示指向「下方」，并把人滚过去
+await page.getByRole('button', { name: '刷新名次' }).click()
+await sleep(900)
+const noKeyToast = await toastOf()
+info('无 Key 刷新名次 toast', noKeyToast)
+check('R-1：无 Key 时提示写「下方」，不再把人往上指', /下方/.test(noKeyToast), true)
+const addBox = await page.locator('#add-bench').boundingBox().catch(() => null)
+const vh = page.viewportSize().height
+info('add-bench 位置', addBox && { y: Math.round(addBox.y), vh })
+check('R-1：提示后页面已滚到「添加对标」区块（在视口内）',
+  !!addBox && addBox.y >= 0 && addBox.y < vh, true)
 
 /* ================= 13. 两种宽度无溢出 ================= */
 const overflowAt = async (w, h) => page.evaluate(({ w, h }) => {

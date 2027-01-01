@@ -276,6 +276,13 @@ function RankingsInner() {
     }
   }
 
+  /** 「添加对标 → 联网榜单」：三处入口共用一套跳法（切 Tab + 滚到区块），别各写一遍 */
+  const goNet = () => {
+    setAddTab('net')
+    setNetVisited(true)
+    document.getElementById('add-bench')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
   /** 回查最新名次：按来源/榜单分组重拉，匹配 sourceBookId 更新 rank 与 movement */
   const refreshRanks = async () => {
     if (!canEdit) {
@@ -285,7 +292,9 @@ function RankingsInner() {
     const key = readDsKey()
     const mine = (benchmarks ?? []).filter((b) => b.source && b.sourceBookId && b.board)
     if (!key) {
-      toast('先在上方「联网榜单」填入 DaoSearch Key 再刷新名次', 'error')
+      // 联网榜单在页面最下方：写「上方」等于把人往反方向指，顺手滚过去
+      toast('先到下方「添加对标 → 联网榜单」填入 DaoSearch Key 再刷新名次', 'error')
+      goNet()
       return
     }
     if (!mine.length) {
@@ -357,14 +366,15 @@ function RankingsInner() {
 
   /** 导出当前视图：筛选与排序都生效，作者挑完再导，导的就是他要的那几张 */
   const exportCsv = () => {
-    const out = ordered.length ? ordered : rows
+    // 筛出来 0 本就导 0 本：回退全量会把「我筛的那几张」换成整张台账，作者还以为导对了
+    const out = ordered
     if (!out.length) return
     const name = exportBenchCsv(out, project?.title ?? '', todayISO())
     toast(`已导出 ${out.length} 本 → ${name}`, 'ok')
   }
 
   const copyTsv = async () => {
-    const out = ordered.length ? ordered : rows
+    const out = ordered
     if (!out.length) return
     try {
       await navigator.clipboard.writeText(benchTsv(out))
@@ -427,7 +437,12 @@ function RankingsInner() {
                 size="sm"
                 variant="ghost"
                 onClick={exportCsv}
-                title="导出当前视图（筛选与排序生效）：UTF-8 BOM 的 CSV，Excel 直接打开"
+                disabled={!ordered.length}
+                title={
+                  ordered.length
+                    ? '导出当前视图（筛选与排序生效）：UTF-8 BOM 的 CSV，Excel 直接打开'
+                    : '当前筛选没有匹配的书，先放宽条件'
+                }
               >
                 导出 CSV
               </Btn>
@@ -435,7 +450,8 @@ function RankingsInner() {
                 size="sm"
                 variant="ghost"
                 onClick={() => void copyTsv()}
-                title="复制成制表符表格，粘进聊天 / 邮件仍是表格"
+                disabled={!ordered.length}
+                title={ordered.length ? '复制成制表符表格，粘进聊天 / 邮件仍是表格' : '当前筛选没有匹配的书，先放宽条件'}
               >
                 复制表格
               </Btn>
@@ -590,7 +606,7 @@ function RankingsInner() {
                           <Btn
                             size="xs"
                             variant="ghost"
-                            title="补录首订 / 评分 / 日均 / 开篇等人工数据"
+                            title="补录首订 / 评分 / 日均 / 章均 / 开篇 / 撞车 / 简介（平台都不公开）"
                             onClick={() => setEditId(b.id ?? null)}
                           >
                             补录
@@ -675,15 +691,15 @@ function RankingsInner() {
                     )}
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1.5">
-                    <Btn size="xs" variant="outline" onClick={() => compareWith(b)}>与我的书对比</Btn>
+                    <Btn size="xs" variant="outline" title="与我的书逐项对比" onClick={() => compareWith(b)}>对比</Btn>
                     {canEdit && (
                       <Btn
                         size="xs"
                         variant="ghost"
-                        title="补录首订 / 评分 / 日均 / 开篇等人工数据"
+                        title="补录首订 / 评分 / 日均 / 章均 / 开篇 / 撞车 / 简介（平台都不公开）"
                         onClick={() => setEditId(b.id ?? null)}
                       >
-                        补录数据
+                        补录
                       </Btn>
                     )}
                     {canEdit && (
@@ -713,11 +729,7 @@ function RankingsInner() {
           signal={signal}
           latest={latest}
           canEdit={canEdit}
-          onGoNet={() => {
-            setAddTab('net')
-            setNetVisited(true)
-            document.getElementById('add-bench')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-          }}
+          onGoNet={goNet}
         />
       )}
 
@@ -782,7 +794,7 @@ function RankingsInner() {
         >
           <span>
             <span className="font-medium text-ink">怎么用</span>
-            <span className="ml-2">挑几本同类、同量级的热门书，对照题材与标签，再点「与我的书对比」去方向页定六维。</span>
+            <span className="ml-2">挑几本同类、同量级的热门书，对照题材与标签，再点「对比」去方向页定六维。</span>
           </span>
           <span aria-hidden className={`shrink-0 transition-transform ${howOpen ? 'rotate-90' : ''}`}>›</span>
         </button>
@@ -793,7 +805,7 @@ function RankingsInner() {
               平台也不公开展示，需要自己到平台分类榜核对。
             </p>
             <p>
-              「与我的书对比」会把书名带到方向页，把它的爽点、基调填进六维，看看能不能写出差别——
+              「对比」会把书名带到方向页，把它的爽点、基调填进六维，看看能不能写出差别——
               对标只是参照，不是答案。
             </p>
           </div>

@@ -150,8 +150,12 @@ export interface Homogeneity {
   tagSample: number
   pitchClash: number
   pitchLevel: Level
+  /** 卖点「标过没标」：只有存过补录（manual）的行才算标过，没标的行不能进分母 */
+  pitchSample: number
   openingCount: number
   openingLevel: Level
+  /** 开篇标过的本数：没写开篇桥段的对标不能算「不撞车」，只能算「没标」 */
+  openingSample: number
   worst: Level
 }
 
@@ -170,13 +174,21 @@ export function homogeneity(project: Project, rows: BenchmarkRow[]): Homogeneity
     withTags.length === 0 ? 'na' : tagAvg >= 4 ? 'danger' : tagAvg >= 3 ? 'warn' : 'safe'
 
   const pitchClash = rows.filter((r) => r.pitchClash).length
-  const pitchLevel: Level = rows.length === 0 ? 'na' : pitchClash >= 5 ? 'danger' : pitchClash >= 3 ? 'warn' : 'safe'
+  // 分母是「标过的本数」而不是台账全量：20 本里只标过 2 本，写「1 本 / 20 本」等于把没标的算成不撞车
+  const pitchSample = rows.filter((r) => r.manual === true).length
+  const pitchLevel: Level = pitchSample === 0 ? 'na' : pitchClash >= 5 ? 'danger' : pitchClash >= 3 ? 'warn' : 'safe'
 
-  const openingCount = project.opening
-    ? rows.filter((r) => r.opening && r.opening === project.opening).length
-    : 0
+  const openingRows = rows.filter((r) => (r.opening ?? '').trim().length > 0)
+  const openingSample = openingRows.length
+  const openingCount = project.opening ? openingRows.filter((r) => r.opening === project.opening).length : 0
   const openingLevel: Level =
-    !project.opening ? 'na' : openingCount >= 10 ? 'danger' : openingCount >= 5 ? 'warn' : 'safe'
+    !project.opening || openingSample === 0
+      ? 'na'
+      : openingCount >= 10
+        ? 'danger'
+        : openingCount >= 5
+          ? 'warn'
+          : 'safe'
 
   const order: Level[] = ['safe', 'warn', 'danger']
   const worst = [tagLevel, pitchLevel, openingLevel].reduce<Level>(
@@ -190,8 +202,10 @@ export function homogeneity(project: Project, rows: BenchmarkRow[]): Homogeneity
     tagSample: withTags.length,
     pitchClash,
     pitchLevel,
+    pitchSample,
     openingCount,
     openingLevel,
+    openingSample,
     worst: [tagLevel, pitchLevel, openingLevel].every((l) => l === 'na') ? 'na' : worst,
   }
 }

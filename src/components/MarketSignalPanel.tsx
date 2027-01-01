@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { db, now } from '../db/db'
 import type { BenchmarkRow, Project, SignalRow } from '../db/types'
 import { Badge, Btn, Chip, Field, Input, Section } from './ui'
+import { ConfirmButton } from './ConfirmButton'
 import { InfoTip } from './InfoTip'
 import { toast } from '../lib/toast'
 import { LEVEL_TEXT, LEVEL_TONE, type Homogeneity, type Level, type SignalResult } from '../lib/verify'
@@ -67,6 +68,18 @@ export function MarketSignalPanel({
     })
   }, [latest?.id, latest?.updatedAt, latest?.sameGenreInTop50, latest?.topAvgWords, latest?.newInRank90d])
 
+  // 分母只算「标过的本数」：台账 20 本里只标过 2 本，写「1 本 / 20 本」等于把没标的算成不撞车
+  const pitchRest = Math.max(0, rows.length - homo.pitchSample)
+  const openingRest = Math.max(0, rows.length - homo.openingSample)
+  const pitchNote =
+    pitchRest > 0 ? `另有 ${pitchRest} 本没标` : homo.pitchClash > 0 ? '被你标了卖点撞车' : '没一本标撞车'
+  const openingNote =
+    openingRest > 0
+      ? `另有 ${openingRest} 本没写开篇`
+      : homo.openingCount > 0
+        ? '开篇和你完全同字'
+        : '没有一本开篇和你同字'
+
   const lights: { key: string; name: string; level: Level; metric: string; note: string }[] = [
     {
       key: 'tag',
@@ -81,19 +94,19 @@ export function MarketSignalPanel({
       key: 'pitch',
       name: '卖点撞车',
       level: homo.pitchLevel,
-      metric: rows.length ? `${homo.pitchClash} 本 / ${rows.length} 本` : `${homo.pitchClash} 本`,
-      note: homo.pitchClash ? '被你标了卖点撞车' : '还没标过撞车',
+      metric: homo.pitchSample ? `${homo.pitchClash} 本 / ${homo.pitchSample} 本` : '还没标过',
+      note: pitchNote,
     },
     {
       key: 'open',
       name: '开篇撞车',
       level: homo.openingLevel,
       metric: project.opening
-        ? rows.length
-          ? `${homo.openingCount} 本 / ${rows.length} 本`
-          : `${homo.openingCount} 本`
+        ? homo.openingSample
+          ? `${homo.openingCount} 本 / ${homo.openingSample} 本`
+          : '还没标过'
         : '未填开篇',
-      note: project.opening ? '开篇和你完全同字' : '项目没填开篇，无从比',
+      note: project.opening ? openingNote : '项目没填开篇，无从比',
     },
   ]
 
@@ -111,6 +124,11 @@ export function MarketSignalPanel({
       toast('三项都是 0，存下来也判不了；至少填一项', 'error')
       return
     }
+    // 超范围要说话：静默夹取会让作者以为自己的数原样进了库
+    const clipped: string[] = []
+    if (v.sameGenreInTop50 !== int(draft.same)) clipped.push(`同题材前 50 本数超出 0–${SIGNAL_WINDOW}，按边界记`)
+    if (v.topAvgWords !== int(draft.avg)) clipped.push('头部平均字数超出 0–2000，按边界记')
+    if (v.newInRank90d !== int(draft.new90)) clipped.push('近 90 天新书数超出 0–999，按边界记')
     setBusy(true)
     const ts = now()
     try {
@@ -122,7 +140,12 @@ export function MarketSignalPanel({
         createdAt: ts,
         updatedAt: ts,
       })
-      toast('采样已记下，题材信号跟着更新', 'ok')
+      toast(
+        clipped.length
+          ? `采样已记下（${clipped.join('；')}）`
+          : '采样已记下，题材信号跟着更新',
+        'ok',
+      )
     } catch {
       toast('保存失败，请重试', 'error')
     } finally {
@@ -227,15 +250,17 @@ export function MarketSignalPanel({
               <Btn size="sm" variant="primary" onClick={() => void save()} disabled={busy}>
                 保存采样
               </Btn>
-              <Btn
-                size="sm"
-                variant="ghost"
-                onClick={() => void clear()}
-                disabled={!latest || busy}
-                title="清空后信号回到「数据不足」，不是「蓝海」"
-              >
-                清空采样
-              </Btn>
+              {/* 删的是这个项目的全部采样史，一次点掉没有回头路：二次确认由 ConfirmButton 承担 */}
+              {latest && (
+                <ConfirmButton
+                  onConfirm={() => void clear()}
+                  confirmText="确认清空"
+                  detail="清掉本项目全部分类榜采样，信号回到「数据不足」，不能撤销"
+                  className="inline-flex h-8 items-center whitespace-nowrap rounded-md px-2 text-small text-ink-soft transition-colors hover:bg-danger-bg hover:text-danger-ink"
+                >
+                  清空采样
+                </ConfirmButton>
+              )}
               <Btn size="sm" variant="ghost" onClick={onGoNet} title="到「添加对标 → 联网榜单」按当前榜单算前两项">
                 去联网榜单算前两项
               </Btn>
