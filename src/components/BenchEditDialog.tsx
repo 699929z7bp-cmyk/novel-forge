@@ -134,7 +134,7 @@ export function BenchEditDialog({ row, onClose }: { row: BenchmarkRow; onClose: 
             <Field label="开篇桥段" hint="一句话写它第一章干了什么；和你的一样就算撞车">
               <Input
                 value={opening}
-                placeholder="如 系统激活"
+                placeholder="如 开篇落难"
                 maxLength={40}
                 onChange={(e) => setOpening(e.target.value)}
                 className="h-8 w-full"

@@ -8,6 +8,8 @@ import type { ChapterRow, VolumeRow } from '../db/types'
 import { countWords } from '../lib/rules'
 import { volumeSortKey } from '../lib/volumes'
 import { GROUP_EXTRAS, HIDDEN_EXTRAS, SHORTCUTS, STAGES } from '../lib/stages'
+import { pageVisible, settingTabsFor } from '../lib/genreProfile'
+import { useGenreProfile } from '../lib/useGenreProfile'
 import { useApp } from '../store/app'
 
 type Kind =
@@ -238,6 +240,10 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     onClose()
   }
 
+  // 面板里也不许出现跟本书题材无关的页面：跳过去是一屏「不适用」，比找不到更糟
+  const profile = useGenreProfile()
+  const liveTabs = settingTabsFor(profile)
+
   const items = useMemo<Item[]>(() => {
     const hit = (...s: (string | undefined)[]) =>
       !kw || s.some((x) => (x ?? '').toLowerCase().includes(kw))
@@ -260,7 +266,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       const extras0 = Object.entries(GROUP_EXTRAS)
         .filter(([to]) => !HIDDEN_EXTRAS.includes(to))
         .map(([to, v]) => ({ to, ...v }))
-      for (const s of [...SHORTCUTS, ...STAGES, ...extras0].slice(0, CAP.page)) {
+      for (const s of [...SHORTCUTS, ...STAGES, ...extras0].filter((s) => pageVisible(profile, s.to)).slice(0, CAP.page)) {
         out.push({ key: `p:${s.to}`, kind: 'page', label: s.label, hint: s.to, pick: () => go(s.to) })
       }
 
@@ -313,7 +319,8 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
     // 设定：书名记得住、条目名字记不住的时候，直接输一个字就能落到那一条
     let settingShown = 0
-    for (const s of settingRows ?? []) {
+        // 言情不写金手指、都市日常不写势力：这些栏目的条目搜得到就是坑（跳过去也只是落回第一栏）
+    for (const s of (settingRows ?? []).filter((r) => liveTabs.some((t) => t.id === r.tab))) {
       if (settingShown >= CAP.setting) break
       if (!s.hay.toLowerCase().includes(kw)) continue
       settingShown++
@@ -417,7 +424,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       .filter(([to]) => !HIDDEN_EXTRAS.includes(to))
       .map(([to, v]) => ({ to, ...v }))
     let pageShown = 0
-    for (const s of [...SHORTCUTS, ...STAGES, ...extras]) {
+    for (const s of [...SHORTCUTS, ...STAGES, ...extras].filter((s) => pageVisible(profile, s.to))) {
       if (pageShown >= CAP.page) break
       if (!hit(s.label, s.n)) continue
       pageShown++
@@ -445,7 +452,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     }
 
     return out
-  }, [kw, empty, chapters, volumes, settingRows, entities, projects, currentProjectId, setCurrentProject]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [kw, empty, chapters, volumes, settingRows, entities, projects, currentProjectId, setCurrentProject, profile]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 列表变短（或换关键词）时别停在越界的下标上
   useEffect(() => {

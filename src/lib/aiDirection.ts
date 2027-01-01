@@ -196,6 +196,7 @@ export function planAsTemplate(plan: AiDirectionPlan): DirectionTemplate {
     id: 'ai-draft',
     name: 'AI 草稿',
     tag: 'AI',
+    groups: [],
     pitch: plan.reason ?? '',
     values: {
       pov: plan.pov,

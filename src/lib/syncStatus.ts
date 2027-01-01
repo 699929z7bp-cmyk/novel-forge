@@ -16,7 +16,7 @@ export type CloudTone = 'ok' | 'warn' | 'muted' | 'busy'
 export interface CloudStatus {
   /** 桌面宽度用的完整说法 */
   text: string
-  /** 窄屏用的短说法，别把页面名挤没 */
+  /** 顶栏只留一句时的短说法：两三个字，别把页面名挤没 */
   short: string
   /** 悬停解释：为什么是这个状态、点开能做什么 */
   title: string

@@ -18,6 +18,7 @@ import type {
 import { zipStore } from './zip'
 import type { BuiltFile } from './types'
 import { chapterRange, volumeSortKey, chapterWordsFallback } from '../../lib/volumes'
+import { profileOf, tabLabelOf, timelineTitleOf } from '../../lib/genreProfile'
 
 /**
  * 设定集导出（D1）。
@@ -156,18 +157,24 @@ function relationLines(me: CharacterRow, all: CharacterRow[], rels: RelationRow[
 export function buildBibleDoc(input: BibleInput, now = Date.now()): BibleDoc {
   const { project, direction, powerSystem } = input
   const sections: BibleSection[] = []
+  // 同一件事在各题材里叫法不同：言情叫「核心优势」，科幻叫「科技等级」，年表叫「纪年大事表」。
+  const gp = profileOf(input.project)
+  const gLabel = tabLabelOf(gp, '金手指')
+  const wLabel = tabLabelOf(gp, '力量体系')
+  const fLabel = tabLabelOf(gp, '势力')
+  const tLabel = timelineTitleOf(gp)
 
   const volCount = input.volumes.length
   const counts: [string, string][] = [
     ['世界观', `${input.worldDims.length} 条`],
-    ['势力', `${input.factions.length} 条`],
-    ['金手指', `${input.goldenFingers.length} 条`],
-    ['力量体系', `${powerSystem?.tiers?.length ?? 0} 级`],
+    [fLabel, `${input.factions.length} 条`],
+    [gLabel, `${input.goldenFingers.length} 条`],
+    [wLabel, `${powerSystem?.tiers?.length ?? 0} 级`],
     ['人物', `${input.characters.length} 人`],
     ['名词', `${input.terms.length} 条`],
     ['约束', `${input.constraints.filter((c) => c.enabled).length} 条在用`],
     ['数值', `${input.numericFacts.length} 条`],
-    ['年表', `${input.timeline.length} 个节点`],
+    [tLabel, `${input.timeline.length} 个节点`],
     ['素材', `${input.materials?.length ?? 0} 条`],
     ['分卷', `${volCount} 卷`],
   ]
@@ -269,7 +276,7 @@ export function buildBibleDoc(input: BibleInput, now = Date.now()): BibleDoc {
   if (input.goldenFingers.length) {
     sections.push({
       id: 'golden',
-      title: '金手指',
+      title: gLabel,
       intro: '能力、边界、代价、反制四件事缺一不可：只写「很强」的金手指，写到三十万字必然崩。',
       blocks: [
         {
@@ -315,14 +322,14 @@ export function buildBibleDoc(input: BibleInput, now = Date.now()): BibleDoc {
       ['与金手指的关系', ps.relation],
     ])
     if (rows.length) blocks.push({ kind: 'kv', rows })
-    sections.push({ id: 'power', title: '力量体系', blocks })
+    sections.push({ id: 'power', title: wLabel, blocks })
   }
 
   /* ---------- 5. 势力 ---------- */
   if (input.factions.length) {
     sections.push({
       id: 'factions',
-      title: '势力',
+      title: fLabel,
       blocks: [
         {
           kind: 'items',
@@ -458,7 +465,7 @@ export function buildBibleDoc(input: BibleInput, now = Date.now()): BibleDoc {
   if (input.timeline.length) {
     sections.push({
       id: 'timeline',
-      title: '年表',
+      title: tLabel,
       blocks: [
         {
           kind: 'items',

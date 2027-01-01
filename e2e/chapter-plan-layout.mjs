@@ -76,8 +76,9 @@ const seed = (page, n) => page.evaluate((n) => new Promise((res) => {
 }), n)
 
 const { chromium } = await import('playwright')
+const { chromiumLaunchOptions } = await import('./chromium.mjs')
 const CHROME = process.env.PW_CHROME
-const browser = await chromium.launch({ headless: true, ...(CHROME && existsSync(CHROME) ? { executablePath: CHROME } : {}) })
+const browser = await chromium.launch({ headless: true, ...chromiumLaunchOptions(), ...(CHROME && existsSync(CHROME) ? { executablePath: CHROME } : {}) })
 
 async function openPage(width, n, { role } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 1 })

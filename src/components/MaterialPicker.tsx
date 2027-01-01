@@ -123,7 +123,7 @@ export function MaterialPicker({
         value={q}
         onChange={(e) => setQ(e.target.value)}
         onFocus={() => loadIndex()}
-        placeholder={src === 'lib' ? '退婚 / 开篇 / 打脸…' : '标题或正文里的词'}
+        placeholder={src === 'lib' ? '开篇 / 五感 / 对话…' : '标题或正文里的词'}
         className="w-full rounded-md border border-line bg-surface px-2 py-1 text-small outline-none placeholder:text-ink-soft/60 focus:border-brand/45"
       />
 

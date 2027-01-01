@@ -9,13 +9,15 @@ import { EntityList, type FieldDef } from '../components/EntityList'
 import { RowMaterial } from '../components/RowMaterial'
 import { can, ROLE_HINT } from '../lib/permission'
 import { useRole } from '../lib/useRole'
+import { timelineTitleOf } from '../lib/genreProfile'
+import { useGenreProfile } from '../lib/useGenreProfile'
 import { noteError } from '../lib/errorLog'
 import { toast } from '../lib/toast'
 import { useApp } from '../store/app'
 
 const timelineFields: FieldDef[] = [
   { key: 'order', label: '顺序', type: 'number' },
-  { key: 'name', label: '事件', type: 'text', placeholder: '灵气初现' },
+  { key: 'name', label: '事件', type: 'text', placeholder: '三年前那场大火' },
   { key: 'when', label: '时间锚点', type: 'text', placeholder: '二十年前 / 卷零' },
   { key: 'chapter', label: '首次交代章', type: 'chapter' },
   { key: 'detail', label: '发生了什么', type: 'textarea', wide: true },
@@ -129,6 +131,8 @@ const makeTimeline = (projectId: ID, rows: TimelineRow[]): TimelineRow => ({
 function TimelineInner() {
   const projectId = useApp((s) => s.currentProjectId)!
   const role = useRole()
+  const profile = useGenreProfile()
+  // 这一年表在本书里叫什么：玄幻「架空年表」、历史「纪年大事表」、游戏「版本年表」
   /** 年表是世界观规划产物：作者 / 编辑可写，运营 / 只读只看（与卷纲口径一致） */
   const readOnly = !can(role, 'plan')
   /** 第39项：列表 / 时间轴双视图；默认跟随数据（有节点看轴，空库给建入口） */
@@ -194,7 +198,7 @@ function TimelineInner() {
     <div className="space-y-4">
       <PageHeader
         step="◷"
-        title="架空年表"
+        title={timelineTitleOf(profile)}
         desc="对现在影响最大的历史节点：什么时候发生、留下了什么。读者卷一看到的矛盾，多半能在这里找到根。"
         actions={
           <div className="flex flex-wrap items-center gap-2">

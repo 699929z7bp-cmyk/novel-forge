@@ -137,7 +137,7 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
         <Input
           value={q}
           onChange={(e) => { setQ(e.target.value); setShownN(24) }}
-          placeholder="搜标题 / 标签 / 用法，例如「开篇 退婚」「五感 描写」"
+          placeholder="搜标题 / 标签 / 用法，例如「开篇」「五感 描写」"
           aria-label="搜索内置素材"
         />
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink-soft">
@@ -187,7 +187,7 @@ export function BuiltinLibrary({ projectId, readOnly }: { projectId: ID; readOnl
 
       {result && result.hits.length === 0 ? (
         <div className="rounded-xl border border-dashed border-line px-4 py-10 text-center text-small text-ink-soft">
-          没搜到。换个更短的词试试（「退婚」比「开篇退婚逆袭」好搜）。
+          没搜到。换个更短的词试试（「开篇」比「开篇三段式冲突」好搜）。
         </div>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3">

@@ -5,7 +5,8 @@ import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import type { Project } from '../db/types'
-import { CHANNELS, GENRE_GROUPS, SUB_GENRES, TAG_POOL, type ChannelDef } from '../lib/options'
+import { CHANNELS, GENRE_GROUPS, SUB_GENRES, type ChannelDef } from '../lib/options'
+import { channelsFor, profileOf, tagsFor } from '../lib/genreProfile'
 import { capacity } from '../lib/ops'
 import { benchmarkStats } from '../lib/verify'
 import { PITCH_GOOD, PITCH_MAX, PITCH_MIN, topicStatus } from '../lib/topic'
@@ -532,6 +533,11 @@ function SetupInner() {
   if (!draft) return <PageSkeleton main="h-64" rows={2} />
 
   const subs = draft.subGenres
+  // 频道与标签候选跟着题材走：言情不摆「男频付费」，都市日常不推「宗门 / 灵气复苏」。
+  // 候选变了不等于数据被改：只有真的选了不属于该题材的频道，才在换题材时清空（见 changeGenre）。
+  const profile = profileOf({ genreGroup: draft.genreGroup, subGenres: draft.subGenres })
+  const channelOptions = channelsFor(profile)
+  const tagSuggestions = tagsFor(profile)
   const channelDef = CHANNELS.find((c) => c.value === draft.channel)
   const pitchLen = draft.pitch.trim().length
   /** 三条验收线跟着项目行：换设备、换窗口都在；不再写 localStorage */
@@ -738,7 +744,14 @@ function SetupInner() {
     const valid = SUB_GENRES[nextGenre] ?? []
     const restored = (subCache.current[nextGenre] ?? []).filter((s) => valid.includes(s)).slice(0, 2)
     const dropped = subs.some((s) => !valid.includes(s))
-    const apply = () => patch({ genreGroup: nextGenre, subGenres: restored })
+    // 换了题材，原频道可能整类作废（男频付费 / 女频付费）：不适用就当场清空，
+    // 不留一个「下拉框里看不见、库里还存着」的值 —— 那种隐藏比报错更难查。
+    const nextChannels = channelsFor(profileOf({ genreGroup: nextGenre, subGenres: restored })).map((c) => c.value)
+    const nextChannel = draft.channel && !nextChannels.includes(draft.channel) ? '' : draft.channel
+    if (nextChannel !== draft.channel) {
+      toast('「' + draft.channel + '」不属于「' + nextGenre + '」的频道，已清空，请在频道里重选', 'info')
+    }
+    const apply = () => patch({ genreGroup: nextGenre, subGenres: restored, channel: nextChannel })
     // 只有「真的会动到子类」时才给撤销：单纯换大类不打断人
     if (dropped) {
       changeWithUndo(
@@ -791,7 +804,7 @@ function SetupInner() {
           <div
             role="alert"
             data-testid="setup-conflict"
-            className="fixed left-1/2 top-[4.5rem] z-40 max-h-[70vh] w-[calc(100%-1.5rem)] max-w-[680px] -translate-x-1/2 overflow-auto rounded-xl border border-warn-line-strong bg-warn-bg px-4 py-3 text-small leading-relaxed text-warn-ink-strong shadow-[var(--elev-3)]"
+            className="fixed left-1/2 top-[4.5rem] z-40 max-h-[70vh] w-full max-w-[680px] -translate-x-1/2 overflow-auto rounded-xl border border-warn-line-strong bg-warn-bg px-4 py-3 text-small leading-relaxed text-warn-ink-strong shadow-[var(--elev-3)]"
           >
           <div className="text-body font-medium">另一个窗口刚改过这本书，自动保存已暂停</div>
           <div className="mt-1">
@@ -938,7 +951,7 @@ function SetupInner() {
               <Field id="field-channel" label="频道（决定指标与节奏）" required>
                 <Select value={draft.channel} onChange={(e) => patch({ channel: e.target.value })}>
                   <option value="">请选择</option>
-                  {CHANNELS.map((c) => (
+                  {channelOptions.map((c) => (
                     <option key={c.value} value={c.value}>
                       {c.value}
                     </option>
@@ -990,7 +1003,7 @@ function SetupInner() {
                 <TagInput
                   value={draft.tags}
                   onChange={(tags) => patch({ tags })}
-                  suggestions={TAG_POOL}
+                  suggestions={tagSuggestions}
                   max={5}
                   placeholder="回车添加，如：规则怪谈"
                 />
@@ -1328,7 +1341,7 @@ function SetupInner() {
                   type="button"
                   onClick={() => setExamplesOpen(false)}
                   aria-label="关闭示例"
-                  className="-mr-1 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-soft transition-colors hover:bg-paper-deep hover:text-ink"
+                  className="-mr-1 -mt-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-soft transition-colors hover:bg-paper-deep hover:text-ink"
                 >
                   ×
                 </button>

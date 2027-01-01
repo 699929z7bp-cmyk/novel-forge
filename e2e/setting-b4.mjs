@@ -83,7 +83,7 @@ try {
         'readwrite',
       )
       tx.objectStore('projects').put({
-        id: 1, gid: crypto.randomUUID(), title: 'B4 字段契约', genreGroup: '都市', subGenres: [], tags: [],
+        id: 1, gid: crypto.randomUUID(), title: 'B4 字段契约', genreGroup: '玄幻', subGenres: [], tags: [],
         pitch: '字段处置', channel: '男频免费', targetWords: 200000, chapterWords: 2000, dailyWords: 6000,
         stockWords: 0, startDate: '2026-01-01', createdAt: now, updatedAt: now,
       })
@@ -92,7 +92,7 @@ try {
         hookType: '', pleasureType: '', characterIds: [], wordTarget: 2000,
         content: '青云宗的人来收物业费，说小区一共七幢楼。', status: 'draft', createdAt: now, updatedAt: now,
       })
-      // 只写了「地理」一维：新建时应自动落到「历史」
+      // 只写了「地理」一维：新建时自动落到本书该有的第一个空维度（玄幻 = 历史）
       tx.objectStore('worldDims').put({
         id: 1, gid: crypto.randomUUID(), projectId: 1, dimension: '地理', content: '三山夹一河',
         revealVolume: 1, order: 1, createdAt: now, updatedAt: now,
@@ -150,6 +150,11 @@ try {
 
   const rows = page.locator('[role="listbox"] [role="option"]')
   const tabs = page.getByRole('tablist', { name: '设定分区' }).getByRole('tab')
+  /** 栏名会随题材变（都市「势力」叫「组织与公司」），所以按 data-setting-tab 点，不按文案点 */
+  const openTabByKey = async (key) => {
+    await page.locator(`[role="tablist"] [data-setting-tab="${key}"]`).first().click()
+    await sleep(250)
+  }
   const openTab = async (name) => {
     await tabs.filter({ hasText: new RegExp(`^${name}`) }).first().click()
     await sleep(450)
@@ -190,7 +195,7 @@ try {
   await page.getByRole('button', { name: '加一个维度' }).first().click()
   await sleep(600)
   const newRow = rows.filter({ hasText: '历史' }).first()
-  check('新建的维度自动落在还没用过的「历史」', await newRow.count(), 1)
+  check('新建的维度自动落在本书该有的第一个空维度（玄幻 = 历史）', await newRow.count(), 1)
   await newRow.click()
   await sleep(300)
   const dimSelect = page.locator('[data-setting-field="dimension"]').first()
@@ -204,7 +209,7 @@ try {
   check('库里也没有多出第二条「地理」', (await dbAll('worldDims')).filter((w) => w.dimension === '地理').length, 1)
 
   /* ================= 7.2 势力：候选、未登记、成员反查、重名、关系图 ================= */
-  await openTab('势力')
+  await openTabByKey('势力')
   await rows.first().waitFor({ timeout: 10000 })
   await rowByName('青云宗').click()
   await sleep(400)

@@ -134,7 +134,7 @@ try {
   await sleep(400)
   const kindPressed = await page.getByRole('button', { name: '灵感', exact: true }).first().getAttribute('aria-pressed')
   check('点类型筛选后按钮为按下态', kindPressed, 'true')
-  await page.getByRole('button', { name: /^全部 \d+$/ }).first().click()
+  await page.getByRole('button', { name: '全部类型', exact: true }).first().click()
   await sleep(300)
 
   // ---------- 2) 素材：删除进回收站，Ctrl+Z 撤销 ----------

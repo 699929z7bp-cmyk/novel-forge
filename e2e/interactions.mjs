@@ -63,8 +63,10 @@ const info = (msg) => console.log(`INFO  ${msg}`)
 const CHROME =
   process.env.PW_CHROME ??
   'C:\\Users\\Administrator\\AppData\\Local\\ms-playwright\\chromium-1234\\chrome-win64\\chrome.exe'
+const { chromiumLaunchOptions } = await import('./chromium.mjs')
 const browser = await chromium.launch({
   headless: true,
+  ...chromiumLaunchOptions(),
   ...(existsSync(CHROME) ? { executablePath: CHROME } : {}),
 })
 

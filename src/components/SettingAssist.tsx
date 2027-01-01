@@ -5,7 +5,7 @@ import { db, now } from '../db/db'
 import { projectById } from '../db/queries'
 import { Select } from './ui'
 import { AiCandidates } from './AiCandidates'
-import { WORLD_DIMENSIONS } from '../lib/options'
+import { profileOf, worldDimsFor } from '../lib/genreProfile'
 import { aiHealth } from '../lib/ai'
 import { directionBrief } from '../lib/directionBrief'
 import { conflictHints, goldenCostContext, worldContext, type SettingWorld } from '../lib/settingAiContext'
@@ -34,7 +34,10 @@ export function WorldContentAi({ projectId }: { projectId: number }) {
   const terms = useLiveQuery(() => db.terms.where('projectId').equals(projectId).toArray(), [projectId])
   const cons = useLiveQuery(() => db.constraints.where('projectId').equals(projectId).toArray(), [projectId])
   const power = useLiveQuery(() => db.powerSystems.get(projectId), [projectId])
-  const [dim, setDim] = useState<string>(WORLD_DIMENSIONS[0])
+  const [dimPick, setDimPick] = useState<string>('')
+  // 维度候选按题材收：本书没有的维度不该出现在下拉里（选了也建不出合法行）
+  const dimOpts = worldDimsFor(profileOf(project))
+  const dim = dimOpts.includes(dimPick) ? dimPick : dimOpts[0] ?? '地理'
   const ai = useApp((s) => s.ai)
 
   if (!project || !dims) return null
@@ -93,10 +96,10 @@ export function WorldContentAi({ projectId }: { projectId: number }) {
         <span className="text-small font-medium text-ink-soft">要给哪个维度出候选</span>
         <Select
           value={dim}
-          onChange={(e) => setDim(e.target.value)}
+          onChange={(e) => setDimPick(e.target.value)}
           className="w-auto px-2 py-1 text-small"
         >
-          {WORLD_DIMENSIONS.map((d) => (
+          {dimOpts.map((d) => (
             <option key={d} value={d}>
               {d}
             </option>

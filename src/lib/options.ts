@@ -200,40 +200,6 @@ export const FACTION_TYPES = ORG_TYPES
 
 export const BOOK_STATUS = ['连载', '完结', '断更'] as const
 
-export const OPENING_SCENES = [
-  '被退婚',
-  '穿越醒来',
-  '系统激活',
-  '家族被灭',
-  '重生回到过去',
-  '离婚',
-  '失业',
-  '车祸',
-  '葬礼',
-  '退学',
-  '被开除',
-  '被夺机缘',
-  '欠债上门',
-  '队友背刺',
-  '灵异事件',
-  '搬家入住',
-] as const
-
-export const PITFALL_POOL = [
-  '主角窝囊超过3章',
-  '女主不出现',
-  '感情线抢主线',
-  '主角圣母',
-  '虐主',
-  '反派降智',
-  'NTR',
-  '金手指无代价',
-  '后期战力崩坏',
-  '频繁换地图',
-  '大段说明文',
-  '配角喧宾夺主',
-] as const
-
 export const VERDICTS = [
   { value: 'doing' as const, label: '做', desc: '方向成立，可以开书' },
   { value: 'pivot' as const, label: '换角度', desc: '题材能做，但当前切入点要改' },

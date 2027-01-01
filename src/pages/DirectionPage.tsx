@@ -19,7 +19,8 @@ import { HOOK_TYPES, PLEASURE_TYPES, POVS, STRUCTURES, STYLES, TONES, type Choic
 import { composeOneLineState, disciplineSlots, getDirectionStatus, manuscriptStyleOf } from '../lib/direction'
 import { fillDirection } from '../lib/directionBrief'
 import type { AiDirectionPlan } from '../lib/aiDirection'
-import { DIRECTION_TEMPLATES, applyDirectionTemplate, type DirectionTemplate } from '../lib/directionTemplates'
+import { applyDirectionTemplate, directionTemplatesFor, type DirectionTemplate } from '../lib/directionTemplates'
+import { profileOf } from '../lib/genreProfile'
 import { APP_VERSION } from '../lib/appInfo'
 import { downloadFile } from '../lib/export'
 import { CRITICAL_FIELDS, describeEntry, directionImpact, lockDirection, saveDirection, unlockDirection } from '../lib/directionSave'
@@ -262,6 +263,8 @@ function DirectionInner() {
   const compareTitle = (compareRow?.title ?? '').trim() || searchParams.get('compare')?.trim() || ''
 
   const project = useLiveQuery(() => projectById(projectId), [projectId])
+  // 模板只给本书这一类的：写言情的作者不该在列表里看见「规则怪谈」
+  const dirTpls = project ? directionTemplatesFor(profileOf(project)) : []
   // 只要 index / 爽点 / 钩子：不要把整本正文挂在 liveQuery 上（P1-12）
   const chapters = useLiveQuery(() => chapterMetaOf(projectId), [projectId])
   const characters = useLiveQuery(() => db.characters.where('projectId').equals(projectId).toArray(), [projectId])
@@ -1411,7 +1414,7 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
             </div>
 
             <div className="mt-3 space-y-2">
-              {DIRECTION_TEMPLATES.map((tpl) => (
+              {dirTpls.map((tpl) => (
                 <div key={tpl.id} role="group" aria-label={`${tpl.name}模板`} className="rounded-xl border border-line bg-paper/50 px-4 py-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium text-ink">{tpl.name}</span>

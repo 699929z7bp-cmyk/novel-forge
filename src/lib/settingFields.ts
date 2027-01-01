@@ -72,14 +72,18 @@ export interface FieldContext {
   /** 势力盟友 / 敌对的候选名 */
   factionNames?: readonly string[]
   /** 世界观维度候选：内置五维 + 本书已经建过的自定义维度（同一维度别建第二条） */
+  /** 内置维度的口径：都市没有「历史」这一维，下拉里就不该有它 */
+  worldBaseDims?: readonly string[]
+  /** 势力类型候选：都市没有「宗门 / 教派」，历史没有「组织」的现代含义 */
+  factionTypes?: readonly string[]
   worldDims?: readonly string[]
 }
 
 /* ---------------- 世界观 ---------------- */
 
-export const worldFields = (extraDims: readonly string[] = []): FieldDef[] => {
+export const worldFields = (extraDims: readonly string[] = [], baseDims: readonly string[] = WORLD_DIMENSIONS): FieldDef[] => {
   // 内置五维在前，作者自建的维度跟在后面；同名只留一个（老数据可能有手打的同名列）
-  const dims: string[] = [...WORLD_DIMENSIONS]
+  const dims: string[] = [...baseDims]
   for (const d of extraDims) {
     const v = (d ?? '').trim()
     if (v && !dims.includes(v)) dims.push(v)
@@ -174,13 +178,13 @@ export const termFields = (types: readonly string[]): FieldDef[] => [
  * - `members` 删了：成员在人物档案里填「所属阵营」，这里反查就行，两处都填必然对不上。
  * - 盟友 / 敌对改成从势力表里选：自由填的名字拼不出关系图，也查不出「盟友同时敌对」。
  */
-export const factionFields = (names: readonly string[]): FieldDef[] => [
+export const factionFields = (names: readonly string[], types: readonly string[] = FACTION_TYPES): FieldDef[] => [
   { key: 'name', label: '势力名称', type: 'text', required: true },
   {
     key: 'type',
     label: '类型',
     type: 'select',
-    options: FACTION_TYPES,
+    options: types,
     hint: '组织只在这里建一条：名词表不再收「组织」，同一个宗门别处不要再登记一遍。',
   },
   { key: 'ideology', label: '理念 / 目标', type: 'textarea', wide: true },
@@ -238,9 +242,9 @@ export const numericFields: FieldDef[] = [
 export function fieldsOf(tab: SettingTabId, ctx: FieldContext = {}): FieldDef[] {
   switch (tab) {
     case '世界观':
-      return worldFields(ctx.worldDims ?? [])
+      return worldFields(ctx.worldDims ?? [], ctx.worldBaseDims)
     case '势力':
-      return factionFields(ctx.factionNames ?? [])
+      return factionFields(ctx.factionNames ?? [], ctx.factionTypes)
     case '金手指':
       return gfFields(ctx.chapterCount ?? 0)
     case '名词表':

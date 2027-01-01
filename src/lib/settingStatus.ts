@@ -101,11 +101,20 @@ const sixAnswered = (g: SettingFacts['goldenFingers'][number]): number =>
   [g.ability, g.boundary, g.cost, g.growthPath, g.failCondition, g.counter].filter((x) => (x ?? '').trim())
     .length
 
-export function settingStatus(f: SettingFacts): SettingStatus {
-  const dimDone = CORE_DIMS.filter((d) =>
+/** 口径可选项：调用方按本书题材传，不传就是「七大栏全算」的老口径 */
+export interface StatusOptions {
+  /** 世界观按哪几条算（默认 CORE_DIMS）。都市没有「历史」一维，不该永远报「缺：历史」 */
+  dims?: readonly string[]
+  /** 按题材收起来的组：藏了栏目就不进分母，否则永远填不满 */
+  hideGroups?: readonly SettingGroupKey[]
+}
+
+export function settingStatus(f: SettingFacts, opts: StatusOptions = {}): SettingStatus {
+  const core = CORE_DIMS.filter((d) => !opts.dims || opts.dims.includes(d))
+  const dimDone = core.filter((d) =>
     f.world.some((w) => w.dimension === d && (w.content ?? '').trim()),
   )
-  const dimMissing = CORE_DIMS.filter((d) => !dimDone.includes(d))
+  const dimMissing = core.filter((d) => !dimDone.includes(d))
 
   const roleCovered = ROLE_SLOTS.filter((r) =>
     f.characters.some((c) => c.role === r && c.name.trim()),
@@ -124,13 +133,13 @@ export function settingStatus(f: SettingFacts): SettingStatus {
   ).length
   const numFilled = f.numerics.filter((x) => x.name.trim() && hasNumericValue(x.value)).length
 
-  const groups: SettingGroupState[] = [
+  const allGroups: SettingGroupState[] = [
     {
       key: 'world',
       label: '世界观',
       n: f.world.length,
       done: dimDone.length,
-      total: CORE_DIMS.length,
+      total: core.length,
       filled: dimDone.length > 0,
       note: dimMissing.length ? `缺：${dimMissing.join('、')}` : '',
       deepLink: '/setting?tab=世界观',
@@ -228,6 +237,8 @@ export function settingStatus(f: SettingFacts): SettingStatus {
     },
   ]
 
+  // 分母跟着栏目走：题材收起来的那几组不算「该填」，但历史条目仍在库里
+  const groups = allGroups.filter((g) => !(opts.hideGroups ?? []).includes(g.key))
   const score = groups.filter((g) => g.filled).length
   // 五张表一起数：只数三张会出现「体检 3 条、自检 5 条」的对不上
   const unmarked = unmarkedCount(f)

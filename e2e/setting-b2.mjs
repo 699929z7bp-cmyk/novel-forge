@@ -178,6 +178,7 @@ try {
   const seedBtn = page.getByRole('button', { name: /按地基四维一次建好/ })
   await seedBtn.waitFor({ timeout: 8000 })
   check('世界观空态给的是「四维」（与体检的 4 条口径一致）', (await seedBtn.innerText()).includes('建四条'), true)
+  const seedText = await seedBtn.innerText()
   await seedBtn.click()
   await sleep(700)
   const worldRows = await rows.allInnerTexts()
@@ -187,6 +188,7 @@ try {
     check(`世界观含维度「${d}」`, worldRows.some((t) => t.includes(d)), true)
   }
   check('体检判的 4 条与建出来的 4 条对得上（不再多建「日常质感」）', worldRows.some((t) => t.includes('日常质感')), false)
+  check('按钮上写的条数、建的条数、体检的分母是同一个数', [seedText.includes('建四条'), worldRows.length], [true, 4])
   const worldDb = await dbRows('worldDims')
   check('世界观落库正好 4 条且无势力维', [worldDb.length, worldDb.some((w) => w.dimension === '势力')], [4, false])
 
@@ -453,11 +455,11 @@ try {
   // 第 1.5 批起两块诊断默认收起（首屏要留给工作台），所以这里验的是
   // 「默认收起 → 点开展开 → 记忆 1 → 再收起 → 记忆 0 → 刷新仍收起」这条链
   const mainText0 = await page.locator('main').first().innerText()
-  check('体检默认收起：首屏不铺开体检格子', /卷一地基（世界观四维）/.test(mainText0), false)
+  check('体检默认收起：首屏不铺开体检格子', /卷一地基（世界观）/.test(mainText0), false)
   await page.getByRole('button', { name: '展开' }).first().click()
   await sleep(300)
   check('展开后记忆写进本机', await page.evaluate(() => localStorage.getItem('nf:setting-health-open')), '1')
-  check('展开后能看见体检格子', /卷一地基（世界观四维）/.test(await page.locator('main').first().innerText()), true)
+  check('展开后能看见体检格子', /卷一地基（世界观）/.test(await page.locator('main').first().innerText()), true)
   await page.getByRole('button', { name: '收起' }).first().click()
   await sleep(300)
   check('收起后记忆写进本机', await page.evaluate(() => localStorage.getItem('nf:setting-health-open')), '0')

@@ -675,7 +675,7 @@ function DetailPane<T extends RowLike>({
               type="button"
               data-testid="nf-set-duplicate"
               onClick={onDuplicate}
-              title="照着这条复制一条：名字后面加「（副本）」，改完就是另一条（同族功法、同门弟子这类最常用）"
+              title="照着这条复制一条：名字后面加「（副本）」，改完就是另一条（同类型条目最常用）"
               className="inline-flex h-7 items-center rounded-md border border-line px-2 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
             >
               复制

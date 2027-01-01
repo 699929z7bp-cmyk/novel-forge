@@ -266,7 +266,7 @@ export interface TierLike {
   revealVolume?: number | null
 }
 
-export function tierLadder(projectTitle: string, tiers: TierLike[], systemName = '力量体系'): CardInput {
+export function tierLadder(projectTitle: string, tiers: TierLike[], systemName = '力量体系', cardName = '境界图'): CardInput {
   const names = tiers.map((t) => String(t.label ?? t.name ?? '').trim() || '未命名')
   const lines: CardLine[] = tiers.map((t, i) => {
     const bits = [
@@ -277,7 +277,7 @@ export function tierLadder(projectTitle: string, tiers: TierLike[], systemName =
     return { label: `第 ${i + 1} 阶`, value: `${names[i]}${bits.length ? `（${bits.join(' · ')}）` : ''}` }
   })
   return {
-    kicker: projectTitle ? `${projectTitle} · 境界图` : '境界图',
+    kicker: projectTitle ? `${projectTitle} · ${cardName}` : cardName,
     title: systemName || '力量体系',
     sub: `${tiers.length} 阶`,
     lines: lines.length ? lines : [{ label: '空', value: '还没建等级' }],

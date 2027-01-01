@@ -29,6 +29,7 @@ import { aiHealth } from '../lib/ai'
 import { checkinGrid } from '../lib/checkin'
 import { aiSuggestions } from '../lib/aiSuggest'
 import { HIDEABLE_CARDS, isHidden, orderedKeys, toggleSection, isCollapsed } from '../lib/overviewPref'
+import { hiddenGroupKeys, pageVisible, profileOf, timelineTitleOf, worldDimsFor } from '../lib/genreProfile'
 import { SortableCards, type SortableItem } from '../components/SortableCards'
 import { Popover } from '../components/Popover'
 
@@ -436,6 +437,7 @@ function OverviewInner() {
       : undefined
 
     /** 设定八栏：与设定页体检 / 侧栏 / NextStep 同一个纯函数，不再各自数一套 */
+    const gp = profileOf(project)
     const setting = settingStatus({
       world: data.worldDims,
       factions: data.factions,
@@ -445,7 +447,7 @@ function OverviewInner() {
       terms: data.terms,
       constraints: data.constraints,
       numerics: data.numericFacts,
-    })
+    }, { dims: worldDimsFor(gp), hideGroups: hiddenGroupKeys(gp) })
     const settingFilled = setting.score
     const settingGroups = setting.groups.map((g) => ({
       tab: g.label,
@@ -738,6 +740,10 @@ function OverviewInner() {
   const healthDot: Record<HealthTone, string> = { brand: 'bg-brand', warn: 'bg-warn-dot', neutral: 'bg-ink-soft/60' }
 
   // 可拖拽排序的整行卡片；双栏卡（人物/伏笔/设定/最近/修订/排期）保持原配对布局，不进排序区
+  // 本书题材不收的卡不生成：都市日常的首页不该挂一张「架空年表」，点进去也没有东西可填
+  const profile = profileOf(project)
+  const timelineVisible = pageVisible(profile, '/timeline')
+
   const cards: SortableItem[] = [
     {
       key: 'milestones',
@@ -881,11 +887,11 @@ function OverviewInner() {
       node: (
         <Card
           level="secondary"
-          title="架空年表"
-          desc="按发生顺序排的历史节点。每条的重点是最后那栏「波及到现在什么」。"
+          title={timelineTitleOf(profile)}
+          desc="按发生顺序排的节点。每条的重点是最后那栏「波及到现在什么」。"
           actions={
             <Link to="/timeline">
-              <Btn className="px-2.5 py-1 text-small">打开年表</Btn>
+              <Btn className="px-2.5 py-1 text-small">打开{timelineTitleOf(profile)}</Btn>
             </Link>
           }
         >
@@ -1034,6 +1040,7 @@ function OverviewInner() {
   ]
   const visibleCards = orderedKeys(HIDEABLE_CARDS, pref.order)
     .filter((k) => !isHidden(pref.hidden, k))
+    .filter((k) => k !== 'timeline' || timelineVisible)
     .map((k) => cards.find((c) => c.key === k))
     .filter((c): c is SortableItem => Boolean(c))
 
@@ -1183,7 +1190,7 @@ function OverviewInner() {
         >
           {() => (
             <div className="space-y-0.5">
-              {HIDEABLE_CARDS.map((c) => {
+              {HIDEABLE_CARDS.filter((c) => c.key !== 'timeline' || timelineVisible).map((c) => {
                 const off = isHidden(pref.hidden, c.key)
                 return (
                   <button

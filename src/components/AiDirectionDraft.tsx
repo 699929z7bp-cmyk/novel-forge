@@ -192,7 +192,7 @@ export function AiDirectionDraft({
                   </p>
                 )}
 
-                <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-2 text-small text-ink-soft">
+                <label className="mt-3 flex min-h-8 cursor-pointer items-center gap-2 text-small text-ink-soft">
                   <input
                     type="checkbox"
                     checked={overwrite}

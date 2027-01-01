@@ -9,7 +9,9 @@ import { applyTheme, readTheme, saveTheme, type Theme } from '../lib/theme'
 import { useApp } from '../store/app'
 import { requestSave } from '../lib/save'
 import { toast } from '../lib/toast'
-import { GROUP_EXTRAS, NAV_GROUPS, SHORTCUTS, STAGES } from '../lib/stages'
+import { GROUP_EXTRAS, SHORTCUTS, STAGES } from '../lib/stages'
+import { hiddenGroupKeys, navGroupsFor, pageVisible, profileOf, worldDimsFor } from '../lib/genreProfile'
+import { useGenreProfile } from '../lib/useGenreProfile'
 import { getStageStatuses } from '../lib/stageStatus'
 import { FestivalBadge } from './FestivalOverlay'
 import { settingStatus } from '../lib/settingStatus'
@@ -78,6 +80,8 @@ function SidebarContent({
     to === '/foreshadows' ? todos?.openForeshadows ?? 0 : to === '/revision' ? todos?.openAnnotations ?? 0 : 0
 
   const pct = targetWords > 0 ? Math.min(100, (words / targetWords) * 100) : 0
+  // 侧栏条目跟着本书题材走：言情不挂「年表」，都市日常不挂年表也不挂势力类页
+  const groups = navGroupsFor(useGenreProfile())
   // E5：分组可收起，记忆在本机；closedGroups 存被收起的组名
   const [closedGroups, setClosedGroups] = useState<Set<string>>(() => {
     try {
@@ -154,7 +158,7 @@ function SidebarContent({
       </div>
 
       <nav aria-label="主导航" className="flex-1 overflow-y-auto px-2 py-1 thin-scroll">
-        {NAV_GROUPS.map((g) => (
+        {groups.map((g) => (
           <div key={g.label} role="group" aria-label={g.label} className="mb-1.5">
             {!collapsed && (
               <button
@@ -451,6 +455,8 @@ export function Layout() {
       chapterWords: project?.chapterWords ?? 0,
     }).filter((i) => i.level === 'red').length
     // 设定完成度与设定页 / 总览同一个纯函数：侧栏不再自己数「有行的栏位」
+    // 分母按题材收：言情不写金手指，就不能让侧栏一直停在 6/8
+    const gp = profileOf(project)
     const settingFilled = settingStatus({
       world: dims,
       factions,
@@ -460,7 +466,7 @@ export function Layout() {
       terms,
       constraints: cons,
       numerics: nums,
-    }).score
+    }, { dims: worldDimsFor(gp), hideGroups: hiddenGroupKeys(gp) }).score
     const statuses = getStageStatuses({
       project,
       chapters,
@@ -480,7 +486,7 @@ export function Layout() {
     const extras = [
       ...(chars.length > 0 ? ['/characters'] : []),
       ...(fs > 0 ? ['/foreshadows'] : []),
-      ...(tls > 0 ? ['/timeline'] : []),
+      ...(tls > 0 && pageVisible(gp, '/timeline') ? ['/timeline'] : []),
       ...(mats > 0 ? ['/materials'] : []),
     ]
     // 章节最后一次改动：顶栏「搁置 N 天」与今日缺口都靠它，别再为这一个数字多读一遍库

@@ -15,8 +15,10 @@ import { SettingBibleMenu } from '../components/SettingBibleMenu'
 import { PageSkeleton, Badge, Btn, Field, Input, PageHeader, ProgressBar, Section, Textarea } from '../components/ui'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { useApp } from '../store/app'
-import { FACTION_TYPES, TERM_TYPES, WORLD_DIMENSIONS } from '../lib/options'
+import { TERM_TYPES } from '../lib/options'
 import { CORE_DIMS } from '../lib/settingStatus'
+import { factionTypesFor, hiddenGroupKeys, hiddenTabNote, settingTabsFor, tabLabelOf, worldDimsFor } from '../lib/genreProfile'
+import { useGenreProfile } from '../lib/useGenreProfile'
 import { FactionGraph } from '../components/FactionGraph'
 import { clampVolume } from '../lib/volume'
 import { legacyTermHint, termTypeOptions } from '../lib/termTypes'
@@ -57,8 +59,7 @@ import { exportCard, tierLadder } from '../lib/export/card'
  * 「人物」不再是设定页的一个 tab —— 人物有自己的一页（谱系 / 小传 / 关系图），
  * 在这里再开一个只读入口，等于同一件事三个地方说三遍。
  *
- * 布局：≥1280 左分区导航 + 中列表 + 右详情；1280 以下（窗口最小 960）把分区导航摊到上方横排。
- * 这套断点只服务桌面窗口的宽窄，不含任何移动端形态（无抽屉、无底部标签栏、无折叠菜单）。
+ * 布局：分区条横排在上、工作台两栏在下，一条版式走到底（窗口最小 960，不换骨架）。
  */
 type Tab = (typeof TABS)[number]
 
@@ -526,7 +527,19 @@ function SettingInner() {
   const projectId = useApp((s) => s.currentProjectId)!
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
-  const tab: Tab = (TABS.find((x) => x === params.get('tab')) ?? '世界观') as Tab
+  // 栏目与维度都跟着本书题材走：言情没有「金手指 / 力量体系」，都市日常没有「历史」维度。
+  // 被收起来的栏目只是不渲染，库里条目照旧；换回题材就回来。
+  const profile = useGenreProfile()
+  const tabs = settingTabsFor(profile)
+  const dims = worldDimsFor(profile)
+  // 卷一预建的只算核心维度（地理 / 规则 / 经济 / 历史）里本书该有的：都市不建「历史」，玄幻不多建「日常质感」
+  const seedDims = CORE_DIMS.filter((d) => dims.includes(d))
+  // 体检卡片也得叫对名：都市这一栏叫「组织与公司」，不能只改栏目条不改体检
+  const gLabel = tabLabelOf(profile, '金手指')
+  const fLabel = tabLabelOf(profile, '势力')
+  const pLabel = tabLabelOf(profile, '力量体系')
+  const CN_NUM = ['零', '一', '二', '三', '四', '五', '六']
+  const tab: Tab = (tabs.find((x) => x.id === params.get('tab'))?.id ?? tabs[0].id) as Tab
   const filter = params.get('filter') ?? 'all'
   const q = params.get('q') ?? ''
   const urlId = Number(params.get('id')) || null
@@ -632,8 +645,9 @@ function SettingInner() {
               numerics: liveOnly(lists.nums),
             }
           : EMPTY_FACTS,
+        { dims, hideGroups: hiddenGroupKeys(profile) },
       ),
-    [lists],
+    [lists, profile, dims],
   )
   const worldGroup = groupOf(status, 'world')
   const charGroup = groupOf(status, 'characters')
@@ -896,8 +910,9 @@ function SettingInner() {
    */
   const seedWorld = async () => {
     const t0 = now()
+    // 只建本书该有的维度：都市没有「历史」，建一条空行就是给体检挖一个永远填不满的坑
     await db.worldDims.bulkAdd(
-      CORE_DIMS.map((d, i) => ({
+      seedDims.map((d, i) => ({
         projectId,
         dimension: d,
         content: '',
@@ -908,7 +923,7 @@ function SettingInner() {
         updatedAt: t0,
       })),
     )
-    toast('地基四维建好了，逐条填内容 —— 体检按「填了内容的维度」算，建了空行不算')
+    toast(`地基 ${seedDims.length} 维建好了，逐条填内容 —— 体检按「填了内容的维度」算，建了空行不算`)
   }
 
   /**
@@ -990,12 +1005,12 @@ function SettingInner() {
     const BUILDERS: Record<string, () => WorkbenchConfig<never>> = {
       '世界观': () => ({
         table: db.worldDims,
-        fields: fieldsOf('世界观', { worldDims: lists.world.map((w) => w.dimension) }),
+        fields: fieldsOf('世界观', { worldDims: lists.world.map((w) => w.dimension), worldBaseDims: dims }),
         titleKey: SETTING_TITLE_KEY['世界观'],
         addLabel: '加一个维度',
         rows: lists.world,
         requiredKeys: requiredKeysOf('世界观'),
-        // 列表第二行只放「内容的第一句」：80 个字的整段在 44px 行高里读不完
+        // 列表第二行只放「内容的第一句」：整段 80 个字在列表行里读不完，也不是列表该干的活
         summary: (r: Record<string, unknown>) => firstSentence(String(r.content ?? '')),
         badge: (r: Record<string, unknown>) => (
           <Badge tone={r.revealVolume == null ? 'muted' : 'brand'}>
@@ -1011,7 +1026,7 @@ function SettingInner() {
         },
         makeDefault: (rows: never[]) => {
           const used = new Set(lists.world.map((w) => (w.dimension ?? '').trim()))
-          const free = WORLD_DIMENSIONS.find((d) => !used.has(d)) ?? WORLD_DIMENSIONS[0]
+          const free = dims.find((d) => !used.has(d)) ?? dims[0] ?? '地理'
           return {
             projectId,
             dimension: free,
@@ -1024,13 +1039,13 @@ function SettingInner() {
           }
         },
         // 空态只说「这里是什么」，一句为止，别写成说明书（P1-B8）
-        empty: '五个维度：地理 / 历史 / 规则 / 经济 / 日常质感。',
+        empty: '维度：' + dims.join(' / ') + '。',
         hint: '失败点：设定写得比正文还多，但读者在卷一一个都没看到。势力不在这里写 —— 去「势力」栏。',
         detailTop: !readOnly ? <WorldContentAi projectId={projectId} /> : undefined,
       }) as unknown as WorkbenchConfig<never>,
       '势力': () => ({
         table: db.factions,
-        fields: fieldsOf('势力', { factionNames }),
+        fields: fieldsOf('势力', { factionNames, factionTypes: factionTypesFor(profile) }),
         titleKey: SETTING_TITLE_KEY['势力'],
         addLabel: '加一个势力',
         rows: lists.facs,
@@ -1038,7 +1053,7 @@ function SettingInner() {
         summary: (r: Record<string, unknown>) =>
           String(r.ideology || r.stance || '').replace(/\s+/g, ' ').slice(0, 80),
         badge: (r: Record<string, unknown>) => <Badge>{String(r.type || '其他')}</Badge>,
-        typeFilter: { key: 'type', label: '类型', options: FACTION_TYPES },
+        typeFilter: { key: 'type', label: '类型', options: factionTypesFor(profile) },
         validateField: (key: string, value: unknown, row: Record<string, unknown>) => {
           if (key !== 'name') return null
           const v = String(value ?? '').trim()
@@ -1340,8 +1355,8 @@ function SettingInner() {
         back="/direction"
         title="设定"
         desc={
-          <span title="设定库是全书的地基：人名、境界、名词写在这里，后面才查得动、校得出来。标了卷次才会进卷一释放清单；没标的会一直挂在未标里。">
-            人名、境界、名词写在这里；标了卷才进释放清单。
+          <span title="设定库是全书的地基：人名、名词写在这里，后面才查得动、校得出来。标了卷次才会进卷一释放清单；没标的会一直挂在未标里。">
+            人名、名词写在这里；标了卷才进释放清单。
           </span>
         }
         actions={
@@ -1431,10 +1446,10 @@ function SettingInner() {
           <>
             <div className="grid gap-2 grid-cols-2">
               <HealthTile
-                label="卷一地基（世界观四维）"
+                label="卷一地基（世界观）"
                 value={worldGroup.done}
                 total={worldGroup.total}
-                note={worldGroup.note || '地理、历史、规则、经济都写了内容'}
+                note={worldGroup.note || seedDims.join('、') + ' 都写了内容'}
                 onJump={() => pick('世界观', worldGroup.done < worldGroup.total ? 'missing' : 'all')}
               />
               <HealthTile
@@ -1444,20 +1459,24 @@ function SettingInner() {
                 note={charGroup.note || '六个功能位都有人'}
                 onJump={() => navigate('/characters?focus=roles')}
               />
+              {!profile.hiddenTabs.includes('金手指') && (
               <HealthTile
-                label="金手指六问"
+                label={`${gLabel}六问`}
                 value={gfGroup.done}
                 total={gfGroup.total}
-                note={gfGroup.n === 0 ? '还没有金手指 —— 这本靠什么活下来？' : gfGroup.note || `${gfGroup.n} 个都齐了`}
+                note={gfGroup.n === 0 ? `还没有${gLabel} —— 这本靠什么活下来？` : gfGroup.note || `${gfGroup.n} 个都齐了`}
                 onJump={() => pick('金手指')}
               />
+              )}
+              {!profile.hiddenTabs.includes('势力') && (
               <HealthTile
-                label="势力 / 组织"
+                label={fLabel}
                 value={factionGroup.done}
                 total={factionGroup.total}
-                note={factionGroup.n === 0 ? '还没有势力 —— 阵营与对立关系先落一条' : factionGroup.note || `${factionGroup.n} 个都有名字`}
+                note={factionGroup.n === 0 ? `还没有${fLabel} —— 阵营与对立关系先落一条` : factionGroup.note || `${factionGroup.n} 个都有名字`}
                 onJump={() => pick('势力')}
               />
+              )}
             </div>
 
             <div className="mt-2 flex flex-wrap gap-1.5">
@@ -1836,22 +1855,23 @@ function SettingInner() {
             const next = e.key === 'ArrowDown' || e.key === 'ArrowRight'
             if (!prev && !next) return
             e.preventDefault()
-            const i = TABS.indexOf(tab)
-            const to = next ? Math.min(TABS.length - 1, i + 1) : Math.max(0, i - 1)
-            pick(TABS[to])
+            const i = tabs.findIndex((x) => x.id === tab)
+            const to = next ? Math.min(tabs.length - 1, i + 1) : Math.max(0, i - 1)
+            pick(tabs[to].id as Tab)
             requestAnimationFrame(() => {
               tabRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[to]?.focus()
             })
           }}
           className="thin-scroll flex h-fit w-full flex-wrap items-center gap-0.5 self-start rounded-xl border border-line bg-surface p-1.5"
         >
-          {TABS.map((x) => {
+          {tabs.map(({ id: x }) => {
             const n = counts[x] ?? 0
             const on = tab === x
             return (
               <button
                 key={x}
                 role="tab"
+                data-setting-tab={x}
                 aria-selected={on}
                 tabIndex={on ? 0 : -1}
                 onClick={() => pick(x)}
@@ -1861,7 +1881,7 @@ function SettingInner() {
                     : 'border-transparent text-ink-soft hover:bg-paper-deep/70 hover:text-ink'
                 }`}
               >
-                <span className="truncate">{x}</span>
+                <span className="truncate">{tabLabelOf(profile, x)}</span>
                 {/* 光秃秃一个数会被读成「完成度」；带量词才知道是「这一栏有几条」。
                     力量体系数的是等级，不是条目，必须写「级」。 */}
                 {/* 每个分区都带一条数（力量体系按「级」计）；一行放不下就折到第二行 */}
@@ -1879,6 +1899,12 @@ function SettingInner() {
           })}
         </div>
 
+        {hiddenTabNote(profile) && (
+          <p className="rounded-lg border border-line/70 bg-paper/50 px-3 py-2 text-small leading-relaxed text-ink-soft">
+            {hiddenTabNote(profile)}
+          </p>
+        )}
+
         <div className="min-w-0 space-y-3">
           {tab === '世界观' && !readOnly && lists && lists.world.length === 0 && (
             <button
@@ -1887,12 +1913,12 @@ function SettingInner() {
               className="min-h-7 flex w-full items-center justify-between gap-3 rounded-xl border border-dashed border-line bg-surface px-4 py-2.5 text-left transition hover:border-brand/45"
             >
               <span className="min-w-0">
-                <span className="block text-h3 font-semibold text-ink">按地基四维一次建好</span>
+                <span className="block text-h3 font-semibold text-ink">按地基{CN_NUM[seedDims.length] ?? seedDims.length}维一次建好</span>
                 <span className="mt-0.5 block text-small text-ink-soft">
-                  地理 / 历史 / 规则 / 经济，内容空着，逐条填；建完体检才开始数
+                  {seedDims.join(' / ')}，内容空着，逐条填；建完体检才开始数
                 </span>
               </span>
-              <span className="shrink-0 whitespace-nowrap text-small text-brand">建四条 →</span>
+              <span className="shrink-0 whitespace-nowrap text-small text-brand">建{CN_NUM[seedDims.length] ?? seedDims.length}条 →</span>
             </button>
           )}
 
@@ -1911,7 +1937,7 @@ function SettingInner() {
                     }}
                     className="min-h-7 rounded-md border border-line px-2 py-0.5 text-small text-ink-soft hover:border-brand/45 hover:text-brand"
                   >
-                    导出境界图
+                    导出{pLabel}图
                   </button>
                 </div>
               )}
