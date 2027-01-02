@@ -25,6 +25,12 @@ export interface StageInput {
   opsDays: number
   /** 最近一次真正写正文的时间戳；识别停更书，把它拉回正文而不是带去运营 */
   lastWrite?: number
+  /**
+   * ① 的准入里还有一层市场证据（扫榜 / 对标 / 卖点 / 避雷）。
+   * 不传 = 不看证据（老书、还没挂过选题板的书）；传了就与选题页、总览同一口径：
+   * 表单 7 项全过也不够，证据没齐就还在①。
+   */
+  topicGate?: { ok: boolean; done: number; total: number }
 }
 
 export interface Stage {
@@ -51,8 +57,20 @@ export function projectStage(i: StageInput): Stage {
    * 前九步是给新书铺路的，已经上路了就只看下一章。
    */
   if (!hasText) {
-    // 口径与选题页体检一致：体检没全过就还在①，不再「写了卖点就算过了」
-    if (topicStatus(p).level !== 'ready') return { n: '①', label: '选题', to: '/setup', cta: '去①选题' }
+    /* 口径与选题页体检卡、总览九阶段一致：表单 7 项 + 市场证据 4 项，全过才算做完①。
+       以前这里只看「有没有写卖点」，同一本书在总览挂「未完成」、在项目库已经被推到②。 */
+    const topic = topicStatus(p)
+    const gate = i.topicGate
+    const gateOk = gate ? gate.ok : true
+    if (topic.level !== 'ready' || !gateOk) {
+      const evidenceLeft = !!gate && gate.total > 0 && gate.done < gate.total
+      return {
+        n: '①',
+        label: '选题',
+        to: '/setup',
+        cta: evidenceLeft && gate ? `证据 ${gate.done}/${gate.total} · 去补` : '去①选题',
+      }
+    }
     if (i.dirDone < i.dirTotal || (i.dirBlocking ?? 0) > 0) {
       const red = i.dirBlocking ?? 0
       return {

@@ -68,21 +68,24 @@ test('卖点示例：任何大类都给满 5 条，同大类排前面', () => {
   assert.equal(xianxia.length, 5)
   assert.ok(xianxia.every((x) => x.line && x.note))
 })
-test('选题卡：立项一行只说四条证据，不再报四环分数', () => {
-  const full = topicCardText({
-    title: '修剑人',
-    passed: 8,
-    total: 8,
-    evidence: { done: 4, total: 4 },
-  })
-  assert.match(full, /立项：四条证据 4\/4/)
+test('选题卡：体检一行合成合计 + 两层原数，不再单独报「立项」', () => {
+  // 表单 7/7 + 证据 2/4：外面看 9/11，括号里留两层，编辑不用自己加
+  const merged = topicCardText({ title: '修剑人', passed: 7, total: 7, evidence: { done: 2, total: 4 } })
+  assert.match(merged, /^体检：9\/11（表单 7\/7 · 证据 2\/4）$/m)
+  assert.ok(!merged.includes('立项：'), '「立项」那行已经并进体检，不该再出现')
 
-  const partial = topicCardText({ title: '修剑人', evidence: { done: 3, total: 4 } })
-  assert.match(partial, /立项：四条证据 3\/4（还差 1 项）/)
-  assert.ok(!partial.includes('四环'), '旧的四环说法不该再出现')
-  assert.ok(!partial.includes('/100'), '不再输出百分制')
+  const full = topicCardText({ title: '修剑人', passed: 8, total: 8, evidence: { done: 4, total: 4 } })
+  assert.match(full, /^体检：12\/12（表单 8\/8 · 证据 4\/4）$/m)
+  assert.ok(!full.includes('四环'), '旧的四环说法不该再出现')
+  assert.ok(!full.includes('/100'), '不再输出百分制')
 
-  // 没有市场证据记录的老书：整行不出现，不输出「四条证据 0/0」
-  assert.ok(!topicCardText({ title: '老书' }).includes('立项：'))
+  // 只有证据、没有表单总数：不做加法，直接说证据几项
+  assert.match(topicCardText({ title: '修剑人', evidence: { done: 3, total: 4 } }), /^体检：证据 3\/4$/m)
+
+  // 只有表单：保持原样，不硬凑一个 11 出来
+  assert.match(topicCardText({ title: '修剑人', passed: 6, total: 7 }), /^体检：6\/7$/m)
+
+  // 两样都没有：整行不出现
+  assert.ok(!topicCardText({ title: '老书' }).includes('体检：'))
 })
 

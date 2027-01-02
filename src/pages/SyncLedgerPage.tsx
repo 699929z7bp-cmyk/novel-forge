@@ -22,7 +22,7 @@ import type { ID } from '../db/types'
 
 const SECTION_CN: Record<string, string> = {
   title: '书名', topicLine: '一句话题材', pitch: '卖点', goal: '目标', genreGroup: '题材池',
-  subGenres: '子类', tags: '标签', channel: '频道', targetWords: '目标总字数',
+  subGenres: '具体题材', tags: '标签', channel: '频道', targetWords: '目标总字数',
   chapterWords: '单章字数', dailyWords: '日更字数', outline: '大纲', setting: '设定',
   content: '正文', name: '名字', role: '定位', pov: '视角', structure: '结构', tone: '基调',
   style: '文风', mainPleasure: '爽点', mainHook: '钩子', likeWhat: '像什么',

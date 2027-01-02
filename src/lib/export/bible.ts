@@ -681,7 +681,6 @@ export function bibleToHtml(doc: BibleDoc): string {
     '<html lang="zh-CN">',
     '<head>',
     '<meta charset="utf-8">',
-    '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<title>${escapeHtml(doc.project)} · 设定集</title>`,
     `<style>${css}</style>`,
     '</head>',

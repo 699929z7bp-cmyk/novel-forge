@@ -208,18 +208,20 @@ test('选题：体检全过但市场准入没过，不算完成，并把证据�
   // 不传 topicGate：这一层不参与判定，保持旧调用（侧栏等）不变
   assert.equal(byTo(getStageStatuses(full))['/setup'].done, true)
 
-  const gated = byTo(getStageStatuses({ ...full, topicGate: { ok: false, done: 3, total: 5 } }))
+  /* val 现在是合成数（表单 7 + 证据 4）：7 项表单 + 3 项证据 = 10/11，
+     与选题页的环、收口条是同一个数，读的人不用自己做加法 */
+  const gated = byTo(getStageStatuses({ ...full, topicGate: { ok: false, done: 3, total: 4 } }))
   assert.equal(gated['/setup'].done, false)
   assert.equal(gated['/setup'].started, true)
-  assert.match(gated['/setup'].val, /证据 3\/5/)
+  assert.equal(gated['/setup'].val, '10/11')
 
-  const passed = byTo(getStageStatuses({ ...full, topicGate: { ok: true, done: 5, total: 5 } }))
+  const passed = byTo(getStageStatuses({ ...full, topicGate: { ok: true, done: 4, total: 4 } }))
   assert.equal(passed['/setup'].done, true)
   assert.match(passed['/setup'].val, /玄幻/)
 
   // 体检自己就没过时，准入过没过都不算完成
   const half = { ...base, project: { genreGroup: '玄幻' } as Project }
-  assert.equal(byTo(getStageStatuses({ ...half, topicGate: { ok: true, done: 5, total: 5 } }))['/setup'].done, false)
+  assert.equal(byTo(getStageStatuses({ ...half, topicGate: { ok: true, done: 4, total: 4 } }))['/setup'].done, false)
 })
 test('选题体检：单章还是兜底 2000 时，标注「默认值」而不冒充人选过（P3-6）', () => {
   const filled: Partial<Project> = {

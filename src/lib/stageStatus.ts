@@ -73,18 +73,26 @@ export function getStageStatuses(i: StageStatusInput): StageStatus[] {
   // 细纲完成口径与细纲页收口条同一个纯函数
   const chapter = chapterStatus(sorted, i.chapterBlocking ?? 0)
 
+  /**
+   * ① 的 val：没到「全过」时只说一个数——表单 + 证据的总数（7 + 4 = 11）。
+   * 以前写「7/7 · 证据 2/4」，读的人要先做一次加法才知道到底还差几项；
+   * 两层各自的原数留在选题页，这里跟选题页环、收口条是同一个数。
+   */
+  const topicVal = (() => {
+    const gate = i.topicGate
+    if (gate && !gate.ok) return `${topic.passed + gate.done}/${topic.total + gate.total}`
+    return [p?.subGenres?.[0] || p?.genreGroup, p?.channel].filter(Boolean).join(' · ') || '未选题'
+  })()
+
   return [
     {
       to: '/setup',
       n: meta('/setup').n,
       label: meta('/setup').label,
       started: topic.level !== 'empty',
-      // 两道门都要过：表单体检全过 + 市场准入（分数与证据）。缺哪道都在 val 里说出来
+      // 两道门都要过：表单体检全过 + 市场准入（四条证据）。缺哪道都在 val 里说出来
       done: topic.level === 'ready' && (i.topicGate?.ok ?? true),
-      val:
-        i.topicGate && !i.topicGate.ok
-          ? `${topic.passed}/${topic.total} · 证据 ${i.topicGate.done}/${i.topicGate.total}`
-          : [p?.subGenres?.[0] || p?.genreGroup, p?.channel].filter(Boolean).join(' · ') || '未选题',
+      val: topicVal,
     },
     {
       to: '/direction',

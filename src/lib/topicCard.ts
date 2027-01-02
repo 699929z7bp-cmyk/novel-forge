@@ -65,13 +65,25 @@ export function topicCardText(p: TopicCardInput): string {
   ].filter(Boolean)
   if (length.length) lines.push('篇幅：' + length.join(' · '))
 
-  if (p.total && p.total > 0) lines.push('体检：' + (p.passed ?? 0) + '/' + p.total)
-
-  /* 立项一行：编辑最关心的不是「填了几个空」，是「这个选题作者做过功课没有」 */
-  if (p.evidence && p.evidence.total > 0) {
-    const e = p.evidence
-    const rest = e.total - e.done
-    lines.push('立项：四条证据 ' + e.done + '/' + e.total + (rest > 0 ? '（还差 ' + rest + ' 项）' : ''))
+  /*
+   * 体检一行：一个总数 + 括号里两层原数。
+   *
+   * 以前是「体检 7/7」和「立项 四条证据 2/4」两行——表单 7 项和证据 4 项是两套分母，
+   * 编辑拿到手要先自己加一遍才知道这选题到底几成；作者又需要看见「差在证据还是差在表单」。
+   * 折中：外面报合计 9/11（和页面上 Hero 那个环同一个数），括号里留 7/7 · 2/4。
+   * 只有一层数据时不做加法：表单齐了就写 7/7，别硬凑成 11。
+   */
+  const formTotal = p.total && p.total > 0 ? p.total : 0
+  const formPassed = p.passed ?? 0
+  const ev = p.evidence && p.evidence.total > 0 ? p.evidence : undefined
+  if (formTotal > 0 && ev) {
+    const grand = formTotal + ev.total
+    const grandPassed = formPassed + ev.done
+    lines.push('体检：' + grandPassed + '/' + grand + '（表单 ' + formPassed + '/' + formTotal + ' · 证据 ' + ev.done + '/' + ev.total + '）')
+  } else if (formTotal > 0) {
+    lines.push('体检：' + formPassed + '/' + formTotal)
+  } else if (ev) {
+    lines.push('体检：证据 ' + ev.done + '/' + ev.total)
   }
 
   return lines.join('\n')

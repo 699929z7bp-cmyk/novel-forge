@@ -11,6 +11,10 @@ import { VOLUME_WORDS } from './volumes'
  * - stageStatus：pitch && topicLine 就算完成
  * - 项目库徽章：只看 genreGroup
  * 同一本书在四个地方四个状态，用户没法信。所有判断都从这里取。
+ *
+ * 分母固定 7：频道不给这一组加项。轻小说 / 少儿有单章上限，但那是
+ * 「length 这一项合不合格」的一部分，不是第 8 项——否则切一下频道，
+ * 环上的分母就从 11 变成 12，人会以为自己的进度被扣了。
  */
 export const PITCH_MIN = 20
 export const PITCH_GOOD = 40
@@ -54,9 +58,18 @@ export function topicStatus(p: Partial<Project> | null | undefined): TopicStatus
   const channelDef = CHANNELS.find((c) => c.value === p.channel)
   /** 单章还是兜底值（新建项目没填时被补成 2000），不是作者改过的数 */
   const chapterIsDefault = chapterWords === VOLUME_WORDS.fallbackChapterWords
+  /** 频道的单章上限（只有轻小说 3000 / 少儿 2500 有硬口径）：并入 length 项，不再单独占一项 */
+  const chapterMax = channelDef?.chapterWordsMax ?? 0
+  const overChapterMax = chapterMax > 0 && chapterWords > chapterMax
 
   const checks: TopicCheck[] = [
-    { key: 'genre', label: '题材池已选（只选 1 个）', ok: !!p.genreGroup, empty: !p.genreGroup },
+    {
+      key: 'genre',
+      // 空态不该读成一句指令（「题材池已选」+「只选 1 个」凑在一起像在下命令），分开说
+      label: p.genreGroup ? '题材池已选（只选 1 个）' : '题材池还没选',
+      ok: !!p.genreGroup,
+      empty: !p.genreGroup,
+    },
     {
       key: 'sub',
       label: `具体题材 1–2 个（当前 ${subs.length}）`,
@@ -78,30 +91,32 @@ export function topicStatus(p: Partial<Project> | null | undefined): TopicStatus
     },
     {
       key: 'target',
-      label: `目标总字数 ≥ 1 万字（当前 ${targetWords ? `${Math.round(targetWords / 10000)} 万` : '未填'}）`,
+      // 「（当前 未填）」中间那个空格是数字与占位字粘出来的，读起来像错字：分两句写
+      label: targetWords
+        ? `目标总字数 ≥ 1 万字（当前 ${Math.round(targetWords / 10000)} 万）`
+        : '目标总字数还没填',
       ok: targetWords >= 10000,
       empty: !targetWords,
     },
     {
       key: 'length',
-      // 新建项目没填单章时会被补成 2000（volumes 的兜底值）：说出来，别让它冒充「人选过」
-      label: chapterIsDefault
-        ? `单章 ${chapterWords} 字（默认值，未改）· 日更 ${dailyWords > 0 ? dailyWords + ' 字' : '未填'}`
-        : '单章字数 / 日更已填',
-      ok: targetWords > 0 && chapterWords > 0 && dailyWords > 0,
+      /**
+       * 单章上限（轻小说 3000 / 少儿 2500）不再单独算一项：
+       * 一项「单章 ≤ 3000 字」会让这两个频道的分母变成 8、总数变成 12，
+       * 于是同一本书切一下频道，Hero 的环就从 11 跳到 12——用户看到的是「我什么都没改，进度掉了一项」。
+       * 上限本身是真实约束，所以并入这一项：超了就判不过，并把上限写在文案里。
+       */
+      label: overChapterMax
+        ? `单章 ${chapterWords} 字超过本频道上限 ${chapterMax} 字`
+        : chapterIsDefault
+          ? `单章 ${chapterWords} 字（默认值，未改）· 日更 ${dailyWords > 0 ? dailyWords + ' 字' : '未填'}`
+          : chapterMax
+            ? `单章字数 / 日更已填（本频道 ≤ ${chapterMax} 字）`
+            : '单章字数 / 日更已填',
+      ok: targetWords > 0 && chapterWords > 0 && dailyWords > 0 && !overChapterMax,
       empty: targetWords <= 0 || (chapterWords <= 0 && dailyWords <= 0),
       defaulted: chapterIsDefault,
     },
-    ...(channelDef?.chapterWordsMax
-      ? [
-          {
-            key: 'channelMax',
-            label: `单章 ≤ ${channelDef.chapterWordsMax} 字（${channelDef.value}口径，当前 ${chapterWords}）`,
-            ok: chapterWords > 0 && chapterWords <= channelDef.chapterWordsMax,
-            empty: chapterWords <= 0,
-          },
-        ]
-      : []),
   ]
 
   const passed = checks.filter((c) => c.ok).length

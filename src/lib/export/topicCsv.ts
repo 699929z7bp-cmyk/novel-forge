@@ -10,7 +10,8 @@ import type { BuiltFile } from './types'
 const COLUMNS: Array<[string, (p: Project) => string | number]> = [
   ['书名', (p) => p.title],
   ['大类', (p) => p.genreGroup],
-  ['子类', (p) => p.subGenres.join(' / ')],
+  /* 表头跟着界面走：选题页说的是「具体题材」，导出的清单不能又说「子类」 */
+  ['具体题材', (p) => p.subGenres.join(' / ')],
   ['频道', (p) => p.channel ?? ''],
   ['一句话卖点', (p) => p.topicLine ?? ''],
   ['简介', (p) => p.pitch ?? ''],

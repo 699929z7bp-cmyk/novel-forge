@@ -7,11 +7,13 @@ export interface VerifyCheck {
 }
 
 /**
- * 验证页完成度单一真源：页内 NextStepBar 与阶段条（stageStatus）都读这里，
- * 不再各写一套「什么叫做完」。
+ * 开书前核对：**只报没过的项**，全过就什么都不说。
  *
- * 注意：样本量、信号数是页内现场数据，阶段条拿不到，所以阶段条只校验项目行里
- * 能存下的部分（结论、备选、理由）；样本/信号缺口由页内提示，不硬锁。
+ * 消费者是方向页顶部那条提示（`data-testid="start-missing"`）。
+ * 刻意不提供「x/N 完成度」这种数：选题页已经有了 9/11 与证据 4 项，
+ * 再加一个只会让两处口径互相打脸。
+ *
+ * 注意：样本量、信号数是页内现场数据，所以这里要求调用方把数一起给进来。
  */
 export function verifyChecks(input: {
   project: Project
@@ -37,14 +39,4 @@ export function verifyChecks(input: {
   else if (p.verdict === 'not') items.push({ label: '当时的否决理由已写', ok: noteFilled })
 
   return items
-}
-
-/** 阶段条用：只看项目行可存的部分，不依赖现场查询 */
-export function verifyDone(project: Project): boolean {
-  if (!project.verdict) return false
-  const altCount = (project.alternatives ?? []).filter((x) => x && x.trim()).length
-  if (project.verdict === 'doing') return altCount >= 3
-  if (project.verdict === 'pivot') return altCount >= 1
-  if (project.verdict === 'not') return !!(project.verdictNote ?? '').trim()
-  return true
 }

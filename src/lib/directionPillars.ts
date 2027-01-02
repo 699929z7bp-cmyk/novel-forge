@@ -41,7 +41,7 @@ export const PILLAR_DEFS: PillarDef[] = [
     items: [
       { key: 'core.word', label: '定调一句话', hint: '', kind: 'input', from: 'oneLine', fromLabel: '一句话定位' },
       { key: 'core.theme', label: '主题母题', hint: '这本书到底在讲什么（复仇 / 认命 / 不肯认命）', kind: 'input' },
-      { key: 'core.type', label: '作品类型', hint: '', kind: 'input', from: 'genre', fromLabel: '大类 + 子类' },
+      { key: 'core.type', label: '作品类型', hint: '', kind: 'input', from: 'genre', fromLabel: '大类 + 具体题材' },
       { key: 'core.blurb', label: '一句话简介', hint: '比卖点更长一点，能当作品简介第一句', kind: 'textarea' },
     ],
   },

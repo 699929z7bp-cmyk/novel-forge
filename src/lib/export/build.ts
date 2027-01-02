@@ -176,7 +176,6 @@ function buildHtml(title: string, chapters: ExportChapter[]): string {
     '<html lang="zh-CN">',
     '<head>',
     '<meta charset="utf-8">',
-    '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<title>${escapeHtml(title)}</title>`,
     `<style>${css}</style>`,
     '</head>',

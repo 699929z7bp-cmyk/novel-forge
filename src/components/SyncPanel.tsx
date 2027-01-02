@@ -35,7 +35,7 @@ const SECTION_CN: Record<string, string> = {
   pitch: '卖点',
   goal: '目标',
   genreGroup: '题材池',
-  subGenres: '子类',
+  subGenres: '具体题材',
   tags: '标签',
   channel: '频道',
   targetWords: '目标总字数',

@@ -15,12 +15,13 @@ import { PILLAR_EXTRA_FIELDS } from '../lib/directionPillars'
 import { useApp } from '../store/app'
 import { aiHealth } from '../lib/ai'
 import { toast } from '../lib/toast'
-import { HOOK_TYPES, PLEASURE_TYPES, POVS, STRUCTURES, STYLES, TONES, type ChoiceDef } from '../lib/options'
+import { HOOK_TYPES, PLEASURE_TYPES, POVS, STRUCTURES, STYLES, TONES, verdictPastLabel, type ChoiceDef } from '../lib/options'
 import { composeOneLineState, disciplineSlots, getDirectionStatus, manuscriptStyleOf } from '../lib/direction'
 import { fillDirection } from '../lib/directionBrief'
 import type { AiDirectionPlan } from '../lib/aiDirection'
 import { applyDirectionTemplate, directionTemplatesFor, type DirectionTemplate } from '../lib/directionTemplates'
 import { profileOf } from '../lib/genreProfile'
+import { verifyChecks } from '../lib/verifyProgress'
 import { APP_VERSION } from '../lib/appInfo'
 import { downloadFile } from '../lib/export'
 import { CRITICAL_FIELDS, describeEntry, directionImpact, lockDirection, saveDirection, unlockDirection } from '../lib/directionSave'
@@ -269,6 +270,35 @@ function DirectionInner() {
   const chapters = useLiveQuery(() => chapterMetaOf(projectId), [projectId])
   const characters = useLiveQuery(() => db.characters.where('projectId').equals(projectId).toArray(), [projectId])
   const rawDirection = useLiveQuery(() => db.direction.get(projectId), [projectId])
+  /**
+   * 开书前还差什么（2027-01-02）。
+   *
+   * `verifyChecks` 早就写好了口径（信号 / 样本 / 开篇 / 读者 / 决定，再按决定追加备选或理由），
+   * 但一直没有界面读它 —— 那等于「做完没有」这件事只存在于注释里。
+   * 这里只显示**没过的那几项**，全过就整条不渲染：不再造一个「完成度 x/6」跟选题页的 9/11 打架。
+   */
+  const startMissing = useLiveQuery(async () => {
+    const p = await projectById(projectId)
+    if (!p || !p.verdict) return [] // 还没拍板，谈不上开书前核对
+    const [signalCount, sampleCount, reader] = await Promise.all([
+      db.signals.where('projectId').equals(projectId).count(),
+      db.benchmarks.where('projectId').equals(projectId).count(),
+      db.readers.get(projectId),
+    ])
+    const readerFilled = !!(
+      reader &&
+      (
+        (reader.ageRange ?? '').trim() ||
+        (reader.scene ?? '').trim() ||
+        (reader.payHabit ?? '').trim() ||
+        (reader.note ?? '').trim() ||
+        (reader.pitfalls ?? []).length
+      )
+    )
+    return verifyChecks({ project: p, signalCount, sampleCount, readerFilled })
+      .filter((i) => !i.ok)
+      .map((i) => i.label)
+  }, [projectId])
   // 缺少字段的方向行（旧版本 / 导入的备份 / 半截写入）不该把整页打成错误边界：
   // 读的时候补空串，写回去仍然是真实值。
   const direction = useMemo(
@@ -433,14 +463,8 @@ function DirectionInner() {
     { key: '钩子', value: dir.mainHook, id: 'sec-pleasure' },
   ]
 
-  const verdictLabel =
-    project?.verdict === 'doing'
-      ? '曾决定做'
-      : project?.verdict === 'not'
-        ? '曾判定不做'
-        : project?.verdict === 'pivot'
-          ? '曾换角度'
-          : '旧记录'
+  /* 认不出的旧值写「旧记录」，与项目库同一套（见 options.ts 的 verdictPastLabel） */
+  const verdictLabel = verdictPastLabel(project?.verdict)
 
   const fillRule = (text: string) => {
     if (dir.lockedAt) return
@@ -881,6 +905,18 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
       )}
 
       <div className="flex min-w-0 flex-col gap-4">
+
+          {/* 开书前还差什么：只列没过的项，全过就整条不出现（不是折叠） */}
+          {!!startMissing?.length && (
+            <div
+              data-testid="start-missing"
+              className="rounded-xl border border-line/80 bg-paper-deep/40 px-4 py-2.5 text-small leading-relaxed text-ink-soft"
+            >
+              <span className="font-semibold text-ink">开书前还差 {startMissing.length} 项：</span>
+              {startMissing.join(' · ')}
+              <span className="text-ink-soft/85">。补齐了这条会自己消失。</span>
+            </div>
+          )}
 
           {project?.verdict && (
             <details className="rounded-xl border border-line/80 bg-surface px-4 py-2.5 text-small leading-relaxed shadow-[var(--shadow-card)]">

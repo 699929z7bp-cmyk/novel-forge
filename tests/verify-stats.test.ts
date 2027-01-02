@@ -2,7 +2,7 @@ import './support'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { benchmarkStats, homogeneity, SAMPLE_MIN } from '../src/lib/verify'
-import { verifyChecks, verifyDone } from '../src/lib/verifyProgress'
+import { verifyChecks } from '../src/lib/verifyProgress'
 import type { BenchmarkRow, Project } from '../db/types'
 
 const row = (p: Partial<BenchmarkRow>): BenchmarkRow =>
@@ -116,7 +116,7 @@ test('同质化分母：一本都没标过时卖点写 na，不拿台账本数�
   assert.equal(h.openingLevel, 'na')
 })
 
-/* ---------- verifyProgress：完成度单一真源（P1-3 / P1-4） ---------- */
+/* ---------- verifyProgress：开书前核对（P1-3 / P1-4） ---------- */
 
 const baseProject = {
   verdict: '',
@@ -124,16 +124,6 @@ const baseProject = {
   verdictNote: '',
   opening: '',
 } as Project
-
-test('verifyDone：做要 3 条备选，换角度要 1 条，不要写理由', () => {
-  assert.equal(verifyDone({ ...baseProject, verdict: 'doing', alternatives: ['a', 'b'] } as Project), false)
-  assert.equal(verifyDone({ ...baseProject, verdict: 'doing', alternatives: ['a', 'b', 'c'] } as Project), true)
-  assert.equal(verifyDone({ ...baseProject, verdict: 'pivot', alternatives: [] } as Project), false)
-  assert.equal(verifyDone({ ...baseProject, verdict: 'pivot', alternatives: ['换个视角'] } as Project), true)
-  assert.equal(verifyDone({ ...baseProject, verdict: 'not', verdictNote: '' } as Project), false)
-  assert.equal(verifyDone({ ...baseProject, verdict: 'not', verdictNote: '题材已红海' } as Project), true)
-  assert.equal(verifyDone({ ...baseProject, verdict: '' } as Project), false)
-})
 
 test('verifyChecks：信号、样本量、开篇、读者、结论都在清单里', () => {
   const items = verifyChecks({

@@ -2,6 +2,7 @@ import './support'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  RISK_KEYS,
   RISK_LIST,
   clamp25,
   clusterScans,
@@ -9,13 +10,16 @@ import {
   emptyScan,
   filledScans,
   normalizeBoard,
+  riskKeyOf,
+  riskText,
   topicGate,
 } from '../src/lib/topicBoard'
 
+/** 避雷现在存 key：helper 也用 key 构造，别再拿 RISK_LIST 里的对象直接塞 */
 const board = (scans = 0, risks = 0) => ({
   ...emptyBoard(1),
   scans: Array.from({ length: scans }, (_, i) => ({ ...emptyScan(), book: `书${i}` })),
-  risks: RISK_LIST.slice(0, risks),
+  risks: RISK_KEYS.slice(0, risks),
 })
 
 test('clamp25：越界收敛、小数取整、非数字归 0', () => {
@@ -38,11 +42,34 @@ test('normalizeBoard：脏数据不崩，未知避雷与超长扫榜被裁掉', 
   // 旧四环分数只做收敛，不再参与判定
   assert.deepEqual(b.rings, { topic: 25, selling: 0, competition: 0, compliance: 8 })
   assert.equal(b.scans.length, 60)
-  assert.deepEqual(b.risks, ['题材已过时'])
+  // 旧文案「题材已过时」迁成 key，认不出的与数字都剔掉
+  assert.deepEqual(b.risks, ['stale'])
   assert.equal(b.updatedAt, 123)
   assert.equal(b.projectId, 9)
   // 缺字段也不能抛
   assert.deepEqual(normalizeBoard(null, 3), emptyBoard(3))
+})
+
+test('避雷按 key 存：改文案不让勾选失效，旧文案还能认', () => {
+  // 新数据：key 原样通过，重复的去掉
+  const fromKeys = normalizeBoard({ risks: ['stale', 'stale', 'late-payoff'] }, 1)
+  assert.deepEqual(fromKeys.risks, ['stale', 'late-payoff'])
+  // 旧数据：文案反查成 key（这两条正是旧项目里最常见的值）
+  const fromText = normalizeBoard({ risks: ['爽点太晚', '更新必崩'] }, 1)
+  assert.deepEqual(fromText.risks, ['late-payoff', 'update-collapse'])
+  // 认不出的、非字符串、空白一律不进库
+  assert.deepEqual(normalizeBoard({ risks: ['随便写的', 7, '  ', null] }, 1).risks, [])
+  // 边界：known key、known 文案、脏值
+  assert.equal(riskKeyOf('stale'), 'stale')
+  assert.equal(riskKeyOf(' 题材已过时 '), 'stale')
+  assert.equal(riskKeyOf('不存在'), null)
+  assert.equal(riskKeyOf(42), null)
+  // key → 人话；认不出的 key 原样返回（不让界面出现空白 chip）
+  assert.equal(riskText('stale'), '题材已过时')
+  assert.equal(riskText('brand-new-key'), 'brand-new-key')
+  // 12 条 key 互不重复，否则勾一个亮两个
+  assert.equal(RISK_LIST.length, 12)
+  assert.equal(new Set(RISK_KEYS).size, 12)
 })
 
 test('扫榜计数：只有书名算填了', () => {
