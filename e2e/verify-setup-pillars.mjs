@@ -239,6 +239,13 @@ try {
   check('避雷未勾时是 0/1', (await page.locator('[data-testid="ev-risks"]').innerText()).replace(/\s+/g, '').includes('0/1'), true)
   near('选题页扫榜读数变 3/3', (await page.locator('[data-testid="scan-count"]').innerText()).replace(/\s+/g, ''), '已记3/3')
 
+  // 第四批 L3：避雷 12 个 chip 收进折叠，点之前先展开（跟真人一样）。
+  // 注意它记着上次的状态：前面点过「去记 3 本」（会自动展开避雷），所以这次可能已经是开的。
+  const riskMore = page.locator('[data-testid="risk-more"]')
+  if (!(await riskMore.evaluate((el) => el.open))) {
+    await riskMore.locator('summary').click()
+    await sleep(300)
+  }
   await page.getByRole('button', { name: '开局拖沓', exact: true }).click()
   await sleep(300)
   near('勾一条避雷后 4/4', (await page.locator('[data-testid="topic-total"]').innerText()).replace(/\s+/g, ''), '4/4')

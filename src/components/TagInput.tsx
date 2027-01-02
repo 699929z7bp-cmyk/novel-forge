@@ -16,6 +16,7 @@ export function TagInput({
   suggestions = [],
   max,
   maxTagLength = 12,
+  showCount = true,
   disabled = false,
   'aria-invalid': ariaInvalid,
   'aria-describedby': ariaDescribedBy,
@@ -28,6 +29,12 @@ export function TagInput({
   max?: number
   /** 单个标签的最大字数，默认 12 */
   maxTagLength?: number
+  /**
+   * 数字计数（3 / 5）放不放在控件底部。
+   * 选题页把它挪到 label 行右侧（与「具体题材」一致），控件高度就跟同排的输入框对齐了；
+   * 其他页面（设置、方向）仍然保留底部计数，别一刀切。
+   */
+  showCount?: boolean
   /** 只读身份：不能加也不能删；仍然是可选中复制的一段文字 */
   disabled?: boolean
   /** 由 Field 注入：错误时让输入框本身带上 aria-invalid / aria-describedby */
@@ -38,6 +45,8 @@ export function TagInput({
   const [input, setInput] = useState('')
   const composing = useRef(false)
   const atMax = !!max && value.length >= max
+  /** 「换一批」翻到第几屏。不存进项目行：换个窗口重开，从第一屏重新给就行 */
+  const [page, setPage] = useState(0)
 
   const commit = (raw: string) => {
     if (disabled) return
@@ -80,7 +89,16 @@ export function TagInput({
     onChange(value.filter((t) => t !== tag))
   }
 
-  const left = suggestions.filter((s) => !value.includes(s)).slice(0, 12)
+  /**
+   * 候选一次只给 8 个，多的靠「换一批」翻页。
+   * 以前一次铺 12 个，在 960 宽下要折三行、把下面的「笔记」挤下去；
+   * 而且铺满一排反而没人点——挑三个标签不该先做 12 选 3 的阅读。
+   * 不够一屏时不给「换一批」：按了也是同一批，白跳一下只让人以为坏了。
+   */
+  const PAGE = 8
+  const free = suggestions.filter((s) => !value.includes(s))
+  const start = free.length ? (page * PAGE) % free.length : 0
+  const left = [...free.slice(start), ...free.slice(0, start)].slice(0, PAGE)
 
   return (
     <div className="ctl rounded-lg px-2 py-1.5">
@@ -140,7 +158,8 @@ export function TagInput({
           className="min-w-[80px] min-h-7 flex-1 border-0 bg-transparent text-small py-0.5 outline-none placeholder:text-ink-soft/85 disabled:cursor-default"
         />
       </div>
-      {!disabled && left.length > 0 && (
+      {/* 「常用」只剩一条时，一行标签占掉 36px 还像是给错了建议；两条以上才值得占这行 */}
+      {!disabled && left.length >= 2 && (
         <div className="mt-1.5 flex flex-wrap items-center gap-1 border-t border-line/70 pt-1.5">
           <span className="text-small text-ink-soft/85">常用</span>
           {left.map((s) => (
@@ -153,9 +172,19 @@ export function TagInput({
               {s}
             </button>
           ))}
+          {free.length > PAGE && (
+            <button
+              type="button"
+              onClick={() => setPage((p) => p + 1)}
+              className="ml-auto inline-flex h-8 items-center rounded-md px-2 text-small text-accent transition-[color,background-color,border-color,box-shadow,transform,opacity] hover:bg-accent/8"
+              title={`还有 ${free.length - PAGE} 个没摆出来`}
+            >
+              换一批
+            </button>
+          )}
         </div>
       )}
-      {max && (
+      {max && showCount && (
         <div className={`mt-1 text-right text-small ${atMax ? 'text-brand' : 'text-ink-soft/85'}`}>
           {value.length} / {max}
           {atMax ? ' · 已满' : ''}

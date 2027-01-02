@@ -119,7 +119,8 @@ export function Field({
 }: {
   /** 给体检结果一个落点：点「还差哪项」时按 id 滚过去并聚焦 */
   id?: string
-  label: string
+  /** 标题行：允许传节点，页面才能把「3 / 5」这类计数挂在同一行右端（占位与 Field 的 ✓ 一致） */
+  label: ReactNode
   hint?: ReactNode
   required?: boolean
   children: ReactNode
@@ -402,7 +403,11 @@ export function PageHeader({
           )}
           <h1 className="font-serif text-h1 font-semibold tracking-tight text-ink">{title}</h1>
         </div>
-        {desc && <p className="mt-1.5 max-w-3xl text-small leading-relaxed text-ink-soft">{desc}</p>}
+        {desc && (
+          <p data-testid="page-desc" className="mt-1.5 max-w-3xl text-small leading-relaxed text-ink-soft">
+            {desc}
+          </p>
+        )}
       </div>
       {/* ml-auto：窄窗口 flex-wrap 把按钮组挤到第二行时仍贴右边，
           不会落在标题左下方（审查 L-07：960 下按钮掉到描述下面、左对齐）。 */}

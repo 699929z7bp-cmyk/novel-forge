@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* 只从源码里生成样式：docs / .workbuddy 里的审查稿、旧清单会写「sm:top-4」「100dvh」这类类名，
-   Tailwind 自动扫描会把它们当成真用到的类编进产物 —— 等于把删掉的移动端死代码又救回来。
+   Tailwind 自动扫描会把它们当成真用到的类编进产物 —— 等于把删掉的窄窗死代码又救回来。
    桌面软件的最小窗口 960px，640 断点本来就不该存在。 */
 @source "../src";
 @source "../index.html";
@@ -2589,6 +2589,71 @@ main input[type='radio'] {
   }
   .cq-length > :first-child {
     grid-column: span 2;
+  }
+}
+
+/*
+ * 选题页自己的一套版式（第四批 L1 / L2 / L5）。
+ *
+ * 为什么又是容器查询：主栏宽度 = 窗口 − 侧栏（228 / 52），视口断点看不见这个差；
+ * 而且这套版式要跟着「主栏多宽」变，不是跟着窗口变。
+ *
+ * 三档：
+ *   宽（≥ 861）：左栏 题材 / 卖点 / 市场证据，右栏 体检 + 频道 + 篇幅，右栏 sticky 常驻。
+ *   窄（≤ 860，约等于窗口 1,100 以下）：**两列变一列**，右栏整块提到最上面成横条，
+ *     默认只留一行「体检 9/11 · 差 2 项 · 频道」，点开才是三张卡。960 那种窗口左栏
+ *     只剩 456px，再把体检塞在右边，两边都读不好。
+ *   更窄（≤ 700）：Hero 的统计块整行落下（L5），标题不再被右半边的三数压成窄条。
+ *
+ * 注意：容器查询只能改「后代」，不能改容器自己的 grid-template-columns，
+ * 所以外层 .setup-shell 当容器，内层 .setup-grid 才是那条要变形的栅格。
+ */
+.setup-shell {
+  container-type: inline-size;
+}
+/* Hero 自己也是一个容器：它要按自己的宽度决定「三数落到第二行」（L5） */
+.setup-hero {
+  container-type: inline-size;
+}
+.setup-strip {
+  display: none;
+}
+
+@container (max-width: 860px) {
+  .setup-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .setup-aside {
+    /* 顶到最上面，且不再 sticky：撑着 100vh 的 sticky 栏在单列里会盖住内容 */
+    order: -1;
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+  .setup-strip {
+    display: flex;
+  }
+  /* 横条默认收起：960 下三张卡摊开又回到 2,600px，等于白改 */
+  .setup-aside-body {
+    display: none;
+  }
+  .setup-aside-body.is-open {
+    display: block;
+  }
+}
+
+@container (max-width: 760px) {
+  .setup-hero-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .setup-hero-row > * {
+    width: 100%;
+  }
+  /* 三数 + 环：落到第二行时两端对齐，别挤在左边一小坨 */
+  .setup-hero-stat {
+    justify-content: space-between;
   }
 }
 
