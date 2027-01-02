@@ -144,35 +144,116 @@ try {
   near('空态证据 2/4', (await evCount.innerText()).replace(/\s+/g, ''), '2/4')
   check('空态徽章提示差 2 项', (await verdict.innerText()).includes('差 2 项'), true)
 
+  /* ---------- P3：默认节奏被标注出来、空卡不给复制 ---------- */
+  check(
+    '体检把默认 2000 标注出来（不冒充人选过）',
+    /单章 2000 字（默认值，未改）/.test(await page.locator('#main').innerText()),
+    true,
+  )
+  const copyBtn = page.getByRole('button', { name: '复制选题卡' })
+  const pitchBox = page.locator('#field-pitch textarea')
+  const pitchText = await pitchBox.inputValue()
+  await pitchBox.fill('')
+  await sleep(200)
+  check('卖点空着时「复制选题卡」按不动', await copyBtn.isDisabled(), true)
+  await pitchBox.fill(pitchText)
+  await sleep(600)
+  check('卖点写回来就能复制', await copyBtn.isDisabled(), false)
+
+  /* ---------- P3-4：示例抽屉的键盘边界 ---------- */
+  await page.getByRole('button', { name: '卖点示例' }).click()
+  await page.waitForSelector('[data-testid="pitch-examples"]', { timeout: 10000 })
+  await sleep(350)
+  const inDialog = () =>
+    page.evaluate(() => {
+      const panel = document.querySelector('[data-testid="pitch-examples"]')
+      return !!panel && panel.contains(document.activeElement)
+    })
+  check('抽屉打开后焦点进面板', await inDialog(), true)
+  for (let i = 0; i < 12; i++) await page.keyboard.press('Tab')
+  check('连按 12 次 Tab 也没跑出面板', await inDialog(), true)
+  await page.keyboard.press('Escape')
+  await sleep(350)
+  check('Esc 关掉抽屉', await page.locator('[data-testid="pitch-examples"]').count(), 0)
+  check(
+    '焦点回到打开它的「卖点示例」',
+    await page.evaluate(() => (document.activeElement?.textContent ?? '').includes('卖点示例')),
+    true,
+  )
+
   const marketText = await page.locator('#sec-market').innerText()
   for (const gone of ['四环总分', '准入线 80 分', '25 分 =', '还差 ', '/100']) {
     check(`不再出现「${gone}」`, marketText.includes(gone), false)
   }
 
-  /* ---------- 扫榜 / 避雷 ---------- */
+  /* ---------- 目标平台（P2-2）：只做记录，不参与准入 ---------- */
+  const platform = page.locator('#field-platform select')
+  check('题材区多出「目标平台」一档', await platform.count(), 1)
+  near('平台默认空着', await platform.inputValue(), '')
+  await platform.selectOption('番茄')
+  await sleep(400)
+  near('选平台不改进准（仍 2/4）', (await evCount.innerText()).replace(/\s+/g, ''), '2/4')
+  check('平台徽标上到页头', (await page.locator('#main').innerText()).includes('番茄'), true)
+
+  /* ---------- 扫榜：录入已搬到市场调研页，选题页只剩读数 + 入口 ---------- */
+  check('选题页不再有扫榜输入框', await page.locator('input[aria-label="扫榜第 1 条 书名"]').count(), 0)
+  check(
+    '选题页扫榜改说去调研页录',
+    (await page.locator('#sec-market').innerText()).replace(/\s+/g, '').includes('在市场调研页录'),
+    true,
+  )
+  near('选题页扫榜读数 0/3', (await page.locator('[data-testid="scan-count"]').innerText()).replace(/\s+/g, ''), '已记0/3')
+
+  await page.getByRole('button', { name: '去记 3 本' }).click()
+  await sleep(900)
+  await page.waitForSelector('#scan', { timeout: 20000 })
+  await sleep(800)
+  check('「去记 3 本」带 hash 落到调研页扫榜区', /#\/verify#scan$/.test(page.url()), true)
+  check(
+    '#scan 已滚进视口（不只在页顶）',
+    await page.evaluate(() => {
+      const el = document.getElementById('scan')
+      if (!el) return false
+      const r = el.getBoundingClientRect()
+      return r.top >= -60 && r.top < window.innerHeight - 80
+    }),
+    true,
+  )
+  near('调研页扫榜读数 0/0', (await page.locator('[data-testid="scan-count"]').innerText()).replace(/\s+/g, ''), '已记0/0')
+
   const addScan = page.getByRole('button', { name: '加一条' })
   for (let i = 0; i < 3; i++) {
     await addScan.click()
     await page.locator(`input[aria-label="扫榜第 ${i + 1} 条 书名"]`).fill(`榜单书${i + 1}`)
   }
-  await sleep(250)
-  near('扫榜 3 条后证据 3/4', (await evCount.innerText()).replace(/\s+/g, ''), '3/4')
+  await sleep(450)
+  near('调研页扫榜读数 3/3', (await page.locator('[data-testid="scan-count"]').innerText()).replace(/\s+/g, ''), '已记3/3')
+
+  /* ---------- 回选题页：四条证据跟着变；避雷仍在本页 ---------- */
+  await page.goto(`${BASE}/#/setup`)
+  await page.waitForSelector('#sec-market', { timeout: 20000 })
+  near('在调研页记 3 条后选题页证据 3/4', (await page.locator('[data-testid="topic-total"]').innerText()).replace(/\s+/g, ''), '3/4')
   const ev3 = await evText()
   check('证据行标出扫榜 3/3', /扫榜≥3条3\/3/.test(ev3), true)
-  check('证据行标出卖点字数', /一句话卖点≥15字\d+\/15/.test(ev3), true)
+  check('证据行标出卖点字数', /一句话卖点≥20字\d+\/20/.test(ev3), true)
   check('避雷未勾时是 0/1', (await page.locator('[data-testid="ev-risks"]').innerText()).replace(/\s+/g, '').includes('0/1'), true)
+  near('选题页扫榜读数变 3/3', (await page.locator('[data-testid="scan-count"]').innerText()).replace(/\s+/g, ''), '已记3/3')
 
   await page.getByRole('button', { name: '开局拖沓', exact: true }).click()
   await sleep(300)
-  near('勾一条避雷后 4/4', (await evCount.innerText()).replace(/\s+/g, ''), '4/4')
-  check('徽章改成证据齐', (await verdict.innerText()).includes('证据齐'), true)
+  near('勾一条避雷后 4/4', (await page.locator('[data-testid="topic-total"]').innerText()).replace(/\s+/g, ''), '4/4')
+  check('徽章改成证据齐', (await page.locator('[data-testid="topic-verdict"]').innerText()).includes('证据齐'), true)
 
-  /* ---------- 刷新持久化 ---------- */
+  /* ---------- 刷新持久化（扫榜值与平台各在自己那页） ---------- */
   await page.reload()
   await page.waitForSelector('#sec-market', { timeout: 20000 })
   near('刷新后仍是 4/4', (await page.locator('[data-testid="topic-total"]').innerText()).replace(/\s+/g, ''), '4/4')
-  near('刷新后扫榜仍是 3 条', await page.locator('input[aria-label="扫榜第 3 条 书名"]').inputValue(), '榜单书3')
+  near('刷新后平台仍是番茄', await page.locator('#field-platform select').inputValue(), '番茄')
   check('刷新后避雷仍是 1 条', await page.getByRole('button', { name: '开局拖沓', exact: true }).getAttribute('aria-pressed'), 'true')
+  await page.goto(`${BASE}/#/verify#scan`)
+  await page.waitForSelector('#scan', { timeout: 20000 })
+  await sleep(600)
+  near('刷新后扫榜仍是 3 条', await page.locator('input[aria-label="扫榜第 3 条 书名"]').inputValue(), '榜单书3')
 
   /* ---------- 方向页：五支柱整节已删，补充区默认收起 ---------- */
   await page.goto(`${BASE}/#/direction`)
@@ -223,8 +304,8 @@ try {
   check('① 完成时阶段值仍是题材 · 频道', (await page.getByText('玄幻 · 男频').count()) > 0, true)
 
   // 删掉一条扫榜：证据掉回 3/4，准入立刻失效，总览与 ① 一起改口
-  await page.goto(`${BASE}/#/setup`)
-  await page.waitForSelector('#sec-market', { timeout: 20000 })
+  await page.goto(`${BASE}/#/verify#scan`)
+  await page.waitForSelector('#scan', { timeout: 20000 })
   await page.getByRole('button', { name: '删除第 1 条扫榜记录' }).click()
   await sleep(700)
   await page.goto(`${BASE}/#/overview`)

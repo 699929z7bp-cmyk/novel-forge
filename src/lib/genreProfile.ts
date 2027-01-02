@@ -298,10 +298,19 @@ export function profileOf(
     return { ...base, channel, shownPages: chRule.showPages ?? [], tags: chRule.tags ?? base.tags }
   }
 
-  let p: GenreProfile = { ...openProfile(), group, subs, channel, ready: true }
+  // 标签从空开始收：题材给什么就用什么，频道只在题材一个字都没给时兜底。
+  // 反过来（频道后写覆盖）会把「悬疑」的灵异 / 规则怪谈整条盖成「系统 / 无敌」，实测过。
+  let p: GenreProfile = { ...openProfile(), group, subs, channel, ready: true, tags: [] }
 
-  const apply = (rule?: Rule) => {
+  /** tagsMode='fill'：只在还没有标签时补，用来守住「题材优先」 */
+  const apply = (rule?: Rule, tagsMode: 'override' | 'fill' = 'override') => {
     if (!rule) return
+    const nextTags =
+      rule.tags && rule.tags.length
+        ? tagsMode === 'fill' && p.tags.length
+          ? p.tags
+          : rule.tags
+        : p.tags
     p = {
       ...p,
       hiddenPages: union(p.hiddenPages, rule.hidePages),
@@ -311,16 +320,18 @@ export function profileOf(
         : union(p.hiddenTabs, rule.hideTabs),
       hiddenWorldDims: union(p.hiddenWorldDims, rule.hideDims),
       hiddenRelations: union(p.hiddenRelations, rule.hideRelations),
-      tags: rule.tags ?? p.tags,
+      tags: nextTags,
       factionTypes: rule.factionTypes ?? p.factionTypes,
       labels: { ...p.labels, ...rule.labels },
     }
   }
 
-  // 顺序：题材池默认 → 具体题材 → 频道。后面的能覆盖前面的叫法，隐藏项一律「并」
+  // 顺序：题材池默认 → 具体题材 → 频道。后面的能覆盖前面的叫法，隐藏项一律「并」；
+  // 标签例外：题材可以逐层收窄，频道只补空 —— 选「男频」不该把悬疑的标签全换成系统/无敌。
   apply(GROUP_RULES[group])
   for (const s of subs) apply(SUB_RULES[s])
-  apply(CHANNEL_RULES[channel])
+  apply(CHANNEL_RULES[channel], 'fill')
+  if (!p.tags.length) p.tags = [...ALL_TAGS]
   // 归一：显式打开的页从「关闭」名单里摘掉，免得两个名单打架
   p.hiddenPages = p.hiddenPages.filter((x) => !p.shownPages.includes(x))
   return p

@@ -1,5 +1,6 @@
 import type { Project } from '../db/types'
 import { CHANNELS } from './options'
+import { VOLUME_WORDS } from './volumes'
 
 /**
  * 「选题做没做完」的唯一口径。
@@ -23,6 +24,12 @@ export interface TopicCheck {
   ok: boolean
   /** 还没填（中性），区别于填了但不合格（红） */
   empty: boolean
+  /**
+   * 这一项用的是兜底值，不是作者选过的（B6）。
+   * 只做标注，不翻 ok：2000 字/章本身是合理节奏，把「没改默认值」判成不合格，
+   * 会把一批刻意用 2000 的作者永远卡在①门外。
+   */
+  defaulted?: boolean
 }
 
 export interface TopicStatus {
@@ -45,12 +52,14 @@ export function topicStatus(p: Partial<Project> | null | undefined): TopicStatus
   const chapterWords = p.chapterWords ?? 0
   const dailyWords = p.dailyWords ?? 0
   const channelDef = CHANNELS.find((c) => c.value === p.channel)
+  /** 单章还是兜底值（新建项目没填时被补成 2000），不是作者改过的数 */
+  const chapterIsDefault = chapterWords === VOLUME_WORDS.fallbackChapterWords
 
   const checks: TopicCheck[] = [
-    { key: 'genre', label: '大类已选（只选 1 个）', ok: !!p.genreGroup, empty: !p.genreGroup },
+    { key: 'genre', label: '题材池已选（只选 1 个）', ok: !!p.genreGroup, empty: !p.genreGroup },
     {
       key: 'sub',
-      label: `子类 1–2 个（当前 ${subs.length}）`,
+      label: `具体题材 1–2 个（当前 ${subs.length}）`,
       ok: subs.length >= 1 && subs.length <= 2,
       empty: subs.length === 0,
     },
@@ -75,9 +84,13 @@ export function topicStatus(p: Partial<Project> | null | undefined): TopicStatus
     },
     {
       key: 'length',
-      label: '单章字数 / 日更已填',
+      // 新建项目没填单章时会被补成 2000（volumes 的兜底值）：说出来，别让它冒充「人选过」
+      label: chapterIsDefault
+        ? `单章 ${chapterWords} 字（默认值，未改）· 日更 ${dailyWords > 0 ? dailyWords + ' 字' : '未填'}`
+        : '单章字数 / 日更已填',
       ok: targetWords > 0 && chapterWords > 0 && dailyWords > 0,
       empty: targetWords <= 0 || (chapterWords <= 0 && dailyWords <= 0),
+      defaulted: chapterIsDefault,
     },
     ...(channelDef?.chapterWordsMax
       ? [
@@ -98,6 +111,7 @@ export function topicStatus(p: Partial<Project> | null | undefined): TopicStatus
     subs.length ||
     tags.length ||
     p.channel ||
+    p.platform ||
     pitch ||
     p.topicLine?.trim()
   )

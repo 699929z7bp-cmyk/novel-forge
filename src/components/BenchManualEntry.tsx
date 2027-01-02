@@ -151,7 +151,6 @@ export function BenchManualEntry({
                       value={String(r.words || '')}
                       aria-label="字数（万字）"
                       placeholder="万字"
-                      inputMode="numeric"
                       onChange={(e) => editRow(i, { words: Math.min(2000, Math.max(0, Math.round(Number(e.target.value) || 0))) })}
                     />
                     <Select

@@ -384,8 +384,16 @@ function DirectionInner() {
   if (!status) return <PageSkeleton main="h-64" rows={2} />
 
   const oneLineState = composeOneLineState(dir)
-  /** 补充区的已填数：只报数，不打分、不进 NextStepBar */
-  const extraVals = (dir.pillars ?? {}) as Record<string, string>
+  /**
+   * 补充区的已填数：只报数，不打分、不进 NextStepBar。
+   * 平台只有一个家——选题页写的 `Project.platform`；这里的老补充字段与它同源，只当快捷编辑口，
+   * 不然同一件事两个地方各写一遍，改完对不上。
+   */
+  const projectPlatform = String(project?.platform ?? '').trim()
+  const extraVals = {
+    ...(dir.pillars ?? {}),
+    ...(projectPlatform ? { 'aud.platform': projectPlatform } : {}),
+  } as Record<string, string>
   const extraFilled = PILLAR_EXTRA_FIELDS.filter((f) => (extraVals[f.key] ?? '').trim()).length
   const oneLine = oneLineState.text
   const progress = status.completion
@@ -1318,7 +1326,13 @@ ${s.note ? `<h2>备注</h2><div>${esc(s.note)}</div>` : ''}
                       disabled={locked}
                       aria-label={`补充 ${f.label}`}
                       placeholder={f.hint}
-                      onChange={(e) => patch({ pillars: { ...extraVals, [f.key]: e.target.value } })}
+                      onChange={(e) => {
+                        const v = e.target.value
+                        if (f.key === 'aud.platform') {
+                          void db.projects.update(projectId, { platform: v, updatedAt: Date.now() })
+                        }
+                        patch({ pillars: { ...extraVals, [f.key]: v } })
+                      }}
                       className="h-8 w-full rounded-lg border border-line bg-paper/60 px-2.5 text-small text-ink outline-none focus:border-brand disabled:opacity-60"
                     />
                   </Field>

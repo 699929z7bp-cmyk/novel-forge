@@ -236,6 +236,24 @@ export const CHANNELS: ChannelDef[] = [
   },
 ]
 
+/**
+ * 目标平台：投哪里决定榜单、指标口径与节奏惯例。
+ * 只列常见几家，选「其他」不拦着；写死的是名字，不是规则——平台口径随时会变。
+ */
+export const PLATFORMS = [
+  '番茄',
+  '起点',
+  '七猫',
+  '晋江',
+  '知乎盐选',
+  '豆瓣阅读',
+  '掌阅',
+  '塔读',
+  '飞卢',
+  'SF轻小说',
+  '其他',
+] as const
+
 export const HOOK_TYPES = ['悬念', '反转', '新信息', '危机', '承诺'] as const
 
 export const PLEASURE_TYPES = ['打脸', '升级', '获得', '揭秘', '情感', '经营', '复仇', '反转'] as const

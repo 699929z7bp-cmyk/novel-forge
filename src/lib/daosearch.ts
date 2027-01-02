@@ -42,7 +42,8 @@ export function dsSourceZh(key: string): string {
 
 /** 源口径的连载状态 → 中文。认不出的原样返回，别一律说成「连载」。 */
 export function dsStatusZh(status: string): { zh: string; done: boolean; paused: boolean } {
-  const s = status.trim().toLowerCase()
+  // 老数据 / 手录行可能没有 status：兜成空串，别让整页白屏
+  const s = String(status ?? '').trim().toLowerCase()
   if (!s) return { zh: '', done: false, paused: false }
   if (s === 'completed' || s === '完结' || s === 'finished' || s === 'done' || s === 'full') {
     return { zh: '完结', done: true, paused: false }

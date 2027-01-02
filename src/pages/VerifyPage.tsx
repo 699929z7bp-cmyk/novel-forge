@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db/db'
 import type { BenchmarkRow } from '../db/types'
@@ -28,6 +28,9 @@ import { can, ROLE_HINT } from '../lib/permission'
 import { useRole } from '../lib/useRole'
 import { useApp } from '../store/app'
 import { toast } from '../lib/toast'
+import { emptyBoard, normalizeBoard, type TopicBoard } from '../lib/topicBoard'
+import { saveTopicBoard } from '../lib/topicBoardSave'
+import { ScanBoard } from '../components/ScanBoard'
 
 /* ---------------- 视图、筛序、排序：隔几天回来还得是上次那张表 ---------------- */
 
@@ -105,6 +108,41 @@ function RankingsInner() {
   )
   // 结论条要读这本书自己的题材标签与开篇桥段；采样（分类信号）跟着项目走
   const project = useLiveQuery(() => db.projects.get(projectId), [projectId])
+  /**
+   * 扫榜观察与选题页共用一张表（topicBoards，一条项目一行）：
+   * 这里录，选题页的四条证据立刻跟着变；不在这页另存一份。
+   */
+  const boardRow = useLiveQuery(() => db.topicBoards.get(projectId), [projectId])
+  const board = normalizeBoard(boardRow ?? emptyBoard(projectId), projectId)
+  /**
+   * 从选题页「去记 3 本 / 去改扫榜」过来会带 #scan：落到扫榜区，不然一条长页面里
+   * 用户还得自己往下翻。数据是异步到的，所以在 board 就绪后重试几帧再滚。
+   */
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (hash !== '#scan') return
+    let left = 12
+    let timer = 0
+    const tick = () => {
+      const el = document.getElementById('scan')
+      if (el) {
+        const reduce =
+          typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
+        return
+      }
+      if (--left > 0) timer = window.setTimeout(tick, 100)
+    }
+    timer = window.setTimeout(tick, 60)
+    return () => window.clearTimeout(timer)
+  }, [hash, boardRow])
+  const saveBoard = (next: TopicBoard) => {
+    if (!canEdit) {
+      toast(`当前身份「${role}」只能看调研数据，扫榜没有保存`, 'error')
+      return
+    }
+    void saveTopicBoard(projectId, next).catch(() => toast('扫榜没写进本地，请再试一次', 'error'))
+  }
   const signals = useLiveQuery(
     () => db.signals.where('projectId').equals(projectId).toArray(),
     [projectId],
@@ -401,6 +439,14 @@ function RankingsInner() {
 
       {/* 结论条：先给一句「这一类现在什么样」，再往下才是台账本身 */}
       {rows.length > 0 && homo && <MarketVerdictBar stats={stats} signal={signal} homo={homo} />}
+
+      {/* 扫榜观察：选题页「四条证据」里的「扫榜 ≥ 3 条」数的就是这里 */}
+      <Section
+        title="扫榜观察"
+        desc="看到什么记一句；≥ 3 条算做过扫榜功课，选题页的四条证据会跟着变。对标不必从榜上选，扫榜也不必收进台账。"
+      >
+        <ScanBoard board={board} readOnly={!canEdit} onChange={saveBoard} />
+      </Section>
 
       {/* 台账第一块：打开这页先看见自己收的书，而不是先看见一个 Key 输入框 */}
       <Section

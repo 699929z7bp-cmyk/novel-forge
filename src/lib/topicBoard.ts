@@ -8,11 +8,13 @@
  * 口径（2026-12）：不再打分。早先那套「四环各 25 分、总分 80 准入」已经删掉——
  * 让作者给自己打 20 分还是 22 分，得到的是一个看起来精确、实则拍脑袋的数字，
  * 而且它把「有没有做过功课」这件事藏进了一个总分里。现在只认四件能数出来的事：
- * 扫榜 ≥ 3 条、对标 ≥ 2 本、卖点 ≥ 15 字、避雷 ≥ 1 条。
+ * 扫榜 ≥ 3 条、对标 ≥ 2 本、卖点 ≥ PITCH_MIN 字、避雷 ≥ 1 条。
  * `rings` 字段继续读、继续写、继续同步（旧项目里还有值），只是不再参与判定，也不再展示。
  *
  * 本文件是纯函数 + 常量，不 import Dexie，可以直接单测。
  */
+
+import { PITCH_MIN } from './topic'
 
 export interface TopicRings {
   topic: number
@@ -58,7 +60,7 @@ export const RISK_LIST: string[] = [
 ]
 
 /** 四条证据的线，与墨稿桌面版同一套口径 */
-export const TOPIC_RULE = { scans: 3, benchmarks: 2, selling: 15, risks: 1 }
+export const TOPIC_RULE = { scans: 3, benchmarks: 2, selling: PITCH_MIN, risks: 1 }
 
 export function emptyBoard(projectId: number): TopicBoard {
   return {

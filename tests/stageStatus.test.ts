@@ -221,3 +221,25 @@ test('选题：体检全过但市场准入没过，不算完成，并把证据�
   const half = { ...base, project: { genreGroup: '玄幻' } as Project }
   assert.equal(byTo(getStageStatuses({ ...half, topicGate: { ok: true, done: 5, total: 5 } }))['/setup'].done, false)
 })
+test('选题体检：单章还是兜底 2000 时，标注「默认值」而不冒充人选过（P3-6）', () => {
+  const filled: Partial<Project> = {
+    genreGroup: '悬疑、推理、冒险类',
+    subGenres: ['悬疑'],
+    tags: ['规则怪谈', '职场', '单元剧'],
+    channel: '男频',
+    pitch: '被业主投诉到想辞职的夜班物业，困在整栋楼变成怪谈的公寓里。',
+    targetWords: 1200000,
+    chapterWords: 2000,
+    dailyWords: 6000,
+  }
+  const len = (p: Partial<Project>) => topicStatus(p).checks.find((c) => c.key === 'length')!
+  const d = len(filled)
+  assert.equal(d.defaulted, true)
+  assert.ok(/默认/.test(d.label), d.label)
+  // 数字仍算「凑齐」（不然刻意用 2000 的作者永远过不了①），只是把来路说出来
+  assert.equal(d.ok, true)
+  // 作者自己改过就不再标默认
+  const own = len({ ...filled, chapterWords: 2500 })
+  assert.equal(own.defaulted, false)
+  assert.equal(own.label, '单章字数 / 日更已填')
+})

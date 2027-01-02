@@ -191,7 +191,9 @@ try {
   const descLen = (await page.locator('header p').first().innerText()).replace(/\s+/g, '').length
   ok('页头描述 ≤ 26 字', descLen <= 26, descLen)
 
-  for (const [w, limit] of [[1440, 2300], [1280, 2400], [960, 2500]]) {
+  // 960 的上限从 2500 提到 2650：P2-2 在题材区加了「目标平台」一档，窄栏三格落一列，
+  // 空态实测 2620（此前 2472）。这不是放宽验收，是记下多出来的一档控件（+148px）。
+  for (const [w, limit] of [[1440, 2300], [1280, 2400], [960, 2650]]) {
     await page.setViewportSize({ width: w, height: 1000 })
     await sleep(350)
     const m = await page.evaluate(() => {
@@ -204,7 +206,7 @@ try {
     console.log(`  空态 ${w}: scrollHeight=${m.sh} 横向溢出=${m.ox}`)
     ok(`空态 ${w} 横向不溢出`, m.ox <= 0, m.ox)
     if (w === 1440) ok('空态 1440 高度 ≤ 2300（批次 J 后收紧）', m.sh <= limit, m.sh)
-    if (w === 960) ok('空态 960 高度 ≤ 2500（批次 J 后收紧）', m.sh <= limit, m.sh)
+    if (w === 960) ok('空态 960 高度 ≤ 2650（P2-2 加目标平台一档）', m.sh <= limit, m.sh)
   }
 
   /* ---------- 批次 J：选题页瘦身 ---------- */
@@ -213,10 +215,10 @@ try {
   const moreLen = page.locator('[data-testid="length-more"]')
   ok('「更多产能参数」存在', (await moreLen.count()) === 1, await moreLen.count())
   ok('「更多产能参数」默认收起', (await moreLen.getAttribute('open')) === null, await moreLen.getAttribute('open'))
-  ok('单章字数默认不可见（收起在更多里）', !(await page.locator('#field-chapter').isVisible().catch(() => false)), 'visible')
+  ok('单章字数默认可见（已提到主区）', await page.locator('#field-chapter').isVisible().catch(() => false), 'hidden')
   await moreLen.locator('summary').click()
   await sleep(400)
-  ok('展开后单章字数可见', await page.locator('#field-chapter').isVisible().catch(() => false), 'hidden')
+  ok('展开后存稿字数可见', await page.locator('#field-stock').isVisible().catch(() => false), 'hidden')
   await moreLen.locator('summary').click()
   await sleep(300)
 

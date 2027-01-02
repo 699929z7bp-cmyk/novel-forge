@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import type { Project } from '../db/types'
-import { CHANNELS, GENRE_GROUPS, SUB_GENRES, type ChannelDef } from '../lib/options'
+import { CHANNELS, GENRE_GROUPS, PLATFORMS, SUB_GENRES, type ChannelDef } from '../lib/options'
 import { channelsFor, profileOf, tagsFor } from '../lib/genreProfile'
 import { capacity } from '../lib/ops'
 import { benchmarkStats } from '../lib/verify'
@@ -16,6 +16,9 @@ import { toast } from '../lib/toast'
 import { isReadOnly } from '../lib/permission'
 import { useRole } from '../lib/useRole'
 import { copyText, topicCardText } from '../lib/topicCard'
+import { useEscClose } from '../lib/useEscClose'
+import { useFocusTrap } from '../lib/useFocusTrap'
+import { saveTopicBoard } from '../lib/topicBoardSave'
 import { examplesFor } from '../lib/pitchExamples'
 import { useApp } from '../store/app'
 import { RequireProject } from '../components/RequireProject'
@@ -27,6 +30,21 @@ import { PageSkeleton, Badge, Checkbox, Chip, Field, Input, PageHeader, Progress
 
 type CheckState = 'ok' | 'bad' | 'empty'
 
+/**
+ * 冲突横幅上的「对方改动时间」：只说到能判断新旧的粒度。
+ * 精确到秒的时间戳在「两个窗口同时开着」这个场景里没有用，
+ * 作者要判断的只有一件事——这是刚才那一下，还是上午那版。
+ */
+function timeAgo(at: number): string {
+  if (!at) return ''
+  const diff = Date.now() - at
+  if (diff < 60_000) return '刚刚'
+  if (diff < 3_600_000) return Math.max(1, Math.floor(diff / 60_000)) + ' 分钟前'
+  if (diff < 86_400_000) return Math.floor(diff / 3_600_000) + ' 小时前'
+  const d = new Date(at)
+  return d.getMonth() + 1 + ' 月 ' + d.getDate() + ' 日'
+}
+
 const SETUP_FIELD_CN: Partial<Record<keyof Project, string>> = {
   title: '书名',
   genreGroup: '题材池',
@@ -36,11 +54,11 @@ const SETUP_FIELD_CN: Partial<Record<keyof Project, string>> = {
   pitch: '核心卖点',
   pitchChecks: '卖点验收线',
   channel: '频道',
+  platform: '目标平台',
   targetWords: '目标总字数',
   chapterWords: '单章字数',
   dailyWords: '日更字数',
   stockWords: '现有存稿字数',
-  startDate: '开更日期',
 }
 
 const fieldNames = (keys: (keyof Project)[]) => {
@@ -144,7 +162,6 @@ function WanInput({
         type="number"
         min={0}
         step={0.5}
-        inputMode="decimal"
         aria-label={label}
         value={text}
         onChange={(e) => {
@@ -223,6 +240,7 @@ function normalizeProject(p: Project): Project {
     dailyWords: Number(p.dailyWords) || 0,
     stockWords: Number(p.stockWords) || 0,
     channel: typeof p.channel === 'string' ? p.channel : '',
+    platform: typeof p.platform === 'string' ? p.platform : '',
     genreGroup: typeof p.genreGroup === 'string' ? p.genreGroup : '',
   }
 }
@@ -284,6 +302,8 @@ function SetupInner() {
   const [conflict, setConflict] = useState<SetupConflict | null>(null)
   /** 复制选题卡刚成功：按钮文字短暂变成「已复制」 */
   const [copied, setCopied] = useState(false)
+  /** 空卡：卖点还空着，复制出去只有书名一行，发给编辑没有意义 */
+  const cardEmpty = !(draft?.pitch ?? '').trim()
   /** 卖点示例抽屉 */
   const [examplesOpen, setExamplesOpen] = useState(false)
 
@@ -423,43 +443,6 @@ function SetupInner() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
-  // 示例抽屉：打开时焦点进来，Tab 圈在抽屉里，Esc 关掉后焦点回到触发按钮
-  useEffect(() => {
-    if (!examplesOpen) return
-    const panel = sheetRef.current
-    const prev = document.activeElement as HTMLElement | null
-    const focusables = () =>
-      Array.from(
-        panel?.querySelectorAll<HTMLElement>(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-        ) ?? [],
-      ).filter((el) => !el.hasAttribute('disabled'))
-    focusables()[0]?.focus()
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setExamplesOpen(false)
-        return
-      }
-      if (e.key !== 'Tab') return
-      const list = focusables()
-      if (!list.length) return
-      const first = list[0]
-      const last = list[list.length - 1]
-      const active = document.activeElement
-      if (e.shiftKey && (active === first || !panel?.contains(active as Node))) {
-        e.preventDefault()
-        last.focus()
-      } else if (!e.shiftKey && (active === last || !panel?.contains(active as Node))) {
-        e.preventDefault()
-        first.focus()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      prev?.focus?.()
-    }
-  }, [examplesOpen])
 
   /** 只读身份：一行都不许写。拦在写入口，不靠在每个控件上撒 disabled —— 漏一个就是静默丢稿 */
   const readOnly = isReadOnly(useRole())
@@ -493,6 +476,9 @@ function SetupInner() {
   const undoRef = useRef<{ snapshot: Project; label: string } | null>(null)
   const restoreRef = useRef<() => void>(() => {})
   const sheetRef = useRef<HTMLDivElement>(null)
+  // 示例抽屉的两条键盘边界：Esc 关掉并把焦点还给触发按钮；Tab 首尾相接，不跑回背后页面
+  useEscClose(examplesOpen, () => setExamplesOpen(false))
+  useFocusTrap(examplesOpen, sheetRef)
   restoreRef.current = () => {
     const u = undoRef.current
     if (!u) return
@@ -554,8 +540,6 @@ function SetupInner() {
   const topic = topicStatus(draft)
   const checks = topic.checks
   const passed = topic.passed
-  /** 分节完成反馈：口径与右侧体检完全一致，都从 checks 取 */
-  const checkOk = (k: string) => checks.find((c) => c.key === k)?.ok ?? false
   /** 市场证据层：与表单体检分开算，互不冒充 */
   const board = normalizeBoard(boardRow ?? emptyBoard(id), id)
   const marketEvidence = { benchmarkCount: benchCount, pitchLen }
@@ -572,13 +556,8 @@ function SetupInner() {
       }
       return
     }
-    void db.topicBoards
-      .put({ ...next, projectId: id, updatedAt: Date.now() })
-      .catch(() => toast('市场证据没写进本地，请再试一次', 'error'))
+    void saveTopicBoard(id, next).catch(() => toast('市场证据没写进本地，请再试一次', 'error'))
   }
-  const genreDone = checkOk('genre') && checkOk('sub') && checkOk('tags') && checkOk('channel')
-  const pitchDone = checkOk('pitch')
-  const lengthDone = checkOk('target') && checkOk('length')
   /** 三步引导只在「一个字都还没填」时出现；选了大类或写了卖点就自动收起 */
   const blank = !draft.genreGroup && !draft.pitch.trim() && draft.tags.length === 0
 
@@ -674,8 +653,10 @@ function SetupInner() {
   /** 四条证据点一下就去补：卖点回表单，对标去市场调研，扫榜与避雷在本页 */
   const jumpEvidence = (key: 'scans' | 'benchmarks' | 'selling' | 'risks') => {
     if (key === 'selling') return focusCheck('pitch')
+    // 扫榜录入与对标台账都在市场调研页：跳过去，落点由 hash 决定
+    if (key === 'scans') return navigate('/verify#scan')
     if (key === 'benchmarks') return navigate('/verify')
-    const el = document.getElementById(key === 'scans' ? 'scan' : 'risk')
+    const el = document.getElementById('risk')
     if (!el) return
     const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
     el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
@@ -687,7 +668,7 @@ function SetupInner() {
   const subError = draft.genreGroup && subs.length === 0 ? '至少选 1 个子类' : undefined
   const tagsError =
     draft.tags.length > 0 && draft.tags.length < 3 ? `还差 ${3 - draft.tags.length} 个标签` : undefined
-  const pitchError = pitchLen > 0 && pitchLen < PITCH_MIN ? `还差 ${PITCH_MIN - pitchLen} 字；写到 20 字才算一句能用的卖点` : undefined
+  const pitchError = pitchLen > 0 && pitchLen < PITCH_MIN ? `还差 ${PITCH_MIN - pitchLen} 字；写到 ${PITCH_MIN} 字才算一句能用的卖点` : undefined
   const targetError = failed('target') ? '至少 1 万字；先填个大概，后面还能改' : undefined
   const chapterError =
     failed('channelMax') && channelDef?.chapterWordsMax
@@ -766,7 +747,7 @@ function SetupInner() {
       <PageHeader
         step="①"
         title="选题"
-        desc="题材、卖点、篇幅，三件事一次定完。"
+        desc="题材、卖点、篇幅、市场证据，四件事一次定完。"
       />
 
       {readOnly && (
@@ -803,7 +784,8 @@ function SetupInner() {
           >
           <div className="text-body font-medium">另一个窗口刚改过这本书，自动保存已暂停</div>
           <div className="mt-1">
-            对方改了：<b>{fieldNames(conflict.fields)}</b>。其中「{fieldNames(conflict.overlap)}」你这边也在改，两边保存会互相覆盖。
+            对方改了：<b>{fieldNames(conflict.fields)}</b>
+            {conflict.at ? `（${timeAgo(conflict.at)}）` : ''}。其中「{fieldNames(conflict.overlap)}」你这边也在改，两边保存会互相覆盖。
           </div>
           <div className="mt-1 text-warn-ink/75">
             「用我这版」写进你这边；「改用对方的」丢掉你未保存的改动。
@@ -862,11 +844,14 @@ function SetupInner() {
               )}
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              {draft.genreGroup ? <Badge tone="brand">{draft.genreGroup}</Badge> : <Badge tone="muted">未选题材</Badge>}
+              {subs.length === 0 && (
+                <Badge tone="muted">{draft.genreGroup ? '未选具体题材' : '未选题材'}</Badge>
+              )}
               {subs.map((s) => (
                 <Badge key={s}>{s}</Badge>
               ))}
               {draft.channel && <Badge tone="muted">{draft.channel}</Badge>}
+              {draft.platform && <Badge tone="muted">{draft.platform}</Badge>}
               {draft.tags.map((t) => (
                 <Chip key={t}>#{t}</Chip>
               ))}
@@ -874,7 +859,26 @@ function SetupInner() {
             </div>
           </button>
 
-          {!blank && (
+          {blank ? (
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5" data-testid="setup-guide">
+              {[
+                { id: 'sec-genre', text: '① 选题材池' },
+                { id: 'sec-pitch', text: '② 写一句卖点' },
+                { id: 'sec-length', text: '③ 定字数' },
+              ].map((s, i) => (
+                <span key={s.id} className="flex items-center gap-1.5">
+                  {i > 0 && <span className="text-ink-soft/50">›</span>}
+                  <button
+                    type="button"
+                    onClick={() => document.getElementById(s.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                    className="min-h-7 rounded-md border border-line bg-surface px-2.5 text-small text-ink-soft transition-colors hover:border-brand/45 hover:text-brand"
+                  >
+                    {s.text}
+                  </button>
+                </span>
+              ))}
+            </div>
+          ) : (
           <div className="flex shrink-0 items-center gap-6">
             <div className="flex items-center divide-x divide-line/70 rounded-lg bg-paper/70 px-1 py-2 text-center">
               <div className="px-3 first:pl-0">
@@ -913,7 +917,9 @@ function SetupInner() {
         <button
           type="button"
           onClick={() => void copyTopicCard()}
-          className="min-h-7 rounded-md border border-line bg-surface px-3 text-small font-medium text-ink transition-colors hover:border-brand/45 hover:text-brand py-1"
+          disabled={cardEmpty}
+          title={cardEmpty ? '卖点还没写，复制出去只有书名一行' : undefined}
+          className="min-h-7 rounded-md border border-line bg-surface px-3 text-small font-medium text-ink transition-colors hover:border-brand/45 hover:text-brand disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-line disabled:hover:text-ink py-1"
         >
           {copied ? '已复制' : '复制选题卡'}
         </button>
@@ -929,10 +935,10 @@ function SetupInner() {
       <div className="grid grid-cols-[minmax(0,1fr)_260px] gap-4">
 
 
-        <div className="space-y-5">
+        <div className="cq space-y-5">
           <div id="sec-genre" className="scroll-mt-24">
-          <Section title="题材与频道（两条轴）" desc="题材决定看见什么，频道决定怎么写；两者互不限制。" actions={genreDone ? <Badge tone="brand">已成形</Badge> : <Badge tone="muted">待补</Badge>}>
-            <div className="grid gap-4 grid-cols-2">
+          <Section title="题材与频道" desc="题材决定谁来看，频道决定节奏与指标；两者互不限制。">
+            <div className="grid gap-4 grid-cols-3 cq-1col">
               <Field id="field-genre" label="题材池（只选 1 个）" required>
                 <Select value={draft.genreGroup} onChange={(e) => changeGenre(e.target.value)}>
                   <option value="">请选择</option>
@@ -943,7 +949,7 @@ function SetupInner() {
                   ))}
                 </Select>
               </Field>
-              <Field id="field-channel" label="频道（决定指标与节奏）" hint="频道与题材互不限制：玄幻可以写女频，言情也可以写男频。换频道不动题材，换题材也不清空频道。" required>
+              <Field id="field-channel" label="频道（决定指标与节奏）" required>
                 <Select value={draft.channel} onChange={(e) => patch({ channel: e.target.value })}>
                   <option value="">请选择</option>
                   {channelOptions.map((c) => (
@@ -952,7 +958,20 @@ function SetupInner() {
                     </option>
                   ))}
                 </Select>
-
+              </Field>
+              <Field
+                id="field-platform"
+                label="目标平台"
+                hint="投哪里。可后补，不影响准入。"
+              >
+                <Select value={draft.platform ?? ''} onChange={(e) => patch({ platform: e.target.value })}>
+                  <option value="">请选择</option>
+                  {PLATFORMS.map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ))}
+                </Select>
               </Field>
             </div>
 
@@ -1008,7 +1027,11 @@ function SetupInner() {
             <div className="mt-4">
               <Field
                 label="一句话题材描述"
-                hint={`不要求是卖点，只要能让别人一秒知道这是什么书。最多 40 字（${(draft.topicLine ?? '').length}/40）。`}
+                hint={
+                  (draft.topicLine ?? '').length > 40
+                    ? `超出 ${(draft.topicLine ?? '').length - 40} 字，压到 40 字以内（${(draft.topicLine ?? '').length}/40）`
+                    : `不要求是卖点，只要能让别人一秒知道这是什么书。最多 40 字（${(draft.topicLine ?? '').length}/40）。`
+                }
               >
                 <Input
                   value={draft.topicLine ?? ''}
@@ -1025,14 +1048,13 @@ function SetupInner() {
           <Section
             title="核心卖点一句话"
             desc="公式：谁 + 什么困境 + 什么独特手段 + 什么情绪回报。这一句要能反推出 20 个具体冲突。"
-            actions={pitchDone ? <Badge tone="brand">已成形</Badge> : <Badge tone="muted">待补</Badge>}
           >
             <div id="field-pitch" className={`scroll-mt-28 ${pitchError ? 'is-invalid' : ''}`}>
               <Textarea
                 aria-label="一句话卖点"
                 rows={3}
                 value={draft.pitch}
-                maxLength={300}
+                maxLength={200}
                 aria-invalid={!!pitchError}
                 aria-describedby={pitchError ? 'pitch-error' : undefined}
                 placeholder="谁：被业主投诉到想辞职的夜班物业；困境：整栋楼变成怪谈；手段：一张只能看见未来 24 小时报修单的值班表；回报：从想跑路到把业主满意度做到 4.9。"
@@ -1046,7 +1068,7 @@ function SetupInner() {
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-small text-ink-soft/85">
               <span className="tabular-nums">
-                {pitchLen} / 300 字
+                {pitchLen} / 200 字
               </span>
               {pitchHint && <span>{pitchHint}</span>}
               <button
@@ -1098,13 +1120,6 @@ function SetupInner() {
           <Section
             title="市场证据"
             desc="扫榜、对标、卖点、避雷，四件事都有据才算过这一关。"
-            actions={
-              marketGate.ok ? (
-                <Badge tone="brand">证据齐</Badge>
-              ) : (
-                <Badge tone="muted">差 {marketGate.total - marketGate.done} 项</Badge>
-              )
-            }
           >
             <TopicEvidence
               onJump={jumpEvidence}
@@ -1122,8 +1137,8 @@ function SetupInner() {
           </Section>
           </div>
           <div id="sec-length" className="scroll-mt-24">
-          <Section title="篇幅与更新（倒推产能）" desc="先把字数与节奏定死，再决定日更能不能撑住。" actions={lengthDone ? <Badge tone="brand">已成形</Badge> : <Badge tone="muted">待补</Badge>}>
-            <div className="grid gap-4 grid-cols-2">
+          <Section title="篇幅与更新（倒推产能）" desc="先把字数与节奏定死，再决定日更能不能撑住。">
+            <div className="grid gap-4 grid-cols-3 cq-length">
               <Field id="field-target" label="目标总字数" error={targetError} hint={targetRangeHint}>
                 <WanInput
                   label="目标总字数（万）"
@@ -1144,7 +1159,6 @@ function SetupInner() {
                   type="number"
                   min={0}
                   max={MAX_DAILY_WORDS}
-                  inputMode="numeric"
                   value={draft.dailyWords || ''}
                   onChange={(e) => patch({ dailyWords: toInt(e.target.value, MAX_DAILY_WORDS) })}
                 />
@@ -1153,18 +1167,6 @@ function SetupInner() {
                   <p className="mt-1 text-small leading-relaxed text-ink-soft/85">{channelDef.dailyHint}</p>
                 )}
               </Field>
-            </div>
-
-            <details data-testid="length-more" className="mt-3 rounded-lg border border-line bg-paper/50 px-3 py-2">
-              <summary className="flex cursor-pointer list-none items-center gap-2 text-small [&::-webkit-details-marker]:hidden">
-                <span className="font-medium text-ink">更多产能参数</span>
-                <span className="text-ink-soft/85">单章字数 · 现有存稿</span>
-                <span className="ml-auto tabular-nums text-ink-soft/85">
-                  {draft.chapterWords ? `${draft.chapterWords} 字/章` : '单章未定'}
-                  {draft.stockWords > 0 ? ` · 存稿 ${Math.round(draft.stockWords / 100) / 100} 万` : ''}
-                </span>
-              </summary>
-              <div className="mt-3 grid gap-4 grid-cols-2">
               <Field
                 id="field-chapter"
                 label="单章字数"
@@ -1175,20 +1177,30 @@ function SetupInner() {
                   type="number"
                   min={0}
                   max={MAX_CHAPTER_WORDS}
-                  inputMode="numeric"
                   value={draft.chapterWords || ''}
                   onChange={(e) => patch({ chapterWords: toInt(e.target.value, MAX_CHAPTER_WORDS) })}
                 />
                 <Presets list={[2000, 3000]} suffix=" 字" onPick={(v) => patch({ chapterWords: v })} />
               </Field>
-              <Field label="现有存稿字数">
-                <WanInput
-                  label="现有存稿字数（万）"
-                  value={draft.stockWords}
-                  max={MAX_TARGET_WORDS}
-                  onCommit={(n) => patch({ stockWords: n })}
-                />
-              </Field>
+            </div>
+
+            <details data-testid="length-more" className="mt-3 rounded-lg border border-line bg-paper/50 px-3 py-2">
+              <summary className="flex cursor-pointer list-none items-center gap-2 text-small [&::-webkit-details-marker]:hidden">
+                <span className="font-medium text-ink">现有存稿</span>
+                <span className="text-ink-soft/85">断更能顶几天</span>
+                <span className="ml-auto tabular-nums text-ink-soft/85">
+                  {draft.stockWords > 0 ? `存稿 ${Math.round(draft.stockWords / 100) / 100} 万` : '未填'}
+                </span>
+              </summary>
+              <div className="mt-3">
+                <Field id="field-stock" label="现有存稿字数">
+                  <WanInput
+                    label="现有存稿字数（万）"
+                    value={draft.stockWords}
+                    max={MAX_TARGET_WORDS}
+                    onCommit={(n) => patch({ stockWords: n })}
+                  />
+                </Field>
               </div>
             </details>
 
@@ -1241,26 +1253,7 @@ function SetupInner() {
               passed === checks.length ? 'border-brand/45 bg-brand/[0.04]' : 'border-line bg-surface'
             }`}
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-small font-semibold">选题体检</span>
-              <span className="flex items-center gap-1.5">
-                {passed === checks.length && <Badge tone="brand">已通过</Badge>}
-                <span className={`text-small tabular-nums ${passed === checks.length ? 'text-brand' : 'text-ink-soft/85'}`}>
-                  {passed}/{checks.length}
-                </span>
-              </span>
-            </div>
-            <div className="mt-2 flex items-center gap-2">
-              <div className="h-1 flex-1 overflow-hidden rounded-full bg-line">
-                <div
-                  className="h-full min-w-[2px] rounded-full bg-brand transition-[width] duration-500"
-                  style={{ width: `${(passed / checks.length) * 100}%` }}
-                />
-              </div>
-              <span className="text-micro tabular-nums text-ink-soft/85">
-                {Math.round((passed / checks.length) * 100)}%
-              </span>
-            </div>
+            <span className="block text-small font-semibold">选题体检</span>
             <div className="mt-3 space-y-2">
               {checks.map((c) => (
                 <Check
@@ -1272,7 +1265,11 @@ function SetupInner() {
                 </Check>
               ))}
               {openChecks.length > 0 && (
-                <p className="text-micro leading-relaxed text-ink-soft/85">点一下没过的项，直接跳到对应输入框。</p>
+                <p className="text-micro leading-relaxed text-ink-soft/85">
+                  {checks.some((c) => c.empty)
+                    ? '灰圈是还没填，点一下直接跳到对应输入框。'
+                    : '点一下没过的项，直接跳到对应输入框。'}
+                </p>
               )}
             </div>
             <div className="mt-3 border-t border-line pt-3">

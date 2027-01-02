@@ -42,6 +42,15 @@ test('选题卡：完整字段按固定顺序排，方便对方一眼扫完', ()
   assert.equal(lines[5], '卖点：被业主投诉到想辞职的夜班物业，被困在整栋楼变成怪谈的公寓里。')
   assert.equal(lines[6], '篇幅：目标 60 万字 · 单章 2000 字 · 日更 6000 字')
   assert.equal(lines[7], '体检：7/8')
+  // 没填平台时不多出一行空标签
+  assert.ok(!text.includes('平台：'), '没填平台不该出现平台行')
+})
+
+test('选题卡：填了平台就紧跟频道一行（P2-2）', () => {
+  const lines = topicCardText({ title: '规则怪谈物业', channel: '男频', platform: '番茄' }).split('\n')
+  const at = lines.indexOf('频道：男频')
+  assert.notEqual(at, -1, '先有频道行')
+  assert.equal(lines[at + 1], '平台：番茄')
 })
 
 test('选题卡：没书名给占位，不输出空括号', () => {

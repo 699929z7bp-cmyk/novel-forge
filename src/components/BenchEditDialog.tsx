@@ -94,7 +94,6 @@ export function BenchEditDialog({ row, onClose }: { row: BenchmarkRow; onClose: 
           <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2.5">
             <Field label="首订（人工估算）" hint="第一章订阅数，估个量级就够">
               <Input
-                inputMode="numeric"
                 value={firstOrder}
                 placeholder="如 3000"
                 onChange={(e) => setFirstOrder(e.target.value)}
@@ -103,7 +102,6 @@ export function BenchEditDialog({ row, onClose }: { row: BenchmarkRow; onClose: 
             </Field>
             <Field label="评分（0–10）" hint="平台读者分或你自己的判断">
               <Input
-                inputMode="decimal"
                 value={rating}
                 placeholder="如 8.6"
                 onChange={(e) => setRating(e.target.value)}
@@ -112,7 +110,6 @@ export function BenchEditDialog({ row, onClose }: { row: BenchmarkRow; onClose: 
             </Field>
             <Field label="日均更新（字/天）" hint="看它更得快不快">
               <Input
-                inputMode="numeric"
                 value={dailyWords}
                 placeholder="如 6000"
                 onChange={(e) => setDailyWords(e.target.value)}
@@ -121,7 +118,6 @@ export function BenchEditDialog({ row, onClose }: { row: BenchmarkRow; onClose: 
             </Field>
             <Field label="章均（字/章）" hint="看它一章给多少料">
               <Input
-                inputMode="numeric"
                 value={chapterWords}
                 placeholder="如 2000"
                 onChange={(e) => setChapterWords(e.target.value)}

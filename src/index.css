@@ -2567,6 +2567,31 @@ main input[type='radio'] {
   height: 18px;
 }
 
+/*
+ * 窄容器落一列（选题页）。
+ * 桌面最小窗口 960px 时主栏只剩约 380px：四条证据挤成两列会把
+ * 「一句话卖点 ≥ 20 字」「已识别避雷 ≥ 1 条」截掉，扫榜四格也只剩 90px。
+ * 用容器查询而不是视口断点：整页仍是同一套版式，只是并排的落成一列。
+ */
+.cq {
+  container-type: inline-size;
+}
+@container (max-width: 520px) {
+  .cq-1col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cq-2col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* 篇幅三格：目标总字数带预设、占整行；日更与单章并排，比三格全落一列省两行 */
+  .cq-length {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cq-length > :first-child {
+    grid-column: span 2;
+  }
+}
+
 @media print {
   /* 一律白底黑字：深色主题下打印不能把整页墨黑倒出去 */
   html,

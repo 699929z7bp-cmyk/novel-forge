@@ -218,7 +218,6 @@ export function MarketSignalPanel({
         <div className="mt-2 grid grid-cols-3 gap-2">
           <Field label="同题材前 50 本数" hint="0–50">
             <Input
-              inputMode="numeric"
               value={draft.same}
               placeholder="如 12"
               onChange={(e) => setDraft((d) => ({ ...d, same: e.target.value }))}
@@ -227,7 +226,6 @@ export function MarketSignalPanel({
           </Field>
           <Field label="头部平均字数（万）" hint="前 50 的平均">
             <Input
-              inputMode="numeric"
               value={draft.avg}
               placeholder="如 120"
               onChange={(e) => setDraft((d) => ({ ...d, avg: e.target.value }))}
@@ -236,7 +234,6 @@ export function MarketSignalPanel({
           </Field>
           <Field label="近 90 天新书数" hint="只能手填">
             <Input
-              inputMode="numeric"
               value={draft.new90}
               placeholder="如 4"
               onChange={(e) => setDraft((d) => ({ ...d, new90: e.target.value }))}

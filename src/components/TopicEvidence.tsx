@@ -1,5 +1,5 @@
-import type { GateItem, TopicBoard, TopicEvidence as TopicEvidenceInput, TopicScan } from '../lib/topicBoard'
-import { RISK_LIST, TOPIC_RULE, clusterScans, emptyScan, filledScans, scanFilled, topicGate } from '../lib/topicBoard'
+import type { GateItem, TopicBoard, TopicEvidence as TopicEvidenceInput } from '../lib/topicBoard'
+import { RISK_LIST, TOPIC_RULE, clusterScans, filledScans, scanFilled, topicGate } from '../lib/topicBoard'
 import { Badge, Btn } from './ui'
 
 /**
@@ -7,7 +7,8 @@ import { Badge, Btn } from './ui'
  *
  * 设计原则：不给人打分，只数「做过几件事」。
  * 四条证据（扫榜 ≥ 3 条、对标 ≥ 2 本、卖点 ≥ 15 字、避雷 ≥ 1 条）全过才算这一关立住；
- * 每条都能点，点一下就跳到能把它补上的地方——扫榜与避雷在本页，卖点在「核心卖点」，对标在「市场调研」。
+ * 每条都能点，点一下就跳到能把它补上的地方——避雷在本页，卖点在「核心卖点」，
+ * 扫榜与对标在「市场调研」（扫榜只在这里报读数，录入归那页）。
  */
 export function TopicEvidence({
   board,
@@ -33,11 +34,6 @@ export function TopicEvidence({
   const scans = filledScans(board.scans)
   const clusters = clusterScans(board.scans).slice(0, 4)
 
-  const setScan = (idx: number, key: keyof TopicScan, v: string) => {
-    onChange({ ...board, scans: board.scans.map((s, i) => (i === idx ? { ...s, [key]: v } : s)) })
-  }
-  const addScan = () => onChange({ ...board, scans: [...board.scans, emptyScan()].slice(0, 60) })
-  const removeScan = (idx: number) => onChange({ ...board, scans: board.scans.filter((_, i) => i !== idx) })
   const toggleRisk = (risk: string) => {
     const has = board.risks.includes(risk)
     onChange({ ...board, risks: has ? board.risks.filter((r) => r !== risk) : [...board.risks, risk] })
@@ -58,7 +54,7 @@ export function TopicEvidence({
             </span>
           </span>
         </div>
-        <ul aria-label="四条证据" className="mt-2 grid grid-cols-2 gap-1.5">
+        <ul aria-label="四条证据" className="mt-2 grid grid-cols-2 gap-1.5 cq-1col">
           {gate.items.map((it) => (
             <li key={it.key} className="min-w-0">
               <button
@@ -96,100 +92,42 @@ export function TopicEvidence({
         )}
       </div>
 
-      {/* 扫榜表：看到什么记什么，书名必填其余可后补 */}
-      <div id="scan" className="scroll-mt-24">
-        <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2">
+      {/* 扫榜录入已搬到市场调研页：这里只报读数 + 给入口，数据仍是同一份 topicBoards.scans */}
+      <div id="scan" className="scroll-mt-24 rounded-xl border border-line/70 bg-paper/40 px-3 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-small font-medium text-ink">
             扫榜观察
-            <span className="ml-1 text-small font-normal text-ink-soft/85">（书名必填，≥ {TOPIC_RULE.scans} 条）</span>
+            <span className="ml-1 text-small font-normal text-ink-soft/85">
+              （≥ {TOPIC_RULE.scans} 条，在市场调研页录）
+            </span>
           </span>
           <span className="flex items-center gap-2 text-micro text-ink-soft/85">
             <span data-testid="scan-count">
-              已记 {scans} / {board.scans.length}
+              已记 {scans} / {TOPIC_RULE.scans}
             </span>
-            {!readOnly && (
-              <Btn size="xs" variant="outline" onClick={addScan} disabled={board.scans.length >= 60}>
-                加一条
-              </Btn>
-            )}
+            <Btn
+              size="xs"
+              variant={scans >= TOPIC_RULE.scans ? 'ghost' : 'outline'}
+              onClick={() => onJump?.('scans')}
+            >
+              {scans >= TOPIC_RULE.scans ? '去改扫榜' : '去记 3 本'}
+            </Btn>
           </span>
         </div>
-        {board.scans.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-line px-3 py-3 text-center text-small text-ink-soft/85">
-            去目标平台的榜上找 3 本同赛道的书，记下它们凭什么在榜上。
+        {board.scans.filter(scanFilled).length > 0 ? (
+          <p className="mt-1.5 text-micro leading-relaxed text-ink-soft/85">
+            已记：
+            {board.scans
+              .filter(scanFilled)
+              .slice(0, 3)
+              .map((s) => s.book)
+              .join('、')}
+            {board.scans.filter(scanFilled).length > 3 ? ' 等' : ''}
+            {clusters.length > 0 ? ' · ' + clusters.map((c) => c.genre + ' ×' + c.count).join('、') : ''}
           </p>
         ) : (
-          <div className="space-y-2">
-            {board.scans.map((s, i) => (
-              <div
-                key={i}
-                className={`rounded-lg border px-2.5 py-2 ${scanFilled(s) ? 'border-line/70 bg-surface' : 'border-dashed border-line bg-transparent'}`}
-              >
-                <div className="grid grid-cols-4 gap-1.5">
-                  <input
-                    value={s.book}
-                    readOnly={readOnly}
-                    aria-label={`扫榜第 ${i + 1} 条 书名`}
-                    placeholder="书名 *"
-                    onChange={(e) => setScan(i, 'book', e.target.value)}
-                    className="col-span-4 h-7 rounded-md border border-line bg-paper/60 px-2 text-small text-ink outline-none focus:border-brand"
-                  />
-                  <input
-                    value={s.platform}
-                    readOnly={readOnly}
-                    aria-label={`扫榜第 ${i + 1} 条 平台`}
-                    placeholder="平台"
-                    onChange={(e) => setScan(i, 'platform', e.target.value)}
-                    className="h-7 rounded-md border border-line bg-paper/60 px-2 text-small text-ink outline-none focus:border-brand"
-                  />
-                  <input
-                    value={s.genre}
-                    readOnly={readOnly}
-                    aria-label={`扫榜第 ${i + 1} 条 题材`}
-                    placeholder="题材"
-                    onChange={(e) => setScan(i, 'genre', e.target.value)}
-                    className="h-7 rounded-md border border-line bg-paper/60 px-2 text-small text-ink outline-none focus:border-brand"
-                  />
-                  <input
-                    value={s.point}
-                    readOnly={readOnly}
-                    aria-label={`扫榜第 ${i + 1} 条 爆款元素`}
-                    placeholder="爆款元素"
-                    onChange={(e) => setScan(i, 'point', e.target.value)}
-                    className="h-7 rounded-md border border-line bg-paper/60 px-2 text-small text-ink outline-none focus:border-brand"
-                  />
-                  <input
-                    value={s.pace}
-                    readOnly={readOnly}
-                    aria-label={`扫榜第 ${i + 1} 条 节奏`}
-                    placeholder="节奏"
-                    onChange={(e) => setScan(i, 'pace', e.target.value)}
-                    className="h-7 rounded-md border border-line bg-paper/60 px-2 text-small text-ink outline-none focus:border-brand"
-                  />
-                  <input
-                    value={s.hook}
-                    readOnly={readOnly}
-                    aria-label={`扫榜第 ${i + 1} 条 开篇钩子`}
-                    placeholder="开篇钩子：第一段靠什么留住人"
-                    onChange={(e) => setScan(i, 'hook', e.target.value)}
-                    className="col-span-4 h-7 rounded-md border border-line bg-paper/60 px-2 text-small text-ink outline-none focus:border-brand"
-                  />
-                </div>
-                {!readOnly && (
-                  <div className="mt-1.5 flex justify-end">
-                    <Btn size="xs" variant="ghost" onClick={() => removeScan(i)} aria-label={`删除第 ${i + 1} 条扫榜记录`}>
-                      删除
-                    </Btn>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-        {clusters.length > 0 && (
           <p className="mt-1.5 text-micro leading-relaxed text-ink-soft/85">
-            你记的题材分布：{clusters.map((c) => `${c.genre} ×${c.count}`).join('、')}
-            {clusters[0].count >= 3 ? ' —— 同一题材记到 3 本以上，说明这是你真正在看的赛道。' : ''}
+            榜上那 3 本凭什么在榜上——书名、平台、爆款元素、节奏、开篇钩子，一并在市场调研页记。
           </p>
         )}
       </div>
@@ -224,12 +162,11 @@ export function TopicEvidence({
             )
           })}
         </div>
-        {board.risks.length === 0 && <p className="mt-1.5 text-micro text-ink-soft/85">一条都没勾，等于没做风险识别。</p>}
+        {board.risks.length === 0 && (
+          <p className="mt-1.5 text-micro text-ink-soft/85">还没勾。扫一眼这 12 条，勾上你担心的那几个。</p>
+        )}
       </div>
 
-      <p className="text-micro leading-relaxed text-ink-soft/85">
-        卖点字数取上方「核心卖点」，对标本数取「市场调研」的对标表，扫榜与避雷在本页 —— 改任一处，四条证据立刻重算。
-      </p>
     </div>
   )
 }

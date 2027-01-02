@@ -177,6 +177,20 @@ test('同一份输入算两次结果一致（纯函数，不读库、不改库�
   assert.deepEqual(profileOf(input), profileOf({ ...input }))
 })
 
+test('标签候选题材优先：频道不覆盖题材给的标签（P1-2）', () => {
+  const p = profileOf({ genreGroup: '悬疑、推理、冒险类', subGenres: ['悬疑'], channel: '男频' })
+  const tags = tagsFor(p)
+  for (const t of ['灵异', '规则怪谈', '无CP', '幕后黑手']) {
+    assert.ok(tags.includes(t), `悬疑 × 男频 少了题材标签「${t}」`)
+  }
+  for (const t of ['系统', '无敌']) {
+    assert.ok(!tags.includes(t), `悬疑 × 男频 不该推频道套路「${t}」`)
+  }
+  // 题材一个字都没给时，频道兜底仍然有效
+  const solo = profileOf({ channel: '女频' })
+  assert.ok(tagsFor(solo).includes('先婚后爱'), '没选题时频道标签仍要兜底')
+})
+
 test('describeProfile 把题材、频道、叫法都摊开（给文档与排查用）', () => {
   const s = describeProfile(profileOf({ genreGroup: '幻想类', subGenres: ['科幻'], channel: '女频' }))
   assert.ok(s.includes('科幻'))

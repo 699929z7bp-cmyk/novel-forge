@@ -56,6 +56,11 @@ export interface Project {
   relationTypes?: string[]
   /** 频道，决定指标与节奏 */
   channel: string
+  /**
+   * 目标平台：投哪里。选题页与方向页补充区同一个值（方向页只是同源的快捷入口）。
+   * 不参与准入判定——老项目不该因为新增字段被打回①。
+   */
+  platform?: string
   /** 挂到哪个「宇宙 / 系列」下；null = 独立单本 */
   universeId?: ID | null
   /** 篇幅与更新（3.2 / 3.3） */

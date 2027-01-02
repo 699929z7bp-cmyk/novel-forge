@@ -12,6 +12,8 @@ export interface TopicCardInput {
   subGenres?: string[]
   tags?: string[]
   channel?: string
+  /** 目标平台：投哪里；没有就整行不出现 */
+  platform?: string
   topicLine?: string
   pitch?: string
   targetWords?: number
@@ -48,6 +50,7 @@ export function topicCardText(p: TopicCardInput): string {
   if (tags.length) lines.push('标签：' + tags.join('、'))
 
   if (p.channel) lines.push('频道：' + p.channel)
+  if (p.platform) lines.push('平台：' + p.platform)
 
   const topicLine = (p.topicLine ?? '').trim()
   if (topicLine) lines.push('一句话：' + topicLine)

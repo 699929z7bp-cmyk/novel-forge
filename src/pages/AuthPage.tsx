@@ -400,7 +400,6 @@ export function AuthPage() {
                         onChange={(e) => setCode(e.target.value)}
                         onKeyDown={onKey}
                         placeholder="6 位数字"
-                        inputMode="numeric"
                         autoComplete="one-time-code"
                         className="h-11 rounded-xl tracking-[0.3em]"
                       />
