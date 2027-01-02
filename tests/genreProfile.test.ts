@@ -33,7 +33,8 @@ test('没选题：不猜任何一类，七栏 / 五维 / 八关系 / 全部标�
   assert.deepEqual(relationsFor(p), [...RELATION_TYPES])
   assert.equal(tagsFor(p).length, TAG_POOL.length)
   assert.equal(hiddenTabNote(p), null)
-  assert.equal(pageVisible(p, '/universe'), false, '没选题也不该冒出原作宇宙')
+  // 系列 / 宇宙是库级结构，不受题材影响（2027-01-02）；它什么时候出现在项目库，由入口条件决定
+  assert.equal(pageVisible(p, '/universe'), true, '系列不属于题材，没选题也该能进')
 })
 
 test('题材池 7 个、具体题材 34 个，键与池名一一对应', () => {
@@ -69,14 +70,17 @@ test('频道永远是 11 个：不因为题材变化而增减', () => {
   }
 })
 
-test('频道不决定题材：玄幻在女频、纯爱、严肃文学里都是同一套七栏', () => {
+test('频道不决定题材：玄幻在 11 个频道里都是同一套七栏', () => {
   const base = profileOf({ genreGroup: '幻想类', subGenres: ['玄幻'], channel: '男频' })
   for (const channel of CH) {
     const p = profileOf({ genreGroup: '幻想类', subGenres: ['玄幻'], channel })
-    // 严肃 / 古典 / 少儿 / 同人 这几条频道会额外收栏，其余频道应与男频完全一致
-    if (['严肃文学', '古典传统小说', '少儿 / 青少年文学（少年向）', '同人衍生小说'].includes(channel)) continue
+    // 频道一个栏都不许收（见 genreProfile.ts 的 CHANNEL_RULES 注释）；只改叫法
     assert.deepEqual(settingTabsFor(p).map((t) => t.id), settingTabsFor(base).map((t) => t.id), `${channel} 的玄幻栏位变了`)
-    assert.equal(timelineTitleOf(p), '架空年表', `${channel} 的年表叫法被频道改掉了`)
+    // 年表叫法是频道唯一允许改的东西（同人叫「原作年表」、古典叫「纪年」）；
+    // 只对「规则里没写 labels」的六个频道断言它没被改
+    if (['男频', '女频', '纯爱（耽美）', '百合（GL）', '无 CP', '多元（性向多元）'].includes(channel)) {
+      assert.equal(timelineTitleOf(p), '架空年表', `${channel} 的年表叫法被频道改掉了`)
+    }
   }
 })
 
@@ -114,11 +118,21 @@ test('叫法跟着题材走：科幻科技等级、军事军衔与装备、武�
   assert.equal(factionTypesFor(profileOf({ genreGroup: '历史、古风类', subGenres: ['武侠'] })).includes('组织'), false, '武侠里没有「组织」这种势力')
 })
 
-test('原作宇宙只对同人频道 / 穿书题材打开，其余一律不出现', () => {
-  assert.equal(pageVisible(profileOf({ genreGroup: '幻想类', subGenres: ['玄幻'], channel: '同人衍生小说' }), '/universe'), true)
-  assert.equal(pageVisible(profileOf({ genreGroup: '轻松治愈、特殊风格类', subGenres: ['穿书/穿游'], channel: '男频' }), '/universe'), true)
-  assert.equal(pageVisible(profileOf({ genreGroup: '幻想类', subGenres: ['玄幻'], channel: '男频' }), '/universe'), false)
-  assert.equal(pageVisible(openProfile(), '/universe'), false)
+test('系列 / 宇宙与题材无关：34 个题材 × 11 个频道都进得去', () => {
+  // 2027-01-02 改口径：以前只有同人 / 穿书打开这一页，于是「都市三部曲共用世界观」没有入口。
+  // 现在它是库级结构，题材与频道一概不管；进不进得去由项目库的入口条件判（见 ProjectsPage）。
+  assert.equal(pageVisible(openProfile(), '/universe'), true)
+  for (const g of GENRE_GROUPS) {
+    for (const sub of SUB_GENRES[g]) {
+      for (const ch of CHANNELS) {
+        assert.equal(
+          pageVisible(profileOf({ genreGroup: g, subGenres: [sub], channel: ch.value }), '/universe'),
+          true,
+          `${sub} × ${ch.value} 进不去系列页`,
+        )
+      }
+    }
+  }
 })
 
 test('侧栏：按档案过滤后不出现空组；年表任何题材都在', () => {
@@ -148,21 +162,47 @@ test('标签候选永远落在 TAG_POOL 里，现实题材不推宗门与灵气�
 })
 
 test('无 CP 频道不摆「暗恋」，其余关系照旧', () => {
-  const p = profileOf({ genreGroup: '现实与时代类', subGenres: ['职场'], channel: '无CP' })
+  // 频道值必须与 options.ts 逐字一致（「无 CP」有一个空格）：以前这里写的是「无CP」，
+  // 那是个用户永远选不到的值——测试在替一个不存在的频道背书，bug 才藏得住。
+  const p = profileOf({ genreGroup: '现实与时代类', subGenres: ['职场'], channel: '无 CP' })
   assert.ok(!relationsFor(p).includes('暗恋'))
   assert.ok(relationsFor(p).includes('盟友'))
 })
 
-test('严肃文学 / 古典传统小说 / 少儿向：不看力量体系与金手指', () => {
+test('严肃文学 / 古典传统小说 / 少儿向：频道不许把玄幻的两栏收走', () => {
+  // 2027-01-02 改口径：这三个频道原来各写了 hideTabs，于是「玄幻 + 严肃文学」这种
+  // 完全成立的组合，设定页会凭空少两栏。频道决定读者池，不决定这本书有没有境界；收栏是题材的事。
   for (const channel of ['严肃文学', '古典传统小说', '少儿 / 青少年文学（少年向）']) {
     const ids = settingTabsFor(profileOf({ genreGroup: '幻想类', subGenres: ['玄幻'], channel })).map((t) => t.id)
-    assert.ok(!ids.includes('力量体系'), `${channel} 还留着力量体系`)
-    assert.ok(!ids.includes('金手指'), `${channel} 还留着金手指`)
+    assert.ok(ids.includes('力量体系'), `${channel} 把玄幻的力量体系收走了`)
+    assert.ok(ids.includes('金手指'), `${channel} 把玄幻的金手指收走了`)
+  }
+  // 但「现代都市 + 严肃文学」里这两栏仍然不在——那是现实题材收的，不是频道收的
+  for (const channel of ['严肃文学', '古典传统小说', '少儿 / 青少年文学（少年向）']) {
+    const ids = settingTabsFor(
+      profileOf({ genreGroup: '现实与时代类', subGenres: ['现代都市'], channel }),
+    ).map((t) => t.id)
+    assert.ok(!ids.includes('力量体系'), `${channel} 下现代都市又冒出力量体系`)
   }
 })
 
-test('势力类型永远取自 FACTION_TYPES，不自造枚举', () => {
-  const allowed = new Set(FACTION_TYPES as readonly string[])
+test('池名末字「类 / 向」两种写法落到同一套规则', () => {
+  // 用户清单写「历史、古风向」「战争、军事、势力向」，库里存的是「…类」。
+  // 不迁移数据，改成两种写法都认：旧备份、导入的清单、手抄的品类都能用。
+  const a = profileOf({ genreGroup: '历史、古风向', subGenres: ['古言/古代世俗'], channel: '女频' })
+  const b = profileOf({ genreGroup: '历史、古风类', subGenres: ['古言/古代世俗'], channel: '女频' })
+  assert.equal(a.group, '历史、古风类', '别名应当归一到库里的写法')
+  assert.deepEqual(settingTabsFor(a).map((t) => t.id), settingTabsFor(b).map((t) => t.id))
+  assert.deepEqual(tagsFor(a), tagsFor(b))
+  assert.deepEqual(a.labels, b.labels)
+  const w = profileOf({ genreGroup: '战争、军事、势力向', subGenres: ['军事'], channel: '男频' })
+  assert.equal(w.group, '战争、军事、势力类')
+  assert.equal(tabLabelOf(w, '势力'), '阵营与部队')
+  // 认不出的写法不猜，原样留着
+  assert.equal(profileOf({ genreGroup: '随便写的池子', subGenres: [], channel: '' }).group, '随便写的池子')
+})
+
+test('势力类型永远取自 FACTION_TYPES，不自造枚举', () => {  const allowed = new Set(FACTION_TYPES as readonly string[])
   for (const g of GENRE_GROUPS) {
     for (const sub of SUB_GENRES[g]) {
       for (const t of factionTypesFor(profileOf({ genreGroup: g, subGenres: [sub] }))) {

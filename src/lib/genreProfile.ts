@@ -68,7 +68,18 @@ const ALL_PAGES = [
   '/contracts', '/compliance',
 ]
 
-/** 默认关闭的页：不在 ALL_PAGES 里，靠 shownPages 打开（原作宇宙只对同人 / 穿书有意义） */
+/**
+ * 「系列 / 宇宙」不属于题材（2027-01-02）。
+ *
+ * 以前它靠 `showPages` 只对同人 / 穿书打开，于是「都市三部曲共用一套世界观」这件事
+ * 在现代都市里根本没有入口 —— 而系列恰恰是最常见的非同一本书需求。
+ * 现在它是库级结构：只要库里有系列或不止一本书，就该能进。
+ * 进不进得去由项目库的入口条件决定（见 ProjectsPage 的 `universeEligible`），
+ * 不再由单本书的题材决定。
+ */
+const ALWAYS_OPEN = ['/universe']
+
+/** 默认关闭的页：不在 ALL_PAGES 里，但 ALWAYS_OPEN 里的例外放行 */
 const OFF_BY_DEFAULT = ['/universe']
 
 const ALL_TABS = SETTING_TABS.map((t) => t.id as string)
@@ -142,6 +153,23 @@ const GROUP_RULES: Record<string, Rule> = {
     factionTypes: ['势力', '官府', '家族', '帮派', '其他'],
     labels: { power: '军衔与实力', faction: '阵营与军阀', timeline: '战事年表' },
   },
+}
+/**
+ * 题材池名的别名（2027-01-02）。
+ *
+ * 池名末字有「类 / 向」两种写法（用户清单里是「历史、古风向」「战争、军事、势力向」，
+ * 库里存的是「…类」）。改键要连带动库里所有已存的 genreGroup 值，收益只是措辞，
+ * 所以不迁移数据 —— 而是让两种写法都认：旧数据、外部导入、手抄的清单都能落到同一套规则上。
+ */
+const GROUP_ALIASES: Record<string, string> = {
+  '历史、古风向': '历史、古风类',
+  '战争、军事、势力向': '战争、军事、势力类',
+}
+
+/** 池名归一：认不出的原样返回（不猜、不强行归类） */
+export function canonGroup(raw?: string): string {
+  const g = String(raw ?? '').trim()
+  return GROUP_ALIASES[g] ?? g
 }
 /**
  * 具体题材（子类）的口径：34 条，键必须与 options.ts 的 SUB_GENRES 原值一致。
@@ -226,7 +254,7 @@ const SUB_RULES: Record<string, Rule> = {
   美食: { hideTabs: ['金手指', '势力'], tags: ['美食', '日常', '治愈', '慢热'] },
   治愈日常: { hideTabs: ['金手指', '势力'], tags: ['日常', '治愈', '轻松', '慢热'] },
   快穿: { tags: ['快穿', '系统', '重生', '群像'], labels: { power: '任务评级', timeline: '任务序列', faction: '任务方与配角' } },
-  '穿书/穿游': { showPages: ['/universe'], tags: ['穿书', '穿越', '系统', '爽文'], labels: { power: '原书设定', timeline: '原书时间线' } },
+  '穿书/穿游': { tags: ['穿书', '穿越', '系统', '爽文'], labels: { power: '原书设定', timeline: '原书时间线' } },
 
   // ---------- 战争、军事、势力类 ----------
   军事: { tags: ['军事', '战争', '群像'], labels: { power: '军衔与装备', faction: '阵营与部队', timeline: '战事年表' } },
@@ -238,20 +266,32 @@ const SUB_RULES: Record<string, Rule> = {
  *  - 同人 / 穿书 才需要「原作宇宙」这一页；
  *  - 严肃文学、古典传统小说、少儿向 不看「力量体系 / 金手指」这两栏。
  * 换频道不清数据、不清题材，也不清频道本身。
+ *
+ * 键必须与 options.ts 的 CHANNELS.value 逐字一致（含空格与全角括号）：
+ * 「无CP」少一个空格就查不到，整条规则静默失效——勾了「无 CP」的书仍会出现「暗恋」。
+ * `tests/channelRules.test.ts` 钉住这一点，别再靠肉眼对。
  */
-const CHANNEL_RULES: Record<string, Rule> = {
+/**
+ * 频道的口径。
+ *
+ * **频道只影响「推荐的标签」「几个叫法」「有没有原作宇宙」，绝不 hideTabs。**
+ * 这一条是 2027-01-02 改的：原来 少儿 / 严肃文学 / 古典 三个频道各写了
+ * `hideTabs: ['力量体系', '金手指']`，于是「玄幻 + 严肃文学」「幻想 + 少儿向」
+ * 这种完全成立（而且很常见）的组合，力量体系栏会被频道悄悄拿走 ——
+ * 频道决定的是读者池与指标，不是「这本书有没有境界」。题材那一步才管这个。
+ */
+export const CHANNEL_RULES: Record<string, Rule> = {
   男频: { tags: ['系统', '重生', '无敌', '爽文', '群像'] },
   女频: { tags: ['双强', '先婚后爱', '宫斗', '宅斗', '暗恋成真', '群像'] },
   '纯爱（耽美）': { tags: ['双男主', 'HE', '破镜重圆', '救赎', '暗恋成真'] },
   '百合（GL）': { tags: ['双女主', 'HE', '救赎', '日常'] },
-  无CP: { tags: ['无CP', '群像', '成长'], hideRelations: ['暗恋'] },
+  '无 CP': { tags: ['无CP', '群像', '成长'], hideRelations: ['暗恋'] },
   '多元（性向多元）': { tags: ['群像', 'HE', '救赎'] },
-  同人衍生小说: { showPages: ['/universe'], tags: ['同人', '原著向', 'AU'], labels: { timeline: '原作年表' } },
+  同人衍生小说: { tags: ['同人', '原著向', 'AU'], labels: { timeline: '原作年表' } },
   轻小说: { tags: ['轻松', '日常', '校园', '单元剧'], labels: { power: '设定等级' } },
-  '少儿 / 青少年文学（少年向）': { hideTabs: ['力量体系', '金手指'], tags: ['成长', '校园', '轻松', '群像'], hideRelations: ['婚姻'] },
-  严肃文学: { hideTabs: ['力量体系', '金手指'], tags: ['现实', '群像', '慢热'] },
+  '少儿 / 青少年文学（少年向）': { tags: ['成长', '校园', '轻松', '群像'], hideRelations: ['婚姻'] },
+  严肃文学: { tags: ['现实', '群像', '慢热'] },
   古典传统小说: {
-    hideTabs: ['力量体系', '金手指'],
     tags: ['群像', '现实', '慢热'],
     labels: { faction: '门第与家族', timeline: '纪年' },
   },
@@ -287,7 +327,7 @@ function union(a: string[], b?: string[]): string[] {
 export function profileOf(
   project?: { genreGroup?: string; subGenres?: string[]; channel?: string } | null,
 ): GenreProfile {
-  const group = String(project?.genreGroup ?? '').trim()
+  const group = canonGroup(project?.genreGroup)
   const subs = (project?.subGenres ?? []).map((s) => String(s ?? '').trim()).filter(Boolean)
   const channel = String(project?.channel ?? '').trim()
   // 频道对界面有影响，但「没选题」这条硬规矩优先：一本书一个字都没填时，不因为选了频道就少半屏
@@ -340,6 +380,7 @@ export function profileOf(
 /** 这一页该不该出现在入口里（侧栏 / 跳转面板 / 首页卡） */
 export function pageVisible(p: GenreProfile, to: string): boolean {
   if (p.shownPages.includes(to)) return true
+  if (ALWAYS_OPEN.includes(to)) return true
   if (p.hiddenPages.includes(to)) return false
   if (OFF_BY_DEFAULT.includes(to)) return p.shownPages.includes(to)
   if (!p.ready) return true
@@ -422,7 +463,7 @@ export function hiddenTabNote(p: GenreProfile): string | null {
   const hidden = ALL_TABS.filter((t) => p.hiddenTabs.includes(t))
   if (!hidden.length) return null
   const who = [p.group, ...p.subs, p.channel].filter(Boolean).join(' / ')
-  return '「' + hidden.join('、') + '」与当前题材（' + who + '）无关，已不显示；库里已有的条目仍在，改题材或换子类就会回来。'
+  return '「' + hidden.join('、') + '」与当前题材（' + who + '）无关，已不显示；库里已有的条目仍在，改题材大类或换具体题材就会回来。'
 }
 
 /** 给测试与文档用：把一本题材的完整口径摊平成一屏文字 */

@@ -7,6 +7,7 @@
  * 用法：npm run test:e2e:chapter-ops（需先 npm run build）
  */
 import { spawn } from 'node:child_process'
+import { chromiumLaunchOptions } from './chromium.mjs'
 import path from 'node:path'
 
 const root = path.resolve(import.meta.dirname, '..')
@@ -21,7 +22,9 @@ for (let i = 0; i < 80; i++) { try { if ((await fetch(BASE)).ok) { up = true; br
 if (!up) { console.error('preview 没起来'); process.exit(1) }
 
 const { chromium } = await import('playwright')
-const browser = await chromium.launch({ headless: true, executablePath: process.env.NF_CHROMIUM })
+// executablePath: process.env.NF_CHROMIUM 在变量没设时等于 undefined，Playwright 就去翻它自带
+// 版本号（1255）的内核目录，本机装的是别的版本 → test:gate 在这条断掉。统一走共用的解析。
+const browser = await chromium.launch(chromiumLaunchOptions())
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 840 } })
 const page = await ctx.newPage()
 const errs = []

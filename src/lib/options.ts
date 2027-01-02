@@ -309,6 +309,36 @@ export const VERDICTS = [
   { value: 'not' as const, label: '不做', desc: '这个题材对我没有优势，换一个' },
 ]
 
+/**
+ * 决定的「人话」，全站只此一份。
+ *
+ * 为什么需要它：库里存的 verdict 可能来自更早的版本或导入（`go` / `drop` 之类），
+ * 这些值不在今天的 `VERDICTS` 三档里。以前项目库用「不是 doing、不是 pivot 就当不做」的三段式，
+ * 于是 `go`（当时的意思是「决定做」）被显示成 **「历史决定：不做」** —— 正好说反。
+ * 现在统一走这里：认不出的值写「旧记录」，不猜、不冒充任何一档。
+ */
+export type VerdictValue = (typeof VERDICTS)[number]['value']
+
+export function isVerdict(v: string | undefined | null): v is VerdictValue {
+  return v === 'doing' || v === 'pivot' || v === 'not'
+}
+
+/** 项目库行上的写法；空值返回空串，调用方自己 filter */
+export function verdictLabel(v: string | undefined | null): string {
+  if (v === 'doing') return '决定做'
+  if (v === 'pivot') return '换角度'
+  if (v === 'not') return '不做'
+  return v ? '旧记录' : ''
+}
+
+/** 方向页徽标的写法（过去时）；同样是认不出就「旧记录」 */
+export function verdictPastLabel(v: string | undefined | null): string {
+  if (v === 'doing') return '曾决定做'
+  if (v === 'pivot') return '曾换角度'
+  if (v === 'not') return '曾判定不做'
+  return v ? '旧记录' : ''
+}
+
 /* ---------------- M6 创作方向 ---------------- */
 
 export interface ChoiceDef {

@@ -36,6 +36,8 @@ import { deleteProject, exportProjectJson, softDeleteProject, restoreProject } f
 import { getDirectionStatus, manuscriptStyleOf } from '../lib/direction'
 import { projectStage } from '../lib/pipeline'
 import { topicStatus } from '../lib/topic'
+import { emptyBoard, normalizeBoard, topicGate, type TopicGate } from '../lib/topicBoard'
+import { verdictLabel } from '../lib/options'
 import { capacity, DEFAULT_OPS, todayStr, todayStatus } from '../lib/ops'
 import { chapterWordsFallback, VOLUME_WORDS, volumeLint } from '../lib/volumes'
 import { toast } from '../lib/toast'
@@ -149,6 +151,8 @@ export function ProjectsPage() {
   const [confirmTrashId, setConfirmTrashId] = useState<number | null>(null)
 
   const projects = useLiveQuery(() => projectsByRecent(), [])
+  /* 系列 / 宇宙：库级结构，与单本题材无关（见 lib/genreProfile 的 ALWAYS_OPEN） */
+  const universes = useLiveQuery(() => db.universes.toArray(), [])
   const trashed = useLiveQuery(
     () =>
       db.projects
@@ -157,6 +161,10 @@ export function ProjectsPage() {
     [],
   )
   const chapters = useLiveQuery(() => db.chapters.toArray(), [])
+  /* 选题的证据层：① 做完没有，不只看表单（见 lib/topicBoard 的 topicOverall）。
+     不加载这两张表，卡片就会把「表单填完、证据没齐」的书当成已经推去②。 */
+  const topicBoards = useLiveQuery(() => db.topicBoards.toArray(), [])
+  const benchmarks = useLiveQuery(() => db.benchmarks.toArray(), [])
   const extras = useLiveQuery(async () => {
     const [dims, tls, fingers, chars, powers, terms, cons, nums, vols, dirs, ops, foreshadows] = await Promise.all([
       db.worldDims.toArray(),
@@ -174,6 +182,24 @@ export function ProjectsPage() {
     ])
     return { dims, tls, fingers, chars, powers, terms, cons, nums, vols, dirs, ops, foreshadows }
   }, [])
+
+  /** 每本书的选题准入（扫榜 / 对标 / 卖点 / 避雷）：与选题页右栏、总览同一个纯函数 */
+  const gateOf = useMemo(() => {
+    const boards = new Map((topicBoards ?? []).map((b) => [b.projectId, b]))
+    const benchCount = new Map<number, number>()
+    for (const b of benchmarks ?? []) benchCount.set(b.projectId, (benchCount.get(b.projectId) ?? 0) + 1)
+    const cache = new Map<number, TopicGate>()
+    return (p: Project): TopicGate => {
+      const hit = cache.get(p.id!)
+      if (hit) return hit
+      const gate = topicGate(normalizeBoard(boards.get(p.id!) ?? emptyBoard(p.id!), p.id!), {
+        benchmarkCount: benchCount.get(p.id!) ?? 0,
+        pitchLen: (p.pitch ?? '').trim().length,
+      })
+      cache.set(p.id!, gate)
+      return gate
+    }
+  }, [topicBoards, benchmarks])
 
   /** 一次算清每本书的进度、各阶段判断要用的计数，卡片里不再各算各的 */
   const view = useMemo(() => {
@@ -290,7 +316,7 @@ export function ProjectsPage() {
     return projectGroup({ hasContent: s.words > 0, lastWrite: s.lastWrite, finished: p.finished })
   }
 
-  /** 分组只有一条口径：在写 / 筹备 / 搁置 / 完结。系列靠书名说，不另造一套分组维度。 */
+  /** 分组只有一条口径：在写 / 筹备 / 搁置 / 完结。系列不另造一套分组维度 —— 归属用卡片上的「系列 · 名字」徽标说，入口在档案菜单。 */
   const shelfGroups: Array<{ key: string; label: string; rows: Project[] }> = useMemo(() => {
     const sortRows = (rows: Project[]) =>
       rows.sort((a, b) => Number(b.pinned ?? false) - Number(a.pinned ?? false))
@@ -576,6 +602,28 @@ export function ProjectsPage() {
 
   const loading = projects === undefined
   const hasProjects = (projects?.length ?? 0) > 0
+  /**
+   * 「宇宙 / 系列」要不要出现在档案菜单里（2027-01-02 拍板）。
+   *
+   * 它是**库级入口**：多本书共用一套世界观，最终在 /universe 里管系列 —— 与单本题材无关。
+   * 关掉它会让「都市三部曲共用世界观」这件事没有入口，所以判据落在「库里有没有系列这回事」：
+   *
+   *   · 已经有系列行 → 一定要能进去（不然建了系列就找不回来了）；
+   *   · 库里有 ≥2 本书 → 可以现在建一个系列（universeHint 也说「至少两本才需要共享设定」）；
+   *   · 任一本是同人 / 穿书 → 单本也进得去（这类书的系列是常态）。
+   *
+   * 一本书的库（既没系列也不是同人）不显示：点进去只有一页空说明，那是误导。
+   */
+  const universeEligible =
+    (universes?.length ?? 0) > 0 ||
+    (projects?.length ?? 0) >= 2 ||
+    (projects ?? []).some(
+      (p) =>
+        p.channel === '同人衍生小说' ||
+        (p.subGenres ?? []).some((s) => s === '穿书/穿游' || s === '同人衍生小说'),
+    )
+  /** 卡片上标明这本书属于哪个系列：建了系列却在库看不出归属，等于没建 */
+  const universeNameOf = (p: Project) => (universes ?? []).find((u) => u.id === p.universeId)?.name ?? ''
 
   // 数据还没回来前别先闪「还没有项目」：undefined 是加载中，不是空库
   if (loading) return <PageSkeleton stats={4} rows={4} />
@@ -617,16 +665,19 @@ export function ProjectsPage() {
                       导出清单 CSV
                     </button>
                   )}
-                  <button
-                    type="button"
-                    className="min-h-7 w-full rounded-md px-2.5 py-1.5 text-left text-small text-ink transition-colors hover-solid"
-                    onClick={() => {
-                      close()
-                      navigate('/universe')
-                    }}
-                  >
-                    宇宙 / 系列（多书共用世界观）
-                  </button>
+                  {universeEligible && (
+                    <button
+                      type="button"
+                      data-testid="menu-universe"
+                      className="min-h-7 w-full rounded-md px-2.5 py-1.5 text-left text-small text-ink transition-colors hover-solid"
+                      onClick={() => {
+                        close()
+                        navigate('/universe')
+                      }}
+                    >
+                      宇宙 / 系列（多书共用世界观）
+                    </button>
+                  )}
                   <label className="block w-full cursor-pointer rounded-md px-2.5 py-1.5 text-left text-small text-ink transition-colors hover-solid">
                     导入 JSON 备份
                     <input
@@ -954,6 +1005,8 @@ export function ProjectsPage() {
                       {rows.map((p) => {
                 const s = view.map.get(p.id!) ?? blank()
                 const chs = view.byProject.get(p.id!) ?? []
+                /* 证据没齐的书不能推到②：主按钮写「证据 2/4 · 去补」，和选题页说同一句话 */
+                const gate = gateOf(p)
                 const stage = projectStage({
                   project: p,
                   chapters: chs,
@@ -968,6 +1021,7 @@ export function ProjectsPage() {
                   }).filter((i) => i.level === 'red').length,
                   opsDays: s.opsDays,
                   lastWrite: s.lastWrite,
+                  topicGate: { ok: gate.ok, done: gate.done, total: gate.total },
                 })
                 const topic = topicStatus(p)
                 const pct = p.targetWords ? Math.min(100, (s.words / p.targetWords) * 100) : 0
@@ -1240,17 +1294,28 @@ export function ProjectsPage() {
                             子题材、标签、历史决定降为一行小字，细节进 title。 */}
                         <div className="mt-2 flex flex-wrap items-center gap-1">
                           {p.genreGroup ? <Badge tone="brand">{p.genreGroup}</Badge> : <Badge tone="danger">未选题</Badge>}
+                          {universeNameOf(p) && (
+                            <Badge tone="muted" title={`属于系列「${universeNameOf(p)}」：几本书共用世界观，在「宇宙 / 系列」里管`}>
+                              <span data-testid="card-universe">系列 · {universeNameOf(p)}</span>
+                            </Badge>
+                          )}
                           {p.channel && <Badge>{p.channel}</Badge>}
                           {s.volumes > 0 && <Badge tone="muted">{s.volumes} 卷</Badge>}
                           {topic.level === 'partial' && (
-                            <Badge tone="muted" title="选题体检未全部通过">选题 {topic.passed}/{topic.total}</Badge>
+                            <Badge tone="muted" title="选题体检（表单 7 项）未全部通过">选题 {topic.passed}/{topic.total}</Badge>
+                          )}
+                          {/* 表单过了、证据没齐：这张书看着「选题已完成」，其实还留在① */}
+                          {topic.level === 'ready' && !gate.ok && (
+                            <Badge tone="warn" title={`表单 ${topic.passed}/${topic.total} 已填完，市场证据还差 ${gate.total - gate.done} 项`}>
+                              证据 {gate.done}/{gate.total}
+                            </Badge>
                           )}
                         </div>
                         {((p.subGenres ?? []).length > 0 || (p.tags ?? []).length > 0 || p.verdict) && (
                           <div
                             className="mt-1 line-clamp-2 text-label leading-relaxed text-ink-soft/85"
                             title={[
-                              p.verdict ? `历史决定：${p.verdict === 'doing' ? '决定做' : p.verdict === 'pivot' ? '换角度' : '不做'}` : '',
+                              p.verdict ? `历史决定：${verdictLabel(p.verdict)}` : '',
                               (p.subGenres ?? []).join(' / '),
                               (p.tags ?? []).map((x) => `#${x}`).join(' '),
                             ].filter(Boolean).join(' · ')}
